@@ -4,7 +4,7 @@ import { ref } from "lit/directives/ref.js";
 import { compareDecimal, decimal, formatMoney, negateDecimal } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { receivedContribution, takenPayment } from "../state/items-paid.js";
+import { countsOnBill, receivedContribution, takenPayment } from "../state/items-paid.js";
 import { leftOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
@@ -39,6 +39,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
   const payment = paidPayment(paid.payment, paid.reader);
   if (payment === null) return null;
   const amount = money(paid.balance.outstanding);
+  const payments = paid.balance.payments.filter(countsOnBill);
   return html`<till-paid-screen
     data-part-paid
     ${ref(focusOnArrival)}
@@ -95,20 +96,19 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
           <dt>${paid.billName}</dt>
           <dd>${money(paid.balance.total)}</dd>
         </div>
-        ${paid.balance.payments.map(deduction)}
+        ${payments.map(deduction)}
         <div class="part-paid-left">
           <dt>${t("paid.still_to_pay")}</dt>
           <dd>${amount}</dd>
         </div>
       </dl>
-      ${pendingRows({ ...paid, busy: false })}
+      ${pendingRows({ ...paid, balance: { ...paid.balance, payments }, busy: false })}
     </div>
   </till-paid-screen>`;
 }
 
 function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const pending = payment.state === "pending";
-  if (!pending && payment.state !== "received") return nothing;
   const applied = pending ? payment.applied : leftOf(payment).applied;
   if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
   const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");

@@ -119,6 +119,13 @@ export const itemsPaidStyles = css`
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
   }
+  .items-paid-deduction {
+    color: var(--wt-color-text-muted);
+    --wt-font-weight-bold: var(--wt-font-weight-normal);
+  }
+  .items-paid-deduction::part(description) {
+    color: var(--wt-color-warning);
+  }
   [data-counter-paid] .items-paid-remaining wt-dish-pick-row::part(row) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
@@ -243,7 +250,9 @@ export function remainingDishes(
       ({ method, applied, waiting }) =>
         html` <wt-dish-pick-row
           .displayOnly=${true}
-          .label=${t(PAYMENT_METHODS[method]) + (waiting ? " · " + t("bill_pay.state_pending") : "")}
+          class="items-paid-deduction"
+          .label=${t(method === null ? "bill_discount.on_dish" : PAYMENT_METHODS[method])}
+          .description=${waiting ? t("bill_pay.state_pending") : ""}
           .amount=${money(negateDecimal(decimal(applied)))}
         ></wt-dish-pick-row>`,
     )}

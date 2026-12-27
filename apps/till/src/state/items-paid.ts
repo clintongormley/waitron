@@ -82,6 +82,13 @@ export function discountsMatch(
   return compareDecimal(expected ?? decimal("0"), total) === 0;
 }
 
+export function countsOnBill(payment: BillPaymentView) {
+  return (
+    payment.state === "received" ||
+    (payment.state === "pending" && payment.readerChoice !== "replace")
+  );
+}
+
 export async function readItemsSource(api: TillApi, source: string, counter = false) {
   try {
     const balance = await api.getBillBalance(source);
@@ -96,13 +103,28 @@ export async function readItemsSource(api: TillApi, source: string, counter = fa
     const expected = subtractDecimal(billGross(listed.lines), decimal(balance.total));
     const current = order?.revision === listed.revision ? order : undefined;
     if (counter && !discountsMatch(expected, current?.discounts)) return null;
-    const payments = balance.payments.flatMap((payment) => {
-      if (payment.state !== "received" && payment.state !== "pending") return [];
+    const payments = balance.payments.filter(countsOnBill).flatMap((payment) => {
       const applied = payment.state === "pending" ? payment.applied : leftOf(payment).applied;
       return compareDecimal(decimal(applied), decimal("0")) > 0
-        ? [{ method: payment.method, applied, waiting: payment.state === "pending" }]
+        ? [
+            {
+              method: payment.method as BillPaymentView["method"] | null,
+              applied,
+              waiting: payment.state === "pending",
+            },
+          ]
         : [];
     });
+    if (balance.alreadyRefunded)
+      payments.push({ method: null, applied: balance.alreadyRefunded, waiting: false });
+    const deducted = sumDecimals(payments.map(({ applied }) => decimal(applied)));
+    if (
+      compareDecimal(
+        subtractDecimal(decimal(balance.total), deducted),
+        decimal(balance.outstanding),
+      ) !== 0
+    )
+      return null;
     return {
       due: balance.outstanding,
       ...(payments.length ? { payments } : {}),

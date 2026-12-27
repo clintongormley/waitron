@@ -431,13 +431,20 @@ it.each([false, true])(
         cardPaymentOf({
           id: "p2",
           applied: "4.00",
-          left: "4.00",
-          givenBack: "1.00",
+          left: "3.00",
+          givenBack: "0.00",
           tipLeft: "1.00",
           tip: "1.00",
         }),
         cardPaymentOf({ id: "p5", applied: "2.00", left: "0.00", tipLeft: "0.00" }),
         cardPaymentOf({ id: "p3", state: "pending", applied: "4.00", receivedAt: null }),
+        cardPaymentOf({
+          id: "old",
+          state: "pending",
+          readerChoice: "replace",
+          applied: "35.00",
+          receivedAt: null,
+        }),
         cardPaymentOf({ id: "p4", state: "declined", applied: "9.00", receivedAt: null }),
       ],
     });
@@ -504,9 +511,47 @@ it.each([false, true])(
       "Salad",
       "Booking payment",
       "Card",
-      "Card · No answer yet",
+      "Card",
     ]);
+    const waiting = dishes.at(-1)!;
+    expect(waiting.description).toBe("No answer yet");
+    expect(getComputedStyle(amounts[3]!).fontWeight).toBe("400");
+    const statusText = waiting.shadowRoot!.querySelector("#dish-description")!;
+    expect(getComputedStyle(statusText).color).not.toBe(getComputedStyle(amounts[3]!).color);
     for (const row of discountsShown)
       expect(row.shadowRoot?.querySelector("[data-discount-remove]")).toBeNull();
   },
 );
+
+it("lists an earlier refund once as Discount on the reopened bill", async () => {
+  const api = new TillApi();
+  vi.spyOn(api, "getBillBalance").mockResolvedValue(
+    balanceOf({
+      total: "35.40",
+      received: "28.90",
+      alreadyRefunded: "25.90",
+      outstanding: "6.50",
+      payments: [paymentOf({ applied: "4.00", left: "3.00", tipLeft: "0.00", givenBack: "0.00" })],
+    }),
+  );
+  vi.spyOn(api, "getTabLines").mockResolvedValue({
+    lines: [line({ unitPriceGross: "35.40" })],
+    revision: 2,
+    receiptTradingName: null,
+  });
+  const remaining = await readItemsSource(api, "wo-4");
+  const host = document.createElement("div");
+  render(
+    itemsPaid(
+      { amount: "5.00", tip: "0.00", dishes: [], source: billOf(), remaining: remaining! },
+      "Bill 2",
+    ).content,
+    host,
+  );
+  expect(
+    [...host.querySelectorAll("wt-dish-pick-row")].map((row) => [row.label, row.amount]).slice(1),
+  ).toEqual([
+    ["Cash", money("-3.00")],
+    ["Discount", money("-25.90")],
+  ]);
+});

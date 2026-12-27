@@ -77,6 +77,16 @@ it("shows the original payment and change above the bill’s net payments, pendi
       received,
       {
         ...received,
+        id: "replaced",
+        submissionId: "sub-old",
+        method: "card",
+        entry: "reader",
+        state: "pending",
+        readerChoice: "replace",
+        receivedAt: null,
+      },
+      {
+        ...received,
         id: "card",
         submissionId: "sub-card",
         kind: "share",
