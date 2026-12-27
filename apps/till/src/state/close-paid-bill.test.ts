@@ -869,6 +869,21 @@ describe("a reopened bill", () => {
     expect(till.till.closed.mock.calls[0]![2]).toBeUndefined();
   });
 
+  it.each([
+    [false, "Receipt not sent"],
+    [true, "Invoice correction not delivered"],
+  ])(
+    "says an email the box printed instead was not sent, and offers no print (full invoice: %s)",
+    async (fullInvoice, why) => {
+      const api = filed(corrected({ way: "printed", fullInvoice }));
+      const till = setUp({ reopened: 1, options: due, api });
+      await email(till);
+      expect(undelivered(till)).toMatchObject({ refunded: "Bill closed.", correction: true, why });
+      expect(undelivered(till)).not.toHaveProperty("print");
+      sentNothing(till);
+    },
+  );
+
   it("a lost answer files once, and says what became of the correction", async () => {
     const till = setUp({
       reopened: 1,

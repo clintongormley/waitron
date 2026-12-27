@@ -359,6 +359,35 @@ describe("a reopened bill with nothing owed", () => {
     expect(documentWindow(el)).toBeUndefined();
   });
 
+  it("says an email the box printed instead was not sent, and offers it again", async () => {
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      api: {
+        ...due,
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue({
+          ...NOT_DELIVERED,
+          actions: { ...NOT_DELIVERED.actions, email: { designation: "duplicate" } },
+        }),
+      },
+    });
+    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
+      box.status = "settled";
+      return { ...invoiceOf("120.00"), correction: { ...correction, way: "printed" } };
+    });
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)).toBeTruthy();
+    void emailWindow(el)!.send!("ana@example.com");
+    const shown = () => documentWindow(el);
+    await expect
+      .poll(() => text(shown()?.querySelector("[data-undelivered]")))
+      .toBe("Receipt not sent");
+    await expect
+      .poll(() => text(shown()?.querySelector("[data-test=email-invoice]")))
+      .toBe("Send by email");
+    expect(shown()!.querySelector("[data-print-undelivered]")).toBeNull();
+  });
+
   it("opens the window that prints the correction no printer took, by its sale", async () => {
     const reprintTransaction = vi.fn().mockResolvedValue(undefined);
     const { el, api, box } = await openPaid({

@@ -208,14 +208,17 @@ async function closePaidBill(
     const { correction } = ticket;
     const full = correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
     const documents = till.documentDelivery();
+    const said = (reason: StringKey) => ({
+      refunded: t("close_paid.closed"),
+      why: t(reason),
+      reason,
+      ...(correction && { correction: true as const }),
+    });
     const undelivered = (closed: "unassigned" | "unsent", reason: StringKey) => ({
       ticket,
       undelivered: {
-        refunded: t("close_paid.closed"),
-        why: t(reason),
-        reason,
+        ...said(reason),
         closed,
-        ...(correction && { correction: true as const }),
         print: {
           send: (printerId?: string) =>
             correction
@@ -234,14 +237,13 @@ async function closePaidBill(
     if (reopened) {
       // The box delivers a correction itself as it files it.
       if (!live()) return undefined;
-      if (!correction || correction.way === "printed" || correction.way === "emailed")
-        return { ticket };
+      if (!correction || correction.way === "emailed") return { ticket };
+      const reason = full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent";
+      if (correction.way === "printed")
+        return way === "email" ? { ticket, undelivered: said(reason) } : { ticket };
       return way !== "email" && !hasPrinter(till, undefined)
         ? unassigned()
-        : undelivered(
-            "unsent",
-            full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent",
-          );
+        : undelivered("unsent", reason);
     }
     if (way === "email") {
       let sent: boolean | void;
