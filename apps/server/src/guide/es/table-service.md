@@ -917,7 +917,7 @@ Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de i
 el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso o en la lista de **Mesas**.
 Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para enviar el pedido
 a cocina. Si la mesa estaba libre, el grupo ya queda sentado.
-Si el grupo ya ha pagado pero aún espera la comida, también tienes que aceptar los pedidos que lleguen desde otro móvil.
+Si el grupo ya ha pagado pero aún espera la comida, el pedido de un móvil que escanee el código después también espera tu confirmación.
 
 Toca **Rechazar** para rechazar el pedido. Los móviles de esa mesa no podrán volver a pedir
 hasta que sientes a un grupo o vuelvas a permitir los pedidos.

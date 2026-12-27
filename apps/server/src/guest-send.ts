@@ -449,9 +449,10 @@ export function acceptTableOrder(
       const at = deps.now();
       const checked = await tableAnswer(async () => {
         let request = body;
-        let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
-        if (row.reason === "first") {
-          if (partyId) expectedParty = await survivingParty(tx, partyId);
+        const paidTable = row.reason === "paid_table";
+        let expectedParty =
+          (review || paidTable) && partyId ? await survivingParty(tx, partyId) : partyId;
+        if (!partyId || (paidTable && !review)) {
           const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
           if (!current.error && current.partyId) {
             const open = current.bills.filter((bill) => !bill.paid);
@@ -776,7 +777,7 @@ export async function tableApproval(
   else if (order.noVisibleBills) {
     // Withdrawing a pay-first order can also leave an approved party without a visible bill.
     const bills = await readFamilyBills(tx, [order.partyId]);
-    if (bills.some((bill) => bill.status === "settled")) reasons.push("first");
+    if (bills.some((bill) => bill.status === "settled")) reasons.push("paid_table");
   }
   if (previous.dishes + dishes > doc.dishes) reasons.push("dishes");
   if (previous.cents + cents > doc.cents) reasons.push("cents");

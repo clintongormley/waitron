@@ -159,7 +159,7 @@ describe("the staff notices an open till keeps", () => {
     holdPressClock();
     const shell = el.shadowRoot!.querySelector("till-shell")!;
     shell.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
-    orders = [waiting];
+    orders = [{ ...waiting, reasons: ["paid_table"] }];
     await poll(el);
     const action = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip] wt-button");
     expect(action()).toBeNull();
@@ -170,6 +170,9 @@ describe("the staff notices an open till keeps", () => {
     pastEarlyPress();
     await userEvent.click(action()!);
     expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Table 12");
+    const reason = el.shadowRoot!.querySelector("wt-dialog")?.textContent;
+    expect(reason).toContain("Order at a table that has paid");
+    expect(reason).not.toContain(en["table.first_online"]);
   });
 
   it("forgets a locked Review when the table leaves the waiting list", async () => {

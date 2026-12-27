@@ -1493,6 +1493,9 @@ it.each(["served", "moved", "still waiting", "new bill", "joined", "join pending
           placeTableOrder({ ...deps, serving: () => true }, pass, { ...start, submissionId });
         const id = randomUUID();
         expect(await send(late.pass, id)).toMatchObject({ state: "waiting", submissionId: id });
+        expect(await inTx((tx) => tableGuestOrders(tx, at))).toMatchObject([
+          { reasons: ["paid_table"] },
+        ]);
         expect(await inTx((tx) => tableSummary(ring)(tx, other.pass, at))).toMatchObject({
           table: { bills: [] },
         });

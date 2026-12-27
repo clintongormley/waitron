@@ -14,10 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import {
-  phoneRowJoined,
-  phoneRowLabelled,
-} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import {
   makeT,
   panelReadFailure,
@@ -94,11 +91,6 @@ export class TableCodesPage extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-3);
-      }
-      wt-data-table::part(choice) {
-        padding-inline-start: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       dashboard-table-codes-limits-card {
         margin-block-start: var(--wt-space-5);
@@ -291,12 +283,7 @@ export class TableCodesPage extends LitElement {
       {
         key: "guests",
         label: t("table_codes.guests"),
-        cell: (zone) =>
-          html`${this.#state(zone)}${
-            isOn(zone) && this.#needsCloud
-              ? html`<div part="choice">${t("table_codes.on")}</div>`
-              : nothing
-          }`,
+        cell: (zone) => this.#state(zone),
       },
       ...(view?.zones.some(isOn)
         ? [
@@ -321,13 +308,7 @@ export class TableCodesPage extends LitElement {
         title: zone.name,
         end: this.#state(zone),
         detail: isOn(zone)
-          ? phoneRowJoined(
-              [
-                this.#needsCloud ? t("table_codes.on") : nothing,
-                phoneRowLabelled(t("table_codes.accept"), acceptedOn(zone)),
-              ],
-              " · ",
-            )
+          ? phoneRowLabelled(t("table_codes.first_orders"), acceptedOn(zone))
           : nothing,
       })}
       .rowHref=${zoneHref}

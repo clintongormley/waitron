@@ -120,7 +120,9 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     zones([zone("Bar")], "disconnected"),
     async (opened) => {
       await page.viewport(1280, 800);
-      await expect.poll(() => table(opened).querySelector("[part=choice]")).toBeTruthy();
+      await expect
+        .poll(() => words(table(opened).querySelectorAll("tbody td")[1]!))
+        .toBe("Needs Cloud");
     },
   ],
   "in the window of a zone that is off": [

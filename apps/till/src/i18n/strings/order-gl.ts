@@ -573,6 +573,7 @@ export const galicianOrderEntry = {
   "table.remove_selected": "Retira {n}",
   "table.reread_failed": "Actualizouse o pedido, pero non se puido volver ler a mesa.",
   "table.first_online": "Primeiro pedido en liña",
+  "table.paid_table": "Pedido nunha mesa xa pagada",
   "table.more_item": "1 artigo enviado en 10 minutos, {now} máis agora",
   "table.more_items": "{before} artigos enviados en 10 minutos, {now} máis agora",
   "table.this_item": "1 artigo neste pedido",

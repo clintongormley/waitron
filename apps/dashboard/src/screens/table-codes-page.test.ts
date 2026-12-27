@@ -185,8 +185,8 @@ it("a phone's row ends in On, Off or what is missing, with the receiving till be
     .poll(() => parts("end"))
     .toEqual(["On", "On", "Off", "Paid before sending", "No tables"]);
   expect(parts("detail")).toEqual([
-    "Orders to accept: Any till, alert after 90 seconds",
-    "Orders to accept: Counter till",
+    "First orders: Any till, alert after 90 seconds",
+    "First orders: Counter till",
     null,
     null,
     null,
@@ -215,24 +215,20 @@ it("names where orders are accepted, and only when a zone is on", async () => {
 });
 
 it.each(["disconnected", "not_ready"] as const)(
-  "a zone that is on needs Cloud and keeps its choice in small grey while the address is %s",
+  "a zone that is on needs Cloud and shows only its device while the address is %s",
   async (address) => {
     const { row, table } = await openPage(view([on, off], address));
-    const choice = row("Dining room").querySelector('[part~="choice"]')!;
-    expect(words(row("Dining room").querySelectorAll("td")[1]!)).toMatch(/^Needs Cloud/);
-    expect(words(choice)).toBe("On");
+    const cells = row("Dining room").querySelectorAll("td");
+    expect(words(cells[1]!)).toBe("Needs Cloud");
+    expect(words(cells[2]!)).toBe("Any till, alert after 90 seconds");
     expect(tone(row("Dining room"))).toBe("hollow");
-    const style = getComputedStyle(choice);
-    const status = getComputedStyle(choice.parentElement!);
-    expect(parseFloat(style.fontSize)).toBeLessThan(parseFloat(status.fontSize));
-    expect(style.color).not.toBe(status.color);
     expect(words(row("Terrace").querySelectorAll("td")[1]!)).toBe("Off");
     await page.viewport(390, 800);
     await expect
       .poll(() => table.shadowRoot!.querySelector("[part=phone-row-end]")?.textContent)
       .toContain("Needs Cloud");
     expect(words(row("Dining room").querySelector("[part=phone-row-detail]")!)).toBe(
-      "On · Orders to accept: Any till, alert after 90 seconds",
+      "First orders: Any till, alert after 90 seconds",
     );
   },
 );
@@ -680,7 +676,7 @@ it("lists each device with its profile and Any till last, named by what waits th
   );
   expect(devices()).toBeNull();
   await choose(ON);
-  await expect.poll(() => devices()?.label).toBe("Orders are accepted on");
+  await expect.poll(() => devices()?.label).toBe("First orders are accepted on");
   expect(devices()!.required).toBe(true);
   await userEvent.click(devices()!.shadowRoot!.querySelector(".trigger")!);
   const rows = () =>
@@ -806,7 +802,7 @@ it("takes the zone's new till after a sign-in when the person had not picked one
     takeHandOver: (key) => (key === "table-codes.zone-choice" ? carried : undefined),
   };
   const { devices, accepts, button } = await openZone(terrace("off", onBar), { continuation });
-  await expect.poll(() => devices()?.label).toBe("Orders are accepted on");
+  await expect.poll(() => devices()?.label).toBe("First orders are accepted on");
   expect(accepts()).toBe("Bar till");
   expect(button("Save").disabled).toBe(false);
 });

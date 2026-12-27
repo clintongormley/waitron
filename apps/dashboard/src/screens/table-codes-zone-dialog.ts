@@ -229,7 +229,7 @@ export class TableCodesZoneDialog extends LitElement {
       name="deviceId"
       search="auto"
       required
-      label=${t("table_codes.orders_on")}
+      label=${t("table_codes.first_orders_on")}
       .options=${[
         ...this.zone.devices.map(({ id, name, profile }) => ({
           value: id,
