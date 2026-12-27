@@ -7,20 +7,25 @@
 
 ## Rules only · One pull request
 
-For each new behaviour, add a case to `scripts/box/installer-reinstall.test.mjs`. Run `pnpm exec vitest run --maxWorkers=2 scripts/box/installer-reinstall.test.mjs`. Watch it fail for the expected reason, change only `scripts/box/installer-reinstall.mjs` and rerun to green. Keep existing policy cases as regression checks.
+K’s installer loop owns time, keys and calls to `nextInstallerStep`. Row 13 supplies its survey event and optional read-only inspection. No screen, writer, hardware probe or second loop. For each change below run `pnpm exec vitest run --maxWorkers=2 scripts/box/<file>.test.mjs`, see the new assertion fail, implement and rerun. Use scratch files and simulated commands or a headless emulator only.
 
-- [ ] **Survey before USB removal.** Run `readInstallerInventory({sourceRoot})` in a child process so checking for an empty disk leaves controls responsive. Combine all observations with K’s hardware readings. Match `classifyDisk`’s ID back to one drive. Test no target, two targets and a decoy USB. Refuse installation below 128,000,000,000 bytes before download and accept that boundary (watcher 02:18). Call `installerNameNotice` only for the selected Waitron drive. Give K’s loop one `observed` event with the observations and tag or null.
-- [ ] **Return or reinstall.** Drive `nextInstallerStep` with that event. Expect installed startup at 15 seconds. A key opens reinstall. Each keystroke renews the 120-second idle wait, then startup is immediate. Check a wrong name and the erase word fail with a readable tag, the exact accented name works, and an unreadable tag requires the configured word (`BORRAR`). Preserve A2486’s immediate startup on USB removal during those first 15 seconds (97587449f2) and its test when the branches meet.
-- [ ] **Erase permission.** Linux, unknown or damaged contents and Windows on an unclear connection require the word. Omit K’s final marker to model an interrupted install (watcher 02:18, row 14b). Expect damaged, with no automatic startup. After release verification, typed paths may write immediately. Only internal blank and Windows disks, including BitLocker, qualify unattended. Expect wait at 59,999 ms and write at 60,000 ms. A key stops the countdown indefinitely until Install now or Power off.
-- [ ] **Optional inspection.** Only on request during keyboard reinstall, call G’s `installer-disk-inspection.mjs` with the selected partition and encryption identifier (UUID), master key on standard input only (watcher 01:31). Test skip, wrong key, missing slot, failure and success. Keep last sale and unsent record count local. Every outcome still allows and requires typed confirmation. Discard late replies and await cleanup before restart.
+- [ ] **Survey.** In `installer-reinstall.mjs` take K’s hardware readings and the result of `readInstallerInventory` from K’s worker. Match `classifyDisk`’s selected ID to the drive for both size and `installerNameNotice`. Keep raw nameTag null and send the decoded tag separately. Test in `installer-reinstall.test.mjs` with a decoy USB and an unreadable tag. Pass zero or multiple targets through to policy. Map a failed survey, including worker failure, to an invalid observation for the existing refusal.
+- [ ] **Minimum size.** Require selected size in bytes or null on `observed` in `installer-policy.mjs`. Update fixtures in the three callers below. In `installer-policy.test.mjs` check refusal through public status before download for unknown size and one byte below 128,000,000,000, and acceptance at that boundary. Preserve installed startup, refusing an undersized reinstall at typed confirmation like a hardware fault (watcher 02:18 minimum, proposed handling).
+- [ ] **Interrupted install.** Propose K withhold the partition name until completion. The existing wrong-name case in `disk-state.test.mjs:209` covers this missing match. Confirm the marker with K through the watcher. Reuse the damaged-disk word prompt. Leave USB removal to A2486. Run the existing suites for typing, 15-second return, 120-second idle return, Linux, Windows, blank disks and stopping the 60-second countdown.
+- [ ] **Inspection.** Follow A2487’s plan at ffbd7f6a51, row 12. In the reinstall module only on explicit request in reinstall-screen, run `installer-disk-inspection.mjs <partition> <UUID>` for the selected encrypted partition with the master key on stdin, never as submit text. Test the call with a substitute command in the survey suite. Return only local lastSaleAt and unsentRecords on ok. Wrong-key, no-master-slot and unavailable leave confirmation unchanged, as does skipping. G tests disk access. K’s loop ignores stale replies and waits for command cleanup before startup or writing.
 
-Rerun the named suites together. Use scratch files, simulated commands and headless emulation only. No physical devices. K owns packaging, writing and restart. Lane P’s DESIGN-A2486-ROW13 screens and words follow separately. Update the survey gap in `docs/backlog/box.md`.
+Update the B3 backlog. Rerun the named suites together. Lane P’s screens and K’s packaging and loop integration follow separately.
 
 Land-check:
 product: 100-160
-tests: 150-230
+tests: 100-170
 files:
 - docs/superpowers/plans/2026-12-27-a2488-reinstall-rules.md
+- docs/backlog.md
 - docs/backlog/box.md
 - scripts/box/installer-reinstall.mjs
 - scripts/box/installer-reinstall.test.mjs
+- scripts/box/installer-policy.mjs
+- scripts/box/installer-policy.test.mjs
+- scripts/box/installer-drive.test.mjs
+- scripts/box/name-tag.test.mjs
