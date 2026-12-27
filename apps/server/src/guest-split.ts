@@ -23,7 +23,6 @@ import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { GuestPaymentRefusal } from "./guest-payment.js";
 import { GUEST_SHARE, GUEST_SPLIT } from "./guest-split-kinds.js";
 import { isServiceCommandRecorded, runServiceCommand } from "./parties.js";
-import { wasReopened } from "./receipt-version.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 
 type ChosenTip = { percent: number } | { amount: string } | null;
@@ -136,15 +135,9 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
   if (!latest) return null;
   const left = latest.total - covered;
   if (!isValidGuestCount(left) || decimalToCents(bill.outstanding) < left) return null;
-  const { workingOrderId } = bill;
-  const [order] = await tx
-    .select({ copied: workingOrders.beforeRestore })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, workingOrderId));
-  if (order!.copied || (await wasReopened(tx, workingOrderId))) return null;
   const shares = equalShares(bill.outstanding, left);
   const tip = tipsOffered ? latest.tip : null;
-  let paid = tip && "amount" in tip ? await tipsSince(tx, workingOrderId, tip.before) : ZERO;
+  let paid = tip && "amount" in tip ? await tipsSince(tx, bill.workingOrderId, tip.before) : ZERO;
   const tips = shares.map((share, index): string => {
     if (!tip) return ZERO;
     if ("percent" in tip) return guestTipAmount(share, tip.percent)!;
@@ -216,12 +209,7 @@ export async function setGuestSplit(
     async (): Promise<SavedSplit> => {
       if (!(await phonePaymentAvailable(tx, payment))) throw refuse("payment.not_offered");
       const bill = await readBillBalance(tx, billId, { now });
-      if (
-        bill.status !== "open" ||
-        bill.saleId ||
-        bill.cancelled ||
-        (await wasReopened(tx, billId))
-      )
+      if (bill.status !== "open" || bill.saleId || bill.cancelled)
         throw refuse("bill.closed", { billId });
       await refuseUnansweredCopiedBill(tx, [billId]);
       const active = await readGuestSplit(tx, bill, false);

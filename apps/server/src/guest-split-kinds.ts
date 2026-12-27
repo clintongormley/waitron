@@ -1,4 +1,5 @@
-// Imports nothing: a restore bundles this without the code that reads bills.
+// Apart from `guest-split.ts` because a restore uses `GUEST_SPLIT`: a restore program importing that
+// file loads the `@waitron/ui-core` style files as it starts, and exits where it cannot find them.
 
 /** The service command holding a bill's split. The highest `no` counts, never the latest time: the
  * box's clock can be set back. */

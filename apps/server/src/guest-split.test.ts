@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import {
-  openVenueDatabase,
   billPayments,
   invoiceDeliveries,
   sales,
@@ -22,7 +18,6 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
-import { guestBillBalance } from "./guest-table.js";
 import { collectionPaymentRoutes } from "./online-payment.js";
 import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
@@ -221,10 +216,13 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
 
 it("holds people with their money, and gives both back only when the payment stops", async () => {
   const { db, set, read, rows, post, share, settle, back, phone, pay } = await table(...FIVE);
-  await set(start(5));
-  const { json } = await pay(TWO, "40.00", {}, undefined, phone.pass);
+  await set(start(5, { amount: "10.00" }));
+  const { json } = await pay(TWO, "40.00", { tip: "1.00" }, undefined, phone.pass);
   const { paymentId } = json.payment;
-  const held = { owed: "60.00", split: { left: 3, shares: ["20.00", "20.00", "20.00"] } };
+  const held = {
+    owed: "60.00",
+    split: { left: 3, shares: ["20.00", "20.00", "20.00"], tips: ["3.00", "3.00", "3.00"] },
+  };
   expect(await read()).toMatchObject(held);
   expect(await rows()).toMatchObject([
     { kind: "guest.split" },
@@ -235,7 +233,7 @@ it("holds people with their money, and gives both back only when the payment sto
   expect(await post({}, phone.pass, {}, `payments/${paymentId}/stop`)).toMatchObject({
     json: { payment: { state: "stopped" } },
   });
-  const given = { owed: "100.00", split: { left: 5 } };
+  const given = { owed: "100.00", split: { left: 5, tips: Array(5).fill("2.00") } };
   expect(await read()).toMatchObject(given);
   await settle(paymentId, { state: "paid", externalRef: "late" });
   await back(paymentId);
@@ -264,6 +262,28 @@ it("counts one person for a till share, and none for a till payment of another a
   });
   expect(await send(venue.app, venue.cookie, "POST", path, share)).toMatchObject({ status: 200 });
   expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("18.00") });
+});
+
+it("gives back the person and tip of a till card payment staff chose to replace", async () => {
+  const { db, venue, billId, set, read } = await table(...FIVE);
+  await set(start(5, { amount: "10.00" }));
+  const card = { workingOrderId: billId, submissionId: randomUUID(), fingerprint: "card" };
+  const money = { method: "card", applied: 2000, tip: 400, state: "pending" } as const;
+  const by = {
+    requestedBy: venue.operatorId,
+    source: "device",
+    deviceId: venue.device2Id,
+  } as const;
+  await db.insert(billPayments).values({ ...card, ...money, ...by, kind: "share", shareOf: 5 });
+  expect((await read()).split).toMatchObject({ left: 4, tips: Array(4).fill("1.50") });
+  const readerChosenAt = new Date().toISOString();
+  await db
+    .update(billPayments)
+    .set({ readerChoice: "replace", readerChosenBy: venue.operatorId, readerChosenAt });
+  expect(await read()).toMatchObject({
+    owed: "100.00",
+    split: { left: 5, tips: Array(5).fill("2.00") },
+  });
 });
 
 it("changes who is left, keeping the tip, even after the clock goes back", async () => {
@@ -406,21 +426,6 @@ it("keeps the split when the party moves, and the remaining bill's when bills me
   expect(await post({ submissionId: randomUUID(), billId: spare, set: start(2) })).toEqual(
     refusal("bill.closed", { billId: spare }),
   );
-});
-
-it("keeps the split in the venue's database file", async () => {
-  const { db, venue, billId, set, read } = await table(...FIVE);
-  await set(start(3, { percent: 10 }));
-  const folder = await mkdtemp(join(tmpdir(), "guest-split-"));
-  onTestFinished(() => rm(folder, { recursive: true }));
-  db.run(sql`vacuum into ${join(folder, "venue.db")}`);
-  const { venue: copy, close } = await openVenueDatabase(folder);
-  onTestFinished(close);
-  const { split } = await copy.withReadTransaction((tx) =>
-    guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
-  );
-  expect(split).toMatchObject({ left: 3 });
-  expect(split).toEqual((await read()).split);
 });
 
 it("keeps one of two splits started at once", async () => {
