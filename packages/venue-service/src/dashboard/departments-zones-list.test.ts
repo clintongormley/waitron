@@ -62,7 +62,7 @@ it("keeps departments expanded with each active zone indented below its owning r
     ["zone:z4", "2"],
   ]);
   expect(table.shadowRoot!.querySelectorAll(".tree-toggle")).toHaveLength(0);
-  expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(4);
+  expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(0);
 });
 function policyCells(table: Element) {
   return Object.fromEntries(
@@ -84,13 +84,6 @@ it("shows explicit equal zone choices and shows a dash for inheritance and leave
   });
   for (const policy of table.shadowRoot!.querySelectorAll("[part~=policy]"))
     expect(getComputedStyle(policy).fontStyle).toBe("normal");
-});
-it("paints the drag grip in the same muted colour as an inherited setting", async () => {
-  const { table } = await wideSetup();
-  const row = table.shadowRoot!.querySelector('[data-row-key="zone:z1"]')!;
-  const grip = row.querySelector('wt-icon[name="grip"]')!;
-  const inherited = row.querySelector('[part="inherited"]')!;
-  expect(getComputedStyle(grip).color).toBe(getComputedStyle(inherited).color);
 });
 it("shows a counter-service zone's own timing, and leaves a table-service department's blank once no zone uses counter service", async () => {
   const { el, table } = await wideSetup();
@@ -262,13 +255,13 @@ it("makes no floor-plan read, on mount or when a zone's menu opens", async () =>
   ]);
 });
 
-it("keeps the floor-plan link out of the zone's menu", async () => {
+it("offers only Edit and Delete for an assigned zone even with another department", async () => {
   const { table } = await setup();
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(
     [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
-  ).toEqual(["Edit", "Move to department…", "Delete…"]);
+  ).toEqual(["Edit", "Delete…"]);
   expect(
     [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),
   ).toEqual([["Edit", "/venue-operations/department/d1/view/zones/zone/z1"]]);

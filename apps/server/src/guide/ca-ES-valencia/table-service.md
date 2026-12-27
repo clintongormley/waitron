@@ -1766,8 +1766,7 @@ de **Taules** quan servisques clients asseguts, i la zona de recollida des de **
 lliures comandes.
 En **Departaments**, fes clic en una fila per a editar-la. Mantín premuda la tecla Ctrl (Cmd
 al Mac) mentre fas clic en la fila o en **Edita** del seu menú **⋮** per a obrir-la en una pestanya
-nova i conservar la llista en la pestanya actual. Arrossega una zona per la seua nansa per a canviar
-l’ordre que veus en la caixa.
+nova i conservar la llista en la pestanya actual.
 
 Quan edites una zona, tria **Hereta** en cada opció de servei que vulgues que seguisca el seu
 departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria **Servei de

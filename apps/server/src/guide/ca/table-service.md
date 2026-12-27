@@ -1675,8 +1675,7 @@ Si serveixes clients asseguts a la barra i també hi lliures comandes per recoll
 recollida. Dibuixa els seients a **Plànols de sala**. A la caixa, tria la zona dels seients a **Taules**
 quan atenguis clients asseguts i la zona de recollida a **Taulell** quan lliuris comandes.
 A **Departaments**, fes clic en una fila per editar-la. Mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic a
-la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual. Arrossega una zona pel tirador per canviar
-l’ordre en què apareix a la caixa.
+la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual.
 
 Quan editis una zona, tria **Hereta** en els ajustos de servei que vols que segueixin els del
 departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria

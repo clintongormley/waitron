@@ -16,7 +16,6 @@ import "./departments-list.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 type List = HTMLElement & {
-  onMoveFailure: HTMLElementTagNameMap["departments-list"]["onMoveFailure"];
   api: VenueServiceApi;
   model: VenueServiceView;
   updateComplete: Promise<unknown>;
@@ -221,23 +220,6 @@ describe("department list", () => {
     },
   );
 
-  it("explains why a device profile prevents the move", async () => {
-    const el = await setup();
-    const request = vi.fn().mockRejectedValue({ code: "zone.profile_in_use" });
-    el.onMoveFailure = vi.fn();
-    el.api = new VenueServiceApi(request);
-    find(el, "[data-test=zone-grip-z1]")!.focus();
-    await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
-
-    await expect
-      .poll(() => vi.mocked(el.onMoveFailure).mock.lastCall?.[0])
-      .toBe("A device profile would have no allowed zone left in its department.");
-    expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
-      departmentId: "d2",
-      beforeZoneId: null,
-    });
-  });
-
   it("shows service columns and only active department and zone rows", async () => {
     await viewport(1280);
     const el = await setup();
@@ -272,7 +254,6 @@ describe("department list", () => {
     };
     const name = middle(row.querySelector('[part~="item-name"]')!);
     for (const control of [
-      row.querySelector('wt-icon[name="grip"]')!,
       ...(width === 390 ? [] : [row.querySelector('[part="inherited"]')!]),
       row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
     ]) {
@@ -431,8 +412,6 @@ describe("department list", () => {
     const name = band.querySelector('[part~="department-name"]')!;
     expect(getComputedStyle(name)).toMatchObject({ fontSize: "15px", lineHeight: "21px" });
     const zone = find(el, '[data-row-key="zone:z1"]')!;
-    const grip = zone.querySelector('[part="zone-grip"]')!.getBoundingClientRect();
-    expect(grip.left).toBeCloseTo(name.getBoundingClientRect().left - 12, 0);
     const cap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-cell-name-max-width"));
     expect(name.getBoundingClientRect().width).toBeGreaterThan(cap);
     if (width === 732)
@@ -454,7 +433,7 @@ describe("department list", () => {
         zones: [zonePolicy("z1", "table", null)],
       },
     });
-    host.style.width = "280px";
+    host.style.width = "244px";
     await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
     const band = find(el, '[data-row-key="department:d1"]')!;
     const zone = find(el, '[data-row-key="zone:z1"]')!;
@@ -472,7 +451,7 @@ describe("department list", () => {
       expect(lineHeight(band, part), part).toBe(lineHeight(zone, part));
     expect(lineHeight(band, "department-name")).toBe("21px");
   });
-  it("keeps every phone menu's and handle's keyboard outline in the card and uncovered", async () => {
+  it("keeps every phone menu's keyboard outline in the card and uncovered", async () => {
     await viewport(390);
     const el = await setup({
       ...model,
@@ -515,32 +494,30 @@ describe("department list", () => {
     for (const [index, row] of lines.entries()) {
       const menu = row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
       menus.push(menu.getBoundingClientRect());
-      const grip = row.querySelector<HTMLElement>('[part~="zone-grip"]');
       const covered = lines[index + 1]?.getBoundingClientRect().top ?? Infinity;
-      for (const control of grip ? [menu, grip] : [menu]) {
-        const name = `${row.dataset.rowKey} ${control === menu ? "menu" : "handle"}`;
-        control.focus();
-        expect(control.matches(":focus-visible"), name).toBe(true);
-        const style = getComputedStyle(control);
-        expect(style.outlineStyle, name).toBe("solid");
-        const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
-        const box = control.getBoundingClientRect();
-        expect.soft(box.top - reach, `${name} top`).toBeGreaterThanOrEqual(inside.top);
+      const control = menu;
+      const name = row.dataset.rowKey!;
+      control.focus();
+      expect(control.matches(":focus-visible"), name).toBe(true);
+      const style = getComputedStyle(control);
+      expect(style.outlineStyle, name).toBe("solid");
+      const reach = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const box = control.getBoundingClientRect();
+      expect.soft(box.top - reach, `${name} top`).toBeGreaterThanOrEqual(inside.top);
+      expect
+        .soft(box.bottom + reach, `${name} bottom`)
+        .toBeLessThanOrEqual(Math.min(covered, inside.bottom));
+      expect.soft(box.left - reach, `${name} left`).toBeGreaterThanOrEqual(inside.left);
+      expect.soft(box.right + reach, `${name} right`).toBeLessThanOrEqual(inside.right);
+      for (const y of [box.top + 1, box.bottom - 1])
         expect
-          .soft(box.bottom + reach, `${name} bottom`)
-          .toBeLessThanOrEqual(Math.min(covered, inside.bottom));
-        expect.soft(box.left - reach, `${name} left`).toBeGreaterThanOrEqual(inside.left);
-        expect.soft(box.right + reach, `${name} right`).toBeLessThanOrEqual(inside.right);
-        for (const y of [box.top + 1, box.bottom - 1])
-          expect
-            .soft(
-              control.contains(
-                (control.getRootNode() as ShadowRoot).elementFromPoint(box.left + box.width / 2, y),
-              ),
-              `${name} pressable at ${y}`,
-            )
-            .toBe(true);
-      }
+          .soft(
+            control.contains(
+              (control.getRootNode() as ShadowRoot).elementFromPoint(box.left + box.width / 2, y),
+            ),
+            `${name} pressable at ${y}`,
+          )
+          .toBe(true);
     }
     for (const [index, box] of menus.entries()) {
       expect.soft(box.height).toBeGreaterThanOrEqual(44);
@@ -789,7 +766,6 @@ describe("department list", () => {
     ["open-department-d1", "open-department", { departmentId: "d1" }],
     ["add-zone-d1", "add-zone", { departmentId: "d1" }],
     ["edit-zone-z1", "edit-zone", { zoneId: "z1" }],
-    ["move-to-department-z1", "move-to-department", { zoneId: "z1" }],
     ["delete-zone-z1", "delete-zone", { zoneId: "z1" }],
     ["delete-department-d1", "delete-department", { departmentId: "d1" }],
     ["delete-department-d2", "delete-department", { departmentId: "d2" }],

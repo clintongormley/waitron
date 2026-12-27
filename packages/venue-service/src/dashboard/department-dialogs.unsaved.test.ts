@@ -159,35 +159,32 @@ it("replacing a dialog cancels its leave question and ignores retained old butto
   expect(unload()).toBe(false);
 });
 
-it.each(["add-to-department", "move-to-department"] as const)(
-  "%s keeps its destination through the leave question and reconnect",
-  async (kind) => {
-    const el = await mount({ kind, row: { id: "z1", name: "Patio" } });
-    const box =
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!;
-    await chooseOption(box, "d2");
-    expect(unload()).toBe(true);
-    const close = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
-    await choose("keep");
-    expect(await close).toBe(false);
-    expect(box.value).toBe("d2");
-    el.remove();
-    expect(unload()).toBe(false);
-    await new Promise((r) => setTimeout(r, 0));
-    app.shadowRoot!.append(el);
-    await el.updateComplete;
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
-        .value,
-    ).toBe("d2");
-    expect(unload()).toBe(true);
-    const discard = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
-    await choose("discard");
-    expect(await discard).toBe(true);
-    await expect.poll(() => el.dialog).toBeUndefined();
-    expect(unload()).toBe(false);
-  },
-);
+it("Add to a department keeps its destination through the leave question and reconnect", async () => {
+  const el = await mount({ kind: "add-to-department", row: { id: "z1", name: "Patio" } });
+  const box =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!;
+  await chooseOption(box, "d2");
+  expect(unload()).toBe(true);
+  const close = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
+  await choose("keep");
+  expect(await close).toBe(false);
+  expect(box.value).toBe("d2");
+  el.remove();
+  expect(unload()).toBe(false);
+  await new Promise((r) => setTimeout(r, 0));
+  app.shadowRoot!.append(el);
+  await el.updateComplete;
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
+      .value,
+  ).toBe("d2");
+  expect(unload()).toBe(true);
+  const discard = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
+  await choose("discard");
+  expect(await discard).toBe(true);
+  await expect.poll(() => el.dialog).toBeUndefined();
+  expect(unload()).toBe(false);
+});
 
 it.each(cases)(
   "$kind keeps input arriving during its save dirty against the submitted name",

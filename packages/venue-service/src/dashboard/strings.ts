@@ -614,10 +614,6 @@ const en = {
   "venue.paid": "Paid",
   "venue.none": "None",
   "venue.rename": "Rename",
-  "venue.move_to_department": "Move {zone} to another department",
-  "venue.move_to_department_dialog": "Move to department…",
-  "venue.reorder_zone": "Reorder: {zone}",
-  "venue.zone_position": "{zone} is now {index} of {total} in {department}.",
   "venue.department_name_taken": "A department with this name already exists.",
   "venue.counter_has_tables":
     "{zoneName} has tables, and Counter service needs a zone without tables.",
@@ -1691,10 +1687,6 @@ const es: Record<keyof typeof en, string> = {
   "venue.paid": "Pago",
   "venue.none": "Ninguno",
   "venue.rename": "Cambiar nombre",
-  "venue.move_to_department": "Mover {zone} a otro departamento",
-  "venue.move_to_department_dialog": "Mover a departamento…",
-  "venue.reorder_zone": "Cambiar orden: {zone}",
-  "venue.zone_position": "{zone} está ahora en la posición {index} de {total} en {department}.",
   "venue.department_name_taken": "Ya existe un departamento con este nombre.",
   "venue.counter_has_tables":
     "{zoneName} tiene mesas, y el servicio en mostrador requiere una zona sin mesas.",
@@ -2359,10 +2351,6 @@ const ca = {
   "venue.paid": "Pagat",
   "venue.none": "Cap",
   "venue.rename": "Canvia el nom",
-  "venue.move_to_department": "Mou {zone} a un altre departament",
-  "venue.move_to_department_dialog": "Mou a un departament…",
-  "venue.reorder_zone": "Reordena: {zone}",
-  "venue.zone_position": "{zone} ara ocupa la posició {index} de {total} a {department}.",
   "venue.department_name_taken": "Ja hi ha un departament amb aquest nom.",
   "venue.counter_has_tables":
     "{zoneName} té taules i el servei de taulell necessita una zona sense taules.",
@@ -4356,10 +4344,6 @@ const gl = {
   "venue.paid": "Pagado",
   "venue.none": "Ningún",
   "venue.rename": "Cambia o nome",
-  "venue.move_to_department": "Move {zone} a outro departamento",
-  "venue.move_to_department_dialog": "Move a outro departamento…",
-  "venue.reorder_zone": "Cambia a orde de {zone}",
-  "venue.zone_position": "{zone} ocupa agora o posto {index} de {total} en {department}.",
   "venue.department_name_taken": "Xa hai un departamento con ese nome.",
   "venue.counter_has_tables":
     "{zoneName} ten mesas. O servizo de mostrador precisa unha zona sen mesas.",
@@ -4804,11 +4788,6 @@ const eu = {
   "venue.paid": "Ordainduta",
   "venue.none": "Bat ere ez",
   "venue.rename": "Aldatu izena",
-  "venue.move_to_department": "Eraman «{zone}» beste sail batera",
-  "venue.move_to_department_dialog": "Eraman beste sail batera…",
-  "venue.reorder_zone": "Aldatu ordena: {zone}",
-  "venue.zone_position":
-    "«{zone}» eremuaren kokapen berria «{department}» sailean: {index}/{total}.",
   "venue.department_name_taken": "Badago izen hori duen sail bat.",
   "venue.counter_has_tables":
     "«{zoneName}» eremuak mahaiak ditu eta mostradoreko zerbitzuak mahairik gabeko eremua behar du.",

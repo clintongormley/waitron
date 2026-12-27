@@ -92,10 +92,8 @@ export class VenueDepartmentsShell extends LitElement {
   @property({ attribute: false }) retry!: () => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
   @state() private missing?: "department" | "zone";
-  @state() private moveFailure: string | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = undefined;
-    this.moveFailure = null;
   });
   readonly #publishSaved = (answer: VenueServiceModel): void => {
     this.model = { ...this.model, ...answer };
@@ -373,24 +371,6 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#refresh(generation);
     if (this.#current(generation)) this.busy = false;
   }
-  async #moved(event: CustomEvent<{ zoneId: string; focus?: boolean }>) {
-    const path = location.pathname,
-      generation = this.#generation;
-    await this.#written(event);
-    if (!event.detail.focus) return;
-    await this.updateComplete;
-    const list = this.shadowRoot!.querySelector("departments-list");
-    await list?.updateComplete;
-    const table = list?.shadowRoot?.querySelector("wt-data-table");
-    await table?.updateComplete;
-    if (!this.#current(generation) || this.busy || this.dialog || location.pathname !== path)
-      return;
-    const target =
-      table?.shadowRoot?.querySelector<HTMLElement>(
-        `[data-test="zone-grip-${CSS.escape(event.detail.zoneId)}"]`,
-      ) ?? list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]");
-    target?.focus();
-  }
   #written(event: Event) {
     event.stopPropagation();
     return this.#refreshAfterWrite();
@@ -613,10 +593,6 @@ export class VenueDepartmentsShell extends LitElement {
         .api=${this.api}
         .model=${this.model}
         .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
-        .onMoveFailure=${(message: string | null) => {
-          this.missing = undefined;
-          this.moveFailure = message;
-        }}
         @open-department=${this.#open}
         @edit-zone=${this.#openZone}
         @edit-description=${this.#openDescription}
@@ -629,7 +605,7 @@ export class VenueDepartmentsShell extends LitElement {
                   ? "venue.department_link_unavailable"
                   : "venue.zone_not_found",
               )
-            : this.moveFailure,
+            : null,
           t("venue.close_notice"),
           "row-refusal",
         )}
@@ -678,10 +654,8 @@ export class VenueDepartmentsShell extends LitElement {
         @delete-department=${this.#openDialog}
         @add-zone=${this.#openDialog}
         @add-to-department=${this.#openDialog}
-        @move-to-department=${this.#openDialog}
         @delete-zone=${this.#openDialog}
         @saved=${this.#saved}
-        @zone-moved=${this.#moved}
         @zone-change=${this.#openZone}
         ?inert=${this.busy}
       >

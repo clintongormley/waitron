@@ -1745,7 +1745,6 @@ de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida 
 **Mostrador** cuando entregues pedidos.
 En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
-Arrastra una zona por su asa para cambiar el orden en la caja.
 
 Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
 departamento. El botón con borde indica la opción del departamento. Para la recogida, elige

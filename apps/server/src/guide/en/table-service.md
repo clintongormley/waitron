@@ -1669,8 +1669,7 @@ If you serve guests seated at a bar and also hand over pickup orders there, make
 pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Tables**
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
 In **Departments**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
-the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab. Drag a zone by its handle to change
-the order you see on the till.
+the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab.
 
 When editing a zone, choose **Inherit** for any service setting you want it to follow from
 its department. The outlined button shows the department's choice. For pickup, choose

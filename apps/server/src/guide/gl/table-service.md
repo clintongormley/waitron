@@ -1796,7 +1796,7 @@ entregar os pedidos.
 
 En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e manter
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
-no seu menú **⋮**. Arrastra a zona pola asa para cambiar a orde no punto de venda.
+no seu menú **⋮**.
 
 Ao editar unha zona, escolle **Herdar** nos axustes de servizo que queiras tomar do departamento.
 O botón co bordo marcado indica a opción do departamento. Para a recollida, escolle **Servizo

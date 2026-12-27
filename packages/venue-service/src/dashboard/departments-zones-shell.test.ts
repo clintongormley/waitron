@@ -93,18 +93,6 @@ it("Add zone takes the row's department rather than the address", async () => {
     departmentId: "d2",
   });
 });
-it("Move to department opens the picker for the chosen zone", async () => {
-  const model = structuredClone(zonesModel);
-  const row = { id: "z1", name: "Terrace", active: true };
-  model.floorZones = [row];
-  const shell = await mount(undefined, undefined, model);
-  emit(shell, "move-to-department", { zoneId: row.id });
-  await shell.updateComplete;
-  expect(shell.shadowRoot!.querySelector("department-dialogs")!.dialog).toEqual({
-    kind: "move-to-department",
-    row,
-  });
-});
 it("a deleted editor identity closes while its list remains visible", async () => {
   const shell = await mount("/venue-operations/department/d1/view/zones/zone/z1");
   shell.model = { ...shell.model, zones: shell.model.zones.filter((row) => row.id !== "z1") };
@@ -130,38 +118,7 @@ it("a successful editor write followed by a failed refresh closes and reports on
     .toBe("The venue configuration could not be loaded.");
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
 });
-it("a keyboard move refreshes the assignment and returns focus to the moved zone grip", async () => {
-  const next = structuredClone(zonesModel);
-  next.zones[0]!.departmentId = "d2";
-  let finish!: () => void;
-  const shell = await mount(undefined, (async (path, method = "GET") => {
-    if (method !== "GET") return undefined;
-    if (path === "/management-api/zones") return next.floorZones;
-    if (path === "/management-api/venue-service") {
-      await new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      return next;
-    }
-    return { tables: [] };
-  }) as DashboardRequest);
-  const list = shell.shadowRoot!.querySelector("departments-list")!;
-  await list.updateComplete;
-  const table = list.shadowRoot!.querySelector("wt-data-table")!;
-  await table.updateComplete;
-  table.shadowRoot!.querySelector<HTMLElement>('[data-test="zone-grip-z1"]')!.focus();
-  await userEvent.keyboard(" ");
-  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(() => shell.getAttribute("aria-busy")).toBe("true");
-  finish();
-  await expect.poll(() => shell.model.zones[0]!.departmentId).toBe("d2");
-  await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-  await expect
-    .poll(() => table.shadowRoot!.activeElement)
-    .toBe(table.shadowRoot!.querySelector('[data-test="zone-grip-z1"]'));
-});
-it("a second completed move queues another refresh while the first read is pending", async () => {
+it("a second completed write queues another refresh while the first read is pending", async () => {
   let reads = 0;
   let finish!: () => void;
   const shell = await mount(undefined, (async (path) => {
@@ -174,9 +131,10 @@ it("a second completed move queues another refresh while the first read is pendi
       });
     return structuredClone(zonesModel);
   }) as DashboardRequest);
-  emit(shell, "zone-moved", { zoneId: "z1" });
+  const dialogs = shell.shadowRoot!.querySelector("department-dialogs")!;
+  dialogs.dispatchEvent(new Event("written"));
   await expect.poll(() => reads).toBe(1);
-  emit(shell, "zone-moved", { zoneId: "z2" });
+  dialogs.dispatchEvent(new Event("written"));
   finish();
   await expect.poll(() => reads).toBe(2);
   await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
