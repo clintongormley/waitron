@@ -194,7 +194,8 @@ export const startEn = {
   "admin.next": "Next",
 
   "successor.heading": "Another box may have taken over",
-  "successor.reason": "This box recorded a handover. Restoring this backup loses all later work.",
+  "successor.reason": "Restoring this backup loses all later work.",
+  "successor.unknown": "If there is a replacement box, it is switched off for good.",
   "successor.gone": "The replacement box{id} is switched off for good.",
   "successor.problem": "Confirm that the replacement box is switched off for good.",
   "old_box.heading": "The old box may still be working",
@@ -416,8 +417,8 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.next": "Siguiente",
 
   "successor.heading": "Puede que otro servidor haya tomado el relevo",
-  "successor.reason":
-    "Este servidor registró un traspaso. Al restaurar esta copia se pierde todo el trabajo posterior.",
+  "successor.reason": "Al restaurar esta copia se pierde todo el trabajo posterior.",
+  "successor.unknown": "Si hay un servidor de sustitución, está apagado para siempre.",
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
   "successor.problem": "Confirma que el servidor de sustitución está apagado para siempre.",
   "old_box.heading": "Puede que el servidor anterior siga funcionando",
@@ -647,8 +648,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.next": "Següent",
 
   "successor.heading": "Pot ser que un altre servidor hagi pres el relleu",
-  "successor.reason":
-    "Aquest servidor ha registrat un traspàs. En restaurar aquesta còpia es perd tota la feina posterior.",
+  "successor.reason": "En restaurar aquesta còpia es perd tota la feina posterior.",
+  "successor.unknown": "Si hi ha un servidor de substitució, està apagat definitivament.",
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
   "successor.problem": "Confirma que el servidor de substitució està apagat definitivament.",
   "old_box.heading": "Pot ser que el servidor anterior encara funcioni",
@@ -669,6 +670,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
+  "successor.reason": "En restaurar esta còpia es perd tota la faena posterior.",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
   "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
   "cloud_sign_in.copy":

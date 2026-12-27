@@ -197,8 +197,8 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "admin.back": "Volve",
   "admin.next": "Seguinte",
   "successor.heading": "É posible que outro servidor tomase o relevo",
-  "successor.reason":
-    "Este servidor rexistrou un traspaso. Ao restaurar esta copia pérdese todo o traballo posterior.",
+  "successor.reason": "Ao restaurar esta copia pérdese todo o traballo posterior.",
+  "successor.unknown": "Se hai un servidor de substitución, está apagado permanentemente.",
   "successor.gone": "O servidor de substitución {id} está apagado permanentemente.",
   "successor.problem": "Confirma que o servidor de substitución está apagado permanentemente.",
   "old_box.heading": "É posible que o servidor anterior siga funcionando",

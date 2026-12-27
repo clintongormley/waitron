@@ -1365,7 +1365,9 @@ it.each([
   expect(text(q(el, "#successor-reason"))).toBe(words("successor.reason"));
   expect(q(el, "#successor-reason svg")).not.toBeNull();
   const tick = successorTick(el);
-  expect(text(tick.labels![0])).toBe(`${words("successor.gone").replace("{id}", id)}*`);
+  expect(text(tick.labels![0])).toBe(
+    `${words(id ? "successor.gone" : "successor.unknown").replace("{id}", id)}*`,
+  );
   expect(tick.required).toBe(true);
   expect(tick.checked).toBe(false);
   expect(errorUnder(tick)).toBeUndefined();

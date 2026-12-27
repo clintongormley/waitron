@@ -1042,7 +1042,9 @@ describe("the backup file's check page", () => {
     expect(q(el, "[data-test=successor-gone]")).toBeNull();
     await review(el);
     expect(tick().checked).toBe(false);
-    expect(words(tick().labels![0])).toBe("The replacement box is switched off for good.*");
+    expect(words(tick().labels![0])).toBe(
+      "If there is a replacement box, it is switched off for good.*",
+    );
   });
 
   it("one press stages the file once", async () => {
