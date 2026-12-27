@@ -28,7 +28,7 @@ export const INSTALLER_TIMINGS_MS = Object.freeze({
  * @property {boolean} clockSet
  * @property {number} requestId  the last find-network, set-clock or download issued; 0 before the first
  * @property {number|null} deadlineMs
- * @property {null|{reason:string, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, releaseVersion:string|null}} refusal
+ * @property {null|{reason:string, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, releaseVersion:string|null, writingStarted?:boolean}} refusal
  * @property {{key:string, params:object}} message  the last message, repeated by final phases
  * @typedef {'wait'|'find-network'|'set-clock'|'download'|'confirm-erase'|'write-owned-target'|'boot-installed'|'power-off'|'refuse'} InstallerAction
  * @typedef {object} InstallerDecision  frozen
@@ -183,7 +183,11 @@ function refuse(state, reason, hardware, releaseVersion = null) {
   return decide(state, "refuse", {
     phase: "refused",
     deadlineMs: null,
-    refusal: Object.freeze(details),
+    refusal: Object.freeze(
+      reason === "sequence-invalid"
+        ? { ...details, writingStarted: state.phase === "writing" || state.phase === "remove-usb" }
+        : details,
+    ),
     message: message("installer.refused", details),
   });
 }
@@ -482,7 +486,10 @@ export function nextInstallerStep(state, event) {
       requestId: null,
       message: timed.message,
       deadlineMs: null,
-      state: timed,
+      state:
+        timed.phase === "booting" && (e.kind === "usb-removed" || e.kind === "usb-inserted")
+          ? makeState({ ...timed, usbPresent: e.kind === "usb-inserted" })
+          : timed,
     });
   const adapterPhase = ADAPTER_PHASES[/** @type {keyof typeof ADAPTER_PHASES} */ (e.kind)];
   if (adapterPhase !== undefined && adapterPhase !== timed.phase)
@@ -495,8 +502,9 @@ export function nextInstallerStep(state, event) {
     return ready.phase === "loading" ? enterLoading(ready, {}) : decide(ready, "wait");
   }
   if (e.kind === "usb-removed") {
+    if (timed.phase === "waitron-found" || timed.phase === "remove-usb")
+      return bootInstalled(timed, { usbPresent: false });
     if (!timed.ramReady) return refuse(timed, "usb-removed-early", null);
-    if (timed.phase === "remove-usb") return bootInstalled(timed, { usbPresent: false });
     return decide(timed, "wait", { usbPresent: false });
   }
   if (e.kind === "usb-inserted") return decide(timed, "wait", { usbPresent: true });

@@ -17,6 +17,7 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-color-primary-hover": ["#09607a", "#8ae2fd"],
   "--wt-color-primary-disabled": ["#7acae9", "#16353e"],
   "--wt-color-on-primary-disabled": ["#ffffff", "#91a9b2"],
+  "--wt-color-warning": ["#8a5300", "#f2b24c"],
   "--wt-color-danger": ["#b3261e", "#ff7f73"],
   "--wt-color-danger-hover": ["#9a1f18", "#ffa197"],
   "--wt-color-on-danger": ["#ffffff", "#2a0705"],

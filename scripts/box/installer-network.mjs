@@ -1,5 +1,7 @@
 import { exactRecord, safeInteger } from "./upgrades/contracts.mjs";
 
+export const installerSsid = "Waitron-Instalar";
+
 /** Spec §5.3 items 2 and 4; joinWithin reuses the one minute. The spec's calls, not separately the owner's. */
 export const NETWORK_TIMINGS_MS = Object.freeze({
   hotspotAfter: 60_000,
