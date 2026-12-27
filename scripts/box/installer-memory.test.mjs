@@ -134,14 +134,16 @@ it("retries discovery and a failed network tick without restarting discovery aft
 });
 
 it("withholds removal when a mapped volume under a USB partition is mounted", async () => {
-  const rows = deviceRows([
-    {
-      tran: "usb",
-      mountpoints: [null],
-      children: [{ ...stick, tran: null, children: [{ mountpoints: ["/mnt"] }] }],
-    },
-  ]);
-  expect(installerStatus((await boot({ devices: async () => rows })).state).safeToRemove).toBe(
-    false,
-  );
+  const volumes = (mount) =>
+    deviceRows([
+      {
+        tran: "usb",
+        mountpoints: [null],
+        children: [{ ...stick, tran: null, children: [{ mountpoints: [mount] }] }],
+      },
+    ]);
+  const removal = async (mount) =>
+    installerStatus((await boot({ devices: async () => volumes(mount) })).state).safeToRemove;
+  expect(await removal("/mnt")).toBe(false);
+  expect(await removal(null)).toBe(true);
 });

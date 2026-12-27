@@ -506,6 +506,8 @@ Two sticks sharing a single identifier stop the survey. The return command under
 and eMMC partition names. The [memory installer](../superpowers/plans/2026-12-27-k-b3-memory.md)
 packages the survey and runs it separately because checking a blank drive can take minutes.
 Connecting the reinstall screen and checking a physical stick remain open.
+For the restart step, allow for an unformatted USB drive left plugged in. Without a filesystem
+identifier, the installer treats it as a possible return of the stick and keeps waiting.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).
 The other-system label still requires the erase word, even if a lost partition entry leaves
 FAT and Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).
