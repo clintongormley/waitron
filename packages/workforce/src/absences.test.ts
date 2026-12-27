@@ -289,23 +289,17 @@ it("shows local starts once and removes future work from the draft and published
       preview,
     } as const;
     await run((tx) => setAbsenceStatus(tx, decision));
-    expect(
-      (await db.execute(sql`select id from shifts where roster_version_id=${draft}`)).rows,
-    ).toEqual([]);
-    expect(
-      (await db.execute(sql`select id from shifts where roster_version_id=${rosterVersionId}`))
-        .rows,
-    ).toEqual(expect.arrayContaining([{ id: started }, { id: other }]));
-    expect(
-      (
-        await db.execute(
-          sql`select status, published_at from roster_versions r join shifts s on s.roster_version_id=r.id where s.id=${future}`,
-        )
-      ).rows,
-    ).toEqual([{ status: "superseded", published_at: "2026-01-01T00:00:00Z" }]);
-    expect(
-      (await db.execute(sql`select id from shift_swaps where from_shift_id=${future}`)).rows,
-    ).toEqual([{ id: history }]);
+    const ids = async (version: string) =>
+      (await db.execute(sql`select id from shifts where roster_version_id=${version}`)).rows;
+    expect(await ids(draft)).toEqual([]);
+    expect(await ids(rosterVersionId)).toEqual(
+      expect.arrayContaining([{ id: started }, { id: other }]),
+    );
+    const archived = await db.execute(sql`
+      select status, published_at from roster_versions r join shifts s on s.roster_version_id=r.id where s.id=${future}`);
+    expect(archived.rows).toEqual([{ status: "superseded", published_at: "2026-01-01T00:00:00Z" }]);
+    const swaps = await db.execute(sql`select id from shift_swaps where from_shift_id=${future}`);
+    expect(swaps.rows).toEqual([{ id: history }]);
   } finally {
     vi.useRealTimers();
   }

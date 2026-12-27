@@ -157,6 +157,14 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
     .where(eq(shiftSwaps.id, input.swapId));
   if (input.decision === "approved") {
     const { fromShiftId, toShiftId, requestedByPersonId, toPersonId } = row.swap;
+    const { rows } = await tx.execute(sql`
+      select 1 from shifts s join absences a on
+        (s.id=${fromShiftId} and a.person_id=${toPersonId}) or
+        (s.id=${toShiftId} and a.person_id=${requestedByPersonId})
+      where a.status='approved'
+        and date(s.starts_at, s.starts_offset_minutes || ' minutes') between a.starts_on and a.ends_on
+      limit 1`);
+    if (rows.length) throw new AppError("swap.not_found", { swapId: input.swapId });
     await tx.update(shifts).set({ personId: toPersonId }).where(eq(shifts.id, fromShiftId));
     if (toShiftId !== null) {
       await tx

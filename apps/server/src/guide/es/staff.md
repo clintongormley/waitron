@@ -407,6 +407,8 @@ gestionas el cuadrante y guardas un cambio de persona u horario en cualquiera de
 eliminas uno, la solicitud desaparece del horario de ambas personas. Esto también retira las
 solicitudes pendientes de aprobación.
 
+En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
+
 ## Horas y descansos {#hours}
 
 Al iniciar sesión, comprueba el turno que aparece bajo tu nombre si lo hay. Pulsa

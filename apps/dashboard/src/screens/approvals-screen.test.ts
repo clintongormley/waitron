@@ -50,6 +50,7 @@ const swap: PendingSwap = {
   paused: false,
 };
 const absence: PendingAbsence = {
+  preview: { remove: [], keep: [] },
   id: "ab1",
   personId: "p1",
   kind: "holiday",
@@ -312,7 +313,8 @@ describe("approvals-screen", () => {
   });
 });
 
-it("refreshes displayed absences when their data changes elsewhere", async () => {
+const changes = ["absences", "shifts", "roster_versions"] as const;
+it.each(changes)("refreshes displayed absences on %s changes", async (type) => {
   const liveData = new LiveData();
   const api = Object.assign(stubApi(), { liveData });
   const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
@@ -322,7 +324,7 @@ it("refreshes displayed absences when their data changes elsewhere", async () =>
   const rows = (): unknown[] => (el as unknown as Record<string, unknown[]>)["absences"]!;
   await vi.waitFor(() => expect(rows()?.length).toBeGreaterThan(0));
   vi.mocked(api.listPendingAbsences).mockResolvedValue([]);
-  liveData.invalidate([{ type: "absences", id: "changed-elsewhere" }]);
+  liveData.invalidate([{ type, id: "changed-elsewhere" }]);
   await vi.waitFor(() => expect(rows()).toEqual([]));
   expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
 });
@@ -338,13 +340,45 @@ describe("approvals-screen — remaining decisions", () => {
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
   });
 
+  it("shows each affected shift, sends those hours and refreshes a refused approval", async () => {
+    const earlier = {
+      ...swap.fromShift,
+      startsAt: "2026-12-07T08:00:00Z",
+      endsAt: "2026-12-07T11:00:00Z",
+    };
+    const preview = { remove: [swap.fromShift], keep: [earlier] };
+    const day = { ...absence, startsOn: "2026-12-07", endsOn: "2026-12-07" };
+    const read = vi.fn().mockResolvedValue([day]);
+    read.mockResolvedValueOnce([{ ...day, preview }]);
+    const api = stubApi({
+      listPendingAbsences: read,
+      decideAbsence: vi.fn().mockRejectedValue({ code: "absence.shifts_changed" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    const row = () => find(el, "[data-test=absence-ab1]")!;
+    const [remove, keep] = row().querySelectorAll(".muted");
+    expect(remove!.textContent).toContain(t("approvals.remove_one"));
+    expect(remove!.textContent).toContain("22:00–02:00 (+1)");
+    expect(keep!.textContent).toContain(t("approvals.keep_one"));
+    expect(keep!.textContent).toContain("09:00–13:00");
+    find(el, "[data-test=approve-absence-ab1]")!.click();
+    await flush(el);
+    expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "approved", preview);
+    expect(row().querySelector(".muted")).toBeNull();
+    expect(
+      find<HTMLElementTagNameMap["wt-banner"]>(el, "#absences-h ~ .list-refusal > wt-banner")
+        ?.message,
+    ).toBe(codeMessage("absence.shifts_changed"));
+  });
+
   it("approves an absence → calls decideAbsence with 'approved' and reloads the queues", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-absence-ab1]")!.click();
     await flush(el);
-    expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith("ab1", "approved");
+    expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith("ab1", "approved", absence.preview);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
   });
 
@@ -355,7 +389,7 @@ describe("approvals-screen — remaining decisions", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-absence-ab1]")!.click();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reject-absence-ab1]")!.click();
     await flush(el);
-    expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith("ab1", "approved");
+    expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith("ab1", "approved", absence.preview);
   });
 });
 

@@ -393,6 +393,8 @@ torns estan publicats sense canvis. Si gestiones el quadrant i deses un canvi de
 en qualsevol dels dos torns, o n’elimines un, el canvi obert desapareix de l’horari de totes dues
 persones. Això també retira les ofertes que esperen la decisió d’un responsable.
 
+A **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Quan l’aproves, es treuen els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigni a algú un torn que comenci en un dia d’absència aprovat.
+
 ## Hores i descansos {#hours}
 
 Quan inicies la sessió, comprova el torn que apareix sota el teu nom, si n’hi ha un. Tria **Fitxa l’entrada**, o

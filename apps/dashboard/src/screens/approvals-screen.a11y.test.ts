@@ -46,6 +46,7 @@ const swaps: PendingSwap[] = [
 ];
 const absences: PendingAbsence[] = [
   {
+    preview: { remove: [], keep: [] },
     id: "ab1",
     personId: "p1",
     kind: "holiday",

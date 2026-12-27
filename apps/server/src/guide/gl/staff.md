@@ -228,6 +228,8 @@ Antes de aprobar un cambio de quenda, abre **Equipo → Aprobacións** e revisa 
 
 Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a data e as horas publicadas de que se está a modificar o cadro desa quenda. **Acepta** en **O meu horario** e **Aproba** e **Rexeita** en **Aprobacións** volven aparecer cando as dúas quendas se publican sen cambios. Se xestionas o cadro e gardas un cambio de persoa ou de horas nunha das quendas, ou eliminas unha delas, a proposta desaparece dos horarios das dúas persoas. Tamén se retiran as ofertas pendentes da decisión dun responsable.
 
+En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
+
 ## Horas e descansos {#hours}
 
 Ao iniciar sesión, revisa a quenda se aparece baixo o teu nome. Para comezar a traballar, escolle **Ficha a entrada**. Para abrir o punto de venda sen fichar, escolle **Non estou a traballar**. Neste último caso, o inicio de sesión non conta como uso do punto de venda. Se entras durante un descanso, escolle **Remata o descanso** para retomar o traballo ou **Agora non** para abrir o punto de venda. Nese caso, o inicio de sesión si conta como uso.

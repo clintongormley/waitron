@@ -140,6 +140,7 @@ export interface PendingSwap {
 }
 
 export interface PendingAbsence {
+  preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
   kind: string;
@@ -357,8 +358,13 @@ export class StaffApi extends AccountApi {
   listPendingAbsences(): Promise<PendingAbsence[]> {
     return this.#request<PendingAbsence[]>("/management-api/absences", "GET");
   }
-  decideAbsence(absenceId: string, decision: "approved" | "rejected"): Promise<void> {
+  decideAbsence(
+    absenceId: string,
+    decision: "approved" | "rejected",
+    preview?: PendingAbsence["preview"],
+  ): Promise<void> {
     return this.#request<void>(`/management-api/absences/${absenceId}/decide`, "POST", {
+      ...(preview && { preview }),
       decision,
     });
   }

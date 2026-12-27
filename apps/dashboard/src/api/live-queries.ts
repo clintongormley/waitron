@@ -342,7 +342,7 @@ export const QUERY_DEPENDENCIES = {
   listStaffPage: ["persons", "person_roles", "roles"],
   listAccessRoles: ["roles", "person_roles"],
   getStaffRoster: ["persons"],
-  listPendingAbsences: ["absences"],
+  listPendingAbsences: ["absences", "shifts", "roster_versions"],
   listPendingSwaps: ["shift_swaps", "shifts", "roster_versions"],
   listMenus: ["menus", "sections", "section_members"],
   getMenuStructure: ["sections", "section_members", "menus"],

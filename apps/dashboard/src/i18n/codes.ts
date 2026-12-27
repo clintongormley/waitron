@@ -2805,6 +2805,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Ese cambio de turno ya no se puede aceptar.",
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
+  "absence.shifts_changed": {
+    en: "The shifts on these days have changed.",
+    es: "Los turnos de estos días han cambiado.",
+    "ca-ES": "Els torns d’aquests dies han canviat.",
+    "ca-ES-valencia": "Els torns d’estos dies han canviat.",
+    "gl-ES": "As quendas destes días cambiaron.",
+    "eu-ES": "Egun hauetako txandak aldatu dira.",
+  },
   "absence.not_found": {
     "eu-ES": "Ezin izan da lanetik kanpoko egun horien eskaera aurkitu.",
     "ca-ES": "No s’ha trobat l’absència.",

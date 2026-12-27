@@ -640,11 +640,8 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
 
   it("refuses unseen shifts and a second decision in either direction", async () => {
     const app = mountApp();
-    const id = await insertAbsence(suite.db, {
-      personId,
-      startsOn: "2099-03-03",
-      endsOn: "2099-03-03",
-    });
+    const date = "2099-03-03";
+    const id = await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date });
     const decide = (decision: string, preview?: unknown) =>
       send(app, "POST", `/management-api/absences/${id}/decide`, { body: { decision, preview } });
     const read = async () => {
