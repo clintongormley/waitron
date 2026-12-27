@@ -20,6 +20,7 @@ export const ORDER_EVENT_KINDS = [
   "draft.taken_over",
   "draft.submitted",
   "draft.discarded",
+  "bill.closed",
 ] as const;
 const orderEventKind = enumType(ORDER_EVENT_KINDS);
 
@@ -34,7 +35,7 @@ export const orderEvents = table(
     partyId: id("party_id"),
     groupId: id("group_id"),
     draftId: id("draft_id"),
-    // Dish events outlive a removed line or working order.
+    // Dish and bill events outlive a removed line or working order.
     lineId: id("line_id"),
     fromOrderId: id("from_order_id"),
     toOrderId: id("to_order_id"),
@@ -83,6 +84,9 @@ export const orderEvents = table(
     index("order_events_draft_idx").on(t.draftId),
     index("order_events_line_idx").on(t.lineId),
     index("order_events_from_order_idx").on(t.fromOrderId),
+    index("order_events_bill_closed_idx")
+      .on(t.at, t.fromOrderId)
+      .where(sql`${t.kind} = 'bill.closed'`),
     check("order_events_kind_ck", enumCheck(t.kind)),
     check(
       "order_events_dish_ck",
@@ -105,6 +109,13 @@ export const orderEvents = table(
             and ${t.actorId} is null and ${t.actorDeviceId} is null
           else (${t.actorId} is null) <> (${t.actorDeviceId} is null)
         end)`,
+    ),
+    check(
+      "order_events_bill_ck",
+      sql`${t.kind} not like 'bill.%' or
+        (${t.fromOrderId} is not null and ${t.actorId} is null and ${t.actorDeviceId} is null
+          and ${t.fromPerson} is null and ${t.toPerson} is null
+          and json_extract(${t.detail}, '$.source') is 'business_day_close')`,
     ),
     check(
       "order_events_draft_ck",

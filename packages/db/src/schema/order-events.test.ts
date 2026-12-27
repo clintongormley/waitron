@@ -132,6 +132,25 @@ describe("order events", () => {
     expect(insert("draft.discarded", day)).toEqual({ actor_id: null });
   });
 
+  it("keeps the day close's end of a bill, which names the bill and nobody", async () => {
+    const day = JSON.stringify({ source: "business_day_close" });
+    const insert = (order: string | null, person: string | null, detail = day) =>
+      suite.db.get(sql`
+        insert into order_events (id, kind, at, from_order_id, actor_id, detail)
+        values (${newId()}, 'bill.closed', ${AT}, ${order}, ${person}, ${detail})
+        returning from_order_id
+      `);
+    expect(insert("ended-order", null)).toEqual({ from_order_id: "ended-order" });
+    for (const [order, person, detail] of [
+      [null, null, day],
+      ["ended-order", ACTOR, day],
+      ["ended-order", null, "{}"],
+    ] as const) {
+      const error = await captureError(() => insert(order, person, detail));
+      expect(checkFailed(error, "order_events_bill_ck"), `${order} ${person} ${detail}`).toBe(true);
+    }
+  });
+
   it("refuses to credit a dish event to a person who does not exist", async () => {
     const insert = (actor: string) =>
       suite.db.get<{ actor_id: string }>(sql`
