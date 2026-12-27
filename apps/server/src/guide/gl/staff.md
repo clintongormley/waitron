@@ -252,13 +252,13 @@ Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retrocede
 
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.
 
-Ao revisar unha quenda rematada, podes cambiar **Departamento** para toda a quenda ou premer
+Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.
+
+Se o local ten varios departamentos, ao revisar unha quenda rematada podes cambiar **Departamento** para toda a quenda ou escoller
 **Engade un cambio de departamento** e indicar a hora do cambio. Podes escoller varios departamentos.
-Se só cambias os departamentos, **Garda** conserva as fichaxes. Se tamén cambias as horas,
+Se só cambias os departamentos, **Garda** conserva as fichaxes e non envía nada á persoa. Se tamén cambias as horas,
 os departamentos actualízanse no momento e a persoa recibe as horas propostas.
 Volve descargar o ficheiro para a asesoría se a corrección afecta un mes que xa enviaches.
-
-Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.
 
 No panel, abre **Equipo** e escolle **Por aprobar**. Verás as mesmas listas que no punto de venda. En **Cambios solicitados**, escolle **Aproba** ou **Rexeita** na solicitude. En **En desacordo**, compara as horas propostas coa resposta da persoa e escolle o botón co seu nome, por exemplo **Acepta a hora de Ana**, cando estea dispoñible.
 

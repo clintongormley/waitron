@@ -470,9 +470,9 @@ hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 
-Al revisar un turno terminado, puedes cambiar **Departamento** para todo el turno o pulsar
+Si el local tiene varios departamentos, al revisar un turno terminado puedes cambiar **Departamento** para todo el turno o pulsar
 **Añadir un cambio de departamento** e indicar la hora del cambio. Puedes elegir varios departamentos.
-Si solo cambias los departamentos, **Guardar** conserva los fichajes. Si también cambias las horas,
+Si solo cambias los departamentos, **Guardar** conserva los fichajes y no envía nada a la persona. Si también cambias las horas,
 los departamentos se actualizan al momento y la persona recibe las horas propuestas.
 Vuelve a descargar el archivo para la asesoría si la corrección afecta a un mes que ya enviaste.
 

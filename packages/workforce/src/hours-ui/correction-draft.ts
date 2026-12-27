@@ -4,7 +4,7 @@ import { html, nothing } from "lit";
 import { originalEntry } from "../effective-entries.js";
 import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
 import { countedRows, type FixRow } from "./fix-my-hours-rows.js";
-import { managerDayRows, type ManagerDay } from "./hours-day-editor.js";
+import { dayOffsetSuffix, managerDayRows, type ManagerDay } from "./hours-day-editor.js";
 import { offsetChoices, timeDraft, wallTime } from "./time.js";
 import { hoursText } from "./strings.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -109,60 +109,70 @@ export function departmentFields(
     update(tips);
   };
   const select = (index: number) =>
-    html`<wt-combobox
-      multiple
-      variant="boxed"
-      label-above
-      .disabled=${disabled}
-      .label=${hoursText(locale, "hours.department")}
-      .options=${options}
-      .values=${shift.changes[index]!.departments}
-      .error=${attempted && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
-      @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
-    ></wt-combobox>`;
+    html`<div>
+      <span class="clock-label" aria-hidden="true">${hoursText(locale, "hours.department")}</span>
+      <wt-combobox
+        multiple
+        hide-label
+        .disabled=${disabled}
+        .label=${hoursText(locale, "hours.department")}
+        .options=${options}
+        .values=${shift.changes[index]!.departments}
+        .error=${attempted && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
+        @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
+      ></wt-combobox>
+    </div>`;
+  const date = local(shift.start, zone).slice(0, 10);
   return html`${select(0)}
-    ${shift.changes.map(({ at }, i) =>
-      !i
-        ? nothing
-        : html` <div class="time-row">
-              <div>
-                <span class="clock-label" aria-hidden="true"
-                  >${hoursText(locale, "hours.changes_at")} <strong>*</strong></span
-                >
-                <wt-input
-                  type="time"
-                  required
-                  variant="outlined"
-                  .disabled=${disabled}
-                  name=${"change-time-" + draft.tips!.indexOf(saved) + "-" + i}
-                  .label=${hoursText(locale, "hours.changes_at")}
-                  .value=${at ? local(at, zone).slice(11, 16) : ""}
-                  .error=${attempted && !ordered(shift, i) ? hoursText(locale, "hours.change_order") : ""}
-                  @wt-change=${(e: CustomEvent<{ value: string }>) =>
-                    edit((rows) => {
-                      const date = local(shift.start, zone).slice(0, 10);
-                      const time = e.detail.value;
-                      rows[i]!.at = time
-                        ? ([date, nextDate(date)]
-                            .flatMap((day) => localTimeOccurrences(day, time, zone))
-                            .map((d) => d.getTime())
-                            .find((t) => t >= shift.start) ?? 0)
-                        : 0;
-                    })}
-                ></wt-input>
-              </div>
-              ${select(i)}
-            </div>
-            <div class="shift-remove">
-              <wt-button
-                class="shift-action remove"
-                variant="ghost"
+    ${shift.changes.map(({ at }, i) => {
+      if (!i) return nothing;
+      const suffix = at ? dayOffsetSuffix(local(at, zone).slice(0, 10), date) : "";
+      const error = !at
+        ? "attendance.time_required"
+        : i === 1
+          ? "hours.change_outside"
+          : "hours.change_order";
+      return html` <div class="time-row break-pair">
+          <div>
+            <span class="clock-label" aria-hidden="true"
+              >${hoursText(locale, "hours.changes_at")} <strong>*</strong></span
+            >
+            <div class="time-field">
+              <wt-input
+                type="time"
+                required
+                variant="outlined"
                 .disabled=${disabled}
-                @click=${() => edit((rows) => rows.splice(i, 1))}
-                >${hoursText(locale, "hours.remove_change")}</wt-button
-              >
-            </div>`,
-    )}
+                name=${"change-time-" + draft.tips!.indexOf(saved) + "-" + i}
+                .label=${hoursText(locale, "hours.changes_at") + suffix}
+                .value=${at ? local(at, zone).slice(11, 16) : ""}
+                .error=${attempted && !ordered(shift, i) ? hoursText(locale, error) : ""}
+                @wt-change=${(e: CustomEvent<{ value: string }>) =>
+                  edit((rows) => {
+                    const time = e.detail.value;
+                    rows[i]!.at = time
+                      ? ([date, nextDate(date)]
+                          .flatMap((day) => localTimeOccurrences(day, time, zone))
+                          .map((d) => d.getTime())
+                          .find((t) => t >= shift.start) ?? 0)
+                      : 0;
+                  })}
+              ></wt-input
+              >${suffix ? html`<span class="day-offset" aria-hidden="true">${suffix.trim()}</span>` : nothing}
+            </div>
+          </div>
+          ${select(i)}
+        </div>
+        <div class="shift-remove">
+          <wt-button
+            class="shift-action remove"
+            variant="ghost"
+            .disabled=${disabled}
+            @click=${() => edit((rows) => rows.splice(i, 1))}
+            >${hoursText(locale, "hours.remove_change")}</wt-button
+          >
+        </div>`;
+    })}
     <wt-button
       class="shift-action"
       variant="ghost"

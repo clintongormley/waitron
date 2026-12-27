@@ -451,11 +451,11 @@ descans no té final abans de l’eixida del torn, omple el seu **Final del desc
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Guarda i envia a** la persona treballadora.
 
-Quan revises un torn acabat, pots canviar **Departament** per a tot el torn o prémer
+Si el local té diversos departaments, quan revises un torn acabat pots canviar **Departament** per a tot el torn o prémer
 **Afig un canvi de departament** i indicar l’hora del canvi. Pots triar diversos departaments.
-Si només canvies els departaments, **Guarda** conserva els fitxatges. Si també canvies les hores,
+Si només canvies els departaments, **Guarda** conserva els fitxatges i no envia res a la persona. Si també canvies les hores,
 els departaments s’actualitzen al moment i la persona rep les hores proposades.
-Torna a baixar el fitxer per a la assessoria si la correcció afecta un mes que ja has enviat.
+Torna a baixar el fitxer per a la gestoria si la correcció afecta un mes que ja has enviat.
 
 Al tauler, obri **Equip** i tria **Per aprovar**. Mostra les mateixes llistes que la caixa.
 Tria **Aprova** o **Rebutja** en una sol·licitud a **Canvis demanats**. A **En desacord**, compara

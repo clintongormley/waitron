@@ -1079,6 +1079,7 @@ it("saves just the second shift's departments without asking the worker or requi
   const { el, sent } = await departmentDialog();
   const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
   expect(fields).toHaveLength(2);
+  expect(fields[1]!.hideLabel).toBe(true);
   expect(fields[1]!.values).toEqual(["bar"]);
   await userEvent.click(fields[1]!);
   await page.getByRole("option", { name: "Deli" }).click();
@@ -1101,7 +1102,10 @@ it("keeps department changes ordered within the shift and asks for a reason when
   await userEvent.click(save(el));
   expect(sent).toEqual([]);
   const name = "change-time-0-1";
+  const change = field(el, name) as HTMLElementTagNameMap["wt-input"];
+  expect.soft(change.error).toBe("Enter a valid time.");
   await fill(el, name, "12:00");
+  expect.soft(change.error).toBe("The change must be inside the shift.");
   expect(save(el).disabled).toBe(true);
   await fill(el, name, "10:30");
   await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
@@ -1157,4 +1161,15 @@ it("does not save the same departments in another order", async () => {
   expect(save(el).disabled).toBe(false);
   await bar.click();
   expect(save(el).disabled).toBe(true);
+});
+
+it("marks a change on the following day visually and in its spoken label", async () => {
+  const { el } = await departmentDialog();
+  await fill(el, "attendanceDate3", "2026-01-06");
+  await fill(el, "attendanceTime3", "02:00");
+  await page.getByRole("button", { name: "Add a change of department" }).last().click();
+  await fill(el, "change-time-1-1", "01:00");
+  const change = field(el, "change-time-1-1") as HTMLElementTagNameMap["wt-input"];
+  expect.soft(change.label).toBe("Changes at (+1)");
+  expect(change.parentElement!.querySelector(".day-offset")?.textContent).toBe("(+1)");
 });
