@@ -405,6 +405,15 @@ i el nou també en va emetre una factura. Si els clients van pagar en els dos se
 [retorna el pagament del nou](table-service.md#give-money-back).
 Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
 
+Si els clients van pagar només en l’antic i el compte va quedar sense pagar en el nou, el mateix
+menjar s’ha facturat dos vegades. Corregix-ho quan hagen tornat els registres de l’antic. Obri el
+compte en **Busca un compte**, [tria **Reobri el compte**](table-service.md#bill-switcher) i toca
+una taula lliure. Allí, [selecciona tots els plats](table-service.md#portions) i cancel·la’ls junts.
+Acaba abans del final de la jornada o el nou emetrà un altre tiquet pels plats que queden. Si
+[Enviament fiscal](fiscal-filing.md) mostra com a rebutjat el tiquet de l’antic, no reòbrigues el
+compte. Si el reobris en el Taulell, cancel·la els plats d’un en un. La comanda buida s’hi queda
+fins al tancament de la jornada.
+
 Respon per les [comandes en línia per recollir](table-service.md#copied-collection) a **Busca un compte**.
 
 L’avís dels informes també indica si hi ha factures retornades registrades, independentment

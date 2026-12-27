@@ -372,6 +372,14 @@ it. If the guests paid on both boxes, refund this box's payment
 ([how](table-service.md#give-money-back)). If you can export reports, **Download spreadsheet**
 saves the same list for your accountant.
 
+If the guests paid only on the old box and this box left its bill unpaid, the same meal has been
+invoiced twice. Put it right once the old box's records are back. Open the bill in **Find a bill**,
+[choose **Reopen bill**](table-service.md#bill-switcher) and pick a free table. There,
+[select every dish](table-service.md#portions) and cancel them together. Finish before the day
+ends, or this box issues another receipt for the dishes left. If [Fiscal filing](fiscal-filing.md)
+shows the old box's receipt as rejected, do not reopen the bill. If you reopen it on the Counter
+instead, cancel the dishes one at a time; the empty order stays there until the day closes.
+
 Answer for [online orders for collection](table-service.md#copied-collection) in **Find a bill**.
 
 The report notice also tells you when returned invoices are recorded, independently of the dates
