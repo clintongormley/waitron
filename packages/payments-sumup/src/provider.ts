@@ -486,7 +486,8 @@ export class SumUpCloudProvider implements PaymentProvider {
         continue;
       }
       if (retry.dueAt <= at) {
-        const card = await this.lookupCapturedCard(row.externalRef, row.amount);
+        const guest = row.source === "customer";
+        const card = await this.lookupCapturedCard(row.externalRef, row.amount, guest);
         if (signal?.aborted) return null;
         retry.attempts += 1;
         if (card !== undefined) {
@@ -497,7 +498,12 @@ export class SumUpCloudProvider implements PaymentProvider {
                 !signal?.aborted &&
                 fillCapturedCard(
                   tx,
-                  { provider: SUMUP_PROVIDER, paymentRef: ref, externalRef: row.externalRef },
+                  {
+                    provider: SUMUP_PROVIDER,
+                    paymentRef: ref,
+                    externalRef: row.externalRef,
+                    guest,
+                  },
                   card,
                 ),
             );
@@ -520,14 +526,14 @@ export class SumUpCloudProvider implements PaymentProvider {
     return Number.isFinite(nextDueAt) ? new Date(nextDueAt) : null;
   }
 
-  private async lookupCapturedCard(externalRef: string, amount: Decimal) {
+  private async lookupCapturedCard(externalRef: string, amount: Decimal, guest: boolean) {
     try {
       const t = await this.opts.client.findTransaction({ id: externalRef });
       if (
         t?.id === externalRef &&
         t.status === "SUCCESSFUL" &&
         compareDecimal(t.amount, amount) === 0 &&
-        (t.currency === undefined || t.currency === CURRENCY)
+        (t.currency === CURRENCY || (!guest && t.currency === undefined))
       )
         return cardFromTransaction(t);
     } catch {

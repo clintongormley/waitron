@@ -528,15 +528,22 @@ function ownedBy(owners: CollectionOwners) {
   );
 }
 
-function emptyReaderCard() {
+function emptyCaptureCard() {
   return and(
     eq(payments.state, "captured"),
-    isNotNull(payments.readerId),
     isNull(payments.cardScheme),
     isNull(payments.cardLast4),
     isNull(payments.cardEntryMode),
     isNull(payments.cardAuthCode),
   );
+}
+
+function guestCheckout() {
+  return and(eq(payments.source, "customer"), isNotNull(payments.checkoutId));
+}
+
+function readerCapture() {
+  return and(ne(payments.source, "customer"), isNotNull(payments.readerId));
 }
 
 export async function listCapturesMissingCard(
@@ -547,6 +554,7 @@ export async function listCapturesMissingCard(
 ) {
   const rows = await db
     .select({
+      source: payments.source,
       paymentRef: payments.paymentRef,
       externalRef: sql<string>`${payments.externalRef}`,
       amount: payments.amount,
@@ -559,7 +567,8 @@ export async function listCapturesMissingCard(
         gte(payments.settledAt, since.toISOString()),
         isNotNull(payments.externalRef),
         ownedBy(owners),
-        emptyReaderCard(),
+        emptyCaptureCard(),
+        or(guestCheckout(), readerCapture()),
       ),
     );
   return rows.map(withDecimalAmount);
@@ -567,18 +576,29 @@ export async function listCapturesMissingCard(
 
 export async function fillCapturedCard(
   tx: Transaction,
-  key: Key & { externalRef: string },
+  key: Key & { externalRef: string; guest?: boolean },
   card: CardDetails,
 ): Promise<boolean> {
   const [row] = await tx
     .update(payments)
-    .set({
-      cardScheme: card.scheme,
-      cardLast4: card.last4,
-      cardEntryMode: card.entryMode,
-      cardAuthCode: card.authCode,
-    })
-    .where(and(keyWhere(key), eq(payments.externalRef, key.externalRef), emptyReaderCard()))
+    .set(
+      key.guest
+        ? { cardLast4: card.last4 }
+        : {
+            cardScheme: card.scheme,
+            cardLast4: card.last4,
+            cardEntryMode: card.entryMode,
+            cardAuthCode: card.authCode,
+          },
+    )
+    .where(
+      and(
+        keyWhere(key),
+        eq(payments.externalRef, key.externalRef),
+        emptyCaptureCard(),
+        key.guest ? guestCheckout() : readerCapture(),
+      ),
+    )
     .returning({ id: payments.id });
   return row !== undefined;
 }
