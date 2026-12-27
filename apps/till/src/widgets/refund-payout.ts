@@ -2,10 +2,19 @@ import { html, type LitElement } from "lit";
 import { cashFrom, readRefundDrawer } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { RefundRight } from "../state/bill-state.js";
-import { centsToDecimal, stringToCents } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  MONEY_SCALE,
+  stringToCents,
+  toScale,
+} from "@waitron/shared";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import {
   refundSubmissionFor,
+  typedAmount,
   type RefundAsk,
   type RefundSubmission,
 } from "../state/bill-payment.js";
@@ -27,6 +36,21 @@ export function missingRefundRight(
   return (["sale.refund", "payment.take"] as const).find(
     (right) => rights.includes(right) && !permissions.includes(right),
   );
+}
+
+/** What a refund's amount field holds, at the money scale, or null when it is not above zero and up
+ * to `most`. */
+export function refundAmount(text: string, most: string): string | null {
+  const typed = typedAmount(text);
+  if (typed === null) return null;
+  const amount = decimal(typed);
+  if (compareDecimal(amount, decimal("0")) <= 0 || compareDecimal(amount, decimal(most)) > 0)
+    return null;
+  return toScale(amount, MONEY_SCALE);
+}
+
+export function refundAmountInvalid(most: string): string {
+  return fill(t("bill_refund.amount_invalid"), { amount: formatMoney(most, currentLocale()) });
 }
 
 /** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */

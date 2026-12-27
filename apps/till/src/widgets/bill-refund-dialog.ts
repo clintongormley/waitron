@@ -51,7 +51,13 @@ import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import { refundFooter } from "./give-back-lines.js";
 import { BillRefundWays } from "./bill-refund-ways.js";
-import { cashPayoutRefusal, RefundDrawer, type DrawerRead } from "./refund-payout.js";
+import {
+  cashPayoutRefusal,
+  refundAmount,
+  refundAmountInvalid,
+  RefundDrawer,
+  type DrawerRead,
+} from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import {
   REASON_MAX,
@@ -504,17 +510,8 @@ export class TillBillRefundDialog extends LitElement {
     return this.overpaid ? applied : total;
   }
 
-  /** The amount shown, at the money scale, or null when it is not above zero and up to the most. */
   #requested(): string | null {
-    const typed = typedAmount(this.#amountShown());
-    if (typed === null) return null;
-    const amount = decimal(typed);
-    if (
-      compareDecimal(amount, decimal("0")) <= 0 ||
-      compareDecimal(amount, decimal(this.#most())) > 0
-    )
-      return null;
-    return toScale(amount, MONEY_SCALE);
+    return refundAmount(this.#amountShown(), this.#most());
   }
 
   /** What the amount shown gives back. The box gives a tip back only with the whole payment. */
@@ -578,7 +575,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #amountInvalid(): string {
-    return t("bill_refund.amount_invalid").replace("{amount}", () => this.#money(this.#most()));
+    return refundAmountInvalid(this.#most());
   }
 
   #ownErrors(): Map<Field, string> {

@@ -34,6 +34,7 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
   readonly #typingError: () => string | null;
+  readonly #sheet: string;
   readonly #screen: MediaQueryController;
   #compact = false;
   #dialog: LitElement | null = null;
@@ -60,9 +61,15 @@ export class DialogKeysFit implements ReactiveController {
     this.#host.requestUpdate();
   };
 
-  /** `typingError` returns the error to make room for, or null to let errors take their own space. */
-  constructor(host: LitElement, typingError: () => string | null) {
+  /** `typingError` returns the error to make room for, or null to let errors take their own space.
+   * `sheet` selects the dialog, for a host that draws others too. */
+  constructor(
+    host: LitElement,
+    typingError: () => string | null,
+    sheet = "wt-dialog, wt-step-sheet",
+  ) {
     this.#host = host;
+    this.#sheet = sheet;
     this.#typingError = typingError;
     this.#screen = compactKeysOrPhone(host);
     host.addController(this);
@@ -84,7 +91,7 @@ export class DialogKeysFit implements ReactiveController {
   }
 
   hostUpdated(): void {
-    this.#watch(this.#host.renderRoot.querySelector<LitElement>("wt-dialog, wt-step-sheet"));
+    this.#watch(this.#host.renderRoot.querySelector<LitElement>(this.#sheet));
     if (this.#scroller !== null) this.#watchContents();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }

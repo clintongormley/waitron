@@ -4,11 +4,21 @@ import {
   RefundDrawer,
   missingRefundRight,
   payoutParts,
+  refundAmount,
+  refundAmountInvalid,
   refundSubmissions,
 } from "../widgets/refund-payout.js";
 import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
-import { rememberRefundDrawer, terminalNotice, formMessage } from "@waitron/ui";
+import {
+  FormFeedback,
+  formMessage,
+  rememberRefundDrawer,
+  submitOnEnter,
+  terminalNotice,
+} from "@waitron/ui";
+import { pressIfEnabled } from "../state/pad-keys.js";
+import { amountEntry } from "../widgets/till-amount-entry.js";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
@@ -75,10 +85,18 @@ type TipPayout = {
   cash: boolean;
 };
 
-function payouts(row: TransactionRow, balance: BillBalance, offer: RefundDestination): TipPayout[] {
+function payouts(
+  row: TransactionRow,
+  balance: BillBalance,
+  offer: RefundDestination,
+  amount: string,
+  fromDrawer: boolean,
+): TipPayout[] {
   const cash = offer.method === "cash";
   const overpaid = row.type === "overpaid";
-  return payoutParts(balance.payments, offer).map(({ payment, amount }) => ({
+  // The box divides one drawer's refund in offer order.
+  const order = fromDrawer ? "as-offered" : "cash-first";
+  return payoutParts(balance.payments, offer, amount, order).map(({ payment, amount }) => ({
     cash,
     overpaid,
     right: refundNeed(payment, cash, !overpaid),
@@ -102,7 +120,22 @@ export class TipRefund {
       void this.drawer.load(this.api);
     }
     this.choice = offer;
+    if (!offer) {
+      this.typed = null;
+      this.feedback.reset();
+    }
     this.host.requestUpdate();
+  }
+  /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
+  typed: string | null = null;
+  readonly feedback: FormFeedback;
+  type(amount: string) {
+    if (this.busy) return;
+    this.typed = amount;
+    this.host.requestUpdate();
+  }
+  get button() {
+    return this.host.renderRoot.querySelector<HTMLElement>("[data-refund-continue]");
   }
   #pending?: RefundSubmission;
   #finish(refusal?: string, returned?: string) {
@@ -154,6 +187,7 @@ export class TipRefund {
     public ending?: RefundEnding,
   ) {
     this.drawer = new RefundDrawer(host);
+    this.feedback = new FormFeedback(host);
     signal.addEventListener("abort", () => void this.drawer.load(), { once: true });
   }
   notice(): import("lit/directive.js").DirectiveResult {
@@ -204,7 +238,9 @@ export class TipRefund {
   }
   start(parts: TipPayout[]) {
     if (this.busy) return;
-    if (parts[0]?.cash && !this.drawer.valid(this.api)) return;
+    this.feedback.press();
+    if (!parts.length) return void this.feedback.focus(this.host.renderRoot);
+    if (parts[0]!.cash && !this.drawer.valid(this.api)) return;
     this.#parts = parts;
     this.ending = undefined;
     this.refusal = undefined;
@@ -333,10 +369,8 @@ export class TipRefund {
     if (!override && need) return this.#approve(need);
     const source = this.#parts[0]?.cash ? this.drawer.request : {};
     const split = source.drawer && this.choice?.shares;
-    if (split) {
-      const first = this.#parts.find((p) => p.paymentId === split[0]!.paymentId)!;
-      this.#parts = [{ ...first, amount: this.choice!.maximum }];
-    }
+    if (split)
+      this.#parts = [{ ...this.#parts[0]!, amount: sumOf(this.#parts.map((p) => p.amount)) }];
     for (const { part, submission: keyed } of refundSubmissions(
       this.bill,
       this.#parts,
@@ -459,6 +493,7 @@ export function tipSheet(
   capabilities: readonly string[],
   close: () => void,
   retry: () => void,
+  compact: boolean,
 ) {
   const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
@@ -490,7 +525,33 @@ export function tipSheet(
   const selected = refund?.choice;
   if (refund && balance && total && selected && !step && !blocked) {
     const cash = selected.method === "cash";
-    const left = subtractDecimal(decimal(total), decimal(selected.maximum));
+    const shown = refund.typed ?? total;
+    const amount = refundAmount(shown, total);
+    const parts =
+      amount === null
+        ? []
+        : payouts(row, balance, selected, amount, !!refund.drawer.request.drawer);
+    const giving = parts.length ? sumOf(parts.map((part) => part.amount)) : null;
+    const left = giving === null ? null : subtractDecimal(decimal(total), giving);
+    const invalid = refund.feedback.attempted && amount === null;
+    const entry = amountEntry({
+      name: "amount",
+      label: t("bill_refund.amount"),
+      compact,
+      wideField: true,
+      required: true,
+      value: shown,
+      padValue: refund.typed ?? "",
+      error: invalid ? refundAmountInvalid(total) : "",
+      disabled: refund.busy,
+      change: (event) => {
+        event.stopPropagation();
+        refund.type(event.detail.value);
+      },
+      enter: () => {
+        if (refund.typed !== null) pressIfEnabled(refund.button);
+      },
+    });
     const back = () => {
       if (!refund.busy) refund.choose();
     };
@@ -511,20 +572,27 @@ export function tipSheet(
           <h2>${t("give_back.how")}</h2>
           <span data-refund-total>${t("give_back.title")} · ${money(total)}</span>
         </div>
-        <div class="tip-actions">
-          ${refund.notice()}
-          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o), undefined, refund.drawer.field(refund.busy))}
+        <div
+          class="tip-actions body"
+          data-overpaid
+          ?data-compact=${compact}
+          @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
+        >
+          ${refund.notice()} ${entry.field}
+          ${refundChoices(offers, payments, selected.method === "cash" ? "cash" : selected.paymentId!, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy))}
+          ${entry.pad}
         </div>
         ${refundFooter(
           html`<wt-form-actions .error=${refusal ?? (cash ? refund.drawer.error : "")}>
-            ${!isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
+            ${left && !isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
             <wt-button
               variant="primary"
+              data-refund-continue
               .loading=${refund.busy || (cash && refund.drawer.loading)}
-              ?disabled=${refund.busy || (cash && refund.drawer.blocked())}
+              ?disabled=${refund.busy || invalid || (cash && refund.drawer.blocked())}
               ${ignoreEarlyPress()}
-              @click=${() => refund.start(payouts(row, balance, selected))}
-              >${fill(t("bill_refund.continue"), { amount: money(selected.maximum) })}</wt-button
+              @click=${() => refund.start(parts)}
+              >${giving ? fill(t("bill_refund.continue"), { amount: money(giving) }) : t("bill_pay.refund")}</wt-button
             >
           </wt-form-actions>`,
         )} </wt-step-sheet
@@ -629,6 +697,11 @@ export const tipActionStyles = css`
     margin-block-start: var(--wt-space-1);
     display: grid;
     gap: var(--wt-space-2);
+  }
+  /* Positioned, so the sheet's scroller clips the keypad's hidden words. */
+  .tip-actions till-numeric-pad[compact] {
+    position: relative;
+    max-inline-size: none;
   }
   .tip-actions .bill-money-actions {
     display: grid;
