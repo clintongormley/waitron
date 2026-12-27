@@ -435,6 +435,27 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await refused(now, id);
   });
 
+  it("refuses a full invoice the old box made while this box corrected the receipt", async () => {
+    const { now, id } = await switched({ there: toFull, before: TEN });
+    expect(totals(now)).toEqual([4200, -1000, -4200, 4200]);
+    await takeOff(now, id);
+    expect(await correctionDue(now, id)).toBeUndefined();
+    await refused(now, id);
+  });
+
+  it("closes a full invoice the old box made after its own correction", async () => {
+    const { now, id } = await switched({
+      there: async (box, bill) => {
+        await TEN(box, bill);
+        await toFull(box, bill);
+      },
+    });
+    const before = totals(now);
+    await offAndPrinted(now, id);
+    expect(totals(now)).toEqual([...before, -3200]);
+    await nothingLeft(now, id);
+  });
+
   it("closes a full invoice the old box made and then corrected", async () => {
     const { now, id } = await switched({
       there: async (box, bill) => {

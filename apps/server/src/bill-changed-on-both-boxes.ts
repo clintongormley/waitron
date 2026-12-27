@@ -1,5 +1,10 @@
 import { and, eq, not } from "drizzle-orm";
-import { correctionTargetFor, returnedCredit, type StandingCredit } from "@waitron/core";
+import {
+  correctionTargetFor,
+  leftAtEachRate,
+  returnedCredit,
+  type StandingCredit,
+} from "@waitron/core";
 import { removedLine, workingOrderLines, type Transaction } from "@waitron/db";
 import { AppError, decimalToCents, hasCode, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
@@ -43,14 +48,13 @@ export async function leftWithEveryDishOff(
 }
 
 /** Refuses the close that just filed for `billId` when, with every dish off, its receipt still
- * stands at something: another box corrected the receipt before it came to a full invoice, which
+ * stands at something: one box corrected the receipt and the other made it a full invoice, which
  * does not hold that correction. Asked after filing, as a correction of the full invoice counts on
  * the receipt too. */
 export async function refuseSomethingLeft(tx: Transaction, billId: string): Promise<void> {
   const invoice = await invoiceWithEveryDishOff(tx, billId);
   if (invoice === null) return;
-  const left = await returnedCredit(tx, invoice.id);
-  if (left !== null && left.vatBreakdown.length > 0)
+  if ((await leftAtEachRate(tx, invoice.id)).vatBreakdown.length > 0)
     throw new AppError("bill.changed_on_both_boxes", { workingOrderId: billId });
 }
 

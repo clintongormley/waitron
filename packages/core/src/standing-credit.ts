@@ -46,6 +46,14 @@ export async function standingCredit(
   return (await standingCreditAndLines(tx, targetId, known, options)).credit;
 }
 
+const leftOf = ({ sale, corrections }: Pick<StoredHistory, "sale" | "corrections">) =>
+  corrections.map(storedFigures).reduce(restate, storedFigures(sale));
+
+/** What the sale `saleId` and every correction of it come to at each rate, whichever box filed them. */
+export async function leftAtEachRate(tx: Transaction, saleId: SaleId) {
+  return leftOf(await readStored(tx, saleId));
+}
+
 /**
  * The credit that takes the correction target `targetId` to zero when another box corrected it too,
  * whose corrections come back without their lines, so what is left of each dish is not known: minus
@@ -62,9 +70,7 @@ export async function returnedCredit(
   const withLines = new Set(earlierLines.map(({ saleId }) => saleId));
   if (corrections.every(({ id, vatBreakdown }) => vatBreakdown.length === 0 || withLines.has(id)))
     return null;
-  const { total, vatBreakdown } = reversed(
-    corrections.map(storedFigures).reduce(restate, storedFigures(sale)),
-  );
+  const { total, vatBreakdown } = reversed(leftOf({ sale, corrections }));
   const [invoice] = await tx
     .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
     .from(sales)

@@ -1266,9 +1266,10 @@ stays open:
 - Its paper lists the first receipt's dishes above the corrected total. A2443 leaves corrections out.
 - Still refused, with nothing filed: every dish moved to another bill before the switch; a dish taken off
   before a restore or a planned handover; only a customer change came back; a bill holding a discount at the
-  last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill the old box
-  closed and then made a full invoice. Taking every dish off does not help the first of these, or one only a
-  customer change came back for, or a full invoice made on one box (A2483, below).
+  last copy, closed once and reopened unchanged; a deposit's refund both boxes finished; a bill open
+  here that the old box closed and then made a full invoice. Taking every dish off does not help the first of
+  these, or one only a customer change came back for, or some with a full invoice made on one box (A2483,
+  below).
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it and offers 12.00 back again. Alerts says the receipt was corrected on more
   than one box.
@@ -1296,11 +1297,12 @@ receipt, at each VAT rate, or nothing when that is nothing. A payment on account
 as on any reopened bill. The correction names the receipt's number, not the dishes; the Cancellations report
 names those. Limits:
 
-- **A full invoice made on one box before the other box's records came back.** The old box takes 10.00 off a
-  42.00 receipt, and this box makes it a full invoice before that is back. With every dish off, the full invoice
-  would come to 0.00 and the receipt to -10.00, so the close is refused, nothing is filed and the bill stays
-  open. A cure files two corrections. Also refused, though one correction would do: the old box made the full
-  invoice while the bill was open here, or made it after taking the 10.00 off.
+- **One box corrected the receipt and the other made it a full invoice, before the old box's records came
+  back.** 10.00 comes off a 42.00 receipt on one box, and the other makes it a full invoice for 42.00. With
+  every dish off, the full invoice would come to 0.00 and the receipt to -10.00, so the close is refused,
+  nothing is filed and the bill stays open. A cure files two corrections. Also refused, though one correction
+  would do: the old box made the full invoice while the bill was open here. One it made while the bill was
+  closed here closes once reopened, because its dishes come back (A2443), unless they were too many to send.
 - The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
   take payment again.
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
