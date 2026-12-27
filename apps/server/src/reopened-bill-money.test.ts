@@ -1,5 +1,5 @@
 import { guestHistory } from "./guest-order-money.js";
-import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { readFindBill } from "./find-bill-bills.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import {
@@ -20,7 +20,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
-  devices,
+  invoiceDeliveries,
+  workingOrders,
   incidents,
   printJobs,
   refunds,
@@ -571,43 +572,63 @@ describe("the money on a reopened bill", () => {
       expectedRevision: await billRevisionOf(venue(), billId),
     });
 
-  it.each(["missing", "failed", "done"] as const)(
+  it.each(["missing", "failed", "done", "failed correction"] as const)(
     "prints the full invoice after reopening when the first job is %s",
     async (first) => {
       const bill = await seated("Wine box");
+      const { db } = venue();
       await advance(bill, "22.00");
       await chooseFullInvoice(venue(), bill);
       await pay(bill, "cash", "3.00");
       const saleId = await restId(bill);
+      const finish = async (id: string, done: boolean) => {
+        await db
+          .update(printJobs)
+          .set({ status: done ? "done" : "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+          .where(eq(printJobs.saleId, id));
+        const rows = await db
+          .update(invoiceDeliveries)
+          .set({ status: done ? "sent" : "failed", reportedAt: new Date().toISOString() })
+          .where(eq(invoiceDeliveries.saleId, id))
+          .returning();
+        expect(rows).toMatchObject([{ medium: "receipt", designation: "original" }]);
+      };
+      const copy = first === "done" || first === "failed correction";
       if (first !== "missing") {
-        await inTx(venue(), async (tx) => {
-          const [device] = await tx.select().from(devices).where(eq(devices.id, venue().deviceId));
-          const { jobId } = await enqueuePrintJob(
-            tx,
-            device!.receiptPrinterId!,
-            new Uint8Array([1]),
-            null,
-            {
-              saleId,
-              receiptCopy: false,
-            },
-          );
-          await tx
-            .update(printJobs)
-            .set({ status: first, attempts: MAX_DELIVERY_ATTEMPTS })
-            .where(eq(printJobs.id, jobId));
-        });
+        ok(await reopenInPlace(venue(), bill));
+        ok(await printReopened(bill));
+        await finish(saleId, copy);
+      }
+      const queued = async (id: string) =>
+        (
+          await db
+            .select({ copy: printJobs.receiptCopy, state: printJobs.status })
+            .from(printJobs)
+            .where(eq(printJobs.saleId, id))
+        ).filter((job) => job.state === "queued");
+      if (first === "failed correction") {
+        ok(await reopenInPlace(venue(), bill));
+        await sendFlan(
+          (await db.select().from(workingOrders).where(eq(workingOrders.id, bill)))[0]!.partyId!,
+          bill,
+        );
+        ok(await printReopened(bill));
+        const [correction] = await correctivesAgainst(saleId);
+        const [filed] = await db.select().from(sales).where(eq(sales.id, correction!.id));
+        expect(filed!.restatesSaleId).toBe(saleId);
+        await finish(correction!.id, false);
       }
       ok(await reopenInPlace(venue(), bill));
       ok(await printReopened(bill));
-      const jobs = await venue()
-        .db.select({ copy: printJobs.receiptCopy, state: printJobs.status })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, saleId));
-      expect(jobs.filter((job) => job.state === "queued")).toEqual([
-        { copy: first === "done", state: "queued" },
-      ]);
-      expect(jobs).toHaveLength(first === "missing" ? 1 : 2);
+      const restated = first === "failed correction";
+      expect(await queued(saleId)).toEqual(restated ? [] : [{ copy, state: "queued" }]);
+      expect(await db.$count(printJobs, eq(printJobs.saleId, saleId))).toBe(
+        first === "missing" || restated ? 1 : 2,
+      );
+      if (first === "failed correction") {
+        const [correction] = await correctivesAgainst(saleId);
+        expect(await queued(correction!.id)).toEqual([{ copy: false, state: "queued" }]);
+      }
     },
   );
 

@@ -315,7 +315,7 @@ export async function closeAndDeliverReopenedBill(
     correctiveSaleId,
     async () => {
       if (!(await correctiveReceiptPrints(tx, cfg))) return false;
-      return (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued";
+      return (await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued";
     },
   );
   if (printed === true) return;
@@ -499,14 +499,14 @@ export async function printClosedBill(
     ))
       if (
         !(await owesInvoiceOriginal(tx, saleId, ticket)) ||
-        typeof (await queueCorrection(tx, deps, cfg, saleId, personId, true)) === "string"
+        typeof (await queueBillOriginal(tx, deps, cfg, saleId, personId, true)) === "string"
       )
         await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
     throw new AppError("receipt.no_printer", {});
-  await queueCorrection(tx, deps, cfg, correctiveSaleId, personId);
+  await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId);
 }
 
 async function owesInvoiceOriginal(tx: Transaction, saleId: SaleId, ticket: TillSaleResult) {
@@ -515,19 +515,19 @@ async function owesInvoiceOriginal(tx: Transaction, saleId: SaleId, ticket: Till
   return !state!.status.originalCompleted;
 }
 
-async function queueCorrection(
+async function queueBillOriginal(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend">,
   cfg: DeviceRequestConfig,
-  correctiveSaleId: SaleId,
+  saleId: SaleId,
   personId: string | null,
   retryInvoice = false,
 ) {
   return enqueueOriginalReceipt(
     tx,
     cfg,
-    await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),
-    correctiveSaleId,
+    await readTransactionReceipt(deps.backend, tx, cfg, saleId),
+    saleId,
     { personId, retryInvoice },
   );
 }

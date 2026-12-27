@@ -835,6 +835,7 @@ export async function refreshWaitingOriginals(
   }
 }
 
+/** An existing original returns "exists" unless explicitly retried. No printer or layout returns "not_queued". */
 export async function enqueueOriginalReceipt(
   tx: Transaction,
   cfg: OriginConfig,
@@ -852,7 +853,8 @@ export async function enqueueOriginalReceipt(
   const { personId, requestKey, language, printerChosen } = options;
   const printers = options.printers ?? printerLookup(tx, cfg.origin);
   // The invoice reservation refuses a second active original.
-  const retry = options.retryInvoice && ticket.invoiceType === "F1" && personId !== undefined;
+  const retry =
+    options.retryInvoice && printsAsFullInvoice(ticket.invoiceType) && personId !== undefined;
   if (!retry && (await hasOriginalReceiptJob(tx, saleId))) return "exists";
   let duplicate = false;
   if (ticket.invoiceType !== "F1") {
