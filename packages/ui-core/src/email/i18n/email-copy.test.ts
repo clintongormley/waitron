@@ -1,3 +1,4 @@
+import { mailTime } from "../mail-time.js";
 import { WAITRON_DEFAULTS } from "../../theme/waitron.js";
 import { shownRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
 import * as email from "../../email.js";
@@ -143,7 +144,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       copy.yourRoles(shownRoleName({ builtInKey: "staff", name: null }, [], locale).label),
     );
     const event = { locale, venue, editorName, at };
-    const when = email.mailTime(at, locale, timeZone);
+    const when = mailTime(at, locale, timeZone);
     expect(email.emailChanged(event, timeZone).text).toBe(
       mailWords(email.EMAIL_CHANGED_WORDS, lang).text(editorName, venue, when),
     );

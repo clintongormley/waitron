@@ -104,8 +104,6 @@ export {
   type InvoiceEmailPrivacy,
 } from "./email/i18n/invoice-email-notice.js";
 export { fillTemplate } from "./email/fill-template.js";
-export { mailTime } from "./email/mail-time.js";
-export { catalanTemplate, catalanPrefix } from "./email/i18n/catalan-mail.js";
 export { mailWords, mailLanguage, type RegionalMailLocale } from "./email/i18n/mail-words.js";
 export { attendanceEmail, monthlyHoursEmail } from "./email/hours.js";
 export { ATTENDANCE_EMAIL_WORDS } from "./email/i18n/attendance-email.js";
