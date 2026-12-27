@@ -383,10 +383,8 @@ export const tableOrderScreenStyles = css`
   [data-waiting-order] {
     --sent-row-bleed: var(--order-pane-inset);
   }
-  @media ${unsafeCSS(PHONE_WIDTH)} {
-    [data-waiting-order] > wt-course-heading {
-      margin-inline: calc(-1 * var(--order-pane-inset));
-    }
+  [data-waiting-order] > wt-course-heading {
+    margin-inline: calc(-1 * var(--order-pane-inset));
   }
   [data-waiting-order] > wt-button {
     margin-block-start: var(--wt-space-2);

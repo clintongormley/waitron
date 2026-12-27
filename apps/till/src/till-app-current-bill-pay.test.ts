@@ -1,5 +1,6 @@
+import { page } from "vitest/browser";
 import { deferred } from "../test/clock-app.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget, quantityButton } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -881,4 +882,18 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
   expect(dialog(el)?.balance?.outstanding).toBe("34.50");
   expect(cash()?.unavailable).toBe(false);
   expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+});
+
+it("aligns the waiting heading with the wide order pane", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(viewport.width, viewport.height));
+  await page.viewport(1100, 900);
+  const { el } = await mountWidget<TillApp>("till-app", { api: waitingApi() });
+  const screen = await openTable(el);
+  const pane = screen.shadowRoot!.querySelector<HTMLElement>(".columns .draft-pane")!;
+  const heading = pane.querySelector("[data-waiting-order] wt-course-heading")!;
+  expect(heading.getBoundingClientRect().left).toBeCloseTo(
+    pane.getBoundingClientRect().left + pane.clientLeft,
+    0,
+  );
 });
