@@ -205,9 +205,9 @@ and **Resume collection orders**. Guests at tables can still order from their ph
   that bill without being asked which is theirs. While the area's table ordering is Off, a bill cannot be shared
   (owner, 26 December 2026) and its link does not open (lane N's reading of that rule). How long the link works:
   [conventions-data.md](../../developers/conventions-data.md#one-database-per-environment). A waiter can show the
-  same kind of code on the till: **Show QR code** in the ⋮ of an unpaid table bill with something ordered, only where
-  the area's table ordering is on and the restaurant has its online address. That code's twelve hours start when the
-  till shows it.
+  same kind of code on the till: **Show QR code** in the ⋮ of a table bill that is unpaid or reopened and is not
+  empty, only where the area's table ordering is on and the restaurant has its online address. That code's twelve
+  hours start when the till shows it.
 
 ### The shared order
 

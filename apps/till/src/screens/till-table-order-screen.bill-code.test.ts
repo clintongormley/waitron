@@ -1,4 +1,5 @@
 import { qrSvg } from "@waitron/shared/src/qr.js";
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { zone } from "../../test/party-app-fixture.js";
@@ -101,7 +102,7 @@ it("draws nothing for 0.3 seconds, then a grey square, then the slow notice", as
   expect(shown()).toEqual([false, false]);
   await vi.advanceTimersByTimeAsync(1);
   expect(shown()).toEqual([true, false]);
-  await vi.advanceTimersByTimeAsync(15_000);
+  await vi.advanceTimersByTimeAsync(4_700);
   expect(shown()).toEqual([true, true]);
   expect(buttons(el)).toBe(0);
 });
@@ -119,6 +120,7 @@ it("says it failed when the box refuses or never answers, with one Try again tha
   await vi.advanceTimersByTimeAsync(1);
   expect(failedLine.query()).not.toBeNull();
   vi.useRealTimers();
+  await slidIn(slideOf(window(el)).sheet);
   await tryAgain.click();
   await expect.element(code()).toBeVisible();
   expect(asked).toHaveLength(3);
