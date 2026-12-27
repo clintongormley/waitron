@@ -6,7 +6,7 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
-En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime o paquete de recuperación**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
+En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 
 A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda, e onde estaba cada unha das túas copias o día que fixeches o paquete. Se o servidor non puido ler ou imprimir esas localizacións, a páxina dío. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
 
@@ -18,7 +18,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridade** despois de cambi
 
 ## Comproba unha copia de seguridade {#check-a-backup}
 
-Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta e a chave que usaches.
+Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta.
 
 Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Crea unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
 

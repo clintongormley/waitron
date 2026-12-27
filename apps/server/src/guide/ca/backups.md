@@ -6,7 +6,7 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 Si no vas desar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’hagi desat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet o copia la clau. Si tries **Atura**, la sessió es manté oberta i el tauler torna a oferir el paquet el proper cop que un administrador iniciï la sessió.
 
-A **Còpies de seguretat**, obre **Paquet de recuperació** i tria **Imprimeix el paquet de recuperació**. Escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.
+A **Còpies de seguretat**, obre **Paquet de recuperació** i tria **Imprimeix**. Escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.
 
 La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falli o es perdi, i on era cada una de les teves còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir aquestes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
 
@@ -18,7 +18,7 @@ Revisa **Paquet de recuperació** a **Còpies de seguretat** després de canviar
 
 ## Comprova una còpia de seguretat {#check-a-backup}
 
-Abans que falli el servidor, comprova que tens la clau que necessites. A **Còpies de seguretat**, obre **Més** i entra a **Claus i comprovació**. Tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La pàgina mostra la data de l’última comprovació satisfactòria i la clau que vas fer servir.
+Abans que falli el servidor, comprova que tens la clau que necessites. A **Còpies de seguretat**, obre **Més** i entra a **Claus i comprovació**. Tria **Comprova una còpia de seguretat**, escriu la clau mestra i tria **Comprova la còpia**. El servidor comprova la còpia programada més recent de la carpeta o de l’emmagatzematge fora del servidor que has configurat. La pàgina mostra la data de l’última comprovació satisfactòria.
 
 Si la còpia necessita una clau anterior, fes servir el paquet amb la clau que indica el missatge. Si no s’han pogut desxifrar els secrets de la còpia, tria **Crea una clau mestra nova** i repeteix la comprovació després de la pròxima còpia, o tria **Informa d’un problema**.
 

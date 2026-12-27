@@ -35,7 +35,8 @@ export const catalanBackupRecovery = {
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
   "backup_check.secrets": "No s’han pogut obrir les dades secretes de la còpia.",
   "backup_check.wrong_key": "La còpia no s’ha obert amb aquesta clau mestra.",
-  "backup_check.last": "Última comprovació amb la clau mestra",
+  "backup_check.keys": "Claus",
+  "backup_check.last": "Última comprovació",
   "backup_key_dialog.text":
     "Les còpies noves faran servir la clau número {number}, excepte a Waitron Cloud. Els servidors que hagis tret del local no les podran llegir. Les còpies anteriors encara s’obren amb la clau mestra.",
   "backup_key_dialog.done":

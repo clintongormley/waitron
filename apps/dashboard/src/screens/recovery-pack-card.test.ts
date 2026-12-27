@@ -44,23 +44,23 @@ function status(overrides: Partial<RecoveryPackStatus> = {}): RecoveryPackStatus
   };
 }
 
-it("stacks the three full-width card actions in order at 390 pixels", async () => {
+it("stacks the two full-width key actions in order at 390 pixels", async () => {
   const [width, height] = [innerWidth, innerHeight];
   onTestFinished(() => page.viewport(width, height));
   await page.viewport(390, 800);
   await expect.poll(() => innerWidth).toBe(390);
   const el = await mount(stubApi(STATES["up to date"]));
+  el.section = "keys";
+  await settle(el);
   const buttons = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".actions wt-button")];
   expect(buttons.map((button) => button.dataset.test)).toEqual([
-    "change-backup-key",
     "make-master-key",
-    "make-recovery-pack",
+    "change-backup-key",
   ]);
   const actions = buttons[0]!.parentElement!.getBoundingClientRect();
-  const [change, make, print] = buttons.map((button) => button.getBoundingClientRect());
-  for (const action of [change!, make!, print!]) expect(action.width).toBe(actions.width);
-  expect(change!.bottom).toBeLessThan(make!.top);
-  expect(make!.bottom).toBeLessThan(print!.top);
+  const [make, change] = buttons.map((button) => button.getBoundingClientRect());
+  for (const action of [make!, change!]) expect(action.width).toBe(actions.width);
+  expect(make!.bottom).toBeLessThan(change!.top);
   const inner = buttons[1]!.shadowRoot!.querySelector("button")!;
   expect(getComputedStyle(inner).borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
 });
@@ -71,32 +71,41 @@ it("keeps desktop status labels and values side by side at the dashboard card's 
   await page.viewport(1280, 700);
   await expect.poll(() => innerWidth).toBe(1280);
   const el = await mount(stubApi(STATES["up to date"]));
+  el.section = "keys";
+  await settle(el);
   el.style.maxWidth = getComputedStyle(el).getPropertyValue("--wt-form-max-width");
   expect(el.getBoundingClientRect().width).toBe(576);
   const label = el.shadowRoot!.querySelector("dt")!.getBoundingClientRect();
   const value = el.shadowRoot!.querySelector("dd")!.getBoundingClientRect();
   expect(label.top).toBe(value.top);
   expect(label.right).toBeLessThan(value.left);
-  const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+  const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".key-actions wt-button")].map(
     (button) => button.getBoundingClientRect(),
   );
-  expect(actions).toHaveLength(3);
-  expect(actions.map((action) => action.top)).toEqual(Array(3).fill(actions[0]!.top));
-  expect(actions.at(-1)!.right).toBe(el.getBoundingClientRect().right);
+  expect(actions).toHaveLength(2);
+  expect(actions.map((action) => action.top)).toEqual(Array(2).fill(actions[0]!.top));
+  expect(actions.at(-1)!.right).toBe(
+    el.shadowRoot!.querySelector("dl")!.getBoundingClientRect().right,
+  );
 });
 
 it.each([
-  ["en-GB", ["Last pack", "Master key", "Backup key"], "Box key"],
-  ["es-ES", ["Último paquete", "Clave maestra", "Clave de las copias"], "Clave del servidor"],
+  ["en-GB", ["Made", "Made by", "Pack number", "Master key", "Backup key"], "Box key"],
+  [
+    "es-ES",
+    ["Hecho", "Hecho por", "Número del paquete", "Clave maestra", "Clave de las copias"],
+    "Clave del servidor",
+  ],
 ] as const)(
-  "the card's rows are Last pack, Master key and Backup key in %s",
+  "the card's rows are the pack details and both keys in %s",
   async (locale, rows, boxKey) => {
     setLocale(locale);
     const el = await mount(stubApi(STATES["up to date"]));
     const root = el.shadowRoot!;
-    const labels = [...root.querySelectorAll("dl > div[data-test^=row-] > dt")].map(
-      (dt) => dt.textContent,
-    );
+    const labels = [...root.querySelectorAll("wt-menu-row")]
+      .filter((r) => r.dataset.test !== "row-last-check")
+      .map((r) => r.label);
+    labels.push(...[...root.querySelectorAll("dt")].map(words));
     expect(labels).toEqual(rows);
     expect(root.querySelector("[data-test=row-server-key]")).toBeNull();
     expect(root.textContent).not.toContain(boxKey);
@@ -127,29 +136,17 @@ it.each([
 );
 
 it.each([
-  [
-    "en-GB",
-    "Recovery pack",
-    "Keep the recovery pack somewhere safe, away from the box.",
-    "Make a new master key",
-  ],
-  [
-    "es-ES",
-    "Paquete de recuperación",
-    "Guarda el paquete de recuperación en un lugar seguro, lejos del servidor.",
-    "Crear una clave maestra nueva",
-  ],
-] as const)(
-  "draws the card's heading, intro and Make a new master key in %s",
-  async (locale, heading, intro, make) => {
-    setLocale(locale);
-    const el = await mount(stubApi(STATES["up to date"]));
-    const root = el.shadowRoot!;
-    expect(words(root.querySelector("h2"))).toBe(heading);
-    expect(words(root.querySelector("h2 + p"))).toBe(intro);
-    expect(words(root.querySelector("wt-button[data-test=make-master-key]"))).toBe(make);
-  },
-);
+  ["en-GB", "Keys", "Make a new master key"],
+  ["es-ES", "Claves", "Crear una clave maestra nueva"],
+] as const)("names Keys and Make a new master key in %s", async (locale, heading, make) => {
+  setLocale(locale);
+  const el = await mount(stubApi(STATES["up to date"]));
+  el.section = "keys";
+  await settle(el);
+  const root = el.shadowRoot!;
+  expect(words(root.querySelector("h2"))).toBe(heading);
+  expect(words(root.querySelector("wt-button[data-test=make-master-key]"))).toBe(make);
+});
 
 function latest(
   overrides: Partial<NonNullable<RecoveryPackStatus["latest"]>> = {},
@@ -260,9 +257,18 @@ function keyNameIn(node: Element | null | undefined): { text: string; whiteSpace
   return name ? { text: words(name), whiteSpace: getComputedStyle(name).whiteSpace } : null;
 }
 
-/** The status line's sentences, a paragraph each, as one string. */
 const line = (el: RecoveryPackCard) =>
-  [...el.shadowRoot!.querySelectorAll("[data-test=pack-status] p")].map(words).join(" ");
+  [
+    ...el.shadowRoot!.querySelectorAll(
+      "[data-test=key-status] p, [data-test=pack-status] .fault > *, [data-test=pack-status] p",
+    ),
+  ]
+    .map(words)
+    .join(" ");
+const details = (el: RecoveryPackCard) =>
+  [...el.shadowRoot!.querySelectorAll("wt-menu-row")]
+    .filter((r) => r.dataset.test !== "row-last-check")
+    .map((r) => r.value);
 const row = (el: RecoveryPackCard, name: string) =>
   words(el.shadowRoot!.querySelector(`[data-test=row-${name}] dd`));
 const dialogOf = (el: RecoveryPackCard) =>
@@ -312,38 +318,33 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
   it("says no pack has been made", async () => {
     setLocale(locale);
     const el = await mount(stubApi(STATES.none));
-    expect(line(el)).toBe(t("recovery_pack.none"));
-    expect(row(el, "last")).toBe(t("recovery_pack.last_none"));
+    expect(line(el)).toBe(t("backup.front.pack_not_made"));
+    expect(details(el)).toEqual([]);
   });
 
   it("says the last pack is up to date, naming who made it and when", async () => {
     setLocale(locale);
     const el = await mount(stubApi(STATES["up to date"]));
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "3", date: day.made, name: "Marta Puig" }),
-    );
-    expect(row(el, "last")).toBe(
-      fill("recovery_pack.last_value", { number: "3", date: day.made, name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual([day.made, "Marta Puig", "3"]);
+    expect(line(el)).toBe("");
     expect(row(el, "backup-key")).toBe(day.backupKey);
   });
 
   it("says the last pack is up to date without a name when its maker is gone", async () => {
     setLocale(locale);
     const el = await mount(stubApi(status({ latest: latest({ madeByName: null }) })));
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date_unnamed", { number: "3", date: day.made }),
-    );
+    expect(details(el)).toEqual([day.made, "3"]);
+    expect(line(el)).toBe("");
   });
 
   it("says the last pack is out of date and offers a reprint", async () => {
     setLocale(locale);
     const el = await mount(stubApi(STATES["out of date"]));
     expect(line(el)).toBe(
-      [
-        fill("recovery_pack.out_of_date_cloud", { number: "3", date: day.made }),
-        t("recovery_pack.make_new"),
-      ].join(" "),
+      t("backup.front.pack_out_of_date") + " " + t("backup.fault.pack_cloud.reason"),
+    );
+    expect(words(el.shadowRoot!.querySelector("[data-test=make-recovery-pack]"))).toBe(
+      t("backup.front.print"),
     );
     expect(row(el, "backup-key")).toBe(day.backupKey);
   });
@@ -375,9 +376,8 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
       text: "2026-09-02 · QZJV",
       whiteSpace: "nowrap",
     });
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual([day.made, "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
     expect(el.shadowRoot!.querySelector("[data-test=pack-keep]")).toBeNull();
   });
 
@@ -397,9 +397,8 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     expect(words(keep)).toBe(
       fill("backup.front.pack_keep", { date: locale === "en-GB" ? "11 Oct" : "11 oct" }),
     );
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual([day.made, "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
   });
 
   it("says the box's backups still use the older key after a failed reload", async () => {
@@ -419,9 +418,7 @@ describe("dates", () => {
     ["Pacific/Pago_Pago", "2026-10-13T09:30:00.000Z", "12 Oct"],
   ])("are the venue's (%s), not the browser's", async (timeZone, madeAt, day) => {
     const el = await mount(stubApi(status({ timeZone, latest: latest({ madeAt }) })));
-    expect(row(el, "last")).toBe(
-      fill("recovery_pack.last_value", { number: "3", date: day, name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual([day, "Marta Puig", "3"]);
   });
   it.each([
     // 00:00 on 26 November at the venue; 25 November in any zone from UTC-11 to UTC+13.
@@ -481,9 +478,8 @@ describe("reading the status", () => {
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-    expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+    expect(line(el)).toBe("");
   });
 
   it("names the recovery pack when its read is refused, with room before the actions", async () => {
@@ -500,12 +496,12 @@ describe("reading the status", () => {
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
-    expect(row(el, "last")).not.toBe("");
+    expect(details(el)).toHaveLength(3);
     api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
     el.reload();
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("dl")).toBeNull();
+    expect(el.shadowRoot!.querySelector("dl, wt-menu-row")).toBeNull();
     const make = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
       "wt-button[data-test=make-recovery-pack]",
     )!;
@@ -527,9 +523,7 @@ describe("reading the status", () => {
     await settle(el);
     slow.resolve(STATES.none);
     await settle(el);
-    expect(line(el)).toContain(
-      fill("recovery_pack.out_of_date_cloud", { number: "3", date: "12 Oct" }),
-    );
+    expect(line(el)).toContain("It has no Waitron Cloud QR code.");
   });
 
   it("a new master_keys row refreshes the card without a reload", async () => {
@@ -557,15 +551,13 @@ describe("reading the status", () => {
   it("a new pack refreshes the card without a reload", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+    expect(line(el)).toBe("");
     api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
     api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
     await settle(el);
-    expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
   });
 
   it.each([
@@ -598,16 +590,14 @@ describe("reading the status", () => {
       finish(older);
       await settle(el);
       expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-      expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
-      );
+      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+      expect(line(el)).toBe("");
       // A read started after the dialog's status is shown.
       api.getRecoveryPackStatus.mockResolvedValue(STATES["up to date"]);
       api.liveData.invalidate([{ type: "settings.recovery_pack" }]);
       await settle(el);
-      expect(line(el)).toContain(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-      );
+      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(line(el)).toBe("");
     },
   );
 
@@ -623,9 +613,8 @@ describe("reading the status", () => {
     );
     await settle(el);
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
   });
 });
 
@@ -708,6 +697,7 @@ describe("making a pack", () => {
       .not.toBeNull();
     const download = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=download-pack]")!;
     const print = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=print-pack]")!;
+    expect(el.shadowRoot!.querySelector("[data-test=make-recovery-pack]")).toBeNull();
     expect(download.href).toMatch(/^blob:/);
     expect(download.getAttribute("download")).toBe(
       "waitron-recovery-pack-Live-2026-11-23-QZJV-4.pdf",
@@ -727,9 +717,8 @@ describe("making a pack", () => {
     expect(print.textContent!.trim()).toBe(t("recovery_pack.print"));
     await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBeGreaterThan(1);
     await settle(el);
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
   });
 
   it("revokes the last pack's link on the next make, and on leaving", async () => {
@@ -814,9 +803,8 @@ describe("making a pack", () => {
     answer.resolve({ pdf: pdf(), number: 4, madeAt: MADE_AT });
     await settle(el);
     expect(el.shadowRoot!.querySelector("[data-test=download-pack]")).toBeNull();
-    expect(line(el)).toBe(
-      fill("recovery_pack.up_to_date", { number: "4", date: "12 Oct", name: "Marta Puig" }),
-    );
+    expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+    expect(line(el)).toBe("");
   });
 
   it("reads nothing when the dialog closes on Cancel before any make was sent", async () => {
@@ -871,7 +859,7 @@ describe("making a pack", () => {
     ["Pacific/Kiritimati", "2024-02-28T23:30:00.000Z", "29 Feb"],
     ["Pacific/Pago_Pago", "2024-03-01T09:30:00.000Z", "29 Feb"],
   ])(
-    "dates the ready line from the box's own time for the pack, in the venue's zone (%s)",
+    "dates the made pack from the box's own time for the pack, in the venue's zone (%s)",
     async (timeZone, madeAt, day) => {
       const api = stubApi(status({ timeZone }));
       api.makeRecoveryPack.mockResolvedValue({ pdf: pdf(), number: 4, madeAt });
@@ -887,15 +875,11 @@ describe("making a pack", () => {
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=download-pack]"))
         .not.toBeNull();
-      await expect
-        .poll(() => words(el.shadowRoot!.querySelector("[data-test=pack-ready]")))
-        .toBe(
-          `Recovery pack 4, made on ${day}, is ready. Print it twice and keep each one locked away in a different place, off the box.`,
-        );
+      await expect.poll(() => details(el)).toEqual([day, "Marta Puig", "4"]);
     },
   );
 
-  it("dates the ready line from the box's time for the pack, not the browser's", async () => {
+  it("dates the made pack from the box's time for the pack, not the browser's", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => {
       vi.useRealTimers();
@@ -911,15 +895,12 @@ describe("making a pack", () => {
       madeAt: "2024-02-28T09:00:00.000Z",
     });
     const el = await mount(api);
+    api.getRecoveryPackStatus.mockResolvedValue(
+      status({ timeZone, latest: latest({ number: 4, madeAt: "2024-02-28T09:00:00.000Z" }) }),
+    );
     const { make } = await openDialog(el);
     make();
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=download-pack]"))
-      .not.toBeNull();
-    await settle(el);
-    expect(words(el.shadowRoot!.querySelector("[data-test=pack-ready]"))).toBe(
-      "Recovery pack 4, made on 28 Feb, is ready. Print it twice and keep each one locked away in a different place, off the box.",
-    );
+    await expect.poll(() => details(el)).toEqual(["28 Feb", "Marta Puig", "4"]);
   });
 
   it.each(Object.entries(packReadyExpectedText))(
@@ -984,9 +965,8 @@ describe("making a pack", () => {
       if (order === "before") newRead.resolve(STATES["up to date"]);
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
-      expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-      );
+      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(line(el)).toBe("");
     },
   );
 
@@ -1013,9 +993,8 @@ describe("making a pack", () => {
       if (order === "before") newRead.resolve(STATES["up to date"]);
       else oldRead.resolve(STATES["pack 4"]);
       await settle(el);
-      expect(line(el)).toBe(
-        fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-      );
+      expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+      expect(line(el)).toBe("");
     },
   );
 
@@ -1098,7 +1077,7 @@ it.each([
       stubApi(status({ latest: latest(), masterKey: master, backupKey: old })),
     );
     expect(line(stale)).toContain(sentence);
-    expect(stale.shadowRoot!.querySelector("[data-test=pack-status]")?.classList).toContain("warn");
+    expect(stale.shadowRoot!.querySelector("[data-test=key-status]")?.classList).toContain("warn");
     const current = await mount(stubApi(status({ latest: latest(), masterKey: master })));
     expect(line(current)).not.toContain(sentence);
     const noMaster = await mount(
@@ -1112,14 +1091,14 @@ it.each([
   ["en-GB", "Change the backup key"],
   ["es-ES", "Cambiar la clave de las copias"],
 ] as const)(
-  "offers Change the backup key before the card's other buttons, once the status has loaded (%s)",
+  "offers Change the backup key after Make a new master key, once the status has loaded (%s)",
   async (locale, words_) => {
     setLocale(locale);
     const el = await mount(stubApi(STATES["up to date"]));
     const order = [...el.shadowRoot!.querySelectorAll(".actions > wt-button")].map((b) =>
       b.getAttribute("data-test"),
     );
-    expect(order).toEqual(["change-backup-key", "make-master-key", "make-recovery-pack"]);
+    expect(order).toEqual(["make-recovery-pack", "make-master-key", "change-backup-key"]);
     expect(words(el.shadowRoot!.querySelector("wt-button[data-test=change-backup-key]"))).toBe(
       words_,
     );
@@ -1145,122 +1124,62 @@ it("Change the backup key opens the dialog on the next key, and a change reads t
   await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(reads + 1);
 });
 
-it.each([
-  [
-    "en-GB",
-    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
-  ],
-  [
-    "es-ES",
-    "El paquete de recuperación 3, hecho el 12 oct, no está al día: no tiene el código QR de Waitron Cloud. Imprime el paquete de recuperación.",
-  ],
-] as const)(
-  "a pack without the Cloud QR code is out of date once Cloud is open, in the plan's words (%s)",
-  async (locale, words) => {
-    setLocale(locale);
-    const el = await mount(stubApi(status({ latest: latest(), cloudMissing: true })));
-    expect(line(el)).toBe(words);
-  },
-);
-
-it.each([
-  [
-    "en-GB",
-    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Make a new master key.",
-  ],
-  [
-    "es-ES",
-    "El paquete de recuperación 3, hecho el 12 oct, no está al día: no tiene el código QR de Waitron Cloud. Crea una clave maestra nueva.",
-  ],
-] as const)(
-  "with no master key the status line sends the person to Make a new master key, the card's only button (%s)",
-  async (locale, sentence) => {
-    setLocale(locale);
-    const outOfDate = await mount(
-      stubApi(status({ latest: latest(), cloudMissing: true, masterKey: null })),
-    );
-    expect(line(outOfDate)).toBe(sentence);
-  },
-);
-
-const pack3InSpanish = (sentence: string) =>
-  sentence.replace("{number}", "3").replace("{date}", DAYS["es-ES"].made);
-const COPIES_MOVED = {
-  "en-GB": {
-    copies:
-      "Recovery pack 3, made on 12 Oct, is out of date: it does not say where your copies are now.",
-    both: "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code and does not say where your copies are now.",
-  },
-  "es-ES": {
-    copies: pack3InSpanish(es["recovery_pack.out_of_date_copies"]),
-    both: pack3InSpanish(es["recovery_pack.out_of_date_cloud_copies"]),
-  },
-} as const;
-
-describe.each(["en-GB", "es-ES"] as const)(
-  "a pack that does not say where the copies are now (%s)",
-  (locale) => {
-    const strong = (el: RecoveryPackCard) =>
-      [...el.shadowRoot!.querySelectorAll("[data-test=pack-status] strong")].map(words);
-
-    it.each([
-      ["copies", false],
-      ["both", true],
-    ] as const)("is out of date, for that reason (%s)", async (reason, cloudMissing) => {
-      setLocale(locale);
-      const at = status({ latest: latest(), cloudMissing, copiesChanged: true });
-      const el = await mount(stubApi(at));
-      expect(strong(el)).toEqual([COPIES_MOVED[locale][reason]]);
-      expect(line(el)).toBe(`${COPIES_MOVED[locale][reason]} ${t("recovery_pack.make_new")}`);
-      expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).toContain("warn");
-    });
-
-    it("leads to Make a new master key when there is no key to print with", async () => {
-      setLocale(locale);
-      const at = status({ latest: latest(), copiesChanged: true, masterKey: null });
-      const el = await mount(stubApi(at));
-      expect(line(el)).toBe(
-        `${COPIES_MOVED[locale].copies} ${t("recovery_pack.make_new_master_key")}`,
-      );
-    });
-  },
-);
-
-describe.each([
-  [
-    "en-GB",
-    "Recovery pack 3, made on 12 Oct: the box cannot read where your copies are now.",
-    "Recovery pack 3, made on 12 Oct, is out of date: it has no Waitron Cloud QR code. Print the recovery pack.",
-  ],
-  [
-    "es-ES",
-    pack3InSpanish(es["recovery_pack.copies_unreadable"]),
-    `${pack3InSpanish(es["recovery_pack.out_of_date_cloud"])} ${es["recovery_pack.make_new"]}`,
-  ],
-] as const)("a box that cannot read where the copies are (%s)", (locale, unreadable, cloud) => {
+describe.each(["en-GB", "es-ES"] as const)("pack faults (%s)", (locale) => {
   it.each([
-    ["says so, and not that the pack is up to date", false, unreadable],
-    ["says only that the Cloud QR code is missing when it is", true, cloud],
-  ])("%s", async (_name, cloudMissing, expected) => {
-    setLocale(locale);
-    const el = await mount(
-      stubApi(status({ latest: latest(), cloudMissing, copiesChanged: null })),
-    );
-    expect(line(el)).toBe(expected);
-    expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).toContain("warn");
-  });
+    [false, true],
+    [true, false],
+    [true, true],
+    [null, false],
+    [null, true],
+  ] as const)(
+    "shows the reason when copiesChanged is %s and cloudMissing is %s",
+    async (copiesChanged, cloudMissing) => {
+      setLocale(locale);
+      const el = await mount(stubApi(status({ latest: latest(), copiesChanged, cloudMissing })));
+      const badge = el.shadowRoot!.querySelector("wt-lozenge");
+      if (copiesChanged || cloudMissing) {
+        expect(badge?.tone).toBe("warning");
+        expect(words(badge)).toBe(t("backup.front.pack_out_of_date"));
+      } else expect(badge).toBeNull();
+      const reasons = [
+        copiesChanged && t("backup.fault.pack_copies.reason"),
+        cloudMissing && t("backup.fault.pack_cloud.reason"),
+        copiesChanged === null && !cloudMissing && t("backup.fault.pack_unreadable.reason"),
+      ].filter(Boolean);
+      expect(words(el.shadowRoot!.querySelector(".fault > span"))).toBe(reasons.join(" "));
+    },
+  );
+  it.each([true, false])(
+    "keeps the reason alongside a missing master key (cloud %s)",
+    async (cloudMissing) => {
+      setLocale(locale);
+      const el = await mount(
+        stubApi(
+          status({ latest: latest(), cloudMissing, copiesChanged: !cloudMissing, masterKey: null }),
+        ),
+      );
+      expect(line(el)).toContain(
+        t(cloudMissing ? "backup.fault.pack_cloud.reason" : "backup.fault.pack_copies.reason"),
+      );
+      expect(words(el.shadowRoot!.querySelector("strong"))).toBe(
+        t("backup.fault.no_master_key.first"),
+      );
+      expect(words(el.shadowRoot!.querySelector("[data-test=make-master-key]"))).toBe(
+        t("recovery_pack.make_master_key"),
+      );
+    },
+  );
 });
 
 it("the line about the copies comes when the backup settings change and goes after a print", async () => {
   const api = stubApi(STATES["up to date"]);
   const el = await mount(api);
-  const upToDate = (number: string) =>
-    fill("recovery_pack.up_to_date", { number, date: "12 Oct", name: "Marta Puig" });
-  expect(line(el)).toBe(upToDate("3"));
+  expect(details(el)).toEqual(["12 Oct", "Marta Puig", "3"]);
+  expect(line(el)).toBe("");
   api.getRecoveryPackStatus.mockResolvedValue(status({ latest: latest(), copiesChanged: true }));
   api.liveData.invalidate([{ type: "settings.backup" }]);
   await settle(el);
-  expect(line(el)).toBe(`${COPIES_MOVED["en-GB"].copies} Print the recovery pack.`);
+  expect(line(el)).toBe("Out of date It does not say where your copies are now.");
   api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
   dialogOf(el).dispatchEvent(
     new CustomEvent("recovery-pack-made", {
@@ -1268,14 +1187,14 @@ it("the line about the copies comes when the backup settings change and goes aft
     }),
   );
   await settle(el);
-  expect(line(el)).toBe(upToDate("4"));
-  expect(el.shadowRoot!.querySelector("[data-test=pack-status]")!.classList).not.toContain("warn");
+  expect(details(el)).toEqual(["12 Oct", "Marta Puig", "4"]);
+  expect(line(el)).toBe("");
 });
 
 it.each([
-  ["en-GB", "Print the recovery pack"],
-  ["es-ES", "Imprimir el paquete de recuperación"],
-] as const)("the card's button reads Print the recovery pack (%s)", async (locale, words) => {
+  ["en-GB", "Print"],
+  ["es-ES", "Imprimir"],
+] as const)("the card's button reads Print (%s)", async (locale, words) => {
   setLocale(locale);
   const el = await mount(stubApi(STATES["up to date"]));
   expect(
@@ -1426,8 +1345,12 @@ it("names the older key and shows the date only after a successful archive check
     })
     .mockResolvedValueOnce({ archiveAt: "2026-12-01T02:00:00.000Z" });
   const el = await mount(api);
+  el.section = "keys";
+  await settle(el);
   const root = el.shadowRoot!;
-  expect(root.querySelector("[data-test=row-last-check]")).toBeNull();
+  const last = () => root.querySelector("wt-menu-row");
+  expect(last()?.label).toBe("Last backup check");
+  expect(last()?.value).toBe("Not checked");
   root.querySelector<HTMLElement>("[data-test=check-backup]")!.click();
   const dialog = root.querySelector("dashboard-recovery-pack-dialog")!;
   await dialog.updateComplete;
@@ -1437,7 +1360,7 @@ it("names the older key and shows the date only after a successful archive check
   await expect
     .poll(() => content.querySelector("wt-form-actions")?.error)
     .toContain("2026-10-02 · RW7M");
-  expect(root.querySelector("[data-test=row-last-check]")).toBeNull();
+  expect(last()?.value).toBe("Not checked");
   api.getRecoveryPackStatus.mockResolvedValue({
     ...started,
     lastBackupCheck: { at: "2026-12-01T14:00:00.000Z", keyName: "2026-10-02 · RW7M" },
@@ -1449,9 +1372,7 @@ it("names the older key and shows the date only after a successful archive check
     .poll(() => content.querySelector("[role=status]")?.textContent?.trim())
     .toBe("The backup made on 1 Dec 2026 03:00 opens with the master key.");
   expect(api.checkBackup).toHaveBeenLastCalledWith(key, expect.any(AbortSignal));
-  await expect
-    .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))
-    .toBe("1 Dec 2026 · 2026-10-02 · RW7M");
+  await expect.poll(() => last()?.value).toBe("1 Dec");
 });
 
 describe("one section on its own page", () => {
@@ -1477,22 +1398,39 @@ describe("one section on its own page", () => {
       buttons: [...root.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
         (button) => button.dataset.test,
       ),
-      line: words(root.querySelector("[data-test=pack-status]")),
+      line:
+        words(root.querySelector("[data-test=key-status]")) ||
+        words(root.querySelector("[data-test=pack-status]")),
     };
   }
 
-  const KEY_ROWS = ["row-master-key", "row-backup-key", "row-last-check"];
-  const KEY_BUTTONS = ["check-backup", "change-backup-key", "make-master-key"];
+  const KEY_ROWS = ["row-last-check", "row-master-key", "row-backup-key"];
+  const KEY_BUTTONS = ["check-backup", "make-master-key", "change-backup-key"];
   it.each([
-    ["the pack has its row and Print alone", "pack", {}, ["row-last"], ["make-recovery-pack"]],
-    ["the pack with no master key", "pack", { masterKey: null }, ["row-last"], ["make-master-key"]],
+    [
+      "the pack has its rows and Print alone",
+      "pack",
+      {},
+      ["row-made", "row-maker", "row-number"],
+      ["make-recovery-pack"],
+    ],
+    [
+      "the pack with no master key",
+      "pack",
+      { masterKey: null },
+      ["row-made", "row-maker", "row-number"],
+      ["make-master-key"],
+    ],
     ["the keys have the check and both keys", "keys", {}, KEY_ROWS, KEY_BUTTONS],
-  ] as const)("%s, with no second heading", async (_name, section, overrides, rows, buttons) => {
-    const shown = await show(section, overrides);
-    expect(shown).toMatchObject({ rows, buttons });
-    expect(shown.root.querySelector("h2")).toBeNull();
-    if (section === "keys") expect(shown.line).toBe("");
-  });
+  ] as const)(
+    "%s, with only the relevant heading",
+    async (_name, section, overrides, rows, buttons) => {
+      const shown = await show(section, overrides);
+      expect(shown).toMatchObject({ rows, buttons });
+      expect(words(shown.root.querySelector("h2"))).toBe(section === "keys" ? "Keys" : "");
+      if (section === "keys") expect(shown.line).toBe("");
+    },
+  );
 
   it("the keys say which backups still use the older key, and the pack leaves that out", async () => {
     const older = {
@@ -1500,7 +1438,7 @@ describe("one section on its own page", () => {
       backupKey: { ...BACKUP_KEY, fromCurrentMasterKey: false },
     };
     const sentences = [t("recovery_pack.older_key"), t("recovery_pack.backup_key_old_master_key")];
-    expect((await show("keys", older)).line).toBe(sentences.join(""));
+    expect((await show("keys", older)).line).toBe(sentences.join(" "));
     const { line } = await show("pack", older);
     for (const sentence of sentences) expect(line).not.toContain(sentence);
   });

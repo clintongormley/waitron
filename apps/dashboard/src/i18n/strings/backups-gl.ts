@@ -2,29 +2,12 @@ import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianBackups = {
   "recovery_pack.title": "Paquete de recuperación",
-  "recovery_pack.intro": "Garda o paquete de recuperación nun lugar seguro, lonxe do servidor.",
-  "recovery_pack.none": "Aínda non se creou ningún paquete de recuperación.",
-  "recovery_pack.up_to_date":
-    "O paquete de recuperación {number}, creado o {date} por {name}, está ao día.",
-  "recovery_pack.up_to_date_unnamed":
-    "O paquete de recuperación {number}, creado o {date}, está ao día.",
-  "recovery_pack.out_of_date_cloud":
-    "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non ten o código QR de Waitron Cloud.",
-  "recovery_pack.out_of_date_copies":
-    "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non di onde están agora as túas copias.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non ten o código QR de Waitron Cloud nin di onde están agora as túas copias.",
-  "recovery_pack.copies_unreadable":
-    "Paquete de recuperación {number}, creado o {date}: o servidor non pode ler onde están agora as túas copias.",
-  "recovery_pack.make_new": "Imprime o paquete de recuperación.",
-  "recovery_pack.make_new_master_key": "Crea unha chave mestra nova.",
   "recovery_pack.older_key":
     "As copias de seguridade seguen usando a chave anterior ao último cambio porque o servidor non puido cargar a nova configuración.",
-  "recovery_pack.row.last": "Último paquete",
+  "recovery_pack.row.made": "Creado",
+  "recovery_pack.row.maker": "Creado por",
+  "recovery_pack.row.number": "Número do paquete",
   "recovery_pack.row.backup_key": "Chave das copias de seguridade",
-  "recovery_pack.last_none": "Aínda ningún",
-  "recovery_pack.last_value": "Paquete {number}, creado o {date} por {name}",
-  "recovery_pack.last_value_unnamed": "Paquete {number}, creado o {date}",
   "recovery_pack.backup_key_changed": "Número {number}, cambiada o {date} · pegada {fingerprint}",
   "recovery_pack.backup_key_unchanged": "Número {number} · pegada {fingerprint}",
   "recovery_pack.backup_key_none": "Aínda ningunha",
@@ -33,7 +16,7 @@ export const galicianBackups = {
   "recovery_pack.change_backup_key": "Cambia a chave das copias de seguridade",
   "recovery_pack.make": "Imprime o paquete de recuperación",
   "recovery_pack.ready":
-    "O paquete de recuperación {number}, creado o {date}, está listo. Imprímeo dúas veces e garda cada un baixo chave nun lugar distinto, fóra do servidor.",
+    "Imprímeo dúas veces e garda cada un baixo chave nun lugar distinto, fóra do servidor.",
   "recovery_pack.download": "Descarga o PDF",
   "recovery_pack.print": "Abre para imprimir",
   "recovery_pack.load_failed": "Non se puido cargar o paquete de recuperación.",

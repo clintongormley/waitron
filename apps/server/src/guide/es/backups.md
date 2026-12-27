@@ -6,7 +6,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Si el servidor no tiene constancia de que se haya guardado el paquete, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
 
-En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir el paquete de recuperación**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y vuelve a identificarte si se te pide. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
+En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y vuelve a identificarte si se te pide. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 
 La primera página tiene la clave maestra, cinco pasos breves para cuando el servidor falle o se pierda, y dónde estaba cada una de tus copias el día que hiciste el paquete. Si el servidor no pudo leer o imprimir esas ubicaciones, la página lo dice. Nunca lleva la contraseña ni las claves de acceso de tu almacenamiento, así que guárdalas también en un lugar seguro, lejos del servidor.
 
@@ -18,7 +18,7 @@ Revisa **Paquete de recuperación** en **Copias de seguridad** después de cambi
 
 ## Comprueba una copia {#check-a-backup}
 
-Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta y la clave que usaste.
+Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta.
 
 Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Crear una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
 
