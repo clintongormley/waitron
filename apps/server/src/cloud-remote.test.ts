@@ -422,7 +422,7 @@ it("refuses another venue hostname and does not accept a remote marker from HTTP
   ).toEqual({ onBox: true });
 });
 
-it("expires unfinished staff handshakes and requests without cutting off a delayed sign-in reply", async () => {
+it("expires stalled handshakes, headers and sign-ins while allowing slow uploads and delayed replies", async () => {
   const { connect } = await import("node:net");
   const { connect: secure } = await import("node:tls");
   const { once } = await import("node:events");
@@ -447,15 +447,24 @@ it("expires unfinished staff handshakes and requests without cutting off a delay
   const started = pending<void>();
   const reply = pending<void>();
   const second = pending<void>();
+  const uploading = pending<void>();
+  const pipelined = pending<void>();
+  const delayed = pending<void>();
   const app = new Hono();
   app.onError((error, c) => {
     expect(error).toMatchObject({ code: "ECONNRESET" });
     return c.body(null, 400);
   });
+  app.post("/management-api/images", async (c) => {
+    uploading.resolve();
+    return c.text("stored " + (await c.req.text()));
+  });
   app.post("/management-api/session", async (c) => {
     if (c.req.header("X-Second")) second.resolve();
+    if (c.req.header("X-Pipeline")) pipelined.resolve();
     await c.req.text();
-    started.resolve();
+    if (c.req.header("X-Delayed")) delayed.resolve();
+    else started.resolve();
     await reply.promise;
     return c.text("delayed");
   });
@@ -482,8 +491,11 @@ it("expires unfinished staff handshakes and requests without cutting off a delay
     const headers = tls(),
       body = tls(),
       done = tls();
-    sockets.push(headers, body, done);
-    await Promise.all([headers, body, done].map((s) => once(s, "secureConnect")));
+    const upload = tls(),
+      pipeline = tls();
+    const secureSockets = [headers, body, done, upload, pipeline];
+    sockets.push(...secureSockets);
+    await Promise.all(secureSockets.map((s) => once(s, "secureConnect")));
     const post =
       "POST /management-api/session HTTP/1.1\r\nHost: " +
       hostname +
@@ -493,7 +505,10 @@ it("expires unfinished staff handshakes and requests without cutting off a delay
     headers.write("GET /");
     body.write(post + "a");
     done.write(post + "ab");
-    await started.promise;
+    pipeline.resume();
+    pipeline.write(post.replace("Host:", "X-Delayed: yes\r\nHost:") + "ab");
+    upload.write(post.replace("session", "images") + "a");
+    await Promise.all([started.promise, delayed.promise, uploading.promise]);
     vi.advanceTimersByTime(9000);
     raw.write(Buffer.from([22]));
     headers.write(" HTTP/1.1");
@@ -502,6 +517,14 @@ it("expires unfinished staff handshakes and requests without cutting off a delay
     expect(body.destroyed).toBe(false);
     vi.advanceTimersByTime(5000);
     await expect.poll(() => [headers.destroyed, body.destroyed]).toEqual([true, true]);
+    expect(upload.destroyed).toBe(false);
+    const stored = once(upload, "data");
+    upload.write("b");
+    expect(String((await stored)[0])).toContain("stored ab");
+    pipeline.write(post.replace("Host:", "X-Pipeline: yes\r\nHost:") + "a");
+    await pipelined.promise;
+    vi.advanceTimersByTime(15_000);
+    await expect.poll(() => pipeline.destroyed).toBe(true);
     const received = once(done, "data");
     reply.resolve();
     expect(String((await received)[0])).toContain("delayed");

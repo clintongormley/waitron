@@ -273,6 +273,9 @@ function outsideBoxOrBackup(method: string, path: string): boolean {
   }
 }
 
+const preLogin =
+  /^\/management-api\/(?:session$|passkey\/|password-reset$|account-actions\/|google\/)/;
+
 /** The remote listener forwards an allowlisted set of paths; a header cannot grant a local source. */
 export function createStaffApp(
   app: Hono,
@@ -302,11 +305,7 @@ export function createStaffApp(
   });
   const limit = bodyLimit({ maxSize: 65536 });
   staff.use("/management-api/*", (c, next) =>
-    /^\/management-api\/(?:session$|passkey\/|password-reset$|account-actions\/|google\/)/.test(
-      c.req.path,
-    )
-      ? limit(c, next)
-      : next(),
+    preLogin.test(c.req.path) ? limit(c, next) : next(),
   );
   staff.all("*", (c) => {
     const url = new URL(c.req.url);
@@ -438,7 +437,7 @@ export function startCloudTlsListener(
   }
 }
 
-// Socket inactivity limits restart on each byte. These deadlines cover the whole exchange.
+// Socket inactivity limits restart on each byte. Bound the handshake, headers and sign-in bodies.
 function limitStaffReceiveTime(server: HttpsServer) {
   const handshakes = new WeakMap<Socket, NodeJS.Timeout>();
   server.on("connection", (socket) => {
@@ -454,7 +453,13 @@ function limitStaffReceiveTime(server: HttpsServer) {
     clearTimeout(handshakes.get(raw));
     const turn: Turn = {
       timer: setTimeout(() => {
-        if (!turn.request?.complete) socket.destroy();
+        const request = turn.request;
+        if (
+          !request ||
+          (!request.complete &&
+            preLogin.test(URL.parse(request.url!, "https://staff.invalid")?.pathname ?? ""))
+        )
+          socket.destroy();
       }, 15_000),
     };
     turns.set(socket, turn);
@@ -462,6 +467,8 @@ function limitStaffReceiveTime(server: HttpsServer) {
   });
   server.on("request", (request, response) => {
     const turn = turns.get(request.socket)!;
+    // A pipelined request can arrive after the timer fired but before the previous reply ended.
+    if (turn.request) turn.timer.refresh();
     turn.request = request;
     response.once("finish", () => {
       if (turn.request !== request) return;
