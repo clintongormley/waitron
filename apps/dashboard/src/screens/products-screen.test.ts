@@ -1484,7 +1484,7 @@ describe("menu-screen", () => {
       expect(deleteDialog(el)?.open).toBe(false);
     });
 
-    it("never shows an earlier dialog's late count in the next one", async () => {
+    it.each(["count", "refusal"])("ignores a prior window’s late %s", async (answer) => {
       const first = deferred<number>();
       const second = deferred<number>();
       const counts = [first, second];
@@ -1498,9 +1498,11 @@ describe("menu-screen", () => {
       await flush(el);
       second.resolve(0);
       await flush(el);
-      first.resolve(4);
+      if (answer === "count") first.resolve(4);
+      else first.reject({ code: "product.on_live_menu" });
       await flush(el);
       expect(bodyOf(el)).toBe(warning);
+      expect(deleteConfirm(el)).toHaveProperty("disabled", false);
     });
 
     it("forgets the last dialog's count while the next product's is still being read", async () => {

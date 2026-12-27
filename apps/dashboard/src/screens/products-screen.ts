@@ -497,7 +497,6 @@ export class ProductsScreen extends LitElement {
   }
 
   #closeDelete(): void {
-    ++this.#deletingRead;
     this.deleteOpen = false;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;

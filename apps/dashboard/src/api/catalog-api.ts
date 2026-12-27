@@ -138,7 +138,7 @@ export class CatalogApi extends MenuApi {
     const query = categoryIds.map((id) => `id=${encodeURIComponent(id)}`).join("&");
     return this.#request(`/management-api/folders/summary?${query}`, "GET");
   }
-  /** How many Active menus the products are on, each menu counted once. */
+  /** The delete preview also refuses product.on_live_menu for the products or their variants. */
   async countProductMenus(productIds: string[], purpose?: "delete"): Promise<number> {
     const { menus } = await this.#request<{ menus: number }>(
       "/management-api/products/menus",
