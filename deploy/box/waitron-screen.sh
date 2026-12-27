@@ -31,7 +31,6 @@ watch_authority() {
     cmp -s "$ca" "$candidate" && continue
     verify "$candidate" || continue
     kill -0 "$$" 2>/dev/null || return 0
-    touch "$profile/restarting"
     labwc --exit
     return
   done
@@ -39,7 +38,7 @@ watch_authority() {
 
 if [ "${1-}" = browser ]; then
   # The service restarts the entire session, including after a browser crash.
-  trap '[ -n "${profile:-}" ] && [ -f "$profile/restarting" ] || labwc --exit' EXIT
+  trap 'labwc --exit' EXIT
   set --
   if [ -z "${SCREEN_URL:-}" ]; then
     profile=$(mktemp -d "${TMPDIR:-/tmp}/screen.XXXXXXXX")

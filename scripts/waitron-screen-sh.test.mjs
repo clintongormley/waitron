@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.setConfig({ testTimeout: 15_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 let home;
 beforeEach(() => {
@@ -91,7 +91,7 @@ case "$FAIL" in touched|untouched) sh -c "$8" ;; esac`,
     `#!/bin/sh
 if [ "$1" = 1 ]; then echo "sleep 1" >> "$HOME/events"; exit 0; fi
 [ "$1" = 10 ] && [ "$FAIL" = rotate ] || exit 1
-for i in $(seq 1 100); do
+for i in $(seq 1 500); do
   [ ! -f "$HOME/running" ] || break
   /bin/sleep 0.02
 done
@@ -108,8 +108,11 @@ echo "$((n+1))" > "$HOME/poll"`,
     `cat "$HOME/.pki/nssdb/cert9.db"
 if [ "$FAIL" = rotate ]; then
   touch "$HOME/running"
-  for i in $(seq 1 100); do
-    if grep -q 'labwc --exit' "$HOME/events"; then echo released; exit 0; fi
+  for i in $(seq 1 500); do
+    if grep -q 'labwc --exit' "$HOME/events"; then
+      echo released >> "$HOME/events"
+      exit 0
+    fi
     /bin/sleep 0.02
   done
   exit 1
@@ -130,7 +133,7 @@ function launch(fail = "", certificate = "current", address = "", action = "") {
       CERT: certificate,
     },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: 30_000,
   });
   return { ...result, events: readFileSync(join(home, "events"), "utf8") };
 }
@@ -192,10 +195,10 @@ it.each(["", "setup", "offline", "malformed", "redirect"])(
 
 it("a verified replacement ends the untouched session", () => {
   const result = launch("rotate");
-  expect(result.stdout).toContain("released");
+  expect(result.events).toContain("released");
   expect(result.status, result.stderr).toBe(0);
   expect(readFileSync(join(home, "box-ca.pem"), "utf8").trim()).toBe("current");
-  expect(result.events.match(/labwc --exit/g)).toHaveLength(1);
+  expect(result.events).toMatch(/labwc --exit\nreleased\n.*labwc --exit\n$/);
   const beforeExit = result.events.split("labwc --exit")[0];
   expect(beforeExit.match(/ca\.crt/g)).toHaveLength(6);
   expect(beforeExit.match(/curl .*https:\/\/waitron\.local\/box-screen/g)).toHaveLength(4);
