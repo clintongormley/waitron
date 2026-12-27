@@ -1,3 +1,6 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
+import { JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
@@ -27,10 +30,35 @@ import { readBoxPublicCa } from "./box-tls-repair.js";
 import type { Statfs } from "./free-bytes.js";
 import { START_FREE_SPACE_FLOOR, lowestFreeBytes } from "./start-space.js";
 
-async function needsResolution(host: ReturnType<typeof createFirstSetupModuleHost>) {
+async function needsResolution(
+  host: ReturnType<typeof createFirstSetupModuleHost>,
+  roots: FirstSetupRoots,
+  held = false,
+): Promise<{ claimed: boolean; unresolved: boolean; retry?: boolean }> {
   const pair = await host.store.readResumable();
   if (pair === null) return { claimed: false, unresolved: false };
+  // Even a readable rollback journal can belong to an older copy of this database.
+  const journal = await lstat(join(roots.venueDir, VENUE_FILE) + JOURNAL_SUFFIX).catch(
+    (error: unknown) => {
+      if (errnoOf(error) !== "ENOENT") throw error;
+    },
+  );
+  if (journal && (!journal.isFile() || journal.size > 0))
+    return { claimed: true, unresolved: true };
   const inspection = await host.resolution.inspectFirstSetupDatabase();
+  if (
+    !pair.publicationComplete &&
+    ["unknown", "unreadable", "corrupt"].includes(inspection.database)
+  )
+    return { claimed: true, unresolved: true, retry: true };
+  if (pair.publicationComplete && inspection.database === "unknown" && !held) {
+    const hold = await lockVenueDatabase(roots.venueDir);
+    try {
+      return await needsResolution(host, roots, true);
+    } finally {
+      hold.release();
+    }
+  }
   const unresolved = pair.publicationComplete
     ? inspection.database !== "occupied"
     : inspection.database !== "no-venue-rows" ||
@@ -42,7 +70,7 @@ async function needsResolution(host: ReturnType<typeof createFirstSetupModuleHos
         "uncertain",
         "abandoned",
       ].includes(pair.state.status);
-  return { claimed: true, unresolved };
+  return { claimed: true, unresolved, retry: false };
 }
 
 export async function resolveFirstSetupEntry(
@@ -204,7 +232,8 @@ async function resolveLegacyFirstSetupEntry(
     };
   }
   const canonical = roots;
-  const resolution = async () => ({
+  const resolution = async (retry?: boolean) => ({
+    retry,
     kind: "resolution" as const,
     ...(await resolutionApp(canonical, environment, requestRestart, log, spare)),
     roots: canonical,
@@ -212,9 +241,9 @@ async function resolveLegacyFirstSetupEntry(
   const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
   let claimed = false;
   try {
-    const admission = await needsResolution(host);
+    const admission = await needsResolution(host, roots);
     claimed = admission.claimed;
-    if (admission.unresolved) return resolution();
+    if (admission.unresolved) return resolution(admission.retry);
   } catch {
     return resolution();
   }
@@ -226,7 +255,7 @@ async function resolveLegacyFirstSetupEntry(
       if (!claimed) return body(false);
       const hold = await lockVenueDatabase(roots.venueDir);
       try {
-        if ((await needsResolution(host)).unresolved)
+        if ((await needsResolution(host, roots, true)).unresolved)
           throw new AppError("setup.attempt_uncertain", {});
         return await body(true);
       } finally {

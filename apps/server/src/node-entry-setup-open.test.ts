@@ -1,0 +1,185 @@
+import { heldSetup } from "../test/held-setup-database.js";
+import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
+import { checkpointed } from "../test/damaged-database.js";
+import { foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
+import { DatabaseSync } from "node:sqlite";
+import { copyFileSync } from "node:fs";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { expect, it, vi } from "vitest";
+import { resolveFirstSetupEntry } from "./first-setup-entry.js";
+import { runEntry } from "./node-entry.js";
+import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+
+it("a finished setup opens the same invoice after a busy read", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 1 });
+  const file = venueDb(f);
+  const db = new DatabaseSync(file);
+  const query = 'select * from "' + invoiceTable + '"';
+  const invoices = db.prepare(query).all();
+  expect(invoices).toHaveLength(1);
+  const entry = await (async () => {
+    try {
+      db.exec("pragma locking_mode=exclusive; begin exclusive");
+      expect(() => {
+        const reader = new DatabaseSync(file, { readOnly: true });
+        try {
+          reader.prepare(query).all();
+        } finally {
+          reader.close();
+        }
+      }).toThrow(/locked/);
+      const close = DatabaseSync.prototype.close;
+      const release = vi.spyOn(DatabaseSync.prototype, "close").mockImplementationOnce(function (
+        this: DatabaseSync,
+      ) {
+        close.call(this);
+        db.exec("rollback");
+        db.close();
+      });
+      try {
+        const entry = await resolveFirstSetupEntry(f.roots, {});
+        expect(release).toHaveBeenCalled();
+        return entry;
+      } finally {
+        release.mockRestore();
+      }
+    } finally {
+      if (db.isOpen) db.close();
+    }
+  })();
+  if (entry.kind !== "normal") throw new Error(entry.kind);
+  await entry.run(async (held) => {
+    expect(held).toBe(true);
+    const opened = new DatabaseSync(file);
+    try {
+      expect(opened.prepare(query).all()).toEqual(invoices);
+    } finally {
+      opened.close();
+    }
+  });
+  await writeFile(file + "-journal", "leftover");
+  await expect(entry.run(async () => {})).rejects.toMatchObject({
+    code: "setup.attempt_uncertain",
+  });
+});
+
+it.each(["complete", "committed"] as const)(
+  "foreign log leaves %s database untouched",
+  async (status) => {
+    const f = await heldSetup({ status, invoices: 1 });
+    const file = venueDb(f);
+    checkpointed(file);
+    const original = await readFile(file);
+    foreignWal(file + "-wal", "other-pages");
+    expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
+    expect(original.equals(await readFile(file))).toBe(true);
+  },
+);
+
+it("a foreign journal still leaves the finished database untouched", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 1 });
+  const file = venueDb(f);
+  const original = await readFile(file);
+  foreignHotJournal(file + "-journal", "empty-original");
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
+  expect(await readFile(file)).toEqual(original);
+});
+
+it.each(["complete", "committed"] as const)("persistent damage after %s", async (status) => {
+  const f = await heldSetup({ status });
+  const file = venueDb(f);
+  const intact = await readFile(file);
+  await writeFile(file, "broken database");
+  const exit = vi.fn();
+  const log = vi.fn();
+  const serveRecovery = vi.fn(async () => {});
+  const startServer = vi.fn(async () => {
+    const db = new DatabaseSync(file);
+    try {
+      db.prepare("select * from sqlite_schema").all();
+    } finally {
+      db.close();
+    }
+    throw new Error("expected damage");
+  });
+  const start = () =>
+    runEntry({
+      ...f.roots,
+      args: [],
+      baseEnv: {},
+      spareBytes: 0,
+      exit,
+      serveRecovery,
+      startServer,
+      readRecoveryState,
+      writeRecoveryState,
+      log,
+      loadBoxEnv: async () => ({}),
+      assertNotAhead: async () => {},
+      installShutdownHandlers: vi.fn(),
+      scheduleStayedUp: vi.fn(),
+      serveStartClockWaiting: async () => {
+        throw new Error("unexpected clock wait");
+      },
+    });
+  if (status === "complete") {
+    await start();
+    expect(serveRecovery).toHaveBeenCalledOnce();
+    expect(exit).not.toHaveBeenCalled();
+    await rm(f.roots.stateDir + "/flows/setup", { recursive: true });
+    await expect(start()).rejects.toThrow(/not a database/);
+    expect(startServer).toHaveBeenCalledOnce();
+  } else {
+    const blocker = new DatabaseSync(f.roots.venueDir + "/venue.lock");
+    blocker.exec("begin immediate");
+    try {
+      await start();
+    } finally {
+      blocker.close();
+    }
+    expect(exit).toHaveBeenCalledWith(0);
+    expect(log).toHaveBeenCalledWith("warn", "setup.retrying_inspection");
+    await start();
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(serveRecovery).toHaveBeenCalledTimes(1);
+    expect(startServer).not.toHaveBeenCalled();
+    expect(await readFile(file, "utf8")).toBe("broken database");
+    await writeFile(file, intact);
+    await start();
+    expect((await readRecoveryState(f.roots.stateDir)).setupRetried).toBeUndefined();
+    return;
+  }
+  expect(await readFile(file, "utf8")).toBe("broken database");
+});
+
+it("a readable journal from an older copy cannot undo a later committed menu", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 1 });
+  const file = venueDb(f);
+  const db = new DatabaseSync(file);
+  try {
+    db.exec(
+      "pragma journal_mode=delete; insert into menus (id,name,created_at,updated_at) values ('probe','before','2026','2026')",
+    );
+    db.exec(
+      "pragma synchronous=off; pragma cache_size=2; begin; update menus set name='interrupted' where id='probe'; create table interrupted as select randomblob(4000) from sqlite_schema",
+    );
+    copyFileSync(file + "-journal", file + ".old");
+    db.exec("rollback; update menus set name='after' where id='probe'");
+  } finally {
+    db.close();
+  }
+  copyFileSync(file + ".old", file + "-journal");
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind === "normal")
+    await entry.run(async () => {
+      const opened = new DatabaseSync(file);
+      try {
+        expect(opened.prepare("select name from menus where id='probe'").get()).toEqual({
+          name: "after",
+        });
+      } finally {
+        opened.close();
+      }
+    });
+  expect(entry.kind).toBe("resolution");
+});

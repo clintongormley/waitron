@@ -9,6 +9,7 @@ import { writeFileDurable } from "./fs-atomic.js";
 export type RecoveryLevel = "normal" | "recovery";
 
 export interface RecoveryState {
+  setupRetried?: true;
   failures: number;
   level: RecoveryLevel;
   lastErrorCode: string | null;
@@ -102,6 +103,7 @@ export async function readRecoveryState(stateDir: string): Promise<RecoveryState
     // The page turns the kind into wording through a closed table, so only a member of the set
     // is kept.
     const kind = VENUE_HOLDER_KINDS.find((known) => known === raw.holderKind);
+    if (raw.setupRetried === true) state.setupRetried = true;
     if (kind !== undefined) state.holderKind = kind;
     if (refused) {
       state.refused = true;
@@ -182,6 +184,7 @@ export function stayedUpClear(current: RecoveryState): RecoveryState {
 
 function sameState(a: RecoveryState, b: RecoveryState): boolean {
   return (
+    a.setupRetried === b.setupRetried &&
     a.failures === b.failures &&
     a.clears === b.clears &&
     a.lastErrorCode === b.lastErrorCode &&
@@ -200,17 +203,17 @@ function sameNames(a: readonly string[] | undefined, b: readonly string[] | unde
 
 /**
  * Takes back the one failure an attempt counted before it started (`wrote`, made from `before`).
- * If the file still holds exactly `wrote`, nothing else changed it since and `before` goes back
- * whole. If the count has been cleared since, the clear already took this attempt's failure away
- * and nothing changes. Otherwise other starts have counted since, and only the one failure comes
- * off.
  */
 export function withoutAttempt(
   current: RecoveryState,
   before: RecoveryState,
   wrote: RecoveryState,
 ): RecoveryState {
-  if (sameState(current, wrote)) return before;
+  if (sameState(current, wrote)) {
+    const restored = { ...before };
+    delete restored.setupRetried;
+    return restored;
+  }
   if (current.clears !== wrote.clears) return current;
   const failures = Math.max(0, current.failures - 1);
   return { ...current, failures, level: levelFor(failures, current.refused === true) };
