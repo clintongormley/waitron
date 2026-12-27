@@ -2,21 +2,21 @@
 
 ## Reuse search
 
-`rg -n 'printed_lines|readVersionLines|readOnSale|closedOverpaidCents|owedCentsSql|withPapers' apps/server/src packages/fiscal-verifactu/src` located the shared readers below. `git show 1c2af40158:apps/server/src/returned-corrections.ts` found Lane L’s unchanged-bill check. Reuse assumes #7433 lands first. It’s absent on #7443 (`10c1733af8`).
+`rg 'printed_lines|readVersionLines|closedOverpaidCents|owedCentsSql|withPapers' apps/server/src packages` found the readers below. `git diff --name-only origin/main...1c2af40158` shows #7433 adds `readReturnedCorrections` but no transfer of correction lines or payments. Start on #7443. Reuse #7433 after it lands. The €13 case also needs A2468’s payment evidence. Confirm sequencing with the watcher.
 
-**Current design** · [DESIGN.md, lines 992–1008](../../../DESIGN.md#quantities-and-weights). No approved drawing. Print each remaining dish once (owner, 23–24 December 2026, DESIGN.md lines 1008–1011). Roll and A4 layouts stay unchanged.
+**Current design** · [Corrected paper](../../../DESIGN.md#quantities-and-weights), lines 992–1011. No approved drawing. Omit cancelled dishes and keep free ones (owner, 24 December 2026).
 
-**Pieces used** · Extend `readVersionLines` for both papers. Keep `standsFor` to check totals and VAT.
+**Pieces used** · Keep roll and A4 layouts, Pay and Give back. Use `readVersionLines` and its totals and VAT check, `standsFor`.
 
-## Failing tests first · one PR on #7443
+## One proposed PR · owner lands
 
-Group these cases under A2473. Watch each fail before its fix with `pnpm --filter @waitron/server exec vitest run src/return-both-corrected.test.ts -t A2473`. Lane L’s A2463 `plan.md` limit 3 records both balance errors. Its `plan-read/output.txt:878` shows a €28 **receipt** listing €25 + €12. Verify the full invoice separately.
+First run each named case in `pnpm --filter @waitron/server exec vitest run src/return-both-corrected.test.ts -t A2473` and see it fail. Lane L measured a receipt. Test the full invoice separately.
 
-- [ ] **Full invoice reprints steak and beer** · Expect €25 + €3, no salad, same number and VAT. #7443 skips correction lines. Extend `withPapers` to carry `bill_reopenings.printed_lines` in one optional `sales` column. Use only that version’s checked copy. Test retry and fallback for invalid or oversized copies (256 KiB).
-- [ ] **Pay agrees with close** · Open bills price copied dishes. `givenBackSql` misses refunds whose correction links stayed behind. After €5 back on €37, show zero due and refuse €5. At €50 filed and €37 held here, expect €13 due and block the €12 refund or tip. Use the closed balance in `readOnSale` only for unchanged bills with returned corrections.
-- [ ] **Give back shows €9.50 once** · Lane I’s A2443 `ordinary/overpaid.md` saw zero after €30 cash less €9.50, dishes omitted. No payout tested. `closedOverpaidCents` loses the bill join. For settled returns without a bill, use `owedCentsSql` by sale ID. Expect Extra €9.50 with and without dishes, zero if already repaid. Keep missing-item refusals.
+- [ ] **€28 invoice** · Print and reprint steak €25 and beer €3, no salad, same number and VAT. Carry the exact reopening’s `printed_lines` beside delivery details. Proposed storage follows `returned_sale_bills` with a separate copy keyed by correction ID, leaving immutable sales alone. Accept checked JSON only. Select the matching version even without correction rows. Ignore the attachment in sale comparisons, drop it before exceeding 256 KiB and test fallback, retry and forwarding.
+- [ ] **Pay agrees with close** · For unchanged reopened bills with returned corrections, use closed money in the shared reopened balance. After €5 refunded on €37, nothing due. After €50 paid including €13 there, nothing due and no €12 to refund or tip. Never infer payment from an invoice. Test charges and refunds as well as display. Leave local edits alone.
+- [ ] **€9.50 back** · Repeat the €30 cash discount with and without dishes. Check whether a copied bill exists. For a settled copy follow its returned link in `closedBillMoney` and Give back, counting local payments once. With no copy use sale money alone. Check Finish table where linked, Extra €9.50 and zero after repayment. Preserve missing-item refusals and leave mismatched copies open.
 
-Rebuild core, flag the venue reset and rerun both suites plus fiscal and migration checks. Exclude filing, correction rows, tip changes and A2468’s unfinished bills. Lane L reads, watcher clears, owner lands.
+No filing changes. Rebuild core only if separate storage clears (venue reset, four generated files). Run return, migration and fiscal checks.
 
 Land-check:
 product: 90-160
@@ -24,12 +24,14 @@ tests: 140-240
 files:
 - apps/server/src/restated-receipt-lines.ts
 - apps/server/src/reopened-bill-money.ts
+- apps/server/src/closed-bill-money.ts
+- apps/server/src/kept-bill-lines.ts
 - apps/server/src/give-back-read.ts
 - apps/server/src/return-both-corrected.test.ts
 - packages/fiscal-verifactu/src/returned-papers.ts
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
-- packages/db/src/schema/sales.ts
+- packages/db/src/schema/returned-sale-bills.ts
 - packages/db/drizzle/0000_baseline.sql
 - packages/db/drizzle/meta/0000_snapshot.json
 - packages/db/drizzle/meta/_journal.json
