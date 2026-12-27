@@ -243,6 +243,13 @@ Keep after an owned port blocker refuses readiness, then checks a normal reboot 
 restored container restart policies. The power-cut case kills QEMU during
 the initial copy and during restore, then checks the held boot and repeated restore.
 The guest needs real internet time synchronisation.
+
+`upgrade-goes-back` takes the same inputs and installs an offered version as the box does at
+night, with throw-away signing keys and a copy of the installed app as the new version. It kills
+the new server as soon as that listens and requires the old version, with the same sales and
+orders. It then offers another version, cuts the power while that opens, and requires Waitron to
+open on it by itself at the next start.
+
 These current-build synthetic checks create no qualified historical release in the index.
 
 ## Remove the rehearsal resources

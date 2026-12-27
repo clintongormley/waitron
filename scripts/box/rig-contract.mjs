@@ -49,6 +49,7 @@ export const RIG_CASES = Object.freeze([
   "installer-memory",
   "upgrade-manual",
   "upgrade-power-cut",
+  "upgrade-goes-back",
 ]);
 
 const OPTIONS = /** @type {const} */ ({ "--case": "caseName", "--run-dir": "runDir" });

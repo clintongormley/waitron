@@ -79,7 +79,66 @@ test -z "$(docker ps -q --filter label=com.docker.compose.project=waitron)"
 kill "$(cat /run/a950-port.pid)"
 `;
 
-export function upgradeStage() {
+const app =
+  "$(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q app)";
+const offeredStage = `
+systemctl disable --now waitron-upgrade.timer
+${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db'); try { if(db.prepare("update working_orders set status='abandoned' where status='open'").run().changes!==1) throw Error('expected one open order'); } finally {db.close()}`)}
+chown -R 10001:10001 "$state"
+copy=$(docker create "$(jq -r .services.app.image compose.yml)")
+docker commit --change 'LABEL a950=next' "$copy" a950-next
+docker rm -v "$copy"
+printf '%s' ${quote(`#!/bin/bash
+set -euo pipefail
+next=$(docker image inspect a950-next --format '{{.Id}}')
+jq -c --arg app "$next" '{compose:tojson,images:(.services|map_values(.image)|.app=$app)}' /opt/waitron/compose.yml
+`)} >/opt/waitron-host/prepare-next.sh
+cp -rL /opt/waitron-host/release-trust /opt/waitron-host/a950-keys
+ln -s a950-keys /opt/waitron-host/a950-trust
+${run(`import fs from 'node:fs'; import {generateKeyPairSync} from 'node:crypto'; import {signUpgradeOffer} from '/opt/waitron-host/a950-keys/release-list.mjs';
+const [current,spare]=[0,1].map(()=>generateKeyPairSync('ed25519',{publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}}));
+fs.writeFileSync('/opt/waitron-host/a950-keys/current.pem',current.publicKey); fs.writeFileSync('/opt/waitron-host/a950-keys/spare.pem',spare.publicKey);
+for(const [serial,version] of [[1,'0.0.2'],[2,'0.0.3']]) fs.writeFileSync('/opt/waitron-host/a950-offer-'+version+'.json',signUpgradeOffer({format:1,kind:'offer',serial,entries:[],default:version},current.privateKey));`)}
+mkdir /opt/waitron-host/a950-bin
+printf '%s' ${quote(`#!/bin/bash
+[[ "\${@: -1}" = */upgrade-offer/waitron-offer.json ]] || exit 22
+exec cat "$A950_OFFER"
+`)} >/opt/waitron-host/a950-bin/curl
+chmod 700 /opt/waitron-host/a950-bin/curl
+hour=$(date -u +%-H)
+settings=$(printf '{"revision":0,"automatic":true,"start":"%02d:00","end":"%02d:00"}' $(((hour + 21) % 24)) $(((hour + 20) % 24)))
+${cli} save-upgrade-settings /opt/waitron "$settings" | jq -e .ok
+`;
+const opened = `
+healthy() { docker inspect $(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q app print-agent) | jq -e 'length==2 and all(.[]; .State.Health.Status=="healthy")'; }
+for attempt in $(seq 1 360); do if healthy; then break; fi; sleep 5; done
+healthy
+`;
+const runningImages = `docker inspect $(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q) | jq -S 'map({(.Config.Labels["com.docker.compose.service"]):.Image})|add'`;
+const noAttempt = `test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"`;
+/** Runs `action` once the new server says it listens; the check containers carry no service label. */
+const onceListening = (action) => `(
+ set +x
+ next=
+ while [ -z "$next" ]; do
+  sleep 0.5
+  next=$(docker ps -q --no-trunc --filter label=a950=next --filter label=com.docker.compose.service=app)
+ done
+ pid=$(docker inspect --format '{{.State.Pid}}' "$next")
+ docker logs -f "$next" 2>&1 | while read -r line; do
+  case "$line" in *'"environment"'*'"event":"server.listening"'*)
+   ${action} ;;
+  esac
+ done
+ docker wait "$next"
+ docker inspect "$next" >/opt/waitron/a950-stopped.json
+) &
+watching=$!
+`;
+const applyOffered = (version) =>
+  `A950_OFFER=/opt/waitron-host/a950-offer-${version}.json PATH=/opt/waitron-host/a950-bin:$PATH flock -n /opt/waitron.upgrade.lock ${cli} apply-offered-upgrade /opt/waitron 0.0.1 ${version} /opt/waitron-host/a950-trust /bin/bash /opt/waitron-host/prepare-next.sh | tee /opt/waitron/a950-outcome.json`;
+
+export function upgradeStage({ offered = false } = {}) {
   const prepare = run(
     `import fs from 'node:fs'; const compose=fs.readFileSync('/opt/waitron/compose.yml','utf8'); const config=JSON.parse(compose); console.log(JSON.stringify({compose,images:Object.fromEntries(Object.entries(config.services).map(([name,s])=>[name,s.image]))}));`,
   );
@@ -101,7 +160,7 @@ printf '%s' ${quote(shim)} >/opt/waitron-host/probe-bin/cp
 chmod 700 /opt/waitron-host/probe-bin/cp
 printf '%s' ${quote(dockerShim)} >/opt/waitron-host/probe-bin/docker
 chmod 700 /opt/waitron-host/probe-bin/docker
-timedatectl set-ntp true
+${offered ? offeredStage : ""}timedatectl set-ntp true
 sync
 echo A950_STAGED
 systemctl poweroff
@@ -163,6 +222,59 @@ ${compare}
 test ! -e /var/lib/docker/volumes/waitron_state/_data/partial-restore
 test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"
 echo A950_RESTORED_OK
+`;
+  if (mode === "goes-back")
+    return `set -euxo pipefail
+${start}
+${opened}
+${runningImages} >/opt/waitron/a950-old-images.json
+docker events --filter type=container --format '{{json .}}' >/opt/waitron/a950-events.json &
+events=$!
+${onceListening('kill -9 "$pid"')}
+${applyOffered("0.0.2")}
+# "(running)" here would mean a server too slow for the three minutes, not the one killed below.
+jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json
+wait "$watching"
+jq '.[0].State' /opt/waitron/a950-stopped.json
+jq -e '.[0].State | .ExitCode==137 and all(.Health.Log[]?; .ExitCode!=0)' /opt/waitron/a950-stopped.json
+${opened}
+${compare}
+kill "$events"
+# The old server's own "healthy" shows that this log would have held the new server's.
+jq -se 'map(.Actor.Attributes as $of|select($of["com.docker.compose.service"]=="app")|{next:($of.a950=="next"),Action}) | (map(select(.next and .Action=="start"))|length)==1 and (any(.[]; .next and .Action=="health_status: healthy")|not) and any(.[]; (.next|not) and .Action=="health_status: healthy")' /opt/waitron/a950-events.json
+${runningImages} | cmp /opt/waitron/a950-old-images.json -
+${noAttempt}
+jq -e '.status=="rolled-back" and .fromVersion=="0.0.1" and .toVersion=="0.0.2"' /opt/waitron.upgrade-result.json
+sync
+echo A950_WENT_BACK_OK
+`;
+  if (mode === "cut-opening")
+    return `set -euxo pipefail
+${start}
+${opened}
+${onceListening(`[ "$(docker inspect --format '{{.State.Health.Status}}' "$next")" != starting ] || echo A950_CUT`)}
+${applyOffered("0.0.3")}
+echo 'the upgrade ended before the power was cut'
+exit 1
+`;
+  // The version is sound and nothing was sold, so its second start opens and the box finishes on it.
+  if (mode === "opened-again")
+    return `set -euxo pipefail
+for attempt in $(seq 1 600); do
+ case "$(systemctl is-active waitron-app.service || true)" in active | failed) break ;; esac
+ sleep 3
+done
+journalctl -b -o cat --no-pager -u waitron-upgrade-recovery.service -u waitron-app.service
+systemctl is-active waitron-app.service
+decided() { journalctl -b -o cat --no-pager -u "$1" | jq -cR 'fromjson? // empty | objects | select(.phase=="committed")'; }
+decided waitron-upgrade-recovery.service | jq -se 'length==1 and .[0].target=="candidate" and .[0].finishedAt==null'
+decided waitron-app.service | jq -se 'length==1 and .[0].target=="candidate" and .[0].finishedAt!=null and .[0].notOpened==null'
+${opened}
+${compare}
+test "$(docker inspect --format '{{index .Config.Labels "a950"}}' "${app}")" = next
+${noAttempt}
+jq -e '.status=="upgraded" and .fromVersion=="0.0.1" and .toVersion=="0.0.3"' /opt/waitron.upgrade-result.json
+echo A950_OPENED_AGAIN_OK
 `;
   throw new Error("Unknown upgrade rehearsal mode");
 }
