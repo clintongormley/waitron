@@ -199,6 +199,26 @@ describe("Refund… on a booking's payment", () => {
 });
 
 describe("the refund dialog", () => {
+  const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it.each([
+    [S4.place, "none"],
+    [bar, "bar"],
+  ] as const)(
+    "starts on the selected payment's place %j despite another payment and a remembered drawer",
+    async (place, expected) => {
+      localStorage.setItem("waitron-dashboard-document-printer:drawer", "terrace");
+      const el = await mount(
+        stubApi([{ ...ANA, payments: [F3, { ...S4, place }] }], {
+          readPaymentDelivery: vi
+            .fn()
+            .mockResolvedValue({ drawers: [bar, { id: "terrace", name: "Terrace" }] }),
+        }),
+      );
+      await openRefund(el);
+      expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe(expected);
+    },
+  );
+
   it("names the deposit, says what to refund to whom, the outside source, and has Back at the left and one teal confirmation at the right", async () => {
     const el = await mount(stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]));
     await openRefund(el);
@@ -316,7 +336,11 @@ describe("a refund refused", () => {
       .fn()
       .mockRejectedValueOnce(new Error())
       .mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] });
-    const el = await mount(stubApi([ANA], { readPaymentDelivery }));
+    localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
+    const place = { id: "gone", name: "Old", opening: "done" as const };
+    const el = await mount(
+      stubApi([{ ...ANA, payments: [{ ...S4, place }] }], { readPaymentDelivery }),
+    );
     await openRefund(el);
     await page.getByRole("button", { name: "Try again" }).click();
     await press(el, "Refund €40.00");

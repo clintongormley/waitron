@@ -1,10 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  cashFrom,
-  readRefundDrawer,
-  rememberRefundDrawer,
-} from "@waitron/ui/src/bill-money/cash-from.js";
+import { cashFrom, rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -312,7 +308,14 @@ export class BookingPaymentActions extends LitElement {
       const { drawers } = await this.api.readPaymentDelivery(active.booking.id);
       if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
       this.drawers = drawers;
-      this.drawer = drawers.length ? (readRefundDrawer(drawers) ?? "") : "none";
+      const sources = new Set(
+        this.#waiting(this.reread ?? active.booking, active).map(({ place }) =>
+          place === "outside_waitron" ? "none" : place.id,
+        ),
+      );
+      if (!drawers.length || (sources.size === 1 && sources.has("none"))) this.drawer = "none";
+      else if (sources.size === 1)
+        this.drawer = drawers.find(({ id }) => sources.has(id))?.id ?? "";
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {

@@ -273,19 +273,38 @@ describe("closing a booking that holds a waiting payment", () => {
   });
 
   const BAR = { kind: "print", printer: "Bar receipts" } as const;
-  it("goes back from a drawer choice without cancelling or refunding", async () => {
-    localStorage.removeItem("waitron-dashboard-document-printer:drawer");
-    const api = stubApi([ACME], {
+  const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it("starts No-show on the drawer shared by the waiting payments only", async () => {
+    const payments = [
+      { ...S4, place: bar },
+      { ...ADVANCE, place: { ...bar } },
+      { ...S4, saleId: "used", waiting: false, left: null },
+    ];
+    const el = await mount(
+      stubApi([{ ...ACME, payments }], {
+        readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [bar] }),
+      }),
+    );
+    await click(el, "no-show-bk-acme");
+    await press(el, "Refund €60.00…");
+    expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe("bar");
+  });
+
+  it("starts mixed payments blank and goes back without cancelling or refunding", async () => {
+    const key = "waitron-dashboard-document-printer:drawer";
+    localStorage.setItem(key, "bar");
+    onTestFinished(() => localStorage.removeItem(key));
+    const api = stubApi([{ ...ACME, payments: [S4, { ...ADVANCE, place: bar }] }], {
       readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
     });
     const el = await mount(api);
     await click(el, "cancel-bk-acme");
-    await press(el, "Refund €40.00…");
+    await press(el, "Refund €60.00…");
     const dialog = openDialog(el)!;
     const field = dialog.querySelector("wt-combobox")!;
-    expect(field).not.toBeNull();
+    expect(field.value).toBe("");
     expect(field.matches(":focus-within")).toBe(true);
-    await press(el, "Cancel and refund €40.00");
+    await press(el, "Cancel and refund €60.00");
     expect(field.error).toBe("Choose where the money comes from.");
     await press(el, "Back");
     expect(dialog.querySelector(".answers wt-button:last-child")!.matches(":focus-within")).toBe(
