@@ -30,7 +30,7 @@ has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor
 Cloud envia els correus a través de Cloud mentre no té cap servidor de correu propi.
 Si deses un servidor de correu propi, les invitacions i els missatges per restablir la contrasenya
 s’envien a bústies reals. Consulta **Sistema → Correu electrònic** per veure com s’envien les factures.
-Si en deses un de propi, té preferència.
+Si deses un servidor de correu propi, té preferència.
 Els servidors de desenvolupament conserven els correus de factures localment.
 
 A la demostració, obre **Safata d’entrada** a la barra superior. Inicia sessió com a encarregat
@@ -78,8 +78,6 @@ i **Imprimeix les vendes per categoria** o, si pots exportar informes, tria **De
 Les invitacions, els missatges per restablir la contrasenya i els codis de canvi d’adreça s’envien
 pel servidor de correu desat. Si el deixes en blanc en un servidor de prova connectat a
 Cloud, els envia Cloud, i **Sistema → Correu electrònic** diu que Waitron Cloud envia els teus correus.
-En una demostració fora de desenvolupament, connecta el servidor a Waitron Cloud per enviar missatges a la
-bústia real del destinatari. Altrament, obre **Safata d’entrada** a la demostració.
 
 En un servidor configurat per a enviaments fiscals de prova, els encarregats amb adreça electrònica
 poden rebre recordatoris de caducitat del certificat a través de Cloud si el servidor hi està
@@ -119,7 +117,7 @@ indicades. Si Cloud no pot confirmar el reenviament, torna a triar **Torna a env
 escriu l’adreça i tria **Comprova i envia**. Waitron comprova primer l’intent anterior. Si encara
 no pot confirmar què ha passat, només pot enviar una altra còpia quan hagin passat 24 hores des de l’intent anterior.
 
-Si Waitron Cloud posa en pausa el correu de pagament, revisa **No s’ha pogut lliurar** i tria
+Si Waitron Cloud posa en pausa alguns correus, revisa **No s’ha pogut lliurar** i tria
 **Reprèn l’enviament** quan aparegui. Si només Waitron pot reprendre els enviaments, l’avís ho indica.
 
 ## Comprova el resultat de la prova {#test-results}
@@ -158,7 +156,7 @@ Si el tornes a configurar, introdueix-les de nou.
 En un servidor de producció, mantén un servidor de correu per enviar tiquets,
 avisos de comandes a punt per recollir, l’informe diari
 i els recordatoris mensuals d’Hores. Tria **Canvia el servidor de correu** per substituir-lo.
-En un servidor de prova connectat a Cloud, Cloud envia aleshores el [correu del compte](email.md#cloud-account-email).
+En un servidor de prova connectat a Cloud, Cloud envia aleshores [els teus correus](email.md#cloud-account-email).
 Les vendes continuen. En un servidor de desenvolupament sense connexió amb Cloud, revisa la safata
 de prova. Si no es torna a carregar la configuració després de treure el servidor de correu,
 torna a provar de carregar-la. El servidor de correu ja s’ha tret.

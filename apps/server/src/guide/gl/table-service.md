@@ -351,7 +351,7 @@ Google Maps o texto da rúa que busca e a suxestión que escollas.
 
 Para as contas que peches con [pagamento aprazado](table-service.md#deferred-payment), escolle
 **Cambia** xunto a **Conta bancaria** na mesma ficha. Introduce o **IBAN** e, se queres, o banco.
-Se [engades o teu servidor de correo](email.md#set-up), Waitron avisa de cada cambio por correo
+Cando [o correo está configurado](email.md#set-up), Waitron avisa de cada cambio por correo
 a todos os administradores que teñan enderezo electrónico. Se recibes un aviso dun cambio que
 ninguén do teu equipo fixo, comproba a conta decontado.
 

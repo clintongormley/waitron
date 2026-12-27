@@ -288,7 +288,7 @@ Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **
 
 Escolle unha persoa e unha data ou busca o día na lista de horas traballadas. Preme Ctrl ou Cmd e fai clic en **Abre o día para propoñer un cambio** ou preme co botón central para ver ese día en **Horas** noutra lapela. Usa o mesmo atallo en **Detalles** dunha solicitude para abrir o día coa solicitude seleccionada ou en **Edita** dentro do día para abrir o editor en **Horas** noutra lapela.
 
-Se a túa conta ten enderezo de correo e o local usa o seu propio servidor de correo, recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e escolle o mes que indica.
+Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e escolle o mes que indica.
 
 Se xestionas a configuración do sistema, usa − ou + para cambiar **Días laborables antes do peche** ou escribe o número e preme **Garda**. De partida tes tres días laborables para comprobar as horas. As fins de semana e os festivos do calendario do local non contan. Pon cero para pechar cando cambie o día do local o primeiro día do mes seguinte.
 

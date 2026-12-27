@@ -80,8 +80,6 @@ Tu servidor de correo guardado envía las invitaciones, los correos para restabl
 los códigos de cambio de correo. Si dejas en blanco el servidor de correo en un servidor
 de pruebas conectado a Cloud, Cloud envía esos mensajes, y **Sistema → Correo** dice que Waitron
 Cloud envía tus correos.
-En Demostración fuera de desarrollo, conecta el servidor a Waitron Cloud para enviar al buzón real del
-destinatario. Si no lo conectas, abre la **Bandeja de correo** de Demostración.
 
 En un servidor configurado para enviar registros fiscales de prueba, los encargados con correo
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud
@@ -121,7 +119,7 @@ vuelve a escribir la dirección y pulsa **Comprobar y enviar**. Waitron consulta
 anterior. Si sigue sin saber qué ocurrió, solo puede enviar otra copia cuando hayan pasado 24 horas
 desde el intento anterior.
 
-Si Waitron Cloud pausa el correo de pago, revisa **No se pudo entregar** y elige
+Si Waitron Cloud pausa algunos correos, revisa **No se pudo entregar** y elige
 **Reanudar envíos** cuando aparezca. El aviso te indica si solo Waitron puede reanudar los envíos.
 
 ## Comprueba el resultado de la prueba {#test-results}
@@ -159,6 +157,6 @@ si lo configuras más adelante.
 En un servidor de producción, conserva un servidor de correo para enviar recibos,
 avisos de pedidos listos para recoger, el informe diario
 y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. En un
-servidor de pruebas conectado a Cloud, Cloud envía entonces el [correo de cuentas](email.md#cloud-account-email). Las ventas
+servidor de pruebas conectado a Cloud, Cloud envía entonces [tus correos](email.md#cloud-account-email). Las ventas
 continúan. En un servidor de desarrollo sin conexión con Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.

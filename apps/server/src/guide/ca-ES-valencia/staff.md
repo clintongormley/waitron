@@ -503,7 +503,7 @@ o clic amb el botó del mig a **Obri la jornada per a proposar un canvi** per a 
 Usa la mateixa drecera a **Detalls** d’una sol·licitud per a obrir-ne el dia amb la sol·licitud seleccionada.
 Usa-la a **Edita** dins del dia per a obrir l’editor a **Hores** en una altra pestanya.
 
-Si el teu compte té una adreça electrònica i el teu local usa el seu propi servidor de correu, reps un recordatori
+Si el teu compte té una adreça electrònica i [el correu està configurat](email.md#set-up), reps un recordatori
 el dia abans del tancament quan el mes té hores que falten per a comprovar o sol·licituds pendents de revisió.
 Obri **Hores** des del correu i tria el mes que s’hi indica.
 

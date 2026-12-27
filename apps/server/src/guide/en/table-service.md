@@ -313,7 +313,7 @@ appear, choose one, review the filled address and save. When suggestions are on,
 sends the street text it searches for and any suggestion you choose to Google Maps.
 
 For bills closed as a [deferred payment](table-service.md#deferred-payment), choose **Change** next to **Bank account** on the same card. Enter the **IBAN** and, if you want, the bank.
-If you [add your own mail server](email.md#set-up), Waitron emails every administrator with an
+Once [email is set up](email.md#set-up), Waitron emails every administrator with an
 email address about each change; if you get one that
 nobody in your team made, check the account straight away.
 

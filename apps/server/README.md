@@ -403,12 +403,14 @@ The read omits authentication secrets and shows saved settings even when develop
 is captured locally. Demo refuses settings changes, including removal.
 The Prepare and Live setup test endpoint is `POST /setup-api/email-test`; it refuses settings with no
 `user` (`email.settings_invalid`, field `user`) before connecting, and answers
-`email.test_login_required` without sending when the server offers no login. Outside development, Prepare and Live provisioning require an `email` object with
+`email.test_login_required` without sending when the server offers no login. Outside development, Live provisioning, and Prepare provisioning without a
+current Cloud sign-in, require an `email` object with
 `server`, numeric `port`, `encryption` (`starttls` or `tls`), `from`, and optional `user` and
 `password`. Use the same values you tested. Before publishing the trading configuration, the
 server seals the connection URL under `email.smtp` and saves the sender address in the `mail`
 settings document in the same transaction. Missing settings answer `setup.email_required`, naming
-`email`; malformed settings name the offending field. Demo refuses supplied settings,
+`email`; malformed settings name the offending field. A Prepare setup signed in to Cloud may omit
+`email`; the reply then says in `cloudEmail` whether Cloud sends. Demo refuses supplied settings,
 and development provisioning may omit them. You can enter these settings in the Prepare or Live wizard
 or, as an admin, on the dashboard's **System → Email** page (`/email`). Managers can view
 the redacted settings there. The dashboard shows the server and sender
@@ -494,7 +496,8 @@ Password-reset, invitation and email-change messages are queued and sent by the 
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the
 **Email inbox** link in the dashboard's top bar to read a message and follow its account link.
-Prepare and Live use the saved SMTP relay; without one, account email is unavailable. Development
+Prepare and Live use the saved SMTP relay. Without one, a Prepare box connected to Cloud sends
+through Cloud; otherwise account email is unavailable. Development
 boxes use the saved relay for account email when present and capture it otherwise. The inbox is served through Waitron's authenticated API;
 Mailpit's own ports bind to the box loopback only.
 
@@ -519,8 +522,8 @@ copy: `wa-wt reset own demo <worktree-name>`).
 
 For a new Prepare or Live venue outside development, the setup wizard asks for the mail server
 settings and sends a test message to your administrator address. Continue becomes available when
-the server accepts a test of the current settings. In Prepare, if the email step offers Cloud
-staff email, you can choose it and leave the mail server blank. When you enter a mail server, final
+the server accepts a test of the current settings. In Prepare, once you are signed in to
+Waitron Cloud, you can leave the mail server blank. When you enter a mail server, final
 setup seals the connection URL in the credential vault and saves the sender address in the mail
 settings document.
 

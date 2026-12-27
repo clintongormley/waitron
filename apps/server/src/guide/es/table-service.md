@@ -328,7 +328,7 @@ activadas, Waitron Cloud envía a Google Maps el texto que busca y la sugerencia
 eliges alguna.
 
 Para las cuentas cerradas como [pago aplazado](table-service.md#deferred-payment), elige **Cambiar** junto a
-**Cuenta bancaria** en la misma tarjeta. Introduce el **IBAN** y, si quieres, el banco. Si [añades tu propio servidor de correo](email.md#set-up), Waitron envía un correo a cada
+**Cuenta bancaria** en la misma tarjeta. Introduce el **IBAN** y, si quieres, el banco. Cuando [el correo está configurado](email.md#set-up), Waitron envía un correo a cada
 administrador con correo electrónico por cada cambio; si
 recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta enseguida.
 

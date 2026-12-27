@@ -72,8 +72,6 @@ To see an earlier day, open **Sales & takings** and select the day. Choose a pri
 Invitations, password reset emails and email-change codes use your saved mail server. If you
 leave the mail server blank on a test box connected to Cloud, Cloud sends those messages, and
 **System → Email** says that Waitron Cloud sends your emails.
-In Demo outside development, connect the box to Waitron Cloud to send to the recipient's real inbox. Otherwise,
-open Demo's **Email inbox**.
 
 On a box configured for test filings, managers with an email address can receive certificate
 expiry reminders through Cloud when the box is connected to it and has no mail server.
@@ -108,7 +106,7 @@ the date and time shown. If Cloud cannot confirm the retry, choose **Retry email
 address and choose **Check and send**. Waitron checks the previous attempt first. If it still cannot
 confirm what happened, it can send another copy only after 24 hours from the previous attempt.
 
-If Waitron Cloud pauses paid email, review **Couldn't deliver** and choose **Resume sending**
+If Waitron Cloud pauses some emails, review **Couldn't deliver** and choose **Resume sending**
 when it appears. If only Waitron can lift the pause, the notice tells you.
 
 ## Check the test result {#test-results}
@@ -141,6 +139,6 @@ Removing the mail server clears its saved login details too; enter them again if
 
 On a production box, keep a mail server for receipts, notices when orders are ready, the daily
 report and monthly Hours reminders. Choose **Change mail server** to replace it. On a test box connected
-to Cloud, Cloud then sends your [account email](email.md#cloud-account-email). Sales continue. On a development box without
+to Cloud, Cloud then sends your [emails](email.md#cloud-account-email). Sales continue. On a development box without
 a Cloud connection, check the test inbox. If the settings fail to reload after removal, retry loading
 them. The removal has already succeeded.

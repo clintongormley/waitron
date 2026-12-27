@@ -85,8 +85,6 @@ As invitacións, as mensaxes para restablecer contrasinais e os códigos para ca
 o enderezo usan o servidor de correo gardado. Se o deixas en branco nun servidor de proba
 conectado a Cloud, Cloud envía esas mensaxes, e **Sistema → Correo electrónico** di que Waitron
 Cloud envía os teus correos.
-En Demostración, fóra de desenvolvemento, conecta o servidor a Waitron Cloud para que as mensaxes
-cheguen á caixa de entrada real do destinatario. Se non, abre **Caixa de entrada** en Demostración.
 
 Nun servidor configurado para envíos de proba á Axencia Tributaria, as persoas responsables
 con enderezo de correo poden recibir recordatorios da caducidade do certificado a través
@@ -129,7 +127,7 @@ da data e hora indicadas. Se Cloud non pode confirmar o novo intento, escolle ou
 Waitron comproba primeiro o intento anterior. Se segue sen poder confirmar que pasou,
 só pode enviar outra copia cando pasen 24 horas desde ese intento.
 
-Se Waitron Cloud pausa o correo de pago, revisa **Non se puido entregar** e escolle
+Se Waitron Cloud pausa algúns correos, revisa **Non se puido entregar** e escolle
 **Retoma o envío** cando apareza. Se só Waitron pode retomar o envío, o aviso indícao.
 
 ## Comproba o resultado da proba {#test-results}
@@ -167,8 +165,8 @@ configuralo, introdúceos de novo.
 Nun servidor de produción, conserva un servidor de correo para enviar tíckets,
 avisos de pedidos listos para recoller, o informe diario
 e os recordatorios mensuais de horas. Para substituílo, escolle **Cambia o servidor de correo**.
-Nun servidor de proba conectado a Cloud, Cloud envía entón o
-[correo da conta](email.md#cloud-account-email). As vendas continúan.
+Nun servidor de proba conectado a Cloud, Cloud envía entón
+[os teus correos](email.md#cloud-account-email). As vendas continúan.
 Nun servidor de desenvolvemento sen conexión con Cloud, consulta a caixa de entrada de proba.
 Se os axustes non se volven cargar tras retirar o servidor de correo, tenta cargalos de novo.
 O servidor de correo xa se retirou.

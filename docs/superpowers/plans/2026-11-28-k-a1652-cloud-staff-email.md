@@ -1,5 +1,8 @@
 # A1652 Turn on Cloud staff email after setup
 
+**2026-12-27:** superseded by D779. Nothing is enabled, ticked or checked any more; see
+[Sign in to Cloud from a Prepare box](../../developers/cloud-connection.md#sign-in-to-cloud-from-a-prepare-box).
+
 On a paired test box, open **System → Email → Enable Cloud staff email**. Approve in your own Cloud session. Back on the box, choose **Check Cloud staff email** to see whether Cloud is on. Leave the mail server blank to use Cloud for staff mail. A saved mail server takes priority.
 
 ## Box and Cloud exchange

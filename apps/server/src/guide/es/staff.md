@@ -524,7 +524,7 @@ o con el botón central, en **Abrir jornada para proponer un cambio** para ver e
 solicitud seleccionada.
 Usa el mismo atajo en **Editar** dentro de la jornada para abrir el editor en **Horas** en otra pestaña.
 
-Si tu cuenta tiene una dirección de correo y tu local usa su propio servidor de correo, recibirás
+Si tu cuenta tiene una dirección de correo y [el correo está configurado](email.md#set-up), recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes
 pendientes. Abre **Horas** desde el correo y elige el mes indicado.
 
