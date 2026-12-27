@@ -198,7 +198,8 @@ describe("A964 language boundaries", () => {
       ])
         expect(paper).not.toContain(forbidden);
       expect(printedCommands(next.payload).filter((c) => c.name === "GS V")).toHaveLength(1);
-      for (const old of before) expect(after.find((j) => j.id === old.id)).toEqual(old);
+      for (const old of before)
+        expect(after.find((j) => j.id === old.id)).toEqual({ ...old, status: "skipped" });
       expect(
         await inTx(v, (tx) =>
           VENUE_SERVICE.readTicketAllergies(

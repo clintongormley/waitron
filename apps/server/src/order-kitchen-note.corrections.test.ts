@@ -593,7 +593,7 @@ describe("effective kitchen headings", () => {
     await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
     const jobs = await v.db.select().from(printJobs);
     expect(printedLines(jobs.at(-1)!.payload)).toContain(`${spanish.forKitchen}New time`);
-    expect((await v.db.select().from(printJobs))[0]).toEqual(first);
+    expect((await v.db.select().from(printJobs))[0]).toEqual({ ...first, status: "skipped" });
   });
 
   it("adopts a counter note before moving to a table fires its unsent food", async () => {

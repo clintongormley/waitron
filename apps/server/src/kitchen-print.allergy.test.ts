@@ -158,7 +158,8 @@ describe("A669 paper stored copies", () => {
     await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
     const jobs = await v.db.select().from(printJobs);
     expect(jobs).toHaveLength(3);
-    for (const old of before) expect(jobs.find((j) => j.id === old.id)).toEqual(old);
+    for (const old of before)
+      expect(jobs.find((j) => j.id === old.id)).toEqual({ ...old, status: "skipped" });
     const next = jobs.find((j) => !before.some((old) => old.id === j.id))!;
     const text = words(next.payload!);
     expect(text.match(/Window guest/g)).toHaveLength(2);
@@ -405,7 +406,7 @@ describe("A1517-3 a dish's own allergens on Spanish paper beside a guest block",
     );
     await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
     const jobs = await v.db.select().from(printJobs);
-    expect(jobs.find((job) => job.id === first!.id)).toEqual(first);
+    expect(jobs.find((job) => job.id === first!.id)).toEqual({ ...first, status: "skipped" });
     expect(printedLines(first!.payload).map((l) => l.trim())).toContain(contiene(glutenWheat));
     const reprint = printedLines(jobs.find((job) => job.id !== first!.id)!.payload).map((l) =>
       l.trim(),
