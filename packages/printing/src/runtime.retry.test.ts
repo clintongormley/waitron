@@ -6,7 +6,7 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 import { endMovedPrintJob, enqueuePrintJob, resendPrintJob } from "./outbox.js";
 import { endDeletedPrinterJobs } from "./printer-delete-jobs.js";
 import { createPrinter } from "./printers.js";
-import { claimPrintJobs, reportPrintJob } from "./runtime.js";
+import { claimPrintJobs, endKitchenPaperBefore, reportPrintJob } from "./runtime.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const start = Date.parse("2026-11-18T12:00:00.000Z");
@@ -245,3 +245,31 @@ it("lets a receipt through while an allergy slip waits behind its ticket across 
   await report(ticket.jobId, "done");
   expect(await claim()).toEqual([allergy.jobId]);
 });
+
+it.each(["done", "failed", "lost"])(
+  "ends retries but accepts a live report at close: %s",
+  async (result) => {
+    const { jobId } = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([1]), "kitchen_notice"),
+    );
+    expect(await claim()).toEqual([jobId]);
+    vi.advanceTimersByTime(1);
+    await withTransaction(suite.db, async (tx) => endKitchenPaperBefore(tx, new Date()));
+    expect(state(jobId)).toMatchObject({ status: "printing" });
+    if (result !== "lost") {
+      const outcome =
+        result === "done"
+          ? { status: "done" as const }
+          : { status: "failed" as const, error: "print_job.connection_refused" };
+      expect(
+        await withTransaction(suite.db, (tx) => reportPrintJob(tx, { agentId, jobId, outcome })),
+      ).toEqual({ updated: true });
+    }
+    vi.advanceTimersByTime(60_001);
+    expect(await claim()).toEqual([]);
+    expect(state(jobId)).toMatchObject({
+      status: result === "done" ? "done" : "failed",
+      next_attempt_at: null,
+    });
+  },
+);

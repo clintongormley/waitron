@@ -113,9 +113,17 @@ function kitchenPaper(table: SQL) {
     or coalesce(json_extract(${table}.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'), false)))`;
 }
 
+// A kitchen retry beyond the cap retains its deadline throughout the claim.
+// Day close clears that deadline while the agent still has time to report.
+const closedKitchenClaim = sql`(attempts >= ${MAX_DELIVERY_ATTEMPTS} and next_attempt_at is null
+  and ${kitchenPaper(sql`print_jobs`)})`;
+
 export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
+  const { leaseCutoff, leaseAhead } = dueNow({ waitForRetry: true });
   tx.run(sql`
-    update print_jobs indexed by print_jobs_pull_idx set status = 'failed', attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
+    update print_jobs indexed by print_jobs_pull_idx set
+      status = case when status = 'printing' and claimed_at between ${leaseCutoff} and ${leaseAhead}
+        then 'printing' else 'failed' end, attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
       next_attempt_at = null
     where printer_id in (select id from printers)
       and status in ('queued', 'printing', 'failed')
@@ -159,6 +167,11 @@ export async function claimPrintJobs(
 ): Promise<ClaimedJob[]> {
   await endStaleDrawerJobs(tx);
   const { claimedAt, leaseCutoff, leaseAhead, retryAhead, due } = dueNow({ waitForRetry: true });
+  tx.run(sql`
+    update print_jobs indexed by print_jobs_pull_idx set status = 'failed'
+    where printer_id in (select id from printers) and status = 'printing'
+      and (claimed_at is null or claimed_at < ${leaseCutoff} or claimed_at > ${leaseAhead})
+      and ${closedKitchenClaim}`);
   const usbBt =
     ctx.visibleKeys.length > 0
       ? sql`(p.transport in ('usb','bluetooth') and p.local_key in ${ctx.visibleKeys})`
@@ -270,7 +283,7 @@ export async function reportPrintJob(
     outcome.status === "failed" &&
     (outcome.error === "print_job.could_not_connect" ||
       outcome.error === "print_job.connection_refused")
-      ? kitchenPaper(sql`print_jobs`)
+      ? sql`(${kitchenPaper(sql`print_jobs`)} and not ${closedKitchenClaim})`
       : sql`false`;
   const setClause =
     outcome.status === "done"
