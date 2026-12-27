@@ -106,19 +106,19 @@ import {
 } from "./cloud-recovery-v2.js";
 import { VENUE_FILE_MODE, DB_DUMP_NAME, restoreDatabase } from "./restore-file-placement.js";
 
+import { requireRestoreSpace } from "./restore-space.js";
+import type { Statfs } from "./free-bytes.js";
 const MANIFEST_NAME = "manifest.json";
 
-/** Holds a whole copy of the box's own `node.db`, placed beside the venue file. */
 const NODE_DUMP_NAME = "node.dump";
 const SECRETS_PREFIX = "secrets/";
 
-/** Retains only the last replaced identity, overwriting any prior copy; boot reads only `trading.env`. */
 const REPLACED_SUFFIX = TRADING_ENV_REPLACED_SUFFIX;
 const IDENTITY_KEYS = ["WAITRON_NODE_ID"] as const;
-/** Where the incoming database sits while it is still incoming — same directory, so the rename is atomic. */
 export { INCOMING_SUFFIX } from "@waitron/store";
 
 export interface RestoreDeps extends ValidationDeps {
+  readonly statfs?: Statfs;
   readonly snapshotVerification?: SnapshotRecoveryVerification;
   readonly snapshotRequestKey?: string;
   /** A managed replacement must receive fresh destination credentials. */
@@ -150,7 +150,6 @@ export interface RestoreDeps extends ValidationDeps {
   readonly log: Logger;
 }
 
-/** What writing an already validated artifact reads. */
 export type PlacementDeps = Omit<RestoreDeps, "artifact" | "recoveryKey">;
 
 export interface RestoreHookResult {
@@ -535,6 +534,10 @@ export async function writeValidated(
         readArtifactIdentity(validated.secretEntries).node.nodeId,
         deps.successorGone === true && check !== undefined,
       );
+    await requireRestoreSpace(deps, validated, {
+      working: !deps.skipSecrets && check ? deps.stagingDir : undefined,
+      skipSecrets: deps.skipSecrets,
+    });
     if (!deps.skipSecrets && check !== undefined) {
       const directory = await mkdtemp(join(deps.stagingDir, RESTORE_ADMISSION_PREFIX));
       admissionDirectory = directory;

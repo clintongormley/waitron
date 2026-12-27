@@ -43,6 +43,7 @@ export interface StartSpaceDeps {
   floor: number;
   /** Delete logs and crash reports whatever the free space: a start whose failure was a full disk. */
   force?: boolean;
+  beforeCount?: () => Promise<void>;
   /** This process holds the venue folder's lock for the whole call, so no other process can. */
   venueHeld?: boolean;
   now: () => Date;
@@ -65,6 +66,7 @@ export async function freeSpaceAtStart(
   if (deps.logDir !== null)
     await assertOutsideScratchResolved(deps.stateDir, deps.logDir, "WAITRON_LOG_DIR");
   const dirs = [deps.stateDir, deps.venueDir];
+  await deps.beforeCount?.();
   const before = await lowestFreeBytes(dirs, deps.statfs);
   const failed = (error: unknown) =>
     deps.log("warn", "storage.start_cleanup_failed", { errno: errnoOf(error) ?? null });

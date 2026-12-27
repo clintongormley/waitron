@@ -11,6 +11,7 @@ import {
 /** The owner's words for each refusal a rebuild from the bucket can meet whose params add nothing. */
 const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   ...FIRST_SETUP_ERROR_MESSAGES,
+  "restore.archive_resource_limit": "shell.restore.archive_resource_limit",
   "restore.copy_changed": "shell.remote.copy_changed",
   "restore.stream_folder_required": "restore_bucket.folder_required",
   "restore.stream_pointer_missing": "shell.bucket.pointer_missing",

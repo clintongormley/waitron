@@ -2279,6 +2279,52 @@ try {
     return { venueDir, folder, aside: join(venueDir, folder) };
   }
 
+  it.each([
+    [null, false, false],
+    [null, true, false],
+    ["first-start", false, false],
+    ["first-start", true, false],
+    ["staged", false, true],
+    ["placing", false, true],
+    ["unknown", false, true],
+    ["reset", false, true],
+  ] as const)(
+    "first space count with phase %s and recovery %s keeps saved files: %s",
+    async (phase, recovery, keep) => {
+      const { venueDir, aside } = await venueWithAside(["venue.db"]);
+      const stateDir = dirname(venueDir);
+      const saved = await migratedVenue();
+      dirs.push(saved.venueDir, saved.migrationsRoot);
+      await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
+      if (phase === "reset") await writeFile(join(stateDir, "reset-request.json"), "{}");
+      else if (phase) {
+        const flow = join(stateDir, "flows/restore");
+        await mkdir(flow, { recursive: true });
+        await writeFile(join(flow, "record.json"), JSON.stringify({ version: 1, phase }));
+      }
+      const counts: boolean[] = [];
+      vi.mocked(checkCopyIntegrity).mockClear();
+      const entry = deps({
+        stateDir,
+        venueDir,
+        lockVenue: undefined,
+        clearReplacedDatabases: undefined,
+        statfs: async () => {
+          counts.push(existsSync(aside));
+          return { bavail: 2 ** 32, frsize: 1 };
+        },
+        runStagedRestore: async () => false,
+        runStagedReset: async () => false,
+        ...(recovery ? recoveryVolume({ ...FRESH, failures: 3, level: levelFor(3) }).deps : {}),
+      });
+      await runEntry(entry);
+      expect(counts[0]).toBe(keep);
+      expect(checkCopyIntegrity).toHaveBeenCalledTimes(keep ? 0 : 1);
+      if (keep) expect(await readFile(join(aside, "venue.db"), "utf8")).toBe("old rows");
+      expect(recovery ? entry.serveRecovery : entry.startServer).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each(["short", "corrupt", "timeout", "empty", "rollback"])(
     "protects the last readable restaurant when the current database check meets %s",
     async (problem) => {

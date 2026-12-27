@@ -72,7 +72,7 @@ import { boxHostClient } from "./box-host-client.js";
 import { createSetupClockSet, type SetupClockSet } from "./setup-clock-set.js";
 import { timeServiceReader } from "./clock-service-reading.js";
 import { runRemovedSpareReset, runStagedReset, stagedResetEmptiesTls } from "./reset-request.js";
-import { clearReplacedDatabases } from "./restore-file-placement.js";
+import { clearBeforeCount, inspectReplacedDatabases } from "./restore-file-placement.js";
 import { clearRestoreSecretFiles } from "./restore-secrets.js";
 import { loadCloudOrigin } from "./cloud-client.js";
 import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-recovery.js";
@@ -200,8 +200,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  * These orderings keep recovery from changing a database it cannot admit:
  *
  * 1. First-setup resolution precedes recovery-level handling and staged work. Its inspection is
- *    read-only; the recovery level still precedes ordinary database opens.
- * 2. The failure counter is written before ordinary boot's first step, never only in a failure handler:
+ *    read-only. Cleanup may read the current database before the first space count, even in recovery.
+ * 2. The failure counter is written after cleanup and before staged work, never only in a failure handler:
  *    a boot that hangs never throws, and would restart-loop without ever reaching the page.
  * 3. Apart from a finished environment move or way back to practice, it clears only from the
  *    stayed-up callback — `startServer` resolved, the server's
@@ -216,7 +216,7 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    `assertNotAhead` makes safe. On the start that places a handover's accepted copy, in
  *    `bootServer`, this check has already run on the old file; the handover's compare checked the copy.
  *    While a reset is wiping, any environment Move belongs to that reset.
- * 5. After the staged restore, the start holds the venue folder from clearing set-aside folders
+ * 5. After the staged restore, the start holds the venue folder from checking for a missing database
  *    until `startServer` settles or an earlier step throws, so another process's placement cannot
  *    run in between. Check for a missing or empty database before the ahead check
  *    opens it and can leave a valid but empty SQLite database beside the only copy.
@@ -271,6 +271,10 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   );
   const space = await freeSpaceAtStart({
     ...cleanUp,
+    beforeCount:
+      moveError || wiping
+        ? undefined
+        : () => clearBeforeCount(deps.venueDir, deps.stateDir, cleanUp.lockVenue, deps.log),
     stateDir: deps.stateDir,
     venueDir: deps.venueDir,
     logDir: deps.logDir ?? join(deps.stateDir, LOGS_DIR),
@@ -813,11 +817,10 @@ async function runAdmittedEntry(
       log: deps.log,
     });
 
-    // Ordering 5 in the doc comment above.
     const hold = await (deps.lockVenue ?? lockVenueDatabase)(deps.venueDir);
     let env: NodeJS.ProcessEnv;
     try {
-      await (deps.clearReplacedDatabases ?? clearReplacedDatabases)(deps.venueDir, deps.log);
+      await (deps.clearReplacedDatabases ?? inspectReplacedDatabases)(deps.venueDir, deps.log);
       await (deps.clearRestoreSecretFiles ?? clearRestoreSecretFiles)(deps.stateDir, deps.log);
 
       env = await deps.loadBoxEnv(deps.baseEnv, deps.stateDir);

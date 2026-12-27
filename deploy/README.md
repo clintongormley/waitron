@@ -1058,6 +1058,11 @@ command against it treat that entrypoint differently:
   own beside it as `<name>.restore-previous`; and an older `trading.env.replaced` from an earlier
   restore, which a failed move that put the old database back does not keep.
 
+  Before setup saves your restore request, the box checks for room for the unpacked
+  database files and their working copies. It keeps 256 MiB in reserve on each disk
+  that needs space. Before replacing your files it checks the space for the remaining
+  database writes again. Other writes can still fill the disk during a restore.
+
   A restore moves the old database into a hidden folder in the venue folder
   (`/var/lib/waitron/state/venue/` inside the container), named `.venue.db-replaced-` and six
   random characters, and deletes that folder once the restored database is in place. If the command
@@ -1066,7 +1071,9 @@ command against it treat that entrypoint differently:
   `docker compose start app`. If the restore succeeded but its output shows
   `restore.db.aside_kept`, the named folder may still contain the old `venue.db` and
   `node.db`. The next start checks the current `venue.db` before trying to delete the
-  folder. This check covers only `venue.db`. The box skips the full check and keeps
+  folder. It does this before measuring free space, even on a recovery start. It skips
+  cleanup during a pending move, reset or restore. A restore that has placed its files
+  and reached its first start permits cleanup. This check covers only `venue.db`. The box skips the full check and keeps
   the folder if SQLite is outside write-ahead mode. If the check fails, reaches its
   two-minute limit or the deletion fails, the box logs `restore.db.aside_kept` and tries again on
   the next start. A damaged database can still stop startup later. Keep the folder

@@ -1,7 +1,10 @@
+import { assertNoStartAgainDeletion, readRestoreFlowPhase } from "@waitron/provisioning";
+import { hasChangeMarker } from "./other-box-check.js";
 import { DatabaseSync } from "node:sqlite";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import {
+  type VenueLock,
   VENUE_FILE,
   SQLITE_HEADER_BYTES,
   INCOMING_SUFFIX,
@@ -243,6 +246,30 @@ async function removeIncoming(fs: PlacementFs, incoming: string, log: Logger): P
     log("warn", "restore.db.incoming_kept", { file: basename(incoming), errno: errnoOf(error) });
   }
 }
+export async function clearBeforeCount(
+  venueDir: string,
+  stateDir: string,
+  lock: (dir: string) => Promise<VenueLock>,
+  log: Logger,
+) {
+  try {
+    if (!(await replacedDatabaseFolders(venueDir)).length) return;
+    const directory = await realpath(venueDir);
+    const hold = await lock(directory);
+    try {
+      await assertNoStartAgainDeletion(directory);
+      if (await hasChangeMarker(stateDir)) return;
+      const phase = await readRestoreFlowPhase(stateDir);
+      if (phase === null || phase === "first-start") await clearReplacedDatabases(directory, log);
+    } finally {
+      hold.release();
+    }
+  } catch (error) {
+    if (errnoOf(error) !== "ENOENT")
+      log("warn", "storage.start_cleanup_failed", { errno: errnoOf(error) ?? null });
+  }
+}
+
 // Hold the venue lock until cleanup finishes. A placement may still need its folder
 // to put the old database back, and opening a missing database can hide its absence.
 export async function clearReplacedDatabases(
@@ -250,6 +277,14 @@ export async function clearReplacedDatabases(
   log: Logger,
   /** Tests inject failures here; production passes nothing. */
   fs: Pick<PlacementFs, "rm"> = { rm },
+): Promise<void> {
+  await inspectReplacedDatabases(venueDir, log, fs);
+}
+
+export async function inspectReplacedDatabases(
+  venueDir: string,
+  log: Logger,
+  fs?: Pick<PlacementFs, "rm">,
 ): Promise<void> {
   const folders = await replacedDatabaseFolders(venueDir);
   if (folders.length === 0) return;
@@ -274,11 +309,12 @@ export async function clearReplacedDatabases(
         if (!db.prepare("select 1 from sqlite_schema where type = 'table' limit 1").get())
           throw new AppError("restore.database_set_aside", { folder: saved });
         // A timed-out reader may still hold a lock when startup needs to write.
-        if (db.prepare("pragma journal_mode").get()?.journal_mode === "wal")
+        if (fs && db.prepare("pragma journal_mode").get()?.journal_mode === "wal")
           intact = await checkCopyIntegrity(database, { limitMs: 120_000 });
       }
     } catch (error) {
       if (codeOf(error) === "restore.database_set_aside") throw error;
+      if (!fs) return;
       for (const folder of folders)
         log("warn", "restore.db.aside_kept", {
           folder,
@@ -287,12 +323,14 @@ export async function clearReplacedDatabases(
         });
       return;
     }
+    if (!fs) return;
     if (!intact) {
       for (const folder of folders)
         log("warn", "restore.db.aside_kept", { folder, reason: "check_not_passed" });
       return;
     }
   }
+  if (!fs) return;
   for (const folder of folders) {
     try {
       await fs.rm(join(venueDir, folder), { recursive: true, force: true });
