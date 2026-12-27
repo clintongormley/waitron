@@ -82,6 +82,9 @@ export const backupFrontStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  wt-menu-row {
+    --wt-menu-row-padding-end: var(--wt-space-3);
+  }
   wt-menu-row.strong::part(label),
   .lone wt-menu-row::part(label),
   .more wt-menu-row::part(label) {
@@ -91,7 +94,11 @@ export const backupFrontStyles = css`
   wt-menu-row.still {
     --wt-menu-row-padding-end: calc(var(--wt-space-3) * 2 + var(--wt-font-size-lg));
   }
+  .lone wt-menu-row::part(label) {
+    flex-basis: min-content;
+  }
   .lone wt-menu-row::part(trailing) {
+    white-space: normal;
     font-weight: var(--wt-font-weight-normal);
   }
 

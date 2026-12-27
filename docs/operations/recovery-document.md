@@ -10,8 +10,9 @@ needs the current master key; if you have lost the recovery pack,
 [make a new master key](#make-a-new-master-key) instead. You need the system-management
 permission and a secure (HTTPS) connection to that box.
 
-1. Open **Backups**, then **Recovery pack**. The page says which pack is the latest and
-   whether it is up to date, or that the box cannot read where the copies are now. Choose **Print the recovery pack**.
+1. Open **Backups**, then **Recovery pack**. Check the latest pack’s number and date.
+   The page warns you if the pack is out of date or the box cannot read where you keep
+   your copies. Choose **Print**.
 2. Type the current master key, or choose the recovery pack PDF that holds it. Printing changes no
    key: the new pack holds the same master key. A wrong master key prints nothing. If the master
    key is lost, choose **Make a new master key** instead (below).

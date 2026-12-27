@@ -2189,29 +2189,12 @@ export const en = {
   "recovery_pack_dialog.stop": "Stop",
   "cloud.emergency_print_pack": "Print the recovery pack",
   "recovery_pack.title": "Recovery pack",
-  "recovery_pack.intro": "Keep the recovery pack somewhere safe, away from the box.",
-  "recovery_pack.none": "No recovery pack has been made yet.",
-  "recovery_pack.up_to_date": "Recovery pack {number}, made on {date} by {name}, is up to date.",
-  "recovery_pack.up_to_date_unnamed": "Recovery pack {number}, made on {date}, is up to date.",
-  "recovery_pack.keep":
-    "Keep the pack with master key {name}, and every earlier pack, for as long as you keep any backup that might need one of those keys.",
-  "recovery_pack.out_of_date_cloud":
-    "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code.",
-  "recovery_pack.out_of_date_copies":
-    "Recovery pack {number}, made on {date}, is out of date: it does not say where your copies are now.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code and does not say where your copies are now.",
-  "recovery_pack.copies_unreadable":
-    "Recovery pack {number}, made on {date}: the box cannot read where your copies are now.",
-  "recovery_pack.make_new": "Print the recovery pack.",
-  "recovery_pack.make_new_master_key": "Make a new master key.",
   "recovery_pack.older_key":
     "The box's backups still use the backup key from before the last change, because the box could not load the new settings.",
-  "recovery_pack.row.last": "Last pack",
+  "recovery_pack.row.made": "Made",
+  "recovery_pack.row.maker": "Made by",
+  "recovery_pack.row.number": "Pack number",
   "recovery_pack.row.backup_key": "Backup key",
-  "recovery_pack.last_none": "None yet",
-  "recovery_pack.last_value": "Pack {number}, made on {date} by {name}",
-  "recovery_pack.last_value_unnamed": "Pack {number}, made on {date}",
   "recovery_pack.backup_key_changed":
     "Number {number}, changed on {date} · fingerprint {fingerprint}",
   "recovery_pack.backup_key_unchanged": "Number {number} · fingerprint {fingerprint}",
@@ -2227,7 +2210,8 @@ export const en = {
   "backup_check.older_key": "The newest backup needs the master key dated {keyName}.",
   "backup_check.secrets": "The backup's secrets did not open.",
   "backup_check.wrong_key": "This master key did not open the backup.",
-  "backup_check.last": "Last checked with the master key",
+  "backup_check.keys": "Keys",
+  "backup_check.last": "Last backup check",
   "recovery_pack.change_backup_key": "Change the backup key",
   "backup_key_dialog.text":
     "New backups will use backup key {number}, except in Waitron Cloud. A box you removed can't read them. Older backups still open with your master key.",
@@ -2238,7 +2222,7 @@ export const en = {
     "Backup key {number} is saved, but the box could not confirm that backups use it.",
   "recovery_pack.make": "Print the recovery pack",
   "recovery_pack.ready":
-    "Recovery pack {number}, made on {date}, is ready. Print it twice and keep each one locked away in a different place, off the box.",
+    "Print it twice and keep each one locked away in a different place, off the box.",
   "recovery_pack.download": "Download PDF",
   "recovery_pack.print": "Open to print",
   "recovery_pack.load_failed": "The recovery pack could not be loaded.",
@@ -7834,32 +7818,12 @@ export const es: Record<StringKey, string> = {
   "recovery_pack_dialog.stop": "Parar",
   "cloud.emergency_print_pack": "Imprimir el paquete de recuperación",
   "recovery_pack.title": "Paquete de recuperación",
-  "recovery_pack.intro":
-    "Guarda el paquete de recuperación en un lugar seguro, lejos del servidor.",
-  "recovery_pack.none": "Aún no se ha hecho ningún paquete de recuperación.",
-  "recovery_pack.up_to_date":
-    "El paquete de recuperación {number}, hecho el {date} por {name}, está al día.",
-  "recovery_pack.up_to_date_unnamed":
-    "El paquete de recuperación {number}, hecho el {date}, está al día.",
-  "recovery_pack.keep":
-    "Guarda el paquete con la clave maestra {name}, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
-  "recovery_pack.out_of_date_cloud":
-    "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud.",
-  "recovery_pack.out_of_date_copies":
-    "El paquete de recuperación {number}, hecho el {date}, no está al día: no dice dónde están ahora tus copias.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud ni dice dónde están ahora tus copias.",
-  "recovery_pack.copies_unreadable":
-    "Paquete de recuperación {number}, hecho el {date}: el servidor no puede leer dónde están ahora tus copias.",
-  "recovery_pack.make_new": "Imprime el paquete de recuperación.",
-  "recovery_pack.make_new_master_key": "Crea una clave maestra nueva.",
   "recovery_pack.older_key":
     "Las copias del servidor siguen usando la clave de las copias anterior al último cambio, porque el servidor no pudo cargar los ajustes nuevos.",
-  "recovery_pack.row.last": "Último paquete",
+  "recovery_pack.row.made": "Hecho",
+  "recovery_pack.row.maker": "Hecho por",
+  "recovery_pack.row.number": "Número del paquete",
   "recovery_pack.row.backup_key": "Clave de las copias",
-  "recovery_pack.last_none": "Ninguno todavía",
-  "recovery_pack.last_value": "Paquete {number}, hecho el {date} por {name}",
-  "recovery_pack.last_value_unnamed": "Paquete {number}, hecho el {date}",
   "recovery_pack.backup_key_changed": "Número {number}, cambiada el {date} · huella {fingerprint}",
   "recovery_pack.backup_key_unchanged": "Número {number} · huella {fingerprint}",
   "recovery_pack.backup_key_none": "Ninguna todavía",
@@ -7874,7 +7838,8 @@ export const es: Record<StringKey, string> = {
   "backup_check.older_key": "La copia más reciente necesita la clave maestra del {keyName}.",
   "backup_check.secrets": "Los secretos de la copia no se abrieron.",
   "backup_check.wrong_key": "Esta clave maestra no abrió la copia.",
-  "backup_check.last": "Última comprobación con la clave maestra",
+  "backup_check.keys": "Claves",
+  "backup_check.last": "Última comprobación",
   "recovery_pack.change_backup_key": "Cambiar la clave de las copias",
   "backup_key_dialog.text":
     "Las copias nuevas usarán la clave de las copias número {number}, salvo en Waitron Cloud. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
@@ -7887,7 +7852,7 @@ export const es: Record<StringKey, string> = {
     "La clave de las copias número {number} está guardada, pero el servidor no ha podido confirmar que las copias la usen.",
   "recovery_pack.make": "Imprimir el paquete de recuperación",
   "recovery_pack.ready":
-    "El paquete de recuperación {number}, hecho el {date}, está listo. Imprímelo dos veces y guarda cada uno bajo llave en un lugar distinto, lejos del servidor.",
+    "Imprímelo dos veces y guarda cada uno bajo llave en un lugar distinto, lejos del servidor.",
   "recovery_pack.download": "Descargar PDF",
   "recovery_pack.print": "Abrir para imprimir",
   "recovery_pack.load_failed": "No se ha podido cargar el paquete de recuperación.",

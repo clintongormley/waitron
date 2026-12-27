@@ -30,7 +30,8 @@ export const galicianBackupRecovery = {
     "A copia de seguridade máis recente precisa a chave mestra con data do {keyName}.",
   "backup_check.secrets": "Non se puideron abrir os datos secretos da copia de seguridade.",
   "backup_check.wrong_key": "Esta chave mestra non abriu a copia de seguridade.",
-  "backup_check.last": "Última comprobación coa chave mestra",
+  "backup_check.keys": "Chaves",
+  "backup_check.last": "Última comprobación",
   "backup_key_dialog.text":
     "As novas copias de seguridade usarán a chave de copia de seguridade {number}, agás en Waitron Cloud. Os servidores que retiraches non poderán lelas. As copias antigas seguen abríndose coa túa chave mestra.",
   "backup_key_dialog.done":

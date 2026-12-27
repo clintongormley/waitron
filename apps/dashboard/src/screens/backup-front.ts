@@ -27,7 +27,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { packDate } from "../widgets/recovery-pack-words.js";
+import { packFullDate } from "../widgets/recovery-pack-words.js";
 import "../widgets/status-dot.js";
 import {
   backupFaults,
@@ -388,19 +388,21 @@ export class BackupFrontPage extends LitElement {
     const { pack } = this.answers;
     if (!pack) return nothing;
     const { madeAt, badge, reason, keepBefore } = packRow(pack);
-    const on = (iso: string) => ({ date: packDate(iso, pack.timeZone) });
+    const date = (iso: string) => packFullDate(iso, pack.timeZone);
     const amber = (words: StringKey) => html`<wt-lozenge tone="warning">${t(words)}</wt-lozenge>`;
     const faults = [
       faultLine(badge && amber(`backup.front.pack_${badge}`), reason),
       faultLine(madeAt === null ? amber("backup.front.pack_not_made") : null, null),
       faultLine(pack.masterKey === null ? amber("backup.fault.no_master_key.first") : null, null),
-      faultLine(null, keepBefore && fill("backup.front.pack_keep", on(keepBefore))),
+      faultLine(null, keepBefore && fill("backup.front.pack_keep", { date: date(keepBefore) })),
     ].filter((fault) => fault !== nothing);
     return html`<section class="card lone">
       ${this.#row(
         "pack",
         t("recovery_pack.title"),
-        madeAt === null ? "" : fill("backup.front.pack_made", on(madeAt)),
+        madeAt === null
+          ? ""
+          : fill("backup.front.pack_made", { date: date(madeAt).replaceAll(" ", "\u00a0") }),
         { below: faults.length > 0 ? faults : nothing },
       )}
       ${this.#lone(button)}

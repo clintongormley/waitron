@@ -173,7 +173,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 7 },
   "apps/dashboard/src/screens/recovery-pack-card.test.ts": {
     reason: "checks translated recovery messages and dates in the Pacific/Pago_Pago time zone",
-    findings: 24,
+    findings: 18,
   },
   "apps/dashboard/src/screens/servers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 11 },
   "apps/dashboard/src/screens/stream-settings-panel.test.ts": {

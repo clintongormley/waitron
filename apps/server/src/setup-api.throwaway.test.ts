@@ -13,7 +13,6 @@ import type { VenueResult } from "@waitron/provisioning";
 import {
   masterKeys,
   readCurrentMasterKey,
-  readMasterKeyName,
   readPackRecord,
   readSettings,
   RECOVERY_PACK_SETTINGS,
@@ -748,7 +747,6 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
       places: { copies: {} },
       backupsUseOlderKey: false,
       masterKey: await readCurrentMasterKey(venueDb.db),
-      readKeyName: (number) => readMasterKeyName(venueDb.db, number),
     });
 
   it("a Demo retried after its publishing step failed keeps the unshown key's row, and the current key is the one the retry showed", async () => {

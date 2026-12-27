@@ -21,10 +21,7 @@ export const backupScreenStyles = css`
   .card {
     max-width: var(--wt-form-max-width);
   }
-  .recovery-pack {
-    /* The desktop row needs room for the full Spanish action labels. */
-    max-width: calc(var(--wt-form-max-width) * 1.6);
-  }
+  .recovery-pack,
   .page {
     display: grid;
     gap: var(--wt-space-5);
@@ -49,9 +46,6 @@ export const backupScreenStyles = css`
   }
   .stopped {
     padding: var(--wt-space-4);
-  }
-  .places wt-menu-row {
-    --wt-menu-row-padding-end: var(--wt-space-4);
   }
   .places .under {
     margin-block-start: calc(1px - var(--wt-space-2));

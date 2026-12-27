@@ -91,7 +91,11 @@ const row = (el: BackupFrontPage, name: string) =>
 /** A row's name and value, then what stands under it. */
 const says = (el: BackupFrontPage, name: string) => {
   const found = row(el, name)!;
-  return [found.label, String(found.value), parts(found.querySelector("[slot=below]"))];
+  return [
+    found.label,
+    String(found.value).replaceAll("\u00a0", " "),
+    parts(found.querySelector("[slot=below]")),
+  ];
 };
 async function onPhone() {
   const [width, height] = [innerWidth, innerHeight];
@@ -110,7 +114,7 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
     ["Last confirmed copy", "Today 12:30", ""],
     ["Last backup", "Today 01:52", ""],
-    ["Recovery pack", "Made 20 Dec", ""],
+    ["Recovery pack", "Made 20 Dec 2026", ""],
   ]);
 });
 
@@ -139,13 +143,18 @@ it.each<[State, string, string, string]>([
   ],
   ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
   ["never-set-up", "pack", "", "Not made yet"],
-  ["no-master-key", "pack", "Made 20 Dec", "No master key"],
-  ["pack-old", "pack", "Made 20 Dec", "Out of date It does not say where your copies are now."],
+  ["no-master-key", "pack", "Made 20 Dec 2026", "No master key"],
+  [
+    "pack-old",
+    "pack",
+    "Made 20 Dec 2026",
+    "Out of date It does not say where your copies are now.",
+  ],
   [
     "pack-keep",
     "pack",
-    "Made 20 Dec",
-    "Older backups open only with the packs from before 20 Dec.",
+    "Made 20 Dec 2026",
+    "Older backups open only with the packs from before 20 Dec 2026.",
   ],
 ])("%s: the %s row says %s, then %s", async (state, name, value, below) => {
   const { el } = await mountState(state);
@@ -458,7 +467,7 @@ it("one failed-load panel replaces both blocks, and Try again repeats only the r
   await vi.waitFor(() => expect(panels()).toHaveLength(1));
   expect(words(q(el, "[role=alert]"))).toBe(readStateCopy("en-GB").unreachable);
   expect(first(el)).toBe("");
-  expect(says(el, "pack")[1]).toBe("Made 20 Dec");
+  expect(says(el, "pack")[1]).toBe("Made 20 Dec 2026");
   q(el, "[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(listAlerts).toHaveBeenCalledTimes(2));
@@ -495,6 +504,24 @@ it.each<[string, Partial<DashboardApi>]>([
   await page.getByRole("button", { name: t("staff.sign_in_as_admin"), exact: true }).click();
   expect(heard).toHaveBeenCalledOnce();
 });
+
+it.each([360, 390])(
+  "aligns the Basque pack arrow and keeps its date together at %i",
+  async (width) => {
+    setLocale("eu-ES");
+    const { el, host } = await mountState("all-good");
+    host.style.width = `${width - 24}px`;
+    await document.fonts.ready;
+    const arrow = (name: string) =>
+      row(el, name)!.shadowRoot!.querySelector('[part="chevron"]')!.getBoundingClientRect().right;
+    expect(arrow("pack")).toBeCloseTo(arrow("scheduled"), 0);
+    const value = row(el, "pack")!.shadowRoot!.querySelector(".value")!.lastChild!;
+    const date = document.createRange();
+    date.setStart(value, value.textContent!.indexOf("2026"));
+    date.setEnd(value, value.textContent!.length);
+    expect(date.getClientRects()).toHaveLength(1);
+  },
+);
 
 it.each([
   ["Galician", "gl-ES"],

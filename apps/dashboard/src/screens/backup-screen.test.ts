@@ -1847,6 +1847,25 @@ describe("the pages behind Backups", () => {
     await expect.element(back).toHaveAttribute("href", "/backup");
   });
 
+  it("uses the scheduled page width and spacing for the keys and check cards", async () => {
+    const [width, height] = [innerWidth, innerHeight];
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(1280, 800);
+    const el = await mountAt("/backup/view/keys", {
+      api: stubApi(
+        { getRecoveryPackStatus: async () => ({ ...PACK_UP_TO_DATE, canCheckBackup: true }) },
+        ENABLED,
+      ),
+    });
+    const keys = q(el, CARDS.keys) as RecoveryPackCard;
+    await expect.poll(() => keys.shadowRoot!.querySelectorAll(".box").length).toBe(2);
+    const [check, details] = [...keys.shadowRoot!.querySelectorAll(".box")].map((node) =>
+      node.getBoundingClientRect(),
+    );
+    expect(check!.width).toBe(704);
+    expect(details!.top - check!.bottom).toBe(24);
+  });
+
   it.each([
     ["an unknown page", "/backup/view/elsewhere", {}],
     ["the continuous copy in Demo", "/backup/view/continuous", { onboardingIntent: "demo" }],

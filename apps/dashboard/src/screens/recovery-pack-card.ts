@@ -1,7 +1,9 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { baseStyles, leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
+import { baseStyles, cardFrameStyles, leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-banner.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
 import type { DashboardApi } from "../api/client.js";
 import type { RecoveryPackStatus } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -12,11 +14,15 @@ import type { RecoveryPackDialog, RecoveryPackMade } from "../widgets/recovery-p
 import "../widgets/recovery-pack-dialog.js";
 import type { BackupKeyDialog } from "../widgets/backup-key-dialog.js";
 import "../widgets/backup-key-dialog.js";
-import { packFullDate, packDate, packDownloadName } from "../widgets/recovery-pack-words.js";
+import { packFullDate, packDownloadName } from "../widgets/recovery-pack-words.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+
+import "../widgets/status-dot.js";
+import { packAction, packRow } from "./backup-faults.js";
+import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = {
@@ -45,6 +51,8 @@ export class RecoveryPackCard extends LitElement {
   static override styles = [
     baseStyles,
     dashboardReadNoticeStyles,
+    FirstListRead.styles,
+    copyRowStyles,
     css`
       :host {
         display: block;
@@ -55,41 +63,28 @@ export class RecoveryPackCard extends LitElement {
         margin-block: 0 var(--wt-space-3);
       }
       p {
-        margin-block: 0 var(--wt-space-3);
-      }
-      .line {
         margin-block: 0 var(--wt-space-4);
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: 3px solid var(--wt-color-primary);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
       }
+      wt-banner,
       [data-test="pack-load-failed"] {
         margin-block-end: var(--wt-space-4);
       }
-      .line.warn {
-        border-inline-start-color: var(--wt-color-warning);
-      }
-      .line p {
+      wt-banner p {
         margin: 0;
       }
       [part="key-name"] {
         white-space: nowrap;
       }
-      .line p + p {
+      wt-banner p + p {
         margin-block-start: var(--wt-space-2);
       }
       dl {
         display: grid;
-        grid-template-columns: max-content 1fr;
-        gap: var(--wt-space-2) var(--wt-space-5);
+        gap: var(--wt-space-3);
         margin: 0 0 var(--wt-space-4);
       }
-      dl > div {
-        display: contents;
-      }
       dt {
+        font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
       dd {
@@ -101,40 +96,53 @@ export class RecoveryPackCard extends LitElement {
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: var(--wt-space-4);
+        gap: var(--wt-space-3);
         align-items: center;
         justify-content: flex-end;
       }
-      @container (width > 480px) {
-        .pack-actions:has(> wt-button:nth-child(3)):not(:has(> wt-button:nth-child(4))) {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, max-content));
-          gap: var(--wt-space-2);
-          align-items: stretch;
-        }
+      .box {
+        ${cardFrameStyles}
+      }
+      .box + .box {
+        margin-block-start: var(--wt-space-5);
+      }
+      .box > .rows,
+      [data-test="pack-status"] > .rows:first-child {
+        margin-block: calc(-1 * var(--wt-space-3)) 0;
       }
       .pack-actions > wt-button::part(button) {
         block-size: 100%;
       }
       @container (max-width: 480px) {
-        dl {
-          grid-template-columns: 1fr;
-          row-gap: var(--wt-space-1);
-        }
-        dd {
-          margin-block-end: var(--wt-space-2);
-        }
-        .pack-actions {
+        .key-actions {
           display: grid;
+          justify-content: stretch;
           grid-template-columns: minmax(0, 1fr);
           gap: var(--wt-space-2);
         }
       }
-      .made {
-        margin-block-start: var(--wt-space-4);
+      .rows > .entry:first-child::before {
+        display: none;
+      }
+      [data-test="row-maker"]::part(trailing) {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        min-inline-size: 0;
+      }
+      [data-test="pack-status"]:has(.rows) + *,
+      .rows + .actions {
+        margin-block-start: var(--wt-space-1);
+      }
+      [data-test="pack-status"] > strong + .rows {
+        margin-block-end: 0;
       }
       a {
-        color: var(--wt-color-primary-text);
+        text-decoration: none;
+        font-weight: var(--wt-font-weight-bold);
+        color: var(--wt-color-text);
+        padding: var(--wt-space-2) var(--wt-space-4);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
@@ -154,6 +162,10 @@ export class RecoveryPackCard extends LitElement {
   @query("dashboard-recovery-pack-dialog") private dialog!: RecoveryPackDialog | null;
   @query("dashboard-backup-key-dialog") private keyDialog!: BackupKeyDialog | null;
 
+  readonly #read = new FirstListRead(
+    this,
+    () => this.canManage && !this.status && !this.readError && !this.made,
+  );
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -181,6 +193,16 @@ export class RecoveryPackCard extends LitElement {
       this.#forget();
       if (this.canManage && this.api && this.isConnected) void this.#watch();
     }
+    const status = this.status;
+    const latest = status?.latest;
+    if (
+      this.made &&
+      latest &&
+      (latest.number > this.made.number ||
+        (latest.number === this.made.number &&
+          (status.masterKey === null || packRow(status).badge)))
+    )
+      this.#dropMade();
     if (this.openRequested && this.canManage && this.api) {
       this.openRequested = false;
       this.#openOnStatus = true;
@@ -303,77 +325,52 @@ export class RecoveryPackCard extends LitElement {
   }
 
   #date(iso: string): string {
-    return packDate(iso, this.status?.timeZone);
+    return packFullDate(iso, this.status?.timeZone);
   }
 
   override render(): TemplateResult | typeof nothing {
     if (!this.canManage) return nothing;
-    const pack = this.section !== "keys";
+    const status = this.readError ? null : this.status;
+    const pack = this.made !== null || (this.section !== "keys" && status !== null);
     const keys = this.section !== "pack";
     return html`<section
       aria-labelledby=${this.section === undefined ? "recovery-pack-title" : nothing}
     >
       ${this.section === undefined ? html`<h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>` : nothing}
-      ${pack ? html`<p>${t("recovery_pack.intro")}</p>` : nothing}
       ${
         this.readError
           ? html`<div data-test="pack-load-failed">
-              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t("recovery_pack.load_failed"))}
+              ${dashboardReadNotice(this.readError.error, () => this.#retryRead(), t(this.section === "keys" ? "backup.status_load_error" : "recovery_pack.load_failed"))}
+            </div>`
+          : !status && !this.made
+            ? this.#read.render()
+            : nothing
+      }
+      ${
+        pack
+          ? html`<div class="box">
+              ${this.section === "keys" ? html`<h2>${t("recovery_pack.title")}</h2>` : nothing}
+              ${this.#pack()}
+              ${
+                this.made
+                  ? this.#made(this.made)
+                  : html`<div class="actions pack-actions">
+                      ${
+                        this.#noMasterKey
+                          ? this.#masterAction()
+                          : html`<wt-button
+                              data-test="make-recovery-pack"
+                              variant=${status && packAction(status, packRow(status)) === "print_pack" ? "primary" : "secondary"}
+                              @click=${() => this.#make()}
+                              >${t("backup.front.print")}</wt-button
+                            >`
+                      }
+                    </div>`
+              }
             </div>`
           : nothing
       }
-      ${this.status && !this.readError ? this.#line(this.status) : nothing}
-      ${this.status && !this.readError ? this.#rows(this.status) : nothing}
-      <div class="actions pack-actions">
-        ${
-          keys && this.status?.canCheckBackup && !this.readError
-            ? html`<wt-button
-                data-test="check-backup"
-                variant="secondary"
-                @click=${() => {
-                  this.dialog?.show(this.status!, "check");
-                }}
-                >${t("backup_check.heading")}</wt-button
-              >`
-            : nothing
-        }
-        ${
-          this.#noMasterKey
-            ? html`<wt-button
-                data-test="make-master-key"
-                variant="primary"
-                @click=${() => this.#makeMasterKey()}
-                >${t("recovery_pack.make_master_key")}</wt-button
-              >`
-            : nothing
-        }
-        ${
-          keys && this.status !== null && this.readError === null && !this.#noMasterKey
-            ? html`<wt-button
-                  data-test="change-backup-key"
-                  variant="secondary"
-                  @click=${() => this.#changeBackupKey()}
-                  >${t("recovery_pack.change_backup_key")}</wt-button
-                ><wt-button
-                  data-test="make-master-key"
-                  variant="secondary"
-                  @click=${() => this.#makeMasterKey()}
-                  >${t("recovery_pack.make_master_key")}</wt-button
-                >`
-            : nothing
-        }
-        ${
-          this.#noMasterKey || !pack
-            ? nothing
-            : html`<wt-button
-                data-test="make-recovery-pack"
-                variant="primary"
-                @click=${() => this.#make()}
-                >${t("recovery_pack.make")}</wt-button
-              >`
-        }
-      </div>
-      ${this.#made()}
+      ${keys && status ? this.#keys(status) : nothing}
       <dashboard-recovery-pack-dialog
         .api=${this.api}
         @recovery-pack-made=${(event: CustomEvent<RecoveryPackMade>) => this.#madeOne(event.detail)}
@@ -396,97 +393,125 @@ export class RecoveryPackCard extends LitElement {
     </section>`;
   }
 
-  #line(status: Status): TemplateResult {
-    const latest = status.latest;
-    const lines: (string | TemplateResult)[] = [];
-    const keys = this.section !== "pack";
-    let warn = true;
-    if (this.section === "keys") {
-      // The pack's own state is on its page.
-    } else if (latest === null) {
-      lines.push(t("recovery_pack.none"));
-    } else {
-      const pack = { number: String(latest.number), date: this.#date(latest.madeAt) };
-      if (status.cloudMissing || status.copiesChanged) {
-        const outOfDate = !status.copiesChanged
-          ? "recovery_pack.out_of_date_cloud"
-          : status.cloudMissing
-            ? "recovery_pack.out_of_date_cloud_copies"
-            : "recovery_pack.out_of_date_copies";
-        const next =
-          status.masterKey === null
-            ? "recovery_pack.make_new_master_key"
-            : "recovery_pack.make_new";
-        lines.push(html`<strong>${fill(outOfDate, pack)}</strong> ${t(next)}`);
-      } else if (status.copiesChanged === null) {
-        lines.push(fill("recovery_pack.copies_unreadable", pack));
-      } else {
-        warn = false;
-        lines.push(
-          latest.madeByName === null
-            ? fill("recovery_pack.up_to_date_unnamed", pack)
-            : fill("recovery_pack.up_to_date", { ...pack, name: latest.madeByName }),
-        );
-      }
-    }
-    if (keys && status.backupsUseOlderKey) lines.push(t("recovery_pack.older_key"));
-    if (keys && status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false) {
-      warn = true;
-      lines.push(t("recovery_pack.backup_key_old_master_key"));
-    }
-    const keep = this.section === "keys" ? null : status.keep;
-    return html`
-      ${
-        lines.length === 0
-          ? nothing
-          : html`<div class="line ${warn ? "warn" : ""}" data-test="pack-status">
-              ${lines.map((words) => html`<p>${words}</p>`)}
-            </div>`
-      }
-      ${
-        keep === null
-          ? nothing
-          : html`<div class="line warn" data-test="pack-keep">
-              <p>${withKeyName("recovery_pack.keep", keep.keyName)}</p>
-            </div>`
-      }
-    `;
+  #pack(): TemplateResult | typeof nothing {
+    const status = this.readError ? null : this.status;
+    // The PDF can arrive before the status read that names its maker.
+    const pending = this.made && this.made.number !== status?.latest?.number ? this.made : null;
+    if (!status && !pending) return nothing;
+    const latest = pending ? { ...pending, madeByName: null } : (status?.latest ?? null);
+    const { badge, reason, keepBefore } =
+      status && !pending ? packRow(status) : { badge: null, reason: null, keepBefore: null };
+    const fault = faultLine(
+      badge && html`<wt-lozenge tone="warning">${t("backup.front.pack_out_of_date")}</wt-lozenge>`,
+      reason,
+    );
+    return html`<div data-test="pack-status">
+        ${!pending && this.#noMasterKey ? html`<strong><dashboard-status-dot tone="warning"></dashboard-status-dot>${t("backup.fault.no_master_key.first")}</strong>` : nothing}
+        ${
+          latest === null
+            ? html`<p>${t("backup.front.pack_not_made")}</p>`
+            : html` <div class="rows">
+                <div class="entry">
+                  <wt-menu-row
+                    data-test="row-made"
+                    .label=${t("recovery_pack.row.made")}
+                    .value=${this.#date(latest.madeAt)}
+                    >${fault === nothing ? nothing : html`<div slot="below" class="under">${fault}</div>`}</wt-menu-row
+                  >
+                </div>
+                ${latest.madeByName === null ? nothing : html`<div class="entry"><wt-menu-row data-test="row-maker" .label=${t("recovery_pack.row.maker")} .value=${latest.madeByName}></wt-menu-row></div>`}
+                <div class="entry">
+                  <wt-menu-row
+                    data-test="row-number"
+                    .label=${t("recovery_pack.row.number")}
+                    .value=${String(latest.number)}
+                  ></wt-menu-row>
+                </div>
+              </div>`
+        }
+      </div>
+      ${this.made ? html`<p data-test="pack-ready">${t("recovery_pack.ready")}</p>` : nothing}
+      ${keepBefore ? html`<p data-test="pack-keep">${fill("backup.front.pack_keep", { date: this.#date(keepBefore) })}</p>` : nothing}`;
   }
 
-  #rows(status: Status): TemplateResult {
-    const latest = status.latest;
-    const row = (name: string, label: StringKey, value: string | TemplateResult) =>
-      html`<div data-test="row-${name}">
-        <dt>${t(label)}</dt>
-        <dd>${value}</dd>
-      </div>`;
-    const last = row("last", "recovery_pack.row.last", this.#last(latest));
-    if (this.section === "pack") return html`<dl>${last}</dl>`;
-    return html`<dl>
-      ${this.section === "keys" ? nothing : last}
-      ${row("master-key", "recovery_pack.row.master_key", this.#masterKey(status))}
-      ${row("backup-key", "recovery_pack.row.backup_key", this.#backupKey(status))}
-      ${
-        status.lastBackupCheck
-          ? row(
-              "last-check",
-              "backup_check.last",
-              html`
-                ${packFullDate(status.lastBackupCheck.at, status.timeZone)} ·
-                <span part="key-name">${status.lastBackupCheck.keyName}</span>
-              `,
-            )
+  #masterAction(): TemplateResult {
+    return html`<wt-button
+      data-test="make-master-key"
+      variant=${this.#noMasterKey ? "primary" : "secondary"}
+      @click=${() => this.#makeMasterKey()}
+      >${t("recovery_pack.make_master_key")}</wt-button
+    >`;
+  }
+
+  #keys(status: Status): TemplateResult {
+    const checked =
+      status.lastBackupCheck?.keyName === status.masterKey?.name ? status.lastBackupCheck : null;
+    const oldMaster = status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false;
+    return html` ${
+        checked || status.canCheckBackup
+          ? html`<div class="box">
+              ${
+                checked
+                  ? html`<div class="rows">
+                      <wt-menu-row
+                        data-test="row-last-check"
+                        .label=${t("backup_check.last")}
+                        .value=${this.#date(checked.at)}
+                      ></wt-menu-row>
+                    </div>`
+                  : nothing
+              }
+              ${
+                status.canCheckBackup
+                  ? html`<div class="actions pack-actions">
+                      <wt-button
+                        data-test="check-backup"
+                        variant="secondary"
+                        @click=${() => this.dialog?.show(status, "check")}
+                        >${t("backup_check.heading")}</wt-button
+                      >
+                    </div>`
+                  : nothing
+              }
+            </div>`
           : nothing
       }
-    </dl>`;
-  }
-
-  #last(latest: Status["latest"]): string {
-    if (latest === null) return t("recovery_pack.last_none");
-    const pack = { number: String(latest.number), date: this.#date(latest.madeAt) };
-    return latest.madeByName === null
-      ? fill("recovery_pack.last_value_unnamed", pack)
-      : fill("recovery_pack.last_value", { ...pack, name: latest.madeByName });
+      <div class="box">
+        <h2>${t("backup_check.keys")}</h2>
+        <dl>
+          <div data-test="row-master-key">
+            <dt>${t("recovery_pack.row.master_key")}</dt>
+            <dd>${this.#masterKey(status)}</dd>
+          </div>
+          <div data-test="row-backup-key">
+            <dt>${t("recovery_pack.row.backup_key")}</dt>
+            <dd>${this.#backupKey(status)}</dd>
+          </div>
+        </dl>
+        ${
+          status.backupsUseOlderKey || oldMaster
+            ? html`<wt-banner tone="warning" data-test="key-status"
+                ><div slot="message">
+                  ${status.backupsUseOlderKey ? html`<p>${t("recovery_pack.older_key")}</p>` : nothing}
+                  ${oldMaster ? html`<p>${t("recovery_pack.backup_key_old_master_key")}</p>` : nothing}
+                </div></wt-banner
+              >`
+            : nothing
+        }
+        <div class="actions pack-actions key-actions">
+          ${!this.#noMasterKey || this.section === "keys" ? this.#masterAction() : nothing}
+          ${
+            this.#noMasterKey
+              ? nothing
+              : html`<wt-button
+                  data-test="change-backup-key"
+                  variant="secondary"
+                  @click=${() => this.#changeBackupKey()}
+                  >${t("recovery_pack.change_backup_key")}</wt-button
+                >`
+          }
+        </div>
+      </div>`;
   }
 
   #masterKey(status: Status): string | TemplateResult {
@@ -508,16 +533,8 @@ export class RecoveryPackCard extends LitElement {
         });
   }
 
-  #made(): TemplateResult | typeof nothing {
-    const made = this.made;
-    if (made === null) return nothing;
+  #made(made: MadePack): TemplateResult {
     return html`<div class="made">
-      <p data-test="pack-ready">
-        ${fill("recovery_pack.ready", {
-          number: String(made.number),
-          date: this.#date(made.madeAt),
-        })}
-      </p>
       <div class="actions">
         <a
           data-test="download-pack"

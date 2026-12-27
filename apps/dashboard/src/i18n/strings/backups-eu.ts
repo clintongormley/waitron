@@ -2,31 +2,12 @@ import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 
 export const basqueBackups = {
   "recovery_pack.title": "Berreskuratze-paketea",
-  "recovery_pack.intro": "Gorde berreskuratze-paketea leku seguruan, Waitron zerbitzaritik urrun.",
-  "recovery_pack.none": "Oraindik ez da berreskuratze-paketerik sortu.",
-  "recovery_pack.up_to_date":
-    "{number}. berreskuratze-paketea egunean dago. Sortze-data: {date}. Sortzailea: {name}.",
-  "recovery_pack.up_to_date_unnamed":
-    "{number}. berreskuratze-paketea egunean dago. Sortze-data: {date}.",
-  "recovery_pack.keep":
-    "Gorde {name} gako nagusia duen paketea eta aurreko guztiak, gako horietakoren bat behar izan dezaketen segurtasun-kopiak dituzun bitartean.",
-  "recovery_pack.out_of_date_cloud":
-    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea.",
-  "recovery_pack.out_of_date_copies":
-    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du adierazten non dauden orain kopiak.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea, ezta kopien uneko kokapena ere.",
-  "recovery_pack.copies_unreadable":
-    "{number}. berreskuratze-paketea (sortze-data: {date}). Waitron zerbitzariak ezin du kopien uneko kokapena irakurri.",
-  "recovery_pack.make_new": "Inprimatu berreskuratze-paketea.",
-  "recovery_pack.make_new_master_key": "Sortu gako nagusi berria.",
   "recovery_pack.older_key":
     "Segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik, Waitron zerbitzariak ezin izan dituelako ezarpen berriak kargatu.",
-  "recovery_pack.row.last": "Azken paketea",
+  "recovery_pack.row.made": "Sortua",
+  "recovery_pack.row.maker": "Sortzailea",
+  "recovery_pack.row.number": "Pakete-zenbakia",
   "recovery_pack.row.backup_key": "Segurtasun-kopien gakoa",
-  "recovery_pack.last_none": "Oraindik bat ere ez",
-  "recovery_pack.last_value": "{number}. paketea · {date} · Sortzailea: {name}",
-  "recovery_pack.last_value_unnamed": "{number}. paketea · Sortze-data: {date}",
   "recovery_pack.backup_key_changed":
     "{number}. gakoa · Aldaketa: {date} · Hatz-marka: {fingerprint}",
   "recovery_pack.backup_key_unchanged": "{number}. gakoa · Hatz-marka: {fingerprint}",
@@ -36,7 +17,7 @@ export const basqueBackups = {
   "recovery_pack.change_backup_key": "Aldatu segurtasun-kopien gakoa",
   "recovery_pack.make": "Inprimatu berreskuratze-paketea",
   "recovery_pack.ready":
-    "{number}. berreskuratze-paketea prest dago (sortze-data: {date}). Inprimatu bi ale eta gorde giltzapean, bakoitza leku batean, Waitron zerbitzaritik kanpo.",
+    "Inprimatu bi ale eta gorde giltzapean, bakoitza leku batean, Waitron zerbitzaritik kanpo.",
   "recovery_pack.download": "Deskargatu PDFa",
   "recovery_pack.print": "Ireki inprimatzeko",
   "recovery_pack.load_failed": "Ezin izan da berreskuratze-paketea kargatu.",

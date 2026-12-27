@@ -767,7 +767,7 @@ describe("the recovery pack's row", () => {
     ],
     [
       "with an earlier key to keep",
-      { keep: { keyName: "ELM", replacedAt: BEFORE } },
+      { keep: { replacedAt: BEFORE } },
       { madeAt: "2026-12-20T10:00:00.000Z", badge: null, keepBefore: BEFORE },
     ],
   ])("%s", (_name, over, expected) => {

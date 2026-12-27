@@ -278,31 +278,12 @@ export const catalanBackups = {
   "stream.probe.batch_delete_refused":
     "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud.",
   "recovery_pack.title": "Paquet de recuperació",
-  "recovery_pack.intro": "Guarda el paquet de recuperació en un lloc segur, lluny del servidor.",
-  "recovery_pack.none": "Encara no s’ha fet cap paquet de recuperació.",
-  "recovery_pack.up_to_date":
-    "El paquet de recuperació {number}, fet el {date} per {name}, està al dia.",
-  "recovery_pack.up_to_date_unnamed":
-    "El paquet de recuperació {number}, fet el {date}, està al dia.",
-  "recovery_pack.keep":
-    "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus.",
-  "recovery_pack.out_of_date_cloud":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud.",
-  "recovery_pack.out_of_date_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on són ara les teves còpies.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud ni diu on són ara les teves còpies.",
-  "recovery_pack.copies_unreadable":
-    "Paquet de recuperació {number}, fet el {date}: el servidor no pot llegir on són ara les teves còpies.",
-  "recovery_pack.make_new": "Imprimeix el paquet de recuperació.",
-  "recovery_pack.make_new_master_key": "Crea una clau mestra nova.",
   "recovery_pack.older_key":
     "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi, perquè el servidor no ha pogut carregar els ajustos nous.",
-  "recovery_pack.row.last": "Últim paquet",
+  "recovery_pack.row.made": "Fet",
+  "recovery_pack.row.maker": "Fet per",
+  "recovery_pack.row.number": "Número del paquet",
   "recovery_pack.row.backup_key": "Clau de les còpies",
-  "recovery_pack.last_none": "Encara cap",
-  "recovery_pack.last_value": "Paquet {number}, fet el {date} per {name}",
-  "recovery_pack.last_value_unnamed": "Paquet {number}, fet el {date}",
   "recovery_pack.backup_key_changed":
     "Número {number}, canviada el {date} · empremta {fingerprint}",
   "recovery_pack.backup_key_unchanged": "Número {number} · empremta {fingerprint}",
@@ -312,7 +293,7 @@ export const catalanBackups = {
   "recovery_pack.change_backup_key": "Canvia la clau de les còpies",
   "recovery_pack.make": "Imprimeix el paquet de recuperació",
   "recovery_pack.ready":
-    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimeix-lo dues vegades i guarda cada un sota clau en un lloc diferent, lluny del servidor.",
+    "Imprimeix-lo dues vegades i guarda cada un sota clau en un lloc diferent, lluny del servidor.",
   "recovery_pack.download": "Descarrega el PDF",
   "recovery_pack.print": "Obre per imprimir",
   "recovery_pack.load_failed": "No s’ha pogut carregar el paquet de recuperació.",
@@ -422,18 +403,9 @@ export const valencianBackups = {
     "La ubicació de la còpia de seguretat ha permés sobreescriure un fitxer que havia canviat. Per això, no pot impedir que dos servidors hi escriguen alhora.",
   "stream.probe.batch_delete_refused":
     "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud.",
-  "recovery_pack.keep":
-    "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus.",
-  "recovery_pack.out_of_date_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on estan ara les teues còpies.",
-  "recovery_pack.out_of_date_cloud_copies":
-    "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud ni diu on estan ara les teues còpies.",
-  "recovery_pack.copies_unreadable":
-    "Paquet de recuperació {number}, fet el {date}: el servidor no pot llegir on estan ara les teues còpies.",
-  "recovery_pack.make_new": "Imprimix el paquet de recuperació.",
   "recovery_pack.make": "Imprimix el paquet de recuperació",
   "recovery_pack.ready":
-    "El paquet de recuperació {number}, fet el {date}, està a punt. Imprimix-lo dos vegades i guarda cada un tancat amb clau en un lloc diferent, lluny del servidor.",
+    "Imprimix-lo dos vegades i guarda cada un tancat amb clau en un lloc diferent, lluny del servidor.",
   "recovery_pack.print": "Obri per a imprimir",
   "recovery_pack.master_key_in": "{name}, en el paquet {number}",
 } satisfies Partial<Record<StringKey, string>>;
