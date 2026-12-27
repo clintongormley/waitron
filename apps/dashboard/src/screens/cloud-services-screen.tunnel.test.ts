@@ -62,12 +62,8 @@ for (const [locale, on, off, theme] of [
       const input = () => button()!.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
       expect(input()?.ariaLabel).toBe(t("cloud.remote"));
       expect(input().checked).toBe(true);
-      expect(el.shadowRoot!.querySelector("#remote-access-heading")?.textContent).toBe(
-        t("cloud.remote"),
-      );
-      expect(
-        el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
-      ).toContain(on);
+      expect(button()!.shadowRoot!.querySelector("label")?.textContent).toBe(t("cloud.remote"));
+      expect(button()!.closest("section")!.textContent).not.toContain(on);
       input().click();
       await el.updateComplete;
       expect(confirmationOpen()).toBe(true);
@@ -110,15 +106,14 @@ for (const [locale, on, off, theme] of [
       expect(button()!.disabled).toBe(true);
       expect(confirmationOpen()).toBe(false);
       finish(Response.json(status()));
-      await expect
-        .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
-        .toContain(off);
+      await expect.poll(() => input().checked).toBe(false);
+      expect(button()!.closest("section")!.textContent).not.toContain(off);
       expect(el.shadowRoot!.activeElement).toBe(button());
       expect(input().checked).toBe(false);
       expect(input().ariaLabel).toBe(t("cloud.remote"));
-      expect(
-        el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
-      ).not.toContain(t("cloud.remote_menu_help"));
+      expect(el.shadowRoot!.querySelector(".service-switch")!.textContent).not.toContain(
+        t("cloud.remote_menu_help"),
+      );
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
       el.shadowRoot!.getElementById("outside-dashboard")!.click();
       await el.updateComplete;
@@ -126,9 +121,7 @@ for (const [locale, on, off, theme] of [
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);
       finish(Response.json(status()));
-      await expect
-        .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
-        .toContain(on);
+      await expect.poll(() => input().checked && !input().disabled).toBe(true);
       expect(el.shadowRoot!.textContent).not.toContain(t("cloud.outside_unavailable"));
       expect(writes).toEqual([{ enabled: false }, { enabled: false }, { enabled: true }]);
       await expectNoA11yViolations(host);
@@ -221,20 +214,20 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   });
   const root = el.shadowRoot!;
   const reason = () => root.querySelector(".service-switch + [role=alert]");
-  await expect
-    .poll(() => root.querySelector("[data-test=remote-access-status]")?.textContent)
-    .toBe(t("cloud.remote_on"));
+  const remote = () => root.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
+  await expect.poll(() => remote()?.checked).toBe(true);
   expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
   expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
   const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
-  expect(reason()!.getBoundingClientRect().left).toBeCloseTo(box("#remote-access-heading").left, 0);
+  expect(reason()!.getBoundingClientRect().left).toBeCloseTo(
+    remote()!.shadowRoot!.querySelector("label")!.getBoundingClientRect().left,
+    0,
+  );
   expect(reason()!.getBoundingClientRect().right).toBeLessThan(box(".switches").right);
   await expectNoA11yViolations(host);
   root.querySelector<HTMLElement>("#refresh")!.click();
   await expect.poll(reason).toBeNull();
-  expect(root.querySelector("[data-test=remote-access-status]")?.textContent).toBe(
-    t("cloud.remote_on"),
-  );
+  expect(remote()?.checked).toBe(true);
 });
 
 for (const enabled of [false, true])
@@ -272,19 +265,17 @@ for (const enabled of [false, true])
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
       .toContain(codeMessage(enabled ? "connection.failed" : "cloud.tunnel_unavailable"));
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
-      .toContain(t(enabled ? "cloud.remote_on" : "cloud.remote_off"));
+    expect(el.shadowRoot!.querySelector("#remote-access")?.hasAttribute("checked")).toBe(enabled);
   });
 
 it.each([
-  ["active", false, "ready", "healthy", "Off"],
-  ["active", false, "failed", "failed", "Off"],
-  ["unavailable", true, "ready", "failed", "On"],
-  ["active", true, "ready", "healthy", "On"],
-  ["active", true, "ready", "failed", "On · Not working"],
-  ["active", true, "failed", "failed", "On · Setup failed"],
-  ["active", true, "provisioning", "unknown", "On · Setting up"],
+  ["active", false, "ready", "healthy", undefined],
+  ["active", false, "failed", "failed", undefined],
+  ["unavailable", true, "ready", "failed", undefined],
+  ["active", true, "ready", "healthy", undefined],
+  ["active", true, "ready", "failed", "Not working"],
+  ["active", true, "failed", "failed", "Setup failed"],
+  ["active", true, "provisioning", "unknown", "Setting up"],
 ] as const)(
   "shows %s remote access enabled=%s with %s and %s",
   async (state, remoteAccessEnabled, setup, health, expected) => {
@@ -315,6 +306,9 @@ it.each([
       api,
     });
     await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("#remote-access")?.hasAttribute("checked")).toBe(
+      remoteAccessEnabled,
+    );
     expect(
       el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim(),
     ).toBe(expected);
@@ -342,10 +336,10 @@ for (const [isPrimary, state] of [
     await expect
       .poll(() => el.shadowRoot!.querySelector(state === "revoked" ? "#connect-again" : ".first"))
       .not.toBeNull();
-    expect(el.shadowRoot!.querySelector("#remote-access")).toBeNull();
-    expect(el.shadowRoot!.querySelector("#remote-access-heading") === null).toBe(
-      state === "revoked",
-    );
+    const remote =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>("#remote-access");
+    if (state === "revoked") expect(remote).toBeNull();
+    else expect(remote?.disabled).toBe(true);
     expect(el.shadowRoot!.textContent!.includes(t("cloud.ended"))).toBe(state === "revoked");
   });
 
@@ -402,8 +396,8 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   await confirmedClose;
   await expect.poll(() => writes).toEqual([{ enabled: false }]);
   await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
-    .toContain(t("cloud.remote_off"));
+    .poll(() => el.shadowRoot!.querySelector("#remote-access")?.hasAttribute("checked"))
+    .toBe(false);
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
   await expect.poll(() => writes).toEqual([{ enabled: false }, { enabled: true }]);
   expect(dialog()!.open).toBe(false);
@@ -445,14 +439,13 @@ it.each([
   expect(first!.querySelector("wt-menu-row")?.getAttribute("label")).toBe(t("cloud.last_contact"));
   expect(first!.textContent).toContain(t("cloud.never_contacted"));
   const contact = first!.querySelector("wt-menu-row span")!;
-  expect(getComputedStyle(contact).fontWeight).toBe(
-    getComputedStyle(root.querySelector("#remote-access-heading")!).fontWeight,
-  );
+  probe.style.fontWeight = "var(--wt-font-weight-bold)";
   const switches = root.querySelector("#remote-access")!.closest(".card");
   expect(switches).not.toBeNull();
   expect(switches).not.toBe(first);
   expect(switches!.querySelector('wt-menu-row[href="/backup"]')).toBeNull();
   first!.append(probe);
+  expect(getComputedStyle(contact).fontWeight).toBe(getComputedStyle(probe).fontWeight);
   const space = probe.getBoundingClientRect().width;
   probe.style.width = "var(--wt-space-5)";
   const cardGap = probe.getBoundingClientRect().width;
@@ -514,7 +507,7 @@ it.each([
     expect(more.querySelector("wt-menu-row#stop-access")).not.toBeNull();
     more.open = true;
     await more.updateComplete;
-    const remote = box("[aria-labelledby=remote-access-heading]");
+    const remote = box(".service-switch");
     expect(root.querySelector("#refresh") !== null).toBe(isPrimary);
     expect(box("#stop-access").top).toBeGreaterThan(remote.bottom);
     if (!isPrimary) expect(box(".more").left).toBeCloseTo(box(".switches").left, 0);

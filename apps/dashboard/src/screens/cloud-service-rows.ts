@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-spinner.js";
+import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { css, html, nothing } from "lit";
 import { lastIncludedDay } from "./cloud-billing-day.js";
@@ -8,6 +10,7 @@ import { formatRecentMinute } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const serviceRowStyles = css`
+  ${switchHintStyles}
   .page .first,
   wt-card > .first:first-child {
     margin-block-start: 0;
@@ -15,12 +18,10 @@ export const serviceRowStyles = css`
   .switches {
     padding: 0;
   }
-  .switches
-    .rows
-    > :is(.form-message, .refusal-action, .outside-unavailable, [data-test="cloud-error"]) {
-    margin-inline: var(--wt-space-4);
+  .switches .rows > :is(.form-message, .refusal-action, [data-test="cloud-error"]) {
+    margin-inline: calc(var(--wt-space-4) + var(--wt-tap-min) + var(--wt-space-3)) var(--wt-space-4);
     width: auto;
-    --wt-form-message-margin: var(--wt-space-1) 0 var(--wt-space-3);
+    margin-block-start: var(--wt-space-2);
   }
   .switches .rows {
     margin: 0;
@@ -42,34 +43,46 @@ export const serviceRowStyles = css`
   }
   .service-switch {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--wt-space-2) var(--wt-space-4);
+  }
+  .service-switch .line {
+    display: flex;
     align-items: center;
-    gap: 2px var(--wt-space-3);
-    padding: var(--wt-space-3) var(--wt-space-4);
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    min-block-size: var(--wt-tap-min);
+  }
+  .service-switch .switch-hint:empty {
+    display: none;
+  }
+  .service-switch:has(.switch-hint:not(:empty)) {
+    padding-block-end: var(--wt-space-3);
+  }
+  .service-switch .plain {
+    padding-inline-start: 0;
+    margin-block: calc(-1 * var(--wt-space-1)) 0;
   }
   .outside-address {
     display: flex;
     align-items: center;
-    min-height: 44px;
-    padding: 0 var(--wt-space-4) var(--wt-space-3);
+    min-height: var(--wt-tap-min);
+    margin-block-start: calc(-1 * var(--wt-space-3));
+    padding: 0 var(--wt-space-4) var(--wt-space-1)
+      calc(var(--wt-space-4) + var(--wt-tap-min) + var(--wt-space-3));
     overflow-wrap: anywhere;
   }
-  .service-switch h2,
-  .service-switch span {
-    grid-column: 1;
-    overflow-wrap: anywhere;
+  .reports > wt-button,
+  .reports > [data-test="cloud-error"] {
+    margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
   }
-  .service-switch h2 {
-    margin: 0;
-    text-wrap: balance;
-    font-weight: var(--wt-font-weight-bold);
+  .reports > wt-button {
+    position: relative;
   }
-  .service-switch wt-switch {
-    grid-column: 2;
-    grid-row: 1 / span 2;
+  .reports > [data-test="cloud-error"] {
+    margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
-  .service-switch wt-switch[aria-disabled="true"] {
-    opacity: var(--wt-opacity-disabled);
+  .reports > [data-test="cloud-error"] + wt-button {
+    margin-block-start: calc(-1 * var(--wt-space-2));
   }
   .more .reports {
     padding-inline: var(--wt-space-4);
@@ -191,9 +204,7 @@ export function serviceRows(
   );
   const backup = html`<wt-menu-row href="/backup" label=${t("nav.backup")} chevron></wt-menu-row>`;
   return {
-    remoteStatus: remoteAccessEnabled
-      ? [t("cloud.remote_on"), trouble].filter(Boolean).join(" · ")
-      : t("cloud.remote_off"),
+    remoteStatus: remoteAccessEnabled ? trouble : "",
     links:
       !translationFailed && !details.length
         ? html`<div class="card lone">${backup}</div>`
@@ -209,37 +220,33 @@ export function serviceRows(
 
 export function switchRow(options: {
   id: string;
-  heading: string;
   name: string;
-  state: string;
+  hint?: string;
   enabled: boolean;
-  unavailable?: boolean;
+  asks?: boolean;
   busy: boolean;
   loading: boolean;
   toggle?: () => void;
 }) {
-  const { id, heading, name, state, enabled, busy, loading, toggle } = options;
-  return html`<section class="entry service-switch" aria-labelledby=${heading}>
-    <h2 id=${heading}>${name}</h2>
-    <span role="status" data-test=${id + "-status"}>${state}</span>
-    ${
-      toggle
-        ? html`<wt-switch
-            id=${id}
-            label=${name}
-            hide-label
-            .checked=${enabled}
-            .disabled=${busy}
-            aria-busy=${loading}
-            aria-disabled=${options.unavailable ? "true" : nothing}
-            @click=${(event: MouseEvent) => {
-              // Keep the saved value through confirmation, cancellation and refused writes.
-              event.preventDefault();
-              if (!busy) toggle();
-            }}
-          ></wt-switch>`
-        : nothing
-    }
+  const { id, name, hint = "", enabled, busy, loading, toggle, asks } = options;
+  const line = html`<span class="line"
+    ><wt-switch
+      id=${id}
+      label=${name}
+      .description=${hint}
+      .checked=${loading && !asks ? !enabled : enabled}
+      .disabled=${busy || !toggle}
+      aria-busy=${loading}
+      @click=${(event: MouseEvent) => {
+        // Keep the native checkbox and track together while a question is open.
+        event.preventDefault();
+        if (!busy) toggle?.();
+      }}
+    ></wt-switch
+    >${loading ? html`<wt-spinner decorative></wt-spinner>` : nothing}</span
+  >`;
+  return html`<section class="entry service-switch">
+    ${switchWithHint(line, hint, hint ? id + "-status" : undefined)}
   </section>`;
 }
 
@@ -258,9 +265,7 @@ export function reportRow(options: {
     <div class="rows">
       ${switchRow({
         id: "error-reports-toggle",
-        heading: "error-reports-heading",
         name: t("cloud.error_reports"),
-        state: t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
         enabled,
         busy,
         loading,

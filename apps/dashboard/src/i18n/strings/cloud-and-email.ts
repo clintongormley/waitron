@@ -98,8 +98,6 @@ export const catalanCloudAndEmail = {
   "cloud.error_reports_example": "Exemple d’informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.remote_on": "Activat",
-  "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
   "cloud.outside_heading": "Tauler fora del restaurant",
   "cloud.outside_enable": "Vols activar el tauler des de fora?",
@@ -344,8 +342,6 @@ export const valencianCloudAndEmail = {
   "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
     "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",
-  "cloud.remote_on": "Activat",
-  "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
   "cloud.outside_address_unavailable":
     "L’adreça per a iniciar la sessió des de fora no està disponible.",

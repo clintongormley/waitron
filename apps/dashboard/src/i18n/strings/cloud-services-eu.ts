@@ -96,8 +96,6 @@ export const basqueCloudServices = {
   "cloud.error_reports_example": "Txosten-adibidea",
   "cloud.turn_on": "Aktibatu",
   "cloud.turn_off": "Desaktibatu",
-  "cloud.remote_on": "Aktibatuta",
-  "cloud.remote_off": "Desaktibatuta",
   "cloud.remote_off_question": "Urruneko sarbidea desaktibatu?",
   "cloud.outside_heading": "Kontrol-panela jatetxetik kanpo",
   "cloud.outside_enable": "Kontrol-panela kanpotik aktibatu?",

@@ -150,15 +150,20 @@ it.each([false, true])(
   },
 );
 
-it("explains the unavailable Dashboard switch only when pressed", async () => {
-  const { root, button, writes, el } = await outside(false, false);
-  expect(button.ariaDisabled).toBe("true");
-  expect(root.textContent).not.toContain("Remote access is off.");
-  button.click();
-  await el.updateComplete;
-  expect(root.textContent).toContain("Remote access is off.");
-  expect(writes).toEqual([]);
-});
+it.each([true, false])(
+  "locks the outside switch at %s with its reason while remote access is off",
+  async (enabled) => {
+    const { root, button, writes } = await outside(enabled, false);
+    const input = button.shadowRoot!.querySelector("input")!;
+    expect(input.disabled).toBe(true);
+    expect(input.checked).toBe(enabled);
+    expect(button.description).toBe("Remote access is off.");
+    expect(root.textContent).toContain(button.description);
+    expect(root.querySelector(".outside-address")).toBeNull();
+    input.click();
+    expect(writes).toEqual([]);
+  },
+);
 
 it("shows people without an app before enabling, links the address and turns off locally without a question", async () => {
   const { root, button, writes } = await outside(false, true);
@@ -188,6 +193,7 @@ it("starts on Cancel and returns focus to the outside switch", async () => {
   const cancel = () => root.querySelector<HTMLElement>("#outside-question [slot=cancel]");
   await expect.poll(() => cancel()?.matches(":focus-within")).toBe(true);
   cancel()!.click();
+  expect(button.checked).toBe(false);
   await expect.poll(() => button.matches(":focus-within")).toBe(true);
 });
 
@@ -195,6 +201,7 @@ it("asks before closing the Dashboard used from outside", async () => {
   const { root, button, writes, el } = await outside(true, true, { isRemote: true });
   button.click();
   await el.updateComplete;
+  expect(button.checked).toBe(true);
   expect(writes).toEqual([]);
   const confirm = root.getElementById("outside-confirm")!;
   expect(confirm.closest("wt-modal")!.getAttribute("description")).toContain(

@@ -758,11 +758,10 @@ export class CloudServicesScreen extends LitElement {
     } finally {
       if (generation === this.#generation) {
         this.busy = false;
-        if (this.error) await this.#focusError(generation);
-        else if (action === "remote-access") {
+        if (action === "remote-access" || action === "error-reports-toggle") {
           await this.updateComplete;
-          this.shadowRoot?.querySelector<HTMLElement>("#remote-access")?.focus();
-        }
+          this.shadowRoot?.querySelector<HTMLElement>("#" + action)?.focus();
+        } else if (this.error) await this.#focusError(generation);
       }
     }
   }
@@ -929,9 +928,9 @@ export class CloudServicesScreen extends LitElement {
             <div class="rows">
               ${switchRow({
                 id: "remote-access",
-                heading: "remote-access-heading",
+                asks: s.remoteAccessEnabled,
                 name: t("cloud.remote"),
-                state: remoteStatus,
+                hint: remoteStatus,
                 enabled: s.remoteAccessEnabled,
                 busy: this.busy,
                 loading: this.busy && this.#action === "remote-access",
@@ -1059,7 +1058,7 @@ export class CloudServicesScreen extends LitElement {
         >${label}</wt-button
       >`;
     const reports =
-      s.errorReportsEnabled === undefined
+      !s.isPrimary || s.errorReportsEnabled === undefined
         ? nothing
         : reportRow({
             enabled: s.errorReportsEnabled,

@@ -96,8 +96,6 @@ export const galicianCloudServices = {
   "cloud.error_reports_example": "Exemplo de informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.remote_on": "Activado",
-  "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
   "cloud.outside_heading": "Panel fóra do restaurante",
   "cloud.outside_enable": "Activar o panel desde fóra?",

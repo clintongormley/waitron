@@ -15,6 +15,7 @@ export class OutsideDashboard {
   #setup: ProfileScreen["authenticatorOnly"];
   #people?: Awaited<ReturnType<DashboardApi["getOutsideDashboardPeople"]>>;
   #askingOff = false;
+  #enabling = false;
   #needsAdmin = false;
   #error = "";
   #working = false;
@@ -47,6 +48,7 @@ export class OutsideDashboard {
     this.#needsAdmin = false;
     this.#people = undefined;
     this.#error = "";
+    this.#enabling = false;
     this.#working = false;
   }
 
@@ -75,6 +77,7 @@ export class OutsideDashboard {
             : codeMessage(code);
     } finally {
       if (generation === this.#generation) {
+        this.#enabling = false;
         this.#working = false;
         this.busy(false);
       }
@@ -82,6 +85,7 @@ export class OutsideDashboard {
   }
 
   #save(s: CloudConnectionStatus, enabled: boolean) {
+    this.#enabling = enabled;
     const generation = this.#generation;
     void this.#run(async () => {
       const result = await this.host.api.setOutsideDashboard(enabled, s.isRemote);
@@ -93,13 +97,17 @@ export class OutsideDashboard {
         const fresh = await this.host.api.getCloudStatus();
         if (generation === this.#generation) this.apply(fresh);
       }
-    }, !enabled && s.isRemote);
+    }, !enabled && s.isRemote).then(async () => {
+      if (enabled || s.isRemote || generation !== this.#generation) return;
+      await this.host.updateComplete;
+      this.host.renderRoot.querySelector<HTMLElement>("#outside-dashboard")?.focus();
+    });
   }
 
   render(s: CloudConnectionStatus, busy: boolean) {
     const enabled = s.outsideDashboardEnabled;
     if (!s.isPrimary || enabled === undefined) return nothing;
-    const address = enabled && s.outsideDashboardHostname;
+    const address = s.remoteAccessEnabled && enabled && s.outsideDashboardHostname;
     const people = this.#people;
     const noAddress = s.remoteAccessEnabled && !enabled && !s.outsideDashboardAddressAssigned;
     const unavailable = t("cloud.outside_address_unavailable");
@@ -129,8 +137,7 @@ export class OutsideDashboard {
     const toggle = () => {
       if (busy) return;
       this.#needsAdmin = false;
-      if (!s.remoteAccessEnabled) this.#error = t("cloud.outside_unavailable");
-      else if (enabled) {
+      if (enabled) {
         if (!s.isRemote) return this.#save(s, false);
         this.#askingOff = true;
         this.host.requestUpdate();
@@ -148,19 +155,26 @@ export class OutsideDashboard {
       }
       this.host.requestUpdate();
     };
+    if (noAddress)
+      return html`<section class="entry service-switch">
+        <span class="line">${t("cloud.outside_heading")}</span
+        ><span class="plain switch-hint" role="status">${unavailable}</span>
+      </section>`;
     return html`${switchRow({
         id: "outside-dashboard",
-        heading: "outside-heading",
+        asks: !enabled || s.isRemote || this.#enabling,
         name: t("cloud.outside_heading"),
-        state: noAddress ? unavailable : t(enabled ? "cloud.remote_on" : "cloud.remote_off"),
+        hint: !s.remoteAccessEnabled
+          ? t("cloud.outside_unavailable")
+          : enabled && !address
+            ? unavailable
+            : "",
         enabled,
         busy,
         loading: this.#working && !open,
-        unavailable: !s.remoteAccessEnabled,
-        toggle: noAddress ? undefined : toggle,
+        toggle: s.remoteAccessEnabled ? toggle : undefined,
       })}
       ${address ? html`<a class="outside-address" target="_blank" rel="noopener noreferrer" href=${"https://" + address}>${address}</a>` : nothing}
-      ${enabled && !address ? html`<p class="outside-unavailable">${unavailable}</p>` : nothing}
       ${
         this.#needsAdmin
           ? html`${formMessage(this.#error)}
