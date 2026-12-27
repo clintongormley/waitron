@@ -9,14 +9,11 @@ recovery page: the regressions, measurements and pointers that paid for each rul
 
 ## Refusals say what failed; the screen shows the choices left
 
-A refusal names what failed, in the person's terms. It does not tell them what to do instead: no
-“Use Cancel… and order it again”, no “Check the floor plan before trying again”. The screen keeps
-the choices left visible as controls: an administrator or owner sign-in in place where a choice
-needs more rights, and a safe Stop before anything destructive. The first exception is a state only
+The rule is in DESIGN.md: [Refusal line](../../DESIGN.md#refusal-line), "Words". It rules out
+“Use Cancel… and order it again” and “Check the floor plan before trying again”. The first exception
+is a state only
 a product bug can cause, which may leave the person no choice at all: establish that at its site and
-identify it as a fault in Waitron. A failure with no known cause says only “Request unsuccessful,
-please try again.” Never send the person to somebody else: “Contact support”, “ask your
-administrator” and “ask whoever installed” are refusals of that kind. No guard enforces this rule.
+identify it as a fault in Waitron. No guard enforces this rule.
 
 Owner decision, 2026-12-05, after reviewing #5044's “Use Cancel… and order it again”: “I said to
 you that we should always give somebody a route they can take to solve the problem. And you've
@@ -102,22 +99,16 @@ exceptions and leaves its listed product fixes open.
 
 ## New or changed forms use the shared UI contract in `docs/developers/design-system.md` → Forms
 
-Mark required fields visibly. On an invalid submission, explain each error beside its field
-(owner, 2026-09-30, C97). The action works until the first press; after an invalid one it stays
-disabled until the form's checks pass (owner, 2026-12-13). Keep the top
-free of a validation summary (owner, 2026-09-28). On a long form, include the number of invalid
-fields in one localized line above the buttons (owner, 2026-12-06, A1888).
-Use the 390 px check in Forms for in-page forms (watcher, 2026-12-06). Staff details is long, as
-named by the owner. A short form uses inline field errors. The footer also reports a request refusal that has no field to mark. Use the `wt-form-actions` in the footer slot when the
-dialog has one (owner, 2026-10-17, A849). A form that saves opens
-with that action quiet (`secondary`) and disabled until its draft changes (owner decision,
-2026-10-07, A331: "open a form with the Save button transparent (and disabled?). but as soon as you
+How a form, its fields and its buttons look, and when each error shows, is in DESIGN.md:
+[Buttons](../../DESIGN.md#buttons) and [Inputs / Fields](../../DESIGN.md#inputs--fields). Use the
+`wt-form-actions` in the footer slot when the
+dialog has one (owner, 2026-10-17, A849). The owner on a form that saves (2026-10-07, A331): "open a form with the Save button transparent (and disabled?). but as soon as you
 make a change, make the Save button active/blue"; how, and the exceptions:
-[design-system.md](design-system.md) → Forms); the forms that follow it so far are listed in
-backlog A331, and nothing guards it across screens. An error from a request
-never disables the action by itself (owner, 2026-09-29: "Fields with errors should explain the problem";
+[design-system.md](design-system.md) → Forms. The forms that follow it so far are listed in
+backlog A331, and nothing guards it across screens. The owner on an error from a request
+(2026-09-29): "Fields with errors should explain the problem";
 "if there is a form validation error leave it disabled; if the error comes from a request leave it
-enabled"); when handling a refusal empties or reveals a required field, that field's own check holds
+enabled". When handling a refusal empties or reveals a required field, that field's own check holds
 the action until the field is filled. Cost: before C54, many forms outside the till — the login and
 profile screens and the menu editors among them — disabled their action after a server refusal
 naming a field, until that field changed. Every input has a semantic
@@ -135,17 +126,12 @@ outside it, full width
 safes and disabled incomplete forms without saying what was missing (`ui-login`, owner review
 2026-09-09).
 
-A short field explanation is the field's hint; one too long for a hint, or on a field that starts
-filled in, uses `wt-help-tooltip`, whose button closes on outside click or Escape (owner,
-2026-10-03).
-For a number field whose explanation would be cut short in the box, use the [visible field help](design-system.md#hints)
-under it, as in Estimated margin (A1856, 2026-12-04).
-In Venue settings' Venue card, a Help badge beside the read-only Province label explains its
-lock (owner, 2026-11-30, A1666).
-
-A control with no text box to hold a hint keeps its "?": a file picker, a dropdown that
-starts empty (owner, 2026-11-03, on setup's three file pickers and province). A tick's reason is on
-its own line, never behind a "?" (owner, 2026-12-13).
+When an explanation is a hint, a line under the field or a "?" is in DESIGN.md:
+[Inputs / Fields](../../DESIGN.md#inputs--fields), "Hints", and
+[Help bubble](../../DESIGN.md#help-bubble). `wt-help-tooltip`'s button closes on outside click or
+Escape. Estimated margin uses the [visible field help](design-system.md#hints) under a number field
+(A1856, 2026-12-04). The owner's answer of 2026-11-03, that a control with no text box keeps its "?",
+was about setup's three file pickers and province.
 
 Nothing guards that hint-or-"?" rule across screens (backlog A237).
 
@@ -1144,8 +1130,9 @@ of a user. so any failure should just report that the login failed." Every passw
 sign-in answers an unknown account, a suspended or pending one, one with no credential set, a wrong
 password or PIN and a wrong authenticator or recovery code with ONE code, the same params and the
 same status — `password.invalid` for a password login, `pin.invalid` for a PIN — each after the
-same hashing work, and a screen shows it as one sentence for every cause — "the login failed"
-as the form's bottom message on the dashboard, "Wrong PIN" on the till, where
+same hashing work, and a screen shows it as one sentence for every cause
+([the dashboard's](../../DESIGN.md#a-code-or-temporary-password-from-an-email)), "Wrong PIN" on the
+till, where
 the PIN is the only thing typed. A refused sign-in marks no field on any sign-in form; there a field is marked
 only when its value is missing or malformed (owner, 2026-09-30, A153).
 The same hashing work is not enough when attempts arrive together. `withAuthenticatedOperation`
@@ -1339,8 +1326,9 @@ screens do with events such as `advance-ticket-item` and `mark-collected`.
 
 ## Hardware Delete and Add preserve the intended registration
 
-Receipt/kitchen printers offer Delete and Add, with no manual on/off control or status filter.
-Delete keeps identity, name, calibration and history, while clearing live assignments and ending
+Which hardware is only added and deleted is in [List rows](../../DESIGN.md#list-rows).
+
+For a receipt or kitchen printer, Delete keeps identity, name, calibration and history, while clearing live assignments and ending
 pending work. With no active endpoint match, Add restores an inactive undeleted match, otherwise the latest deleted
 match, using transport/local key, network host/port or cloud-poll id. Active local-key duplicates
 still refuse; active network/cloud matches still insert. A recognised restoration skips naming and
@@ -1350,15 +1338,14 @@ the delete commits. A printer unpaired outside Waitron stays listed. Guards: `pa
 `printer-delete-history.test.ts` (assignments/history), `apps/server/src/print-api.test.ts`
 (discovery and routes), `apps/dashboard/src/screens/printers-screen.test.ts` (staff controls).
 
-A4 printers also offer Delete and Add, with no on/off control. Delete hides the retained row,
+For an A4 printer, Delete hides the retained row,
 clears device and profile invoice-printer choices, and ends queued or sending A4 deliveries.
 Add matches host, port and resource path, retaining the name and refreshing capabilities and
 agent; it restores neither assignments nor ended deliveries. Guards: `apps/server/src/page-printers.test.ts`
 (assignments/history/restoration), `page-printers-api.test.ts` (routes), and dashboard
 `printers-screen.test.ts` (Delete/Add and confirmation).
 
-Card readers offer Delete and Add, without Disable/Enable or a status filter (owner, 2026-12-05,
-A1854, and 2026-12-13, A2036). For a paired reader whose provider can unpair and is connected,
+For a paired card reader whose provider can unpair and is connected,
 Delete switches the reader off, asks the provider to remove it, then takes it off the list. A
 provider that fails that call leaves the reader listed and switched off (`reader.unpair_failed`).
 Otherwise Delete only takes the reader off the list. Delete clears device/profile choices and
@@ -1370,7 +1357,7 @@ provider-verified Add” and `reader.unpair_failed` cases in `apps/server/src/pa
 the `card-reader-delete.db.test.ts` assignment/history cases, and dashboard `payments-screen`
 suites.
 
-Devices offer Delete and Add, with no Disable/Enable action or Status filter. Delete hides the
+For a device, Delete hides the
 inactive registration and keeps its proof, profile and local choices. It ends sign-ins, releases
 held equipment and ends a pending return request; a payment in progress refuses it. The existing
 browser's proven `waitron_device` cookie lets it ask to return under the same id. A manager accepts
@@ -1904,8 +1891,9 @@ receipt layout.
 ## The Waitron machine is box and servidor
 
 The owner's words (2026-11-22): “we've been using server or box interchangably, i think we need to
-change all references to use "box"”, then “box in english, servidor in spanish, not equipo”. The
-dashboard page keeps its name, "Servers", and a sentence naming it says "the Servers page" or gives its menu path, **System → Servers**.
+change all references to use "box"”, then “box in english, servidor in spanish, not equipo”. The rule,
+with the Servers page and the spare box, is in DESIGN.md:
+[Device, box and printer names](../../DESIGN.md#device-box-and-printer-names).
 
 Each guard below reads named string tables or rendered pages, and each is weaker than its name.
 
@@ -1976,9 +1964,9 @@ Each guard below reads named string tables or rendered pages, and each is weaker
   English and "equipo" in Spanish with no exceptions. It does not read the box scripts' other
   output.
 
-**The spare box** is "spare box" in English and "servidor de reserva" in Spanish, Catalan, Valencian
-and Galician ("servidor de reserva" on the Dashboard: watcher, 2026-12-24; the English name and the
-other surfaces: lane B, A2380). Three guards above also check that name, in all five
+**The spare box's name.** "servidor de reserva" on the Dashboard: watcher, 2026-12-24; the English
+name and the
+other surfaces: lane B, A2380. Three guards above also check that name, in all five
 languages: the dashboard's in `catalogues`, `CODE_MESSAGES`, `ALERT_MESSAGES` and `ALERT_WORDS`, the
 server's in the texts its box check reads, and the guide's in every page. They refuse only "servidor
 en espera", "servidor de recanvi" and "standby" (the dashboard's looks for "standby" in English
