@@ -2,7 +2,7 @@ import { BOX_FORM_STYLE, BOX_LANGUAGES, renderBoxPage } from "../../apps/server/
 import { escapeHtml } from "../../apps/server/src/html-page.ts";
 import { qrSvg } from "../../packages/shared/src/qr.ts";
 import { dangerIconMarkup } from "../../packages/ui-core/src/danger-icon-paths.ts";
-import { installerSsid } from "./installer-hotspot.mjs";
+import { installerSsid } from "./installer-network.mjs";
 import { words, languages } from "./i18n/installer-page.mjs";
 import type { installerScreen } from "./installer-screen.mjs";
 
