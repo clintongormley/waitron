@@ -2733,7 +2733,7 @@ it.each<{
   {
     before: "the bill was reopened to take a dish off",
     paid: { rice: true },
-    first: (order) => takeDishOff(order),
+    first: takeDishOff,
     left: ["35.00"],
     short: "34.99",
     sent: ["25.00", "35.00"],
@@ -2900,7 +2900,7 @@ it.each<{
   {
     before: "a dish was taken off and refunded",
     rice: true,
-    first: (order) => takeDishOff(order),
+    first: takeDishOff,
     sent: ["25.00", "35.00"],
     corrections: [-2500, -3500],
     guest: { refunded: "60.00", refundedCash: null },

@@ -3258,10 +3258,13 @@ async function repeatedRefund(method: "cash" | "outside_waitron") {
   expect(await resend()).toMatchObject([{ differenceKey: "refund:kept" }]);
 }
 
-it.each(["cash", "outside_waitron"] as const)(
-  "reports a repeated %s refund only when both boxes opened a drawer or gave it back differently",
-  repeatedRefund,
-);
+it.each([
+  ["reports a repeated cash refund only when both boxes opened a drawer", "cash"],
+  [
+    "accepts the same Outside Waitron refund from both boxes, and reports it when one says cash",
+    "outside_waitron",
+  ],
+] as const)("%s", (_, method) => repeatedRefund(method));
 
 it.each(["failed", "completed"] as const)(
   "reports only the disputed refund alongside a separate return and keeps the %s copy",

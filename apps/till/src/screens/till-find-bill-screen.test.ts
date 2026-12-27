@@ -3633,7 +3633,7 @@ it.each([
 it.each([
   ["a kept tip", false, "€4.00 refunded outside Waitron"],
   ["an overpayment", true, "€5.00 refunded outside Waitron"],
-  ["neither payment when the box refuses", true, "Nothing was refunded"],
+  ["the box's refusal of both payments", true, "Nothing was refunded"],
 ] as const)("records outside Waitron in one request, after a PIN: %s", async (_, over, heading) => {
   const held = Object.entries(two).map(([paymentId, amount]) => ({ paymentId, amount }));
   const answer = () =>

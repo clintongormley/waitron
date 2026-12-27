@@ -44,7 +44,7 @@ export class DialogKeysFit implements ReactiveController {
   #given = 0;
   /** The element whose height is held, so content leaving it moves no key. */
   #held: HTMLElement | null = null;
-  /** The least space left under the keys since then. */
+  /** The least space left under the keys while `#held` is set. */
   #gap = Infinity;
   #dialog: LitElement | null = null;
   #scroller: HTMLElement | null = null;

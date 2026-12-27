@@ -753,7 +753,6 @@ export function ownOverpaid(balance: Pick<BillBalance, "overpaid" | "overpaidInA
   return subtractDecimal(balance.overpaid, balance.overpaidInAdvances ?? ZERO);
 }
 
-/** The payments {@link BillPaymentView.uncountedCash} marks. */
 async function uncountedCash(tx: Transaction, rows: readonly PaymentRow[]): Promise<Set<string>> {
   const ids = rows
     .filter((row) => row.method === "cash" && !row.waiterFloatId)

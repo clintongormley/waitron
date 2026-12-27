@@ -122,8 +122,10 @@ it("uses the actual cash payout and shows a booking payment at receipt time", ()
             refunds: [
               { ...refund, method: "outside_waitron" },
               {
-                ...{ ...refund, method: "outside_waitron" as const },
-                ...{ appliedAmount: "0.00", keptTipAmount: "0.50" },
+                ...refund,
+                method: "outside_waitron",
+                appliedAmount: "0.00",
+                keptTipAmount: "0.50",
               },
             ],
           },

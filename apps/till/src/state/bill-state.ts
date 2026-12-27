@@ -25,8 +25,7 @@ export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
 
 /** The right the box says this refund of `payment` needs: to its card, or in cash when
  * `cashInstead` or the payment was cash; undefined when the box names none. It names none for a
- * booking's payment, whose cash back always needs what a card's does, as money back outside Waitron
- * does. */
+ * booking's payment, whose cash back always needs what a card's does. */
 export function refundNeed(
   payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
