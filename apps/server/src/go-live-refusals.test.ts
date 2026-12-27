@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import * as fs from "node:fs/promises";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -119,6 +120,13 @@ it("a box whose second box was removed properly may go live", async () => {
   expect(await answer()).toBe("may go live");
 });
 
+const twoDisks = {
+  ...fs,
+  rename: async (from: string, to: string) => {
+    if (from.startsWith(join(root, "venue"))) throw Object.assign(new Error(), { code: "EXDEV" });
+    await fs.rename(from, to);
+  },
+};
 const unreleased = { release: { bundled: true, version: null } } as const;
 const full = { statfs: freeSpace(START_FREE_SPACE_FLOOR + 1499) };
 const unsynchronised = { timeServiceSynchronised: async () => false };
@@ -137,6 +145,7 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
     () => ({ cloud: connection({ ...paired, installation }) }),
   ],
   ["one byte short of room", "space_low", () => full],
+  ["the venue folder on another disk", "venue_folder", () => ({ moveIo: twoDisks })],
 ])("%s: %s", async (_, expected, over) => {
   await preparationBox();
   expect(await answer(over())).toBe(expected);

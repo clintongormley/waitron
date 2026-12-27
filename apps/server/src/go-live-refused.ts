@@ -11,6 +11,7 @@ export type GoLiveRefusal =
   | "money_open"
   | "time_not_synchronised"
   | "space_low"
+  | "venue_folder"
   | "cloud_connected"
   | "reader_test"
   | "details_changed"

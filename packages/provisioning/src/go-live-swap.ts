@@ -141,6 +141,7 @@ export async function readGoLiveSwap(stateDir: string): Promise<GoLiveSwap | nul
 }
 
 export async function writeGoLiveSwap(stateDir: string, swap: GoLiveSwap): Promise<void> {
+  if (!isSwap(swap)) throw unfinished("swap_file_invalid");
   await writeFileDurable(join(stateDir, GO_LIVE_SWAP_FILE), JSON.stringify(swap), 0o600);
 }
 

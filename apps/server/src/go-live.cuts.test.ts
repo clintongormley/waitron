@@ -16,6 +16,8 @@ import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
 import { loadConfig } from "./config.js";
 import { currentDiskKeyId, writeDiskRoot } from "./disk-root.js";
+import { createGoLiveKeep } from "./go-live-keep.js";
+import { resumeGoLiveSwap } from "./go-live-swap-start.js";
 import { createGoLive } from "./go-live.js";
 import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
@@ -23,6 +25,7 @@ import { CERTIFICATE } from "./testing/go-live-agency.js";
 import { diskHost, sell } from "./testing/go-live.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import type { EntryDeps } from "./node-entry-deps.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
 
@@ -124,6 +127,7 @@ async function goLive(slots: string[], cut?: (typeof CUTS)[number]) {
   };
   const clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   const nothing = async () => {};
+  const keep = createGoLiveKeep({ stateDir, venueDir: join(stateDir, "venue") }, () => {});
   const run = createGoLive({
     ...{ practice, practiceNodeId: nodeId, environment: {}, build: "test", log: () => {} },
     ...{ ring: loadKeyRing(await boxEnv()), config: await config(), turns: createTurns() },
@@ -137,7 +141,7 @@ async function goLive(slots: string[], cut?: (typeof CUTS)[number]) {
     wait: async (ms) => (clock.advance(ms), at("during the wait")),
   }).run(
     { personId, sessionId: randomUUID(), venue, aeatCert: CERTIFICATE },
-    { save: async () => at("after the check"), clear: nothing },
+    { ...keep, save: async (built) => (at("after the check"), keep.save(built)) },
   );
   const live = await run
     .catch((error: Error) => expect(error.message).toBe("cut"))
@@ -170,4 +174,8 @@ it.each(CUTS)("power cut %s: practice sells on, and Go live then works", LONG, a
 
   const again = await goLive(slots);
   expect(again.slots).toEqual([slot, expect.stringContaining(again.live!.nodeId)]);
+  const deps = { stateDir, venueDir: join(stateDir, "venue"), log: () => {} };
+  // It moves live in and checks each of its files, `trading.env` among them.
+  const swap = await resumeGoLiveSwap(deps as unknown as EntryDeps);
+  expect(swap).toMatchObject({ to: "live", liveNodeId: again.live!.nodeId });
 });

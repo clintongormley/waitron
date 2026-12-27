@@ -16,7 +16,12 @@ import { holds, readPersonAuthority } from "@waitron/identity";
 import { enabledModules } from "@waitron/module";
 import { readNodeModeRow } from "@waitron/node-db";
 import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
-import { buildConfigurationBundle } from "@waitron/provisioning";
+import {
+  buildConfigurationBundle,
+  probeEnvironmentMove,
+  type SetAsideIo,
+} from "@waitron/provisioning";
+import { codeOf } from "@waitron/server-kit";
 import {
   builtRelease,
   businessDayAt,
@@ -54,6 +59,8 @@ export interface GoLiveRefusalDeps {
   release?: BuiltRelease;
   /** Set only by a test. */
   statfs?: Statfs;
+  /** Set only by a test. */
+  moveIo?: SetAsideIo;
 }
 
 /** The person making the live restaurant, refused unless an active administrator with an email. */
@@ -142,6 +149,11 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
   if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
   if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
   if (await spaceLow(deps)) refuseGoLive("space_low");
+  // The swap cannot move a file between two disks.
+  await probeEnvironmentMove(config, deps.moveIo).catch((error: unknown) => {
+    if (codeOf(error) !== "setup.start_again_set_aside_unavailable") throw error;
+    refuseGoLive("venue_folder");
+  });
 }
 
 export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;
