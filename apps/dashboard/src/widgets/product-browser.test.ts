@@ -4435,6 +4435,7 @@ it.each([1, 2])(
     expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Delete");
     await press(el, "delete");
     expect(operationModal(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
+    await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
     expect(deleteBody(el)).toContain("past sales");
     expect(irreversible(el)?.textContent).toBe("This can't be undone.");
     expect(deleteBody(el)).toContain(number === 1 ? DELETE_PRODUCT : DELETE_PRODUCTS);
@@ -4493,10 +4494,10 @@ it("shows only the refusal on opening Delete for ticked products held by a menu"
   const el = await openBulkDelete(["bread", "cola"], () =>
     Promise.reject({
       code: "product.on_live_menu",
-      params: { products: [{ name: "Bread" }, { name: "Cola" }], menus: [{ name: "Dinner" }] },
+      params: { products: [{ name: "Bread" }], menus: [{ name: "Dinner" }] },
     }),
   );
-  expect(operationAlert(el)?.textContent).toContain("Dinner");
+  expect(operationAlert(el)?.textContent).toContain("Products: Bread. Menus: Dinner.");
   expect(operationConfirm(el)!.disabled).toBe(true);
   expect(irreversible(el)).toBeNull();
   expect(deleteBody(el)).toBe("");
@@ -4510,6 +4511,7 @@ it("waits for the check and allows Delete if the count is unavailable", async ()
   const unknown = `${DELETE_PRODUCTS} They come off every menu they are on.`;
   expect(deleteBody(el)).toBe("");
   expect(operationConfirm(el)!.disabled).toBe(true);
+  expect(deleteRoot(el)?.querySelector(".status wt-spinner")).not.toBeNull();
   fail({ code: "server.internal" });
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
@@ -4677,6 +4679,7 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Eliminar");
   await press(el, "delete");
   expect(operationModal(el)!.heading).toBe("¿Eliminar 2 productos?");
+  await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
   expect(deleteBody(el)).toContain(
     "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
   );
@@ -5932,6 +5935,14 @@ it.each(["products", "folder", "two products"] as const)(
     expect(dialog(el)!.textContent).toContain("Archive affected sauces");
     expect(dialog(el)!.textContent).not.toContain("Archive unrelated extras");
     expect(dialog(el)!.textContent).not.toContain("Archive already archived extras");
+    if (multiple) {
+      const code = "product.on_live_menu";
+      const params = { products: [{ name: "Bread" }] };
+      vi.mocked(el.api.deleteProductItems).mockRejectedValue({ code, params });
+      await press(el, "confirm");
+      await vi.waitFor(() => expect(operationAlert(el)?.textContent).toContain("Bread"));
+      expect(dialog(el)!.textContent).not.toContain("Archive affected sauces");
+    }
   },
 );
 

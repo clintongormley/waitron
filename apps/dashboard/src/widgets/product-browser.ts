@@ -122,7 +122,6 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) categories: CategorySummary[] = [];
   @property({ attribute: false }) extraLists: ExtraList[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
-  /** The category the address names; the browser opens it, and every category above it, once. */
   @property({ attribute: false }) categoryId: string | null = null;
   @property({ type: Boolean }) canAddProduct = false;
   @property({ type: Boolean }) tableHidden = false;
@@ -583,25 +582,25 @@ export class ProductBrowser extends LitElement {
     this.#productsToDelete = [...productIds];
     void this.#readDeleteImpact(this.#productsToDelete);
   }
-  async #readDeleteImpact(productIds: string[]): Promise<void> {
-    const check = productIds.length > 0 && !this.operationSelection.categoryIds.length;
+  async #readDeleteImpact(ids: string[]): Promise<void> {
+    const check = ids.length > 0 && !this.operationSelection.categoryIds.length;
     this.affectedMenuCount = check ? undefined : null;
-    if (!productIds.length) return;
+    if (!ids.length) return;
     let menus: number | null = null;
     try {
       const api = this.api.background ?? this.api;
-      menus = await (check
-        ? api.countProductMenus(productIds, "delete")
-        : api.countProductMenus(productIds));
+      menus = await (check ? api.countProductMenus(ids, "delete") : api.countProductMenus(ids));
     } catch (error) {
-      if (productIds !== this.#productsToDelete) return;
       const code = codeOf(error);
+      if (ids !== this.#productsToDelete) return;
       if (check && code === "product.on_live_menu") {
         this.liveMenuBlockedChoice = this.#contentsChoice();
-        this.operationError = refusalText(code, (error as { params?: unknown }).params);
+        this.operationError = refusalText(code, (error as { params?: unknown }).params, {
+          includeSingleProduct: ids.length > 1,
+        });
       }
     }
-    if (productIds === this.#productsToDelete) this.affectedMenuCount = menus;
+    if (ids === this.#productsToDelete) this.affectedMenuCount = menus;
   }
   get #deleteWaiting(): boolean {
     return !this.selected.length || this.summaryLoading;
@@ -668,7 +667,8 @@ export class ProductBrowser extends LitElement {
       this.liveMenuBlockedChoice =
         operation === "delete" && code === "product.on_live_menu" ? this.#contentsChoice() : null;
       this.operationError = refusalText(code, (error as { params?: unknown } | null)?.params, {
-        includeSingleProduct: this.operationSelection.categoryIds.length > 0,
+        includeSingleProduct:
+          !!this.operationSelection.categoryIds.length || this.#productsToDelete.length > 1,
       });
       if (operation === "move")
         this.actionError = { message: this.operationError, announced: true };
@@ -897,11 +897,11 @@ export class ProductBrowser extends LitElement {
         loading: t("folders.summary_loading"),
         refusal: () => "",
       }}
-      .loading=${this.summaryLoading}
+      .loading=${this.summaryLoading || this.affectedMenuCount === undefined}
       .readError=${this.summaryFailed === "unreachable" ? copy.unreachable : this.summaryFailed ? t("action.delete_preview_error") : ""}
       .readUnreachable=${this.summaryFailed === "unreachable"}
       @wt-delete-retry=${() => void this.#openDelete(selection)}
-      .confirmDisabled=${!!this.summaryFailed || blocked}
+      .confirmDisabled=${!!this.summaryFailed || this.liveMenuBlockedChoice !== null}
       .submitting=${this.operationBusy}
       .beforeClose=${this.#operationScope ? this.#beforeOperationClose : undefined}
       .actionError=${this.operationError}
