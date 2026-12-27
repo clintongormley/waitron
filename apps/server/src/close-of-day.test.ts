@@ -852,9 +852,13 @@ describe("issueBillAtClose", () => {
   it("ends an unpaid bill whose only course was held, filing nothing", async () => {
     const party = await seatedHeldWith(venue, TORTE);
     const records = fiscalRecordCount(venue);
+    const log = vi.fn<Logger>();
 
-    expect(await close(party.tabId)).toEqual({ kind: "empty_ended" });
+    expect(await close(party.tabId, rule, log)).toEqual({ kind: "empty_ended" });
 
+    expect(log.mock.calls).toEqual([
+      ["info", "close_of_day.ended", { workingOrderId: party.tabId, kind: "empty_ended" }],
+    ]);
     expect(fiscalRecordCount(venue)).toBe(records);
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
     await freeTable(party.partyId);

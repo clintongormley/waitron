@@ -687,10 +687,12 @@ describe("the table of a bill the day close is done with", () => {
   ])("is freed, naming nobody, when the bill %s", async (_, setUp, status, left) => {
     const { partyId, tabId } = await setUp();
     expect(partyRow(partyId)).toEqual(TAKEN);
+    const close = await job();
 
-    await closeDay();
+    expect(await close.pass()).toBeNull();
 
     expect(partyRow(partyId)).toEqual(FREED);
+    expect(close.logged.at(-1)).toEqual({ event: "close_of_day.table_freed", fields: { partyId } });
     expect(steps.billOf(tabId).status).toBe(status);
     expect(leftUnpaid(tabId)).toEqual(left);
     expect(

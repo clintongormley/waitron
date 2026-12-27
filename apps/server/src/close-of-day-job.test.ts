@@ -20,6 +20,7 @@ import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { tipOpenings } from "@waitron/workforce";
 import { persons } from "@waitron/identity";
 import { computeDailyClose } from "@waitron/reporting";
@@ -392,6 +393,26 @@ describe("bills.close_of_day", () => {
       }),
     ]);
     expect(issued(second)).toBe(true);
+  });
+
+  it("closes a due bill beside more drafts of the new day than one statement can bind", async ({
+    onTestFinished,
+  }) => {
+    const due = await billOpenedAt(day(0).startAt + HOUR);
+    at = day(0).endAt + 60_000;
+    const opened = new Date(day(0).endAt).toISOString();
+    onTestFinished(
+      () => void venue.db.run(sql`delete from working_orders where label = 'many drafts'`),
+    );
+    venue.db.run(sql`with recursive n(i) as
+        (select 1 union all select i + 1 from n where i <= ${SQL_VARIABLE_LIMIT})
+      insert into working_orders (id, source, dining, label, order_number, node_id, opened_at,
+        trusted_opened_at) select 'draft-' || i, 'dashboard', 'eat_in', 'many drafts',
+        1000000 + i, ${venue.cfg.nodeId}, ${opened}, ${opened} from n`);
+
+    await look(job());
+
+    expect(issued(due)).toBe(true);
   });
 
   it("on a box started two days after the end, issues the bills of both earlier days at once", async () => {

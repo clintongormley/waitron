@@ -1,4 +1,4 @@
-import { and, eq, exists, gt, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, isNotNull, isNull, lt, not, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
@@ -188,7 +188,9 @@ export async function issueBillAtClose(
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
     if (!holdsNothing || bill.partyId !== null) await finishPaidBill(tx, cfg, billId, bill);
     await leaveOwing(tx, deps, cfg, billId, takenOff);
-    return { kind: holdsNothing ? "empty_ended" : "closed_empty" };
+    const kind = holdsNothing ? "empty_ended" : "closed_empty";
+    deps.log?.("info", "close_of_day.ended", { workingOrderId: billId, kind });
+    return { kind };
   }
 
   // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
@@ -375,14 +377,17 @@ async function readDueBill(tx: Transaction, billId: string, rule: CloseOfDayRule
   return bill !== undefined && (await isDue(tx, billId, bill.openedAt, rule)) ? bill : undefined;
 }
 
-/** Opened before the day began, and with no sale yet. */
+/** Opened before the day began, by its trusted opening time, and with no sale yet. */
 async function isDue(
   tx: Transaction,
   billId: string,
   openedAt: string,
   rule: CloseOfDayRule,
 ): Promise<boolean> {
-  return openedInDueSpan(openedAt, rule) && !(await readIssuedSales(tx, [billId])).has(billId);
+  return (
+    Date.parse(openedAt) < rule.dayStartedAt.getTime() &&
+    !(await readIssuedSales(tx, [billId])).has(billId)
+  );
 }
 
 /**
@@ -443,27 +448,21 @@ function dayEndedAt(venueClock: BusinessDayClock, openedAt: string): string {
   return businessDayBounds(venueClock, businessDayAt(venueClock, new Date(openedAt))).endAt;
 }
 
-/** Before the day began, counted from the bill's trusted opening time; a bill with none yet is
- * never due. */
-function openedInDueSpan(trustedOpenedAt: string | null, rule: CloseOfDayRule): boolean {
-  return trustedOpenedAt !== null && Date.parse(trustedOpenedAt) < rule.dayStartedAt.getTime();
-}
-
 /** Bills that look due under `rule`; `issueBillAtClose` checks each again in its own
  * transaction. */
 async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]> {
   const rows = await tx
-    .select({ id: workingOrders.id, openedAt: workingOrders.trustedOpenedAt })
+    .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(dueCandidate(tx, rule))
+    .where(
+      and(
+        dueCandidate(tx, rule),
+        lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
+        sql`not exists (select 1 from sales where working_order_id = ${workingOrders}.id)`,
+      ),
+    )
     .orderBy(sql`${workingOrders}.rowid`);
-  const issuedSales = await readIssuedSales(
-    tx,
-    rows.map((row) => row.id),
-  );
-  return rows
-    .filter((row) => !issuedSales.has(row.id) && openedInDueSpan(row.openedAt, rule))
-    .map((row) => row.id);
+  return rows.map(({ id }) => id);
 }
 
 const UNTRUSTED = (nodeId: string) =>
@@ -536,7 +535,7 @@ const LOOK_MS = 60_000;
  * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
  * they were reopened in ended, then issues or ends through `issueBillAtClose` the bills still open
  * after the one they were opened in ended, then closes through `closePrintedAtClose` the printed
- * bills left unpaid, then frees tables through `freeTableAtClose`. The queries run on the first look,
+ * bills still waiting for their money, then frees tables through `freeTableAtClose`. The queries run on the first look,
  * once a day's end has passed since the last, when the clock gate lets go, and after a look that left
  * work for later.
  */

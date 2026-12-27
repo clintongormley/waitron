@@ -155,8 +155,6 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   change; then a reopened bill's customer, whose change still files at once.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
   on Pay, or the closing buttons, on a part-paid order (small).
-  With the reopened bills: an exactly paid bill split off one still reopened stops the day close from
-  finishing, so the daily report email is not sent.
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
 - **A2361. Finish table can still give back the wrong amount on some discounted set menus** (fiscal,
   the owner lands it). With 75% off a menu of a €6.00 Soup and a €10.00 main, both sent to the

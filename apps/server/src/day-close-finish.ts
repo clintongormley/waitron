@@ -167,5 +167,6 @@ export async function freeTableAtClose(
   const expectedPartyRevision = await partyRevision(tx, partyId);
   const by = { operatorId: null, dayCloseAt: nowIso() };
   await finishTable(tx, { partyId, expectedPartyRevision, expectedEdits, ...by });
+  deps.log?.("info", "close_of_day.table_freed", { partyId });
   return { kind: "table_freed" };
 }
