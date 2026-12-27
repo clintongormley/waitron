@@ -6,18 +6,16 @@
 - `rg -n 'api/check|postCollection|retryPhoto' apps/customer-menu/src -g '!*.test.ts'` found basket checks use plain fetch. Reuse `postCollection` for busy replies. A2491’s photo retries lack the server’s wait time.
 - `git diff HEAD...feat/j-a2407-outside-login -- apps/server/src/account-rate-limit.ts` found A2407 tracks pending checks by connection. Count by visit so reconnecting keeps the count.
 
-## Focused tests on a started local server
+## Checks before and after each fix
 
-On main (`c75c3c0b3b`) and after fixes, start `guestApp` with `serve` as in `guest-send.test.ts`. Open the built menu in headless Chromium. Record replies, timings and orders for each case.
+Record the commit, replies, timings and saved orders here, starting at `c75c3c0b3b`. Use the local HTTPS listener in `boot.staff-name-switch.test.ts`, the seated guests in `guest-send.test.ts` and the built page in workspace Playwright’s headless Chromium. Above load 50 run one suite at a time with `--maxWorkers=2`.
 
-1. **Scan** (`guest-send.test.ts`). Check and send succeed for this visit. Another table’s bill gets 400, a bad pass 401 and the previous party’s pass 410. No refused order is saved. Rescanning works.
-2. **Sharing** (`customer-menu-public.test.ts`). For table and collection checks, exhaust one visitor’s allowance. Only that visitor gets 429 with the remaining seconds. Another on the same address can check and send.
-3. **Slow phones** (same suite). Trickle checks and orders past four seconds. Reading stops, nothing is saved and fresh requests succeed before the phones disconnect.
-4. **Busy box** (`customer-menu-app.test.ts`). Force 429 on a basket check and both order routes. The page retries automatically after `Retry-After` and ignores stale totals. Lose a successful reply. Reusing the same submission ID leaves one order and sends dishes once where due.
+1. **Scan.** Check and send on the scanned bill. Refuse a different table’s bill, a bad pass and a previous party without saving an order. Rescanning works. Test the shared preview pass separately on a visit-enabled page. If accepted there, omit and refuse it there while preserving preview-only checks.
+2. **Sharing.** After one signed pass reaches 20 posts, expect 429 and a delay. A second phone at that address can check and send. Measure collection separately. Its check has no visit pass and Pay goes straight to orders. Keep its shared counts pending the watcher’s ruling. No new key or address limit.
+3. **Slow phones.** In `customer-menu-public.test.ts` hold all eight places with incomplete bodies. Confirm a fresh request waits or is refused, then succeeds after four seconds while senders remain connected. Confirm no writes. Cover checks and orders on both routes. This measures the box only.
+4. **Busy box.** Observe a real 429 on checks and sends. In `customer-menu-app.test.ts` pin automatic retry after the stated delay, stale totals ignored and bounded failure. Use `postCollection` for missing check retries and verify its timeout reaches the existing refusal. Record 503 separately as venue unavailable. Lose a successful reply on each order route and verify the same submission ID, one order and one kitchen dispatch where due.
 
-**Watcher decision.** Collection Pay goes straight to orders. The separate collection check takes no pass. I recommend a short-lived browser key for that check only. Never count by address or lower the shared limits.
-
-Fix only reproduced failures, failing test first. Rerun before removing each backlog check. Keep A1751 separate. No rollout, Cloud, payment or look changes. New words need lane P. Take conflicts or growth beyond 150 product or 300 test lines to the watcher. Use the landing gate.
+Fail a focused test before fixing each gap. Remove only verified checks from the backlog. Leave A1751, rollout, Cloud, payments and appearance alone. New words need lane P. Ask before changing limits or exceeding 150 product or 300 test lines.
 
 Land-check:
 product: 30-120
@@ -26,6 +24,7 @@ files:
 - apps/server/src/customer-menu-public.ts
 - apps/server/src/customer-menu-public.test.ts
 - apps/server/src/guest-send.test.ts
+- apps/server/src/boot.staff-name-switch.test.ts
 - apps/customer-menu/src/customer-menu-page-basket.ts
 - apps/customer-menu/src/collection-checkout.ts
 - apps/customer-menu/src/customer-menu-app.test.ts
