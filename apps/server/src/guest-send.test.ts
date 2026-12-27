@@ -4,6 +4,7 @@ import { openTillSession } from "./testing/session-device.js";
 import { refundPayment, type BillRefundDeps } from "./bill-refunds.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
+import { overpaidReport } from "./overpaid-bills.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { restoredCardIds } from "./find-bill-bills.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
@@ -85,6 +86,7 @@ import {
   products,
   workingOrderLines,
   workingOrders,
+  readVenueClock,
 } from "@waitron/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -2442,6 +2444,22 @@ it.each(["paid", "cancelled"])(
     ).toMatchObject([{ unitPriceGross: 300 }]);
   },
 );
+
+it("alerts staff and reports the refund due when the spare confirms the phone charge", async () => {
+  const { visit, v, pay, recover } = await approvedCheckout(false, true);
+  await pay(visit.pass);
+  await inTx((tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  await inTx(async (tx) => {
+    expect
+      .soft(await overpaidBillAlertSource().read({ tx, now: at }))
+      .toMatchObject([{ code: "bill.overpaid" }]);
+    expect(await overpaidReport(tx, await readVenueClock(tx), "2026-12-23")).toMatchObject({
+      total: "22.00",
+    });
+  });
+});
 
 it("keeps the weight of an unavailable weighed dish during payment", async () => {
   const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "weight");

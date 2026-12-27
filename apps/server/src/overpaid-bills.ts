@@ -108,7 +108,9 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
       wo.bill_number as billNumber, wo.order_number as orderNumber
     from (${relation}) b join working_orders wo on wo.id = b.bill
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
-    where wo.before_restore = 0 and b.cents > 0 order by opened, b.bill`);
+    where b.cents > 0 and (wo.before_restore = 0 or
+      (wo.status = 'settled' and ${guestHoldAt} is not null))
+    order by opened, b.bill`);
   return rows;
 }
 
