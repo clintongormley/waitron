@@ -803,7 +803,8 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  if (await reconcileOldReceipt(tx, cfg, payment!)) return { payment: payment!, invoice: null };
+  if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
+    return { payment: payment!, invoice: null };
   if (payment!.source === "customer") {
     const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
@@ -887,10 +888,12 @@ export async function failBillPayment(
     .where(eq(billPayments.id, billPaymentId))
     .returning();
   await putItemsBack(tx, deps, cfg, payment!);
-  await reconcileOldReceipt(tx, cfg, payment!);
+  await reconcileOldReceipt(tx, cfg, payment!, deps.log);
   return payment!;
 }
-// A refused move leaves the items on their own bill and the payment failure stands.
+// Pay for items held the source invoice back for this payment. If the dishes stay
+// on the separate bill, the source may now be paid in full. The move has its own
+// savepoint so a refusal cannot undo the failed payment.
 async function putItemsBack(
   tx: Transaction,
   deps: TillSaleDeps,

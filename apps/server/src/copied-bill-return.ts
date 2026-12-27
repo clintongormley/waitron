@@ -1,6 +1,3 @@
-import { completePaidGuestOrder } from "./guest-pay-first-settlement.js";
-import { unsentDishLines } from "./working-order-kitchen-fire.js";
-import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
@@ -71,6 +68,7 @@ async function soldBills(
   );
 }
 
+// A pending refund prevents closure until a later reconciliation checks the bill again.
 async function billsWithSales(
   db: Database | Transaction,
   bills: readonly string[],
@@ -145,7 +143,7 @@ async function heldHere(
 /**
  * Closes each of `billIds` that still qualifies, and that nothing here holds open, as paid on the
  * old box, in a savepoint of its own: a bill that fails is logged and left asking, and the others
- * still close. An error that ended the whole transaction escapes. Returns the ids it closed.
+ * still close. An unmatched payment can record a difference instead. An error that ended the whole transaction escapes. Returns the ids it closed.
  */
 export async function closeBillsSoldOnOldBox(
   tx: Transaction,
@@ -158,7 +156,7 @@ export async function closeBillsSoldOnOldBox(
   for (const id of new Set(billIds)) {
     const ended = await withRecoverableWrite(
       tx,
-      () => reconcilePayment(tx, cfg, id, sales.get(id)),
+      () => reconcilePayment(tx, cfg, id, sales.get(id), log),
       (error) => {
         logCloseFailed(log, id, error);
         return false;
@@ -174,6 +172,7 @@ async function reconcilePayment(
   cfg: OriginConfig,
   id: string,
   sold: SoldBill | undefined,
+  log: Logger | undefined,
 ) {
   const payments = oldPayments(tx, id);
   const [filed] = payments;
@@ -191,13 +190,7 @@ async function reconcilePayment(
   }
   if (sold && !(await heldHere(tx, id, sold.status))) {
     await recordSoldOnOldBox(tx, id, sold.revision, sold.saleId);
-    await endCopiedBillAsPaid(tx, cfg, id, sold.partyId);
-    if (await completePaidGuestOrder(tx, id, null)) {
-      const dishes = await unsentDishLines(tx, id);
-      const notice = { dishes, paidOnOldBox: true } as const;
-      if (dishes.length)
-        await raiseDishesNotSent(tx, cfg, sold.saleId, id, notice, new Date(), undefined);
-    }
+    await endCopiedBillAsPaid(tx, cfg, id, sold.partyId, sold.saleId, log);
     return true;
   }
   if (!filed || rows.some((row) => row.state === "pending")) return false;
@@ -231,11 +224,12 @@ export async function reconcileOldReceipt(
   tx: Transaction,
   cfg: TradingContext,
   payment: PaymentRow,
+  log: Logger | undefined,
 ) {
   const id = payment.workingOrderId;
   const filed = oldPayments(tx, id);
   if (!filed.some((p) => payment.state === "failed" || p.id === payment.id)) return false;
   const [sold] = await soldBills(tx, [id]);
-  await reconcilePayment(tx, { ...cfg, origin: jobOrigin("payment_check") }, id, sold);
+  await reconcilePayment(tx, { ...cfg, origin: jobOrigin("payment_check") }, id, sold, log);
   return true;
 }
