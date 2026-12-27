@@ -30,7 +30,7 @@ da fila e escolle **Marca como dispoñible** ou **Marca como esgotado**. Se a t�
 a columna **Dispoñible**, usa o interruptor.
 
 Para cambiar varios produtos á vez, activa **Selecciona**, márcaos e escolle **Marca como dispoñible**
-ou **Marca como esgotado**. Se na túa rexión a comida para levar ten outro tipo de IVE, usa
+ou **Marca como esgotado**. As accións que non caben na barra están en **⋮**. Se na túa rexión a comida para levar ten outro tipo de IVE, usa
 **Cambia o IVE para levar** para aplicarlles o mesmo tipo aos produtos marcados. Escolle o tipo
 e o día de inicio. Mantéñense os cambios previstos para días posteriores. O reconto indica cantos
 produtos marcados ocultan a busca ou os filtros. En **Árbore**, marca unha categoría para incluír

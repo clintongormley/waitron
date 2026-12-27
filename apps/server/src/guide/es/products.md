@@ -30,7 +30,7 @@ En cualquiera de las dos vistas en un teléfono, abre el menú **⋮** de la fil
 **Disponible**, usa su interruptor.
 
 Para cambiar varios productos a la vez, activa **Seleccionar**, marca los productos y elige
-**Marcar como disponible** o **Marcar como agotado**. Si tu región grava de otra forma la
+**Marcar como disponible** o **Marcar como agotado**. Las acciones que no caben en la barra están en **⋮**. Si tu región grava de otra forma la
 comida para llevar, **Cambiar el IVA para llevar** da a los productos seleccionados un mismo tipo
 para llevar: elige el tipo y el día en que empieza, y los cambios ya previstos para días posteriores
 se mantienen. El recuento de la selección indica

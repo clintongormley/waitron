@@ -378,6 +378,7 @@ reaches no device until the menu is published" in `apps/server/src/till-api.sell
 ## Moving and deleting
 
 Use **Select**, tick products and categories, and choose **Move to…** in the action bar below Search.
+What does not fit in the bar, **Delete** included, is under **⋮**.
 The bar shows how many you selected. Pick a destination category, or **No category** to file
 products in none and make categories top-level. The destination list shows the categories as a
 tree after **No category**, each category's children indented under it and each level sorted by
@@ -408,7 +409,7 @@ visible ticks and keeps the hidden ones selected. In Tree, the heading checkbox 
 ticks only on visible rows that match. Categories shown for matching products keep their own
 checkboxes and any ticks you added by hand.
 Opening or closing a category keeps it, so a selection can span categories; a selected row inside a
-closed category is still selected. **Done** clears it, hides the grips and restores the ordinary
+closed category is still selected. **Cancel** clears it, hides the grips and restores the ordinary
 toolbar and returns focus to **Select**, and so does pressing **Select** again. A valid drop opens
 the Move dialog with its destination selected. Choose **Move** to save or **Cancel** to close
 the dialog. A Delete you already

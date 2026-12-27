@@ -27,7 +27,7 @@ En totes dues vistes en un mòbil, obre el menú **⋮** de la fila i tria **Mar
 **Marca com a exhaurit**. Si la taula té una columna **Disponible**, fes servir el seu interruptor.
 
 Per canviar diversos productes alhora, activa **Selecciona**, marca els productes i tria
-**Marca com a disponible** o **Marca com a exhaurit**. Si la teva regió grava el menjar per emportar d’una altra manera,
+**Marca com a disponible** o **Marca com a exhaurit**. Les accions que no caben a la barra són a **⋮**. Si la teva regió grava el menjar per emportar d’una altra manera,
 **Canvia l’IVA per emportar** dona als productes seleccionats un mateix tipus per emportar: tria el tipus i el dia en què
 comença, i els canvis ja previstos per a dies posteriors es mantenen. El recompte de la selecció indica quants
 elements marcats amaguen la cerca o els filtres. A **Arbre**, marca una categoria per incloure-hi tots els productes i els de les

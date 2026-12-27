@@ -1398,6 +1398,7 @@ What each element sends, and what its code does not show at a glance:
   It supplies the native checkbox. Include `rowSelectionStyles` in the host.
 - `wt-selecting-header`: it always holds a `role="status"` region, so keep it on the page while
   closed. `wt-selecting-cancel` — `{}`, for Cancel and for an Escape not already claimed.
+  `wt-selecting-action` — `{ action }`. `wt-selecting-all` — `{ all }`.
 
 For a till question that blocks work on the page, set `modal` on `wt-step-sheet`. Its `wt-dialog`
 draws the veil over the page in place of the scrim, and returns focus to the opener. Set
@@ -2120,12 +2121,14 @@ ordinary action at a time. An only action never folds, so a bar with one action 
 `countWidthLabel` with the count at 2 or more, so that going from one ticked row to two moves nothing.
 Write the count label as the number, its word and then, after ", ", anything about hidden rows:
 "2 selected, 1 hidden" may take two lines, broken after the comma.
+The bar's 4 px edge takes `--wt-form-actions-surface`, or the page colour where none is set.
 
 When the line is still too long with everything folded, or with its only action, the bar is tight
 (`data-tight`). The word after the number is then cut with "…", and dropped where not even the dots
 fit. The label's first word and what follows the comma are never cut. The status region keeps the full words for a screen
 reader. If there is still too little room, an only action's words take more than one line, broken
-inside a word where a whole one does not fit. Guard: `packages/ui/src/components/wt-selecting-header.folding.test.ts`,
+inside a word where a whole one does not fit, with a hyphen where the browser knows the language.
+While a folded action runs, a spinner takes the place of the More actions dots. Guard: `packages/ui/src/components/wt-selecting-header.folding.test.ts`,
 weaker than the rule: it checks named widths, labels and text sizes in Chromium.
 
 Guard: `scripts/dashboard-selection-bar.test.ts`, weaker than its name. It looks for a literal

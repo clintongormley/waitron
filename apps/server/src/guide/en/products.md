@@ -27,7 +27,7 @@ In either view on a phone, open the row’s **⋮** menu and choose **Mark avail
 **Mark sold out**. When the table has an **Available** column, use its switch.
 
 To change several products together, turn on **Select**, tick the products and choose
-**Mark available** or **Mark sold out**. Where your region taxes takeaway food differently,
+**Mark available** or **Mark sold out**. An action that does not fit in the bar is under **⋮**. Where your region taxes takeaway food differently,
 **Change takeaway VAT** gives the selected products one takeaway rate: choose a rate and the day it
 starts, and changes already set for later days still happen. The selected count says how many
 ticks search or filters hide. In **Tree**, tick a category to include all its products and those in its
