@@ -3678,6 +3678,39 @@ it.each(["decline", "joined decline", "withdraw", "expire", "refused", "joined",
   },
 );
 
+it("shows the sending phone each cut, with one price for Lunch", async () => {
+  const { deps, table, id, v, visit } = await approvedCheckout(false, "chosen", true);
+  const read = () => tableOrderStatus(deps, visit.pass, id);
+  const lunch = { key: "lunch", price: "25.00" };
+  for (const dish of ["flan", "fish"] as const) {
+    await inTx((tx) => updateProduct(tx, v.productId[dish], { available: false }));
+    expect(await payGuestOrder(deps, table.id, id, async () => {})).toMatchObject({ review: true });
+    const revision =
+      dish === "flan"
+        ? { total: "43.00", lines: [lunch, { key: "fish", price: "18.00" }] }
+        : { total: "25.00", lines: [lunch] };
+    expect(await read()).toEqual({ state: "waiting", submissionId: id, revision });
+    expect(await accept(deps, table.id, id)).toMatchObject({ state: "pay" });
+    expect(await read()).toEqual({ state: "pay", submissionId: id, revision });
+  }
+});
+
+it("returns a new allergy warning to the phone at repeat Accept", async () => {
+  const { deps, table, id, v, visit } = await approvedCheckout(false, true, false, ["milk"]);
+  await inTx((tx) => updateProduct(tx, v.productId.cold, { available: false }));
+  expect(await payGuestOrder(deps, table.id, id, async () => {})).toMatchObject({ review: true });
+  await inTx(async (tx) => {
+    await updateProduct(tx, v.productId.steak, { allergens: { milk: {} } });
+    await publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  expect(await accept(deps, table.id, id)).toMatchObject({ error: { code: "order.changed" } });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toEqual({
+    state: "refused",
+    submissionId: id,
+    reason: "allergy",
+  });
+});
+
 it.each(["milk", "eggs"])("rechecks the guest's milk allergy when steak gains %s", async (code) => {
   const { deps, table, id, v, visit } = await waitingFirstOrder(true, orderFixture(), ["milk"]);
   await accept(deps, table.id, id);
@@ -3689,7 +3722,11 @@ it.each(["milk", "eggs"])("rechecks the guest's milk allergy when steak gains %s
   const result = await payGuestOrder(deps, table.id, id, async () => {});
   if (code === "milk") {
     expect(result).toMatchObject({ billId: null, allergy: [{ name: "Steak", codes: ["milk"] }] });
-    expect(await tableOrderStatus(deps, visit.pass, id)).toHaveProperty("state", "withdrawn");
+    expect(await tableOrderStatus(deps, visit.pass, id)).toEqual({
+      state: "refused",
+      submissionId: id,
+      reason: "allergy",
+    });
     expect(await seatFor(party)).toMatchObject({ status: "abandoned" });
   } else {
     expect(result).toMatchObject({ billId: expect.any(String) });

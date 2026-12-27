@@ -168,7 +168,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
             previous?.waitingRefusal,
             previousOrder,
             previous?.showOrder,
-            undefined,
+            previous?.recoveredBody,
             previous?.orderOutcome,
           );
         }
@@ -837,15 +837,11 @@ function showMenu(
           };
           page.resolveOrder = (message, reason) => {
             ended = true;
-            page.checkout?.closeOrderForm();
-            page.awaitingPayment = false;
-            page.waitingOrder = undefined;
-            page.withdrawAction = undefined;
             if (saved.more && reason) {
               message = reason;
               reason = undefined;
             }
-            page.waitingRefusal = reason;
+            liveMenu.endWaiting(page, pending.body, reason);
             page.orderOutcome = message;
             if (page.orderAnnouncement)
               page.orderAnnouncement.textContent =
@@ -869,11 +865,14 @@ function showMenu(
             }
             try {
               const decision = await tableDecision(action, page.awaitingPayment);
-              if (decision.state === "waiting") return;
-              if (decision.state === "pay") {
-                if (page.awaitingPayment || !page.isConnected) return;
-                if (summary?.needsWaiter === false) pay();
-                page.awaitingPayment = pending.payable = true;
+              if (decision.state === "waiting" || decision.state === "pay") {
+                if (!page.isConnected) return;
+                const payable = decision.state === "pay";
+                if (!payable || decision.updated) page.checkout?.closeOrderForm();
+                if (page.awaitingPayment === payable && !decision.updated) return;
+                if (decision.updated) Object.assign(summary!, decision.updated);
+                if (payable && summary?.needsWaiter === false) pay();
+                page.awaitingPayment = pending.payable = payable;
                 if (page.orderAnnouncement)
                   page.orderAnnouncement.textContent = orderAnnouncement(pending, text);
                 display();

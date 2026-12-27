@@ -305,3 +305,29 @@ it.each(["pay", "waiting"])(
     expect(orders.pendingTableOrder()).toBeNull();
   },
 );
+
+it.each(["pay", "expired"])(
+  "discards a late %s reply for the same order during review",
+  async (old) => {
+    const key = "guest-send:" + location.pathname;
+    const submissionId = "first";
+    sessionStorage.setItem(key, JSON.stringify({ waiting: submissionId, payable: true }));
+    let release!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(window, "fetch")
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(Response.json({ submissionId, state: "waiting" }));
+    const late = orders.tableDecision();
+    await orders.tableDecision();
+    release(
+      old === "pay"
+        ? Response.json({ submissionId, state: "pay" })
+        : new Response(null, { status: 410 }),
+    );
+    await expect(late).rejects.toBeInstanceOf(Error);
+    expect(orders.pendingTableOrder()?.payable).toBe(false);
+    sessionStorage.removeItem(key);
+  },
+);

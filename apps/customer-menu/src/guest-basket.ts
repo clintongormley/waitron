@@ -147,8 +147,9 @@ export class GuestBasket {
 
   focusSend = () => this.refresh(false, "focusSend");
 
-  resumeRefusal(response: Response, body?: string, refusal?: string) {
-    if (body) return this.#party.restore(body, refusal);
+  restoreParty = (body: string, refusal?: string) => this.#party.restore(body, refusal);
+
+  resumeRefusal(response: Response) {
     // Refusals index the original rows, including dishes absent from the current menu.
     const { rows, edition } = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
       rows?: checks.SubmittedRow[];

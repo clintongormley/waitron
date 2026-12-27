@@ -20,6 +20,15 @@ export function focusMenuTitle(page: MenuPage, outcome?: string) {
   });
 }
 
+export function endWaiting(page: MenuPage, body: string, reason?: string) {
+  page.checkout?.closeOrderForm();
+  page.awaitingPayment = false;
+  page.waitingOrder = undefined;
+  page.withdrawAction = undefined;
+  page.waitingRefusal = reason;
+  if (reason === "allergy") page.recoveredBody = body;
+}
+
 export function moveOrderDraft(page: MenuPage, draftKey: string) {
   const edition = page.menu?.ordering?.edition;
   const key = edition && basketKey(edition);

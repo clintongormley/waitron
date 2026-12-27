@@ -9,7 +9,7 @@ export type Pending = {
   billAtSend?: string;
   summary?: {
     table: { name: string; area: string };
-    rows: { count: number; price: string; name: string; description: string }[];
+    rows: { key?: string; count: number; price: string; name: string; description: string }[];
     total: string;
     needsWaiter?: boolean;
     draftKey: string;
@@ -144,9 +144,11 @@ type DishCount = {
   unitName?: Record<string, string>;
 };
 export type CheckoutChanges = { kept: DishCount[]; unavailable: DishCount[]; held: string };
+let lastRead = 0;
 export async function tableDecision(action?: "withdraw", approved = false) {
   const pending = pendingTableOrder();
   if (!pending?.waiting) throw new Error();
+  const read = ++lastRead;
   const url = "/_order/api/orders/" + encodeURIComponent(pending.waiting);
   const reply = action
     ? await postCollection(
@@ -164,14 +166,12 @@ export async function tableDecision(action?: "withdraw", approved = false) {
         cache: "no-store",
       });
   if (!reply.ok) {
-    if (
-      (reply.status === 401 || reply.status === 410) &&
-      pendingTableOrder()?.waiting === pending.waiting
-    )
-      sessionStorage.removeItem(storage());
+    if (read !== lastRead || pendingTableOrder()?.waiting !== pending.waiting) throw new Error();
+    if (reply.status === 401 || reply.status === 410) sessionStorage.removeItem(storage());
     throw reply;
   }
   const decision = (await reply.json()) as {
+    revision?: { total: string; lines: { key: string; price: string }[] };
     changes?: CheckoutChanges;
     submissionId: string;
     state: "waiting" | "pay" | "bill" | "paid" | "sent" | "withdrawn" | "declined" | "refused";
@@ -179,6 +179,7 @@ export async function tableDecision(action?: "withdraw", approved = false) {
     billId?: string;
   };
   if (
+    read !== lastRead ||
     decision.submissionId !== pending.waiting ||
     !["waiting", "pay", "bill", "paid", "sent", "withdrawn", "declined", "refused"].includes(
       decision.state,
@@ -186,9 +187,29 @@ export async function tableDecision(action?: "withdraw", approved = false) {
     pendingTableOrder()?.waiting !== pending.waiting
   )
     throw new Error();
-  if (decision.state === "pay" && !pending.payable)
-    sessionStorage.setItem(storage(), JSON.stringify({ ...pending, payable: true }));
-  if (decision.state !== "waiting" && decision.state !== "pay") {
+  if (decision.state === "waiting" || decision.state === "pay") {
+    const { revision } = decision;
+    const { summary } = pending;
+    const payable = decision.state === "pay";
+    let revised = false;
+    if (revision && summary) {
+      const { dishes } = JSON.parse(pending.body) as { dishes: { key: string }[] };
+      const rows = summary.rows.flatMap((row, i) => {
+        const key = row.key ?? dishes[i]!.key;
+        const line = revision.lines.find((item) => item.key === key);
+        return line ? [{ ...row, key, price: line.price }] : [];
+      });
+      revised =
+        !summary.needsWaiter ||
+        summary.total !== revision.total ||
+        rows.length !== summary.rows.length ||
+        rows.some((row, i) => row.price !== summary.rows[i]!.price);
+      pending.summary = { ...summary, rows, total: revision.total, needsWaiter: true };
+    }
+    if (revision || payable !== pending.payable)
+      sessionStorage.setItem(storage(), JSON.stringify({ ...pending, payable }));
+    return { ...decision, updated: revised ? pending.summary : undefined };
+  } else {
     sessionStorage.removeItem(storage());
     if (decision.state === "sent" || decision.state === "paid" || decision.state === "bill") {
       const selected = sessionStorage.getItem(billKey());
@@ -202,5 +223,5 @@ export async function tableDecision(action?: "withdraw", approved = false) {
       rememberChoice(pending.pass, pending.body);
     }
   }
-  return decision;
+  return { ...decision, updated: undefined };
 }

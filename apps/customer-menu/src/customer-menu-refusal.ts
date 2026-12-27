@@ -7,15 +7,18 @@ export function applyRefusal(
   response: Response | string,
   text: Record<string, string>,
 ) {
-  if (response === "table.seated") page.seatingRefused = true;
+  if (response === "allergy" && page.recoveredBody) basket.restoreParty(page.recoveredBody);
+  else if (response === "table.seated") page.seatingRefused = true;
   else if (typeof response === "string") {
     page.orderRefusal =
       response === "visit.ended" && page.table?.bill
         ? "orderNotSent"
         : recheckMessage(response, text);
     basket.focusSend();
-  } else if (!page.seatingRefused)
-    basket.resumeRefusal(response, page.recoveredBody, page.orderRefusal);
+  } else if (!page.seatingRefused) {
+    if (page.recoveredBody) basket.restoreParty(page.recoveredBody, page.orderRefusal);
+    else basket.resumeRefusal(response);
+  }
 }
 
 function recheckMessage(code: string, text: Record<string, string | undefined>) {
