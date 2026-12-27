@@ -1487,10 +1487,10 @@ e cóbrase coma calquera outro.
 Ao rematar o día de actividade, Waitron pecha as contas abertas ese día e deixa libres as súas mesas. Fai o mesmo cos
 pedidos de Mostrador. Os pratos que cobra dependen da conta:
 
-- **Sen imprimir e sen ningún pagamento:** só quedan os pratos marcados como servidos e os que cancelaches
-  cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
+- **Sen imprimir, e sen diñeiro cobrado ou con todo devolto:** só quedan os pratos marcados como servidos
+  e os que cancelaches cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
   se emite ningún tícket.
-- **Impresa, reaberta ou con algún pagamento:** quedan todos os pratos enviados á cociña. Un prato que non se
+- **Impresa, reaberta ou con diñeiro cobrado:** quedan todos os pratos enviados á cociña. Un prato que non se
   enviou, como un en espera, retírase. Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese
   momento e o prato segue nel.
 
@@ -1609,7 +1609,9 @@ tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima 
 con esa conta.
 
 - **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
-  de costume.
+  de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,
+  cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento. Se non se imprimiu, non ten diñeiro
+  cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
 - **Pagada no servidor anterior** pídeche o **Número de factura** do tícket dos comensais. Se
   imprimiches a conta antes do cambio, xa aparece cuberto. Escolle **Pecha como pagada no servidor
   anterior** ou **Non se sabe** se non teñen tícket. Waitron pecha a conta sen cobrar nin emitir

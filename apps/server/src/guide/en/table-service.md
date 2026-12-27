@@ -1483,7 +1483,9 @@ table paid?** Ask the guests, then choose an answer. **Back to the bill**, a swi
 unanswered. The till asks again the next time you work on the bill.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
-  usual.
+  usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it
+  straight away: Waitron can close it by itself at any time. If it was never printed, has no money on it and none
+  of its dishes was marked as served, Waitron cancels it.
 - **Paid on the old box** asks for the **Invoice number** on the guests' receipt, already filled
   in when the bill was printed before the switch. Choose **Close as paid on the old box**, or
   **Not known** if the guests have no receipt. Waitron closes the bill without taking a payment or

@@ -1,5 +1,7 @@
 # A2397: at the day's end the box closes every bill, and cancels dishes on hold
 
+_(26 December 2026, the owner, 22:24 and 22:27: when nothing is printed and no money is held, only dishes marked served are charged, and a bill left with none is cancelled and files nothing. This replaces every row and sentence below that gives an unpaid, unprinted bill a receipt for dishes only sent, the unpaid Counter order's included.)_
+
 Plan of 25 December 2026, second version, after the fresh read (`plan-read.md`) and the watcher's notes of 14:13 and 14:48. Base: `feat/one-refund-2b-ii` (#7166) at `df74162333`. Fiscal: the owner lands it.
 *Ran* = tried in a throwaway copy. *Read* = read only. Results: `output-today.txt`, `output-prototype.txt`, `output-existing-suites.txt`; code: `prototype.diff.txt`, in three parts, one per pull request.
 
@@ -275,7 +277,7 @@ files:
 
 ## Land-check: PR 2
 
-This pull request stays within 955 product lines, counting its own added lines and leaving out the
+This pull request was given 955 product lines, and has 18 more for faults its last review found, counting its own added lines and leaving out the
 generated files. The files below are the ones it changes.
 
 ```
@@ -371,6 +373,9 @@ files:
 - docs/superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md
 - packages/core/src/errors.ts
 - scripts/sent-order-open.test.ts
+- docs/superpowers/plans/2026-12-08-one-refund-window.md
+- packages/payments/src/errors.ts
+- packages/payments/src/reconcile*.ts
 - docs/backlog/fiscal.md
 - apps/server/src/bill-discounts-crystallise.paths.test.ts
 - apps/server/src/bill-discounts-placed.test.ts

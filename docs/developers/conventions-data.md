@@ -8136,7 +8136,9 @@ including on Pay, Pay for items and Pay later.
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
 `moneyMoved` is true or a refund has completed on a bill with a receipt. Sending or saving a round
 issues no receipt (A2369): an order left with nothing to pay stays `placed` until staff press its
-closing button or the day close issues it.
+closing button or the day close ends it (A2397): with a receipt when it holds money or an advance, or when one of
+its dishes was marked served or cancelled with its charge kept; otherwise cancelled, with nothing filed. The day close uses the same switch to take the dishes it does not charge for
+off a sent Counter order (`cancelHeldDishes`, `apps/server/src/day-close-held.ts`).
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

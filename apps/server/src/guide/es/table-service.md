@@ -1428,10 +1428,10 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 Al terminar el día de trabajo, Waitron cierra las cuentas abiertas ese día y deja libres sus mesas. Hace lo mismo
 con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
 
-- **Sin imprimir y sin ningún pago:** solo quedan los platos marcados como servidos y los que cancelaste
-  cobrándolos. Los demás se quitan, aunque se hayan enviado a la cocina. Si no queda ninguno, la cuenta se
+- **Sin imprimir, y sin dinero cobrado o con todo devuelto:** solo quedan los platos marcados como servidos
+  y los que cancelaste cobrándolos. Los demás se quitan, aunque se hayan enviado a la cocina. Si no queda ninguno, la cuenta se
   cancela y no se emite ningún ticket.
-- **Impresa, reabierta o con algún pago:** quedan todos los platos enviados a la cocina. Un plato que no se
+- **Impresa, reabierta o con dinero cobrado:** quedan todos los platos enviados a la cocina. Un plato que no se
   envió, como uno en espera, se quita. Pero si en una caja ya se cobró todo el importe, el ticket se emitió en
   ese momento y el plato sigue en él.
 
@@ -1546,7 +1546,9 @@ pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** P
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
 - **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
-  con **Cobrar** como siempre.
+  con **Cobrar** como siempre. Si la cuenta es de un día anterior y su ticket no se emitió antes del
+  traspaso o de la restauración, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
+  Si no se ha impreso, no tiene dinero cobrado y ninguno de sus platos se marcó como servido, Waitron la cancela.
 - **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
   rellenado si la cuenta se imprimió antes del traspaso. Elige **Cerrar como pagada en el servidor
   anterior**, o **No se sabe** si los clientes no tienen el ticket. Waitron cierra la cuenta sin
