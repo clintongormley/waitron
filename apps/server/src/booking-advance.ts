@@ -1,4 +1,5 @@
 import "./errors.js";
+import { refundDrawers } from "./refund-drawers.js";
 import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
@@ -188,10 +189,13 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
     .select({
       saleId: advanceOutcomes.advanceSaleId,
       kind: advanceOutcomes.outcome,
+      refundId: advanceOutcomes.refundId,
+      method: refunds.method,
       issuedAt: sales.issuedAt,
       offset: sales.issuedOffsetMinutes,
     })
     .from(advanceOutcomes)
+    .leftJoin(refunds, eq(refunds.id, advanceOutcomes.refundId))
     .innerJoin(sales, eq(sales.id, advanceOutcomes.correctiveSaleId))
     .where(
       and(
@@ -199,15 +203,25 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
         inArray(advanceOutcomes.outcome, ["kept", "given_back"]),
       ),
     );
-  return new Map(
-    rows.map((row) => [
-      row.saleId,
-      {
-        kind: row.kind as "kept" | "given_back",
-        on: localCalendarDate(new Date(row.issuedAt), row.offset),
-      },
-    ]),
+  const drawers = await refundDrawers(
+    tx,
+    rows.flatMap((row) => (row.refundId ? [row.refundId] : [])),
+    Date.now(),
   );
+  const outcomes = new Map<string, DescribedAdvance["outcome"]>();
+  for (const row of rows) {
+    const drawer = drawers?.get(row.refundId);
+    outcomes.set(row.saleId, {
+      kind: row.kind as "kept" | "given_back",
+      on: localCalendarDate(new Date(row.issuedAt), row.offset),
+      ...(drawer
+        ? { place: { name: drawer.name, failed: drawer.opening === "failed" } }
+        : row.method === "outside_waitron"
+          ? { place: "outside_waitron" }
+          : {}),
+    });
+  }
+  return outcomes;
 }
 
 /** What has gone back each way from each of `saleIds` with a refund, whichever receipt it

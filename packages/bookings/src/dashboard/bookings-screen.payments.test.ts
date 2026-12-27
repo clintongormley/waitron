@@ -183,6 +183,33 @@ describe("a booking's payments", () => {
       ),
     );
 
+  it("names the refund place and flags only a failed drawer opening", async () => {
+    const payments = [
+      { ...CASH, outcome: { ...CASH.outcome, place: { name: "Bar", failed: true } } },
+      {
+        ...CASH,
+        saleId: "other",
+        outcome: { ...CASH.outcome, place: { name: "Terrace", failed: false } },
+      },
+      {
+        ...CASH,
+        saleId: "outside",
+        outcome: { ...CASH.outcome, place: "outside_waitron" as const },
+      },
+    ];
+    const el = await mount(stubApi([{ ...ACME, payments }]));
+    expect(wideRows(el).map((row) => row[1])).toEqual([
+      "Refunded from Bar drawer · 14 Dec 2026",
+      "Refunded from Terrace drawer · 14 Dec 2026",
+      "Refunded outside Waitron · 14 Dec 2026",
+    ]);
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
+        row.textContent!.includes("Drawer didn’t open"),
+      ),
+    ).toEqual([true, false, false]);
+  });
+
   it.each([
     [
       "en",

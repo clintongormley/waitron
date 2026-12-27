@@ -2,6 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { currentLocale, type DashboardModuleContext } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import {
+  drawerWarning,
   paymentLine,
   paymentLines as sharedPaymentLines,
   paymentState,
@@ -35,7 +36,8 @@ function paymentStateLine(payment: BookingPayment): TemplateResult | typeof noth
   const state = paymentState(payment, currentLocale());
   return state === null
     ? nothing
-    : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
+    : html`<span class="payment-line" data-test="payment-state">${state}</span
+        >${drawerWarning(payment, currentLocale())}`;
 }
 
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */

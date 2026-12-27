@@ -6,6 +6,7 @@ import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookings } from "@waitron/bookin
 import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
+  readVenueClock,
   diningTables,
   incidents,
   invoiceCorrections,
@@ -21,7 +22,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfirmedAdvance, ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError } from "@waitron/shared";
+import { computeDailyClose } from "@waitron/reporting";
+import { AppError, businessDayAt } from "@waitron/shared";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { drawerJobs } from "./testing/venue-printing.js";
 import { readOrderInvoice } from "./cancel-credit.js";
@@ -706,7 +708,7 @@ describe("describeAdvances: what became of a payment, and how its corrective wou
       { waiting: false, outcome: { kind: "kept", on: today }, correctiveGoes: null, usedOn: null },
       {
         waiting: false,
-        outcome: { kind: "given_back", on: today },
+        outcome: { kind: "given_back", on: today, place: "outside_waitron" },
         correctiveGoes: null,
         usedOn: null,
       },
@@ -1160,6 +1162,18 @@ describe("No-show and Cancel through the bookings routes", () => {
       { invoice: "ticket", amount: "20.00" },
     );
     const [drawer] = await inTx(venue(), readRefundDrawers);
+    const dashboardCash = () =>
+      inTx(venue(), async (tx) => {
+        const clock = await readVenueClock(tx);
+        const close = await computeDailyClose(tx, {
+          ...clock,
+          cutoverChanges: [],
+          nodeIds: [venue().cfg.nodeId],
+          businessDay: businessDayAt(clock, new Date()),
+        });
+        return close.cash.byOrigin.find((origin) => origin.source === "dashboard")?.cashTakings;
+      });
+    expect(await dashboardCash()).toBe("0.00");
     const before = await drawerJobs(venue());
     const answer = await bookingRoutes()(`/management-api/bookings/${party.bookingId}/cancel`, {
       payments: await shownFor([party.advanceSaleId, second]),
@@ -1177,6 +1191,20 @@ describe("No-show and Cancel through the bookings routes", () => {
       { sale_id: second, amount: -2000 },
     ]);
     expect(await drawerJobs(venue())).toBe(before + 1);
+    expect(await dashboardCash()).toBe("-60.00");
+    const places = async () =>
+      (
+        await inTx(venue(), (tx) => services().describeAdvances(tx, [party.advanceSaleId, second]))
+      ).map((payment) => payment.outcome?.place);
+    const waiting = { name: drawer!.name, failed: false };
+    expect(await places()).toEqual([waiting, waiting]);
+    const markFailed = (error: string) =>
+      venue().db.run(sql`update print_jobs set status = 'failed', last_error = ${error}
+      where kind = 'drawer' and id in (select id from refunds where sale_id in (${party.advanceSaleId}, ${second}))`);
+    markFailed("print_job.drawer_outcome_unknown");
+    expect(await places()).toEqual([waiting, waiting]);
+    markFailed("print_job.drawer_expired");
+    expect(await places()).toContainEqual({ name: drawer!.name, failed: true });
   });
 
   it("K1: no-show files the corrective and keeps it; cancel with give_back gives it back", async () => {
