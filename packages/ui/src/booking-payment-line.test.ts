@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { alsoBooked, paymentLines, type BookingPaymentFacts } from "./booking-payment-line.js";
 import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
@@ -83,31 +83,31 @@ it("identifies a deposit and an advance in the Basque booking preview", () => {
 });
 
 it("retries a failed table read and clears the old party when the table changes", async () => {
+  document.body.append(drawn);
+  onTestFinished(() => drawn.remove());
   const read = vi
     .fn()
     .mockRejectedValueOnce(new Error())
-    .mockResolvedValue([{ time: "16:00", guestName: "Ron", partySize: 1 }]);
-  let attempt = 0;
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+  let finish!: (rows: unknown) => void;
   const draw = (table = "room") =>
     render(
-      alsoBooked(
-        ["2027-01-09", table, "a"],
-        "en",
-        read,
-        () => "1 guest",
-        "Failed",
-        attempt,
-        () => {
-          attempt++;
-          draw();
-        },
-      ),
+      alsoBooked(["2027-01-09", table, "a"], "en", read, () => "1 guest", "Failed"),
       drawn,
     );
   draw();
   const retry = () => drawn.querySelector<HTMLElement>("[data-first-read-retry]");
   await vi.waitFor(() => expect(retry()).not.toBeNull());
-  retry()!.click();
+  const button = retry()!;
+  button.click();
+  await vi.waitFor(() => expect(button.hasAttribute("loading")).toBe(true));
+  expect(retry()).toBe(button);
+  finish([{ time: "16:00", guestName: "Ron", partySize: 1 }]);
   await vi.waitFor(() => expect(drawn.textContent).toContain("16:00 Ron, 1 guest"));
   draw("");
   expect(drawn.textContent).not.toContain("Ron");

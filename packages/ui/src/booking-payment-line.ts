@@ -59,8 +59,6 @@ export function alsoBooked(
   read: () => Promise<TableBooking[]>,
   guests: (row: { partySize: number }) => string,
   failed: string,
-  attempt: number,
-  retry: () => void,
 ) {
   if (!date || !table) return nothing;
   const lines = (rows: TableBooking[]) =>
@@ -70,10 +68,20 @@ export function alsoBooked(
           ${rows.map((row, i) => html`${i ? " · " : ""}<span>${row.time} ${row.guestName}, ${guests(row).toLocaleLowerCase(locale)}</span>`)}
         </div>`
       : nothing;
-  const failure = () => firstReadNotice({ failed }, readStateCopy(locale), retry, true);
-  return guard([date, table, id, day, locale, attempt], () =>
-    until(read().then(lines, failure), nothing),
-  );
+  const load = (): Promise<unknown> =>
+    read().then(lines, () => {
+      let replace!: (result: Promise<unknown>) => void;
+      const next = new Promise((resolve) => {
+        replace = resolve;
+      });
+      const retry = () => {
+        const result = load();
+        replace(result);
+        return result;
+      };
+      return html`${until(next, firstReadNotice({ failed }, readStateCopy(locale), retry, true))}`;
+    });
+  return guard([date, table, id, day, locale], () => until(load(), nothing));
 }
 
 /** Each number, amount and date is kept whole, so the line breaks only between them. `href` makes

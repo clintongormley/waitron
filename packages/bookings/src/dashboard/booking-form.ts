@@ -324,7 +324,6 @@ export class BookingForm extends LitElement {
     this.dispatchEvent(new CustomEvent("wt-close", { detail: {}, bubbles: true, composed: true }));
   }
 
-  @state() private attempt = 0;
   #otherBookings() {
     const { date, tableId, booking, listBookings } = this;
     if (!this.open || !listBookings) return "";
@@ -344,8 +343,6 @@ export class BookingForm extends LitElement {
       others,
       guestsText,
       t("booking.load_failed"),
-      this.attempt,
-      () => this.attempt++,
     );
   }
 

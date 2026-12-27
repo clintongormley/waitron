@@ -14,12 +14,7 @@ import {
   saveActionState,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import {
-  alsoBooked,
-  alsoBookedStyles,
-  paymentLines,
-  paymentLineStyles,
-} from "@waitron/ui/src/booking-payment-line.js";
+import * as bookingText from "@waitron/ui/src/booking-payment-line.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -103,8 +98,8 @@ export class TillFoundBookingDialog extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
-    paymentLineStyles,
-    alsoBookedStyles,
+    bookingText.paymentLineStyles,
+    bookingText.alsoBookedStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
@@ -150,7 +145,6 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private refusal = "";
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
-  @state() private attempt = 0;
   @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
   #changed = false;
   #scope?: DraftScope<Draft>;
@@ -305,7 +299,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.table"), booking.tableName)}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
-      ${paymentLines(booking.payments, currentLocale())}`;
+      ${bookingText.paymentLines(booking.payments, currentLocale())}`;
   }
 
   #fields(draft: Draft) {
@@ -356,15 +350,13 @@ export class TillFoundBookingDialog extends LitElement {
       ${
         draft.tableId === NO_TABLE
           ? nothing
-          : alsoBooked(
+          : bookingText.alsoBooked(
               [draft.bookingDate, draft.tableId, this.bookingId],
               currentLocale(),
               () => this.api.alsoBooked(this.bookingId, draft.tableId, draft.bookingDate),
               ({ partySize }) =>
                 countText(partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
               t("seat.bookings_failed"),
-              this.attempt,
-              () => this.attempt++,
             )
       }
     </div>`;
