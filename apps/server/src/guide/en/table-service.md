@@ -2121,6 +2121,8 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
 Back or Escape returns to **Pay** at once and takes nothing.
 
+If the box does not confirm the cash payment, you still see the cash and change. Pay hides the bill totals until the box confirms the result.
+
 In **Find a bill**, open the unpaid bill. If you see **Pay**, choose it.
 Some bills open straight in **Pay** or **An amount**. **Items** is unavailable here.
 To share the balance, choose **Split equally** and enter how many guests still have to pay,

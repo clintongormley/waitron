@@ -65,7 +65,7 @@ details. Ctrl-click either link (Cmd-click on a Mac) to open the details in anot
 Ctrl-click **Edit…** in the row menu or **Edit** in the details window (Cmd-click on a Mac) to open the editor in another tab.
 For a receipt printer, you can also Ctrl-click **Calibrate printer** in the details window.
 
-The status at the top tells you when it last printed and names a reported failure. If jobs are
+The status at the top tells you when the last job was sent and names a reported failure. If jobs are
 waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
 look for the type of printout you need. Open a linked profile, department or station to check its
 assignment. Under **Connection**, check **Connected by** for the receipt printer's
@@ -177,8 +177,8 @@ or A4 printer. If printing failed or the queue says **May have printed**, check 
 **Orders** to send the invoice again.
 
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
-In the wide table on the **Printers** tab, check **Last printed** to see when a printer last
-finished a job. Open **Customise columns** to add **Pending jobs**. On a phone, open the printer's
+In the wide table on the **Printers** tab, check **Last sent** to see when the last job was
+sent to each printer. Open **Customise columns** to add **Pending jobs**. On a phone, open the printer's
 details to see how many jobs are waiting.
 
 Drawer commands cannot be resent. If the till shows **Drawer didn’t open**, check the printer’s

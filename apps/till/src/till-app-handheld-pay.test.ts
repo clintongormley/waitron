@@ -1,3 +1,4 @@
+import { ServerRouter } from "./api/server-router.js";
 import { pressBack, openDialogs } from "../test/window-back.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { moneyPlus } from "./state/bill-payment.js";
@@ -485,6 +486,122 @@ describe("till-app: paying a table from a handheld", () => {
 
     return { el, confirmPath, openQr: () => openPayQr(el), scanner: () => payScanner(el) };
   }
+
+  it("keeps the cash and change but hides the old share balance for unconfirmed cash", async () => {
+    const { el } = await shareTenderConfirmation();
+    dialog(el)!.confirmationLocked = true;
+    await flush(el);
+    expect(text(inDialog(el, "[data-pay-tendered] dd"))).toBe(money("50.00"));
+    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
+    expect.soft(inDialog(el, "[data-pay-balance]")).toBeNull();
+    expect(inDialog(el, "[data-pay-scope]")).toBeNull();
+  });
+
+  it("hides the old whole bill until Check again confirms the same cash payment", async () => {
+    const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await mountApp(
+      onPhone({
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(balanceOf({ total: "1.80", outstanding: "1.80" })),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("1.80", "0.00")),
+        takeBillPayment,
+      }),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await choosePayMethod(el, "cash");
+    await takeCash(el, { tendered: "1.80" });
+    await expect.poll(() => dialog(el)?.confirmationLocked, { timeout: 10000 }).toBe(true);
+    expect.soft(inDialog(el, "[data-pay-balance]")).toBeNull();
+    expect.soft(inDialog(el, "[data-pay-scope]")).toBeNull();
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    takeBillPayment.mockResolvedValue(
+      takenOf(
+        { method: "cash", applied: "1.80", tendered: "1.80", change: "0.00" },
+        { total: "1.80", received: "1.80", outstanding: "0.00", status: "settled" },
+        invoiceOf("1.80", "F2"),
+      ),
+    );
+    await press(el, "[data-pay-confirm]");
+    await expect.element(page.getByText(`${money("1.80")} in cash`)).toBeVisible();
+    expect(takeBillPayment.mock.calls.length).toBeGreaterThan(1);
+    for (const call of takeBillPayment.mock.calls)
+      expect(call[1]).toEqual(takeBillPayment.mock.calls[0]![1]);
+  });
+
+  async function disconnect(el: TillApp) {
+    const router = new ServerRouter({ origin: location.origin, fetchImpl: vi.fn() });
+    const waiting = vi.spyOn(router, "waiting", "get").mockReturnValue(true);
+    const offline = vi.spyOn(router, "noBoxAnswering", "get").mockReturnValue(true);
+    vi.spyOn(router, "checkNow").mockImplementation(async () => {
+      waiting.mockReturnValue(false);
+      offline.mockReturnValue(false);
+      el.requestUpdate();
+    });
+    el.router = router;
+    await flush(el);
+  }
+
+  it.each([false, true])(
+    "shows the box notice inside Pay and keeps Cash visible (presented %s)",
+    async (presented) => {
+      await page.viewport(390, 844);
+      const { el } = await mountApp(
+        onPhone(
+          presented
+            ? {
+                getPartyBills: vi
+                  .fn()
+                  .mockResolvedValue([billOf({ status: "placed", receiptAvailable: true })]),
+              }
+            : {},
+        ),
+      );
+      await pressPaySheet(el, await openPhoneTable(el));
+      const pay = presented
+        ? el.shadowRoot!.querySelector("till-presented-pay-dialog")
+        : dialog(el);
+      expect(pay).not.toBeNull();
+      await disconnect(el);
+      const notice = () => pay!.shadowRoot!.querySelector("wt-banner[data-no-box]");
+      expect(notice()).not.toBeNull();
+      const cashButton = pay!.shadowRoot!.querySelector("[data-quiet-pay-cash]")!;
+      expect(cashButton.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+      expect(cashButton.getBoundingClientRect().top).toBeGreaterThan(
+        notice()!.getBoundingClientRect().bottom,
+      );
+      notice()!.shadowRoot!.querySelector<HTMLElement>("wt-button[part=action]")!.click();
+      await expect.poll(notice).toBeNull();
+      expect(sent()).toEqual([]);
+    },
+  );
+
+  it("keeps the staff box notice off the guest screen", async () => {
+    const { el } = await mountApp(onPhone({}, { tipsEnabled: true }));
+    inOrder(await openPhoneTable(el), "[data-pay-sheet]")!.click();
+    await flush(el);
+    await disconnect(el);
+    const guest = inDialog(el, "till-guest-bill");
+    expect(guest).not.toBeNull();
+    expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();
+    guest!.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+    await expect.poll(() => inDialog(el, "wt-banner[data-no-box]")).not.toBeNull();
+    await closeBillPay(el);
+    expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull();
+  });
+
+  it.each(["getBillBalance", "previewBillPayment"])(
+    "keeps one retry without another box notice on failed %s",
+    async (read) => {
+      const { el } = await mountApp(
+        onPhone({ [read]: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
+      );
+      await pressPaySheet(el, await openPhoneTable(el));
+      await disconnect(el);
+      await expect.poll(() => inDialog(el, "[data-floor-retry]")).not.toBeNull();
+      expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();
+    },
+  );
 
   async function shareConfirmationWithRefund() {
     const refund: BillRefundView = {

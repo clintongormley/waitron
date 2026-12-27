@@ -119,6 +119,11 @@ export class BillPayEntry {
       : this.opts.shownRefusal();
   }
 
+  boxNotice() {
+    if (this.pay.boxNotice === nothing || this.pay.retryBalance) return nothing;
+    return this.charge.failedQuotePanel(this.charge.openingQuote()) ? nothing : this.pay.boxNotice;
+  }
+
   balanceLoading(): TemplateResult | typeof nothing {
     if (this.pay.retryBalance)
       return firstReadNotice(
@@ -146,12 +151,21 @@ export class BillPayEntry {
     );
   }
 
-  get pendingOnPay(): boolean {
+  switchToWhole(changed: { has(key: "balance" | "taken"): boolean }) {
     return (
-      this.pay.quiet &&
-      (this.pay.foundBill || (!this.pay.counter && !this.pay.handheld)) &&
-      this.pay.taken?.pending !== undefined
+      (changed.has("taken") ||
+        (this.pay.handheld && changed.has("balance") && !this.opts.owing())) &&
+      this.pendingOnPay
     );
+  }
+
+  get pendingOnPay(): boolean {
+    const { quiet, foundBill, counter, handheld, taken, balance } = this.pay;
+    if (!quiet || taken?.pending === undefined) return false;
+    if (foundBill) return true;
+    if (counter || !handheld) return !counter;
+    const card = balance?.payments.find((payment) => payment.id === taken.paymentId);
+    return card?.readerChoice === "replace" || (card?.canChoose === true && !this.opts.owing());
   }
 
   countedPaid() {

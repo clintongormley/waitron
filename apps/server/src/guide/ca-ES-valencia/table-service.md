@@ -2285,6 +2285,8 @@ pagament. En un compte ja presentat, **Efectiu** obri la mateixa pantalla per a 
 seua única pulsació cobra el pagament. **Arrere**, el botó Enrere del navegador o Escape tornen de
 seguida a **Cobra** i no cobren res.
 
+Si el servidor no confirma el pagament en efectiu, continues veient l’efectiu rebut i el canvi. Els totals del compte s’amaguen fins que el servidor confirme el resultat.
+
 En **Busca un compte**, obri el compte pendent. Si veus **Cobra**, tria esta opció.
 Alguns comptes s’obrin directament en **Cobra** o **Un import**. Ací no hi ha l’opció **Plats**.
 Per a repartir el que queda, tria **Dividix a parts iguals** i indica quants comensals falten

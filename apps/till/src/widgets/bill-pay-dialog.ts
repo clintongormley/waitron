@@ -180,6 +180,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) partyBills: readonly PartyBill[] = [];
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) itemCapture: BillBalance["captureWarning"] | null = null;
+  @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ type: Boolean }) takesReaderCard = false;
   @property({ type: Boolean }) takesManualCard = false;
@@ -726,6 +727,7 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("balance") || changed.has("taken"))
       this.#run.recorded(this.balance?.payments ?? []);
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
+    if (this.#payEntry.switchToWhole(changed)) this.chosenWay = "whole";
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
     const wanted =
       this.quiet && (!this.#opening || this.#cashScreen || this.#beforeManual)
@@ -782,9 +784,7 @@ export class TillBillPayDialog extends LitElement {
     this.#shareLost();
   }
 
-  /** A guest the run counted has not paid after all, so the run ends, and the count it lowered
-   * goes only while no count field is on screen: under the next-guest sheet, on Split equally, or
-   * on the share's Pay, which then opens Split equally to choose the guests again. */
+  // Keep the count if the waiter is editing it.
   #shareLost(): void {
     const onSharePay = this.#onSharePay;
     if ((this.nextOffered || this.splitShown !== null || onSharePay) && this.#dropLoweredCount()) {
@@ -810,7 +810,6 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#afterTaken = null;
     this.#startAgain();
-    if (taken?.pending !== undefined && this.#payEntry.pendingOnPay) this.chosenWay = "whole";
     const phoneNext = this.handheld && !this.#payEntry.pendingOnPay;
     if (taken !== null && (phoneNext || (this.#splitsOnScreen && taken.pending === undefined)))
       this.#offerNext(taken);
@@ -837,8 +836,7 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A completed refund, or a card the run counted that was declined or failed, leaves a share
-   * owing again, so the count the run lowered no longer holds. */
+  // A share is owing again, so the previous count no longer holds.
   #endRun(): void {
     this.#dropLoweredCount();
     this.#run.end();
@@ -977,6 +975,7 @@ export class TillBillPayDialog extends LitElement {
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
+      ${guest ? nothing : this.#payEntry.boxNotice()}
       ${
         panel ??
         (view === undefined

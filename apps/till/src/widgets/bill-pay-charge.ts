@@ -761,9 +761,16 @@ export class BillPayCharge {
     const reader = this.pay.handheld && onReader ? this.#readyReader() : null;
     const waitsForCard =
       onReader && !this.pay.checkingReader && this.pay.cardReader !== "simulator";
+    const balance = this.pay.balance;
+    const hideDue =
+      (asked.choice.kind === "whole" || asked.choice.kind === "share") &&
+      (this.pay.cashUnanswered ||
+        (balance !== null &&
+          compareDecimal(decimal(balance.received), decimal(balance.total)) >= 0));
     return billPayConfirmation({ ...asked, machineName: this.pay.sentMachineName }, preview, cash, {
-      scope:
-        ownReceiptAsked && asked.choice.kind === "contribution"
+      scope: hideDue
+        ? null
+        : ownReceiptAsked && asked.choice.kind === "contribution"
           ? t("bill_pay.scope_contribution_empty")
           : this.scope(),
       warning: itemsReceiptWarning(preview, this.pay),

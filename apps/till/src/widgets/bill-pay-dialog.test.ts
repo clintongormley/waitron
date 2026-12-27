@@ -5816,6 +5816,22 @@ it.each([
   },
 );
 
+it("hides the old amount to pay only when receipts cover the whole bill during Charge", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    busy: true,
+    asked: { choice: { kind: "whole" }, pay: { method: "cash", tendered: "2.50" } },
+    preview: cashPreview("2.50", "0.00"),
+    balance: balanceOf({ total: "2.50", received: "1.00", reserved: "1.50", outstanding: "0.00" }),
+  });
+  expect(scope(el)).toContain(money("2.50"));
+  el.balance = balanceOf({ total: "2.50", received: "2.50", outstanding: "0.00" });
+  await el.updateComplete;
+  expect(root(el).querySelector("[data-pay-scope]")).toBeNull();
+  expect(root(el).querySelector("[data-pay-change]")).not.toBeNull();
+});
+
 it("shows just the sticker refusal on opening and confirmation", async () => {
   await page.viewport(1280, 800);
   const notice = {

@@ -1271,6 +1271,61 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     return el;
   }
 
+  it.each(["whole", "last share"])(
+    "replaces the unanswered %s on the phone without reopening Pay",
+    async (way) => {
+      const whole = way === "whole";
+      const el = whole ? await settlingCard(vi.fn()) : (await pendingShare()).el;
+      const applied = whole ? "120.00" : "40.00";
+      const payment = paymentOf({ ...own, applied, state: "pending", canChoose: true });
+      const held = balanceOf({
+        revision: 2,
+        received: whole ? "0.00" : "80.00",
+        reserved: applied,
+        outstanding: "0.00",
+        payments: [payment],
+      });
+      const read = vi.mocked(api.getBillBalance);
+      read.mockResolvedValue(held);
+      await tick(el);
+      const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
+      expect(cashButton()?.disabled).toBe(false);
+      expect(inDialog(el, "[data-quiet-pay] wt-form-actions")!.error).toContain(money(applied));
+      const released = paymentOf({ ...own, applied, state: "pending", readerChoice: "replace" });
+      const balance = {
+        ...held,
+        revision: 3,
+        reserved: "0.00",
+        outstanding: applied,
+        payments: [released],
+      };
+      const result = { ...takenOf(released, balance), outcome: "timeout" as const };
+      const reply = deferred<BillPaymentResult>();
+      api.checkBillReaderPayment = vi.fn().mockReturnValue(reply.promise);
+      api.previewBillPayment = vi.fn().mockResolvedValue(cash(applied, "0.00"));
+      await press(el, "[data-quiet-pay-cash]");
+      expect(inDialog(el, "[data-cash-pay]")).toBeNull();
+      if (!whole) {
+        read.mockResolvedValue(balance);
+        await tick(el);
+      }
+      reply.resolve(result);
+      await flush(el);
+      if (!whole) {
+        expect(inDialog(el, "[data-cash-pay]")).toBeNull();
+        await press(el, "[data-quiet-pay-cash]");
+      }
+      await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+      expect(inDialog(el, "[data-cash-tile]")).toHaveProperty("label", t("bill_pay.cash_exact"));
+      expect(api.checkBillReaderPayment).toHaveBeenCalledExactlyOnceWith(
+        "wo-4",
+        payment.submissionId,
+        expect.objectContaining({ choice: "replace" }),
+      );
+      expect(sent()).toHaveLength(1);
+    },
+  );
+
   it("a received card that settles a full invoice's bill shows the ticket, as a card answered at once does", async () => {
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00", "F1"));
     const el = await settlingCard(getFiledTicket, {

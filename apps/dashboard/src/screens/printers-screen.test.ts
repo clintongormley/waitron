@@ -17979,12 +17979,13 @@ describe("one table for every printer", () => {
         ]),
         listPrinterStationNames: vi.fn().mockResolvedValue(usedByStations),
       });
+      expect.soft(t("printers.summary_printed")).toBe("Last sent {time}.");
       expect(headers(el)).toEqual([
         "Name",
         "Status",
         "Prints",
         "Reached through",
-        "Last printed",
+        "Last sent",
         "Actions",
       ]);
       expect(

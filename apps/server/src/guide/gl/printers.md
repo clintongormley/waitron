@@ -76,7 +76,7 @@ e preme nunha desas ligazóns. Para abrir o editor noutra lapela, mantén premid
 e preme en **Edita…** no menú da fila ou en **Edita** na xanela de detalles.
 Nunha impresora de tíckets tamén podes facelo con **Calibra a impresora** na xanela de detalles.
 
-O estado da parte superior indica cando imprimiu por última vez e calquera fallo comunicado.
+O estado da parte superior indica cando se enviou o último traballo e calquera fallo comunicado.
 Se hai traballos pendentes, escolle **Amosa os traballos** para abrir a **Cola de impresión**
 desta impresora. En **Imprime**, busca o tipo de documento que precisas. Abre a ligazón
 dun perfil, departamento ou estación para comprobar a asignación. En **Conexión**, consulta
@@ -201,8 +201,8 @@ a calquera impresora de tíckets ou A4 activa. Se fallou a impresión ou a cola 
 **Pode que se imprimise**, comproba a impresora e usa **Pedidos** para volver enviar a factura.
 
 Se un traballo A4 figura **En espera** por falta de papel, engade papel e deixa que remate.
-Na táboa ampla da lapela **Impresoras**, consulta **Última impresión** para saber cando rematou
-o último traballo de cada impresora. Abre **Personaliza as columnas** para engadir
+Na táboa ampla da lapela **Impresoras**, consulta **Último envío** para saber cando se enviou
+o último traballo a cada impresora. Abre **Personaliza as columnas** para engadir
 **Traballos pendentes**. Nun móbil, abre os detalles da impresora para ver cantos traballos agardan.
 
 Non se poden repetir as ordes de apertura do caixón. Se o punto de venda indica

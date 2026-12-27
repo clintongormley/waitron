@@ -35,6 +35,20 @@ export function quietPayFit(host: LitElement): PanelKeysFit {
 }
 
 const quietPanelStyles = css`
+  wt-dialog[full-screen]:has(> [data-server-notice])::part(body) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  wt-dialog > [data-server-notice] {
+    flex: none;
+  }
+
+  wt-dialog[full-screen] > [data-server-notice] + * {
+    flex: 1;
+    min-block-size: 0;
+  }
+
   wt-top-bar[data-wrap-back]::part(back-label) {
     overflow-wrap: anywhere;
     text-wrap: wrap;

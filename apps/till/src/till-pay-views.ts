@@ -1,3 +1,4 @@
+import { connectionNotice } from "./widgets/main-server-notice.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
@@ -365,6 +366,7 @@ export class TillPayViews {
         .takesCash=${this.options.takesCash()}
         .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.options.bill.orderParty) : null}
         .handheld=${this.options.handheldMode()}
+        .boxNotice=${connectionNotice(this.options.app.router)}
         .notice=${this.options.nfcNotice()}
         .nfcPermission=${this.options.nfcPermission()}
         .nfcUnavailable=${this.options.equipmentFlow().nfcUnavailable}
@@ -517,6 +519,7 @@ export class TillPayViews {
       .recordedLater=${this.options.unknownCardOutcome().get(open.billId)?.recordedLater === true}
       .capabilities=${this.options.bill.capabilities}
       .equipment=${this.options.bill.deviceEquipment}
+      .boxNotice=${connectionNotice(this.options.app.router)}
       .notice=${this.options.nfcNotice()}
       .nfcPermission=${this.options.nfcPermission()}
       .nfcUnavailable=${this.options.equipmentFlow().nfcUnavailable}

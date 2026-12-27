@@ -181,6 +181,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
   /** What a sticker's tap or scan did while the sheet is open. */
+  @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
   @property({ type: Boolean }) nfcUnavailable = false;
@@ -538,7 +539,7 @@ export class TillPresentedPayDialog extends LitElement {
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
-      ${panel}
+      ${this.boxNotice} ${panel}
     </wt-dialog>`;
   }
 

@@ -2129,6 +2129,8 @@ conservar el que havies triat abans de seleccionar el mitjà. En un compte ja pr
 la mateixa pantalla per al compte sencer, i un sol toc el cobra. **Enrere**, el botó de tornar enrere del
 navegador o Esc torna de seguida a **Cobra** sense cobrar res.
 
+Si el servidor no confirma el pagament en efectiu, continues veient l’efectiu rebut i el canvi. Els totals del compte s’amaguen fins que el servidor confirmi el resultat.
+
 A **Cerca un compte**, obre el compte pendent. Si veus **Cobra**, tria aquesta opció.
 Alguns comptes s’obren directament a **Cobra** o **Un import**. Aquí no hi ha l’opció **Plats**.
 Per repartir el que queda, tria **Divideix a parts iguals** i indica quants comensals falten

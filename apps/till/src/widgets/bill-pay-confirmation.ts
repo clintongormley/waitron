@@ -36,7 +36,7 @@ type Fragment = TemplateResult | typeof nothing;
 export type ShownPayRequest = PayRequest & { machineName?: string };
 
 interface Confirmation {
-  scope: string;
+  scope: string | null;
   warning: Fragment;
   equipment: Fragment;
   receipt: Fragment;
@@ -65,7 +65,7 @@ export function billPayConfirmation(
       asked.card?.entry === "manual" ? asked.card : {},
       asked.machineName,
     )}
-    <p class="scope" data-pay-scope>${view.scope}</p>
+    ${view.scope === null ? nothing : html`<p class="scope" data-pay-scope>${view.scope}</p>`}
     ${view.warning}
     <dl class="figure-rows">
       <div class=${cash === null ? "headline" : ""} data-pay-applied>
