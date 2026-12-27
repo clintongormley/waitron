@@ -549,6 +549,8 @@ function paymentLines(facts: ReceiptFacts): Line[] {
       `${labels.cash} ${money(addDecimal(total, decimal(tender.change)))}`,
       ...amountPart(labels.change, tender.change),
     ]);
+  } else if (payments.length === 0 && tender.method === "other") {
+    paid.push([labels.otherPayment]);
   } else if (payments.length === 0 && tender.method === "card") {
     paid.push([
       ...(tender.card === undefined

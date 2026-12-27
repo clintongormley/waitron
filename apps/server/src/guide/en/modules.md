@@ -97,6 +97,7 @@ to keep your place in **Bookings**.
 
 Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
 document by number in the booking's row menu.
+If the contact email is missing, use **Go to Receipts** to add it if you can change venue settings.
 
 When a booking holds a payment no bill has taken off yet, **No-show** and **Cancel** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Cash refund** to

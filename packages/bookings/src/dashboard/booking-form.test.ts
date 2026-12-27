@@ -77,6 +77,44 @@ const EDIT_BOOKING: Booking = {
 };
 
 describe("booking-form", () => {
+  it("shows other bookings on the chosen day and table, even hours apart", async () => {
+    setLocale("en");
+    const listBookings = async (date: string) =>
+      date === EDIT_BOOKING.bookingDate
+        ? [
+            EDIT_BOOKING,
+            {
+              ...EDIT_BOOKING,
+              id: "other",
+              contactName: "Ron",
+              bookingTime: "21:00:00",
+              partySize: 6,
+            },
+            { ...EDIT_BOOKING, id: "sat", contactName: "Eve", status: "seated" as const },
+            { ...EDIT_BOOKING, id: "gone", contactName: "Jo", status: "cancelled" as const },
+          ]
+        : [];
+    const { el } = await mountWidget<BookingForm>(
+      "dashboard-booking-form",
+      baseProps({ booking: EDIT_BOOKING, listBookings }),
+    );
+    const hint = () =>
+      [...el.shadowRoot!.querySelectorAll("[part=also-booked]")].map((row) =>
+        row.textContent?.replace(/\s+/g, " ").trim(),
+      );
+    await vi.waitFor(() =>
+      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
+    );
+    await setSelect(el, "booking-table", "t-1");
+    await vi.waitFor(() => expect(hint()).toEqual([]));
+    await setSelect(el, "booking-table", "t-2");
+    await vi.waitFor(() =>
+      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
+    );
+    await setInput(el, "booking-date", "2026-07-02");
+    await vi.waitFor(() => expect(hint()).toEqual([]));
+  });
+
   it("opens Edit at the standard desktop width", async () => {
     await page.viewport(1024, 768);
     try {

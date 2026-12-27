@@ -261,9 +261,16 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     );
 
     expect(listed).toEqual([
-      { id: first, tableId: t, guestName: "Ana", date: "2026-09-16", time: "09:30" },
-      { id: second, tableId: u, guestName: "Luis", date: "2026-09-16", time: "13:00" },
-      { id: last, tableId: t, guestName: "Eva", date: "2026-09-18", time: "21:00" },
+      { id: first, partySize: 2, tableId: t, guestName: "Ana", date: "2026-09-16", time: "09:30" },
+      {
+        id: second,
+        partySize: 2,
+        tableId: u,
+        guestName: "Luis",
+        date: "2026-09-16",
+        time: "13:00",
+      },
+      { id: last, partySize: 2, tableId: t, guestName: "Eva", date: "2026-09-18", time: "21:00" },
     ]);
     expect(
       await inTx((tx) =>

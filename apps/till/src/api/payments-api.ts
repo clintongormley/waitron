@@ -199,6 +199,7 @@ export interface ReceiptAdjustment {
  * `reference` (null for an integrated capture).
  */
 export type TenderBlock =
+  | { method: "other" }
   | { method: "unpaid" }
   | { method: "deferred" }
   | { method: "cash"; change: string }

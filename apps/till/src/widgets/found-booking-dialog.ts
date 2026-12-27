@@ -14,7 +14,7 @@ import {
   saveActionState,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import { paymentLines, paymentLineStyles } from "@waitron/ui/src/booking-payment-line.js";
+import * as bookingText from "@waitron/ui/src/booking-payment-line.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -27,7 +27,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -98,7 +98,8 @@ export class TillFoundBookingDialog extends LitElement {
   static override styles = [
     baseStyles,
     detailListStyles,
-    paymentLineStyles,
+    bookingText.paymentLineStyles,
+    bookingText.alsoBookedStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
@@ -298,7 +299,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.table"), booking.tableName)}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
-      ${paymentLines(booking.payments, currentLocale())}`;
+      ${bookingText.paymentLines(booking.payments, currentLocale())}`;
   }
 
   #fields(draft: Draft) {
@@ -346,6 +347,18 @@ export class TillFoundBookingDialog extends LitElement {
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           this.#edit({ tableId: event.detail.value })}
       ></wt-combobox>
+      ${
+        draft.tableId === NO_TABLE
+          ? nothing
+          : bookingText.alsoBooked(
+              [draft.bookingDate, draft.tableId, this.bookingId],
+              currentLocale(),
+              () => this.api.alsoBooked(this.bookingId, draft.tableId, draft.bookingDate),
+              ({ partySize }) =>
+                countText(partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
+              t("seat.bookings_failed"),
+            )
+      }
     </div>`;
   }
 

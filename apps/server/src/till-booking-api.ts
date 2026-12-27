@@ -13,6 +13,7 @@ import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
+import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
 import { whole } from "./floor-today-api.js";
 import type { Logger } from "./logger.js";
@@ -102,6 +103,29 @@ export function mountTillBookingApi(
     return c.body(null, 204);
   }
 
+  app.get("/api/bookings/:id/also-booked", (c) => {
+    c.header("Cache-Control", "no-store");
+    return run(c, log, async () => {
+      const session = await requireSession(deps, c);
+      const id = bookingId(c);
+      const tableId = requireUuidParam(c.req.query("tableId") ?? "", "TableId").toLowerCase();
+      const date = requirePeriod(c.req.query("date"), "date");
+      return c.json(
+        await deps.db.withReadTransaction(async (tx) => {
+          await found(tx, session, id);
+          await checkZones(tx, session, [{ tableId }]);
+          const rows = await bookingsForDay(tx, deps.tableRemovals ?? [], [tableId], {
+            fromDate: date,
+            throughDate: date,
+            includeSeated: true,
+          });
+          return rows
+            .filter((row) => row.id !== id)
+            .map(({ time, guestName, partySize }) => ({ time, guestName, partySize }));
+        }),
+      );
+    });
+  });
   app.get("/api/bookings/:id", (c) => {
     c.header("Cache-Control", "no-store");
     return run(c, log, async () => {

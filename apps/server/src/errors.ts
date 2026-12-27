@@ -65,7 +65,7 @@ declare module "@waitron/shared" {
     "department.operation_description_required": { departmentId: string | null };
     "table.delivery_in_progress": { tableId: string; workingOrderId: string };
     /** `field`: the form's field that asked for it. */
-    "invoice_delivery.email_unavailable": { field?: string };
+    "invoice_delivery.email_unavailable": { field?: string; receiptDepartmentId?: string | null };
     /** `field`: the form's field that asked for it. */
     "invoice_delivery.printer_invalid": { field?: string };
     "invoice_delivery.receipt_invalid": Record<string, never>;

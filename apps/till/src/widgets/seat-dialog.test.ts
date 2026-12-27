@@ -209,7 +209,14 @@ it("shows the booking first and sends only its ID when the guest arrives", async
   const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
     tableLabel: "8",
     booking,
+    warnings: [{ guestName: "Ron", tableLabel: "Table 8", time: "21:30" }],
   });
+  const warning = el.renderRoot.querySelector("[data-table-warning-band]")!;
+  expect(warning.textContent).toContain("Ron");
+  expect(
+    el.renderRoot.querySelector(".booking wt-button")!.compareDocumentPosition(warning) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   const seen = details(el);
   const card = el.renderRoot.querySelector("wt-card");
   expect(card?.textContent ?? "").toContain("Booked for 21:30");

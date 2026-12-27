@@ -319,6 +319,7 @@ export function bookingAdvanceServices(
       const document = (await currentDocuments(tx, [saleId])).get(saleId)!;
       return requestEmailDelivery(tx, document.documentSaleId, {
         ...req,
+        explainMissingContact: true,
         transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
       });
     },

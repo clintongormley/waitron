@@ -28,6 +28,7 @@ export interface InvoiceEmailLabels {
 export interface EmailDialogRefusal {
   recipient?: boolean;
   message?: string;
+  link?: { href: string; label: string };
   clearOnEdit?: boolean;
 }
 
@@ -38,6 +39,9 @@ export class WtInvoiceEmailDialog extends LitElement {
     css`
       :host {
         display: contents;
+      }
+      [slot="above"] {
+        margin-bottom: var(--wt-space-3);
       }
       wt-input {
         display: block;
@@ -198,6 +202,7 @@ export class WtInvoiceEmailDialog extends LitElement {
         ?stacked=${this.stackOnPhone && this.#phone.matches}
         .error=${bottom}
       >
+        ${bottom && refusal?.link ? html`<wt-button slot="above" variant="link" href=${refusal.link.href}>${refusal.link.label}</wt-button>` : nothing}
         <wt-button
           slot="cancel"
           variant="secondary"

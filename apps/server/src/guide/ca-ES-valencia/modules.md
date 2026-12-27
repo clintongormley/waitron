@@ -103,6 +103,7 @@ en una pestanya nova per no perdre el lloc a **Reserves**.
 
 Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que indiques.
 Al mòbil, tria el número del document al menú de la fila de la reserva.
+Si falta el correu de contacte i pots canviar la configuració del local, tria **Ves a Tiquets** per a afegir-lo.
 
 Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import

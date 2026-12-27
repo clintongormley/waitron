@@ -1,3 +1,4 @@
+import type { TableBooking } from "@waitron/ui/src/booking-payment-line.js";
 import { DrawerApi } from "./drawer-api.js";
 import type {
   BillsQuery,
@@ -137,6 +138,12 @@ export class FindBillApi extends DrawerApi {
   /** `authorizers` are who may approve a change by PIN. */
   getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
+  }
+  alsoBooked(id: string, tableId: string, date: string): Promise<TableBooking[]> {
+    return this.#request(
+      `/api/bookings/${encodeURIComponent(id)}/also-booked?${new URLSearchParams({ tableId, date })}`,
+      "GET",
+    );
   }
   async changeBooking(
     id: string,

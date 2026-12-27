@@ -28,7 +28,8 @@ import {
   type InvoiceDeliveryAttempt,
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
-import { canEmailInvoice } from "./invoice-email-contact.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { canEmailInvoice, resolveInvoiceEmailContact } from "./invoice-email-contact.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import {
   enqueueInvoiceReceipt,
@@ -163,7 +164,11 @@ export async function requestPrintDelivery(
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
-  request: Request & { recipient: string; transport: () => Promise<boolean> },
+  request: Request & {
+    recipient: string;
+    explainMissingContact?: boolean;
+    transport: () => Promise<boolean>;
+  },
 ): Promise<InvoiceDeliveryAttempt> {
   await expireInvoiceDeliveryClaims(tx);
   const replay = await replayed(
@@ -175,8 +180,14 @@ export async function requestEmailDelivery(
   if (replay !== undefined) return rowAttempt(replay);
   const [sale] = await tx.select({ id: sales.id }).from(sales).where(eq(sales.id, saleId));
   if (sale === undefined) throw new AppError("invoice_delivery.not_found", {});
-  if (!(await canEmailInvoice(tx, { kind: "sale", saleId }, await request.transport()))) {
-    throw new AppError("invoice_delivery.email_unavailable", {});
+  if (!(await request.transport())) throw new AppError("invoice_delivery.email_unavailable", {});
+  if (!(await resolveInvoiceEmailContact(tx, { kind: "sale", saleId }))) {
+    throw new AppError(
+      "invoice_delivery.email_unavailable",
+      request.explainMissingContact
+        ? { receiptDepartmentId: await VENUE_SERVICE.receiptDefaultDepartment(tx) }
+        : {},
+    );
   }
   const row = await reserveInvoiceDelivery(tx, saleId, {
     requestKey: request.requestKey,

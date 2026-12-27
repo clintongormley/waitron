@@ -378,6 +378,7 @@ anteriors. Prem la reserva per a veure’n les dades.
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
 Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tinga este permís.
+Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
 Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
 en el tauler, en **Reserves**, on un encarregat també pot decidir què fer amb els diners

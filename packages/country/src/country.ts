@@ -89,6 +89,7 @@ export const RECEIPT_LABEL_KEYS = [
   "cashTendered",
   "change",
   "card",
+  "otherPayment",
   "deferredPayment",
   "paymentMethodHeading",
   "paid",

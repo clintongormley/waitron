@@ -589,6 +589,26 @@ describe("bookings-screen", () => {
     expect(JSON.stringify(arg)).not.toContain("Z");
   });
 
+  it("shows another party on the same table in the edit window", async () => {
+    const listBookings = vi
+      .fn()
+      .mockResolvedValue([
+        ...BOOKINGS,
+        booking({ id: "bk-ron", tableId: "t-2", contactName: "Ron" }),
+      ]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listBookings }),
+    });
+    await flush(el);
+    await click(el, "edit-bk-early");
+    await vi.waitFor(() =>
+      expect(form(el).shadowRoot!.querySelector("[part=also-booked]")?.textContent).toContain(
+        "20:00 Ron",
+      ),
+    );
+    expect(listBookings).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the form pre-filled to edit a booking, then updates", async () => {
     const api = stubApi();
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });

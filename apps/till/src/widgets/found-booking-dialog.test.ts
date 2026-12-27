@@ -45,6 +45,14 @@ async function opened(
         { id: "table-5", label: "Terrace 5" },
       ]);
     }
+    if (path.endsWith("/also-booked")) {
+      const query = new URL(String(url), location.origin).searchParams;
+      return json(
+        query.get("tableId") === "table-3" && query.get("date") === "2027-01-09"
+          ? [{ time: "16:00", guestName: "Ron", partySize: 6 }]
+          : [],
+      );
+    }
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
@@ -95,6 +103,20 @@ async function guests(el: TillFoundBookingDialog, value: number) {
   send(field(el, "wt-count-row", "partySize"), "wt-count-change", { value });
   await el.updateComplete;
 }
+
+it("shows the other parties only for the selected table and date", async () => {
+  const { el } = await opened();
+  await changing(el);
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[part=also-booked]"))).toContain(
+      "Also booked: 16:00 Ron, 6 guests",
+    ),
+  );
+  send(field(el, "wt-input", "bookingDate"), "wt-change", { value: "2027-01-16" });
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[part=also-booked]"))).not.toContain("Ron"),
+  );
+});
 
 it("shows a booking's facts and payments, with no link and no line for a missing value", async () => {
   const { el } = await opened({ payments: [waitingDeposit()] });

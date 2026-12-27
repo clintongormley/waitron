@@ -420,6 +420,32 @@ describe("a booking payment (E1)", () => {
     ]);
   });
 
+  it("distinguishes a missing receipt contact from unavailable mail", async () => {
+    const id = await booking(null);
+    const saleId = await recordUndelivered(id, { kind: "ticket" });
+    const url = `/management-api/bookings/${id}/payments/${saleId}/invoice-deliveries`;
+    const email = () =>
+      send("POST", url, { recipient: "guest@example.com", requestKey: randomUUID() });
+    const { receiptDepartmentId } = (await storedSale(saleId)).sale;
+    expect(receiptDepartmentId).toBeTruthy();
+    try {
+      await inTx(venue, (tx) => setReceiptContact(tx));
+      expect(await email()).toMatchObject({
+        status: 409,
+        json: {
+          error: { code: "invoice_delivery.email_unavailable", params: { receiptDepartmentId } },
+        },
+      });
+      emailWorks = false;
+      expect((await email()).json).toEqual({
+        error: { code: "invoice_delivery.email_unavailable", params: {} },
+      });
+    } finally {
+      emailWorks = true;
+      await inTx(venue, (tx) => setReceiptContact(tx, "sala@example.test"));
+    }
+  });
+
   it("emails a booking's payment once per request key, and refuses another booking's sale", async () => {
     const bookingId = await booking(await tableIn());
     const other = await booking(await tableIn());
