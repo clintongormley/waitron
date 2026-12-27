@@ -1,3 +1,4 @@
+import { cancelLine } from "./testing/cancel-line.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { seedManager } from "@waitron/identity/test/fixtures.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -1916,6 +1917,7 @@ async function approvedCheckout(
   expired = false,
   mixed:
     boolean | "weight" | "free" | "separate" | "chosen" | "automatic" | "third" | "cheap" = false,
+  sides = false,
 ) {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   onTestFinished(() => void vi.useRealTimers());
@@ -1976,6 +1978,7 @@ async function approvedCheckout(
           );
           await addMember(tx, await requireMenuRoot(tx, full), { kind: "set_menu", menuId });
           if (mixed === "chosen" || mixed === "separate") {
+            const dish = body.dishes[0]!;
             const items = await tx.select().from(menuItems).where(eq(menuItems.menuId, menuId));
             const picks = items.map(({ id }) => ({
               menuItemId: id,
@@ -1986,11 +1989,17 @@ async function approvedCheckout(
             Object.assign(body, {
               dishes: [{ key: "lunch", kind: "set_menu", setMenuId: menuId, picks }],
             });
+            if (sides) {
+              for (const key of ["fish", "flan"] as const)
+                body.dishes.push({ ...dish, key, menuItemId: v.offer(key) });
+              body.expectedTotal = "48.00";
+            }
           }
           return publishWorkingMenu(tx, full);
         });
         if (mixed === "third")
           body.dishes.push({ ...body.dishes[0]!, key: "c", menuItemId: v.offer("fish") });
+        if (sides) return fixture;
         body.expectedTotal =
           mixed === "third"
             ? "43.00"
@@ -2043,22 +2052,22 @@ async function approvedCheckout(
       }),
     });
   const submissionId = randomUUID();
-  const pay = (pass: string, tip = "1.00") =>
+  const pay = (pass: string, tip = "1.00", retry?: string) =>
     write(
       pass,
       {
-        submissionId,
+        submissionId: retry ? randomUUID() : submissionId,
         table: {
           orderId: id,
           what: { kind: "everything" },
-          toBill: basket.expectedTotal,
+          toBill: retry ?? basket.expectedTotal,
           tip,
           receipt: { kind: "email", email: "guest@example.org", language: "en" },
         },
       },
       "https://example.org",
     );
-  return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider };
+  return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider, page };
 }
 
 it.each([false, true])(
@@ -3495,6 +3504,43 @@ it("gives a second phone its own bill while the first pays", async () => {
   expect(await db.select().from(workingOrderLines)).toMatchObject([
     { workingOrderId: first.acceptedBillId },
     { workingOrderId: second },
+  ]);
+});
+
+it("keeps portions aligned after staff remove a set dish and two more dishes sell out", async () => {
+  const { visit, v, pay, paymentDeps, provider, page } = await approvedCheckout(
+    false,
+    "chosen",
+    true,
+  );
+  const cancel = async (soldOut?: "fish" | "flan") => {
+    const bill = (await db.select().from(guestTableOrders).get())!.acceptedBillId;
+    const total = bill ? await inTx((tx) => storedOrderTotal(tx, bill)) : undefined;
+    page.checkoutId = randomUUID();
+    expect(await pay(visit.pass, "0.00", total)).toMatchObject({ payment: { state: "waiting" } });
+    const { workingOrderId, billPaymentId } = (await db
+      .select()
+      .from(payments)
+      .where(eq(payments.checkoutId, page.checkoutId))
+      .get())!;
+    if (soldOut) await inTx((tx) => updateProduct(tx, v.productId[soldOut], { available: false }));
+    expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
+    expect(
+      await settlePendingBillPayments({ ...paymentDeps, onlineProvider: async () => provider }),
+    ).toMatchObject({ failed: 1, errors: [] });
+    return workingOrderId;
+  };
+  const bill = await cancel();
+  const dish = (await db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.productId, v.productId.cold))
+    .get())!;
+  await inTx((tx) => cancelLine(tx, v.cfg, bill, dish.lineNo));
+  await cancel("fish");
+  await cancel("flan");
+  expect(await db.select().from(workingOrderLines)).toMatchObject([
+    { productId: v.productId.steak },
   ]);
 });
 

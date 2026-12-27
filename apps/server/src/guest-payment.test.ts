@@ -256,6 +256,54 @@ async function cancellableCheckout(other: boolean) {
   return { ...first, cancel };
 }
 
+it("records the phone payment when only the dish added by staff remains", async () => {
+  const first = await cancellableCheckout(false);
+  const { db, venue, deps, orderId, billId, partyId, pass, cancel } = first;
+  await cancel(first);
+  const drafts = `/api/parties/${partyId}/drafts`;
+  const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, billId));
+  const saved = await send(venue.app, venue.cookie, "PUT", drafts, {
+    expectedEdit,
+    billId,
+    draftId: null,
+    revision: 0,
+    lines: [{ menuItemId: venue.offerFor("Croquettes"), quantity: "1" }],
+  });
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  const { draft } = saved.json as {
+    draft: { id: string; revision: number; lines: { id: string }[] };
+  };
+  const added = await send(venue.app, venue.cookie, "POST", `${drafts}/${draft.id}/submit`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    intent: "pay-and-send",
+    dining: "eat_in",
+    submissionId: randomUUID(),
+    draftRevision: draft.revision,
+    expectedPartyRevision: await partyRevisionOf(venue, billId),
+    allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "fire" }],
+  });
+  expect(added.status, JSON.stringify(added.json)).toBe(200);
+  await cancel(phoneCheckout(venue, deps.ring, { orderId }, "30.00", "0.00"), true);
+  const { write, press, origin, provider, page } = phoneCheckout(
+    venue,
+    deps.ring,
+    { orderId },
+    "10.00",
+    "0.00",
+  );
+  expect(await write(pass, press, origin)).toMatchObject({ payment: { state: "waiting" } });
+  const paid = { state: "paid" as const, checkoutId: page.checkoutId, externalRef: randomUUID() };
+  expect(
+    await settlePendingBillPayments({
+      ...deps,
+      onlineProvider: async () => ({ ...provider, lookup: async () => paid }),
+    }),
+  ).toMatchObject({ received: 1, errors: [] });
+  expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }]);
+  expect(await db.select().from(ticketItems)).toHaveLength(1);
+});
+
 it("can cancel a retry by order ID after staff remove croquettes and octopus sells out", async () => {
   const first = await cancellableCheckout(true);
   const { db, venue, deps, orderId, billId, cancel } = first;

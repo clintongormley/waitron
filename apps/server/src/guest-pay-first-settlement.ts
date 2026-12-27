@@ -5,7 +5,7 @@ import {
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 import { centsToDecimal, decimalToCents, newCustomerText } from "@waitron/shared";
 import { canonicalJson, fingerprint } from "./parties.js";
@@ -45,7 +45,6 @@ export async function preparePaidGuestOrder(
   cfg: TradingContext,
   id: string,
   at: Date,
-  cancelling = false,
 ): Promise<{ change?: CheckoutChange } | undefined> {
   const checkout = await tx
     .select({ pending: approvedCheckout, bill: billPayments.workingOrderId })
@@ -157,25 +156,6 @@ export async function preparePaidGuestOrder(
   if (!meal && kept.length) {
     await remove(portions.flat().filter((id) => lines.has(id) && !rejected.includes(id)));
     unavailable.push(...kept.splice(0));
-  }
-  if (cancelling && meal) {
-    const remaining = (body.dishes as unknown[]).filter(
-      (_, i) => dishes[i]!.ids.length && !rejected.includes(dishes[i]!.ids[0]!),
-    );
-    const pending = {
-      ...checkout.pending,
-      body: { ...body, dishes: remaining, expectedTotal: centsToDecimal(meal) },
-      portions: portions.filter((ids) => ids.some((id) => lines.has(id) && !rejected.includes(id))),
-    };
-    await tx
-      .update(guestTableOrders)
-      .set({ pending })
-      .where(
-        and(
-          eq(guestTableOrders.acceptedBillId, checkout.bill),
-          sql`${guestTableOrders.pending} ->> '$.billPaymentId' = ${id}`,
-        ),
-      );
   }
   return { change: { kept, unavailable, empty: meal === 0, meal } };
 }
