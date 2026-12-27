@@ -244,7 +244,7 @@ export class FloorTableDialogs {
     );
   }
 
-  #detailsSheet(): TemplateResult | typeof nothing {
+  #detailsSheet(bookingMove: FloorBookingMove): TemplateResult | typeof nothing {
     const { host, layoutEdits, jobActions, deliveryMove } = this.options;
     const details = this.options.details();
     if (details === null) return nothing;
@@ -296,6 +296,13 @@ export class FloorTableDialogs {
         }),
       requestBill: (party, requested) => void jobActions.requestBill(party, requested, close),
       todayAction: (event) => layoutEdits.onTodayAction(event),
+      moveBooking:
+        host.canChangeToday && host.offlineAt === undefined && table.nextReservation?.due
+          ? () => {
+              close();
+              bookingMove.open(table);
+            }
+          : undefined,
       moveDelivery: host.canChangeToday ? deliveryMove.open : undefined,
     });
   }
@@ -466,7 +473,7 @@ export class FloorTableDialogs {
       },
     )}
     ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")}
-    ${leavingSheet(this.#detailsSheet())} ${leavingSheet(layoutEdits.seatsPrompt())}
+    ${leavingSheet(this.#detailsSheet(bookingMove))} ${leavingSheet(layoutEdits.seatsPrompt())}
     ${leavingSheet(layoutEdits.splitJoined())} ${this.#renameWindow()} ${layoutEdits.joinWith()}
     ${leavingSheet(deliveryMove.render())} ${leavingSheet(bookingMove.render())}`;
   }

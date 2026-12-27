@@ -764,6 +764,48 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
   expect(collect().query()).toBeNull();
 });
 
+it("opens the due booking picker from a seated table on a mapped phone floor", async () => {
+  const source = seated({
+    nextReservation: { time: "13:45", due: true },
+    today: {
+      placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId: null,
+      joinSeats: null,
+      zoneRevision: 0,
+    },
+  });
+  const getMoveBooking = vi.fn(async () => ({
+    booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+    authorizers: [],
+  }));
+  const el = await phone({
+    listZones: vi.fn(async () => [{ ...zone, hasPlan: true }]),
+    getTablesState: vi.fn(async () => [source, table9]),
+    getMoveBooking,
+  });
+  const mapped = () =>
+    floor(el)
+      ?.shadowRoot?.querySelector("wt-floor-map")
+      ?.shadowRoot?.querySelector('[data-table-id="t4"]');
+  await vi.waitFor(() => expect(mapped()).toBeInstanceOf(Element));
+  mapped()!.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+  );
+  await expect
+    .element(page.getByRole("button", { name: "Open the order", exact: true }))
+    .toBeVisible();
+  await page
+    .getByRole("button", { name: "Move the booking", exact: true })
+    .click({ timeout: 1500 });
+  await expect.element(page.getByRole("dialog", { name: "Choose a table" })).toBeVisible();
+  await expect.element(page.getByText("Garcia · 4 guests")).toBeVisible();
+  expect(getMoveBooking).toHaveBeenCalledWith("t4", "13:45", undefined);
+  expect(tableOrder(el)).toBeNull();
+});
+
 it("moves a due booking from Jobs without opening the order", async () => {
   const source = seated({ nextReservation: { time: "13:45", due: true } });
   const booking = { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 };

@@ -132,6 +132,7 @@ export class TillTableDetailsSheet extends LitElement {
   /** The table's saved name, said under a heading that is a name for today; null says nothing. */
   @property({ attribute: false }) savedName: string | null = null;
   @property({ attribute: false }) now?: number;
+  @property({ attribute: false }) moveBooking?: () => void;
   @property({ attribute: false }) allowOrders?: () => void;
   @property({ type: Boolean }) actions = false;
 
@@ -324,6 +325,13 @@ export class TillTableDetailsSheet extends LitElement {
               <wt-menu-row label=${t("table.allow_orders")}
                 >${table.party !== null ? tableActionIcon("table.allow_orders") : nothing}</wt-menu-row
               >
+            </button>`
+          : nothing
+      }
+      ${
+        this.moveBooking
+          ? html`<button type="button" data-row-choice @click=${this.moveBooking}>
+              <wt-menu-row label=${t("floor.move_booking")} chevron></wt-menu-row>
             </button>`
           : nothing
       }
