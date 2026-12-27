@@ -859,7 +859,7 @@ export const en = {
   "folders.close_named": "Close {name}",
 
   "nav.cloud": "Cloud services",
-  "cloud.intro": "After restoring a backup, connect the venue again.",
+  "cloud.access_disconnected": "Not connected to Waitron Cloud",
   "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
   "cloud.replacement_request": "Request reconnection",
   "cloud.replacement_reissue": "Get a fresh reconnection request",
@@ -6446,7 +6446,7 @@ export const es: Record<StringKey, string> = {
   "folders.close_named": "Cerrar {name}",
 
   "nav.cloud": "Servicios Cloud",
-  "cloud.intro": "Después de restaurar una copia, vuelve a conectar el local.",
+  "cloud.access_disconnected": "Sin conexión con Waitron Cloud",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",
   "cloud.replacement_request": "Solicitar reconexión",

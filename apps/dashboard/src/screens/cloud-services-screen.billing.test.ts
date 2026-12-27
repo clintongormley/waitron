@@ -302,6 +302,7 @@ it("offers to create a Cloud account when the venue is not connected", async () 
       code: "",
       configured: true,
       isPrimary: true,
+      errorReportsEnabled: true,
       signupUrl: `${ORIGIN}/signup`,
     }),
     Response.json(answer()),
@@ -313,6 +314,13 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   expect(link.getAttribute("href")).toBe(`${ORIGIN}/signup`);
   expect(link.target).toBe("_blank");
   expect(link.rel).toBe("noopener noreferrer");
+  const root = el.shadowRoot!;
+  const reports = root.querySelector("#error-reports-toggle")!;
+  const connect = root.querySelector("#connect")!;
+  expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
+  expect(connect.getAttribute("variant")).toBe("primary");
+  expect(root.querySelector("wt-disclosure")).toBeNull();
+  expect(root.querySelectorAll("#error-reports-toggle")).toHaveLength(1);
 });
 
 it("reads the plan once when the screen opens, not again for a status the person refreshes", async () => {

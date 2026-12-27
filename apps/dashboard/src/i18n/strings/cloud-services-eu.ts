@@ -1,7 +1,7 @@
 import { basqueUsersAndAccessRoles } from "./users-and-access-roles-eu.js";
 
 export const basqueCloudServices = {
-  "cloud.intro": "Segurtasun-kopia leheneratu ondoren, konektatu berriro lokala.",
+  "cloud.access_disconnected": "Waitron Cloudera konektatu gabe",
   "cloud.replacement_intro":
     "Konektatu berriro leheneratutako Waitron zerbitzari hau Clouden duen jatetxera.",
   "cloud.replacement_request": "Eskatu berriz konektatzea",

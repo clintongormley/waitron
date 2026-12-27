@@ -1,7 +1,7 @@
 import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
 
 export const galicianCloudServices = {
-  "cloud.intro": "Despois de restaurar unha copia de seguridade, volve conectar o local.",
+  "cloud.access_disconnected": "Sen conexión con Waitron Cloud",
   "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu restaurante en Cloud.",
   "cloud.replacement_request": "Solicita a reconexión",
   "cloud.replacement_reissue": "Obtén unha nova solicitude",

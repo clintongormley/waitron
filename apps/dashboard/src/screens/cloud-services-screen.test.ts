@@ -230,9 +230,10 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     });
     await flush(el);
     if (locale === "en") {
-      expect(el.shadowRoot!.textContent).toContain(
-        "After restoring a backup, connect the venue again.",
+      expect(el.shadowRoot!.querySelector(".first")?.textContent?.trim()).toBe(
+        "Not connected to Waitron Cloud",
       );
+      expect(el.shadowRoot!.textContent).not.toContain("After restoring a backup");
       expect(el.shadowRoot!.textContent).not.toContain(
         "Connect this venue to your Waitron Cloud account.",
       );

@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 import { catalanSignInAndShell } from "./sign-in-shell.js";
 
 export const catalanCloudAndEmail = {
-  "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
+  "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.replacement_intro":
     "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
   "cloud.replacement_request": "Sol·licita la reconnexió",
@@ -318,7 +318,7 @@ export const valencianCloudAndEmail = {
   "email.guest.insert": "Inserix",
   "cloud.other_business":
     "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
-  "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
+  "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":

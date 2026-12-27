@@ -73,6 +73,9 @@ export class CloudServicesScreen extends LitElement {
       h1 {
         margin: 0 0 var(--wt-space-4);
       }
+      .reports:has(+ *) {
+        margin-block-end: var(--wt-space-4);
+      }
       h2 {
         font-size: var(--wt-font-size-md);
         margin: var(--wt-space-5) 0 0;
@@ -1063,6 +1066,44 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
+    const reports =
+      s?.errorReportsEnabled === undefined
+        ? nothing
+        : html` <section class="reports" aria-labelledby="error-reports-heading">
+            <h2 id="error-reports-heading">${t("cloud.error_reports")}</h2>
+            <p>${t("cloud.error_reports_help")}</p>
+            ${
+              s.errorReportExample === undefined
+                ? html`<p>${t("cloud.error_reports_no_example")}</p>`
+                : html`<h3>${t("cloud.error_reports_example")}</h3>
+                    <wt-text-preview
+                      .label=${t("cloud.error_reports_example")}
+                      .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
+                    ></wt-text-preview>`
+            }
+            <p role="status">
+              ${t(s.errorReportsEnabled ? "cloud.error_reports_on" : "cloud.error_reports_off")}
+            </p>
+            ${
+              s.isPrimary
+                ? button(
+                    "error-reports-toggle",
+                    t(
+                      s.errorReportsEnabled
+                        ? "cloud.error_reports_turn_off"
+                        : "cloud.error_reports_turn_on",
+                    ),
+                    async () => {
+                      const { enabled } = await this.api.setCloudErrorReports(
+                        !s.errorReportsEnabled,
+                      );
+                      return { ...(this.status ?? s), errorReportsEnabled: enabled };
+                    },
+                  )
+                : nothing
+            }
+            ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
+          </section>`;
     const disconnected = () => {
       const { replacement, replacementError } = s;
       const approved = replacement?.state === "complete";
@@ -1071,7 +1112,9 @@ export class CloudServicesScreen extends LitElement {
       const approval = pending && !approved ? s.replacementApproval : null;
       const label = t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect");
       const connect =
-        s.isPrimary && !approved ? button("connect", label, () => this.#connect()) : nothing;
+        s.isPrimary && !approved
+          ? button("connect", label, () => this.#connect(), restored ? "secondary" : "primary")
+          : nothing;
       const action = () => {
         if (replacementError && replacementError !== "cloud.replacement_state_invalid")
           return nothing;
@@ -1088,7 +1131,12 @@ export class CloudServicesScreen extends LitElement {
         );
       };
       return html`
-        ${replacementError ? nothing : html`<p>${t(restored ? "cloud.replacement_intro" : "cloud.intro")}</p>`}
+        <p class="first">
+          <dashboard-status-dot tone="neutral"></dashboard-status-dot>
+          <span>${t("cloud.access_disconnected")}</span>
+        </p>
+        ${reports}
+        ${restored && !replacementError ? html`<p>${t("cloud.replacement_intro")}</p>` : nothing}
         ${
           replacement
             ? html`
@@ -1195,45 +1243,7 @@ export class CloudServicesScreen extends LitElement {
                     `
             }`
       }
-      ${
-        s?.errorReportsEnabled === undefined
-          ? nothing
-          : html` <section aria-labelledby="error-reports-heading">
-              <h2 id="error-reports-heading">${t("cloud.error_reports")}</h2>
-              <p>${t("cloud.error_reports_help")}</p>
-              ${
-                s.errorReportExample === undefined
-                  ? html`<p>${t("cloud.error_reports_no_example")}</p>`
-                  : html`<h3>${t("cloud.error_reports_example")}</h3>
-                      <wt-text-preview
-                        .label=${t("cloud.error_reports_example")}
-                        .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
-                      ></wt-text-preview>`
-              }
-              <p role="status">
-                ${t(s.errorReportsEnabled ? "cloud.error_reports_on" : "cloud.error_reports_off")}
-              </p>
-              ${
-                s.isPrimary
-                  ? button(
-                      "error-reports-toggle",
-                      t(
-                        s.errorReportsEnabled
-                          ? "cloud.error_reports_turn_off"
-                          : "cloud.error_reports_turn_on",
-                      ),
-                      async () => {
-                        const { enabled } = await this.api.setCloudErrorReports(
-                          !s.errorReportsEnabled,
-                        );
-                        return { ...(this.status ?? s), errorReportsEnabled: enabled };
-                      },
-                    )
-                  : nothing
-              }
-              ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
-            </section>`
-      }
+      ${s.configured && s.state === "not_connected" ? nothing : reports}
     </wt-card>`;
   }
 }
