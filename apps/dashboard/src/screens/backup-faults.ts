@@ -216,7 +216,9 @@ export function continuousDetail(stream: StreamSettingsView, behind?: AlertView)
     failure ??
     (status.state === "paused"
       ? { code: "backup.stream_paused", params: {} }
-      : status.state === "streaming" && behind && spareOf(behind.params) === spare
+      : (status.state === "streaming" || status.state === "opening") &&
+          behind &&
+          spareOf(behind.params) === spare
         ? behind
         : undefined);
   const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));

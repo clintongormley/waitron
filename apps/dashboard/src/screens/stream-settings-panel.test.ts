@@ -818,16 +818,22 @@ describe("stream-settings-panel: once set up", () => {
     expect(q(el, "[data-test=stream-last], [data-test=stream-lag]")).toBeNull();
   });
 
-  it("uses the current Behind alert and removes it when cleared", async () => {
-    const { el } = await mount(stubApi({}, ON), {
-      behind: alert("backup.stream_behind", { minutes: 22 }),
-    });
-    expect(text(el, "wt-lozenge")).toBe("Behind");
-    expect(text(el, "[data-test=stream-state]")).toBe(t("backup.fault.stream_behind.reason"));
-    el.behind = undefined;
-    await flush(el);
-    expect(q(el, "wt-lozenge")).toBeNull();
-  });
+  it.each([
+    ON,
+    withStatus({ ...STREAMING, state: "opening", lastConfirmedUploadAt: null, lagMs: 22 * 60_000 }),
+  ])(
+    "uses the current Behind alert and removes it when cleared ($status.state)",
+    async (stream) => {
+      const { el } = await mount(stubApi({}, stream), {
+        behind: alert("backup.stream_behind", { minutes: 22 }),
+      });
+      expect(text(el, "wt-lozenge")).toBe("Behind");
+      expect(text(el, "[data-test=stream-state]")).toBe(t("backup.fault.stream_behind.reason"));
+      el.behind = undefined;
+      await flush(el);
+      expect(q(el, "wt-lozenge")).toBeNull();
+    },
+  );
 
   it("explains a paused copy under the confirmed time", async () => {
     const { el } = await mount(
