@@ -4,7 +4,7 @@ import { guard } from "lit/directives/guard.js";
 import { until } from "lit/directives/until.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
-import { fill } from "./i18n/bill-money-strings.js";
+import { billMoneyWords, fill } from "./i18n/bill-money-strings.js";
 import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
 /** What a booking's payment line reads of the payment. */
@@ -14,7 +14,12 @@ export interface BookingPaymentFacts {
   invoiceNumber: string;
   total: string;
   issuedOn: string;
-  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  outcome: {
+    kind: "kept" | "given_back";
+    on: string;
+    place?:
+      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+  } | null;
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
   usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
 }
@@ -24,6 +29,12 @@ export const paymentLineStyles = css`
   [part="booking-payment-line"] {
     display: block;
     color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  [part="booking-drawer-failed"],
+  wt-data-table::part(booking-drawer-failed) {
+    display: block;
+    color: var(--wt-color-warning);
     font-size: var(--wt-font-size-sm);
   }
   [part="booking-payment-word"] {
@@ -111,7 +122,10 @@ export function paymentLine(
 }
 
 /** What became of the payment, or null while it still waits. */
-export function paymentState(payment: BookingPaymentFacts, locale: string): string | null {
+export function paymentState(
+  payment: BookingPaymentFacts,
+  locale: string,
+): string | TemplateResult | null {
   const said = words(locale);
   if (payment.usedOn !== null) {
     const { table, refunded, refundedOutside } = payment.usedOn;
@@ -129,9 +143,33 @@ export function paymentState(payment: BookingPaymentFacts, locale: string): stri
   const { outcome } = payment;
   if (outcome === null) return null;
   if (outcome.kind === "kept") return said["payment.state_kept"];
-  return said["payment.state_given_back"].replace("{date}", () =>
-    formatAbsoluteDate(outcome.on, locale),
-  );
+  const date = formatAbsoluteDate(outcome.on, locale);
+  const place = outcome.place;
+  const pattern =
+    place === "outside_waitron"
+      ? said["payment.state_outside"]
+      : place
+        ? said["payment.state_drawer"]
+        : said["payment.state_given_back"];
+  const [before, after] = pattern.split("{date}");
+  const printer = typeof place === "object" ? place.name : "";
+  return html`${before!.replace("{printer}", () => printer)}<span part="booking-payment-word"
+      >${date}</span
+    >${after}`;
+}
+
+export function waitingForDrawer(payment: BookingPaymentFacts) {
+  const place = payment.outcome?.place;
+  return typeof place === "object" && place.opening === "waiting";
+}
+
+export function drawerWarning(payment: BookingPaymentFacts, locale: string) {
+  const place = payment.outcome?.place;
+  return typeof place === "object" && place.opening === "failed"
+    ? html`<span part="booking-drawer-failed"
+        >${billMoneyWords(locale)["bill_pay.drawer_failed"]}</span
+      >`
+    : nothing;
 }
 
 /** The payments, each with what became of it under it: parts, which whoever draws them styles. */
@@ -144,6 +182,6 @@ export function paymentLines<T extends BookingPaymentFacts>(
     const state = paymentState(payment, locale);
     return html`<span part="booking-payment-line"
         >${paymentLine(payment, locale, href?.(payment))}</span
-      >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}`;
+      >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${drawerWarning(payment, locale)}`;
   });
 }

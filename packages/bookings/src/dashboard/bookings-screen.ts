@@ -47,7 +47,8 @@ import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
-import { paymentLineStyles } from "@waitron/ui/src/booking-payment-line.js";
+import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
+import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import { BookingActions } from "./booking-actions.js";
@@ -88,6 +89,10 @@ export class BookingsScreen extends LitElement {
   @property({ attribute: false }) invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"];
   @property({ attribute: false })
   permissionContinuation?: DashboardModuleContext["permissionContinuation"];
+  readonly #drawerCheck = new TickingClock(this, 5_000, undefined, {
+    startOnConnect: false,
+    onTick: () => this.api.liveData?.invalidate([{ type: "print_jobs" }]),
+  });
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -166,6 +171,7 @@ export class BookingsScreen extends LitElement {
 
   #load(): Promise<void> {
     this.#actions.errorKey = null;
+    this.#drawerCheck.stop();
     this.#queries.release("bookings");
     return this.#reload();
   }
@@ -193,6 +199,9 @@ export class BookingsScreen extends LitElement {
         },
         (value) => {
           this.bookings = value;
+          if (value.some((booking) => booking.payments.some(waitingForDrawer)))
+            this.#drawerCheck.start();
+          else this.#drawerCheck.stop();
           this.bookingsDate = date;
           this.#resolveAddress();
         },

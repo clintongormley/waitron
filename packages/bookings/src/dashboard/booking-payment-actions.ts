@@ -1,5 +1,14 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import {
+  cashFrom,
+  readRefundDrawer,
+  rememberRefundDrawer,
+} from "@waitron/ui/src/bill-money/cash-from.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -17,6 +26,7 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
+  readFailure,
   refusedPermission,
   signInInPlace,
   type DashboardPermissionContinuation,
@@ -28,6 +38,7 @@ import type {
   BookingPayment,
   CloseAnswer,
   ConfirmedPayment,
+  PaymentDeliveryWays,
 } from "./client.js";
 
 export type CloseAction = "no_show" | "cancel";
@@ -77,14 +88,13 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
-/** Keep, or Cash refund: the answers on No-show and Cancel; Refund… offers only Cash refund. */
 type Choice = "keep" | "give_back";
 
 function close(
   api: BookingApi,
   action: CloseAction,
   id: string,
-  req: { payments: ConfirmedPayment[]; deposit?: Choice },
+  req: { payments: ConfirmedPayment[]; deposit?: Choice; place?: string },
 ): Promise<CloseAnswer> {
   return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
 }
@@ -111,14 +121,17 @@ function sendChoice(
   choice: Choice,
   booking: Booking,
   waiting: readonly BookingPayment[],
+  drawer: string,
 ): Promise<CloseAnswer> {
+  const place = drawer === "none" ? "outside_waitron" : drawer;
   if (closing.action !== "refund")
     return close(api, closing.action, booking.id, {
       payments: namedPayments(booking),
       deposit: choice,
+      ...(choice === "give_back" ? { place } : {}),
     });
   const [{ saleId, left, invoiceNumber }] = waiting as [BookingPayment];
-  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber });
+  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber, place });
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
@@ -127,6 +140,8 @@ const CARRIED_CHOICE = "bookings.close-choice";
 interface CarriedChoice {
   closing: ClosingBooking;
   choice: Choice;
+  drawer: string;
+  drawers: PaymentDeliveryWays["drawers"] | null;
 }
 
 function sumOf(amounts: readonly string[]): Decimal {
@@ -155,68 +170,6 @@ function paidLine(payments: readonly BookingPayment[], name: string): string {
       left: formatMoney(left, locale),
     });
   return tf(`payment.paid_${kind}`, { name, amount: formatMoney(left, locale) });
-}
-
-/** Which corrected documents the payments make: receipts, invoices, or both. */
-function documentsKind(payments: readonly BookingPayment[]): "ticket" | "full" | "both" {
-  const kinds = new Set(payments.map((p) => p.kind));
-  return kinds.size > 1 ? "both" : kinds.has("full") ? "full" : "ticket";
-}
-
-/** The venue printer a payment's corrective prints on, or null when it does not print. */
-function printsOn(payment: BookingPayment): string | null {
-  const goes = payment.correctiveGoes;
-  return typeof goes === "object" && goes !== null ? goes.printer : null;
-}
-
-/** How the corrected documents reach the guest: one line per venue printer and kind of document
- * printed there, then one for those emailed; one going neither way gets no line. */
-function quietLines(payments: readonly BookingPayment[]): string[] {
-  const printers = new Map<string, Set<BookingPayment["kind"]>>();
-  const emailed: BookingPayment[] = [];
-  for (const payment of payments) {
-    const printer = printsOn(payment);
-    if (printer !== null)
-      printers.set(printer, (printers.get(printer) ?? new Set()).add(payment.kind));
-    else if (payment.correctiveGoes === "email") emailed.push(payment);
-  }
-  const ways = [...printers].flatMap(([printer, kinds]) =>
-    (["ticket", "full"] as const)
-      .filter((kind) => kinds.has(kind))
-      .map((kind) => ({ printer, kind })),
-  );
-  const kindsOf = (group: readonly BookingPayment[]) => [...new Set(group.map((p) => p.kind))];
-  const count = (group: readonly BookingPayment[], kind: BookingPayment["kind"]) =>
-    group.filter((p) => p.kind === kind).length;
-  // A line says "a", not "the", when this close corrects a document of its kind that the line does
-  // not carry, whether that one goes another way or gets no line at all.
-  const many = (kind: BookingPayment["kind"], line: readonly BookingPayment[]) =>
-    count(payments, kind) > count(line, kind);
-  const lines = ways.map(({ printer, kind }) =>
-    tf(
-      `payment.quiet_prints_${kind}${
-        many(
-          kind,
-          payments.filter((p) => printsOn(p) === printer),
-        )
-          ? "_shared"
-          : ""
-      }`,
-      { printer },
-    ),
-  );
-  if (emailed.length > 0) {
-    const kind = documentsKind(emailed);
-    const shared = kindsOf(emailed).filter((each) => many(each, emailed));
-    lines.push(
-      t(
-        kind === "both" && shared.length === 1
-          ? `payment.quiet_emailed_both_shared_${shared[0]!}`
-          : `payment.quiet_emailed_${kind}${shared.length > 0 ? "_shared" : ""}`,
-      ),
-    );
-  }
-  return lines;
 }
 
 /** The correctives `answer` says could not be emailed, among those the confirmation showing
@@ -251,6 +204,7 @@ function notSentOf(
 export class BookingPaymentActions extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 15);
@@ -258,8 +212,16 @@ export class BookingPaymentActions extends LitElement {
       p {
         margin: 0 0 var(--wt-space-2);
       }
-      p.quiet {
+      wt-placeholder {
+        block-size: var(--wt-field-height);
+      }
+      .refund-place {
         color: var(--wt-color-text-muted);
+      }
+      wt-combobox,
+      wt-placeholder,
+      .refund-place {
+        margin-block-start: var(--wt-space-4);
       }
       .answers {
         display: flex;
@@ -276,6 +238,11 @@ export class BookingPaymentActions extends LitElement {
   @property({ attribute: false }) bookings: readonly Booking[] = [];
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) date = "";
+  @state() private drawers: PaymentDeliveryWays["drawers"] | null = null;
+  @state() private drawer = "";
+  @state() private refunding = false;
+  @state() private attempted = false;
+  @state() private unavailable = false;
   @state() private sending: Choice | null = null;
   @state() private error = "";
   /** The permission a refusal named, which the next press signs in for before it sends. */
@@ -293,18 +260,80 @@ export class BookingPaymentActions extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("closing")) {
+      this.refunding = false;
       this.error = "";
       this.refused = null;
       this.reread = null;
       this.#paymentsChanged = false;
       if (this.closing) {
         this.#shown = this.closing;
+        if (this.closing.action === "refund") void this.#openRefund(this.closing);
         this.#from = this.date;
       }
     }
     if (changed.has("bookings") && this.#paymentsChanged) this.#takeReread();
     if (changed.has("permissionContinuation") && this.permissionContinuation)
       this.#resume(this.permissionContinuation.takeHandOver(CARRIED_CHOICE));
+  }
+
+  #drawerRead = 0;
+  @state() private drawerFailure?: ReturnType<typeof readFailure>;
+  readonly #loading = new FirstListRead(
+    this,
+    () => !!this.#active && this.refunding && !this.drawers && !this.drawerFailure,
+    { locale: currentLocale },
+  );
+
+  #readNotice() {
+    const copy = readStateCopy(currentLocale());
+    if (this.drawerFailure) {
+      const { message, unreachable } = this.drawerFailure;
+      return firstReadNotice(
+        unreachable ? "unreachable" : { failed: message },
+        copy,
+        () => this.#openRefund(this.#active!),
+        true,
+      );
+    }
+    const { view } = this.#loading;
+    return html`${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+    ${firstReadNotice(view, copy, undefined, true)}`;
+  }
+
+  async #openRefund(active: ClosingBooking): Promise<void> {
+    const read = ++this.#drawerRead;
+    if (!this.refused && !this.#paymentsChanged) this.error = "";
+    this.refunding = true;
+    this.drawer = "";
+    this.attempted = this.unavailable = false;
+    this.drawerFailure = undefined;
+    this.drawers = null;
+    try {
+      const { drawers } = await this.api.readPaymentDelivery(active.booking.id);
+      if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
+      this.drawers = drawers;
+      this.drawer = drawers.length ? (readRefundDrawer(drawers) ?? "") : "none";
+      await this.updateComplete;
+      this.#focusRefund();
+    } catch (error) {
+      if (read === this.#drawerRead && this.#active === active && this.refunding)
+        this.drawerFailure = readFailure(error, t("payment.drawers_load_failed"));
+    }
+  }
+
+  #focusRefund() {
+    this.renderRoot
+      .querySelector<HTMLElement>("wt-combobox, wt-form-actions wt-button[variant=primary]")
+      ?.focus();
+  }
+
+  async #back() {
+    if (!this.refunding || this.#active?.action === "refund") return this.#stop();
+    this.refunding = false;
+    if (this.refused === "sale.refund") this.refused = null;
+    if (!this.refused && !this.#paymentsChanged) this.error = "";
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>(".answers wt-button:last-child")?.focus();
   }
 
   get #active(): ClosingBooking | null {
@@ -325,8 +354,10 @@ export class BookingPaymentActions extends LitElement {
       refunding === null
         ? asksBeforeClosing(found)
         : found.payments.some((p) => p.saleId === refunding && p.waiting);
-    if (stillAsks) this.reread = found;
-    else
+    if (stillAsks) {
+      this.reread = found;
+      if (refunding === null) this.refunding = false;
+    } else
       this.#drop({
         code: refunding === null ? "booking.payments_changed" : "advance.not_waiting",
         reread: false,
@@ -370,7 +401,8 @@ export class BookingPaymentActions extends LitElement {
     try {
       const booking = this.reread ?? active.booking;
       const waiting = this.#waiting(booking, active);
-      const answer = await sendChoice(this.api, active, choice, booking, waiting);
+      const answer = await sendChoice(this.api, active, choice, booking, waiting, this.drawer);
+      if (choice === "give_back") rememberRefundDrawer(this.drawer);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
         notice: notSentOf(waiting, answer, booking.contactName),
@@ -380,6 +412,13 @@ export class BookingPaymentActions extends LitElement {
     } catch (error) {
       if (active.action === "refund" && codeOf(error) === "advance.not_waiting") {
         this.#drop({ code: "advance.not_waiting", reread: true });
+        return;
+      }
+      if (codeOf(error) === "drawer.assignment_changed") {
+        this.drawers = this.drawers!.filter(({ id }) => id !== this.drawer);
+        this.drawer = "";
+        this.attempted = this.unavailable = true;
+        void this.updateComplete.then(() => this.#focusRefund());
         return;
       }
       this.error = codeMessage(codeOf(error));
@@ -393,6 +432,17 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #press(choice: Choice): void {
+    if (choice === "give_back" && this.#active) {
+      if (!this.refunding) {
+        void this.#openRefund(this.#active);
+        return;
+      }
+      if (!this.drawer) {
+        this.attempted = true;
+        this.#focusRefund();
+        return;
+      }
+    }
     void (this.refused === null ? this.#send(choice) : this.#signIn(choice));
   }
 
@@ -403,7 +453,7 @@ export class BookingPaymentActions extends LitElement {
       return;
     this.signingIn = choice;
     const closing = { ...active, booking: this.reread ?? active.booking };
-    const value: CarriedChoice = { closing, choice };
+    const value: CarriedChoice = { closing, choice, drawer: this.drawer, drawers: this.drawers };
     await signInInPlace(continuation, this.refused, { key: CARRIED_CHOICE, value });
     this.signingIn = null;
     if (this.isConnected) this.#resume(continuation.takeHandOver(CARRIED_CHOICE));
@@ -411,7 +461,10 @@ export class BookingPaymentActions extends LitElement {
 
   #resume(carried: unknown): void {
     if (carried === undefined) return;
-    const { closing, choice } = carried as CarriedChoice;
+    const { closing, choice, drawer, drawers } = carried as CarriedChoice;
+    this.refunding = choice === "give_back";
+    this.drawer = drawer;
+    this.drawers = drawers;
     if (this.closing === null) {
       this.#shown = this.resumed = closing;
       this.#from = this.date;
@@ -430,7 +483,7 @@ export class BookingPaymentActions extends LitElement {
     return html`<wt-button
       variant=${variant}
       ?loading=${busy === choice}
-      ?disabled=${busy !== null && busy !== choice}
+      ?disabled=${(busy !== null && busy !== choice) || (this.refunding && this.attempted && !this.drawer)}
       @click=${() => this.#press(choice)}
       >${label}</wt-button
     >`;
@@ -458,14 +511,32 @@ export class BookingPaymentActions extends LitElement {
         this.#stop();
       }}
     >
-      <p>${refund ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}</p>
-      ${quietLines(waiting).map((line) => html`<p class="quiet">${line}</p>`)}
+      <p>
+        ${this.refunding ? tf("payment.refund_to", { left: amount, name }) : paidLine(waiting, name)}
+      </p>
+
       ${
-        refund
-          ? nothing
+        this.refunding
+          ? !this.drawers
+            ? this.#readNotice()
+            : cashFrom({
+                locale: currentLocale(),
+                drawers: this.drawers,
+                value: this.drawer,
+                attempted: this.attempted,
+                unavailable: this.unavailable,
+                busy: !!(this.sending || this.signingIn),
+                outsideWaitron: true,
+                choose: (id) => {
+                  this.drawer = id;
+                  if (!this.drawers?.length)
+                    void this.updateComplete.then(() => this.#focusRefund());
+                  this.unavailable = false;
+                },
+              })
           : html`<div class="answers">
               ${this.#choice("keep", tf("payment.keep", { amount }))}
-              ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}
+              ${this.#choice("give_back", tf("payment.refund_choice", { amount }))}
             </div>`
       }
       <wt-form-actions slot="footer" .error=${this.error}>
@@ -473,12 +544,18 @@ export class BookingPaymentActions extends LitElement {
           slot="cancel"
           variant="secondary"
           ?disabled=${this.sending !== null || this.signingIn !== null}
-          @click=${() => this.#stop()}
+          @click=${() => this.#back()}
           >${t("action.back")}</wt-button
         >
         ${
-          refund
-            ? this.#choice("give_back", tf("payment.cash_refund", { amount }), "primary")
+          this.refunding && this.drawers
+            ? this.#choice(
+                "give_back",
+                tf(`payment.${shown.action}_${this.drawer === "none" ? "outside" : "drawer"}`, {
+                  amount,
+                }),
+                "primary",
+              )
             : nothing
         }
       </wt-form-actions>

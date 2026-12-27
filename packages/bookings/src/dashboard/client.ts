@@ -49,6 +49,7 @@ export interface DocumentPrinters {
 
 /** The ways a payment's document can go now. */
 export interface PaymentDeliveryWays {
+  drawers: { id: string; name: string }[];
   receipt: DocumentPrinters;
   invoice: DocumentPrinters;
   emailAvailable: boolean;
@@ -144,7 +145,7 @@ export class BookingApi {
    * any it named. */
   cancelBooking(
     id: string,
-    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back"; place?: string },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
@@ -152,17 +153,17 @@ export class BookingApi {
   /** As {@link cancelBooking}. */
   markNoShow(
     id: string,
-    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back"; place?: string },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 
-  /** Gives the whole of what is left of one waiting payment back in cash, as the confirmation
+  /** Gives the whole of what is left of one waiting payment back, as the confirmation
    * showed it. */
   refundBookingPayment(
     id: string,
     saleId: string,
-    req: { amount: string; invoiceNumber: string },
+    req: { amount: string; invoiceNumber: string; place: string },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(
       `/management-api/bookings/${id}/payments/${saleId}/give-back`,

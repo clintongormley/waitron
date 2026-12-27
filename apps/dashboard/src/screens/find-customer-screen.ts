@@ -1,3 +1,4 @@
+import { paymentLineStyles } from "@waitron/ui/src/booking-payment-line.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ref } from "lit/directives/ref.js";
@@ -76,6 +77,7 @@ export class FindCustomerScreen extends LitElement {
     ListRefusalActions.styles,
     OrderPrinting.styles,
     baseStyles,
+    paymentLineStyles,
     pageTitleStyles,
     titleRowStyles,
     tableTextLinkStyles,
@@ -157,7 +159,11 @@ export class FindCustomerScreen extends LitElement {
   #bookings?: CustomerBookingsView;
   #started = false;
   #openedFrom?: HTMLElement;
-  readonly #search = new CustomerSearch(this, () => this.api);
+  readonly #search = new CustomerSearch(
+    this,
+    () => this.api,
+    () => this.#bookings,
+  );
   readonly #copy = new CustomerCopy(this, () => this.api);
   readonly #retry = new PanelRetry(this, "wt-data-table, .more, .booking-read", async () => {
     const booking = this.bookingFailure;

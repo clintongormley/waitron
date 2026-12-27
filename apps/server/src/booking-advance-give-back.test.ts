@@ -93,6 +93,7 @@ function giveBack(
   const core = services(opts);
   return core.withIssuance(venue().db, (tx) =>
     core.giveBackBookingAdvance(tx, {
+      place: "outside_waitron",
       saleId,
       payment,
       authz: { managementSessionId: opts.session ?? adminSession },
@@ -189,7 +190,7 @@ const chooseReceiptPrinter = (receiptPrinterId: string | null) =>
 afterEach(() => chooseReceiptPrinter(null));
 
 describe("giveBackBookingAdvance, from the dashboard", () => {
-  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, no money moved, and piece 4's waiting list no longer lists it", async () => {
+  it("K1: gives back €40.00 whole, R5 by differences, one given_back row, refunded outside Waitron, and piece 4's waiting list no longer lists it", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const payment = await shownFor(party.advanceSaleId);
     expect(payment.amount).toBe("40.00");
@@ -232,8 +233,17 @@ describe("giveBackBookingAdvance, from the dashboard", () => {
       ...before,
       sales: before.sales! + 1,
       records: before.records! + 1,
+      refunds: before.refunds! + 1,
       outcomes: before.outcomes! + 1,
       deliveries: before.deliveries! + 1,
+    });
+    expect(
+      venue().db.get(sql`select method, state, applied_amount from refunds
+      where sale_id = ${party.advanceSaleId}`),
+    ).toEqual({
+      method: "outside_waitron",
+      state: "completed",
+      applied_amount: 4000,
     });
     expect(await waitingOn(party.billId)).not.toContain(party.advanceSaleId);
   });
@@ -458,6 +468,22 @@ describe("Refund… through the bookings route", () => {
     };
   }
 
+  it("a drawer no longer offered refuses the refund without a corrective", async () => {
+    const post = bookingRoutes();
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const { amount, invoiceNumber } = await shownFor(party.advanceSaleId);
+    const before = written();
+    const res = await post(
+      `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
+      { amount, invoiceNumber, place: randomUUID() },
+    );
+    expect(res).toMatchObject({
+      status: 409,
+      json: { error: { code: "drawer.assignment_changed" } },
+    });
+    expect(written()).toEqual(before);
+  });
+
   it("K1 answers 200 with its corrective, given back", async () => {
     const post = bookingRoutes();
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
@@ -465,7 +491,7 @@ describe("Refund… through the bookings route", () => {
 
     const res = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     );
 
     const [filed] = await outcomesOf(party.advanceSaleId);
@@ -495,7 +521,7 @@ describe("Refund… through the bookings route", () => {
 
     const res = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     );
 
     expect(res).toEqual({
@@ -525,7 +551,7 @@ describe("Refund… through the bookings route", () => {
 
     const refused = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     ).finally(() => refusing.mockRestore());
 
     expect(filings).toBe(1);

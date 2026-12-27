@@ -353,7 +353,12 @@ export interface DashboardBookingPayment {
   left: string | null;
   purpose: "deposit" | "advance";
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
-  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  outcome: {
+    kind: "kept" | "given_back";
+    on: string;
+    place?:
+      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+  } | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
@@ -397,6 +402,7 @@ export interface CustomerBookingsHost {
 
 /** Bookings on a page that is not the module's own. */
 export interface CustomerBookingsView {
+  refreshBooking(id: string): Promise<DashboardCustomerBooking>;
   /** The booking's ⋮, or `nothing` when it has no action left. */
   menu(booking: DashboardCustomerBooking): TemplateResult | typeof nothing;
   /** A line for each payment, and what became of it. In a table its parts are

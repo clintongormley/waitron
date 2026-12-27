@@ -120,6 +120,7 @@ async function credit(
       saleIds,
       payments,
       outcome,
+      place: "outside_waitron",
       authz: { managementSessionId: adminSession },
       personId: venue().adminId,
     }),

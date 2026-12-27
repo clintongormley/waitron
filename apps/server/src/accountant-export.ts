@@ -784,6 +784,12 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
         window(sql`${refunds.completedAt}`),
         notExists(
           tx
+            .select({ id: advanceOutcomes.id })
+            .from(advanceOutcomes)
+            .where(eq(advanceOutcomes.refundId, refunds.id)),
+        ),
+        notExists(
+          tx
             .select({ id: invoiceCorrectionRefunds.id })
             .from(invoiceCorrectionRefunds)
             .innerJoin(
@@ -802,12 +808,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .orderBy(asc(refunds.completedAt), asc(refunds.id));
 }
 
-/**
- * Refunds of a ticket's payment completed within `window`, by calendar date, that no corrective
- * covers: a plain refund, or one of a correction closed with no corrective. One of a correction
- * still open or filed is not listed. A bill refund is never listed: what it gives back is owed on
- * the bill again.
- */
+/** A bill refund is left out because it makes the money due on the bill again. */
 async function listRefundsWithoutCorrective(
   tx: Transaction,
   window: (column: SQL) => SQL,

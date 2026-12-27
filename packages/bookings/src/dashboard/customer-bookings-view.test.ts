@@ -190,6 +190,34 @@ describe("opening a booking by its id", () => {
     expect(form().open).toBe(true);
   });
 
+  it("shows where a past booking was refunded in the customer's facts", async () => {
+    const { view, facts, factsOpen } = await results([], {
+      "GET /management-api/bookings/bk-past": {
+        ...PAST,
+        payments: [
+          {
+            ...PAST.payments[0]!,
+            outcome: { kind: "given_back", on: "2026-11-19", place: "outside_waitron" },
+          },
+          {
+            ...PAST.payments[0]!,
+            saleId: "second",
+            outcome: {
+              kind: "given_back",
+              on: "2026-11-19",
+              place: { name: "Bar", opening: "failed" as const },
+            },
+          },
+        ],
+      },
+    });
+    await view.open("bk-past");
+    await expect.poll(factsOpen).toBe(true);
+    expect(facts().textContent).toContain("Refunded outside Waitron · 19 Nov 2026");
+    expect(facts().textContent).toContain("Refunded from Bar drawer · 19 Nov 2026");
+    expect(facts().textContent).toContain("Drawer didn’t open");
+  });
+
   it("reads one that is on no row, and shows a past one's facts", async () => {
     const { view, facts, factsOpen, form } = await results([], {
       "GET /management-api/bookings/bk-past": PAST,

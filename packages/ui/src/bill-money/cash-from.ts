@@ -35,6 +35,7 @@ export function cashFrom({
   busy,
   attempted,
   unavailable,
+  outsideWaitron = false,
   choose,
 }: {
   locale: string;
@@ -43,23 +44,31 @@ export function cashFrom({
   busy: boolean;
   attempted: boolean;
   unavailable?: boolean;
+  outsideWaitron?: boolean;
   choose: (id: string) => void;
 }) {
   const words = billMoneyWords(locale);
+  const label = words[outsideWaitron ? "give_back.money_from" : "give_back.cash_from"];
+  const last = words[outsideWaitron ? "tender.outside_waitron" : "give_back.no_drawer"];
+  if (outsideWaitron && !drawers.length && !unavailable)
+    return html`<div class="refund-place">${label}</div>
+      <strong>${last}</strong>`;
+  const missing = words[outsideWaitron ? "give_back.choose_place" : "give_back.choose_drawer"];
   const options: ComboboxOption[] = drawers.map(({ id, name }) => ({
     value: id,
     label: fill(words["give_back.drawer"], { printer: name }),
   }));
-  options.push({ value: "none", label: words["give_back.no_drawer"], fixed: true });
+  options.push({ value: "none", label: last, fixed: true });
   return html`<wt-combobox
     name="drawer"
     search="auto"
     required
-    label=${words["give_back.cash_from"]}
+    label=${label}
+    .preserveOrder=${outsideWaitron}
     .options=${options}
     .value=${value}
     .disabled=${busy}
-    .error=${attempted && !value ? words[unavailable ? "give_back.drawer_unavailable" : "give_back.choose_drawer"] : ""}
+    .error=${attempted && !value ? (unavailable ? words["give_back.drawer_unavailable"] : missing) : ""}
     @wt-change=${(e: CustomEvent<{ value: string }>) => choose(e.detail.value)}
   ></wt-combobox>`;
 }

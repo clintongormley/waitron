@@ -427,6 +427,7 @@ export interface BookingCloser {
   personId: string;
   /** Keep or give back the payments `payments` names. */
   deposit?: "keep" | "give_back";
+  place?: string;
 }
 
 /** A payment a close credited, its corrective's invoice number, and whether an email of that
@@ -454,6 +455,7 @@ async function closeWithPayments(
   const credited = await by.core.creditBookingAdvances(tx, {
     saleIds: links.map((link) => link.saleId),
     payments: by.payments,
+    ...(by.place === undefined ? {} : { place: by.place }),
     outcome,
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
@@ -503,6 +505,7 @@ export async function refundBookingPayment(
   by: {
     core: Pick<BookingAdvanceServices, "giveBackBookingAdvance">;
     payment: ConfirmedAdvance;
+    place: string;
     /** The session whose person the corrective's `sale.rectify` check reads. */
     managementSessionId: string;
     personId: string;
@@ -514,6 +517,7 @@ export async function refundBookingPayment(
   const credited = await by.core.giveBackBookingAdvance(tx, {
     saleId,
     payment: by.payment,
+    place: by.place,
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
   });

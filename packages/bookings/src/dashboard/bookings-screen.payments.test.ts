@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { LiveData, codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS, t } from "./strings.js";
 import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
@@ -83,6 +83,7 @@ beforeEach(async () => {
   setLocale("en");
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanupWidgets();
   setLocale(locale);
 });
@@ -182,6 +183,55 @@ describe("a booking's payments", () => {
         line.textContent!.replace(/\s+/g, " ").trim(),
       ),
     );
+
+  it("checks a waiting drawer until it expires without a job event", async () => {
+    const liveData = new LiveData();
+    const api = stubApi([], { liveData });
+    const el = await mount(api);
+    const list = (opening: "waiting" | "failed") => {
+      const outcome = { ...CASH.outcome, place: { name: "Bar", opening } };
+      return [{ ...ACME, payments: [{ ...CASH, outcome }] }];
+    };
+    vi.useFakeTimers();
+    vi.mocked(api.listBookings)
+      .mockResolvedValueOnce(list("waiting"))
+      .mockResolvedValue(list("failed"));
+    liveData.invalidate([{ type: "bookings" }]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(el.shadowRoot!.textContent).toContain("Refunded from Bar drawer");
+    expect(el.shadowRoot!.textContent).not.toContain("Drawer didn’t open");
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(el.shadowRoot!.textContent).toContain("Drawer didn’t open");
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(api.listBookings).toHaveBeenCalledTimes(3);
+  });
+
+  it("names the refund place and flags only a failed drawer opening", async () => {
+    const payments = [
+      { ...CASH, outcome: { ...CASH.outcome, place: { name: "Bar", opening: "failed" as const } } },
+      {
+        ...CASH,
+        saleId: "other",
+        outcome: { ...CASH.outcome, place: { name: "Terrace", opening: "done" as const } },
+      },
+      {
+        ...CASH,
+        saleId: "outside",
+        outcome: { ...CASH.outcome, place: "outside_waitron" as const },
+      },
+    ];
+    const el = await mount(stubApi([{ ...ACME, payments }]));
+    expect(wideRows(el).map((row) => row[1])).toEqual([
+      "Refunded from Bar drawer · 14 Dec 2026",
+      "Refunded from Terrace drawer · 14 Dec 2026",
+      "Refunded outside Waitron · 14 Dec 2026",
+    ]);
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
+        row.textContent!.includes("Drawer didn’t open"),
+      ),
+    ).toEqual([true, false, false]);
+  });
 
   it.each([
     [

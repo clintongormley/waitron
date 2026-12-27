@@ -1,19 +1,9 @@
 import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
-import { and, eq, inArray, or } from "drizzle-orm";
-import { DRAWER_QUEUE_WAIT_MS, PRINT_JOB_LEASE_MS } from "@waitron/printing";
-import {
-  drawerEntries,
-  isReceiptPrinter,
-  printers,
-  printJobs,
-  type Transaction,
-  billPayments,
-  refunds,
-  tenders,
-  withTransaction,
-} from "@waitron/db";
+import { and, eq, or } from "drizzle-orm";
+import { refundDrawers } from "./refund-drawers.js";
+import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
   readJsonBody,
@@ -25,7 +15,7 @@ import { checkBillActor, requireSettledBill, requireDashboardPermission } from "
 import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
-import { type BillBalance, readBillBalance } from "./bill-balance.js";
+import { readBillBalance } from "./bill-balance.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
@@ -48,42 +38,6 @@ const run = createErrorBoundary(
   },
   "orders.failed",
 );
-
-async function refundDrawers(tx: Transaction, bill: BillBalance, now: number) {
-  const ids = bill.payments.flatMap((payment) => payment.refunds.map((refund) => refund.id));
-  if (!ids.length) return undefined;
-  const rows = await tx
-    .select({
-      id: drawerEntries.refundId,
-      name: printers.name,
-      state: printJobs.status,
-      created: printJobs.createdAt,
-      claimed: printJobs.claimedAt,
-      error: printJobs.lastError,
-    })
-    .from(drawerEntries)
-    .innerJoin(printers, and(eq(printers.id, drawerEntries.printerId), isReceiptPrinter()))
-    .leftJoin(
-      printJobs,
-      and(eq(printJobs.id, drawerEntries.refundId), eq(printJobs.kind, "drawer")),
-    )
-    .where(inArray(drawerEntries.refundId, ids));
-  function opening(job: (typeof rows)[number]) {
-    if (job.state === "queued") {
-      const age = now - Date.parse(job.created!);
-      return age >= DRAWER_QUEUE_WAIT_MS || age < -DRAWER_QUEUE_WAIT_MS ? "failed" : "waiting";
-    }
-    if (job.state === "printing") {
-      if (!job.claimed) return "unknown";
-      const age = now - Date.parse(job.claimed);
-      return age >= PRINT_JOB_LEASE_MS || age < -PRINT_JOB_LEASE_MS ? "unknown" : "waiting";
-    }
-    if (job.state === "failed" && job.error === "print_job.drawer_outcome_unknown")
-      return "unknown";
-    return job.state ?? "unknown";
-  }
-  return new Map(rows.map((row) => [row.id, { name: row.name, opening: opening(row) }]));
-}
 
 export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
   app.post("/management-api/orders/:id/terminal-refund", (c) =>
@@ -108,7 +62,11 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
           const now = new Date();
           const bill = await readBillBalance(tx, id, { dashboard: true, showTimeZone: true, now });
-          const byRefund = await refundDrawers(tx, bill, now.getTime());
+          const byRefund = await refundDrawers(
+            tx,
+            bill.payments.flatMap((payment) => payment.refunds.map((refund) => refund.id)),
+            now.getTime(),
+          );
           return {
             ...bill,
             payments: bill.payments.map((payment) => ({

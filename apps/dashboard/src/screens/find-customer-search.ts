@@ -1,3 +1,5 @@
+import type { CustomerBookingsView } from "@waitron/dashboard-kit";
+import { waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { FoundVisitDto } from "../api/orders-api.js";
@@ -27,6 +29,7 @@ export class CustomerSearch implements ReactiveController {
   constructor(
     private readonly host: ReactiveControllerHost,
     private readonly api: () => Pick<DashboardApi, "findCustomers">,
+    private readonly bookings: () => CustomerBookingsView | undefined,
   ) {
     host.addController(this);
   }
@@ -71,6 +74,21 @@ export class CustomerSearch implements ReactiveController {
     clearTimeout(this.#timer);
   }
 
+  #watchDrawers(run: number) {
+    const view = this.bookings();
+    const waiting = this.rows?.filter(({ booking }) => booking?.payments.some(waitingForDrawer));
+    if (!view || !waiting?.length) return;
+    this.#timer = setTimeout(async () => {
+      for (const row of waiting) {
+        const updated = await view.refreshBooking(row.booking!.id).catch(() => undefined);
+        if (run !== this.#run) return;
+        if (updated) row.booking = updated;
+      }
+      this.host.requestUpdate();
+      this.#watchDrawers(run);
+    }, 5_000);
+  }
+
   async #read(pages: number): Promise<void> {
     clearTimeout(this.#timer);
     const run = ++this.#run;
@@ -85,6 +103,7 @@ export class CustomerSearch implements ReactiveController {
       if (run !== this.#run) return;
       if (answer.state !== "ready") throw new Error("The box could not build its search list.");
       this.rows = answer.rows;
+      this.#watchDrawers(run);
       this.timeZone = answer.timeZone;
       this.hasMore = answer.more;
       this.#pages = pages;

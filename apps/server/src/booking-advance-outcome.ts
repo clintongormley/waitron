@@ -1,7 +1,13 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
 import { and, eq } from "drizzle-orm";
-import { advanceOutcomes, billAdvances, billPayments, type Transaction } from "@waitron/db";
+import {
+  advanceOutcomes,
+  billAdvances,
+  billPayments,
+  tenders,
+  type Transaction,
+} from "@waitron/db";
 import type {
   ConfirmedAdvance,
   CreditBookingAdvancesRequest,
@@ -22,6 +28,9 @@ import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig } from "./trading-context.js";
+import { enqueueRefundDrawer } from "./receipt-print.js";
+import { insertRefundReservation, refundPrint } from "./tender-refund-reservation.js";
+import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { readVenuePrinters } from "./venue-printers.js";
 
 type Documents = Awaited<ReturnType<typeof currentDocuments>>;
@@ -59,17 +68,6 @@ export async function refuseWaitingAdvances(
     throw new AppError("booking.payments_changed", {});
 }
 
-/**
- * Credits whole, by `creditToZero`, each of `saleIds` still waiting (`advancesLeftWaiting`), in
- * their order, and records `outcome` for it with what was left; a payment not waiting is skipped.
- * Refuses `booking.payments_changed` unless those waiting are exactly `payments`, by sale, amount
- * left and current document number; when none waits and none was named it returns at once.
- * Answers, for each corrective, its invoice number and whether an email of it is on its way: the attempt Find a bill shows
- * as current is an email that has not failed.
- * Moves no money. Refuses while the box waits for its time, and while a correction is open on the
- * payment or on the invoice a correction of it is filed against; the caller's transaction then
- * writes nothing.
- */
 export async function creditBookingAdvances(
   tx: Transaction,
   deps: Parameters<typeof creditToZero>[1] & { admission: TradingAdmission },
@@ -80,7 +78,10 @@ export async function creditBookingAdvances(
   const documents = await refuseUnlessConfirmed(tx, left, req.payments);
   if (left.size === 0) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  const reading = deps.clock.now();
+  await deps.backend.refuseUntilRecordable(tx, reading);
+  if (req.outcome === "given_back" && req.place === undefined)
+    throw new AppError("management.request_invalid", { field: "place" });
   const venue = await readVenuePrinters(tx);
   const credited: { saleId: string; correctiveSaleId: string }[] = [];
   for (const saleId of req.saleIds) {
@@ -98,9 +99,58 @@ export async function creditBookingAdvances(
       req.authz,
       { reason: "article_80", personId: req.personId, askedAt: null, venue },
     );
+    let refundId: string | null = null;
+    if (req.outcome === "given_back") {
+      const [tender] = await tx
+        .select({ id: tenders.id })
+        .from(tenders)
+        .where(eq(tenders.saleId, saleId));
+      const outside = req.place === "outside_waitron";
+      const fields = {
+        saleId,
+        tenderId: tender!.id,
+        appliedAmount: decimalToCents(amount),
+        tipAmount: 0,
+        reason: documents.get(saleId)!.invoiceNumber,
+      };
+      const refund = await insertRefundReservation(tx, cfg, {
+        ...fields,
+        method: outside ? "outside_waitron" : "cash",
+        submissionId: correctiveSaleId,
+        fingerprint: refundPrint({
+          ...fields,
+          manualConfirmed: false,
+          ...(outside ? { outside: true } : { drawer: req.place! }),
+        }),
+        authorizedBy: req.personId,
+        requestedBy: req.personId,
+        createdAt: reading.instant.toISOString(),
+      });
+      refundId = refund.id;
+      await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
+        ...(!outside ? { drawer: req.place! } : {}),
+        ...(credited.length === 0
+          ? {
+              openDrawer: (done, printers) =>
+                enqueueRefundDrawer(
+                  tx,
+                  cfg,
+                  done.id,
+                  req.personId,
+                  {
+                    authorizedBy: req.personId,
+                    viaOverride: false,
+                  },
+                  printers,
+                ),
+            }
+          : {}),
+      });
+    }
     await tx.insert(advanceOutcomes).values({
       advanceSaleId: saleId,
       correctiveSaleId,
+      refundId,
       outcome: req.outcome,
       amount: decimalToCents(amount),
       recordedBy: req.personId,
@@ -144,7 +194,7 @@ export async function recordGivenBackOnBill(
 }
 
 /**
- * Gives back in cash the whole of what is left of the booking's payment `saleId`, as
+ * Gives back the whole of what is left of the booking's payment `saleId`, as
  * {@link creditBookingAdvances} credits it with `given_back`, once `payment` names what is left.
  * Refuses `advance.not_waiting` when it is not waiting: a bill took it off, nothing is left, or it
  * was already kept or given back.
@@ -162,6 +212,7 @@ export async function giveBackBookingAdvance(
   return creditBookingAdvances(tx, deps, cfg, {
     saleIds: [req.saleId],
     payments: [req.payment],
+    place: req.place,
     outcome: "given_back",
     authz: req.authz,
     personId: req.personId,

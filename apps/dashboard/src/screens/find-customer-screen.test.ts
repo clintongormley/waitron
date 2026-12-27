@@ -60,6 +60,29 @@ async function searched(answer: FoundVisitDto[] = ROWS, options = {}) {
   return { ...mounted, find };
 }
 
+it("checks a waiting refund drawer until the search gets its result", async () => {
+  const booking = structuredClone(BO);
+  const payment = booking.booking!.payments[0]!;
+  const place = { name: "Bar", opening: "waiting" as const };
+  payment.waiting = false;
+  payment.outcome = { kind: "given_back", on: "2026-12-24", place };
+  const find = vi.fn().mockResolvedValue(found([booking]));
+  const { root, request } = await mountFind(find);
+  vi.useFakeTimers();
+  input(root).dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Bo" } }));
+  await vi.advanceTimersByTimeAsync(300);
+  const updated = structuredClone(booking.booking!);
+  Object.assign(updated.payments[0]!.outcome!.place!, { opening: "failed" });
+  request.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(updated);
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(find).toHaveBeenCalledTimes(1);
+  expect(text(rows(root)[0]!)).toContain("Refunded from Bar drawer");
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(text(rows(root)[0]!)).toContain("Drawer didn’t open");
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(request.mock.calls.filter(([url]) => url.endsWith("/b1"))).toHaveLength(2);
+});
+
 it("opens ready to type, with only the field, and one letter alone asks nothing", async () => {
   const { root, request } = await mountFind(vi.fn());
   await expect.poll(() => root.activeElement).toBe(input(root));

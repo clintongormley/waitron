@@ -930,7 +930,7 @@ For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy
 
 When the box supplies refund destinations, use [`refundChoices(offers, payments, options)`](../../packages/ui/src/bill-money/way-lines.ts). Pass the staff language (`locale`), selected id (`chosen`), a refusal formatter (`reason`) and a callback that receives the selected offer (`choose`). Set `requested` to cap each limit and `busy` to disable choices during submission. Pass the drawer chooser as `afterCash` to show it directly below Cash while Cash is selected.
 
-Pass [`cashFrom()`](../../packages/ui/src/bill-money/cash-from.ts) as `afterCash` when staff choose a drawer. Supply `locale`, the available `drawers` (each with `id` and `name`), the selected `value`, `busy` and a `choose(id)` callback. Start with `readRefundDrawer(drawers) ?? ""`. Block submission on an empty value and set `attempted` to show the error. If a drawer disappears, clear the value and set `unavailable` too. After a successful refund, call `rememberRefundDrawer(id)`. The list sorts drawer labels in the page language and puts **Not from a drawer** last. That choice (`"none"`) leaves the last drawer in memory.
+Pass [`cashFrom()`](../../packages/ui/src/bill-money/cash-from.ts) as `afterCash` when staff choose a drawer. Supply `locale`, the available `drawers` (each with `id` and `name`), the selected `value`, `busy` and a `choose(id)` callback. Start with `readRefundDrawer(drawers) ?? ""`. Block submission on an empty value and set `attempted` to show the error. If a drawer disappears, clear the value and set `unavailable` too. After a successful refund, call `rememberRefundDrawer(id)`. The list sorts drawer labels in the page language and puts **Not from a drawer** last. That choice (`"none"`) leaves the last drawer in memory. For booking refunds, pass `outsideWaitron: true`. The field keeps your drawer order and puts **Outside Waitron** last. With no drawers it shows that choice as plain text. Supply `"none"` for this choice and record the refund outside Waitron.
 
 For rows you build yourself, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s tip sheet keeps its own layout. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, maximum amount (`most`) and `choose` callback. Pass `detail` only when a method needs a line under its name. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
 
@@ -3517,7 +3517,9 @@ refunded, in its own words for the locale. `href(payment)` returns the document'
 its number a link; leave it out for plain text, as the till does. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
-texts alone.
+texts alone. For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
+drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out `place` when it is unknown. If you draw the two lines yourself, add
+`drawerWarning(payment, locale)` below them for a failed opening.
 
 ### Dashboard editor parent link
 

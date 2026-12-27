@@ -1,3 +1,4 @@
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import "./errors.js";
 import { inArray } from "drizzle-orm";
 import { printers, receiptRollColumns, type Transaction } from "@waitron/db";
@@ -108,6 +109,7 @@ export async function readBookingPaymentDelivery(
     };
   };
   return {
+    drawers: await readRefundDrawers(tx),
     receipt: await choices("receipt"),
     invoice: await choices("invoice"),
     emailAvailable: await canEmail(tx, deps, departmentId),

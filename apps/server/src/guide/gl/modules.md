@@ -98,7 +98,7 @@ o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
 Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
 Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento. Cando deixa de
-estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu en efectivo ou se se
+estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
 descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
 **8,00 € devoltos fóra de Waitron**. Se tes acceso
 a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo
@@ -110,7 +110,7 @@ Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai
 
 Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
-o importe para conservar os cartos ou **Devolver** o importe **en efectivo** para rexistrar a devolución en efectivo.
+o importe para conservar os cartos ou **Devolver…** para escoller de onde saen os cartos.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
 o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba. Nun móbil,
 **Cancela** é **Cancela a reserva**, no menú da fila da reserva.
@@ -121,10 +121,14 @@ Volve escoller unha para iniciar sesión como alguén que os teña. Waitron apli
 
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
 Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de 40,00 €…**.
-Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Se escolles **Devolver** o importe
-**en efectivo**, rexístrase a devolución en efectivo de todo o que queda e Waitron rectifica
+Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
+
+Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. En **De onde saen os cartos**,
+escolle o caixón do que sacas o efectivo. Comproba a elección antes de confirmar. Waitron lembra
+o último caixón usado neste navegador. Se devolviches os cartos por outro medio, escolle **Fóra de Waitron**
+para rexistralo sen abrir ningún caixón. Se non hai caixóns, só verás **Fóra de Waitron**.
 
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura

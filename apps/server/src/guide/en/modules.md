@@ -89,7 +89,7 @@ above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
 The booking lists each payment with its kind, invoice number, amount and date and, once it is no
-longer waiting, what became of it: kept by the restaurant, refunded in cash, or used on a bill, with
+longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,
 open the number to see the document over the list for its issue date. You can open it in a new tab
@@ -100,8 +100,8 @@ document by number in the booking's row menu.
 If the contact email is missing, use **Go to Receipts** to add it if you can change venue settings.
 
 When a booking holds a payment no bill has taken off yet, **No-show** and **Cancel** each open a
-dialog that says what the guest paid. Choose **Keep** to keep the money, or **Cash refund** to
-record it as refunded in cash. Either way, Waitron corrects the payment's receipt or invoice to zero
+dialog that says what the guest paid. Choose **Keep** to keep the money, or **Refund…** to
+choose where the money comes from. Either way, Waitron corrects the payment's receipt or invoice to zero
 straight away. **Back** in the dialog closes it and leaves the booking as it was. On a phone,
 **Cancel** is **Cancel booking** in the booking's row menu.
 
@@ -111,9 +111,13 @@ choose one again to sign in as someone who has them, and Waitron then makes that
 
 A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
 booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialog that says
-how much to refund to the guest. **Cash refund** records the whole of what is left as refunded in
-cash, and Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
+how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
+
+For either refund you also need **Give cash refunds**. Under **Where the money comes from**,
+choose the drawer you take the cash from. Check the choice before you confirm. Waitron remembers
+the last drawer used in this browser. If you returned the money another way, choose **Outside
+Waitron** to record it without opening a drawer. With no drawers, you see only **Outside Waitron**.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)

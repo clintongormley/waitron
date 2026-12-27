@@ -92,7 +92,7 @@ límite de factura simplificada, y no se registra nada mientras el servidor espe
 su hora.
 
 La reserva muestra cada pago con su tipo, su número de factura, su importe y su fecha y, cuando ya
-no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió en efectivo o se usó en
+no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
 **Facturas**, pulsa el número para ver el documento sobre la lista de su fecha de emisión. Puedes
@@ -104,8 +104,7 @@ Si falta el correo de contacto y puedes cambiar los ajustes del local, elige **I
 
 Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el
-importe para conservar el dinero, o **Devolver** el importe **en efectivo** para registrarlo como
-devuelto en efectivo. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
+importe para conservar el dinero, o **Devolver…** para elegir de dónde sale el dinero. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
 ese momento. **Volver** en el diálogo lo cierra y deja la reserva como estaba. En el móvil,
 **Cancelar** es **Cancelar reserva**, en el menú de la fila de la reserva.
 
@@ -116,9 +115,13 @@ opción.
 
 Un pago pendiente tiene **Devolver…**, sea cual sea el estado de la reserva. En el móvil, está en
 el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €…**. Abre un diálogo que dice
-cuánto devolver al cliente. **Devolver** el importe **en efectivo** registra como devuelto en
-efectivo todo lo que queda, y Waitron rectifica a cero el ticket o la factura del pago en ese
+cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
+
+Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. En **De dónde sale el dinero**,
+elige el cajón del que sacas el efectivo. Comprueba la elección antes de confirmar. Waitron recuerda
+el último cajón usado en este navegador. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
+para registrarlo sin abrir un cajón. Si no hay cajones, solo verás **Fuera de Waitron**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)
