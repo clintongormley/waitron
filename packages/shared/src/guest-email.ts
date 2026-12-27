@@ -1,3 +1,10 @@
+import type { Decimal } from "./money.js";
+
+export interface CollectionCancellation {
+  number: number;
+  amount: Decimal;
+}
+
 /** A full stop between words can also be an abbreviation or a missing space. */
 export function guestEmailIssue(text: string, ready: boolean) {
   if (text.length > 300) return "long";

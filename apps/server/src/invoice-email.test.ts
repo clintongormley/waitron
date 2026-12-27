@@ -1,3 +1,4 @@
+import { decimal, guestMenuWords } from "@waitron/shared";
 import { textPart } from "./testing/mail-text.js";
 import sharp from "sharp";
 import { sampleImage } from "@waitron/media/testing/sample-image.js";
@@ -470,6 +471,24 @@ describe("invoice SMTP transport", () => {
       ).toEqual({ status: "sent" });
       expect(rig.messages[0]).toContain(`Subject: ${caption}`);
       expect(textPart(rig.messages[0]!)).toBe(body);
+      const message = await composeInvoiceEmail({
+        document,
+        cancellation: { number: 42, amount: decimal("2.00") },
+      });
+      const [sender, ...receipt] = body.split("\n");
+      const price = locale === "en-GB" ? "€2.00" : "2,00 €";
+      const sentence =
+        guestMenuWords(locale, "es").text.cardReturn!.replace("{price}", price) + ".";
+      const [name, heading, line, blank, ...rest] = message.text.split("\n");
+      expect(name).toBe(sender);
+      expect(heading).toContain("42");
+      expect(line).toBe(sentence);
+      expect(blank).toBe("");
+      expect(rest).toEqual(receipt);
+      expect(message.subject).toBe(caption);
+      expect(message.html).toContain(heading);
+      expect(message.html).toContain(sentence);
+      expect(message.html!.indexOf(sentence)).toBeLessThan(message.html!.indexOf(caption));
       const pdf = (await attachmentText(rig.messages[0]!)).replace(/\s+/g, " ");
       expect(pdf).toContain(caption);
     } finally {

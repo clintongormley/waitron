@@ -14,11 +14,11 @@ import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
-import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
+import { type CollectionCancellation, formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
-import { invoiceOrderLabel } from "./i18n/invoice-email-message.js";
+import { cancellationOpening, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export interface InvoiceEmailPrivacy {
   privacyNoticeUrl: string | null;
@@ -87,12 +87,14 @@ export async function composeInvoiceEmail({
   cloud,
   orderUrl,
   receipt,
+  cancellation,
   logo,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
   logo?: MailLogo;
   orderUrl?: string;
+  cancellation?: CollectionCancellation;
   receipt?: Record<string, string>;
   cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
@@ -135,6 +137,13 @@ export async function composeInvoiceEmail({
       ...(image && { logo: image.size }),
       sender,
       title: caption,
+      ...(cancellation && {
+        opening: cancellationOpening(
+          locale,
+          cancellation.number,
+          moneySpacing(formatMoney(cancellation.amount, locale), locale),
+        ),
+      }),
       ...(body && { body }),
       highlight: { label: labels.taxTotalColumn, value: amount },
       ...(badge && { badge }),

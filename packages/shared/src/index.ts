@@ -1,4 +1,4 @@
-export { guestEmailIssue } from "./guest-email.js";
+export { guestEmailIssue, type CollectionCancellation } from "./guest-email.js";
 export { makeBrowserUuid } from "./browser-uuid.js";
 export { isDashboardAssetPath, isDashboardPath } from "./app-surfaces.js";
 // Excluded from coverage by path in vitest.config.ts: @vitest/coverage-v8 has reported phantom
