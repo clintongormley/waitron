@@ -493,6 +493,7 @@ it("cancels an alert email left from an earlier alert episode", async () => {
 it.each([
   ["ca-ES", "ca-ES-valencia", "ca-ES"],
   ["ca-ES-valencia", "es", "ca-ES-valencia"],
+  ["gl-ES", "es", "gl-ES"],
   [null, "ca-ES", "ca-ES"],
   ["fr-FR", "ca-ES-valencia", "ca-ES-valencia"],
   ["es-ES", "ca-ES", "es-ES"],

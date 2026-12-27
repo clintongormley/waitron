@@ -1,3 +1,4 @@
+import { fullDiskSubject } from "./testing/i18n/account-mail-words.js";
 import * as notices from "./text-email.js";
 import { runBoxEmailDuty } from "./testing/box-email-duty.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -586,6 +587,15 @@ describe("runBoxEmailDuty", () => {
     ]);
     await d.tick();
     expect(d.send).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the full disk warning directly in Galician", async () => {
+    const d = duty();
+    const manager = { ...ANNA, localLanguage: "gl-ES" as const };
+    d.state.recipients = [manager];
+    d.state.diskSince = at(1);
+    await d.tick();
+    expect(d.sent()[0]?.subject).toContain(fullDiskSubject);
   });
 
   it("a box found full and low at once emails only the full disk", async () => {

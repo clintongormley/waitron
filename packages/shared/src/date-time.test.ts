@@ -125,6 +125,9 @@ it("keeps full dates at their stated day and projects timestamps into the select
   expect(formatAbsoluteTime("1970-01-01T00:00:07Z", "en-GB", monrovia)).toBe(
     "31 Dec 1969 23:15:37",
   );
+  expect(formatNumericMinute(new Date("2026-01-01T22:05:00Z"), "en-GB", "Asia/Tokyo")).toBe(
+    "02/01/2026 07:05",
+  );
   expect(formatNumericMinute(new Date(2026, 0, 1, 0, 5), "ja")).toBe("2026/01/01 00:05");
 });
 

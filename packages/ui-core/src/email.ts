@@ -255,3 +255,5 @@ export function renderNotice(
 }
 export { backupEmailWords, type BackupState, type BackupEmailFacts } from "./email/backup.js";
 export { BACKUP_STOPPED_EMAIL_WORDS } from "./email/i18n/backup.js";
+export * from "./email/box-alert.js";
+export * from "./email/i18n/box-emails.js";

@@ -41,6 +41,8 @@ files:
 
 Keep existing inputs (including Ready’s ca and gl). Accept en-GB, es-ES, ca-ES, ca-ES-valencia and gl-ES and use the selected tag for HTML lang. Accept a short plain-text greeting name and escape it when rendering. Accept invitation roles from a closed list. Cloud builds the staff privacy link from the verified address. Have `relay-smtp.ts` compose from revalidated facts, Cloud’s sender and verified links. Preserve PDF checks. Keep D786’s checked logo and issuer on receipts, invoices, corrections and copies. Reject logo input for every other email. Refuse free text, subjects, bodies, HTML and arbitrary links from the box for all emails. Exclude Cloud’s own account mail and the box’s mail-server test.
 
+For a cancelled collection order, accept one optional value with the invoice email containing the order number and refund amount (watcher, 27 December 2026 at 07:59 CET). Reuse #7464’s title and sentence above the corrective receipt. One Cloud test checks the wording and placement in all five languages.
+
 **One line for the owner alongside the pictures** — “Cloud keeps the checked restaurant logo and issuer on receipts, invoices, corrections and copies. It accepts no logo from the box for other emails and no free text for any email.”
 
 Test `relay-staff-notices`, `relay-paid-capture` and `relay-worker` against Mailpit for five-language parity, rejected inputs and unchanged attachments. Check the missing bills sentence in all five languages. Check that receipts, invoices, corrections and copies retain D786’s checked logo and issuer, that every other email rejects logo input and that all emails reject free text from the box.
@@ -63,6 +65,8 @@ files:
 ```
 
 ## PR 3 — Waitron, preserve the chosen language
+
+Only after the Cloud version that accepts cancellation details is deployed, send the order number and refund amount together with the invoice email. One box test checks that the outgoing request includes the value only for a cancelled collection order.
 
 Release Cloud first. Verify that the deployed version accepts all five languages and the new facts before releasing the box change. Neither side exchanges a list of supported features. Send the greeting name and invitation roles where applicable. Send the local language for each message (including managers’ `localLanguage`). Remove the English/Spanish reductions, including invoices and monthly hours. Preserve Valencian before Ready’s four-language lookup. Test `cloud-email`, invoice, account, alert, report and reminder suites against the actual outgoing requests.
 

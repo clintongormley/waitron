@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxEmailMessage } from "../box-alert-email.js";
+import { boxEmailMessage } from "@waitron/ui-core/email";
 
 it.each([
   ["ca-ES", "aquest", "servei", "desar"],
@@ -144,4 +144,13 @@ it.each([
     ["backup.archives_deleted", { count: 1, date: day, lastDate: day }],
   ] as const)
     expect(boxEmailMessage(code, language, "Corner Bistro", facts).text).toContain(date);
+});
+
+it("keeps the recorded offset in Galician stop notices", () => {
+  const message = boxEmailMessage("start.unplanned_stop", "gl-ES", "Bistro", {
+    lastRunningAt: "2026-12-27T23:15:00Z",
+    lastRunningOffsetMinutes: 60,
+  });
+  expect(message.subject).toBe("Bistro: o servidor parou sen previo aviso");
+  expect(message.text).toContain("28/12/2026 00:15");
 });

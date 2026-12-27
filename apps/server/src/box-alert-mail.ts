@@ -194,12 +194,7 @@ export function boxAlertMail(deps: {
           code,
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
-          localLanguage:
-            code === "fiscal.filing_warning" ||
-            code === "backup.overdue" ||
-            code === "backup.resumed"
-              ? recipient.localLanguage
-              : undefined,
+          localLanguage: recipient.localLanguage,
           venue: venue.name,
           logo: await readNoticeLogo(tx, deps.log),
           timeZone: venue.timeZone,
