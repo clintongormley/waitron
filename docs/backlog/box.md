@@ -402,9 +402,9 @@ answer says whether that name exists and whether the port answers.
 
 The owner put this on hold on 2026-11-16 and took it off hold on 2026-11-21. Requiring a login
 during setup is the watcher's choice (2026-11-21), kept by the watcher 2026-11-24, not asked;
-the watcher dropped the setup-claim build because a claim needs no sign-in either. Cost: a venue
-whose only mail server takes mail with no login uses one with a login during setup, then saves its
-own on the dashboard's Email page.
+the watcher dropped the setup-claim build because a claim needs no sign-in either. Outside development,
+Prepare without a Cloud sign-in still needs a mail server with a login. You can switch to one
+without a login afterwards on the dashboard’s Email page.
 
 ## Authenticated server-certificate recovery
 

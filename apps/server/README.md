@@ -410,8 +410,8 @@ To supply a mail server, send an `email` object with
 `server`, numeric `port`, `encryption` (`starttls` or `tls`), `from`, and optional `user` and
 `password`. Use the same values you tested. Before publishing the trading configuration, the
 server seals the connection URL under `email.smtp` and saves the sender address in the `mail`
-settings document in the same transaction. Malformed settings name the offending field. A Prepare setup signed in to Cloud may omit
-`email`; the reply then says in `cloudEmail` whether Cloud sends. Demo refuses supplied settings,
+settings document in the same transaction. Malformed settings name the offending field. When Prepare uses a Cloud sign-in
+and omits `email`, `cloudEmail` in the reply says whether Cloud sends. Demo refuses supplied settings,
 and development provisioning may omit them. You can enter these settings in the Prepare or Live wizard
 or, as an admin, on the dashboard's **System → Email** page (`/email`). Managers can view
 the redacted settings there. The dashboard shows the server and sender
