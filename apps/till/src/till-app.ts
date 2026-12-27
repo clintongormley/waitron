@@ -803,7 +803,6 @@ export class TillApp extends TillStartup {
     super.disconnectedCallback();
   }
 
-  /** The one basket the whole flow shares. A stable reference (widgets subscribe to it directly). */
   readonly #store = new WorkingOrderStore();
   readonly #editRefusal = new EditRefusalBand(this.#store, {
     shown: () => this.errorKey,
@@ -1460,9 +1459,7 @@ export class TillApp extends TillStartup {
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
-  /** Bumped when the waiter goes back to the floor, starts opening a table, selects a tab that hides
-   * the order, or logs out, so an answer to a request sent before can tell the order has been left
-   * while {@link activeTabId} still names it. Paying the tab does not bump it. */
+  /** An active tab can still name an order the waiter has left. */
   get #orderVisit(): number {
     return this.#orderVisitNumber;
   }
@@ -1477,7 +1474,6 @@ export class TillApp extends TillStartup {
   /** The {@link #orderVisit} on which the order in {@link activeTabId} was last shown by opening its
    * table or selecting the tab that holds it. */
   #shownOnVisit = 0;
-  /** Lets a late reply detect a logout or server switch. */
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
   /** The person the server session now belongs to, and so the person any draft save goes in as. It
@@ -2794,7 +2790,9 @@ export class TillApp extends TillStartup {
     const from = this.#handheld() ? pageAddress() : undefined;
     const allZones = this.floorAllZones;
     const floorZoneChoice = this.#floorZoneChoice;
+    const [visit, drill] = [this.#orderVisit, this.drill];
     const current = () =>
+      (order !== "new" || (visit === this.#orderVisit && drill === this.drill)) &&
       request === this.#counterOfferRequest &&
       floorZoneChoice === this.#floorZoneChoice &&
       session === this.#operatorSession &&
@@ -2817,8 +2815,10 @@ export class TillApp extends TillStartup {
         context.serviceMode === "table_tab" ? "ticket_then_pay" : context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      if (order === "new" || (order && context.serviceMode === "table_tab"))
-        this.#store.unplaced = true;
+      if (order === "new") {
+        const nav = this.#deviceNavigation();
+        this.#store.unplaced = nav?.counterZoneIds.length !== 1 || nav.floorZoneIds.length > 0;
+      } else if (order && context.serviceMode === "table_tab") this.#store.unplaced = true;
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;

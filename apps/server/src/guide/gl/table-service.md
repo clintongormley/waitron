@@ -1165,6 +1165,9 @@ lista e cando se leu. Para actuar nas mesas tes que agardar a que se actualicen 
 
 ## Tomar nota antes de escoller mesa {#order-first}
 
+Se o dispositivo só atende un mostrador e non ten mesas, **Envía** manda o pedido a ese mostrador.
+Nos demais casos, para usar **Artigo fóra da carta**, comeza o pedido na lista do mostrador.
+
 Se empezas en **Carta** sen mesa, toca **Envía** cando saibas a onde vai o pedido.
 Un prato escollido dun menú pechado só pode ir a unha mesa, unha conta ou un mostrador que o teña no mesmo menú pechado.
 
@@ -2017,7 +2020,9 @@ O dispositivo amosa todas as zonas que permite o perfil. Se só atendes a terraz
 estórbanche. Podes escoller que zonas ver e cal abrir primeiro. En **Mesas** ou **Mostrador**,
 abre **Máis** e **Este dispositivo** e toca **Escolle as zonas**. Marca **Amosa** en cada zona
 que queiras ver, escolle cal **Ábrese primeiro** e toca **Garda**. A túa elección ten prioridade
-sobre a zona inicial do perfil. Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
+sobre a zona inicial do perfil. Se comezas en **Carta** e só hai un mostrador,
+ábrese a súa carta aínda que escolleses unha sala en **Ábrese primeiro**.
+Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
 
 En **Máis** → **Este dispositivo** → **Comezar en**, **Carta** é a opción predeterminada.

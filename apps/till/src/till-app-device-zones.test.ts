@@ -1287,7 +1287,7 @@ it("Menu starts an unplaced basket with two counters and no saved choice", async
 });
 
 it("offers only a collection name for Menu on a Counter-only till", async () => {
-  const { el } = await mount(selection(["bar"], "bar"));
+  const { el } = await mount(selection(["bar", "shop"], "bar"));
   el.startNewOrder();
   await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
   const screen = counter(el)!;
@@ -1302,7 +1302,7 @@ it.each([
   ["bar", "bar"],
   ["room", "room"],
   ["room", "bar"],
-])("Menu starts an unplaced order from %s with %s loaded", async (start, loaded) => {
+])("Menu starts a new order from %s with %s loaded", async (start, loaded) => {
   await pageAt(360, 800);
   try {
     const { el, api } = await mount(
@@ -1321,7 +1321,7 @@ it.each([
       .poll(() => counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility())
       .toBe(true);
     expect(counter(el)?.selectedServiceZoneId).toBe(start);
-    expect(counter(el)?.store.unplaced).toBe(true);
+    expect(counter(el)?.store.unplaced).toBe(start !== "bar");
     expect(api.listZoneOffers).toHaveBeenCalledTimes(reads + 1);
     expect(api.listZoneOffers).toHaveBeenLastCalledWith(start);
   } finally {
@@ -1531,7 +1531,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   });
 
   it("open bill picker excludes tables outside the device areas", async () => {
-    const { el } = await mount(selection(["bar"], "bar"), {
+    const { el } = await mount(selection(["bar", "shop"], "bar"), {
       listWorkingOrders: vi
         .fn()
         .mockResolvedValue([
@@ -3305,6 +3305,85 @@ describe("a handheld's zones", () => {
       );
     },
   );
+
+  it("finds and pays a pay-first order sent from the default Menu", async () => {
+    localStorage.removeItem(startKey);
+    const waiting = vi.fn().mockResolvedValue([]);
+    const collectOrder = vi.fn().mockResolvedValue({ ...saleResult, total: "2.00" });
+    const placed = (id: string) => ({
+      openedAt: parkedOrder.openedAt,
+      counts: { ...parkedOrder.counts, unsent: 0, waiting: 1 },
+      id,
+      orderNumber: 51,
+      label: "Pat",
+      zoneId: "bar",
+      serviceMode: "prepay",
+      total: "2.00",
+      status: "placed",
+      collectedAt: null,
+      movableDishes: [],
+      items: [],
+      revision: 0,
+      discounts: [],
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [{ menuItemId: "coffee-offer", quantity: "1.000" }],
+    });
+    const placeOrder = vi.fn(async (id: string) => {
+      waiting.mockResolvedValue([placed(id)]);
+    });
+    const { el } = await mount(selection(["room", "bar"], "room"), {
+      ...allergyNone,
+      listCounterWaiting: waiting,
+      collectOrder,
+      placeOrder,
+      getKitchenNote: vi.fn(async (scope: unknown) => ({
+        scope,
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      })),
+      parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51, serviceMode: "prepay" }),
+      getFindBill: vi.fn(async (id: string) => ({
+        workingOrderId: id,
+        partyId: null,
+        edit: { billId: id, editorVersion: 0, draftId: null, draftRevision: null },
+      })),
+      moveBill: vi.fn(async (id: string) => ({ partyId: null, billId: id })),
+      retrieveWorkingOrder: vi.fn(async (id: string) => placed(id)),
+      retrievePlacedOrder: vi.fn(async (id: string) => placed(id)),
+      askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+    });
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    const id = screen.store.id;
+    screen.store.addProduct(screen.products[0]!, "1");
+    emitOrder(screen, "place-order");
+    await destinationSlidIn(el);
+    await page.getByText("A name", { exact: true }).click();
+    await page.getByRole("textbox", { name: /Name for collection/ }).fill("Pat");
+    await page
+      .elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!)
+      .getByRole("button", { name: "Send 1", exact: true })
+      .click();
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledWith(id, null));
+    await vi.waitFor(() => expect(screen.store.id).not.toBe(id));
+    const overview = await allZones(el);
+    await userEvent.click(
+      overview.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+    );
+    await page.getByRole("button", { name: /Pat/ }).click({ timeout: 2000 });
+    await vi.waitFor(() => expect(counter(el)?.stage).toBe("collect"));
+    emitOrder(counter(el)!, "collect-order", { method: "cash", amount: "2" });
+    await vi.waitFor(() =>
+      expect(collectOrder).toHaveBeenCalledWith(
+        id,
+        { method: "cash", amount: "2" },
+        undefined,
+        null,
+        null,
+      ),
+    );
+  });
 
   type RoundTarget = "Sam" | "T1 · Bill 2" | "A name";
   async function readyForOpenBill(name: RoundTarget, over: Record<string, unknown> = {}) {
@@ -5646,6 +5725,35 @@ describe("a handheld's zones", () => {
     }
     const orderScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-table-order-screen");
 
+    it.each(["till", "phone-portrait"])(
+      "keeps the table opened while the sign-in Menu was loading on a %s",
+      async (kind) => {
+        await pageAt(kind === "till" ? 1280 : 390, 844);
+        onTestFinished(resetPage);
+        localStorage.removeItem(startKey);
+        const offers = deferred<ZoneOffers>();
+        const { el, api } = await mountTables(selection(all, "room"), kind, {
+          listZoneOffers: vi.fn(async (id: string) =>
+            id === "bar" ? offers.promise : zoneOffers(id),
+          ),
+        });
+        expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
+        floor(el).dispatchEvent(
+          new CustomEvent("open-table", {
+            detail: { tableId: "table-garden", seated: true },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+        if (kind === "till")
+          await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
+        offers.resolve(zoneOffers("bar"));
+        await new Promise<void>((done) => requestAnimationFrame(() => done()));
+        await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
+        expect(location.pathname).toContain("/table/table-garden/");
+      },
+    );
+
     it("returns to the room after opening a job and offers layout only for a selected room", async () => {
       await pageAt(390, 844);
       try {
@@ -7918,3 +8026,35 @@ it.each([390, 1180])("opens a new order at first sign-in at %i px", async (width
     cleanupWidgets();
   }
 });
+
+it.each(["bar", "shop"])(
+  "a sole counter offers Custom item and sends straight to %s",
+  async (zone) => {
+    localStorage.removeItem(startKey);
+    const placeOrder = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mount(
+      selection([zone], zone),
+      {
+        parkOrder: vi
+          .fn()
+          .mockResolvedValue({ orderNumber: 7, serviceMode: zoneOffers(zone).context.serviceMode }),
+        getKitchenNote: vi.fn(async (scope: unknown) => ({
+          scope,
+          note: null,
+          revision: 0,
+          ownerRevision: 0,
+        })),
+        placeOrder,
+      },
+      {},
+      ["order.custom_item"],
+    );
+    await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
+    const screen = counter(el)!;
+    await expect.element(page.getByText("Custom item", { exact: true })).toBeVisible();
+    screen.store.addProduct(screen.products[0]!, "1");
+    const id = screen.store.id;
+    emitOrder(screen, "place-order");
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledWith(id, null));
+  },
+);

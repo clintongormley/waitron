@@ -514,7 +514,7 @@ describe("a failed list refresh after a successful write", () => {
     expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
   });
 
-  it("place: the basket clears and the refresh failure never shows place.unconfirmed", async () => {
+  it.each(["success", "sign-out"])("Send notice lasts until %s", async (until) => {
     const listCounterWaiting = failingAfterLogin<CounterWaitingOrder[]>([]);
     const { el } = await mountApp({
       zonePolicy: { serviceMode: "ticket_then_pay" },
@@ -533,6 +533,17 @@ describe("a failed list refresh after a successful write", () => {
     expect(alertText(el)).not.toContain(t("place.unconfirmed"));
     expect(alertText(el)).not.toContain(t("place.error"));
     expect(message(el, "waiting")).toBe(t("refresh.waiting_after_place"));
+    if (until === "success") {
+      listCounterWaiting.mockResolvedValueOnce([]);
+      await tick(el, 5000);
+      expect(message(el, "waiting")).toBe("");
+      await tick(el, 15000);
+    } else {
+      emit(c, "logout");
+      await settle(el);
+      await toCounterFake(el);
+    }
+    expect(message(el, "waiting")).toBe(t("refresh.waiting"));
   });
 
   describe("a list read after a write that never answers leaves the basket usable", () => {
@@ -772,6 +783,21 @@ describe("a failed list refresh after a successful write", () => {
       expect(currentApi.recordSale).toHaveBeenCalledOnce();
     });
 
+    it("keeps the recorded sale notice after closing the receipt", async () => {
+      const listWorkingOrders = failingAfterLogin<HeldOrderSummary[]>([]);
+      const { el } = await mountApp({ listWorkingOrders });
+      const c = await toCounterFake(el);
+      c.store.addProduct(coffee, "2");
+      await el.updateComplete;
+      emit(c, "confirm-payment", { method: "cash", amount: "5" });
+      await settle(el);
+      expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
+      closeTicket(el);
+      await settle(el);
+      expect(listWorkingOrders).toHaveBeenCalledTimes(3);
+      expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
+    });
+
     it("a read still out when the till's request limit passes is cancelled, said in the list's retry notice, and retried", async () => {
       const listWorkingOrders = unansweredAfterLogin<HeldOrderSummary[]>([]);
       const { el } = await mountApp({ listWorkingOrders });
@@ -799,8 +825,13 @@ describe("a failed list refresh after a successful write", () => {
       expect(counter(el)!.heldOrders).toEqual([heldSummary]);
     });
 
-    it("a read of the waiting list after a place still out when the till's request limit passes is cancelled and said in the list's retry notice", async () => {
-      const { el } = await mountApp(ticketThenPay);
+    it.each([false, true])("Send times out after prior list failure: %s", async (failed) => {
+      const { el } = await mountApp({
+        ...ticketThenPay,
+        ...(failed
+          ? { listCounterWaiting: vi.fn().mockRejectedValue(new TypeError("Offline")) }
+          : {}),
+      });
       const c = await toCounterFake(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;

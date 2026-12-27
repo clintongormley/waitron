@@ -1098,6 +1098,9 @@ lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se a
 
 ## Tomar un pedido antes de elegir mesa {#order-first}
 
+Si el dispositivo solo atiende un mostrador y no tiene mesas, **Enviar** manda el pedido a ese mostrador.
+En los demás casos, para usar **Artículo libre**, empieza el pedido desde la lista del mostrador.
+
 Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pedido.
 Un plato elegido de un menú solo puede ir a una mesa, una cuenta o un mostrador que lo tenga en ese mismo menú.
 
@@ -1962,7 +1965,9 @@ Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes l
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
 En **Mesas** o **Mostrador**, abre **Más** y **Este dispositivo** y toca **Elegir zonas**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
-Tu elección tiene prioridad sobre la zona inicial del perfil. Si empiezas en **Mesas** y no has elegido ninguna zona y el perfil
+Tu elección tiene prioridad sobre la zona inicial del perfil. Si empiezas en **Carta** y solo hay un mostrador,
+se abre su carta aunque hayas elegido una sala en **Abre primero**.
+Si empiezas en **Mesas** y no has elegido ninguna zona y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
 En **Más** → **Este dispositivo** → **Empezar en**, **Carta** es la opción predeterminada.

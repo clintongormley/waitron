@@ -1104,6 +1104,9 @@ llista i quan es van llegir. Les accions de les taules esperen una lectura nova.
 
 ## Pren una comanda abans de triar taula {#order-first}
 
+Si el dispositiu només atén un taulell i no té taules, **Envia** envia la comanda directament al taulell.
+En els altres casos, per a usar **Article fora de carta**, comença la comanda des de la llista del taulell.
+
 Si comences en **Carta** sense haver triat taula, toca **Envia** quan sàpies on va la comanda.
 Un plat triat d’un menú tancat només pot anar a una taula, un compte o un taulell que el tinga en el mateix menú tancat.
 
@@ -2002,7 +2005,9 @@ Un dispositiu mostra totes les zones que permet el seu perfil. Si només treball
 altres zones et molesten, així que pots triar quines zones mostra este dispositiu i en quina s’obri.
 En **Taules** o **Taulell**, obri **Més** i **Este dispositiu**, i després toca **Tria les zones**.
 Marca **Mostra** en cada zona que vulgues, tria la que **S’obri primer** i toca **Guarda**. La teua
-elecció té prioritat sobre la zona inicial del perfil. Si comences en **Taules** i no hi ha cap de les dues, s’obri en
+elecció té prioritat sobre la zona inicial del perfil. Si comences en **Carta** i només hi ha un taulell,
+s’obri la seua carta encara que hages triat una sala en **S’obri primer**.
+Si comences en **Taules** i no hi ha cap de les dues, s’obri en
 **Taules** si hi ha zones de taules, o en el primer **Taulell** si només hi ha zones de taulell.
 
 En **Més** → **Este dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
