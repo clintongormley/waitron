@@ -176,8 +176,17 @@ copied() { find /opt/a950-bucket/data/rehearsal -name '*.ltx' -printf '%P\\n' | 
 counter() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select seq from _litestream_seq where exists (select 1 from settings where module='backup_watch')").get().seq); } finally {db.close()}`)}; }
 `;
 const bucketBefore = `${bucketReads}
+set +x
 for attempt in $(seq 1 120); do if [ -n "$(copied)" ] && counter 2>/dev/null; then break; fi; sleep 5; done
-counter
+set -x
+if [ -z "$(copied)" ] || ! counter; then
+ set +e
+ echo A950_NO_COPY
+ docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml logs --no-color app 2>&1 | grep -e '"stream\\.' -e litestream | tail -n 60
+ systemctl is-active a950-bucket.service
+ uptime
+ exit 1
+fi
 before=$(copied)
 test -n "$before"
 `;
