@@ -44,6 +44,16 @@ export function alreadySetAside(tx: Transaction, sale: ReturnRow) {
   );
 }
 
+export function returnedBill(tx: Transaction, sale: ReturnRow) {
+  const [series] = tx.all<{ code: string }>(
+    sql`select code from invoice_series where id = ${sale.series_id}`,
+  );
+  return {
+    document: sale.counterparty_tax_id === null ? "receipt" : "invoice",
+    invoice: formatInvoiceNumber(series!.code, Number(sale.invoice_number)),
+  } as const;
+}
+
 export async function reportConflict(
   tx: Transaction,
   sale: ReturnRow,
@@ -58,16 +68,12 @@ export async function reportConflict(
   const pending = total("pending");
   const finished = total("completed");
   if (!Number.isSafeInteger(pending) || pending <= 0) return false;
-  const [series] = tx.all<{ code: string }>(
-    sql`select code from invoice_series where id = ${sale.series_id}`,
-  );
   const taken = incoming.tenders
     .filter((r) => !matches(tx, "tenders", r))
     .reduce((n, r) => n + Number(r.amount), 0);
   const error = new AppError("bill.returned_payment_conflict", {
-    document: sale.counterparty_tax_id === null ? "receipt" : "invoice",
+    ...returnedBill(tx, sale),
     old: taken ? "payment" : "refund",
-    invoice: formatInvoiceNumber(series!.code, Number(sale.invoice_number)),
     orderId: String(sale.working_order_id ?? sale.id),
     taken: centsToDecimal(taken),
     pending: centsToDecimal(pending),
