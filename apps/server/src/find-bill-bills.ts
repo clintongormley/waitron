@@ -28,6 +28,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
+import { onOldReceipt } from "./bill-payment-rows.js";
 import { newestCustomerJoin } from "./newest-customer.js";
 import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
@@ -144,7 +145,8 @@ function findBillsRelation(
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
         left join sales a on a.id = ba.advance_sale_id
-        where bp.working_order_id = wo.id and bp.state = 'received') end as paid_cents,
+        where bp.working_order_id = wo.id and bp.state = 'received'
+          and not ${onOldReceipt(sql`bp`)}) end as paid_cents,
       (select group_concat(names.name, ' ') from
         (select distinct coalesce(person.display_name, l.credited_to) as name
           from working_order_lines l left join persons person on person.id = l.credited_to

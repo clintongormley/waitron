@@ -2,11 +2,15 @@ import { collectionSchedule, incidents, ticketItems } from "@waitron/db";
 import { failBillPayment } from "./bill-payment-settlement.js";
 import { addDish } from "./testing/added-dish.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
+import { getBillBalance } from "./bill-balance.js";
+import { readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertCapturedPayment } from "@waitron/payments";
@@ -24,7 +28,13 @@ import {
   takeCashContribution,
 } from "./testing/bill-venue.js";
 import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
-import { comesBack, provisionOldBox, takeOverOnCopy } from "./testing/taken-over-box.js";
+import {
+  answerNotPaid,
+  comesBack,
+  provisionOldBox,
+  standInAgency,
+  takeOverOnCopy,
+} from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { createOpenOrder, parkOrder } from "./working-order-open.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -38,8 +48,14 @@ function deps({ venue }: AdvanceVenue) {
   const { db, cfg, backend, clock } = venue;
   return { db, cfg, backend, clock, admission: testTradingAdmission() };
 }
-async function charge({ venue }: AdvanceVenue, billId: string, applied: number, tip: number) {
-  const id = await strandedPending(venue, billId, applied, tip);
+async function charge(
+  { venue }: AdvanceVenue,
+  billId: string,
+  applied: number,
+  tip: number,
+  ownReceipt = false,
+) {
+  const id = await strandedPending(venue, billId, applied, tip, undefined, ownReceipt);
   await inTx(venue, (tx) =>
     insertCapturedPayment(tx, {
       origin: venue.cfg.origin,
@@ -64,6 +80,41 @@ async function back(old: AdvanceVenue, copy: AdvanceVenue) {
 }
 async function confirm(box: AdvanceVenue) {
   expect(await settlePendingBillPayments(deps(box))).toMatchObject({ received: 1, errors: [] });
+}
+let agency: ReturnType<typeof standInAgency>;
+beforeEach(() => {
+  agency = standInAgency();
+});
+async function filed(box: AdvanceVenue) {
+  await agency.file(box);
+  return agency.holds(box);
+}
+const statusOn = ({ venue: { db } }: AdvanceVenue, id: string) =>
+  db.get<{ status: string }>(sql`select status from working_orders where id = ${id}`)!.status;
+const dueOn = async ({ venue }: AdvanceVenue, id: string) =>
+  (await getBillBalance(venue, id, { now: new Date() })).outstanding;
+/** Pays what the bill still owes; a card is keyed by hand, as the test reader writes to the old box. */
+async function payRest({ venue }: AdvanceVenue, id: string, method: "cash" | "card") {
+  const { outstanding: amount } = await getBillBalance(venue, id, { now: new Date() });
+  const paid = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    amount,
+    applied: amount,
+    tip: "0.00",
+    method,
+    ...(method === "cash" ? { tendered: amount } : { entry: "manual" }),
+  });
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+}
+async function answer(box: AdvanceVenue, id: string, how: "paid_on_old_box") {
+  const { cfg, operatorId } = box.venue;
+  const expectedRevision = await billRevisionOf(box.venue, id);
+  await inTx(box.venue, async (tx) => {
+    const expectedEdit = await readBillEditState(tx, id);
+    const request = { expectedEdit, expectedRevision, answer: how, oldInvoiceNumber: null };
+    await answerCopiedBill(tx, deps(box), cfg, id, request, operatorId);
+  });
 }
 it.each(["table", "printed", "cash", "Counter"])(
   "records first, then the reader confirms on a %s bill",
@@ -143,14 +194,7 @@ it.each(["records first", "payment first", "different tip"])(
       { code: "handover.payment_difference" },
     ]);
     if (!changed) {
-      const expectedRevision = await billRevisionOf(copy.venue, id);
-      const { cfg, operatorId } = copy.venue;
-      await inTx(copy.venue, async (tx) => {
-        const expectedEdit = await readBillEditState(tx, id);
-        const answer = "paid_on_old_box" as const;
-        const request = { expectedEdit, expectedRevision, answer, oldInvoiceNumber: null };
-        await answerCopiedBill(tx, deps(copy), cfg, id, request, operatorId);
-      });
+      await answer(copy, id, "paid_on_old_box");
       expect(db.all(sql`select answer from copied_bill_answers`)).toEqual([
         { answer: "paid_on_old_box" },
       ]);
@@ -366,4 +410,138 @@ it("lets staff answer Paid on the old box after a full refund there", async () =
     { total: -2000 },
     { total: 2000 },
   ]);
+});
+
+describe("a part payment with a receipt of its own, the records back first", () => {
+  it.each([
+    { waiting: 1, method: "cash", oldBoxFinished: false },
+    { waiting: 1, method: "card", oldBoxFinished: false },
+    { waiting: 2, method: "cash", oldBoxFinished: false },
+    { waiting: 1, method: "cash", oldBoxFinished: true },
+    { waiting: 2, method: "cash", oldBoxFinished: true },
+  ] as const)(
+    "$waiting waiting, the rest by $method, finished on the old box: $oldBoxFinished",
+    async ({ waiting, method, oldBoxFinished }) => {
+      const old = await provisionOldBox(main.db);
+      const { venue } = old;
+      const dishes = waiting === 1 ? ["Octopus"] : ["Octopus", "Croquettes"];
+      const { tabId } = await seatedWith(venue, ...dishes);
+      for (let n = 0; n < waiting; n++) await charge(old, tabId, 1000, 200, true);
+      const copy = await takeOverOnCopy(old);
+      const { db } = copy.venue;
+      const settle = (box: AdvanceVenue) => settlePendingBillPayments(deps(box));
+      expect(await settle(old)).toMatchObject({ received: waiting, errors: [] });
+      if (oldBoxFinished) await payRest(old, tabId, "cash");
+      await agency.file(old);
+      await back(old, copy);
+
+      expect(await settle(copy)).toMatchObject({ received: waiting, errors: [] });
+      if (!oldBoxFinished) {
+        expect(await dueOn(copy, tabId)).toBe("10.00");
+        await answerNotPaid(copy, tabId);
+        await payRest(copy, tabId, method);
+      }
+
+      expect(statusOn(copy, tabId)).toBe(oldBoxFinished ? "abandoned" : "settled");
+      expect(await filed(copy)).toBe(waiting === 1 ? "20.00" : "30.00");
+      expect(db.all(sql`select id from sales`)).toHaveLength(waiting + 1);
+      expect(
+        db.all(sql`select p.bill_payment_id as id from payments p
+          join bill_advances a on a.advance_sale_id = p.sale_id and a.bill_payment_id = p.bill_payment_id`),
+      ).toHaveLength(waiting);
+      expect(db.all(sql`select code from incidents`)).toEqual([]);
+    },
+  );
+
+  it("can be closed as paid on the old box when it added a dish there", async () => {
+    const old = await provisionOldBox(main.db);
+    const party = await seatedWith(old.venue, "Octopus");
+    await charge(old, party.tabId, 1000, 0, true);
+    const copy = await takeOverOnCopy(old);
+    await confirm(old);
+    await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
+    await payRest(old, party.tabId, "cash");
+    await agency.file(old);
+    await back(old, copy);
+    await confirm(copy);
+    expect(statusOn(copy, party.tabId)).toBe("open");
+    await answer(copy, party.tabId, "paid_on_old_box");
+    expect(statusOn(copy, party.tabId)).toBe("abandoned");
+    expect(await filed(copy)).toBe("30.00");
+  });
+});
+
+describe("Not paid on a bill whose card is on the old box's receipt", () => {
+  /** A 20.00 bill, 10.00 of it on a card; the old box adds a 10.00 dish and takes 20.00 in cash. */
+  async function answeredNotPaid(order: "records first" | "answer first") {
+    const old = await provisionOldBox(main.db);
+    const party = await seatedWith(old.venue, "Octopus");
+    await charge(old, party.tabId, 1000, 0);
+    const copy = await takeOverOnCopy(old);
+    await confirm(old);
+    await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
+    await payRest(old, party.tabId, "cash");
+    await agency.file(old);
+    if (order === "records first") await back(old, copy);
+    await confirm(copy);
+    await answerNotPaid(copy, party.tabId);
+    if (order === "answer first") await back(old, copy);
+    return { copy, id: party.tabId };
+  }
+
+  it.each(["records first", "answer first"] as const)(
+    "owes the whole bill, and Cancel ends it with nothing more filed, %s",
+    async (order) => {
+      const { copy, id } = await answeredNotPaid(order);
+      expect(await dueOn(copy, id)).toBe("20.00");
+      const [found] = (
+        await inTx(copy.venue, (tx) => readFindBills(tx, parseBillsQuery(new URLSearchParams())))
+      ).rows;
+      expect(found).toMatchObject({ workingOrderId: id, paid: "0.00" });
+      expect(copy.venue.db.all(sql`select code from incidents`)).toEqual([
+        { code: "handover.payment_difference" },
+      ]);
+      const override = { personId: copy.venue.adminId, pin: "1234" };
+      expect((await cancelBillOnTill(copy.venue, id, { override })).status).toBe(200);
+      expect(statusOn(copy, id)).toBe("abandoned");
+      expect(await filed(copy)).toBe("30.00");
+    },
+  );
+
+  it.each(["cash", "card"] as const)("takes the whole bill by %s", async (method) => {
+    const { copy, id } = await answeredNotPaid("records first");
+    await payRest(copy, id, method);
+    expect(statusOn(copy, id)).toBe("settled");
+    expect(await filed(copy)).toBe("50.00");
+  });
+});
+
+it("keeps the advance receipt out of the held dish alert", async () => {
+  const old = await provisionOldBox(main.db);
+  const { tabId } = await seatedHeldWith(old.venue, "Octopus");
+  await charge(old, tabId, 1000, 0, true);
+  const copy = await takeOverOnCopy(old);
+  await confirm(old);
+  await back(old, copy);
+  await confirm(copy);
+  expect(await readPaymentDifferences(copy.venue.db)).toEqual([]);
+  await answer(copy, tabId, "paid_on_old_box");
+  expect(copy.venue.db.all(sql`select code, sale_id from incidents`)).toEqual([
+    { code: "route.dish_not_sent", sale_id: null },
+  ]);
+});
+
+it("compares only the meal card when another card has its own receipt", async () => {
+  const old = await provisionOldBox(main.db);
+  const party = await seatedWith(old.venue, "Octopus");
+  await charge(old, party.tabId, 1000, 0, true);
+  await charge(old, party.tabId, 500, 0);
+  const copy = await takeOverOnCopy(old);
+  expect(await settlePendingBillPayments(deps(old))).toMatchObject({ received: 2, errors: [] });
+  await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "fire");
+  await payRest(old, party.tabId, "cash");
+  await back(old, copy);
+  expect(await settlePendingBillPayments(deps(copy))).toMatchObject({ received: 2, errors: [] });
+  const differences = await readPaymentDifferences(copy.venue.db);
+  expect(differences).toMatchObject([{ newBox: [{ amount: 500 }] }]);
 });

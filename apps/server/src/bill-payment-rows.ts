@@ -14,7 +14,7 @@ import {
   subtractDecimal,
   addDecimal,
 } from "@waitron/shared";
-import { eq, inArray, sql, and } from "drizzle-orm";
+import { eq, inArray, sql, and, type SQL } from "drizzle-orm";
 import {
   type AdvancePaymentMoney,
   type BillAdvances,
@@ -126,7 +126,13 @@ export function moneyOf(
     };
   });
 }
-/** The bills' payments, oldest first, and those of them that paid an advance. */
+/** Whether the old box put `payment` on the receipt it closed the bill with: its money is that
+ * receipt's, never put on another. */
+export const onOldReceipt = (payment: SQL) => sql`exists (select 1 from tenders old_tender
+  join returned_sale_bills old on old.sale_id = old_tender.sale_id
+  where old_tender.bill_payment_id = ${payment}.id)`;
+/** The bills' payments, oldest first, less those {@link onOldReceipt}, and those of them that paid
+ * an advance. */
 export async function readPaymentRows(
   tx: Transaction,
   workingOrderIds: readonly string[],
@@ -136,7 +142,12 @@ export async function readPaymentRows(
     .select({ row: billPayments, advanceId: billAdvances.id })
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-    .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
+    .where(
+      and(
+        inArray(billPayments.workingOrderId, [...workingOrderIds]),
+        sql`not ${onOldReceipt(sql`${billPayments}`)}`,
+      ),
+    )
     // Two payments can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
