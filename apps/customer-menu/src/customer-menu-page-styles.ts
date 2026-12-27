@@ -483,6 +483,8 @@ export const customerMenuPageStyles = [
     }
     .basket-line {
       align-items: start;
+      grid-auto-rows: auto;
+      box-sizing: border-box;
       padding-block-start: var(--wt-space-3);
     }
     wt-dish-pick-row::part(pick),
@@ -700,9 +702,13 @@ export const customerMenuPageStyles = [
       inset-block-end: var(--wt-keyboard-inset, 0px);
       padding-block-start: var(--wt-space-4);
     }
-    .order-line:has(.edit-dish) {
+    .order-line:is(.basket-line, :has(.edit-dish)) {
       position: relative;
-      min-height: var(--wt-tap-min);
+      min-height: calc(var(--wt-tap-min) + 1px);
+    }
+    .order-line wt-icon[name="pencil"] {
+      color: var(--wt-color-primary-text);
+      margin-inline-start: var(--wt-space-1);
     }
     button.edit-dish {
       position: absolute;
@@ -711,6 +717,13 @@ export const customerMenuPageStyles = [
       height: 100%;
       border: none;
       background: transparent;
+    }
+    .detail .order-bar wt-button {
+      flex: 1 1 max-content;
+      max-width: 100%;
+    }
+    .detail .order-bar .order-summary {
+      white-space: nowrap;
     }
     .order-bar .order-summary {
       align-items: center;

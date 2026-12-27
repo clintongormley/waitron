@@ -243,7 +243,7 @@ export function editControls(
       ?loading=${progress?.busy && progress.request.change.kind === "cancel"}
       ?disabled=${editLocked(edit) || (edit.minimumCents ?? 0) > 0}
       @click=${cancel}
-      >${text.cancelDish}</wt-button
+      >${text.removeDishAtZero}</wt-button
     >`
   }`;
 }

@@ -4092,7 +4092,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     const maximum = rounded ? "150" : "200";
     expect(input.element()).toHaveValue(maximum);
     const root = document.querySelector("customer-menu-page")!.shadowRoot!;
-    expect(button("Cancel dish").query()).toBeTruthy();
+    expect(button("Remove dish").query()).toBeTruthy();
     await button("Save €" + owed).click();
     await expect.element(page.getByText("The total has changed to €7.25.")).toBeVisible();
     for (const raw of ["", "201", "5001"]) {
@@ -7911,7 +7911,16 @@ it("shows a removed dish and the return still due on the selected bill", async (
       waiting: "0.00",
       owed: "0.00",
       setMenus: [{ id: "lunch", name: "Lunch", price: "15.50" }],
-      cancelledDishes: [{ name: "Sea bass", quantity: 1, choices: ["Grilled"], price: "0.00" }],
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          name: "Sea bass",
+          quantity: 1,
+          choices: ["Grilled"],
+          price: "0.00",
+        },
+      ],
       history: {
         timeZone: "Europe/Madrid",
         total: "15.50",
@@ -7942,6 +7951,9 @@ it("shows a removed dish and the return still due on the selected bill", async (
   open();
   await page.getByRole("tab", { name: "Our order" }).click();
   const root = page.getByText("Lunch", { exact: true }).element().getRootNode() as ShadowRoot;
+  expect(
+    root.querySelector(".order-line")?.parentElement?.previousElementSibling?.textContent?.trim(),
+  ).toBe("Mains");
   expect(root.querySelector(".order-line")?.textContent).toMatch(
     /Sea bass.*Grilled.*€0.00.*Cancelled\s*$/s,
   );

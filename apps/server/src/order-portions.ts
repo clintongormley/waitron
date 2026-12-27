@@ -284,6 +284,8 @@ async function cancelledParts(tx: Transaction, ids: readonly string[]) {
   const selected = sql`(select value from json_each(${JSON.stringify(ids)}))`;
   return tx
     .select({
+      courseId: l.courseId,
+      cohortId: l.cohortId,
       id: l.id,
       parentLineId: l.parentLineId,
       quantity: l.quantity,

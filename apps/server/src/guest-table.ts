@@ -284,7 +284,7 @@ async function guestCourses(
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
-  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, removed);
+  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, { lines, removed });
   const history = cancelledDishes.length ? { cancelledDishes } : {};
   if (!lines.length) return { ...history, courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(

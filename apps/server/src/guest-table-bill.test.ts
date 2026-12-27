@@ -386,6 +386,9 @@ it("keeps the removed weight and the choices of just the pizza taken off before 
   });
   const bill = await readBill(billId, venue.tables.zoneId);
   expect(bill.courses[0]!.dishes.map((d) => d.quantity)).toEqual([0.233, 1]);
+  expect(bill.cancelledDishes?.map((d) => d.lineId)).toEqual(
+    bill.courses[0]!.dishes.map((d) => d.lineId),
+  );
   expect(bill).toMatchObject({
     cancelledDishes: [
       { name: "Iberian ham", quantity: 0.1, price: "0.00" },
@@ -417,6 +420,12 @@ it.each(["dishes", "goodwill"] as const)(
     const db = suite.db;
     const venue = await provisionBillVenue(db);
     const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const lineId = await lineIdOf(venue, tabId, 1);
+    await db.insert(kitchenCourses).values({ id: "main", name: "Mains", displayOrder: 2 });
+    await db
+      .update(workingOrderLines)
+      .set({ courseId: "main" })
+      .where(eq(workingOrderLines.id, lineId));
     await db.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
     await invoice.chooseFullInvoice(venue, tabId);
     expect(await cashPayment(venue, venue.cookie, tabId, "30.00")).toMatchObject({ status: 200 });
@@ -424,7 +433,16 @@ it.each(["dishes", "goodwill"] as const)(
     expect(await readBill(tabId, venue.zoneId)).toMatchObject({
       history: { total: "10.00", payments: [{ applied: "30.00", refunds: [] }] },
       courses: [{ dishes: [{ name: customerNameOf("Croquettes"), price: "10.00" }] }],
-      cancelledDishes: [{ name: customerNameOf("Octopus"), quantity: 1, price: "0.00" }],
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          lineId,
+          name: customerNameOf("Octopus"),
+          quantity: 1,
+          price: "0.00",
+        },
+      ],
     });
 
     const saleId = await invoice.saleOf(venue, tabId);
@@ -453,7 +471,16 @@ it.each(["dishes", "goodwill"] as const)(
           },
         ],
       },
-      cancelledDishes: [{ name: customerNameOf("Octopus"), quantity: 1, price: "0.00" }],
+      cancelledDishes: [
+        {
+          courseId: "main",
+          courseName: "Mains",
+          lineId,
+          name: customerNameOf("Octopus"),
+          quantity: 1,
+          price: "0.00",
+        },
+      ],
     });
   },
 );

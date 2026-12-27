@@ -3,9 +3,10 @@ import { guestHistory } from "./guest-order-money.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { CancelledPart } from "./order-portions.js";
 import { addressLines } from "./venue-address.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   orderEvents,
+  kitchenCourses,
   billPayments,
   collectionSchedule,
   readVenueSettings,
@@ -26,6 +27,7 @@ import {
   newCustomerText,
   optionAnswersKey,
   resolveSnapshotText,
+  resolveContentText,
   preparationFinished,
 } from "@waitron/shared";
 
@@ -38,7 +40,7 @@ import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { expiredOrder } from "./online-payment-result.js";
 import { pricedDishUnit, type StaffUnit } from "./staff-unit-names.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
+import { storedOrderTotal, type TabLine } from "./stored-order-lines.js";
 
 type Line = typeof workingOrderLines.$inferSelect;
 interface Choice {
@@ -277,7 +279,7 @@ export async function guestCancelledDishes(
   tx: Transaction,
   orderId: string,
   guest: GuestLanguage,
-  retained?: Awaited<ReturnType<typeof guestHistory>>["removed"],
+  table?: { lines: TabLine[]; removed?: Awaited<ReturnType<typeof guestHistory>>["removed"] },
 ) {
   const events = await tx
     .select({ detail: orderEvents.detail })
@@ -289,17 +291,40 @@ export async function guestCancelledDishes(
     const [dish, ...extras] = detail.guestDish as [CancelledPart, ...CancelledPart[]];
     return [{ dish, extras, quantity: detail.voidedQuantity / 1000 }];
   });
-  if (retained) removed.push(...retained.values());
+  if (table?.removed) removed.push(...table.removed.values());
   if (!removed.length) return [];
   const namesOf = await guestNamesOf(
     tx,
     removed.map((r) => r.dish),
     guest,
   );
+  const ids = table ? removed.flatMap(({ dish }) => (dish.courseId ? [dish.courseId] : [])) : [];
+  const courses = new Map<string, string>();
+  if (ids.length) {
+    const { locale, languages } = guest;
+    for (const { id, name, customerNames } of await tx
+      .select()
+      .from(kitchenCourses)
+      .where(inArray(kitchenCourses.id, [...new Set(ids)])))
+      courses.set(
+        id,
+        resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name,
+      );
+  }
   return removed.map(({ dish, extras, quantity }) => {
     const names = namesOf(dish, extras);
     const unit = pricedDishUnit(dish);
+    const { courseId, cohortId } = dish;
+    const sibling =
+      cohortId === null
+        ? undefined
+        : table?.lines.find((l) => l.portionGroup === cohortId && l.courseId === courseId);
     return {
+      ...(table && {
+        lineId: dish.parentLineId ?? sibling?.id ?? dish.id,
+        courseId,
+        courseName: courses.get(courseId ?? "") ?? "",
+      }),
       name: names.name,
       choices: [
         ...names.options,

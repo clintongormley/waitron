@@ -45,7 +45,11 @@ export interface OrderMoney {
     timeZone: string;
     payments: DisplayPayment[];
   };
-  cancelledDishes?: OrderDish[];
+  cancelledDishes?: (OrderDish & {
+    lineId?: string;
+    courseId?: string | null;
+    courseName?: string;
+  })[];
 }
 
 type TableBalance = BillLabel & OrderMoney;
@@ -515,17 +519,26 @@ export function orderDishes(
   cancelled?: string,
 ) {
   return html`<ul role="list">
-    ${dishes.map(
-      (dish) =>
-        html`<li class="order-line">
-          <div>${guestDishRow(dishText(dish, language, true), dish.choices.join(", "))}</div>
-          <div class="dish-state">
-            <span>${money(cancelled ? "0.00" : dish.price)}</span>
-            ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
-          </div>
-        </li>`,
-    )}
+    ${orderRows(dishes, language, money, cancelled)}
   </ul>`;
+}
+
+function orderRows(
+  dishes: OrderDish[],
+  language: string,
+  money: (value: string) => string,
+  cancelled?: string,
+) {
+  return dishes.map(
+    (dish) =>
+      html`<li class="order-line">
+        <div>${guestDishRow(dishText(dish, language, true), dish.choices.join(", "))}</div>
+        <div class="dish-state">
+          <span>${money(cancelled ? "0.00" : dish.price)}</span>
+          ${cancelled ? html`<wt-lozenge lang=${language} wrap tone="neutral">${cancelled}</wt-lozenge>` : nothing}
+        </div>
+      </li>`,
+  );
 }
 
 export function orderPayments(bill: OrderMoney, language: string, toReturn: string) {
@@ -557,8 +570,23 @@ export function billRows(
   const empty = emptyBill(bill);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
+  const courses = [...bill.courses];
+  const cancellations = new Map<object, OrderDish[]>();
+  for (const dish of bill.cancelledDishes ?? []) {
+    const id = dish.courseId ?? null;
+    let course = courses.find((c) => (c.courseId ?? null) === id);
+    if (!course) {
+      course = { courseId: id, name: dish.courseName ?? "", after: null, dishes: [] };
+      if (id === null) courses.unshift(course);
+      else courses.push(course);
+    }
+    const target = course.dishes.find((d) => d.lineId === dish.lineId) ?? course;
+    cancellations.set(target, [...(cancellations.get(target) ?? []), dish]);
+  }
+  const removed = (target: object) =>
+    orderRows(cancellations.get(target) ?? [], language, money, text.cancelledFree);
   return html`
-    ${bill.courses.map(
+    ${courses.map(
       (course) => html`
         ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
         <ul role="list">
@@ -578,22 +606,23 @@ export function billRows(
             const extras = dish.breakdown?.extras ?? [];
             const options = dish.choices.slice(0, dish.choices.length - extras.length);
             return html`<li class="order-line">
-              <div>
-                ${guestDishRow(name, options.join(", "), change)}
-                ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-              </div>
-              <div class="dish-state">
-                ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
-                ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
-                ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-              </div>
-              ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
-            </li>`;
+                <div>
+                  ${guestDishRow(name, options.join(", "), change)}
+                  ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                </div>
+                <div class="dish-state">
+                  ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
+                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                </div>
+                ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
+              </li>
+              ${removed(dish)}`;
           })}
+          ${removed(course)}
         </ul>
       `,
     )}
-    ${bill.cancelledDishes ? orderDishes(bill.cancelledDishes, language, money, text.cancelledFree) : nothing}
     ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
     ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
     ${
