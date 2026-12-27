@@ -328,6 +328,7 @@ export class TillTableReads {
       !this.nav.tableOpening() &&
       this.nav.orderScreenShown() &&
       !this.host.billPaying() &&
+      !this.host.tableSplit.panel &&
       !this.ownBillsChanges &&
       !this.nav.draftSync()?.ownEditWaiting &&
       !this.nav.draftSync()?.store.lines.length;
