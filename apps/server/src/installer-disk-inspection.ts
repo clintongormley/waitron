@@ -193,10 +193,10 @@ export async function inspectDisk(
 }
 
 if (import.meta.main) {
-  // A normal stop must let the running tool return and its cleanup finish.
+  const input = readFileSync(0);
+  // A stop sent to Node alone must leave time for cleanup. A group signal can kill the tools too.
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
     process.on(signal, () => undefined);
-  const input = readFileSync(0);
   try {
     console.log(
       JSON.stringify(await inspectDisk(process.argv[2]!, process.argv[3]!, input.toString())),
