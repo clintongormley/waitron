@@ -98,6 +98,7 @@ are relative to this file.
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`;
   for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
   each entry's page (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and

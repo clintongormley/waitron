@@ -295,6 +295,8 @@ it.each(["copy", "folder", "short", "unreadable"])(
     await runEntry({
       ...deps,
       serveRecovery: async (app) => {
+        const discard = await app.request("/recovery-api/restore/discard", { method: "POST" });
+        expect(discard.status).toBe(404);
         if (step === "short" || step === "unreadable") {
           const page = await (
             await app.request("/", { headers: { "Accept-Language": "en-GB" } })

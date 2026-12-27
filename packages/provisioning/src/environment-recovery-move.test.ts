@@ -48,17 +48,6 @@ it("discards active and staged disk roots before moving venue files aside", asyn
   );
 });
 
-it.each(["scratch/go-live", "go-live/live", "go-live/practice"])(
-  "discards the disk root left in %s",
-  async (folder) => {
-    const roots = await fixture();
-    await put(join(roots.stateDir, folder, "disk-root/1234567890abcdef"), "a root");
-    await put(join(roots.stateDir, folder, "trading.env"), "settings");
-    const { folders } = await beginEnvironmentMove(roots);
-    expect(await fs.readdir(join(folders.state, folder))).toEqual(["trading.env"]);
-  },
-);
-
 it("sets aside registered venue state, keeps unrelated files and preserves first-setup claims", async () => {
   const roots = await fixture();
   const keep = [
