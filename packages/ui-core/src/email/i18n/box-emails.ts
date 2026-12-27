@@ -266,21 +266,25 @@ export const BACKUP_DELETED_EMAIL_WORDS = {
 export const BACKUP_REFUSED_EMAIL_WORDS = {
   en: {
     subject: "{venue}: Backup not made: low disk space",
+    rounded: "There is less free space than the backup needs (about {needed}).",
     text: "Backup not made: it needs {needed} free and the disk has {available}.",
   },
   "ca-ES": {
     subject: "{venue}: no s’ha fet la còpia per falta d’espai al disc",
+    rounded: "Hi ha menys espai lliure del que necessita la còpia (uns {needed}).",
     text: "Còpia no feta: calen {needed} lliures i el disc en té {available}.",
   },
   "gl-ES": {
     subject: "{venue}: non se fixo a copia de seguridade por falta de espazo no disco",
+    rounded: "Hai menos espazo libre do que precisa a copia de seguridade (uns {needed}).",
     text: "Non se fixo a copia de seguridade. Precísanse {needed} libres e no disco quedan {available}.",
   },
   es: {
     subject: "{venue}: Copia no hecha: poco espacio en disco",
+    rounded: "Hay menos espacio libre del que necesita la copia (unos {needed}).",
     text: "Copia no hecha: necesita {needed} libres y el disco tiene {available}.",
   },
-} as const satisfies MailCopy;
+} as const satisfies Record<"en" | "es" | "ca-ES" | "gl-ES", Message & { rounded: string }>;
 
 export const SELLING_UNCONFIRMED_EMAIL_WORDS = {
   en: {

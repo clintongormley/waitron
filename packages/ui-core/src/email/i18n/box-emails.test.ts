@@ -209,3 +209,23 @@ it.each([
     phrase,
   );
 });
+
+it("explains a backup shortfall when both amounts round to 2 GB", () => {
+  for (const [language, phrase] of [
+    ["en", "less free space"],
+    ["es", "menos espacio libre"],
+    ["ca-ES", "menys espai lliure"],
+    ["ca-ES-valencia", "menys espai lliure"],
+    ["gl-ES", "menos espazo libre"],
+  ] as const) {
+    const message = (availableBytes: number) =>
+      boxEmailMessage("backup.run_stopped", language, "Bistro", {
+        neededBytes: 2_000_000_000,
+        availableBytes,
+      }).text;
+    const rounded = message(1_960_000_000);
+    expect(rounded).toContain(phrase);
+    expect(rounded.match(/2/g)).toHaveLength(1);
+    expect(message(1_000_000_000)).toMatch(/2.*1/);
+  }
+});

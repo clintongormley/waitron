@@ -103,13 +103,19 @@ function wordsFor(
   }
   if (code === BACKUP_REFUSED_EMAIL_CODE) {
     const words = mailWords(BACKUP_REFUSED_EMAIL_WORDS, language);
+    const neededBytes = params?.["neededBytes"];
+    const availableBytes = params?.["availableBytes"];
+    const needed = formatBytes(neededBytes, language);
+    const available = formatBytes(availableBytes, language);
+    const roundedShortfall =
+      needed === available &&
+      typeof availableBytes === "number" &&
+      typeof neededBytes === "number" &&
+      availableBytes < neededBytes;
     return {
       subject: words.subject,
-      text: words.text,
-      values: {
-        needed: formatBytes(params?.["neededBytes"], language),
-        available: formatBytes(params?.["availableBytes"], language),
-      },
+      text: roundedShortfall ? words.rounded : words.text,
+      values: { needed, available },
     };
   }
   if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
