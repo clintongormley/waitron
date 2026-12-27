@@ -1012,6 +1012,12 @@ describe("saved till reports", () => {
       click.mockRestore();
       blob.mockRestore();
     });
+    document.addEventListener("wt-open-on-phone", (event) => event.preventDefault(), {
+      once: true,
+    });
+    await page.getByRole("button", { name: t("problem_report.download") }).click();
+    expect(blob).not.toHaveBeenCalled();
+    expect(location.pathname).toBe("/diagnostics/report/r1");
     await page.getByRole("button", { name: t("problem_report.download") }).click();
     expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
   });

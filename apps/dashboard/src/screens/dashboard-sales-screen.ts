@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import {
   renderOverpaidWarning,
   OverpaidBills,
@@ -465,6 +466,7 @@ export class SalesScreen extends LitElement {
   }
 
   async #exportReport(): Promise<void> {
+    if (divertToPhone()) return;
     const daily = this.#exportsDailyReport();
     if (
       !(daily ? this.canViewReport : this.canExport) ||

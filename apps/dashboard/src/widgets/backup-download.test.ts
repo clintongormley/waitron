@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html, render } from "lit";
@@ -87,6 +88,8 @@ it("keeps the keyboard on its one button from Download to the file's own Downloa
   const icon = () => main(el)!.querySelector("wt-icon")?.getAttribute("name");
   await says(el, { button: "Download" });
   expect(icon()).toBe("download");
+  pressOnBox(main(el)!);
+  expect(api.startBackupDownload).not.toHaveBeenCalled();
   main(el)!.focus();
   await userEvent.keyboard("{Enter}");
   await says(el, PREPARING);
@@ -276,6 +279,8 @@ it("starts one download on a double click, and another on a later press or from 
 it("starts the browser's download of a file the box still holds, and says so when it is gone", async () => {
   const { el, startDownload, holds } = await mount(ready());
   await says(el, READY);
+  pressOnBox(main(el)!);
+  expect(startDownload).not.toHaveBeenCalled();
   main(el)!.click();
   await expect.poll(() => startDownload.mock.calls).toEqual([["/api/backup/download/f1/file"]]);
   await says(el, READY);

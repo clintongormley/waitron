@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 // The browser coordinates view changes, edits and saves with the folder Rename address.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -7289,6 +7290,8 @@ it("downloads the report of the recording the notice names, busy while it downlo
   ) {
     names.push(this.download);
   });
+  pressOnBox(reportButton(el)!, "/vat-return");
+  expect(api.downloadWrongVatRates).not.toHaveBeenCalled();
   reportButton(el)!.click();
   await el.updateComplete;
   expect(reportButton(el)!.loading).toBe(true);

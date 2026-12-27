@@ -1521,6 +1521,26 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(field(el, "setupCode").error).toBe(t("profile.code_required"));
   });
 
+  it("shows replacement codes for hand copying without Download on the box", async () => {
+    document.documentElement.setAttribute("data-box-guides", "");
+    try {
+      const { el } = await mount({
+        getProfile: vi.fn().mockResolvedValue(await baseProfile({ hasTotp: true })),
+      });
+      await click(el, "recovery-codes");
+      input(el, "totp", "123456");
+      await click(el, "save");
+      expect(el.shadowRoot!.querySelector("[data-test=recovery-code-list]")!.textContent).toBe(
+        "NEW-CODE",
+      );
+      expect(el.shadowRoot!.querySelector("[data-test=download-recovery-codes]")).toBeNull();
+      await click(el, "cancel");
+      expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
+    } finally {
+      document.documentElement.removeAttribute("data-box-guides");
+    }
+  });
+
   it("replaces the recovery codes after current credentials and offers them as a download", async () => {
     const { el, api } = await mount({
       getProfile: vi.fn().mockResolvedValue(await baseProfile({ hasTotp: true })),

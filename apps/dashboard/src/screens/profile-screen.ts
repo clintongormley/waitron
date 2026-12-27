@@ -1078,12 +1078,14 @@ export class ProfileScreen extends LitElement {
                   >
                   ${
                     this.mode === "codes"
-                      ? html`<wt-button
-                          variant="primary"
-                          data-test="download-recovery-codes"
-                          @click=${() => this.#downloadRecoveryCodes()}
-                          >${t("action.download")}</wt-button
-                        >`
+                      ? document.documentElement.hasAttribute("data-box-guides")
+                        ? nothing
+                        : html`<wt-button
+                            variant="primary"
+                            data-test="download-recovery-codes"
+                            @click=${() => this.#downloadRecoveryCodes()}
+                            >${t("action.download")}</wt-button
+                          >`
                       : html`<wt-button
                           variant=${s.variant}
                           data-test="save"

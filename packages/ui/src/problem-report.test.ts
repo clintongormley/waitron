@@ -185,6 +185,11 @@ it("downloads exactly the visible file, releases its URL and makes no network or
   });
   vi.stubGlobal("fetch", fetch);
   const storage = vi.spyOn(Storage.prototype, "setItem");
+  document.addEventListener("wt-open-on-phone", (event) => event.preventDefault(), { once: true });
+  await userEvent.click(download(dialog));
+  expect(create).not.toHaveBeenCalled();
+  expect(dialog.open).toBe(true);
+  expect(preview(dialog)).toBe(visible);
   await userEvent.click(download(dialog));
   const url = create.mock.results[0]!.value as string;
   expect(await (create.mock.calls[0]![0] as Blob).text()).toBe(visible);

@@ -1,3 +1,4 @@
+import { divertToPhone } from "./phone-action.js";
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { DirectiveResult } from "lit/directive.js";
 import {
@@ -125,6 +126,7 @@ export class ProblemReportController implements ReactiveController {
   private download(event: CustomEvent<{ preview: string }>, failure: string): void {
     event.stopPropagation();
     if (!this.snapshot || !reportDescriptionValid(this.description)) return;
+    if (divertToPhone()) return;
     try {
       saveFile(
         new Blob([event.detail.preview], { type: "text/markdown;charset=utf-8" }),

@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { formatVenueZone, LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -2186,6 +2187,8 @@ describe("dashboard-sales-screen accountant workbook", () => {
 
     expect(fieldValue(el, "to")).toBe("2030-06-15");
     expect(button(el)!.disabled).toBe(false);
+    pressOnBox(button(el)!);
+    expect(downloadAccountantExport).not.toHaveBeenCalled();
     button(el)!.click();
     await flush(el);
     expect(downloadAccountantExport).toHaveBeenCalledWith({ from: "2030-06-15", to: "2030-06-15" });

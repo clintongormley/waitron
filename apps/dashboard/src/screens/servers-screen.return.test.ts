@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -579,6 +580,8 @@ describe("Download the old main box's data", () => {
     );
     const el = await mount(stubApi(resettable, { downloadOldBoxData }));
     await openAction(el, "reset");
+    pressOnBox(downloadButton(el)!);
+    expect(downloadOldBoxData).not.toHaveBeenCalled();
     downloadButton(el)!.click();
     downloadButton(el)!.click();
     await flush(el);

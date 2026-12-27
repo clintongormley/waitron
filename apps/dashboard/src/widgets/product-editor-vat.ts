@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import {
   addDay,
@@ -282,6 +283,7 @@ export class TakeawayVatSchedule {
   }
 
   async #download(recorded: Recorded): Promise<void> {
+    if (divertToPhone("/vat-return")) return;
     const api = this.host.api;
     if (recorded.downloading || !api) return;
     const generation = this.#generation;

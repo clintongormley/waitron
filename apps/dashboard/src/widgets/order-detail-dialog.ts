@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
 import { guestFacts, orderPlace } from "./order-guest.js";
@@ -669,7 +670,7 @@ export class OrderDetailDialog extends LitElement {
 
   async #downloadPdf(invoiceNumber: string): Promise<void> {
     const id = this.orderId;
-    if (id === null || this.downloadBusy.has(id)) return;
+    if (id === null || this.downloadBusy.has(id) || divertToPhone()) return;
     this.downloadBusy = new Set(this.downloadBusy).add(id);
     this.refusal = null;
     try {

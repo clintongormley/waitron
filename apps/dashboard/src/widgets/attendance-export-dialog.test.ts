@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, expect, it, vi } from "vitest";
 import type { WtButton, WtCombobox, WtDialog, WtInput } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
@@ -88,6 +89,8 @@ it("uses a detached range and own PDF defaults, sends no roster and revokes the 
   expect(field(el, "exportAudience").value).toBe("standard");
   expect(field(el, "exportPerson")).toBeNull();
   await change(el, "exportFrom", "2020-01-01");
+  pressOnBox(el.shadowRoot!.querySelector<HTMLElement>("[data-test=export-download]")!);
+  expect(request).toHaveBeenCalledTimes(1);
   await send(el);
   await expect.poll(() => clicked).toEqual(["time-record-2020-01-01-2026-02-01-standard.pdf"]);
   expect(request.mock.calls[0]![0]).toBe("/management-api/me/attendance/export-options");

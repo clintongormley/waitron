@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -850,6 +851,8 @@ describe("Print invoice and Download PDF", () => {
       clicked.push(this);
     });
     const el = await open(api);
+    pressOnBox(find(el, "download-pdf")!);
+    expect(api.downloadOrderInvoicePdf).not.toHaveBeenCalled();
     find(el, "download-pdf")!.click();
     await vi.waitFor(() => expect(clicked).toHaveLength(1));
     expect(api.downloadOrderInvoicePdf).toHaveBeenCalledWith("bill-1");
