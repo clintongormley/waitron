@@ -59,6 +59,9 @@ export class EmailSettingsForm extends LitElement {
         flex: 1;
         min-width: 0;
       }
+      a {
+        color: var(--wt-color-primary-text);
+      }
       .success {
         color: var(--wt-color-success);
       }
