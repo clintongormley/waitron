@@ -1220,11 +1220,14 @@ It is wrong in one case: a person on the old box recorded the shared refund as f
 made it, and sent another. Two refunds were then given back and each corrected once, but the alert says one was
 corrected twice.
 
-**A reopened bill the old box had already corrected closes only if nobody here changed it (A2463, the
-watcher's choice, 26 December 2026).** Closing it then files nothing. What stays open:
+**A reopened bill the old box had already corrected closes only if nobody here changed it, or, when it was
+closed at the switch, if its dishes match its papers (A2463, the watcher's choice, 26 December 2026).**
+Closing it then files nothing. What stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
   stays taken and the till does not say why.
+- A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back: refused, and the
+  tax agency keeps 33.00 where 30.00 is right. A second dish taken off then is refused too (A2483).
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
   staff choose **Leave unpaid**.
 - Until it is closed, the bill shows what its own dishes come to. After 5.00 the old box gave back it asks for
@@ -1237,8 +1240,11 @@ watcher's choice, 26 December 2026).** Closing it then files nothing. What stays
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it and offers 12.00 back again, with no alert.
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.
-- On a third box, a second box whose clock was put back to before it took over can leave its own correction
-  unfiled (forced in the database, not reproduced through the screens).
+- On a third box, a bill still reopened when it took over, which only the first box had corrected, stays refused.
+- A bill staff had answered for as a copy before the switch stays refused here if it was changed between an
+  earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
+- Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
+  never got are listed as not delivered.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
@@ -1305,7 +1311,7 @@ first receipt was issued before a switch to another box (planned or emergency), 
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way, and has no alert of its own. The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back they can be
+a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back a bill nobody here changed closes and files nothing, but one changed here can be
 refused (`sale.correction_breakdown_invalid`, A2463)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the

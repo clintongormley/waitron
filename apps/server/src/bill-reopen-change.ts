@@ -123,7 +123,8 @@ interface Draft {
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
- * changed" is `changed` false.
+ * changed" is `changed` false. It is also nothing when another box's returned corrections stand
+ * ({@link readReturnedCorrections}).
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
  *
@@ -155,7 +156,7 @@ export async function changeSinceLastClose(
   const advances: BillAdvances = options.dishesOnly
     ? { credits: new Map(), payments: new Map() }
     : await readBillAdvances(tx, [billId]);
-  const returned = await readReturnedCorrections(tx, cfg.nodeId, billId, correctsSaleId);
+  const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: options.asked ?? !options.dishesOnly,
     offSaleToo: options.dishesOnly,

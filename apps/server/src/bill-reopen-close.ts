@@ -427,7 +427,7 @@ export interface CorrectionDue {
 
 /**
  * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened, one unchanged since its last close, and one whose change is refused. A discount that no
+ * reopened, one whose close files nothing, and one whose change is refused. A discount that no
  * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
