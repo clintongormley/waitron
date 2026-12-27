@@ -114,6 +114,7 @@ export class TableOrderSentView {
               host.canPayGuestOrder && !waitingFoot(host, hasDraft)?.order
                 ? html`<wt-button
                     variant="secondary"
+                    .loading=${host.payingGuestOrder === order.submissionId}
                     ?disabled=${host.busy || host.newBillBusy || host.currentOrdersUnread}
                     @click=${() => this.options.dispatch("pay-guest-order", order)}
                     >${t("action.pay")}

@@ -115,7 +115,7 @@ export function tableOrderFoot(
       message: screen.footRefusals,
       payAmount: order ? centsToDecimal(order.cents) : null,
       payDisabled: screen.busy || screen.newBillBusy || screen.currentOrdersUnread,
-      payLoading: screen.newBillBusy,
+      payLoading: !!order && screen.payingGuestOrder === order.submissionId,
       payPrimary: true,
       onPay: () => order && controls.onGuestPay(order),
       sendCount: 0,

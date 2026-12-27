@@ -329,6 +329,7 @@ export const galicianOrderEntry = {
   "table.actions_title": "Accións da mesa",
   "table.at_the_pass": "No pase",
   "table.awaiting_payment": "Pendente de cobro",
+  "table.no_longer_awaiting_payment": "Este pedido xa non está pendente de cobro.",
   "table.being_paid_on": "Está a cobrarse en {bill}",
   "table.bill_actions": "Accións da conta",
   "table.bill_credited": "Anulouse o tícket e volveuse abrir a conta. Os pratos están en {shown}.",

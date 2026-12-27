@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, quantityButton } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -741,7 +742,11 @@ it("shows approved phone dishes only until Current orders replaces them with bil
 
 it("opens only the waiting phone bill and keeps cash blocked until cancellation", async () => {
   const guest = { workingOrderId: "wo-9", total: "34.50", outstanding: "34.50" };
-  const payGuestOrder = vi.fn().mockResolvedValue({ billId: guest.workingOrderId });
+  const withdrawn = deferred<never>();
+  const payGuestOrder = vi
+    .fn()
+    .mockReturnValueOnce(withdrawn.promise)
+    .mockResolvedValue({ billId: guest.workingOrderId });
   const cancelBillReaderPayment = vi.fn().mockResolvedValue({ outcome: "requested" });
   const held = balanceOf({
     ...guest,
@@ -769,7 +774,7 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
           : bill120,
     }),
     getPartyBills: async () =>
-      payGuestOrder.mock.calls.length
+      payGuestOrder.mock.calls.length > 1
         ? [billOf(), billOf({ ...guest, billNumber: 2 })]
         : [billOf()],
     readCurrentOrders: async () => ({
@@ -780,9 +785,10 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
       reminder: null,
       groups: [],
       ungrouped: [],
-      waitingForPayment: payGuestOrder.mock.calls.length
-        ? []
-        : [{ tableId: "t4", submissionId: "phone1", cents: 3450, lines: [] }],
+      waitingForPayment:
+        payGuestOrder.mock.calls.length > 1
+          ? []
+          : [{ tableId: "t4", submissionId: "phone1", cents: 3450, lines: [] }],
     }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -795,6 +801,13 @@ it("opens only the waiting phone bill and keeps cash blocked until cancellation"
     money("120.00"),
   );
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  pay!.click();
+  await flush(el, 12);
+  expect.soft(pay!.hasAttribute("loading")).toBe(true);
+  withdrawn.reject({ code: "order.not_waiting" });
+  await flush(el, 12);
+  expect(screen.shadowRoot!.textContent).toContain("This order is no longer waiting for payment.");
+  expect(dialog(el)).toBeNull();
   pay!.click();
   await flush(el, 12);
   expect(payGuestOrder).toHaveBeenCalledWith("t4", "phone1");

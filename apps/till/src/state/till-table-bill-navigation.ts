@@ -154,6 +154,9 @@ export class TableBillNavigation {
     const session = this.host.operatorSession();
     const visit = this.host.orderVisit();
     const live = () => this.host.operatorSession() === session && this.host.orderVisit() === visit;
+    const screen = this.host.orderScreen();
+    if (screen) screen.payingGuestOrder = order.submissionId;
+    this.host.setErrorKey(undefined);
     this.host.setNewBillsOut(new Set([...this.host.newBillsOut(), party.id]));
     try {
       if (!(await this.#flushBeforeSwitch()) || !live()) return;
@@ -164,8 +167,12 @@ export class TableBillNavigation {
       if ((await this.host.loadTabLines()) && live() && this.host.activeTabId() === billId)
         await checks.openBillPaying("whole", checks.payLinesOnScreen());
     } catch (error) {
-      if (live()) await this.host.onTableRefusal(error, live);
+      if (!live()) return;
+      if ((error as { code?: string } | null)?.code === "order.not_waiting")
+        this.host.setErrorKey("table.no_longer_awaiting_payment");
+      else await this.host.onTableRefusal(error, live);
     } finally {
+      if (screen) screen.payingGuestOrder = undefined;
       this.host.setNewBillsOut(
         new Set([...this.host.newBillsOut()].filter((id) => id !== party.id)),
       );

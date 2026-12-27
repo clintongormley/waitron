@@ -348,6 +348,7 @@ export const catalanOrderEntry = {
   "table.actions_title": "Accions de la taula",
   "table.at_the_pass": "Al passe",
   "table.awaiting_payment": "Pendent de cobrar",
+  "table.no_longer_awaiting_payment": "Aquesta comanda ja no està pendent de cobrament.",
   "table.being_paid_on": "S’està pagant a {bill}",
   "table.bill_actions": "Accions del compte",
   "table.bill_credited":
