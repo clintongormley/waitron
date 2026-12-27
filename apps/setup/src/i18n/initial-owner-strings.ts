@@ -11,8 +11,7 @@ export const initialOwnerStrings = {
     startingAgain: "Starting again",
     boxRestarting: "The box is restarting. This page continues when it is ready.",
     boxMissing: "This page cannot find the box.",
-    otherBox:
-      "Another box took over from this one. This box may still hold invoices the other box does not have.",
+    otherBox: "This box may still hold invoices the other box does not have.",
     heading: "First setup",
     recoverBackup: "Recover from backup",
     waiting: "Saving setup ownership…",
@@ -96,8 +95,7 @@ export const initialOwnerStrings = {
     startingAgain: "Empezando de nuevo",
     boxRestarting: "El servidor se está reiniciando. Esta página continúa cuando esté listo.",
     boxMissing: "Esta página no encuentra el servidor.",
-    otherBox:
-      "Otro servidor tomó el relevo de este. Puede que este servidor aún tenga facturas que el otro no tiene.",
+    otherBox: "Puede que este servidor aún tenga facturas que el otro no tiene.",
     heading: "Primera configuración",
     recoverBackup: "Recuperar desde una copia",
     waiting: "Guardando titularidad de configuración…",
@@ -184,8 +182,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   startingAgain: "Tornant a començar",
   boxRestarting: "El servidor s’està reiniciant. Aquesta pàgina continuarà quan estigui a punt.",
   boxMissing: "Aquesta pàgina no troba el servidor.",
-  otherBox:
-    "Un altre servidor ha pres el relleu d’aquest. Aquest servidor encara pot tenir factures que l’altre no té.",
+  otherBox: "Aquest servidor encara pot tenir factures que l’altre no té.",
   heading: "Primera configuració",
   recoverBackup: "Recupera una còpia de seguretat",
   waiting: "S’està desant qui és el titular de la configuració…",
@@ -263,8 +260,7 @@ export const initialOwnerValencia = {
   salesWarning: "Pot ser que no es recuperen les vendes posteriors a l’última còpia de seguretat.",
   boxRestarting: "El servidor s’està reiniciant. Esta pàgina continuarà quan estiga a punt.",
   boxMissing: "Esta pàgina no troba el servidor.",
-  otherBox:
-    "Un altre servidor ha pres el relleu d’este. Este servidor encara pot tindre factures que l’altre no té.",
+  otherBox: "Este servidor encara pot tindre factures que l’altre no té.",
   waiting: "S’està guardant qui és el titular de la configuració…",
   reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
   setupRecordDamaged:
@@ -322,8 +318,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   startingAgain: "Comezando de novo",
   boxRestarting: "O servidor está a reiniciarse. Esta páxina continuará cando estea listo.",
   boxMissing: "Esta páxina non atopa o servidor.",
-  otherBox:
-    "Outro servidor tomou o relevo deste. Pode que este servidor aínda teña facturas que o outro non ten.",
+  otherBox: "Pode que este servidor aínda teña facturas que o outro non ten.",
   heading: "Primeira configuración",
   recoverBackup: "Recupera unha copia de seguridade",
   waiting: "Gardando quen é o titular da configuración…",
@@ -419,8 +414,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   boxRestarting:
     "Zerbitzaria berrabiarazten ari da. Prest dagoenean, orri honek aurrera egingo du.",
   boxMissing: "Orri honek ezin du zerbitzaria aurkitu.",
-  otherBox:
-    "Beste zerbitzari batek hartu du honen lekua. Baliteke zerbitzari honek besteak ez dituen fakturak izatea.",
+  otherBox: "Baliteke zerbitzari honek besteak ez dituen fakturak izatea.",
   heading: "Hasierako konfigurazioa",
   recoverBackup: "Leheneratu segurtasun-kopiatik",
   waiting: "Konfigurazioaren ardura nork duen gordetzen…",

@@ -172,6 +172,7 @@ it("requires the replacement tick before setting up again", async () => {
   const { el, host, requests } = await stopped(true, "restore.successor_unconfirmed");
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(shown(el)).not.toContain("Another box took over from this one.");
   await click(el, "start-again");
   expect(requests.filter(({ path }) => path.endsWith("/recover"))).toHaveLength(1);
   await expectNoA11yViolations(host);
