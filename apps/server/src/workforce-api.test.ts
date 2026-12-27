@@ -1,4 +1,8 @@
-import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
+import {
+  insertAbsence,
+  insertDraftShift,
+  seedRosterWeek,
+} from "@waitron/workforce/test/fixtures.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { WorkforceBackend } from "@waitron/workforce";
@@ -13,6 +17,7 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
 import {
   WORKFORCE_MIGRATIONS,
+  attendanceDays,
   absences,
   shiftSwaps,
   shifts,
@@ -552,6 +557,17 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     expect(rows.every((r) => r.status === "accepted")).toBe(true);
   });
 
+  it("explains why a swap into approved leave conflicts", async () => {
+    const date = "2054-03-23";
+    const id = await seedAcceptedSwap(false, date);
+    await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date, status: "approved" });
+    const res = await send(mountApp(), "POST", `/management-api/swaps/${id}/decide`, {
+      body: { decision: "approved" },
+    });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "swap.on_leave" } });
+  });
+
   it("refuses approval after the shift starts but still allows rejection", async () => {
     const id = await seedAcceptedSwap(false, "2026-03-16");
     const decide = (decision: string) =>
@@ -632,6 +648,36 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
     const rows = (await res.json()) as { id: string; status: string }[];
     expect(rows.map((r) => r.id)).toContain(absenceId);
     expect(rows.every((r) => r.status === "requested")).toBe(true);
+  });
+
+  it("refuses unseen shifts and a second decision in either direction", async () => {
+    const app = mountApp();
+    const date = "2099-03-03";
+    const id = await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date });
+    const decide = (decision: string, preview?: unknown) =>
+      send(app, "POST", `/management-api/absences/${id}/decide`, { body: { decision, preview } });
+    const read = async () => {
+      const res = await send(app, "GET", "/management-api/absences");
+      return ((await res.json()) as { id: string; preview: unknown }[]).find((r) => r.id === id)!
+        .preview;
+    };
+    const before = await read();
+    await insertDraftShift(suite.db, {
+      personId,
+      startsAt: "2099-03-03T11:00:00Z",
+      endsAt: "2099-03-03T17:00:00Z",
+    });
+    const stale = await decide("approved", before);
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ error: { code: "absence.shifts_changed" } });
+    expect((await decide("approved", await read())).status).toBe(204);
+    const days = await suite.db.select().from(attendanceDays);
+    expect(days.some((day) => day.businessDay === date)).toBe(true);
+    expect((await decide("rejected")).status).toBe(404);
+    const rejected = await seedRequestedAbsence();
+    const url = `/management-api/absences/${rejected}/decide`;
+    expect((await send(app, "POST", url, { body: { decision: "rejected" } })).status).toBe(204);
+    expect((await send(app, "POST", url, { body: { decision: "approved" } })).status).toBe(404);
   });
 
   it("POST /management-api/absences/:id/decide approves a requested absence (204)", async () => {

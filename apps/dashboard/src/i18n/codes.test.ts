@@ -275,6 +275,10 @@ it("places a translation refusal beside its language's name, and any other by th
   expect(fieldOf(new Error("down"))).toBe("_form");
 });
 
+it("names approved time off when a manager cannot approve a swap", () => {
+  expect(codeMessage("swap.on_leave", "en")).toBe("This person has approved time off that day.");
+});
+
 it("has a sentence for each staff self-service code (my-schedule portal)", () => {
   const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of [

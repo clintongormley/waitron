@@ -2748,6 +2748,14 @@ export const CODE_MESSAGES: Readonly<
     es: "Este turno ya ha empezado.",
     "gl-ES": "Esta quenda xa comezou.",
   },
+  "swap.on_leave": {
+    "eu-ES": "Pertsona honek lanetik kanpoko egun bat onartuta du egun horretan.",
+    "ca-ES": "Aquesta persona té una absència aprovada aquell dia.",
+    "ca-ES-valencia": "Esta persona té una absència aprovada eixe dia.",
+    en: "This person has approved time off that day.",
+    es: "Esta persona tiene una ausencia aprobada ese día.",
+    "gl-ES": "Esta persoa ten unha ausencia aprobada ese día.",
+  },
   "swap.suspended": {
     "eu-ES": "Pertsona honen kontua desgaituta dago.",
     "ca-ES": "El compte d’aquesta persona està desactivat.",
@@ -2804,6 +2812,14 @@ export const CODE_MESSAGES: Readonly<
     en: "That swap can no longer be accepted.",
     es: "Ese cambio de turno ya no se puede aceptar.",
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
+  },
+  "absence.shifts_changed": {
+    en: "The shifts on these days have changed.",
+    es: "Los turnos de estos días han cambiado.",
+    "ca-ES": "Els torns d’aquests dies han canviat.",
+    "ca-ES-valencia": "Els torns d’estos dies han canviat.",
+    "gl-ES": "As quendas destes días cambiaron.",
+    "eu-ES": "Egun hauetako txandak aldatu dira.",
   },
   "absence.not_found": {
     "eu-ES": "Ezin izan da lanetik kanpoko egun horien eskaera aurkitu.",

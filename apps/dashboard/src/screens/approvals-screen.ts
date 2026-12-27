@@ -1,3 +1,4 @@
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -31,6 +32,18 @@ const ALL_READS: readonly ApprovalsRead[] = ["listStaff", ...QUEUE_READS];
 function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
   const { date, timeRange } = formatScheduledShift(shift, currentLocale());
   return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
+}
+
+function absenceShifts(preview: PendingAbsence["preview"], group: "remove" | "keep") {
+  const shifts = preview[group];
+  if (!shifts.length) return nothing;
+  const label = t(`approvals.${group}_${shifts.length === 1 ? "one" : "many"}`);
+  return html`<div class="muted affected">
+    ${label}
+    <ul>
+      ${shifts.map((shift) => html`<li>${shiftLabel(shift)}</li>`)}
+    </ul>
+  </div>`;
 }
 
 @customElement("dashboard-approvals-screen")
@@ -97,6 +110,15 @@ export class ApprovalsScreen extends LitElement {
       }
       .swap .muted {
         font-size: var(--wt-font-size-sm);
+      }
+      .affected {
+        margin-block-start: var(--wt-space-1);
+      }
+      .affected li {
+        display: block;
+        padding: 0;
+        border: 0;
+        color: inherit;
       }
       .swap-pause {
         max-inline-size: 45%;
@@ -187,16 +209,18 @@ export class ApprovalsScreen extends LitElement {
     }
   }
 
-  async #decideAbsence(absenceId: string, decision: "approved" | "rejected"): Promise<void> {
+  async #decideAbsence(a: PendingAbsence, decision: "approved" | "rejected"): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.errorKey = null;
     try {
-      await this.api.decideAbsence(absenceId, decision);
+      if (decision === "approved") await this.api.decideAbsence(a.id, decision, a.preview);
+      else await this.api.decideAbsence(a.id, decision);
       await this.#readQueuesAgain();
     } catch (error) {
       this.#refusedQueue = "listPendingAbsences";
       this.errorKey = codeOf(error);
+      if (this.errorKey === "absence.shifts_changed") await this.#read(["listPendingAbsences"]);
     } finally {
       this.busy = false;
     }
@@ -319,24 +343,33 @@ export class ApprovalsScreen extends LitElement {
               : html`<ul>
                   ${absences.map(
                     (a) =>
-                      html`<li data-test=${`absence-${a.id}`}>
-                        <span
-                          >${this.#name(a.personId)} · ${absenceKindName(a.kind)} ·
-                          ${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
-                        >
+                      html`<li class="swap" data-test=${`absence-${a.id}`}>
+                        <div>
+                          ${phoneRowJoined(
+                            [
+                              this.#name(a.personId),
+                              absenceKindName(a.kind),
+                              html`<span class="shift-part"
+                                >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
+                              >`,
+                            ],
+                            " · ",
+                          )}
+                          ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
+                        </div>
                         <span class="actions">
                           <wt-button
                             variant="primary"
                             data-test=${`approve-absence-${a.id}`}
                             ?disabled=${this.busy}
-                            @click=${() => void this.#decideAbsence(a.id, "approved")}
+                            @click=${() => void this.#decideAbsence(a, "approved")}
                             >${t("approvals.approve")}</wt-button
                           >
                           <wt-button
                             variant="secondary"
                             data-test=${`reject-absence-${a.id}`}
                             ?disabled=${this.busy}
-                            @click=${() => void this.#decideAbsence(a.id, "rejected")}
+                            @click=${() => void this.#decideAbsence(a, "rejected")}
                             >${t("approvals.reject")}</wt-button
                           >
                         </span>

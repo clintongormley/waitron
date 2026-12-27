@@ -52,6 +52,7 @@ declare module "@waitron/shared" {
     /** The target entry already carries an `approved` correction. A request row stays `requested`
      * after approval (approval is a second append), so its own status cannot show this. */
     "correction.not_pending": { correctionId: string };
+    "absence.shifts_changed": Record<string, never>;
     "absence.not_found": { absenceId: string };
     /** The range overlaps another absence for the same person, inclusive on both ends. */
     "absence.overlaps": { personId: string };
@@ -65,6 +66,7 @@ declare module "@waitron/shared" {
     /** Only a `requested` swap may be accepted. */
     "swap.not_acceptable": { swapId: string };
     "swap.started": Record<string, never>;
+    "swap.on_leave": Record<string, never>;
     "swap.suspended": Record<string, never>;
     "swap.shift_unavailable": Record<string, never>;
     /** Only an `accepted` swap may be approved or rejected. */

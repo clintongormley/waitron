@@ -59,8 +59,10 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "swap.not_found": 404,
   "swap.not_decidable": 409,
   "swap.started": 409,
+  "swap.on_leave": 409,
   "swap.suspended": 409,
   "swap.shift_unavailable": 409,
+  "absence.shifts_changed": 409,
   "absence.not_found": 404,
 };
 
@@ -352,16 +354,17 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
-      const body = await readJsonBody<{ decision?: unknown }>(c);
+      const body = await readJsonBody<{ decision?: unknown; preview?: unknown }>(c);
       const decision = requireDecision(body.decision);
       await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: SCHEDULE_PERMISSION,
         });
-        // setAbsenceStatus accepts any AbsenceStatus; "approved"/"rejected" are two of its three values.
         await setAbsenceStatus(tx, {
           absenceId,
+          preview: body.preview,
+          beforeRemoval: (id) => markAttendanceSourceChanged(tx, "shift", id),
           status: decision,
           decidedByPersonId: authorizedBy,
         });

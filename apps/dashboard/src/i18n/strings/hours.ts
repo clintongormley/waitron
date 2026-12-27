@@ -99,6 +99,10 @@ export const catalanHours = {
   "attendance.request_stale": "Les teves hores han canviat.",
   "approvals.title": "Aprovacions",
   "approvals.swaps_title": "Canvis de torn",
+  "approvals.remove_one": "Torn que es traurà:",
+  "approvals.remove_many": "Torns que es trauran:",
+  "approvals.keep_one": "Ja començat, es manté:",
+  "approvals.keep_many": "Ja començats, es mantenen:",
   "approvals.return_shift": "Torn a canvi",
   "approvals.absences_title": "Absències",
   "approvals.none_swaps": "No hi ha canvis de torn pendents de decisió.",
@@ -156,6 +160,10 @@ export const catalanHours = {
 };
 
 export const valencianHours = {
+  "approvals.remove_one": "Torn que es llevarà:",
+  "approvals.remove_many": "Torns que es llevaran:",
+  "approvals.keep_one": "Ja començat, es manté:",
+  "approvals.keep_many": "Ja començats, es mantenen:",
   "attendance_export.representatives_note":
     "Esta versió omet els motius en text lliure i les dades de contacte. Conserva els noms i les referències dels registres.",
   "attendance_export.invalid_person": "La persona seleccionada no és d’este centre de treball.",

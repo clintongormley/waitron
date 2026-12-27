@@ -383,6 +383,10 @@ shifts are published unchanged. If you manage the rota and save a change to eith
 or hours, or delete either shift, the open swap disappears from both people’s schedules. This
 also withdraws offers waiting for a manager’s decision.
 
+In **Approvals**, check which shifts you’ll need to cover before you approve time off. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
+
+Approving time off also withdraws open swaps for the shifts it removes. If a colleague has already accepted one, decide that swap first.
+
 ## Hours and breaks {#hours}
 
 When you sign in, check the shift under your name if one appears. Choose **Clock in**, or

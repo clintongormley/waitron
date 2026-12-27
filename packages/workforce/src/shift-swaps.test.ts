@@ -10,6 +10,7 @@ import { listSwapsForPerson } from "./schedule-reads.js";
 import { WorkforceBackend } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
+  insertAbsence,
   insertDraftShift,
   insertRosterVersion,
   insertShiftSwap,
@@ -460,6 +461,36 @@ describe("acceptSwap", () => {
 });
 
 describe("decideSwap", () => {
+  it.each(["outgoing", "return"])(
+    "refuses the %s shift on its recipient's approved local day off",
+    async (side) => {
+      const { requester, toPerson, fromShift, rosterVersionId } =
+        await twoPeopleAndAShift("2027-01-04");
+      const toShiftId = await insertDraftShift(suite.db, {
+        personId: toPerson,
+        rosterVersionId,
+        startsAt: "2027-01-04T23:30:00Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2027-01-05T05:00:00Z",
+      });
+      await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));
+      const swapId = await insertShiftSwap(suite.db, {
+        requestedByPersonId: requester,
+        fromShiftId: fromShift,
+        toPersonId: toPerson,
+        toShiftId,
+        status: "accepted",
+      });
+      const date = side === "return" ? "2027-01-05" : "2027-01-04";
+      const personId = side === "return" ? requester : toPerson;
+      await insertAbsence(suite.db, { personId, startsOn: date, endsOn: date, status: "approved" });
+      const decide = (decision: "approved" | "rejected") =>
+        run((tx) => decideSwap(tx, { swapId, decision, decidedByPersonId: null }));
+      await expect(decide("approved")).rejects.toMatchObject({ code: "swap.on_leave" });
+      await decide("rejected");
+    },
+  );
+
   async function acceptedSwap(period: string): Promise<string> {
     const { requester, toPerson, fromShift, rosterVersionId } = await twoPeopleAndAShift(period);
     await run((tx) => new WorkforceBackend().publishRoster(tx, { versionId: rosterVersionId }));

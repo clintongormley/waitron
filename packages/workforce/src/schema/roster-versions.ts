@@ -3,10 +3,7 @@ import { check, foreignKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { day, enumCheck, enumType, id, newId, nowIso, table, tsString } from "@waitron/db";
 import { persons } from "@waitron/identity";
 
-/**
- * `superseded` is written when a newer version is published for the same exact period;
- * it keeps its `published_at` stamp, because it was published.
- */
+/** Superseded versions retain the publication time for shifts removed by replacement or leave. */
 export const rosterVersionStatus = enumType(["draft", "published", "superseded"]);
 
 /**
@@ -21,7 +18,7 @@ export const rosterVersions = table(
     periodStart: day("period_start").notNull(),
     periodEnd: day("period_end").notNull(),
     publishedAt: tsString("published_at"),
-    /** Null when the caller does not supply it; unlike `published_at`, no check ties it to `status`. */
+    /** Null on leave copies and when the publisher is unknown. */
     publishedByPersonId: id("published_by_person_id"),
     status: rosterVersionStatus("status").notNull().default("draft"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),

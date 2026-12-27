@@ -3,10 +3,16 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createAbsence, listPendingAbsences, setAbsenceStatus } from "./absences.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { insertAbsence, seedPerson } from "../test/fixtures.js";
+import {
+  insertAbsence,
+  insertDraftShift,
+  insertRosterVersion,
+  insertShiftSwap,
+  seedPerson,
+} from "../test/fixtures.js";
 
 let personId: string;
 
@@ -242,4 +248,78 @@ describe("listPendingAbsences", () => {
     expect(rows[0]!.endsOn).toBe("2026-06-03");
     expect(rows[0]!.note).toBe("flu");
   });
+});
+
+it("shows local starts once and removes future work from the draft and published week without losing history", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-01-04T23:30:00Z"));
+    const db = suite.db;
+    const worker = await seedPerson(db, "worker");
+    const colleague = await seedPerson(db, "colleague");
+    const absenceId = await insertAbsence(db, { personId: worker, endsOn: "2026-01-05" });
+    const rosterVersionId = await insertRosterVersion(db, {});
+    const shift = { personId: worker, rosterVersionId };
+    const started = await insertDraftShift(db, {
+      ...shift,
+      startsAt: "2026-01-04T23:30:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-05T05:00:00Z",
+    });
+    const future = await insertDraftShift(db, shift);
+    const late = await insertDraftShift(db, {
+      ...shift,
+      startsAt: "2026-01-05T18:00:00Z",
+      endsAt: "2026-01-05T21:00:00Z",
+    });
+    const other = await insertDraftShift(db, { personId: colleague, rosterVersionId });
+    const offer = { requestedByPersonId: worker, fromShiftId: future, toPersonId: colleague };
+    await insertShiftSwap(db, offer);
+    const history = await insertShiftSwap(db, { ...offer, status: "rejected" });
+    await db.execute(
+      sql`update roster_versions set status='published', published_by_person_id=${colleague}, published_at='2026-01-01T00:00:00Z' where id=${rosterVersionId}`,
+    );
+    const draft = await insertRosterVersion(db, {});
+    await insertDraftShift(db, { ...shift, rosterVersionId: draft });
+    const unpublished = await insertDraftShift(db, {
+      personId: worker,
+      rosterVersionId: draft,
+      startsAt: "2026-01-04T23:10:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-05T04:30:00Z",
+    });
+    const read = async () => (await run(listPendingAbsences)).find((r) => r.id === absenceId)!;
+    const { preview } = await read();
+    expect.soft(preview).toMatchObject({
+      remove: [{ startsAt: "2026-01-05T09:00:00Z" }, { startsAt: "2026-01-05T18:00:00Z" }],
+      keep: [{ startsAt: "2026-01-04T23:30:00Z" }],
+    });
+    const decision = {
+      absenceId,
+      status: "approved",
+      decidedByPersonId: colleague,
+      preview,
+    } as const;
+    await run((tx) => setAbsenceStatus(tx, decision));
+    const ids = async (version: string) =>
+      (await db.execute(sql`select id from shifts where roster_version_id=${version}`)).rows;
+    expect(await ids(draft)).toEqual([{ id: unpublished }]);
+    expect(await ids(rosterVersionId)).toEqual(
+      expect.arrayContaining([{ id: started }, { id: other }]),
+    );
+    const archived = await db.execute(sql`
+      select distinct r.id,status,published_at,published_by_person_id from roster_versions r join shifts s on s.roster_version_id=r.id where s.id in (${future},${late})`);
+    expect(archived.rows).toEqual([
+      {
+        id: expect.any(String),
+        status: "superseded",
+        published_at: "2026-01-01T00:00:00Z",
+        published_by_person_id: null,
+      },
+    ]);
+    const swaps = await db.execute(sql`select id from shift_swaps where from_shift_id=${future}`);
+    expect(swaps.rows).toEqual([{ id: history }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

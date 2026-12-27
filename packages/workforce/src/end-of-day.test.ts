@@ -1,9 +1,12 @@
-import { attendanceMailRows } from "../test/fixtures.js";
-import { describe, expect, it } from "vitest";
+import { attendanceMailRows, insertAbsence, insertDraftShift } from "../test/fixtures.js";
+import { describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { attendanceFixture } from "../test/attendance-fixture.js";
 import {
   attendanceDays,
+  listPendingAbsences,
+  setAbsenceStatus,
+  readPlannedAttendanceShifts,
   enqueueAttendanceDay,
   readChain,
   verifyChain,
@@ -294,6 +297,30 @@ describe("completed attendance day", () => {
       "rota:overlap",
       "rota:touching",
     ]);
+  });
+  it("keeps one reminder after a colleague takes leave", async () => {
+    using clock = vi.spyOn(Date, "now");
+    clock.mockReturnValue(Date.parse("2026-01-06T04:00:00Z"));
+    await f.rotaShift("2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z");
+    const planned = () => f.run((tx) => readPlannedAttendanceShifts(tx, f.day()));
+    const { rosterVersionId } = (await planned())[0]!;
+    const db = f.suite.db;
+    await insertDraftShift(db, {
+      personId: f.other,
+      rosterVersionId,
+      startsAt: "2026-01-07T09:00:00Z",
+      endsAt: "2026-01-07T17:00:00Z",
+    });
+    await f.process({ facts: [], planned: await planned() });
+    const first = await attendanceMailRows(db);
+    expect(first).toHaveLength(1);
+    const absenceId = await insertAbsence(db, { personId: f.other });
+    const { preview } = (await f.run(listPendingAbsences))[0]!;
+    expect(preview.remove).toHaveLength(1);
+    const decision = { absenceId, preview, decidedByPersonId: f.manager };
+    await f.run((tx) => setAbsenceStatus(tx, { ...decision, status: "approved" }));
+    await f.process({ facts: [], planned: await planned() });
+    expect(await attendanceMailRows(db)).toEqual(first);
   });
   it("defers an overnight no-show until its shift end, then retains one reminder on replay", async () => {
     const planned = [f.plan("overnight", "2026-01-06T02:00:00Z", "2026-01-06T06:00:00Z")];
