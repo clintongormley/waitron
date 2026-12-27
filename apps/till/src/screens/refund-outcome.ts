@@ -1,12 +1,17 @@
 import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
-import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  BillRefundResult,
+  TillSaleResult,
+} from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
-import { refundNeed, type RefundRight } from "../state/bill-state.js";
+import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
@@ -30,6 +35,14 @@ const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
 function emailedElsewhere(open: BillRefunding, did: BillRefundResult["receipt"]) {
   const shown = chosenAddress(open);
   return did?.way === "emailed" && did.recipient !== shown ? did.recipient : undefined;
+}
+
+export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
+  const { hasTicket, takenOffBy, saleId } = payment;
+  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
+  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
+  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
+  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 /** What the refund's request says of the choice: the box acts only on a correction it files. */

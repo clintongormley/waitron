@@ -4605,7 +4605,7 @@ async function refundKeptTip(
                 reason: null,
               },
               ...(openOnly
-                ? [{ method: "card", paymentId: "card", maximum: "5.00", available: true }]
+                ? [{ method: "card", paymentId: "card", maximum: "2.00", available: true }]
                 : []),
             ],
           },
@@ -4670,14 +4670,24 @@ async function refundKeptTip(
     expect(amountField(sheet())!.error).toBe("The amount must be over 0 and up to €5.00.");
     await press(keys);
     amount = `${keys}.00`;
-    expect(words(sheet().querySelector("[data-left]"))).toBe(
-      `€${5 - Number(keys)}.00 left to refund.`,
-    );
+    expect(sheet().querySelector("[data-left]")).toBeNull();
   }
   pastEarlyPress();
   await userEvent.click(refund());
   return { sheet, fetcher, refund };
 }
+
+it("says what is left of a kept tip only when the way chosen cannot give what was typed", async () => {
+  const held = [{ paymentId: "card", amount: "5.00" }];
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), false, null, "", true);
+  const left = () => words(sheet().querySelector("[data-left]"));
+  await userEvent.click(sheet().querySelector<HTMLElement>('[data-way="card"]')!);
+  await vi.waitFor(() => expect(left()).toBe("€3.00 left to refund."));
+  const pad = sheet().querySelector("till-numeric-pad")!.shadowRoot!;
+  await userEvent.click(pad.querySelector<HTMLElement>('[data-key="2"]')!);
+  await vi.waitFor(() => expect(amountField(sheet())!.value).toBe("2"));
+  expect(sheet().querySelector("[data-left]")).toBeNull();
+});
 
 it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", async (height) => {
   onTestFinished(resetPage);

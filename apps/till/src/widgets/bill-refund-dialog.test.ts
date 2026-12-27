@@ -805,6 +805,15 @@ describe("till-bill-refund-dialog: how much and why", () => {
     },
   );
 
+  it.each([
+    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid off the bill €6.00 Tip €5.00"],
+    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid off the bill €6.00"],
+  ])("shows what is left of a payment part refunded: %s", async (_, applied, tip, shown) => {
+    const refunds = [{ state: "completed", appliedAmount: "4.00", tipAmount: "0.00" }];
+    const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
+    expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
+  });
+
   it("refunds only the whole of a payment with nothing but its tip left", async () => {
     const el = await mount({ payment: { ...cardWithTip, applied: "0.00", tip: "2.00" } });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
@@ -1648,6 +1657,15 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     field(el, "amount")!.focus();
     await settled(el);
     expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+  });
+
+  it("at 1280 × 800 leaves 8 px between the tip, reason, ways and amount", async () => {
+    await pageAt(1280, 800);
+    const el = await mount({ payment: cardWithTip, takesCash: true });
+    await settled(el);
+    const parts = "[data-refund-payment], [name=reason], wt-choice-tile, wt-price-input";
+    const boxes = [...root(el).querySelectorAll(parts)].map((e) => e.getBoundingClientRect());
+    expect(boxes.slice(1).map(({ top }, i) => top - boxes[i]!.bottom)).toEqual([8, 8, 8, 8]);
   });
 
   it("keeps the keys still when a smaller amount leaves some of the excess to refund", async () => {

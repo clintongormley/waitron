@@ -2,7 +2,11 @@ import { rememberRefundDrawer } from "@waitron/ui";
 import { payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
-import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
+import {
+  focusAfterRefundApproval,
+  focusAfterRefundView,
+  showOrderEnd,
+} from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
 import type { TillNavigation } from "../till-navigation.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
@@ -62,6 +66,7 @@ import {
   refundOnBill,
   refundApproval,
   refundParts,
+  refundReceiptOf,
   refundReceiptRequest,
   rereadAfterRefusal,
   undeliveredDocument,
@@ -202,14 +207,6 @@ export function billRefunding(
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
-}
-
-export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
-  const { hasTicket, takenOffBy, saleId } = payment;
-  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
-  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
-  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
-  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 export function directBillRefund(
@@ -943,8 +940,12 @@ export class BillRefunds {
       if (message && session === this.actions.operatorSession) this.app.say(message);
       return sale;
     }
-    if (open.live && open.surface === "counter") return this.app.refreshCounter();
+    if (open.live && open.surface === "counter") {
+      this.app.refreshCounter();
+      return showOrderEnd(this.app.element);
+    }
     await this.app.rereadPayingOrder(open, result.balance);
+    if (current !== undefined) void showOrderEnd(this.app.element);
     if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;

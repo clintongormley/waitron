@@ -18,6 +18,7 @@ import {
   decimal,
   formatAbsoluteDate,
   formatMoney,
+  isZeroDecimal,
   subtractDecimal,
   toScale,
 } from "@waitron/shared";
@@ -141,6 +142,16 @@ export class TillBillRefundDialog extends LitElement {
       @media not all and ${unsafeCSS(PHONE_WIDTH)} {
         wt-dialog .body[data-compact] {
           gap: var(--wt-space-1);
+        }
+        wt-dialog .body[data-compact] [name="reason"] {
+          margin-block: var(--wt-space-1);
+        }
+        wt-dialog .body[data-compact] [data-how] {
+          gap: var(--wt-space-2);
+          margin-block-end: var(--wt-space-1);
+        }
+        wt-dialog .body[data-compact] wt-choice-tile {
+          margin-block-end: 0;
         }
       }
 
@@ -729,6 +740,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #summary(payment: BillPaymentView): TemplateResult {
+    const { applied, tip } = refundableOf(payment);
     const amount = (value: string) => html`<dd>${this.#money(value)}</dd>`;
     return html`<dl class="summary" data-refund-payment>
       <div>
@@ -737,12 +749,16 @@ export class TillBillRefundDialog extends LitElement {
       </div>
       <div>
         <dt>${t("bill_pay.applied")}</dt>
-        ${amount(payment.applied)}
+        ${amount(applied)}
       </div>
-      <div>
-        <dt>${t("bill_pay.tip")}</dt>
-        ${amount(payment.tip)}
-      </div>
+      ${
+        isZeroDecimal(decimal(tip))
+          ? nothing
+          : html`<div>
+              <dt>${t("bill_pay.tip")}</dt>
+              ${amount(tip)}
+            </div>`
+      }
     </dl>`;
   }
 

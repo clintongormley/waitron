@@ -1,4 +1,16 @@
 import type { LitElement } from "lit";
+import { scrollAreaOf } from "../widgets/row-text.js";
+
+/** Only View payments, at the order's end, says what a refund did. */
+export async function showOrderEnd(host: LitElement): Promise<void> {
+  await host.updateComplete;
+  const order = host.renderRoot.querySelector("till-table-order-screen, till-counter-screen");
+  await (order as LitElement | null)?.updateComplete;
+  const payments = order?.shadowRoot?.querySelector("[data-view-payments]");
+  if (!payments?.checkVisibility()) return;
+  const area = scrollAreaOf(payments);
+  area.scrollTop = area.scrollHeight;
+}
 
 export async function focusAfterRefundApproval(host: LitElement): Promise<void> {
   await host.updateComplete;

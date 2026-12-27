@@ -37,7 +37,7 @@ export const billRefundCompactStyles = css`
       gap: var(--wt-space-1);
     }
     :is(wt-step-sheet .body[data-overpaid], wt-dialog .body[data-compact])
-      :is([data-how], wt-choice-tile) {
+      :is([data-how], wt-choice-tile, [name="reason"]) {
       margin-block: 0;
     }
     wt-step-sheet:has([data-overpaid]) .sheet-title {
