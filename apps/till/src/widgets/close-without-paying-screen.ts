@@ -5,6 +5,7 @@ import {
   compareDecimal,
   decimal,
   formatMoney,
+  formatRecentMinute,
   MONEY_SCALE,
   negateDecimal,
   toScale,
@@ -231,6 +232,7 @@ export class TillCloseWithoutPaying extends LitElement {
   @property({ attribute: false }) replaced: CloseWithoutPayingView | null = null;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) titleKey: StringKey = "close_without_paying.title";
 
   @state() private active = true;
 
@@ -257,13 +259,11 @@ export class TillCloseWithoutPaying extends LitElement {
   #status(view: CloseWithoutPayingView): string {
     if (view.receipt !== null) {
       const { number, issuedAt, printedAt } = view.receipt;
+      const at = new Date(printedAt ?? issuedAt);
+      const day = at.toDateString() === new Date().toDateString() ? "" : "_on";
       return fill(
-        t(
-          printedAt === null
-            ? "close_without_paying.receipt_issued"
-            : "close_without_paying.receipt",
-        ),
-        { number, time: clockTime(Date.parse(printedAt ?? issuedAt)) },
+        t(`close_without_paying.receipt${printedAt === null ? "_issued" : ""}${day}` as const),
+        { number, time: clockTime(at), when: formatRecentMinute(at, currentLocale()) },
       );
     }
     if (view.payments.length === 0) return "";
@@ -410,7 +410,7 @@ export class TillCloseWithoutPaying extends LitElement {
 
   override render() {
     const view = this.view;
-    const title = t("close_without_paying.title");
+    const title = t(this.titleKey);
     const status = view === null ? "" : this.#status(view);
     return html`<wt-dialog
       ${trackDialog()}

@@ -35,7 +35,7 @@ export interface CancelCreditHost {
   cancelCrediting: CancelCrediting | null;
   errorKey: CounterError | undefined;
   closePayForBill(billId: string): void;
-  payPanelInset(billId: string): number;
+  payPanelInset(pane: { billId: string } | "find-bill"): number;
   sentNow(): Sent;
   hasLeftParty(partyId: string, sent: Sent): boolean;
   switchToBill(billId: string): Promise<boolean>;
@@ -267,7 +267,7 @@ export class CancelCredit {
     if (open === null) return nothing;
     return html`<till-cancel-credit-dialog
       .forPayment=${open.paymentWay !== undefined}
-      .panelInset=${open.paymentWay === undefined ? 0 : this.host.payPanelInset(open.workingOrderId)}
+      .panelInset=${open.paymentWay === undefined ? 0 : this.host.payPanelInset({ billId: open.workingOrderId })}
       .canMarkServed=${this.host.capabilities.includes("hand-over-orders")}
       .invoiceNumber=${open.invoiceNumber}
       .customer=${open.customer}

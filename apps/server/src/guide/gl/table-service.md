@@ -1531,6 +1531,9 @@ O que pasa despois depende da conta:
   imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
   mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
   quedou así sen pagar non se pode reabrir.
+  Se a conta foi un erro, escolle alí **Cancela a conta**. Así cancélase tamén o seu tícket. Serve para a conta dunha
+  mesa e para un pedido de Mostrador, sempre que ningún prato se marcase como servido e non haxa nada cobrado, pero non
+  se houbo un cambio de emerxencia ou unha restauración despois de emitir o tícket.
 - **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Contas**, en
   **Pago de máis**.
   Se alguén cancelou a conta, a súa propina con tarxeta forma parte do importe de máis: devólvese todo xunto. O importe pagado de máis que xa deixaches como propina segue sendo propina.

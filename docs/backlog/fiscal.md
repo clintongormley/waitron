@@ -1342,6 +1342,10 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
   paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
   department's receipt printer, or is listed as not delivered when there is none.
+- Staff can cancel a bill left unpaid this way, with its receipt: **Cancel bill** in **Find a bill**, at a table or on the
+  Counter, while nothing is paid and no dish is marked served. It counts on the day it is made. It is not offered when
+  the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
+  cancelled or credited it already.
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.

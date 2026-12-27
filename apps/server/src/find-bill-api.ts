@@ -18,9 +18,12 @@ import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
 import { readUpcoming } from "./find-bill-upcoming.js";
 import type { Logger } from "./logger.js";
+import { leftUnservedByDayClose } from "./left-by-day-close.js";
+import { partyRevision } from "./parties.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { checkZones, orderZoneCondition, type OrderZoneCondition } from "./zone-access.js";
 import "./errors.js";
 
@@ -59,6 +62,21 @@ async function foundClose(
     latestCustomer: bill.latestCustomer,
     latestCustomerTaxId: bill.latestCustomerTaxId,
   };
+}
+
+/** `cancellable`, the revision Close without paying asks for, on a bill the day close left unpaid
+ * that it can still cancel. */
+async function foundCancel(
+  tx: Transaction,
+  id: string,
+  { collectionStatus, paid, partyId }: Awaited<ReturnType<typeof readFindBill>>,
+  nodeId: string,
+) {
+  if (collectionStatus !== "left_without_paying" || paid !== "0.00") return {};
+  if (!(await leftUnservedByDayClose(tx, id, nodeId))) return {};
+  if (partyId === null)
+    return { cancellable: { expectedRevision: await readOrderRevision(tx, id) } };
+  return { cancellable: { expectedPartyRevision: await partyRevision(tx, partyId) } };
 }
 
 export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
@@ -100,6 +118,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ...bill,
           edit: await readBillEditState(tx, id),
           close: await foundClose(tx, id, bill, profileAllows(session.device, "close-deferred")),
+          ...(await foundCancel(tx, id, bill, deps.cfg.nodeId)),
         };
       });
       return c.json(result);

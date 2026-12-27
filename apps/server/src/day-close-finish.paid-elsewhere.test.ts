@@ -4,9 +4,13 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { seatedWith, send } from "./testing/bill-venue.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { printBill } from "./testing/split-after-print-fixture.js";
 import {
+  answerNotPaid,
   comesBack,
   provisionOldBox,
   standInAgency,
@@ -123,3 +127,38 @@ it("comes off once, on a receipt the box issued itself after taking over", async
     }),
   );
 });
+
+it.each(
+  ["not cancelled", "cancelled"].flatMap((there) =>
+    ["before", "after"].map((back) => [there, back]),
+  ),
+)(
+  "on a printed bill left unpaid by the old box (%s there) refuses to cancel it, records back %s",
+  async (there, returned) => {
+    const old = await provisionOldBox(main.db);
+    const { partyId, tabId } = await seatedWith(old.venue, "Octopus", "Croquettes");
+    expect((await printBill(old.venue, { partyId }, tabId, true)).status).toBe(200);
+    expect(await closeDay(old)).toBeNull();
+    const now = await takeOverOnCopy(old);
+    const override = { personId: old.venue.adminId, pin: "1234" };
+    if (there === "cancelled")
+      expect((await cancelBillOnTill(old.venue, tabId, { override })).status).toBe(200);
+    await answerNotPaid(now, tabId);
+    if (returned === "before") await comesBack(old, now);
+    const { app, cookie, db } = now.venue;
+    const found = await send(app, cookie, "GET", `/api/bills/${tabId}`);
+    expect(found.status).toBe(200);
+    expect(found.json).not.toHaveProperty("cancellable");
+    const code = "bill.nothing_outstanding";
+    expect(await cancelBillOnTill(now.venue, tabId, { override })).toMatchObject({
+      status: 409,
+      json: { code },
+    });
+    if (returned === "after") await comesBack(old, now);
+    // Each record's sale: an annulment is a second record of the receipt itself.
+    const filed = db.all(sql`select total from verifactu_records r
+      join sales s on s.id = r.sale_id order by r.rowid`);
+    const records = there === "cancelled" ? [3000, 3000] : [3000];
+    expect(filed).toEqual(records.map((total) => ({ total })));
+  },
+);

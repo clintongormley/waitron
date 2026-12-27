@@ -1,6 +1,6 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { BillLookupRow, FoundBillClose } from "../api/find-bill-api.js";
+import type { BillLookupRow, FoundBillClose, FoundCancelRevision } from "../api/find-bill-api.js";
 import type { BillRow } from "../api/find-bill-types.js";
 import type { BillEditExpected, BillEditState } from "../api/order-types.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -29,6 +29,7 @@ type FoundRead = BillRow & {
   edit: BillEditState | null;
   close: FoundBillClose | null;
   partyClosed?: true;
+  cancellable?: FoundCancelRevision;
   failedCountedCard?: string;
   latestCustomer?: string;
 };
@@ -74,6 +75,13 @@ function foundCollectionBill(
         device.permissions.includes("payment.take") &&
         device.capabilities.includes("take-orders")
           ? { customer: row.latestCustomer ?? row.recipient?.legalName ?? null }
+          : undefined,
+      cancels:
+        row.cancellable !== undefined &&
+        row.edit !== null &&
+        pending === undefined &&
+        device.capabilities.includes("take-orders")
+          ? { edit: expectedEditOf(row.edit), revisions: row.cancellable }
           : undefined,
     }
   );

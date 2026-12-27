@@ -108,7 +108,12 @@ export interface BillLookupRow {
    * since closed, so the reopened bill needs a table or the counter. `customer` is the legal name
    * a full invoice names, which the question names; null on a receipt never made one. */
   reopenElsewhere?: { customer: string | null } | undefined;
+  /** Set only while Close without paying is offered: the bill the box left unpaid, as it was read. */
+  cancels?: { edit: BillEditExpected; revisions: FoundCancelRevision } | undefined;
 }
+
+/** The revision Close without paying sends for a bill at a table, or for one with none. */
+export type FoundCancelRevision = { expectedPartyRevision?: number; expectedRevision?: number };
 
 export class FindBillApi extends DrawerApi {
   readonly #request: TillRequest;
@@ -170,6 +175,7 @@ export class FindBillApi extends DrawerApi {
       billNumber?: number;
       restoredCardIds?: string[];
       partyClosed?: true;
+      cancellable?: FoundCancelRevision;
       /** As {@link PartyBill.latestCustomer}. */
       latestCustomer?: string;
     }

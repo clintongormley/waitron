@@ -42,7 +42,7 @@ import {
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
 /** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
-export type FindBillCloseDetail = { saleId: string } | { deferred: true };
+export type FindBillCloseDetail = { saleId: string } | { deferred: true } | { cancels: true };
 
 /** `find-bill-reopen`'s detail: the table, or the counter, Reopen bill was asked to take the bill
  * to; null when the places were asked for. */
@@ -203,6 +203,11 @@ export class TillFindBillDialog extends LitElement {
     if (!this.isConnected || !this.active || this.busy || this.unconfirmed) return;
     this.active = false;
     this.#emit("find-bill-close", this.#closingTo);
+    if (this.#closingTo && "cancels" in this.#closingTo)
+      this.#emit("close-without-paying", {
+        workingOrderId: this.selected!.workingOrderId,
+        found: { label: this.#reference(this.selected!), ...this.selected!.cancels },
+      });
   }
 
   closeSaved(): void {
@@ -472,7 +477,8 @@ export class TillFindBillDialog extends LitElement {
 
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
     const reopen = bill.reopenElsewhere !== undefined && (!this.unconfirmed || this.cardUnanswered);
-    const actions = saleId !== undefined || deferred || reopen;
+    const cancels = bill.cancels !== undefined && !this.unconfirmed && !this.cardUnanswered;
+    const actions = saleId !== undefined || deferred || reopen || cancels;
     return html`<div class="body">
       <div class="summary">
         ${bill.label && this.#reference(bill) ? html`<span>${this.#reference(bill)}</span>` : nothing}
@@ -539,6 +545,20 @@ export class TillFindBillDialog extends LitElement {
                       .disabled=${this.busy || this.paymentSending || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#openPlaces()}
                       ><wt-icon slot="leading" name="menu-map"></wt-icon
+                    ></wt-choice-tile>`
+              }
+              ${
+                !cancels
+                  ? nothing
+                  : html`<wt-choice-tile
+                      data-cancel-bill
+                      size="row"
+                      check-position="none"
+                      chevron
+                      .label=${t("close_without_paying.cancel_bill")}
+                      .disabled=${this.busy || this.paymentSending}
+                      @click=${() => this.#back({ cancels: true })}
+                      ><wt-icon slot="leading" name="menu-logout"></wt-icon
                     ></wt-choice-tile>`
               }
             </div>`

@@ -739,6 +739,8 @@ export class FoundBillOpening {
     this.host.navigation().dismissPay("counter");
     if (detail && "deferred" in detail)
       return this.host.deferredClose().openFound(this.host.collectionBill());
+    // The window itself then opens Close without paying.
+    if (detail && "cancels" in detail) return;
     const sale = detail && { ...detail, workingOrderId: null, refundId: null };
     if (sale) void this.openHistoricalReceipt(sale);
   }

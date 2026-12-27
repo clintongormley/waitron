@@ -1,14 +1,22 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatRecentMinute } from "@waitron/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
-import { clockTime, setLocale, t } from "../i18n/t.js";
+import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { galicianCorrections } from "../i18n/strings/corrections-gl.js";
 import "./close-without-paying-screen.js";
 import type { TillCloseWithoutPaying } from "./close-without-paying-screen.js";
 import type { CloseDish, CloseWithoutPayingView } from "../api/client.js";
 
-afterEach(cleanupWidgets);
-beforeEach(() => setLocale("en"));
+afterEach(() => {
+  vi.useRealTimers();
+  cleanupWidgets();
+});
+/** The evening of the fixtures' receipt. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-09T21:00:00.000Z") });
+  setLocale("en");
+});
 
 const dish = (name: string, amount: string | null, over: Partial<CloseDish> = {}): CloseDish => ({
   lineId: `line-${name}`,
@@ -242,6 +250,31 @@ describe("till-close-without-paying", () => {
     expect(status(await mount({ view }))).toBe(`Receipt S/412 · issued at ${time}`);
     setLocale("es");
     expect(status(await mount({ view }))).toBe(`Ticket S/412 · emitido a las ${time}`);
+  });
+
+  it("gives the day of an earlier day's receipt, in every language", async () => {
+    vi.setSystemTime(new Date(2026, 11, 10, 9));
+    const issuedAt = new Date(2026, 11, 9, 20, 46).toISOString();
+    const receipt = { ...printed, issuedAt, printedAt: issuedAt };
+    const lines = async () => [
+      status(await mount({ view: servedView({ receipt }) })),
+      status(await mount({ view: servedView({ receipt: { ...receipt, printedAt: null } }) })),
+    ];
+    const english = [
+      "Receipt S/412 · printed: Yesterday 20:46",
+      "Receipt S/412 · issued: Yesterday 20:46",
+    ];
+    expect(await lines()).toEqual(english);
+    for (const language of ["es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+      setLocale(language);
+      const when = formatRecentMinute(issuedAt, language);
+      const said = ["receipt_on", "receipt_issued_on"] as const;
+      const own = said.map((key) =>
+        fill(t(`close_without_paying.${key}`), { number: "S/412", when }),
+      );
+      expect(await lines()).toEqual(own);
+      expect(own).not.toContain(fill(english[0]!.replace("Yesterday 20:46", "{when}"), { when }));
+    }
   });
 
   it("names the payment method only when every payment shares it", async () => {
