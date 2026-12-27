@@ -149,7 +149,7 @@ export interface SetupDeps {
   /** Fresh replacement's private Cloud snapshot recovery client. */
   cloudRecovery?: Omit<
     ReturnType<typeof createCloudRecoveryClient>,
-    "replacementIdentity" | "replacementApproval" | "preview"
+    "replacementIdentity" | "replacementApproval" | "preview" | "useDownloadSlot"
   >;
   /** Validates and stages a configuration export before live provisioning. */
   stageConfiguration?: (

@@ -1,3 +1,5 @@
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
+import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -1221,3 +1223,197 @@ it.each([
     }
   },
 );
+
+describe("the approved Cloud download", () => {
+  const other = {
+    artifactPath: "other",
+    byteLength: 1,
+    fields: new Map<string, string>(),
+    dispose: async () => {},
+  };
+  async function selected() {
+    const f = await fixture();
+    const options = f.options;
+    const client = createCloudRecoveryClient(options);
+    const preparation = createSetupRecoveryPreparation({
+      cloudRecovery: client,
+      stateDir: options.stateDir,
+      venueDir: "/unused/venue",
+      stagingDir: options.stateDir,
+      modules: [],
+      migrationsRoot: null,
+      coordinator: createFirstSetupCoordinator(),
+      bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+    });
+    await client.start();
+    await client.select(point.id, point.venueId);
+    return { f, client, preparation };
+  }
+  async function reviewed() {
+    const { f, client, preparation } = await selected();
+    const file = await client.preview(async (request) => request.artifactPath, point.id);
+    return { f, client, file, preparation };
+  }
+
+  it("downloads once through Review and restore but uses fresh authority each time", async () => {
+    const { f, client, file } = await reviewed();
+    await client.preview(async (request) => {
+      expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+    }, point.id);
+    f.rewrite = (action, result) =>
+      action === "read" ? { ...result, recoveryKey: "fresh" } : result;
+    await client.restore(async (request) => {
+      expect(request.recoveryKey).toBe("fresh");
+      expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+    }, point.id);
+    expect(f.options.download).toHaveBeenCalledOnce();
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it.each(["revoked", "changed", "cancelled", "damaged", "checker"])(
+    "discards the reviewed download when %s and obtains a new grant on retry",
+    async (fault) => {
+      const { f, client, file } = await reviewed();
+      await expect(readFile(file, "utf8")).resolves.toBe("archive");
+      const stop = new AbortController();
+      if (fault === "revoked") f.expired = true;
+      if (fault === "changed")
+        f.rewrite = (action, result) =>
+          action === "info"
+            ? { ...result, point: older, verification: verification(older) }
+            : result;
+      if (fault === "checker")
+        f.rewrite = (action, result) =>
+          action === "info" ? { ...result, verification: null } : result;
+      if (fault === "cancelled") stop.abort();
+      if (fault === "damaged") await writeFile(file, "invalid");
+      const use = vi.fn(async () => {});
+      await expect(client.preview(use, point.id, stop.signal)).rejects.toThrow();
+      expect(use).not.toHaveBeenCalled();
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      f.expired = false;
+      f.rewrite = (action, result) =>
+        action === "read" ? { ...result, recoveryKey: "retry" } : result;
+      await client.restore(async (request) => {
+        expect(request.recoveryKey).toBe("retry");
+      }, point.id);
+      expect(f.options.download).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("retries the approval check after a download without repeating the transfer", async () => {
+    const { f, client } = await selected();
+    f.options.download = vi.fn(async (_grant, file) => {
+      await writeFile(file, "archive");
+      if (vi.mocked(f.options.download!).mock.calls.length === 1)
+        f.fetchImpl.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    });
+    const stage = vi.fn(async () => {});
+    await expect(client.restore(stage, point.id)).rejects.toMatchObject(cloudUnavailable);
+    expect(stage).not.toHaveBeenCalled();
+    await client.restore(stage, point.id);
+    expect(f.options.download).toHaveBeenCalledOnce();
+  });
+
+  it.each(["offline", 503, 429, 408, "reset"] as const)(
+    "keeps the file through one failed status check (%s)",
+    async (fault) => {
+      const { f, client } = await reviewed();
+      if (fault === "offline") f.fetchImpl.mockRejectedValueOnce(new Error("offline"));
+      else if (fault === "reset") {
+        const stream = new ReadableStream({ start: (c) => c.error(new Error("reset")) });
+        f.fetchImpl.mockResolvedValueOnce(new Response(stream));
+      } else f.fetchImpl.mockResolvedValueOnce(new Response(null, { status: fault }));
+      await expect(client.status()).rejects.toMatchObject(cloudUnavailable);
+      await client.restore(async (request) => {
+        expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+      }, point.id);
+      expect(f.options.download).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(["promotion.break_glass_invalid", "restore.stream_source_live"])(
+    "keeps verified bytes when Review refuses %s",
+    async (code) => {
+      const { f, client } = await selected();
+      if (code === "restore.stream_source_live") await client.preview(async () => {}, point.id);
+      await expect(
+        client.preview(async () => {
+          throw Object.assign(new Error(code), { code });
+        }, point.id),
+      ).rejects.toMatchObject({ code });
+      await client.preview(async () => {}, point.id);
+      await client.restore(async () => {}, point.id);
+      expect(f.options.download).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(["clear", "replace", "select", "restart", "abort during review"])(
+    "drops the Cloud download on %s",
+    async (action) => {
+      const { f, client, file, preparation } = await reviewed();
+      if (action === "abort during review") {
+        const stop = new AbortController();
+        await client.preview(async () => stop.abort(), point.id, stop.signal);
+      }
+      if (action === "clear") await preparation.clearStaged();
+      if (action === "replace") await preparation.keepDownload(other);
+      if (action === "select") {
+        f.rewrite = (name, result) =>
+          name === "select"
+            ? { ...result, point: older, verification: verification(older) }
+            : result;
+        await client.select(older.id, point.venueId);
+      }
+      if (action === "restart") {
+        f.expired = true;
+        await client.startAgain();
+      }
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      await preparation.clearStaged();
+    },
+  );
+
+  it("drops the reviewed archive when reopening setup shows approval is pending", async () => {
+    const { client, file } = await reviewed();
+    expect((await client.start()).state).toBe("awaiting_owner");
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("does not lose the Review refusal when the replaced file fails to delete", async () => {
+    const { client, preparation } = await reviewed();
+    await preparation.keepDownload({
+      ...other,
+      dispose: async () => Promise.reject(new Error("cleanup")),
+    });
+    const refuse = async () => Promise.reject(new Error("key"));
+    await expect(client.preview(refuse, point.id)).rejects.toThrow("key");
+    await preparation.clearStaged();
+  });
+
+  it.each(["clock jump", "operation deadline"])("expires the download on %s", async (reason) => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const { f, client } = await selected();
+      const jump = reason === "clock jump";
+      const operationExpiresAt = new Date(Date.now() + (jump ? 7200000 : 600000)).toISOString();
+      f.rewrite = (action, result) => ({
+        ...result,
+        operationExpiresAt,
+        ...(action === "read" ? { expiresAt: operationExpiresAt } : {}),
+      });
+      const file = await client.preview(async (request) => request.artifactPath, point.id);
+      expect(await readFile(file, "utf8")).toBe("archive");
+      if (jump) {
+        vi.setSystemTime(Date.now() + 3600001);
+        await client.restore(async () => {}, point.id);
+        expect(f.options.download).toHaveBeenCalledTimes(2);
+      } else await vi.advanceTimersByTimeAsync(600001);
+      await vi.waitFor(async () => {
+        await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

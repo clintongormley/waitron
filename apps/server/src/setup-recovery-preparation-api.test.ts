@@ -905,3 +905,27 @@ it("keeps the source check unavailable without its host", async () => {
     { error: { code: "setup.not_ready", params: {} } },
   ]);
 });
+
+it("passes cancellation to Cloud for preparation and the source check", async () => {
+  const signal = AbortSignal.abort(new Error("closed"));
+  const service = createSetupRecoveryPreparation({
+    stateDir: "/unused/state",
+    venueDir: "/unused/venue",
+    stagingDir: "/unused/staging",
+    modules: [],
+    migrationsRoot: null,
+    coordinator: createFirstSetupCoordinator(),
+    bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+    cloudRecovery: {
+      async preview(_use, _point, stop) {
+        stop?.throwIfAborted();
+        throw new Error("lost cancellation");
+      },
+    },
+  });
+  const source = { kind: "cloud" as const, pointId: "point", masterKey: FILE_MASTER_KEY_TEXT };
+  await expect(service(source, preparation, undefined, { onBox: true }, signal)).rejects.toBe(
+    signal.reason,
+  );
+  await expect(service.checkSource(source, signal)).rejects.toBe(signal.reason);
+});
