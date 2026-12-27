@@ -1212,6 +1212,13 @@ it("stops when both boxes independently settled the same sale", async () => {
   const pending = structuredClone(returned);
   pending.refunds.push({ id: "pending", sale_id: source.saleId, state: "pending" });
   expect(await receive(pending)).toEqual({ complete: false });
+  Object.assign(pending.refunds[0]!, {
+    tender_id: "source-tender",
+    applied_amount: 0,
+    tip_amount: 100,
+  });
+  expect(await receive(pending)).toEqual({ complete: true });
+  expect(receiver.db.all(sql`select id from tenders`)).toEqual([{ id: "receiver-tender" }]);
   const withCapture = structuredClone(returned);
   withCapture.captures.push({ id: "capture", sale_id: source.saleId });
   expect(await receive(withCapture)).toEqual({ complete: false });
@@ -1464,7 +1471,21 @@ it("returns all 101 cash payments and the next invoice within the batch bounds",
     code: "fiscal.return_invalid",
     params: { reason: "batch exceeds bounds" },
   });
-  for (const batch of makeReturnedBatches(returned)) {
+  const batches = makeReturnedBatches(returned);
+  for (const money of ["{", JSON.stringify([{ sale_id: next.saleId }])]) {
+    const bad = structuredClone(batches[0]!);
+    bad.sales.find((row) => row.id === source.saleId)!.money = money;
+    await expect(
+      withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, bad, new Date()),
+      ),
+    ).rejects.toMatchObject({
+      code: "fiscal.return_invalid",
+      params: { reason: "invalid packed payments" },
+    });
+  }
+  for (const raw of batches) {
+    const batch = readReturnedBatch(JSON.parse(JSON.stringify(raw)) as CanonicalValue);
     expect(
       await withTransaction(receiver.db, (tx) =>
         receiveReturnedOriginals(tx, source.nodeId, batch, new Date("2026-07-20T17:22:00.000Z")),

@@ -30,6 +30,7 @@ files:
 - packages/fiscal-verifactu/src/returned-refund-alert.ts
 - packages/fiscal-verifactu/src/errors.ts
 - packages/fiscal-verifactu/src/handover-return.test.ts
+- packages/db/src/index.ts
 - packages/db/src/alerts.ts
 - packages/db/src/alerts.test.ts
 - apps/server/src/return-waiting-refund.test.ts

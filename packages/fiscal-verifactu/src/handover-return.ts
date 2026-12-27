@@ -1,3 +1,5 @@
+import { reportConflict } from "./returned-refund-alert.js";
+import { packPayments, unpackPayments } from "./returned-money.js";
 import { storeReturnedLines } from "./returned-lines.js";
 import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
@@ -9,6 +11,7 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  REOPENED_BILL_PAYMENT_REFUSAL,
   RETURNED_ISSUE_REFUSAL,
   RETURNED_REISSUE_REFUSAL,
   returnedSaleBills,
@@ -315,14 +318,14 @@ function paymentComparison(
           and c.cancelled_at=refunds.created_at)) order by id`),
   };
   const records = forSale(returned.records);
-  const originalsMatch =
+  const original =
     matchesReturn(tx, "sales", sale) &&
     records.length > 0 &&
-    records.every((row) => allowedIds.has(row.id));
-  const senderSale =
-    originalsMatch &&
+    records.every((row) => allowedIds.has(row.id)) &&
     sale.node_id === sourceNodeId &&
-    records.every((row) => row.node_id === sourceNodeId) &&
+    records.every((row) => row.node_id === sourceNodeId);
+  const senderSale =
+    original &&
     !forSale(returned.captures).length &&
     !returned.orders.some((row) => row.id === sale.working_order_id);
   const eligible =
@@ -339,7 +342,7 @@ function paymentComparison(
               other.node_id === row.node_id,
           )),
     );
-  return { incoming, own, senderSale, eligible };
+  return { incoming, own, senderSale, eligible, original };
 }
 
 async function restoreStaff(
@@ -392,6 +395,7 @@ async function storeBatch(
   const others = owner.others;
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
+  returned = unpackPayments(returned);
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||
     returned.orders.some((row) => !workingOrders.status.enumValues.includes(row.status as never))
@@ -482,8 +486,7 @@ async function storeBatch(
   }
   const inSavepoint = (write: (part: Transaction) => Promise<void>) => tx.transaction(write);
   const rejectedGroups = new Set<string>();
-  const resolvedRefunds = new Set<ReturnRow>();
-  // For another box's batch, only its records decide whether it is complete.
+  const resolvedMoney = new Set<ReturnRow>();
   let saleRowsDiffer = false;
   const ordered = salesInFilingOrder(returned.sales, allowed);
   const retried = new Set<ReturnRow>();
@@ -550,7 +553,7 @@ async function storeBatch(
     const reportRefunds = async () => {
       if (recordDifference)
         for (const [refund, local] of disputedRefunds) {
-          resolvedRefunds.add(refund);
+          resolvedMoney.add(refund);
           await recordDifference({
             saleId: String(sale.id),
             differenceKey: `refund:${refund.id}`,
@@ -566,7 +569,7 @@ async function storeBatch(
         incoming.tenders.filter((row) => matchesReturn(tx, "tenders", row)).map((row) => row.id),
       );
       const disputed = incoming.refunds.filter((row) => !shared.has(row.tender_id));
-      for (const row of disputed) resolvedRefunds.add(row);
+      for (const row of disputed) resolvedMoney.add(row);
       await applyRefunds(
         tx,
         incoming.refunds.filter((row) => shared.has(row.tender_id)),
@@ -684,6 +687,7 @@ async function storeBatch(
           columns: ["sale_id", "submission_id"],
         }) &&
         !triggerRaised(error, COVERAGE_REFUSAL) &&
+        !(comparison?.original && triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) &&
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
@@ -696,6 +700,13 @@ async function storeBatch(
         })
       ) {
         await rejectGroup();
+      } else if (
+        comparison?.original &&
+        (await reportConflict(tx, sale, comparison.incoming, now))
+      ) {
+        rejectedGroups.add(String(sale.id));
+        for (const refund of comparison.incoming.refunds) resolvedMoney.add(refund);
+        for (const row of returned.captures) if (row.sale_id === sale.id) resolvedMoney.add(row);
       } else saleRowsDiffer = true;
     }
     await reportRefunds();
@@ -821,7 +832,7 @@ async function storeBatch(
         rejectedGroups.has(String(row.sale_id))
       )
         continue;
-      if (table === "refunds" && resolvedRefunds.has(row)) continue;
+      if (resolvedMoney.has(row)) continue;
       if (!matchesReturn(tx, table, row)) missing = true;
     }
   }
@@ -942,13 +953,13 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
       .filter((id) => departments.has(id))
       .map((id) => departments.get(id)!);
     unit.deliveries = group.flatMap((r) => deliveries.get(r.id) ?? []);
+    if (!returnBatchFits(unit) && unit.tenders.length > 1) packPayments(unit);
     if (!returnBatchFits(unit)) {
       // A receipt outside the requested range can already be on the receiving box.
       const issued = new Set(group.map((record) => record.sale_id));
       unit.sales = unit.sales.map((sale) => (issued.has(sale.id) ? sale : withoutLines(sale)));
     }
     if (!returnBatchFits(unit)) {
-      // Keep linked records together even when their optional dishes cannot travel.
       unit.sales = unit.sales.map(withoutLines);
     }
     if (!returnBatchFits(unit))

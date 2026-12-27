@@ -1635,6 +1635,18 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
+  "bill.returned_payment_conflict": {
+    en: "{invoice}: The other box took {taken:money} and was giving back {pending:money}.",
+    es: "{invoice}: El otro servidor cobró {taken:money} y estaba devolviendo {pending:money}.",
+    "ca-ES":
+      "{invoice}: L’altre servidor va cobrar {taken:money} i estava retornant {pending:money}.",
+    "ca-ES-valencia":
+      "{invoice}: L’altre servidor va cobrar {taken:money} i estava tornant {pending:money}.",
+    "eu-ES":
+      "{invoice}: Beste zerbitzariak {taken:money} kobratu zituen eta {pending:money} itzultzen ari zen.",
+    "gl-ES":
+      "{invoice}: O outro servidor cobrou {taken:money} e estaba devolvendo {pending:money}.",
+  },
   "bill.returned_refund_uncorrected": {
     en: "A {amount:money} refund was under way on invoice {invoice} when the old box stopped. No correction has been filed for it.",
     es: "Había una devolución de {amount:money} en curso en la factura {invoice} cuando se detuvo el servidor anterior. No se ha presentado ninguna corrección por esa devolución.",

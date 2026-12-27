@@ -2,7 +2,7 @@ import { formatInvoiceNumber, recordIncidentOnce } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, jobOrigin, saleId } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import type { ReturnRow } from "./handover-return.js";
+import type { ReturnedOriginals, ReturnRow } from "./handover-return.js";
 import "./errors.js";
 
 /** Tells staff of each invoice whose returned refund still waits and which this box will not correct
@@ -33,4 +33,35 @@ export async function raiseRefundsLeftUncorrected(
     const alert = { origin: jobOrigin("handover_return"), saleId: saleId(id), error };
     await recordIncidentOnce(tx, { ...alert, severity: "warning", detectedAt: now });
   }
+}
+
+export async function reportConflict(
+  tx: Transaction,
+  sale: ReturnRow,
+  incoming: Pick<ReturnedOriginals, "refunds" | "tenders">,
+  now: Date,
+) {
+  const waiting = incoming.refunds.filter((row) => row.state === "pending");
+  const pending = waiting.reduce((n, r) => n + Number(r.applied_amount) + Number(r.tip_amount), 0);
+  if (!Number.isSafeInteger(pending) || pending <= 0) return false;
+  const [series] = tx.all<{
+    code: string;
+  }>(sql`select code from invoice_series where id = ${sale.series_id}
+    and not exists (select 1 from incidents where code = 'bill.returned_payment_conflict' and sale_id = ${sale.id})`);
+  if (series) {
+    const error = new AppError("bill.returned_payment_conflict", {
+      invoice: formatInvoiceNumber(series.code, Number(sale.invoice_number)),
+      orderId: String(sale.working_order_id ?? sale.id),
+      taken: centsToDecimal(incoming.tenders.reduce((n, r) => n + Number(r.amount), 0)),
+      pending: centsToDecimal(pending),
+    });
+    await recordIncidentOnce(tx, {
+      origin: jobOrigin("handover_return"),
+      saleId: saleId(String(sale.id)),
+      error,
+      severity: "warning",
+      detectedAt: now,
+    });
+  }
+  return true;
 }

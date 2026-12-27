@@ -428,38 +428,78 @@ it("says nothing of a tip refund, which no invoice counts", async () => {
   expect(await uncorrected(spare)).toEqual([]);
 });
 
-it("returns later invoices even when both boxes took money and a refund is pending", async () => {
-  const old = await oldBox();
-  const party = await seatedWith(old, "Steak", "House salad");
-  const billId = party.tabId;
-  await printed(old, party);
-  const spare = await takeOver(old);
-  const paid = (await sale.payPart(old, billId, { reader: "37.00" }))!;
-  await saladOff(old, billId);
-  await giveBackUnheard(old, { billId, paid });
-  for (let n = 0; n < 25; n++)
-    await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
-  const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
-  const expectedRevision = await billRevisionOf(spare, billId);
-  const answer = { answer: "normal", expectedRevision, expectedEdit };
-  const url = `/api/working-orders/${billId}/copied-bill-answer`;
-  ok(await send(spare.app, spare.cookie, "POST", url, answer));
-  await sale.payPart(spare, billId, { cash: "37.00" });
-  const stops: ReturnStops = new Map();
-  const pass = await returning(old, spare, stops);
-  const invoices = filedBy(old, old.cfg.nodeId);
-  expect(invoices).toHaveLength(26);
-  for (let n = 0; n < 2; n++) {
-    const result = await pass();
-    const received = filedBy(spare, old.cfg.nodeId);
-    expect({ result, count: received.length }).toEqual({ result: "confirmed", count: 26 });
-    expect(received).toEqual(invoices);
-    expect(await stopped(spare, stops)).toEqual([]);
-    const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
-    expect(told).not.toContain("bill.returned_refund_uncorrected");
-    expect(told).not.toContain("handover.payment_difference");
-  }
-});
+it.each(["paid", "reopened", "reopened without refund"])(
+  "returns later invoices with the bill %s here",
+  async (local) => {
+    const old = await oldBox();
+    const party = await seatedWith(old, "Steak", "House salad");
+    const billId = party.tabId;
+    await printed(old, party);
+    const spare = await takeOver(old);
+    const paid = (await sale.payPart(old, billId, { reader: "37.00" }))!;
+    if (local !== "reopened without refund") {
+      await saladOff(old, billId);
+      await giveBackUnheard(old, { billId, paid });
+    }
+    for (let n = 0; n < 25; n++)
+      await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
+    const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
+    const expectedRevision = await billRevisionOf(spare, billId);
+    const answer = { answer: "normal", expectedRevision, expectedEdit };
+    const url = `/api/working-orders/${billId}/copied-bill-answer`;
+    ok(await send(spare.app, spare.cookie, "POST", url, answer));
+    if (local === "paid") await sale.payPart(spare, billId, { cash: "37.00" });
+    else ok(await reopenInPlace(spare, billId));
+    const payments = () =>
+      spare.db.all(sql`select method, amount from tenders where sale_id in
+    (select id from sales where working_order_id = ${billId})`);
+    const before = local === "paid" ? [{ method: "cash", amount: 3700 }] : [];
+    const alerts = async () =>
+      (await inTx(spare, listOpenIncidents)).filter(
+        ({ code }) => code === "bill.returned_payment_conflict",
+      );
+    const stops: ReturnStops = new Map();
+    const pass = await returning(old, spare, stops);
+    const invoices = filedBy(old, old.cfg.nodeId);
+    expect(invoices).toHaveLength(26);
+    for (let n = 0; n < 2; n++) {
+      const result = await pass();
+      const received = filedBy(spare, old.cfg.nodeId);
+      expect({ result, count: received.length }).toEqual({ result: "confirmed", count: 26 });
+      expect(received).toEqual(invoices);
+      expect(await stopped(spare, stops)).toEqual([]);
+      const told = (await inTx(spare, listOpenIncidents)).map(({ code }) => code);
+      expect(told).not.toContain("bill.returned_refund_uncorrected");
+      expect(payments()).toEqual(before);
+      expect(refundsOn(spare)).toEqual([]);
+      if (local === "reopened without refund") {
+        expect(told).toContain("handover.payment_difference");
+        continue;
+      }
+      if (local === "paid") expect(told).not.toContain("handover.payment_difference");
+      if (n === 0) {
+        const rows = await alerts();
+        expect(rows).toMatchObject([
+          { params: { orderId: billId, taken: "37.00", pending: "12.00" } },
+        ]);
+        expect(await openedFrom(spare, rows[0]!)).toBe(rows[0]!.params.invoice);
+        const folder = await mkdtemp(join(tmpdir(), "returned-money-"));
+        onTestFinished(() => rm(folder, { recursive: true }));
+        spare.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
+        const copy = await openVenueDatabase(folder);
+        try {
+          expect(await inTx({ ...spare, db: copy.venue }, listOpenIncidents)).toContainEqual(
+            rows[0],
+          );
+        } finally {
+          await copy.close();
+        }
+        const handled = { id: rows[0]!.id, personId: null, handledAt: new Date() };
+        await inTx(spare, (tx) => markIncidentHandled(tx, handled));
+      } else expect(await alerts()).toEqual([]);
+    }
+  },
+);
 
 it.each(["corrected here", "refused", "refused after one never corrected"])(
   "ends the alert only once nothing is owed a correction: %s",

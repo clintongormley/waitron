@@ -2727,3 +2727,20 @@ it("tells of a refund on a returned receipt or invoice that nobody corrects, in 
   for (const words of all) expect(words).toContain("A/2");
   expect(new Set(all).size).toBe(10);
 });
+
+it("names the bill and both amounts set aside after a switch", () => {
+  const say = (locale: string) =>
+    alertMessage(
+      "bill.returned_payment_conflict",
+      { invoice: "A/1", taken: "37.00", pending: "12.00" },
+      locale,
+    ).replace(/\s/g, " ");
+  expect(say("en")).toBe("A/1: The other box took €37.00 and was giving back €12.00.");
+  const others = ["es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"].map(say);
+  for (const words of others) {
+    expect(words).toContain("A/1");
+    expect(words).toContain("37,00");
+    expect(words).toContain("12,00");
+  }
+  expect(new Set(others).size).toBe(5);
+});

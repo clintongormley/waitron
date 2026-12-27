@@ -20,6 +20,12 @@ it("claims chain., clock. and invoice_correction. incidents for fiscal.view, and
         screen: "orders",
       },
       {
+        prefix: "bill.returned_payment_conflict",
+        area: "bills",
+        permission: "report.view",
+        screen: "orders",
+      },
+      {
         prefix: "bill.returned_refund_uncorrected",
         area: "bills",
         permission: "report.view",
