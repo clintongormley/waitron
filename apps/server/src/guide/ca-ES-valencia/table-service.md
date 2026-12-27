@@ -771,6 +771,8 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
 Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
 en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.
 
+Si Waitron indica que falten els articles del tiquet o de la factura, no pot registrar una devolució de plats ni d’un import. No entregues els diners en efectiu.
+
 En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, **Devolució** també
 pot retornar el que tenen eixos pagaments, després dels pagaments propis del tiquet. Els seus tiquets o
 factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el pagament

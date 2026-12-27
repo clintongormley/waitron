@@ -838,6 +838,8 @@ Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres o
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
 rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
 
+Se Waitron indica que faltan os artigos do tícket ou da factura, non pode rexistrar unha devolución de pratos nin dun importe. Non entregues os cartos en efectivo.
+
 Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, con **Devolución**
 tamén podes devolver o que quede neses pagamentos despois dos do propio tícket. Nese caso preséntanse a
 cero os seus tíckets ou facturas e rectifícase o tícket da mesa sen eses pagamentos. Se o pagamento

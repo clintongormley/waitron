@@ -787,6 +787,8 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
 
+Si Waitron indica que faltan los artículos del ticket o de la factura, no puede registrar una devolución de platos ni de un importe. No entregues el efectivo.
+
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
 facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de una

@@ -171,6 +171,7 @@ export interface OrderGuestDto {
 }
 
 export interface OrderDetailDto {
+  otherReissues?: NonNullable<OrderDetailDto["reissue"]>[];
   row: OrderRowDto;
   /** The venue's. */
   timeZone: string;

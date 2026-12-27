@@ -740,6 +740,7 @@ declare module "@waitron/shared" {
     /** What giving money back on the receipt would do now is not what its preview showed, or the
      * receipt has a refund the press did not list. */
     "give_back.changed": { saleId: string };
+    "give_back.items_missing": Record<string, never>;
     /** A give-back's card refund was not made, so nothing went back on that part. */
     "give_back.refund_failed": { refundId: string; tenderId: string };
     /** Why Give money back shows a dish nothing to give back: the payments on account

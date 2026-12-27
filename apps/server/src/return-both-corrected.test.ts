@@ -1,3 +1,6 @@
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { ordersFor } from "./testing/order-venue.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -591,7 +594,7 @@ it.each(["Lighthouse SA", "Harbour SL"])(
   },
 );
 
-it("changes the second box’s invoice on the third but cannot refund without its dish lines", async () => {
+it("refunds on the third box after changing the customer on the second box’s invoice", async () => {
   const { venue, saleId } = await sold("receipt");
   const second = await takeOver(venue, "N", undefined, true);
   await inTx(second, (tx) =>
@@ -607,9 +610,16 @@ it("changes the second box’s invoice on the third but cannot refund without it
   const url = `/api/transactions/${saleId}/give-back/preview`;
   const preview = await send(third.app, third.cookie, "POST", url, sale.ask("goodwill", "5.00"));
   expect(preview).toMatchObject({
-    status: 409,
-    json: { code: "sale.correction_history_unusable" },
+    status: 200,
+    json: { parts: [{ kind: "correction", amount: "5.00", way: "cash" }] },
   });
+  await refund(third, saleId, "5.00");
+  const [last] = third.db.all<{ id: string }>(sql`select id from sales order by rowid desc`);
+  expect(records.filedInvoiceOf(third.db, last!.id)).toMatchObject({
+    total: "20.00",
+    corrects: [{ number: records.filedInvoiceOf(third.db, changed).number }],
+  });
+  expect(records.filedRecipientsOf(third.db, last!.id)).toMatchObject([{ name: "Dock SL" }]);
 });
 
 it.each(["old box only", "both boxes", "both boxes before payment"])(
@@ -719,6 +729,21 @@ it.each(["old box only", "both boxes", "both boxes before payment"])(
     spare.db.run(sql`pragma reverse_unordered_selects = on`);
     try {
       const detail = await inTx(spare, (tx) => readOrderDetail(tx, billId, "all", false));
+      expect(detail.invoices.filter((row) => row.invoiceType === "F1")).toEqual([]);
+      expect(detail.otherReissues ?? []).toMatchObject(
+        issuers === "old box only"
+          ? []
+          : [
+              {
+                invoice: { saleId: old.invoiceSaleId, customer: "Acme SL" },
+                credit: { saleId: old.creditSaleId },
+              },
+            ],
+      );
+      expect([
+        ...(detail.otherReissues ?? []).map((pair) => pair.invoice.number),
+        detail.reissue?.invoice.number,
+      ]).toEqual(issuers === "old box only" ? ["F/1"] : ["F/1", "NX/1"]);
       expect(detail.reissue).toMatchObject({
         invoice: { saleId: selected.invoiceSaleId, customer: "Acme SL" },
         credit: { saleId: selected.creditSaleId },
@@ -727,6 +752,29 @@ it.each(["old box only", "both boxes", "both boxes before payment"])(
       spare.db.run(sql`pragma reverse_unordered_selects = off`);
     }
     if (issuers === "both boxes") {
+      const session = await inTx(spare, (tx) =>
+        startManagementSession(tx, { method: "password", personId: spare.adminId }),
+      );
+      const order = await send(
+        ordersFor(spare),
+        `${MANAGEMENT_COOKIE}=${session.token}`,
+        "GET",
+        `/management-api/orders/${billId}`,
+      );
+      expect(order.status).toBe(200);
+      const issueDay = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+      expect(order.json).toMatchObject({
+        otherReissues: [
+          {
+            invoice: { saleId: old.invoiceSaleId, issueDay },
+            credit: { saleId: old.creditSaleId, issueDay },
+          },
+        ],
+        reissue: {
+          invoice: { saleId: selected.invoiceSaleId, issueDay },
+          credit: { saleId: selected.creditSaleId, issueDay },
+        },
+      });
       const filed = () => spare.db.all(sql`select id from verifactu_records order by rowid`);
       const before = filed();
       rejectReopening(spare, billId, old.invoiceSaleId);
@@ -2476,4 +2524,213 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
     const box = await filed("correction");
     expect(await after(box, true)).toEqual([kind === "receipt" ? "copy" : "original"]);
   });
+});
+
+it.each(["F/1", "R/1"])(
+  "refunds once against returned %s using its issued lines",
+  async (invoice) => {
+    const { venue, saleId } = await sold("receipt");
+    const spare = await takeOver(venue, "N");
+    const issued =
+      invoice === "F/1"
+        ? (await sale.makeFullInvoice(venue.app, venue.cookie, saleId)).invoiceSaleId
+        : await replaceRefused(venue, saleId, "corrective");
+    await comesBack(venue, spare);
+    const request = sale.ask("goodwill", "5.00", { way: "cash" });
+    const body = await sale.giveBackBody(spare, spare.cookie, saleId, request, await comp(spare));
+    const lines = sql`select * from sale_lines where sale_id = ${issued}`;
+    expect(venue.db.all(lines)).toHaveLength(1);
+    expect(spare.db.all(lines)).toEqual(venue.db.all(lines));
+    const url = `/api/transactions/${saleId}/give-back`;
+    const payload = { ...body, override: manager(spare) };
+    for (let i = 0; i < 2; i++) {
+      const answer = await send(spare.app, spare.cookie, "POST", url, payload);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    expect(spare.db.all(sql`select applied_amount from refunds`)).toEqual([
+      { applied_amount: 500 },
+    ]);
+    const [correction] = spare.db.all<{ id: string }>(
+      sql`select id from sales where corrects_sale_id = ${issued}`,
+    );
+    expect(records.filedInvoiceOf(spare.db, correction!.id)).toMatchObject({
+      total: "20.00",
+      corrects: [{ number: invoice }],
+    });
+    if (invoice === "F/1")
+      expect(records.filedRecipientsOf(spare.db, correction!.id)).toEqual(
+        records.filedRecipientsOf(venue.db, issued),
+      );
+    expect(
+      spare.db.all(
+        sql`select corrects_line_id as id from sale_lines where sale_id=${correction!.id}`,
+      ),
+    ).toEqual(venue.db.all(sql`select id from sale_lines where sale_id=${issued}`));
+    const over = await send(
+      spare.app,
+      spare.cookie,
+      "POST",
+      url + "/preview",
+      sale.ask("goodwill", "25.00", { way: "cash" }),
+    );
+    expect(over.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "amount" },
+    });
+    expect(await named(spare, issued)).toEqual([`N${invoice} corrects ${invoice}`]);
+  },
+);
+
+it("refunds against the serving receipt when both boxes deducted the same deposit", async () => {
+  const { venue, offerFor } = await provisionAdvanceVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  const table = advanceBills(() => ({ venue, offerFor }));
+  const billId = await table.seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const deposit = await table.advance(billId, "22.00");
+  const spare = await takeOver(venue, "N", undefined, true);
+  await table.payRest(billId, "49.50");
+  const serving = advanceBills(() => ({ venue: spare, offerFor }));
+  await serving.payRest(billId, "49.50");
+  const final = await serving.restId(billId);
+  await comesBack(venue, spare);
+  const third = await takeOver(spare, "M");
+  for (const box of [spare, third]) {
+    const rows = await inTx(box, (tx) =>
+      readAccountantInvoices(tx, { range: { from: "2026-01-01", to: "2099-12-31" } }),
+    );
+    expect.soft(rows.find((row) => row.id === deposit)?.advance?.takenOffBy).toBe("NS/1");
+  }
+  await serving.giveBack(final, "55.00");
+  expect(await serving.correctivesAgainst(final)).toHaveLength(1);
+});
+
+it("names missing invoice items even when the original receipt has its dishes", async () => {
+  const venue = await preparedVenue();
+  const billId = await tabWith(venue, "Steak");
+  await sale.payPart(venue, billId, { cash: "25.00" });
+  const saleId = await sale.saleOf(venue, billId);
+  const spare = await takeOver(venue, "N", undefined, true);
+  const request = sale.ask("goodwill", "5.00", { way: "cash" });
+  const body = await sale.giveBackBody(spare, spare.cookie, saleId, request, await comp(spare));
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, saleId);
+  const source = venue.cfg.nodeId;
+  const snapshot = await inTx(venue, (tx) => returns.readReturnedOriginals(tx, source));
+  const invoice = snapshot.sales.find((row) => row.id === invoiceSaleId)!;
+  invoice.lines = String(invoice.lines).padEnd(256 * 1024);
+  for (const batch of returns.makeReturnedBatches(snapshot))
+    expect(
+      await inTx(spare, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
+    ).toMatchObject({ complete: true });
+  const url = `/api/transactions/${saleId}/give-back`;
+  const reason = { code: "give_back.items_missing", params: {} };
+  const effects = () => [
+    spare.db.all(sql`select * from refunds`),
+    spare.db.all(sql`select id from verifactu_records`),
+  ];
+  const before = effects();
+  expect.soft(await send(spare.app, spare.cookie, "GET", url)).toMatchObject({
+    status: 200,
+    json: { lines: [], choices: { goodwill: { available: false, reason } } },
+  });
+  expect
+    .soft(await send(spare.app, spare.cookie, "POST", `${url}/preview`, request))
+    .toEqual({ status: 409, json: reason });
+  expect
+    .soft(await send(spare.app, spare.cookie, "POST", url, { ...body, override: manager(spare) }))
+    .toEqual({ status: 409, json: reason });
+  expect(effects()).toEqual(before);
+});
+
+it("reprints the dish and makes a full invoice with the same VAT for a returned receipt", async () => {
+  const venue = await preparedVenue();
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const { saleId } = await sell(venue, "receipt");
+  await comesBack(venue, spare);
+  const copy = await inTx(spare, (tx) =>
+    readTransactionReceipt(spare.backend, tx, spare.cfg, saleId),
+  );
+  expect(copy.lines).toMatchObject([
+    { descriptions: { "es-ES": "Grilled ribeye" }, gross: "25.00" },
+  ]);
+  const { invoiceSaleId } = await sale.makeFullInvoice(spare.app, spare.cookie, saleId);
+  for (const id of [saleId, invoiceSaleId])
+    expect(records.filedInvoiceOf(spare.db, id)).toMatchObject({
+      total: "25.00",
+      vatTotal: "2.27",
+    });
+});
+
+it.each([100, 300])(
+  "returns a %i-dish receipt and refunds only with its issued items",
+  async (count) => {
+    const venue = await preparedVenue();
+    const spare = await takeOver(venue, "N", undefined, true);
+    const billId = await tabWith(venue, ...Array<string>(count).fill("Small beer"));
+    await sale.payPart(venue, billId, { cash: `${3 * count}.00` });
+    const id = await sale.saleOf(venue, billId);
+    const lines = sql`select id from sale_lines where sale_id = ${id}`;
+    expect(venue.db.all(lines)).toHaveLength(count);
+    await comesBack(venue, spare);
+    expect(records.filedInvoiceOf(spare.db, id).total).toBe(`${3 * count}.00`);
+    expect(spare.db.all(lines)).toHaveLength(count === 100 ? count : 0);
+    if (count === 100) {
+      await refund(spare, id, "5.00");
+      expect(spare.db.all(sql`select applied_amount from refunds`)).toEqual([
+        { applied_amount: 500 },
+      ]);
+    } else {
+      const preview = await send(
+        spare.app,
+        spare.cookie,
+        "POST",
+        `/api/transactions/${id}/give-back/preview`,
+        sale.ask("goodwill", "5.00", { way: "cash" }),
+      );
+      expect(preview).toEqual({
+        status: 409,
+        json: { code: "give_back.items_missing", params: {} },
+      });
+    }
+  },
+);
+
+it("keeps the full invoice’s 130 dishes when the third box already holds the receipt", async () => {
+  const venue = await preparedVenue();
+  const bill = await tabWith(venue, ...Array<string>(130).fill("Small beer"));
+  await sale.payPart(venue, bill, { cash: "390.00" });
+  const id = await sale.saleOf(venue, bill);
+  const second = await takeOver(venue, "N", undefined, true);
+  const third = await takeOver(second, "M");
+  const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, id);
+  await comesBack(venue, second);
+  const held = third.db.all<{ nodeId: string; sifId: string; after: number }>(
+    sql`select node_id as nodeId, sif_id as sifId, ${records.chainPlaceOf(third.db, id).sequence} as "after" from verifactu_records where sale_id = ${id}`,
+  );
+  const snapshot = await inTx(second, (tx) => returns.readReturnedOriginals(tx, held));
+  expect(snapshot.sales.map((row) => row.id)).toContain(id);
+  for (const batch of returns.makeReturnedBatches(snapshot))
+    expect(
+      await inTx(third, (tx) =>
+        returns.receiveReturnedOriginals(tx, second.cfg.nodeId, batch, new Date(), {
+          others: { destinationNodeId: third.cfg.nodeId },
+        }),
+      ),
+    ).toMatchObject({ complete: true });
+  const lines = sql`select id from sale_lines where sale_id = ${invoiceSaleId} order by line_no`;
+  expect(venue.db.all(lines)).toHaveLength(130);
+  const preview = await send(
+    third.app,
+    third.cookie,
+    "POST",
+    `/api/transactions/${id}/give-back/preview`,
+    sale.ask("goodwill", "5.00", { way: "cash" }),
+  );
+  expect(preview).toMatchObject({
+    status: 200,
+    json: { parts: [{ kind: "correction", amount: "5.00", way: "cash" }] },
+  });
+  expect(third.db.all(lines)).toEqual(venue.db.all(lines));
 });

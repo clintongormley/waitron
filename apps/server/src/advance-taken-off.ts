@@ -45,7 +45,8 @@ export interface TakenOffBy {
 }
 
 /**
- * The invoice that took each of the advances `advanceSaleIds` off, by advance: the earliest sale
+ * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer an issuer never taken over,
+ * then the box taken over last. Within that box take the earliest sale
  * with a line deducting it that is neither a corrective nor the invoice of a bill since reopened,
  * whose money, an advance's payment included, moved to the reopened bill.
  * A corrective, a replacement, and a receipt's credit and full invoice copy that line, so none is
@@ -95,7 +96,12 @@ export async function advancesTakenOff(
           ),
         ),
       )
-      .orderBy(sales.issuedAt, sales.invoiceNumber);
+      .orderBy(
+        sql`(select max(taken.rowid) from handover_activations taken
+          where taken.source_node_id = ${sales.nodeId}) desc nulls first`,
+        sales.issuedAt,
+        sales.invoiceNumber,
+      );
     for (const row of rows)
       if (!takenOff.has(row.advanceId!))
         takenOff.set(

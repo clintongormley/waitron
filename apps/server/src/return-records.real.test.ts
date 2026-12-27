@@ -466,6 +466,7 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
  * `seedOldBox` runs after the base copy and before `old` holds the chart.
  */
 async function activatedTakeover(options: {
+  log?: Parameters<typeof mountReturnRecordsApi>[2];
   scenario?: "emergency" | "controlled";
   operationId: string;
   modules: WaitronModule[];
@@ -552,7 +553,7 @@ async function activatedTakeover(options: {
       returnStops: options.returnStops ?? new Map(),
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
-    () => {},
+    options.log ?? (() => {}),
   );
   return { source, receiverId, app };
 }
@@ -1740,9 +1741,11 @@ const withHours = ALL_MODULES.filter(
 async function returning(options: { hours?: boolean } = {}) {
   const returnStops: ReturnStops = new Map();
   const clock = { at: now };
+  const log = vi.fn();
   const sending = options.hours ? withHours : modules;
   const { source, receiverId, app } = await activatedTakeover({
     operationId: "stopped-return",
+    log,
     modules: sending,
     returnStops,
     now: () => clock.at,
@@ -1830,8 +1833,24 @@ async function returning(options: { hours?: boolean } = {}) {
     const init = { method: "POST", body: JSON.stringify(signed) };
     return answered(await app.request("/api/node/return-records", init));
   };
-  return { source, clock, change, codes, pass, send, alerts, records };
+  return { source, clock, change, codes, pass, send, alerts, records, log };
 }
+it("logs the sale and reason when the signed return completes without its invalid lines", async () => {
+  const box = await returning();
+  let saleId: unknown;
+  box.change.batch = (batch) => {
+    const sale = batch.sales![0]!;
+    saleId = sale.id;
+    sale.lines = "{";
+  };
+  expect(await box.pass()).toBe("confirmed");
+  expect(box.records()).toBe(2);
+  expect(box.log).toHaveBeenCalledWith("warn", "return-records.skipped_lines", {
+    saleId,
+    reason: "invalid JSON",
+  });
+});
+
 type Returning = Awaited<ReturnType<typeof returning>>;
 
 it.each<[string, string, (box: Returning) => void, object?]>([
@@ -2082,4 +2101,48 @@ it("raises nothing for a batch whose signature does not hold", async () => {
   await box.pass(() => Buffer.alloc(64).toString("base64"));
   expect(box.codes).toEqual(["handover.return_refused: signature"]);
   expect(await box.alerts()).toEqual([]);
+});
+
+it("keeps the issued lines and record once after losing the signed reply, without printing or opening the drawer", async () => {
+  const { source, app } = await activatedTakeover({
+    operationId: "lost-reply",
+    modules,
+    seedOldBox: async (box) => {
+      const saleId = await seedSale(old.db, box, 1, { total: 2500 });
+      await old.db.insert(saleLines).values({
+        saleId,
+        lineNo: 1,
+        name: "Steak",
+        descriptions: { en: "Steak" },
+        quantity: 1000,
+        unitPrice: 2273,
+        vatRate: 1000,
+        lineTotal: 2273,
+        lineGross: 2500,
+      });
+      const pending = await originalFor(old.db, box, saleId);
+      await withTransaction(old.db, (tx) => appendToChain(tx, box.nodeId, pending));
+    },
+  });
+  const lines = sql`select * from sale_lines`;
+  const records = sql`select * from verifactu_records`;
+  for (const lose of [true, false]) {
+    const result = await runReturnRecordsPass({
+      db: old.db,
+      node: old.node,
+      ring,
+      nodeId: source.nodeId,
+      modules,
+      stopped: () => false,
+      fetch: async (url, init) => {
+        const response = await app.request(String(url), init);
+        if (lose && response.ok) throw new TypeError("lost reply");
+        return response;
+      },
+    });
+    expect(result).toBe(lose ? "waiting" : "confirmed");
+    expect(current.db.all(records)).toEqual(old.db.all(records));
+    expect(current.db.all(lines)).toEqual(old.db.all(lines));
+    expect(current.db.all(sql`select id from print_jobs`)).toEqual([]);
+  }
 });

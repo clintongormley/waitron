@@ -14,6 +14,7 @@ import {
   diningTables,
   type Database,
   sales,
+  saleLines,
   saleReissues,
   saleSettlements,
   saleVoids,
@@ -3414,3 +3415,107 @@ it.each([900, 0, 800])(
     expect(differences).toEqual([]);
   },
 );
+
+it.each([100, 300])(
+  "returns all %i dish lines in issue order or just the records above 256 KiB",
+  async (count) => {
+    const source = await original("Source", 1, copyBase);
+    await insertInChunks(
+      suite.db,
+      saleLines,
+      Array.from({ length: count }, (_, i) => ({
+        saleId: source.saleId,
+        lineNo: count - i,
+        name: "Lunch",
+        descriptions: { en: "Lunch special ".repeat(20) },
+        quantity: 1000,
+        unitPrice: 0,
+        vatRate: 1000,
+        lineTotal: 0,
+      })),
+    );
+    const rows = suite.db.all(
+      sql`select * from sale_lines where sale_id = ${source.saleId} order by line_no`,
+    );
+    const snapshot = await withTransaction(suite.db, (tx) =>
+      readReturnedOriginals(tx, source.nodeId),
+    );
+    const lines = JSON.stringify(rows);
+    expect(snapshot.sales[0]!.lines === lines).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(snapshot)) > 256 * 1024).toBe(count === 300);
+    const batches = makeReturnedBatches(snapshot);
+    expect(batches).toHaveLength(1);
+    expect(batches[0]!.records).toEqual(snapshot.records);
+    expect(batches[0]!.sales[0]!.lines === (count === 100 ? lines : undefined)).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(batches[0]))).toBeLessThanOrEqual(256 * 1024);
+  },
+);
+
+it("keeps issued lines together across omissions, invalid returns and retries", async () => {
+  const source = await original("Source", 1, copyBase);
+  const dish = {
+    saleId: source.saleId,
+    name: "Lunch",
+    descriptions: { en: "Lunch" },
+    quantity: 1000,
+    unitPrice: 100,
+    vatRate: 1000,
+    lineTotal: 100,
+  };
+  const [parent] = await suite.db
+    .insert(saleLines)
+    .values({ ...dish, lineNo: 2 })
+    .returning();
+  await suite.db.insert(saleLines).values({ ...dish, lineNo: 1, parentLineId: parent!.id });
+  const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, source.nodeId));
+  const row = batch.sales[0]!;
+  const issued = row.lines!;
+  const read = sql`select * from sale_lines order by line_no`;
+  const [extra, main] = suite.db.all<ReturnRow>(read);
+  const warnings: string[] = [];
+  async function deliver(lines?: typeof issued) {
+    if (lines === undefined) delete row.lines;
+    else row.lines = lines;
+    expect(
+      await withTransaction(receiver.db, (tx) =>
+        receiveReturnedOriginals(tx, source.nodeId, batch, receiveAt, {
+          own: {},
+          skippedLines: (id, reason) => {
+            expect(id).toBe(source.saleId);
+            warnings.push(reason);
+          },
+        }),
+      ),
+    ).toEqual({ complete: true });
+  }
+  await deliver();
+  const different = structuredClone(batch);
+  different.sales[0]!.lines = issued;
+  different.sales[0]!.total = Number(row.total) + 1;
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, different, receiveAt),
+    ),
+  ).toEqual({ complete: false });
+  expect(receiver.db.all(read)).toEqual([]);
+  for (const change of [
+    { parent_line_id: "missing" },
+    { deducts_sale_id: "missing", advance_role: "deduction" },
+    { corrects_line_id: parent!.id },
+    { sale_id: "other" },
+    { unknown: 1 },
+    { quantity: 0 },
+  ]) {
+    await deliver(JSON.stringify([{ ...extra, ...change }, main]));
+    expect(receiver.db.all(read)).toEqual([]);
+  }
+  await deliver("{");
+  expect(warnings).toHaveLength(7);
+  await deliver(issued);
+  await deliver(issued);
+  await deliver();
+  expect(warnings).toHaveLength(7);
+  await deliver(JSON.stringify([extra, { ...main, line_total: 99 }]));
+  expect(warnings).toHaveLength(8);
+  expect(receiver.db.all(read)).toEqual([extra, main]);
+});

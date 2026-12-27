@@ -760,6 +760,8 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 After an emergency switch, you can’t refund a payment here if the previous box recorded
 a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
 
+If Waitron says the items on the receipt or invoice are missing, it cannot record a refund for dishes or an amount. Do not hand over the cash.
+
 On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
 refund what those payments hold, after the receipt's own payments. Their receipts or invoices are then
 filed at zero, and the table's receipt is restated without them. If a booking's payment also paid part

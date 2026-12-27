@@ -447,6 +447,29 @@ const creditReplacement: OrderInvoiceReferenceDto = {
   issueDay: "2026-10-01",
 };
 
+it("pairs both boxes’ invoices with their own credits, refund target last", async () => {
+  const pair = (number: string, credit: string) => ({
+    invoice: { ...reissuedInvoice, number, customer: "Acme SL" },
+    credit: { ...reissuedCredit, number: credit, replacement: null },
+  });
+  const api = {
+    getOrder: vi.fn().mockResolvedValue({
+      ...detail,
+      otherReissues: [pair("F/1", "FS/1")],
+      reissue: pair("NX/1", "NS/1"),
+    }),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("NX/1"));
+  expect(
+    [...el.shadowRoot!.querySelectorAll("[data-reissue]")].map((row) => row.textContent),
+  ).toEqual([expect.stringMatching(/F\/1.*FS\/1/s), expect.stringMatching(/NX\/1.*NS\/1/s)]);
+});
+
 it.each(["en-GB", "es-ES"])(
   "names the credit's replacement beside the credit, in %s",
   async (locale) => {

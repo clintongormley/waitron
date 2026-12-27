@@ -1,3 +1,4 @@
+import { storeReturnedLines } from "./returned-lines.js";
 import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
@@ -26,7 +27,9 @@ import { AppError } from "@waitron/shared";
 import { CLOCK_BEHIND_MARGIN_MS } from "./clock-behind.js";
 import "./errors.js";
 import { paperPerson, storePaper, withPapers } from "./returned-papers.js";
-import { canonicalize, type CanonicalValue } from "@waitron/membership";
+import { canonicalize } from "@waitron/membership";
+
+export { readReturnedBatch } from "./returned-batches.js";
 
 export type ReturnRow = Record<string, string | number | null>;
 export interface ReturnedOriginals {
@@ -168,6 +171,17 @@ export async function readReturnedOriginals(
       working_order_id: sale.working_order_id ?? bills.get(sale.id) ?? null,
     }));
   const sales = withPapers(tx, plainSales);
+  const dishes = indexed(
+    tx.all<ReturnRow>(sql`select l.* from sale_lines l join sales s on s.id = l.sale_id
+    where l.sale_id in ${saleIds} and s.credits_sale_id is null
+      and (s.corrects_sale_id is null or s.replaces_original = 1)
+    order by l.sale_id, l.line_no`),
+    "sale_id",
+  );
+  for (const sale of sales) {
+    const lines = dishes.get(sale.id);
+    if (lines) sale.lines = JSON.stringify(lines);
+  }
   const devices = tx.all<ReturnRow>(sql`select * from devices where id in (
     select device_id from verifactu_records where ${chosen}
     union select device_id from sales where id in ${saleIds}
@@ -221,6 +235,12 @@ export async function readReturnedOriginals(
     voids,
     reissues,
   };
+}
+
+function withoutLines(row: ReturnRow) {
+  const sale = { ...row };
+  delete sale.lines;
+  return sale;
 }
 
 async function insertRow(tx: Transaction, table: string, row: ReturnRow) {
@@ -488,7 +508,7 @@ async function storeBatch(
           created_at: createdAt,
         });
       }
-      const { paper, ...stored } = sale;
+      const { paper, ...stored } = withoutLines(sale);
       await insertRow(tx, "sales", { ...stored, working_order_id: null });
       if (paper) await storePaper(tx, { ...JSON.parse(String(paper)), saleId: sale.id });
       const billId = kept(tx, "working_orders", sale.working_order_id);
@@ -776,6 +796,11 @@ async function storeBatch(
     }
     if (conflict) saleRowsDiffer = true;
   }
+  for (const sale of new Set(ordered)) {
+    if (sale.lines === undefined || !matchesReturn(tx, "sales", sale)) continue;
+    const reason = await storeReturnedLines(tx, sale, insertRow);
+    if (reason) owner.skippedLines?.(String(sale.id), reason);
+  }
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
   let missing = saleRowsDiffer && !others;
@@ -838,7 +863,7 @@ function normalized(table: string, row: ReturnRow, pendingRefund = false): Retur
   }
   if (table === "refunds" && row.state === "completed")
     return { ...row, completed_at: null, last_lookup_at: null };
-  if (table === "sales") return { ...row, working_order_id: null, paper: null };
+  if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
   if (table === "payments")
     return {
@@ -917,6 +942,15 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
       .filter((id) => departments.has(id))
       .map((id) => departments.get(id)!);
     unit.deliveries = group.flatMap((r) => deliveries.get(r.id) ?? []);
+    if (!returnBatchFits(unit)) {
+      // A receipt outside the requested range can already be on the receiving box.
+      const issued = new Set(group.map((record) => record.sale_id));
+      unit.sales = unit.sales.map((sale) => (issued.has(sale.id) ? sale : withoutLines(sale)));
+    }
+    if (!returnBatchFits(unit)) {
+      // Keep linked records together even when their optional dishes cannot travel.
+      unit.sales = unit.sales.map(withoutLines);
+    }
     if (!returnBatchFits(unit))
       throw new AppError("fiscal.return_invalid", {
         reason:
@@ -952,45 +986,4 @@ function returnBatchFits(batch: ReturnedOriginals) {
       0,
     ) <= 100 && Buffer.byteLength(JSON.stringify(batch)) <= 256 * 1024
   );
-}
-
-export function readReturnedBatch(raw: CanonicalValue): ReturnedOriginals {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw))
-    throw new AppError("fiscal.return_invalid", { reason: "malformed batch" });
-  const data = raw as Record<string, CanonicalValue>;
-  const keys = [
-    "records",
-    "sales",
-    "devices",
-    "staff",
-    "departments",
-    "deliveries",
-    "tenders",
-    "refunds",
-    "captures",
-    "orders",
-    "settlements",
-    "voids",
-    "reissues",
-  ];
-  if (
-    Object.keys(data).some((key) => !keys.includes(key)) ||
-    keys.some((key) => {
-      const rows = data[key];
-      return (
-        !Array.isArray(rows) ||
-        rows.some(
-          (row) =>
-            !row ||
-            typeof row !== "object" ||
-            Array.isArray(row) ||
-            Object.values(row).some(
-              (value) => value !== null && typeof value !== "string" && typeof value !== "number",
-            ),
-        )
-      );
-    })
-  )
-    throw new AppError("fiscal.return_invalid", { reason: "malformed batch" });
-  return data as unknown as ReturnedOriginals;
 }
