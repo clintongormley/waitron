@@ -1,5 +1,10 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
-import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  openDisclosure,
+  mountWidget,
+  expectNoA11yViolations,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -21,7 +26,9 @@ async function flush(el: CloudServicesScreen) {
 const retryRead = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
 function click(el: CloudServicesScreen, id: string) {
-  el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!.click();
+  const control = el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!;
+  if (control.matches("wt-menu-row")) control.shadowRoot!.querySelector("button")!.click();
+  else control.click();
 }
 it.each([
   ["en", "This box is not connected to Waitron Cloud"],
@@ -60,6 +67,7 @@ it("shows Cloud loading shapes before the connection status answers", async () =
   expect(getComputedStyle(root.querySelector(".read-list-shapes")!).borderTopStyle).toBe("solid");
   answer(Response.json({ state: "not_connected", configured: false, isPrimary: true }));
   await expect.poll(() => root.textContent).toContain(t("cloud.not_configured"));
+  expect(root.querySelector(".first dashboard-status-dot")?.getAttribute("tone")).toBe("muted");
   expect(root.querySelector("wt-placeholder")).toBeNull();
 });
 
@@ -81,12 +89,43 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const button = () => el.shadowRoot!.querySelector<HTMLElement>("#error-reports-toggle");
   await expect.poll(() => button()).not.toBeNull();
+  expect(button()!.textContent?.trim()).toBe("Turn on");
+  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn on error reports");
+  expect(button()!.closest("section")!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    "Off",
+  );
   button()!.click();
   await expect.poll(() => button()?.textContent).toContain("Turn off");
+  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn off error reports");
   button()!.click();
   await expect.poll(() => button()?.textContent).toContain("Turn on");
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);
 });
+
+async function openReport(el: CloudServicesScreen) {
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("#error-reports-toggle")).not.toBeNull();
+  const link = root.querySelector<HTMLElement>("#what-is-sent");
+  expect(link?.textContent?.trim()).toBe("What is sent");
+  expect(root.querySelector("wt-text-preview")?.checkVisibility()).not.toBe(true);
+  link!.click();
+  const modal = root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#report-dialog")!;
+  await expect.poll(() => modal.shadowRoot?.querySelector("dialog")?.open).toBe(true);
+  expect(modal.heading).toBe("What is sent");
+  expect(modal.querySelector("p")?.textContent).toBe(
+    "Error codes, where they happened, the Waitron version, times and counts, with this box’s Cloud registration.",
+  );
+  return modal;
+}
+
+async function closeReport(el: CloudServicesScreen) {
+  const modal = el.shadowRoot!.querySelector("#report-dialog")!;
+  const closed = new Promise((resolve) =>
+    modal.addEventListener("wt-close", resolve, { once: true }),
+  );
+  click(el, "report-close");
+  await closed;
+}
 
 it("shows an example report while reporting is on or off, and keeps it after a check", async () => {
   const body = JSON.stringify({
@@ -121,28 +160,30 @@ it("shows an example report while reporting is on or off, and keeps it after a c
     });
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const modal = await openReport(el);
   const example = () =>
-    el
-      .shadowRoot!.querySelector("wt-text-preview")
+    modal
+      .querySelector("wt-text-preview")
       ?.shadowRoot?.querySelector<HTMLElement>("pre[role=region]");
   await expect.poll(() => example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   expect(example()!.getAttribute("aria-label")).toBe("Example report");
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
-  const heading = getComputedStyle(el.shadowRoot!.querySelector("h3")!);
-  expect(heading.fontSize).toBe("12px");
-  expect(heading.fontWeight).toBe("600");
   await expectNoA11yViolations(el);
+  await closeReport(el);
   click(el, "error-reports-toggle");
   await expect
     .poll(() => el.shadowRoot!.querySelector("#error-reports-toggle")?.textContent)
     .toContain("Turn off");
+  await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
+  await closeReport(el);
   click(el, "check");
   await flush(el);
+  await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
 });
 
-it("says there is no example report when the status carries none", async () => {
+it("shows only the explanation without an example report", async () => {
   const api = new DashboardApi("", async () =>
     Response.json({
       state: "not_connected",
@@ -152,10 +193,11 @@ it("says there is no example report when the status carries none", async () => {
     }),
   );
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect
-    .poll(() => el.shadowRoot!.textContent)
-    .toContain("There is no example report for this version of Waitron.");
-  expect(el.shadowRoot!.querySelector("wt-text-preview")).toBeNull();
+  const modal = await openReport(el);
+  expect(modal.querySelector("wt-text-preview")).toBeNull();
+  expect(modal.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    modal.querySelector("p")!.textContent + " Close",
+  );
 });
 
 it("uses fresh local confirmation for Cloud sign-in and keeps the tab across that retry", async () => {
@@ -230,9 +272,10 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     });
     await flush(el);
     if (locale === "en") {
-      expect(el.shadowRoot!.textContent).toContain(
-        "After restoring a backup, connect the venue again.",
+      expect(el.shadowRoot!.querySelector(".first")?.textContent?.trim()).toBe(
+        "Not connected to Waitron Cloud",
       );
+      expect(el.shadowRoot!.textContent).not.toContain("After restoring a backup");
       expect(el.shadowRoot!.textContent).not.toContain(
         "Connect this venue to your Waitron Cloud account.",
       );
@@ -604,7 +647,7 @@ it("offers explicit start, check and final confirmation; uses the offered busine
   expect(calls.some((c) => c.url.endsWith("/complete"))).toBe(false);
   click(el, "confirm");
   await flush(el);
-  await expect.poll(() => el.shadowRoot!.textContent).toContain("Connected");
+  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   // Once connected the screen reads the plan (A1185); nothing else follows the confirmation.
   await expect.poll(() => calls.at(-1)?.url).toBe("/management-api/cloud/billing");
   expect(calls.slice(calls.findIndex((c) => c.url.endsWith("/complete")))).toEqual([
@@ -614,9 +657,11 @@ it("offers explicit start, check and final confirmation; uses the offered busine
     },
     { url: "/management-api/cloud/billing", body: null },
   ]);
-  expect(el.shadowRoot!.textContent).toContain("Connected");
-  expect(el.shadowRoot!.textContent).toContain("Remote access");
-  expect(el.shadowRoot!.textContent).toContain("Not configured");
+  expect(el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
+  expect(el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]')?.getAttribute("label")).toBe(
+    t("nav.backup"),
+  );
+  expect(el.shadowRoot!.textContent).not.toContain("Not configured");
   await expectNoA11yViolations(host);
 });
 it("shows Spanish refusal and permits an explicit retry without automatic writes", async () => {
@@ -733,8 +778,46 @@ it("keeps Start again available after an unavailable request and a later network
   await expect.poll(() => starts).toEqual([{ restart: true }]);
 });
 
+it.each([
+  ["en", "Can't reach Waitron Cloud"],
+  ["es", "No se puede conectar con Waitron Cloud"],
+  ["ca-ES", "No es pot connectar amb Waitron Cloud"],
+  ["ca-ES-valencia", "No es pot connectar amb Waitron Cloud"],
+  ["gl-ES", "Non se pode conectar con Waitron Cloud"],
+  ["eu-ES", "Ezin da Waitron Cloudekin konektatu"],
+])(
+  "shows a single warning and the last contact when Cloud is unavailable (%s)",
+  async (locale, words) => {
+    setLocale(locale);
+    const at = "2026-12-26T10:00:00Z";
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: false,
+        code: "",
+        installation: {
+          state: "unavailable",
+          lastContactAt: at,
+          leaseExpiresAt: "2026-12-27T10:00:00Z",
+          services: [],
+        },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe(words);
+    expect(root.querySelector("dashboard-status-dot")?.getAttribute("tone")).toBe("warning");
+    expect([...root.querySelectorAll("time")].map((time) => time.dateTime)).toEqual([at]);
+    expect(root.querySelector("#refresh")).toBeNull();
+  },
+);
+
 for (const locale of ["en", "es"] as const)
-  it(`${locale} shows independent service health and explicitly confirms stopping Cloud access`, async () => {
+  it(`${locale} links to Backups without repeating its status and explicitly confirms stopping Cloud access`, async () => {
     setLocale(locale);
     const calls: string[] = [];
     let lost = true;
@@ -793,20 +876,24 @@ for (const locale of ["en", "es"] as const)
       api,
     });
     await flush(el);
+    expect(el.shadowRoot!.querySelector(".page > p:has(wt-notice) + .card .first")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
         ? "The switch to live sales did not put Lunch online."
         : "no puso Lunch en línea.",
     );
-    expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
-    expect(el.shadowRoot!.textContent).toContain(
+    const backup = el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]');
+    expect(backup?.shadowRoot?.querySelector("a")?.textContent).toContain(t("nav.backup"));
+    expect(el.shadowRoot!.textContent).not.toContain(t("cloud.health_failed"));
+    expect(el.shadowRoot!.textContent).not.toContain(
       locale === "en" ? "Not configured" : "Sin configurar",
     );
+    await openDisclosure(el.shadowRoot!.querySelector("wt-disclosure")!);
     click(el, "stop-access");
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(0);
-    expect(el.shadowRoot!.textContent).toContain(
-      locale === "en" ? "Connect again later" : "Si vuelves a conectar más tarde",
+    expect(el.shadowRoot!.querySelector("#stop-dialog")?.getAttribute("description")).toContain(
+      locale === "en" ? "Connecting again later" : "Si vuelves a conectar más tarde",
     );
     click(el, "cancel-stop");
     await flush(el);
@@ -819,6 +906,10 @@ for (const locale of ["en", "es"] as const)
     await flush(el);
     expect(calls.filter((v) => v.endsWith("/revoke"))).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("#confirm-stop")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("#stop-dialog [data-test=cloud-error]")!.getBoundingClientRect()
+        .height,
+    ).toBeGreaterThan(0);
     click(el, "confirm-stop");
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(
@@ -838,6 +929,7 @@ it("ages a displayed observation without extending the login or reading the stat
     calls.push(String(url));
     return Response.json({
       state: "complete",
+      remoteAccessEnabled: true,
       configured: true,
       isPrimary: true,
       code: "",
@@ -850,7 +942,14 @@ it("ages a displayed observation without extending the login or reading the stat
           {
             service: "remote_access",
             state: "ready",
-            health: "healthy",
+            health: "degraded",
+            failure: null,
+            observedAt: new Date(Date.now() - 299500).toISOString(),
+          },
+          {
+            service: "content_translation",
+            state: "ready",
+            health: "failed",
             failure: null,
             observedAt: new Date(Date.now() - 299500).toISOString(),
           },
@@ -860,9 +959,13 @@ it("ages a displayed observation without extending the login or reading the stat
   });
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   await flush(el);
-  expect(el.shadowRoot!.textContent).toContain("Working");
-  await expect.poll(() => el.shadowRoot!.textContent, { timeout: 2000 }).not.toContain("Working");
-  expect(el.shadowRoot!.textContent).toContain("Health unknown");
+  const label = () =>
+    el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim();
+  const translation = () => el.shadowRoot!.querySelector('wt-menu-row[label="Translate all"]');
+  expect(translation()?.getAttribute("value")).toBe("Not working");
+  expect(label()).toBe("On · Needs attention");
+  await expect.poll(label, { timeout: 2000 }).toBe("On");
+  expect(translation()).toBeNull();
   // The plan's one opening read (A1185) is the only request besides the status.
   expect(calls).toEqual(["/management-api/cloud/status", "/management-api/cloud/billing"]);
 });
@@ -998,7 +1101,7 @@ it.each(["awaiting_cloud", "complete"])(
     });
     await expect
       .poll(() => el.shadowRoot!.textContent)
-      .toContain(state === "complete" ? t("cloud.connected") : awaitingCloud.code);
+      .toContain(state === "complete" ? t("cloud.access_pending") : awaitingCloud.code);
     expect(cloudError(el)).toBeNull();
   },
 );
@@ -1145,7 +1248,7 @@ it.each([
       ).toBe(false);
     accepts = true;
     click(el, "confirm");
-    await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+    await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   },
 );
 
@@ -1457,7 +1560,7 @@ it("says Cloud access has ended and connects again from the start on the primary
     "Cloud access for this box has ended.",
   );
   expect(text).toContain("as a new venue");
-  expect(text).not.toContain("Connected");
+  expect(text).not.toContain(t("cloud.access_pending"));
   expect(text).not.toContain("Sun SL");
   for (const id of ["refresh", "stop-access", "remote-access", "remote-access-heading"])
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBeNull();
@@ -1471,10 +1574,14 @@ it("says Cloud access has ended and connects again from the start on the primary
   expect(el.shadowRoot!.textContent).not.toContain("has ended");
 });
 it.each([
-  ["production", "Connecting again later uses the same venue in Waitron Cloud.", "as a new venue"],
-  ["test", "Connect again later adds the box to Waitron Cloud as a new venue.", "the same venue"],
+  ["production", "Your subscription is not cancelled.", "as a new venue"],
+  [
+    "test",
+    "Connecting again later adds the box to Waitron Cloud as a new venue.",
+    "the same venue",
+  ],
 ] as const)(
-  "warns before stopping Cloud access what connecting again does on a %s box",
+  "explains the effects of stopping Cloud access on a %s box",
   async (environment, shown, absent) => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
@@ -1495,12 +1602,16 @@ it.each([
     await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
     click(el, "stop-access");
     await flush(el);
-    const warning = el.shadowRoot!.querySelector("#connection-actions [role=group] p");
+    const warning = el
+      .shadowRoot!.querySelector("#stop-dialog")!
+      .shadowRoot!.querySelector(".description");
     expect(warning?.textContent).toContain(shown);
     expect(warning?.textContent).not.toContain(absent);
     expect(
-      warning?.textContent?.includes("new backups. Printed QR codes will not open the menu. Local"),
-    ).toBe(environment === "production");
+      warning?.textContent?.includes(
+        "printed QR codes and new Cloud backups stop working. Sales go on. Backups already in Cloud stay there.",
+      ),
+    ).toBe(true);
     const [own, other] =
       environment === "production"
         ? (["cloud.stop_help_live", "cloud.stop_help"] as const)
@@ -1565,11 +1676,11 @@ it("warns that stopping a Cloud Demo permanently ends its Cloud access", async (
   await expect.poll(() => el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
   click(el, "stop-access");
   await flush(el);
-  const confirmation = el.shadowRoot!.querySelector(
-    '[role="group"][aria-label="Stop Cloud access"]',
+  const confirmation = el.shadowRoot!.querySelector('#stop-dialog[heading="Stop Cloud access?"]');
+  expect(confirmation?.getAttribute("description")).toContain(
+    "This permanently ends Cloud access for this demo.",
   );
-  expect(confirmation?.textContent).toContain("This permanently ends Cloud access for this demo.");
-  expect(confirmation?.textContent).not.toContain("Connect again");
+  expect(confirmation?.getAttribute("description")).not.toContain("Connect again");
 });
 it.each([
   ["en", true, "Cloud demo expired."],
@@ -1755,22 +1866,22 @@ it("says Cloud access has ended without offering to connect again on a box that 
     .poll(() => el.shadowRoot!.textContent)
     .toContain("Cloud access for this box has ended.");
   expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain("Connected");
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.access_pending"));
 });
 for (const [locale, label] of [
   ["en", "Translate all"],
   ["es", "Traducir todo"],
 ] as const)
-  it(`${locale} names the Translate all service`, async () => {
+  it(`${locale} names the Translate all service when it fails`, async () => {
     const before = currentLocale();
     setLocale(locale);
     try {
       const service = (name: string) => ({
         service: name,
         state: name === "content_translation" ? "ready" : "unconfigured",
-        health: "unknown",
+        health: name === "content_translation" ? "failed" : "unknown",
         failure: null,
-        observedAt: null,
+        observedAt: new Date().toISOString(),
       });
       const api = new DashboardApi("", async () =>
         Response.json({
@@ -1798,7 +1909,9 @@ for (const [locale, label] of [
       });
       await flush(el);
       expect(
-        [...el.shadowRoot!.querySelectorAll("dt")].map((dt) => dt.textContent!.trim()),
+        [...el.shadowRoot!.querySelectorAll("wt-menu-row")].map((row) =>
+          row.shadowRoot?.querySelector(".label")?.textContent?.trim(),
+        ),
       ).toContain(label);
     } finally {
       setLocale(before);
@@ -2123,7 +2236,7 @@ it("keeps slow Cloud cards away and retries a shared outage without rereading su
   );
   el.style.width = "1000px";
   const panel = root.querySelector("h1 + [data-first-read-failed]")!.getBoundingClientRect();
-  const card = root.querySelector("wt-card")!.getBoundingClientRect();
+  const card = root.querySelector(".page > .card")!.getBoundingClientRect();
   expect.soft(panel.width).toBeCloseTo(card.width);
   expect(card.top - panel.bottom).toBeCloseTo(12);
   offline = false;

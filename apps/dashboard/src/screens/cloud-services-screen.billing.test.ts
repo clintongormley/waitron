@@ -1,3 +1,4 @@
+import indexHtml from "../../index.html?raw";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -80,6 +81,8 @@ async function open(api: DashboardApi) {
 }
 const section = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-billing]");
+const planRow = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelector("wt-menu-row#billing-row");
 const rows = (el: CloudServicesScreen) =>
   [...(section(el)?.querySelectorAll("dt") ?? [])].map((dt) => [
     dt.textContent!.trim(),
@@ -123,14 +126,23 @@ for (const [language, expected] of [
     const { api } = screenApi(Response.json(connected()), Response.json(answer()));
     const { el, host } = await open(api);
     await expect.poll(() => rows(el).length).toBe(6);
-    expect(section(el)!.querySelector("h2")!.textContent!.trim()).toBe(expected.heading);
+    const row = planRow(el);
+    expect(row?.getAttribute("label")).toBe(expected.heading);
+    expect(row?.getAttribute("value")).toBe(expected.rows[0][1]);
+    const dialog = section(el)!.closest("wt-modal")!;
+    expect(dialog.open).toBe(false);
+    row!.shadowRoot!.querySelector("button")!.click();
+    await expect.poll(() => dialog.open).toBe(true);
+    expect(dialog.heading).toBe(expected.heading);
     expect(rows(el)).toEqual(expected.rows);
-    const link = section(el)!.querySelector<HTMLAnchorElement>("a#cloud-account")!;
-    expect(link.textContent!.trim()).toBe(expected.link);
+    const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("wt-disclosure a#cloud-account")!;
+    expect(link.querySelector("wt-menu-row")!.label).toBe(expected.link);
     expect(link.getAttribute("href")).toBe(`${ORIGIN}/account`);
     expect(link.target).toBe("_blank");
     expect(link.rel).toBe("noopener noreferrer");
     await expectNoA11yViolations(host);
+    dialog.querySelector<HTMLElement>("wt-button[slot=footer]")!.click();
+    await expect.poll(() => dialog.open).toBe(false);
   });
 
 it.each([
@@ -187,6 +199,9 @@ it.each([
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(plan.length + 3);
   expect(rows(el).slice(0, plan.length)).toEqual(plan);
+  const warning = billing.state !== "active";
+  expect(planRow(el)?.getAttribute("value")).toBe(warning ? plan[1]![1] : "Hosted");
+  expect(planRow(el)?.classList.contains("danger")).toBe(warning);
 });
 
 it("says the plan is not available when Cloud has no billing state yet, and still shows the prices", async () => {
@@ -196,6 +211,7 @@ it("says the plan is not available when Cloud has no billing state yet, and stil
   );
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(3);
+  expect(planRow(el)?.getAttribute("value")).toBe("");
   expect(section(el)!.textContent).toContain(
     "Your plan's details are not available right now. This page tries again on its own.",
   );
@@ -250,7 +266,7 @@ it("clears every plan value when a later read fails, without the screen's own er
   expect(section(el)!.textContent).not.toContain("€30.00");
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
-  expect(section(el)!.querySelector("a#cloud-account")!.getAttribute("href")).toBe(
+  expect(el.shadowRoot!.querySelector("wt-disclosure a#cloud-account")!.getAttribute("href")).toBe(
     `${ORIGIN}/account`,
   );
 });
@@ -264,7 +280,12 @@ it("names the plan when the first read fails, and the status still shows", async
   await expect
     .poll(() => section(el)?.textContent)
     .toContain("Your plan's details could not be loaded.");
-  expect(el.shadowRoot!.textContent).toContain("Cloud access active");
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    "Connected to Waitron Cloud",
+  );
+  expect(el.shadowRoot!.querySelector("dashboard-status-dot")?.getAttribute("tone")).toBe(
+    "success",
+  );
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
 });
@@ -297,17 +318,45 @@ it("offers to create a Cloud account when the venue is not connected", async () 
       code: "",
       configured: true,
       isPrimary: true,
+      errorReportsEnabled: true,
       signupUrl: `${ORIGIN}/signup`,
     }),
     Response.json(answer()),
   );
   const { el } = await open(api);
-  await expect.poll(() => el.shadowRoot!.querySelector("a#cloud-signup")).not.toBeNull();
-  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a#cloud-signup")!;
-  expect(link.textContent!.trim()).toBe("Create a Cloud account");
+  const button = () => el.shadowRoot!.querySelector("wt-button#cloud-signup");
+  await expect.poll(button).not.toBeNull();
+  const link = button()!.shadowRoot!.querySelector("a")!;
+  expect(button()!.textContent!.trim()).toBe("Create a Cloud account");
   expect(link.getAttribute("href")).toBe(`${ORIGIN}/signup`);
   expect(link.target).toBe("_blank");
-  expect(link.rel).toBe("noopener noreferrer");
+  expect(link.rel).toBe("noopener");
+  const documentHead = new DOMParser().parseFromString(indexHtml, "text/html").head;
+  expect(documentHead.querySelector("meta[name=referrer]")?.getAttribute("content")).toBe(
+    "no-referrer",
+  );
+  const root = el.shadowRoot!;
+  const reports = root.querySelector("#error-reports-toggle")!;
+  const connect = root.querySelector("#connect")!;
+  const example = root.querySelector("#what-is-sent")!.getBoundingClientRect();
+  expect(root.querySelector("#error-reports-heading")!.getBoundingClientRect().left).toBe(
+    example.left,
+  );
+  expect(connect.getBoundingClientRect().top - example.bottom).toBe(16);
+  expect(root.querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe("muted");
+  expect(getComputedStyle(root.querySelector(".first")!).marginTop).toBe("0px");
+  expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
+  expect(connect.getAttribute("variant")).toBe("primary");
+  el.style.width = "366px";
+  await document.fonts.ready;
+  const primary = connect.getBoundingClientRect();
+  const signup = link.getBoundingClientRect();
+  expect(signup.top).toBeGreaterThan(primary.bottom);
+  expect(signup.width).toBe(primary.width);
+  expect(signup.height).toBe(primary.height);
+  expect(getComputedStyle(link).borderTopStyle).toBe("solid");
+  expect(root.querySelector("wt-disclosure")).toBeNull();
+  expect(root.querySelectorAll("#error-reports-toggle")).toHaveLength(1);
 });
 
 it("reads the plan once when the screen opens, not again for a status the person refreshes", async () => {
@@ -332,7 +381,9 @@ it("takes the plan away once Cloud access is stopped", async () => {
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(6);
   revoked = true;
-  el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
+    .shadowRoot!.querySelector("button")!
+    .click();
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("#confirm-stop")!.click();
   await expect.poll(() => section(el)).toBeNull();
@@ -444,4 +495,20 @@ it.each([
   await expect
     .poll(() => section(el)?.textContent)
     .toContain("Your plan's details could not be loaded.");
+});
+
+it("offers retry inside the open plan when the box goes offline", async () => {
+  let offline = false;
+  const { api } = screenApi(Response.json(connected()), () => {
+    if (offline) throw new TypeError("offline");
+    return Response.json(answer());
+  });
+  const { el } = await open(api);
+  await expect.poll(() => rows(el).length).toBe(6);
+  planRow(el)!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => section(el)!.closest("wt-modal")!.open).toBe(true);
+  offline = true;
+  api.liveData.refresh();
+  await expect.poll(() => rows(el).length).toBe(0);
+  expect(section(el)!.querySelector("[data-first-read-retry]")?.checkVisibility()).toBe(true);
 });

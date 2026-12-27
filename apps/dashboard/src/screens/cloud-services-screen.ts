@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
 import { QueryController, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, formatRecentMinute } from "@waitron/shared";
@@ -27,11 +28,25 @@ import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { linkedCodeMessage } from "../passkey-errors.js";
-import { lastIncludedDay } from "./cloud-billing-day.js";
+
 import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
 import { cloudEnded } from "./cloud-ended.js";
 import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
+import "../widgets/status-dot.js";
+import { copyRowStyles } from "./backup-copy-rows.js";
+import {
+  connectionCard,
+  planRefusal,
+  reportRow,
+  billingRow,
+  detailRow,
+  serviceRows,
+  serviceRowStyles,
+  stateLine,
+  switchRow,
+} from "./cloud-service-rows.js";
+import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -45,6 +60,8 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 /** Billing is read only where the server answers it: a live connection, on the primary. */
 const readsBilling = (s: CloudConnectionStatus | undefined) =>
   s?.state === "complete" && s.isPrimary && s.installation?.state !== "revoked";
+const connectedPage = (s?: CloudConnectionStatus) =>
+  s?.configured && s.state === "complete" && s.installation?.state !== "revoked";
 @customElement("dashboard-cloud-services-screen")
 export class CloudServicesScreen extends LitElement {
   constructor() {
@@ -60,12 +77,12 @@ export class CloudServicesScreen extends LitElement {
     emptyReadMessageStyles,
     pageTitleStyles,
     cloudEndingMenusStyles,
+    backupFrontStyles,
+    copyRowStyles,
+    serviceRowStyles,
     css`
       :host {
         display: block;
-      }
-      h1 {
-        margin: 0 0 var(--wt-space-4);
       }
       h2 {
         font-size: var(--wt-font-size-md);
@@ -74,10 +91,11 @@ export class CloudServicesScreen extends LitElement {
       h1 + [data-first-read-failed] {
         margin-block-end: var(--wt-space-3);
       }
+      .page,
       h1 + [data-first-read-failed],
       wt-card,
       .status-read {
-        max-width: calc(var(--wt-space-6) * 18);
+        max-width: calc(var(--wt-form-max-width) * 11 / 9);
       }
       /* Only script focuses this, and it is not a control, so it draws no ring. */
       [data-test="cloud-error"]:focus-visible {
@@ -121,10 +139,6 @@ export class CloudServicesScreen extends LitElement {
       .muted {
         color: var(--wt-color-text-muted);
       }
-      h3 {
-        font-size: var(--wt-font-size-sm);
-        margin: var(--wt-space-4) 0 0;
-      }
       .actions {
         display: flex;
         flex-wrap: wrap;
@@ -136,12 +150,7 @@ export class CloudServicesScreen extends LitElement {
           align-items: flex-start;
         }
       }
-      #connection-actions {
-        margin-block-start: var(--wt-space-3);
-      }
-      #connection-actions > [role="group"] {
-        flex-basis: 100%;
-      }
+
       a {
         color: var(--wt-color-primary-text);
         display: inline-flex;
@@ -166,6 +175,7 @@ export class CloudServicesScreen extends LitElement {
       this.peopleError = codeOf(error);
     },
   );
+  @state() private showingRecovery = false;
   @state() private recoveryRequests?: CloudOwnerRecoveryRequest[];
   @state() private recoveryChoice?: {
     action: "approve" | "refuse";
@@ -196,27 +206,25 @@ export class CloudServicesScreen extends LitElement {
       : "";
   }
   #clearRecovery() {
+    this.showingRecovery = false;
     this.#recoveryGeneration++;
     this.recoveryRequests = undefined;
     this.recoveryChoice = undefined;
     this.recoveryBusy = false;
     this.recoveryReadError = this.recoveryActionError = this.recoveryNotice = undefined;
   }
-  async #onRecoveryLoad() {
-    this.recoveryActionError = this.recoveryNotice = undefined;
+  async #showRecovery(open: boolean) {
+    if (!open) return this.#clearRecovery();
+    this.showingRecovery = true;
+    if (this.status?.isRemote) return;
     await this.#loadRecovery();
     await this.updateComplete;
     if (
-      (document.activeElement === document.body ||
-        this.shadowRoot?.activeElement?.id === "recovery-load") &&
-      this.recoveryReadError
+      this.recoveryReadError &&
+      !this.shadowRoot?.activeElement?.closest("[data-test=cloud-recovery], [slot=footer]")
     )
       this.shadowRoot
-        ?.querySelector<HTMLElement>(
-          dashboardReadError(this.recoveryReadError.error).unreachable
-            ? "h1 + [data-first-read-failed] [data-first-read-retry]"
-            : "#recovery-load ~ [data-first-read-failed] [data-first-read-retry]",
-        )
+        ?.querySelector<HTMLElement>("[data-test=cloud-recovery] [data-first-read-retry]")
         ?.focus();
   }
   async #loadRecovery() {
@@ -317,20 +325,18 @@ export class CloudServicesScreen extends LitElement {
         : codeMessage(action);
     const readState = html`${read ? this.#detailNotice("recovery") : this.#recoveryRead.render("recovery-loading")}
     ${[action, readCode].includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
-    return html`<section>
-      <h2>${t("cloud.recovery_title")}</h2>
-      <p>${t(s.isRemote ? "cloud.recovery_local" : "cloud.recovery_help")}</p>
+    return detailRow(
+      "recovery",
+      t("cloud.recovery_title"),
+      "",
+      false,
+      this.showingRecovery,
+      (open) => void this.#showRecovery(open),
+      html`${s.isRemote || this.recoveryRequests?.length ? html`<p>${t(s.isRemote ? "cloud.recovery_local" : "cloud.recovery_help")}</p>` : nothing}
       ${
         s.isRemote
           ? nothing
-          : html` <wt-button
-                id="recovery-load"
-                variant="primary"
-                .disabled=${this.recoveryBusy}
-                @click=${this.#onRecoveryLoad}
-                >${t("cloud.recovery_load")}</wt-button
-              >
-              ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}
+          : html` ${this.recoveryNotice ? html`<p role="status">${t(this.recoveryNotice)}</p>` : nothing}
               ${choice ? nothing : html`${formMessage(refusal)}${readState}`}
               ${this.recoveryRequests?.length === 0 ? emptyReadMessage(t("cloud.recovery_empty")) : nothing}
               ${this.recoveryRequests?.map(
@@ -394,18 +400,21 @@ export class CloudServicesScreen extends LitElement {
                   >
                 </wt-form-actions>
               </wt-modal>`
-      }
-    </section>`;
+      } `,
+      this.busy || this.recoveryBusy,
+    );
   }
   @state() private status: CloudConnectionStatus | undefined;
   @state() private busy = false;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   private actionFailure?: unknown;
   #connecting?: string;
+  #action?: string;
   @state() private error: string | undefined;
   @state() private requestUnavailable = false;
   @state() private signInResult?: "retry" | "cancelled";
   @state() private confirmingStop = false;
+  @state() private showingReport = false;
   @state() private confirmingRemoteOff = false;
   #generation = 0;
   #clock: ReturnType<typeof setTimeout> | undefined;
@@ -426,6 +435,7 @@ export class CloudServicesScreen extends LitElement {
   );
   /** Undefined until the first answer, and again after a failure, so no old value stays shown; null
    * once Cloud says it does not offer this, which a failure leaves alone. */
+  @state() private showingBilling = false;
   @state() private billing: CloudBilling | null | undefined;
   get #billingFailure() {
     return this.#billingQueries.failure("getCloudBilling");
@@ -439,6 +449,7 @@ export class CloudServicesScreen extends LitElement {
       if (this.billing !== null) this.billing = undefined;
     },
   );
+  @state() private showingEmergency = false;
   @state() private emergency: CloudEmergency | null | undefined;
   get #emergencyFailure() {
     return this.#emergencyQueries.failure("getCloudEmergency");
@@ -486,8 +497,28 @@ export class CloudServicesScreen extends LitElement {
         () => key && this.#loadPeople(key),
       ],
     } as const;
+    if (
+      this.showingEmergency &&
+      (name === "emergency" || name === "people") &&
+      reads.emergency[0] &&
+      dashboardReadError(reads.emergency[0].error).unreachable &&
+      reads.people[0] &&
+      dashboardReadError(reads.people[0].error).unreachable
+    ) {
+      if (name === "people") return nothing;
+      return dashboardReadNotice(
+        reads.emergency[0].error,
+        () => Promise.all([reads.emergency[2](), reads.people[2]()]),
+        reads.emergency[1],
+      );
+    }
     const offline = Object.values(reads).filter(
-      ([f]) => f && dashboardReadError(f.error).unreachable,
+      (entry) =>
+        entry !== reads.recovery &&
+        !(this.showingBilling && entry === reads.billing) &&
+        !(this.showingEmergency && (entry === reads.emergency || entry === reads.people)) &&
+        entry[0] &&
+        dashboardReadError(entry[0].error).unreachable,
     );
     const read = name ? reads[name] : offline[0];
     if (!read || (name && offline.includes(read))) return nothing;
@@ -506,6 +537,7 @@ export class CloudServicesScreen extends LitElement {
     this.#peopleQueries.release("getCloudEmergencyPeople");
   }
   #stopEmergency() {
+    this.showingEmergency = false;
     this.#stopPeople();
     this.#emergencyQueries.release("getCloudEmergency");
     this.#emergencyKey = undefined;
@@ -583,7 +615,6 @@ export class CloudServicesScreen extends LitElement {
             this.readError = null;
             if (this.busy || actionResults !== this.#actionResults) return;
             this.status = status;
-            if (status.installation?.state === "revoked") this.confirmingStop = false;
           },
         )
         // Only the opening read takes focus: a background read fails again on every retry.
@@ -603,7 +634,18 @@ export class CloudServicesScreen extends LitElement {
     this.#stopEmergency();
     super.disconnectedCallback();
   }
-  protected override willUpdate() {
+  protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (
+      changed.has("status") &&
+      connectedPage(changed.get("status") as CloudConnectionStatus | undefined) !==
+        connectedPage(this.status)
+    )
+      this.showingReport = false;
+    if (!connectedPage(this.status)) this.confirmingStop = false;
+    if (!connectedPage(this.status) || !this.status?.remoteAccessEnabled)
+      this.confirmingRemoteOff = false;
+    if (this.billing === null) this.showingBilling = false;
+    if (this.emergency === null) this.showingEmergency = false;
     const { state, requestId } = this.status ?? {};
     if (state === "complete" && requestId && requestId === this.#connecting)
       this.error = this.actionFailure = undefined;
@@ -637,6 +679,7 @@ export class CloudServicesScreen extends LitElement {
       .catch(() => undefined);
   }
   #stopBilling() {
+    this.showingBilling = false;
     this.#billingQueries.release("getCloudBilling");
     this.#billingKey = undefined;
     this.billing = undefined;
@@ -653,16 +696,15 @@ export class CloudServicesScreen extends LitElement {
       errorReportExample: this.status?.errorReportExample,
       ...result,
     };
-    if (result.installation?.state === "revoked") this.confirmingStop = false;
   }
   async #run(
     request: () => Promise<CloudConnectionStatus>,
-    readAfterFailure = false,
-    connecting?: string,
+    { action, connecting }: { action?: string; connecting?: string } = {},
   ) {
     if (this.busy) return;
     this.busy = true;
     this.#connecting = connecting;
+    this.#action = action;
     this.actionFailure = undefined;
     this.error = undefined;
     this.readError = null;
@@ -678,7 +720,7 @@ export class CloudServicesScreen extends LitElement {
         this.actionFailure = error;
         this.error = codeOf(error);
         if (this.error === "cloud.request_unavailable") this.requestUnavailable = true;
-        if (readAfterFailure || this.error === "cloud.request_not_found") {
+        if (connecting || action === "remote-access" || this.error === "cloud.request_not_found") {
           // Only a check asks Cloud: the box misses a connection whose reply never reached it.
           // With no saved request, only the status says whether the venue can connect again.
           const asksCloud = connecting && this.error !== "cloud.request_not_found";
@@ -693,6 +735,10 @@ export class CloudServicesScreen extends LitElement {
       if (generation === this.#generation) {
         this.busy = false;
         if (this.error) await this.#focusError(generation);
+        else if (action === "remote-access") {
+          await this.updateComplete;
+          this.shadowRoot?.querySelector<HTMLElement>("#remote-access")?.focus();
+        }
       }
     }
   }
@@ -701,7 +747,7 @@ export class CloudServicesScreen extends LitElement {
     if (generation !== this.#generation) return;
     const target =
       opening && this.status
-        ? "h1 + [data-first-read-failed] [data-first-read-retry], wt-card > [data-first-read-failed] [data-first-read-retry]"
+        ? "h1 + [data-first-read-failed] [data-first-read-retry], :is(wt-card, .page) > [data-first-read-failed] [data-first-read-retry]"
         : "[data-test=cloud-error]";
     this.shadowRoot?.querySelector<HTMLElement>(target)?.focus();
   }
@@ -726,11 +772,10 @@ export class CloudServicesScreen extends LitElement {
     const { requestId, organisationId, legalBusinessId } = s;
     void this.#run(
       () => this.api.completeCloudConnection({ requestId, organisationId, legalBusinessId }),
-      true,
-      requestId,
+      { connecting: requestId },
     );
   }
-  #emergency(s: CloudConnectionStatus) {
+  #emergency() {
     const answer = this.emergency;
     if (answer === null || (!answer && !this.#emergencyFailure)) return nothing;
     const facts = answer?.emergency,
@@ -746,229 +791,162 @@ export class CloudServicesScreen extends LitElement {
         .filter((p) => p.hasAuthenticator === withAuthenticator)
         .map((p) => p.displayName)
         .join(", ") || t("cloud.emergency_nobody");
-    return html`<section data-test="cloud-emergency" aria-labelledby="cloud-emergency-heading">
-      <h2 id="cloud-emergency-heading">${t("cloud.emergency")}</h2>
-      ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
-      ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
-      ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
-      ${
-        facts?.status === "ready"
-          ? html`<p>
-              ${facts.open ? t("cloud.emergency_open") : t(`cloud.emergency_${facts.closedReason!}`)}
-            </p>`
-          : nothing
-      }
-      ${address && facts?.status === "ready" && facts.open ? html`<p>${t("cloud.emergency_first_step")}</p>` : nothing}
-      ${
-        address || people
-          ? html`<dl>
-              ${
-                address
-                  ? html`<dt>${t("cloud.emergency_address")}</dt>
-                      <dd>
-                        <a href=${address} target="_blank" rel="noopener noreferrer"
-                          >${new URL(address).hostname}</a
-                        >
-                      </dd>`
-                  : nothing
-              }
-              ${
-                people
-                  ? html`<dt>${t("cloud.emergency_people")}</dt>
-                      <dd>${names(true)}</dd>
-                      <dt>${t("cloud.emergency_needs_authenticator")}</dt>
-                      <dd data-test="emergency-needs-authenticator">${names(false)}</dd>`
-                  : nothing
-              }
-            </dl>`
-          : nothing
-      }
-      ${
-        facts?.status === "ready"
-          ? html`<p class="muted">
-              ${t("cloud.emergency_checked")}:
-              <time datetime=${answer!.asOf}
-                >${formatRecentMinute(answer!.asOf, currentLocale())}</time
-              >
-            </p>`
-          : nothing
-      }
-      ${prices?.status === "published" ? html`<p>${fill("cloud.emergency_daily", { amount: money(Number((BigInt(prices.hostedMonthlyCents) + 15n) / 30n)), vat })}</p>` : prices?.status === "unavailable" ? html`<p>${t("cloud.billing_prices_unpublished")}</p>` : nothing}
-      ${
-        this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
-          ? this.peopleError
-            ? this.#detailNotice("people")
-            : this.#peopleRead.render("people-loading")
-          : html`<p>${t("cloud.emergency_permission")}</p>
-              <wt-button
-                @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
-                >${t("cloud.emergency_sign_in")}</wt-button
-              >`
-      }
-      <div class="actions">
-        <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
-        ${s.accountUrl ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer">${t("cloud.account")}</a>` : nothing}
-      </div>
-    </section>`;
-  }
-  #billing(s: CloudConnectionStatus) {
-    const answer = this.billing;
-    if (answer === null || (!answer && !this.#billingFailure)) return nothing;
-    const locale = currentLocale();
-    const level = (value: string) =>
-      t(`cloud.billing_level_${value}` as "cloud.billing_level_hosted");
-    const facts = answer?.billing;
-    const prices = answer?.prices;
-    const { money, vat } = priceDisplay(prices);
-    return html`<section data-test="cloud-billing" aria-labelledby="cloud-billing-heading">
-      <h2 id="cloud-billing-heading">${t("cloud.billing")}</h2>
-      ${this.#billingFailure ? this.#detailNotice("billing") : nothing}
-      ${
-        facts?.status === "unavailable"
-          ? html`<p>${t("cloud.billing_unavailable")}</p>`
-          : facts?.status === "ready"
+    const value =
+      facts?.status === "ready" ? t(facts.open ? "cloud.available" : "cloud.not_available") : "";
+    return detailRow(
+      "emergency",
+      t("cloud.emergency"),
+      value,
+      false,
+      this.showingEmergency,
+      (open) => (this.showingEmergency = open),
+      html`
+        ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
+        ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
+        ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
+        ${
+          facts?.status === "ready"
+            ? html`<p>
+                ${facts.open ? t("cloud.emergency_open") : t(`cloud.emergency_${facts.closedReason!}`)}
+              </p>`
+            : nothing
+        }
+        ${address && facts?.status === "ready" && facts.open ? html`<p>${t("cloud.emergency_first_step")}</p>` : nothing}
+        ${
+          address || people
             ? html`<dl>
-                <dt>${t("cloud.billing_plan")}</dt>
-                <dd>${level(facts.level)}</dd>
-                <dt>${t("cloud.billing_status")}</dt>
-                <dd>${t(`cloud.billing_state_${facts.state}`)}</dd>
                 ${
-                  facts.period
-                    ? html`<dt>
-                          ${t(facts.period.kind === "trial" ? "cloud.billing_last_trial" : "cloud.billing_last_paid")}
-                        </dt>
+                  address
+                    ? html`<dt>${t("cloud.emergency_address")}</dt>
                         <dd>
-                          ${lastIncludedDay(facts.period.until, locale)}${
-                            facts.period.level === facts.level
-                              ? ""
-                              : ` (${level(facts.period.level)})`
-                          }
+                          <a href=${address} target="_blank" rel="noopener noreferrer"
+                            >${new URL(address).hostname}</a
+                          >
                         </dd>`
+                    : nothing
+                }
+                ${
+                  people
+                    ? html`<dt>${t("cloud.emergency_people")}</dt>
+                        <dd>${names(true)}</dd>
+                        <dt>${t("cloud.emergency_needs_authenticator")}</dt>
+                        <dd data-test="emergency-needs-authenticator">${names(false)}</dd>`
                     : nothing
                 }
               </dl>`
             : nothing
-      }
-      ${
-        prices?.status === "published"
-          ? html`<dl>
-              <dt>${level("registered")}</dt>
-              <dd>${t("cloud.billing_free")}</dd>
-              <dt>${level("connected")}</dt>
-              <dd>
-                ${fill("cloud.billing_monthly", { price: money(prices.connectedMonthlyCents), vat })}
-              </dd>
-              <dt>${level("hosted")}</dt>
-              <dd>
-                ${fill("cloud.billing_daily", { price: money(prices.hostedMonthlyCents), vat })}
-              </dd>
-            </dl>`
-          : prices?.status === "unavailable"
-            ? html`<p>${t("cloud.billing_prices_unpublished")}</p>`
+        }
+        ${
+          facts?.status === "ready"
+            ? html`<p class="muted">
+                ${t("cloud.emergency_checked")}:
+                <time datetime=${answer!.asOf}
+                  >${formatRecentMinute(answer!.asOf, currentLocale())}</time
+                >
+              </p>`
             : nothing
-      }
-      ${
-        s.accountUrl
-          ? html`<a
-              id="cloud-account"
-              href=${s.accountUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              >${t("cloud.account")}</a
-            >`
-          : nothing
-      }
-    </section>`;
+        }
+        ${prices?.status === "published" ? html`<p>${fill("cloud.emergency_daily", { amount: money(Number((BigInt(prices.hostedMonthlyCents) + 15n) / 30n)), vat })}</p>` : prices?.status === "unavailable" ? html`<p>${t("cloud.billing_prices_unpublished")}</p>` : nothing}
+        ${
+          this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
+            ? this.peopleError
+              ? this.#detailNotice("people")
+              : this.#peopleRead.render("people-loading")
+            : html`<p>${t("cloud.emergency_permission")}</p>
+                <wt-button
+                  @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
+                  >${t("cloud.emergency_sign_in")}</wt-button
+                >`
+        }
+        <div class="actions">
+          <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
+        </div>
+      `,
+    );
+  }
+  #billing() {
+    if (this.billing === null || (!this.billing && !this.#billingFailure)) return nothing;
+    return billingRow(
+      this.billing,
+      this.#billingFailure ? this.#detailNotice("billing") : nothing,
+      this.showingBilling,
+      (open) => (this.showingBilling = open),
+    );
   }
   #installation(
     s: CloudConnectionStatus,
     installation: Exclude<CloudConnectionStatus["installation"], { state: "revoked" }>,
   ) {
-    const date = (value: string | null | undefined) =>
-      value
-        ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
-        : t("cloud.never_contacted");
-    const names = {
-      remote_access: "cloud.remote",
-      continuous_backup: "cloud.continuous",
-      retained_snapshots: "cloud.snapshots",
-      content_translation: "cloud.translation",
-    } as const;
-    const services = installation?.services.length
-      ? installation.services
-      : (["remote_access", "continuous_backup", "retained_snapshots"] as const).map((service) => ({
-          service,
-          state: "unconfigured" as const,
-          health: "unknown" as const,
-          observedAt: null,
-        }));
-    const remoteHelp = t(
-      s.environment !== "production"
-        ? "cloud.remote_help"
-        : s.remoteAccessEnabled
-          ? "cloud.remote_menu_help"
-          : "cloud.remote_off_menu_help",
+    const details = readsBilling(s) ? [this.#billing(), this.#emergency()] : [];
+    const { remoteStatus, links } = serviceRows(
+      s,
+      details.filter((row) => row !== nothing),
     );
-    return html`<p role="status">${t(`cloud.access_${installation?.state ?? "pending"}`)}</p>
-      <dl>
-        <dt>${t("cloud.last_contact")}</dt>
-        <dd>${date(installation?.lastContactAt)}</dd>
-        <dt>${t("cloud.access_expires")}</dt>
-        <dd>${date(installation?.leaseExpiresAt)}</dd>
-        ${services.map(
-          (service) =>
-            html`<dt>${t(names[service.service])}</dt>
-              <dd>
-                ${
-                  service.service === "remote_access" && s.remoteAccessEnabled === false
-                    ? t("cloud.remote_off")
-                    : html`${t(`cloud.state_${service.state}`)} ·
-                      ${t(`cloud.health_${!service.observedAt || Date.parse(service.observedAt) <= Date.now() - 300000 ? "unknown" : service.health}`)}`
-                }
-              </dd>`,
-        )}
-      </dl>
-      ${
-        typeof s.remoteAccessEnabled === "boolean"
-          ? html`<section aria-labelledby="remote-access-heading">
-              <h2 id="remote-access-heading">${t("cloud.remote_local")}</h2>
-              <p data-test="remote-access-status" role="status">
-                ${
-                  s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required"
-                    ? codeMessage("cloud.tunnel_plan_required")
-                    : t(s.remoteAccessEnabled ? "cloud.remote_on" : "cloud.remote_off")
-                }
-              </p>
-              <p>${remoteHelp}</p>
-              ${
-                s.isPrimary
-                  ? html`<wt-button
-                      id="remote-access"
-                      variant="primary"
-                      .disabled=${this.busy}
-                      @click=${() => {
-                        if (s.isRemote && s.remoteAccessEnabled) this.confirmingRemoteOff = true;
-                        else
-                          void this.#run(
-                            () => this.api.setCloudRemoteAccess(!s.remoteAccessEnabled),
-                            true,
-                          );
-                      }}
-                      >${t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on")}</wt-button
-                    >`
-                  : nothing
-              }
+    return html`${connectionCard(
+      s,
+      installation,
+      s.isPrimary
+        ? html`<div class="entry again">
+            <wt-button
+              id="refresh"
+              variant="ghost"
+              .disabled=${this.busy}
+              .loading=${this.busy && this.#action === "refresh"}
+              @click=${() => void this.#run(() => this.api.refreshCloudConnection(), { action: "refresh" })}
+              >${t("cloud.refresh")}</wt-button
+            >
+            ${this.#action === "refresh" ? this.#errorLine(this.error) : nothing}
+          </div>`
+        : nothing,
+    )}
+    ${
+      typeof s.remoteAccessEnabled === "boolean"
+        ? html`<section class="card switches">
+            <div class="rows">
+              ${switchRow({
+                id: "remote-access",
+                heading: "remote-access-heading",
+                name: t("cloud.remote"),
+                state: remoteStatus,
+                enabled: s.remoteAccessEnabled,
+                label: t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on"),
+                confirms: s.remoteAccessEnabled,
+                busy: this.busy,
+                loading: this.busy && this.#action === "remote-access",
+                toggle: s.isPrimary
+                  ? () => {
+                      if (this.busy) return;
+                      if (s.remoteAccessEnabled) {
+                        this.confirmingRemoteOff = true;
+                        void this.updateComplete.then(async () => {
+                          const modal =
+                            this.renderRoot.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+                              "#remote-off-dialog",
+                            );
+                          await modal?.updateComplete;
+                          if (modal?.open)
+                            modal.querySelector<HTMLElement>("[slot=cancel]")?.focus();
+                        });
+                      } else
+                        void this.#run(() => this.api.setCloudRemoteAccess(true), {
+                          action: "remote-access",
+                        });
+                    }
+                  : undefined,
+              })}
+              ${s.remoteAccessPlanRequired && this.error !== "cloud.tunnel_plan_required" ? formMessage(planRefusal(s.accountUrl)) : nothing}
+              ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
               <wt-modal
                 id="remote-off-dialog"
                 size="compact"
                 .open=${this.confirmingRemoteOff}
-                heading=${t("cloud.remote_turn_off")}
+                heading=${t("cloud.remote_off_question")}
+                description="${t("cloud.remote_menu_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
                 @wt-close=${(event: Event) => {
                   event.stopPropagation();
                   this.confirmingRemoteOff = false;
                 }}
               >
-                <p>${remoteHelp}</p>
                 <wt-form-actions slot="footer">
                   <wt-button
                     slot="cancel"
@@ -981,53 +959,65 @@ export class CloudServicesScreen extends LitElement {
                     variant="primary"
                     @click=${() => {
                       this.confirmingRemoteOff = false;
-                      void this.#run(() => this.api.setCloudRemoteAccess(false), true);
+                      void this.#run(() => this.api.setCloudRemoteAccess(false), {
+                        action: "remote-access",
+                      });
                     }}
-                    >${t("cloud.remote_turn_off")}</wt-button
+                    >${t("cloud.turn_off")}</wt-button
                   >
                 </wt-form-actions>
               </wt-modal>
-            </section>`
-          : nothing
-      }
-      <div class="actions" id="connection-actions">
-        ${
-          s.isPrimary
-            ? html`<wt-button
-                id="refresh"
-                .disabled=${this.busy}
-                @click=${() => {
-                  void this.#run(() => this.api.refreshCloudConnection());
-                }}
-                >${t("cloud.refresh")}</wt-button
-              >`
-            : nothing
-        }
-        ${cloudStopQuestion(
-          s,
-          this.confirmingStop,
-          this.busy,
-          (asking) => (this.confirmingStop = asking),
-          () => void this.#run(() => this.api.revokeCloudConnection()),
-        )}
-        ${
-          // Only once both cards are known to be absent, so no first answer moves the link into a card.
-          s.accountUrl &&
-          readsBilling(s) &&
-          this.billing === null &&
-          (this.emergency === null || !this.#emergencyKey)
-            ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer"
-                >${t("cloud.account")}</a
-              >`
-            : nothing
-        }
-      </div>`;
+            </div>
+          </section>`
+        : nothing
+    }
+    ${links}`;
+  }
+  #more(s: CloudConnectionStatus, reports: unknown) {
+    return html`<section class="card more">
+      <wt-disclosure
+        heading=${t("backup.front.more")}
+        ?has-error=${this.#action === "error-reports-toggle" && !!this.error}
+      >
+        <div class="rows">
+          ${reports}
+          ${
+            s.accountUrl
+              ? html`<div class="entry">
+                  <a
+                    id="cloud-account"
+                    href=${s.accountUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label=${t("cloud.account")}
+                    ><wt-menu-row label=${t("cloud.account")} chevron></wt-menu-row
+                  ></a>
+                </div>`
+              : nothing
+          }
+          ${readsBilling(s) ? this.#recoveryPanel(s) : nothing}
+          <div class="entry">
+            ${cloudStopQuestion(
+              s,
+              this.confirmingStop,
+              this.busy,
+              (asking) => {
+                this.confirmingStop = asking;
+                if (!asking && this.#action === "stop") this.error = undefined;
+              },
+              () => void this.#run(() => this.api.revokeCloudConnection(), { action: "stop" }),
+              this.#action === "stop" && this.error ? this.#errorLine(this.error) : null,
+            )}
+          </div>
+        </div>
+      </wt-disclosure>
+    </section>`;
   }
   #errorLine(code: string | null | undefined) {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
+        ${formMessage(code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
@@ -1063,12 +1053,38 @@ export class CloudServicesScreen extends LitElement {
       html`<wt-button
         id=${id}
         variant=${variant}
+        .loading=${this.busy && this.#action === id}
         .disabled=${this.busy}
         @click=${() => {
-          void this.#run(request);
+          void this.#run(request, { action: id });
         }}
         >${label}</wt-button
       >`;
+    const reports =
+      s.errorReportsEnabled === undefined
+        ? nothing
+        : reportRow({
+            enabled: s.errorReportsEnabled,
+            example: s.errorReportExample,
+            busy: this.busy,
+            loading: this.busy && this.#action === "error-reports-toggle",
+            error: this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing,
+            open: this.showingReport,
+            show: (open) => (this.showingReport = open),
+            toggle: s.isPrimary
+              ? () =>
+                  void this.#run(
+                    async () => {
+                      const { enabled } = await this.api.setCloudErrorReports(
+                        !s.errorReportsEnabled,
+                      );
+                      return { ...(this.status ?? s), errorReportsEnabled: enabled };
+                    },
+                    { action: "error-reports-toggle" },
+                  )
+              : undefined,
+          });
+    const secondary = !s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing;
     const disconnected = () => {
       const { replacement, replacementError } = s;
       const approved = replacement?.state === "complete";
@@ -1077,7 +1093,9 @@ export class CloudServicesScreen extends LitElement {
       const approval = pending && !approved ? s.replacementApproval : null;
       const label = t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect");
       const connect =
-        s.isPrimary && !approved ? button("connect", label, () => this.#connect()) : nothing;
+        s.isPrimary && !approved
+          ? button("connect", label, () => this.#connect(), restored ? "secondary" : "primary")
+          : nothing;
       const action = () => {
         if (replacementError && replacementError !== "cloud.replacement_state_invalid")
           return nothing;
@@ -1094,7 +1112,8 @@ export class CloudServicesScreen extends LitElement {
         );
       };
       return html`
-        ${replacementError ? nothing : html`<p>${t(restored ? "cloud.replacement_intro" : "cloud.intro")}</p>`}
+        ${stateLine(t("cloud.access_disconnected"))} ${secondary} ${reports}
+        ${restored && !replacementError ? html`<p>${t("cloud.replacement_intro")}</p>` : nothing}
         ${
           replacement
             ? html`
@@ -1132,36 +1151,65 @@ export class CloudServicesScreen extends LitElement {
         }
         ${!approved && s.sameTabSignIn && this.signInResult ? html`<p role="status">${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}</p>` : nothing}
         ${approved ? nothing : cloudEndingMenus(s)}
-        ${restored && s.isPrimary ? html`<div class="actions reconnection-actions">${action()}${connect}</div>` : connect}
-        ${!restored && s.signupUrl ? html`<a id="cloud-signup" href=${s.signupUrl} target="_blank" rel="noopener noreferrer">${t("cloud.signup")}</a>` : nothing}
+        ${
+          restored
+            ? s.isPrimary
+              ? html`<div class="actions reconnection-actions">${action()}${connect}</div>`
+              : nothing
+            : html`<div class="act">
+                <div class="buttons">
+                  ${connect}
+                  ${
+                    s.signupUrl
+                      ? html`<wt-button
+                          id="cloud-signup"
+                          variant="secondary"
+                          href=${s.signupUrl}
+                          target="_blank"
+                          >${t("cloud.signup")}</wt-button
+                        >`
+                      : nothing
+                  }
+                </div>
+              </div>`
+        }
       `;
     };
     const reconnect = () => this.api.reconnectCloudConnection();
-    const error = this.error || (s.state === "not_connected" ? s.replacementError : null);
+    const installation = s.installation;
+    const connected = connectedPage(s);
+    const underRow =
+      (this.#action === "stop" && this.confirmingStop) ||
+      (this.#action === "error-reports-toggle" && s.errorReportsEnabled !== undefined) ||
+      (connected &&
+        ((this.#action === "refresh" && s.isPrimary) ||
+          (this.#action === "remote-access" && typeof s.remoteAccessEnabled === "boolean")));
+    const error = underRow
+      ? null
+      : this.error || (s.state === "not_connected" ? s.replacementError : null);
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
+    if (connected && installation?.state !== "revoked")
+      return html`<div class="page">
+        ${this.#detailNotice("status")} ${this.#errorLine(error)}
+        ${this.#installation(s, installation)} ${this.#more(s, reports)}
+      </div>`;
     return html`<wt-card>
       ${this.#detailNotice("status")} ${checking ? nothing : this.#errorLine(error)}
       ${
         !s.configured
-          ? html`<p>${t("cloud.not_configured")}</p>`
-          : html` ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}
+          ? stateLine(t("cloud.not_configured"))
+          : html` ${s.state === "not_connected" ? nothing : secondary}
             ${
               s.state === "not_connected"
                 ? disconnected()
-                : s.state === "complete"
-                  ? s.installation?.state === "revoked"
-                    ? cloudEnded(
-                        s,
-                        s.installation,
-                        () => button("connect-again", t("cloud.connect_again"), reconnect),
-                        this.busy,
-                        () => void this.#run(reconnect),
-                      )
-                    : html`<p role="status">${t("cloud.connected")}</p>
-                        ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
-                        ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
-                        ${this.#installation(s, s.installation)}
-                        ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}`
+                : s.state === "complete" && s.installation?.state === "revoked"
+                  ? cloudEnded(
+                      s,
+                      s.installation,
+                      () => button("connect-again", t("cloud.connect_again"), reconnect),
+                      this.busy,
+                      () => void this.#run(reconnect),
+                    )
                   : html`
                       ${
                         s.state === "awaiting_cloud"
@@ -1195,44 +1243,7 @@ export class CloudServicesScreen extends LitElement {
                     `
             }`
       }
-      ${
-        s?.errorReportsEnabled === undefined
-          ? nothing
-          : html` <section aria-labelledby="error-reports-heading">
-              <h2 id="error-reports-heading">${t("cloud.error_reports")}</h2>
-              <p>${t("cloud.error_reports_help")}</p>
-              ${
-                s.errorReportExample === undefined
-                  ? html`<p>${t("cloud.error_reports_no_example")}</p>`
-                  : html`<h3>${t("cloud.error_reports_example")}</h3>
-                      <wt-text-preview
-                        .label=${t("cloud.error_reports_example")}
-                        .text=${JSON.stringify(JSON.parse(s.errorReportExample), null, 2)}
-                      ></wt-text-preview>`
-              }
-              <p role="status">
-                ${t(s.errorReportsEnabled ? "cloud.error_reports_on" : "cloud.error_reports_off")}
-              </p>
-              ${
-                s.isPrimary
-                  ? button(
-                      "error-reports-toggle",
-                      t(
-                        s.errorReportsEnabled
-                          ? "cloud.error_reports_turn_off"
-                          : "cloud.error_reports_turn_on",
-                      ),
-                      async () => {
-                        const { enabled } = await this.api.setCloudErrorReports(
-                          !s.errorReportsEnabled,
-                        );
-                        return { ...(this.status ?? s), errorReportsEnabled: enabled };
-                      },
-                    )
-                  : nothing
-              }
-            </section>`
-      }
+      ${s.configured && s.state === "not_connected" ? nothing : reports}
     </wt-card>`;
   }
 }

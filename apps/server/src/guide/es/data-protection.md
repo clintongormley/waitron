@@ -186,9 +186,8 @@ y los que tienen alergias. Para cada grupo, la ley pide que el aviso diga:
   Waitron, la fecha del informe y datos básicos de la instalación vinculados al registro de tu
   servidor en Cloud, además de las descripciones que envíe un administrador. Si el envío automático de
   informes de errores está activado (la opción predeterminada), incluye a Waitron como destinatario de los códigos de error,
-  orígenes, versiones, fechas y recuentos de incidencias. **Revisar y configurar** y
-  **Sistema → Servicios Cloud** muestran un ejemplo de informe, o indican que esta versión no
-  tiene ninguno.
+  orígenes, versiones, fechas y recuentos de incidencias. **Revisar y configurar** muestra un ejemplo de informe o indica que esta versión no tiene ninguno.
+  En **Sistema → Servicios Cloud**, elige **Qué se envía** para ver el ejemplo si está disponible.
   [Informes automáticos de errores](servers.md#error-reports).
 - en su caso, que tienes intención de transferir los datos a un tercer país o a una organización
   internacional, como los llama la ley, y si la Comisión Europea ha decidido que la protección de

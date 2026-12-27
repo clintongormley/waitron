@@ -9,18 +9,8 @@ import { CloudServicesScreen } from "./cloud-services-screen.js";
 afterEach(cleanupWidgets);
 
 for (const [locale, on, off, theme] of [
-  [
-    "en",
-    "On in Cloud services · connection not checked here",
-    "Off in Cloud services · disconnection not checked here",
-    "light",
-  ],
-  [
-    "es",
-    "Activado en Servicios Cloud · conexión sin comprobar aquí",
-    "Desactivado en Servicios Cloud · desconexión sin comprobar aquí",
-    "dark",
-  ],
+  ["en", "On", "Off", "light"],
+  ["es", "Activado", "Desactivado", "dark"],
 ] as const)
   it(`${locale} toggles remote access without stopping Cloud and keeps a refused action retryable`, async () => {
     const previous = currentLocale();
@@ -63,40 +53,66 @@ for (const [locale, on, off, theme] of [
       );
       const button = () =>
         el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("#remote-access");
+      const confirmationOpen = () =>
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("#remote-off-dialog")?.open;
       await expect.poll(() => button()).not.toBeNull();
+      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn off…" : "Desactivar…");
+      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
+        t("cloud.remote_turn_off"),
+      );
+      expect(button()!.getAttribute("variant")).toBe("secondary");
+      expect(el.shadowRoot!.querySelector("#remote-access-heading")?.textContent).toBe(
+        t("cloud.remote"),
+      );
       expect(
         el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent,
       ).toContain(on);
-      expect(el.shadowRoot!.textContent).toContain(
-        locale === "en"
-          ? "Turning this off takes shared customer menus offline."
-          : "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea.",
-      );
-      expect(el.shadowRoot!.textContent).not.toContain(
-        locale === "en" ? "staff address" : "dirección del personal",
-      );
-      expect(el.shadowRoot!.textContent).not.toContain(t("cloud.remote_off_menu_help"));
       button()!.click();
+      await el.updateComplete;
+      expect(confirmationOpen()).toBe(true);
+      const dialog = el.shadowRoot!.querySelector("#remote-off-dialog")!;
+      expect(dialog.getAttribute("heading")).toBe(
+        locale === "en" ? "Turn off remote access?" : "¿Desactivar el acceso remoto?",
+      );
+      const warning = dialog.shadowRoot!.querySelector(".description")!.textContent;
+      expect(warning).toContain(locale === "en" ? "printed QR codes" : "códigos QR impresos");
+      expect(warning).toContain(
+        locale === "en"
+          ? "can no longer open the menu on their phones or place orders through it"
+          : "ya no podrán abrir la carta desde el móvil ni hacer pedidos a través de ella",
+      );
+      expect(warning).not.toContain(t("cloud.remote_help"));
+      expect(dialog.querySelector("#remote-off-confirm")?.textContent?.trim()).toBe(
+        t("cloud.turn_off"),
+      );
+      expect(writes).toEqual([]);
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
         .toContain(codeMessage("cloud.busy"));
       await expect.poll(() => button()!.disabled).toBe(false);
       refuse = false;
       button()!.click();
+      await el.updateComplete;
+      expect(confirmationOpen()).toBe(true);
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
       button()!.click();
       await expect.poll(() => writes.length).toBe(2);
       await el.updateComplete;
       expect(button()!.disabled).toBe(true);
+      expect(confirmationOpen()).toBe(false);
       finish(Response.json(status()));
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(off);
-      const help = el.shadowRoot!.querySelector("[data-test=remote-access-status] + p");
-      expect(help?.textContent).toBe(t("cloud.remote_off_menu_help"));
-      if (locale === "en")
-        expect(help?.textContent).toBe(
-          "Printed QR codes open the menu only while remote access is on. Sharing also needs the box’s guest menu certificate.",
-        );
+      expect(el.shadowRoot!.activeElement).toBe(button());
+      expect(button()!.textContent?.trim()).toBe(locale === "en" ? "Turn on" : "Activar");
+      expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe(
+        t("cloud.remote_turn_on"),
+      );
+      expect(
+        el.shadowRoot!.querySelector("[aria-labelledby=remote-access-heading]")!.textContent,
+      ).not.toContain(t("cloud.remote_menu_help"));
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);
@@ -159,7 +175,9 @@ for (const locale of ["en", "es"] as const)
           .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
           .toBe(message);
         expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-        el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!.click();
+        el.shadowRoot!.querySelector<HTMLElement>("#stop-access")!
+          .shadowRoot!.querySelector("button")!
+          .click();
         await expect.poll(() => el.shadowRoot!.querySelector("#confirm-stop")).not.toBeNull();
         expect(el.shadowRoot!.querySelector("#cancel-stop")).not.toBeNull();
         await expectNoA11yViolations(host);
@@ -174,6 +192,7 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
     configured: true,
     isPrimary: true,
     remoteAccessEnabled: true,
+    accountUrl: "https://cloud.test/account",
     installation: { state: "active", revision: 1, services: [] },
   };
   const api = new DashboardApi("", async (url) => {
@@ -184,12 +203,22 @@ it("shows the free-trial reason on opening Cloud services and clears it after re
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
     api,
   });
-  const message = () =>
-    el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent;
-  await expect.poll(message).toContain(codeMessage("cloud.tunnel_plan_required"));
+  const root = el.shadowRoot!;
+  const reason = () => root.querySelector(".service-switch + [role=alert]");
+  await expect
+    .poll(() => root.querySelector("[data-test=remote-access-status]")?.textContent)
+    .toBe(t("cloud.remote_on"));
+  expect(reason()?.textContent?.trim()).toBe(codeMessage("cloud.tunnel_plan_required"));
+  expect(reason()?.querySelector("a")?.href).toBe(status.accountUrl);
+  const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+  expect(reason()!.getBoundingClientRect().left).toBeCloseTo(box("#remote-access-heading").left, 0);
+  expect(reason()!.getBoundingClientRect().right).toBeLessThan(box(".switches").right);
   await expectNoA11yViolations(host);
-  el.shadowRoot!.querySelector<HTMLElement>("#refresh")!.click();
-  await expect.poll(message).toContain(t("cloud.remote_on"));
+  root.querySelector<HTMLElement>("#refresh")!.click();
+  await expect.poll(reason).toBeNull();
+  expect(root.querySelector("[data-test=remote-access-status]")?.textContent).toBe(
+    t("cloud.remote_on"),
+  );
 });
 
 for (const enabled of [false, true])
@@ -220,6 +249,10 @@ for (const enabled of [false, true])
     });
     await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
     el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+    if (!enabled) {
+      await el.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
+    }
     await expect
       .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
       .toContain(codeMessage(enabled ? "connection.failed" : "cloud.tunnel_unavailable"));
@@ -228,34 +261,50 @@ for (const enabled of [false, true])
       .toContain(t(enabled ? "cloud.remote_on" : "cloud.remote_off"));
   });
 
-it("shows remote access off instead of a recent healthy Cloud observation", async () => {
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "complete",
-      configured: true,
-      isPrimary: true,
-      code: "",
-      remoteAccessEnabled: false,
-      installation: {
-        state: "active",
-        revision: 1,
-        services: [
-          {
-            service: "remote_access",
-            state: "ready",
-            health: "healthy",
-            failure: null,
-            observedAt: new Date().toISOString(),
-          },
-        ],
-      },
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("dl")?.textContent).toContain(t("cloud.remote_off"));
-  expect(el.shadowRoot!.querySelector("dl")?.textContent).not.toContain(t("cloud.health_healthy"));
-});
+it.each([
+  ["active", false, "ready", "healthy", "Off"],
+  ["active", false, "failed", "failed", "Off"],
+  ["unavailable", true, "ready", "failed", "On"],
+  ["active", true, "ready", "healthy", "On"],
+  ["active", true, "ready", "failed", "On · Not working"],
+  ["active", true, "failed", "failed", "On · Setup failed"],
+  ["active", true, "provisioning", "unknown", "On · Setting up"],
+] as const)(
+  "shows %s remote access enabled=%s with %s and %s",
+  async (state, remoteAccessEnabled, setup, health, expected) => {
+    setLocale("en");
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: true,
+        code: "",
+        remoteAccessEnabled,
+        installation: {
+          state,
+          revision: 1,
+          services: [
+            {
+              service: "remote_access",
+              state: setup,
+              health,
+              failure: null,
+              observedAt: new Date().toISOString(),
+            },
+          ],
+        },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim(),
+    ).toBe(expected);
+    expect(el.shadowRoot!.querySelector(".page")!.textContent).not.toContain("Working");
+  },
+);
 for (const [isPrimary, state] of [
   [false, "active"],
   [true, "revoked"],
@@ -275,7 +324,7 @@ for (const [isPrimary, state] of [
       api,
     });
     await expect
-      .poll(() => el.shadowRoot!.querySelector(state === "revoked" ? "#connect-again" : "dl"))
+      .poll(() => el.shadowRoot!.querySelector(state === "revoked" ? "#connect-again" : ".first"))
       .not.toBeNull();
     expect(el.shadowRoot!.querySelector("#remote-access")).toBeNull();
     expect(el.shadowRoot!.querySelector("#remote-access-heading") === null).toBe(
@@ -314,10 +363,12 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
   await expect.poll(() => dialog()?.open).toBe(true);
   expect(writes).toEqual([]);
-  expect(dialog()!.textContent).toContain(t("cloud.remote_help"));
+  expect(dialog()!.getAttribute("description")).toContain(t("cloud.remote_menu_help"));
+  expect(dialog()!.getAttribute("description")).toContain(t("cloud.remote_help"));
   expect(dialog()!.getAttribute("size")).toBe("compact");
   const cancel = dialog()!.querySelector("wt-form-actions[slot=footer] > [slot=cancel]");
   expect(cancel?.id).toBe("remote-off-cancel");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(cancel);
   expect(cancel?.textContent).toBe(t("action.cancel"));
   await expectNoA11yViolations(host);
   const stopped = new Promise((resolve) =>
@@ -372,17 +423,39 @@ it.each([
   await expect.poll(() => root.querySelector("#refresh")).not.toBeNull();
   const probe = document.createElement("div");
   probe.style.width = "var(--wt-space-3)";
-  root.querySelector("wt-card")!.append(probe);
+  const first = root.querySelector(".first")!.closest(".card");
+  expect(first?.contains(root.querySelector("#refresh"))).toBe(true);
+  if (width === 1280) expect(first!.getBoundingClientRect().width).toBe(704);
+  expect(first!.querySelector("wt-menu-row")?.getAttribute("label")).toBe(t("cloud.last_contact"));
+  expect(first!.textContent).toContain(t("cloud.never_contacted"));
+  const contact = first!.querySelector("wt-menu-row span")!;
+  expect(getComputedStyle(contact).fontWeight).toBe(
+    getComputedStyle(root.querySelector("#remote-access-heading")!).fontWeight,
+  );
+  const switches = root.querySelector("#remote-access")!.closest(".card");
+  expect(switches).not.toBeNull();
+  expect(switches).not.toBe(first);
+  expect(switches!.querySelector('wt-menu-row[href="/backup"]')).toBeNull();
+  first!.append(probe);
   const space = probe.getBoundingClientRect().width;
+  probe.style.width = "var(--wt-space-5)";
+  const cardGap = probe.getBoundingClientRect().width;
   probe.remove();
   expect(space).toBeGreaterThan(0);
-  const [remote, refresh, stop] = ["#remote-access", "#refresh", "#stop-access"].map((id) =>
+  const [remote, refresh, stop] = ["#remote-access", "#refresh", ".more"].map((id) =>
     root.querySelector(id)!.getBoundingClientRect(),
   );
-  expect(refresh!.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  const gap =
-    stop!.top > refresh!.top + 1 ? stop!.top - refresh!.bottom : stop!.left - refresh!.right;
-  expect(Math.abs(gap - space)).toBeLessThanOrEqual(0.5);
+  const backup = root
+    .querySelector('wt-menu-row[href="/backup"]')!
+    .closest(".card")!
+    .getBoundingClientRect();
+  expect(backup.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  expect(remote!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  expect(
+    first!.getBoundingClientRect().top - root.querySelector("h1")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(cardGap, 0);
+  expect(stop!.top - backup.bottom).toBeCloseTo(cardGap, 0);
+  expect(root.querySelector("#refresh")!.getAttribute("variant")).toBe("ghost");
 });
 
 it.each([
@@ -391,7 +464,7 @@ it.each([
   [false, 390],
   [false, 1280],
 ] as const)(
-  "asks about stopping Cloud access on lines of its own (primary %s, %i px)",
+  "centres the Stop Cloud access window (primary %s, %i px)",
   async (isPrimary, width) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
     const previousLocale = currentLocale();
@@ -420,15 +493,24 @@ it.each([
     const root = el.shadowRoot!;
     const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
     await expect.poll(() => root.querySelector("#stop-access")).not.toBeNull();
+    const more = root.querySelector("wt-disclosure")!;
+    expect(more.open).toBe(false);
+    expect(more.querySelector("wt-menu-row#stop-access")).not.toBeNull();
+    more.open = true;
+    await more.updateComplete;
     const remote = box("[aria-labelledby=remote-access-heading]");
     expect(root.querySelector("#refresh") !== null).toBe(isPrimary);
     expect(box("#stop-access").top).toBeGreaterThan(remote.bottom);
-    if (!isPrimary) expect(box("#stop-access").left).toBeCloseTo(remote.left, 0);
-    root.querySelector<HTMLElement>("#stop-access")!.click();
+    if (!isPrimary) expect(box(".more").left).toBeCloseTo(box(".switches").left, 0);
+    root.querySelector<HTMLElement>("#stop-access")!.shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => root.querySelector("#confirm-stop")).not.toBeNull();
-    const question = box("[role=group]");
-    expect(question.left).toBeCloseTo(remote.left, 0);
-    expect(question.width).toBeCloseTo(remote.width, 0);
-    if (isPrimary) expect(question.top).toBeGreaterThan(box("#refresh").bottom);
+    const question = root
+      .querySelector("#stop-dialog")!
+      .shadowRoot!.querySelector("dialog")!
+      .getBoundingClientRect();
+    expect(question.left + question.width / 2).toBeCloseTo(window.innerWidth / 2, 0);
+    expect(question.width).toBeLessThan(window.innerWidth);
+    expect(question.top).toBeGreaterThan(0);
+    expect(question.bottom).toBeLessThan(window.innerHeight);
   },
 );

@@ -1,7 +1,12 @@
 import { cloudOwnerRecoveryRequest as request } from "../testing/cloud-owner-recovery-request.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  openDisclosure,
+  mountWidget,
+  expectNoA11yViolations,
+} from "../widgets/test-helpers.js";
 import { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -60,8 +65,29 @@ async function fixture(
   );
   const find = (id: string) =>
     mounted.el.shadowRoot!.querySelector<HTMLElement>(`#${id}, [id^="${id}-"]`)!;
+  const panel = () =>
+    mounted.el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-recovery]")!;
+  const close = async () => {
+    const modal = panel().closest("wt-modal")!;
+    const closed = new Promise((resolve) =>
+      modal.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.click(modal.querySelector<HTMLElement>("wt-button[slot=footer]")!);
+    await closed;
+  };
+  const recover = async () => {
+    const more = mounted.el.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(more).not.toBeNull();
+    if (panel().closest("wt-modal")!.open) await close();
+    await openDisclosure(more);
+    await userEvent.click(find("recovery-row").shadowRoot!.querySelector("button")!);
+    await expect.poll(() => panel().closest("wt-modal")!.open).toBe(true);
+  };
   return {
     ...mounted,
+    panel,
+    recover,
+    close,
     calls,
     status,
     find,
@@ -77,11 +103,15 @@ it.each([
   ["es", "dark"],
 ] as const)("loads and cancels with accessible identities in %s/%s", async (locale, theme) => {
   const f = await fixture(locale, theme);
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
   expect(f.calls).toEqual([]);
-  await userEvent.click(f.find("recovery-load"));
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   expect(f.calls).toEqual([{ action: "read", method: "POST", body: {} }]);
+  if (locale === "en")
+    expect(f.panel().querySelector("p")!.textContent).toBe(
+      "Check the account and venue before deciding.",
+    );
   for (const value of [
     request.email,
     request.accountId,
@@ -107,12 +137,14 @@ it.each([
   await closed;
   expect(f.calls).toHaveLength(1);
   await expectNoA11yViolations(f.host);
+  await f.close();
+  expect(f.panel().textContent).not.toContain(request.email);
 });
 
 it("shows recovery IDs without blank lines when Cloud supplies no names", async () => {
   const f = await fixture("en", "light", false);
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   const details = [...f.el.shadowRoot!.querySelectorAll("dd")];
   for (const id of [request.organisationId, request.legalBusinessId]) {
@@ -126,8 +158,8 @@ it.each(["approve", "refuse"] as const)(
   "reports recorded %s and closes before a failed refresh",
   async (action) => {
     const f = await fixture();
-    await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-    await userEvent.click(f.find("recovery-load"));
+    await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+    await f.recover();
     await expect.poll(() => f.find(`recovery-${action}`)).not.toBeNull();
     f.answer(async (name) =>
       name === "read"
@@ -164,7 +196,7 @@ it.each(["approve", "refuse"] as const)(
       .poll(() =>
         f.el
           .shadowRoot!.querySelector(
-            'section:has(#recovery-load) [data-first-read-failed] [role="alert"]',
+            '[data-test=cloud-recovery] [data-first-read-failed] [role="alert"]',
           )
           ?.textContent?.trim(),
       )
@@ -172,12 +204,7 @@ it.each(["approve", "refuse"] as const)(
         "Recovery requests could not be loaded. Waitron could not reach Cloud or verify its reply.",
       );
     f.answer(async () => Response.json({ requests: [] }));
-    await userEvent.click(
-      f
-        .find("recovery-load")
-        .closest("section")!
-        .querySelector<HTMLElement>("[data-first-read-retry]")!,
-    );
+    await userEvent.click(f.panel().querySelector<HTMLElement>("[data-first-read-retry]")!);
     await expect.poll(() => f.el.shadowRoot!.textContent).toContain("no pending recovery requests");
     expect(f.calls.map((call) => call.action)).toEqual(["read", action, "read", "read"]);
     expect(f.el.shadowRoot!.textContent).toContain(
@@ -194,8 +221,8 @@ it("offers administrator sign-in and an actionable retry for Cloud not ready yet
       { status: 403 },
     ),
   );
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-sign-in")).not.toBeNull();
   let signIn = 0;
   f.el.addEventListener("admin-sign-in", () => {
@@ -212,11 +239,11 @@ it("offers administrator sign-in and an actionable retry for Cloud not ready yet
       { status: 409 },
     ),
   );
-  await userEvent.click(f.find("recovery-load"));
+  await f.recover();
   await expect
     .poll(() => f.el.shadowRoot!.textContent)
     .toContain(codeMessage("cloud.owner_recovery_not_available"));
-  expect((f.find("recovery-load") as unknown as { disabled: boolean }).disabled).toBe(false);
+  expect((f.find("recovery-row") as unknown as { disabled: boolean }).disabled).toBe(false);
 });
 
 it.each(["departure", "connection change"] as const)(
@@ -231,24 +258,22 @@ it.each(["departure", "connection change"] as const)(
           release = resolve;
         }),
     );
-    await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-    await userEvent.click(f.find("recovery-load"));
+    await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+    await f.recover();
     await expect.poll(() => f.calls.length).toBe(1);
     f.answer(async () => Response.json({ requests: [] }));
-    await expect
-      .poll(() => f.find("recovery-load").closest("section")!.querySelector("wt-placeholder"))
-      .not.toBeNull();
+    await expect.poll(() => f.panel().querySelector("wt-placeholder")).not.toBeNull();
     if (change === "departure") {
       f.el.remove();
       f.host.append(f.el);
     } else {
       f.status.registration.installationId = "77777777-7777-4777-8777-777777777777";
-      await userEvent.click(f.find("refresh"));
+      f.find("refresh").click();
     }
     await expect
-      .poll(() => (f.find("recovery-load") as unknown as { disabled: boolean }).disabled)
+      .poll(() => (f.find("recovery-row") as unknown as { disabled: boolean }).disabled)
       .toBe(false);
-    await userEvent.click(f.find("recovery-load"));
+    await f.recover();
     await expect.poll(() => f.el.shadowRoot!.textContent).toContain("no pending recovery requests");
     release(Response.json({ requests: [request] }));
     await reads.mock.results[0]!.value;
@@ -260,8 +285,8 @@ it.each(["departure", "connection change"] as const)(
 
 it("keeps administrator sign-in inside a refused decision's modal", async () => {
   const f = await fixture();
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   await userEvent.click(f.find("recovery-approve"));
   await expect
@@ -300,8 +325,8 @@ it("refuses foreign request details before showing saved organisation labels", a
       ],
     }),
   );
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.el.shadowRoot!.textContent).toContain("connection details changed");
   expect(f.el.shadowRoot!.textContent).not.toContain("foreign@example.test");
   expect(f.find("recovery-approve")).toBeNull();
@@ -309,8 +334,8 @@ it("refuses foreign request details before showing saved organisation labels", a
 
 it("keeps Cancel, Escape and a second press from acting while a decision sends", async () => {
   const f = await fixture();
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   let release!: (response: Response) => void;
   f.answer(async (action) =>
@@ -340,8 +365,8 @@ it("keeps Cancel, Escape and a second press from acting while a decision sends",
 
 it("clears a decision failure on a fresh load and offers administrator sign-in", async () => {
   const f = await fixture();
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   f.answer(async (action) =>
     Response.json(
@@ -364,10 +389,10 @@ it("clears a decision failure on a fresh load and offers administrator sign-in",
   );
   await userEvent.click(f.find("recovery-cancel"));
   await closed;
-  const section = f.find("recovery-load").closest("section")!;
+  const section = f.panel();
   const decision = () => section.querySelector(".form-message[role=alert]")?.textContent?.trim();
   expect(decision()).toBe(codeMessage("cloud.unavailable"));
-  await userEvent.click(f.find("recovery-load"));
+  await f.recover();
   await expect
     .poll(() => f.el.shadowRoot!.textContent)
     .toContain(codeMessage("cloud.owner_recovery_admin_required"));
@@ -379,7 +404,7 @@ it("clears a decision failure on a fresh load and offers administrator sign-in",
   f.answer(async () =>
     Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
   );
-  await userEvent.click(f.find("recovery-load"));
+  await f.recover();
   await expect
     .poll(() => section.querySelector("[data-first-read-failed]")?.textContent)
     .toContain(codeMessage("cloud.unavailable"));
@@ -389,17 +414,18 @@ it("clears a decision failure on a fresh load and offers administrator sign-in",
 it("says when no recovery request is waiting with the shared empty sentence", async () => {
   const f = await fixture();
   f.answer(async () => Response.json({ requests: [] }));
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect
     .poll(() => f.el.shadowRoot!.querySelector(".empty-read-message")?.textContent?.trim())
     .toBe("There are no pending recovery requests for this box.");
+  expect(f.panel().textContent).not.toContain(t("cloud.recovery_help"));
 });
 
 it("closes and removes a request Cloud says is no longer available", async () => {
   const f = await fixture();
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   f.answer(async () =>
     Response.json({ error: { code: "cloud.request_unavailable", params: {} } }, { status: 409 }),
@@ -418,19 +444,19 @@ it.each(["load", "decision"] as const)(
   "clears an old approval notice on a new explicit %s",
   async (next) => {
     const f = await fixture();
-    await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-    await userEvent.click(f.find("recovery-load"));
+    await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+    await f.recover();
     await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
     await userEvent.click(f.find("recovery-approve"));
     await userEvent.click(f.find("recovery-confirm"));
     await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.recovery_approved"));
     await expect
-      .poll(() => (f.find("recovery-load") as unknown as { disabled: boolean }).disabled)
+      .poll(() => (f.find("recovery-row") as unknown as { disabled: boolean }).disabled)
       .toBe(false);
     f.answer(async () =>
       Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
     );
-    if (next === "load") await userEvent.click(f.find("recovery-load"));
+    if (next === "load") await f.recover();
     else {
       await userEvent.click(f.find("recovery-approve"));
       await userEvent.click(f.find("recovery-confirm"));
@@ -444,25 +470,26 @@ it.each(["load", "decision"] as const)(
 
 it("offers only venue instructions through remote staff access", async () => {
   const f = await fixture();
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
   f.status.isRemote = true;
-  await userEvent.click(f.find("refresh"));
+  f.find("refresh").click();
   await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.recovery_local"));
-  expect(f.find("recovery-load")).toBeNull();
+  await f.recover();
+  expect(f.panel().textContent).toContain(t("cloud.recovery_local"));
   expect(f.calls).toEqual([]);
 });
 
-it("brings the page retry into focus when Load recovery requests loses the box", async () => {
+it("brings the window retry into focus when opening recovery loses the box", async () => {
   const f = await fixture();
   f.answer(async () => {
     throw new TypeError("offline");
   });
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
   await expect
     .poll(() =>
       f.el.shadowRoot!.activeElement?.matches(
-        "h1 + [data-first-read-failed] [data-first-read-retry]",
+        "[data-test=cloud-recovery] [data-first-read-failed] [data-first-read-retry]",
       ),
     )
     .toBe(true);
@@ -477,14 +504,19 @@ it("keeps focus on another control when a slow recovery read fails", async () =>
         reject = () => fail(new TypeError("offline"));
       }),
   );
-  await expect.poll(() => f.find("recovery-load")).not.toBeNull();
-  await userEvent.click(f.find("recovery-load"));
-  const other = f.el.shadowRoot!.querySelector<HTMLElement>("wt-button:not(#recovery-load)")!;
+  await expect.poll(() => f.find("recovery-row")).not.toBeNull();
+  await f.recover();
+  const other = f
+    .panel()
+    .closest("wt-modal")!
+    .querySelector<HTMLElement>("wt-button[slot=footer]")!;
   other.focus();
   expect(f.el.shadowRoot!.activeElement).toBe(other);
   reject();
   await expect
-    .poll(() => f.el.shadowRoot!.querySelector("h1 + [data-first-read-failed]"))
+    .poll(() =>
+      f.el.shadowRoot!.querySelector("[data-test=cloud-recovery] [data-first-read-failed]"),
+    )
     .not.toBeNull();
   expect(f.el.shadowRoot!.activeElement).toBe(other);
 });

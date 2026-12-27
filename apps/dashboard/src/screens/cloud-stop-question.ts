@@ -1,49 +1,60 @@
-import { html, type LitElement, type TemplateResult } from "lit";
+import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
 import { t } from "../i18n/t.js";
 
-/** Stop Cloud access, which asks first in its own place. */
 export function cloudStopQuestion(
   s: CloudConnectionStatus,
   asking: boolean,
   busy: boolean,
   ask: (asking: boolean) => void,
   confirmed: () => void,
+  error: unknown,
 ): TemplateResult {
   const show = async (event: Event, open: boolean) => {
     const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
     ask(open);
     await (root.host as LitElement).updateComplete;
-    // The pressed button is gone, and its focus with it.
-    const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    await root.querySelector<HTMLElementTagNameMap["wt-modal"]>("#stop-dialog")?.updateComplete;
+    const button = root.querySelector<HTMLElementTagNameMap["wt-button" | "wt-menu-row"]>(
       open ? "#cancel-stop" : "#stop-access",
     );
     await button?.updateComplete;
-    button?.focus();
+    if (open) button?.focus();
+    else button?.shadowRoot?.querySelector("button")?.focus();
   };
-  if (!asking)
-    return html`<wt-button id="stop-access" .disabled=${busy} @click=${(e: Event) => show(e, true)}
-      >${t("cloud.stop")}</wt-button
-    >`;
-  return html`<div
-    role="group"
-    aria-label=${t("cloud.stop")}
-    style="--wt-form-actions-in-place: true"
-  >
-    <p>
-      ${t(s.demo ? "cloud.demo_stop_help" : s.environment === "production" ? "cloud.stop_help_live" : "cloud.stop_help")}
-    </p>
-    <wt-form-actions>
-      <wt-button
-        id="cancel-stop"
-        slot="cancel"
-        .disabled=${busy}
-        @click=${(e: Event) => show(e, false)}
-        >${t("cloud.cancel_stop")}</wt-button
-      >
-      <wt-button id="confirm-stop" variant="danger" .disabled=${busy} @click=${confirmed}
-        >${t("cloud.confirm_stop")}</wt-button
-      >
-    </wt-form-actions>
-  </div>`;
+  const row = html`<wt-menu-row
+    action
+    chevron
+    label=${t("cloud.stop")}
+    id="stop-access"
+    .disabled=${busy}
+    @click=${(e: Event) => show(e, true)}
+  ></wt-menu-row>`;
+  if (!asking) return row;
+  return html`${row}<wt-modal
+      id="stop-dialog"
+      open
+      size="compact"
+      heading=${t("cloud.stop_question")}
+      description="${t(s.demo ? "cloud.demo_stop_help" : s.environment === "production" ? "cloud.stop_help_live" : "cloud.stop_help")}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
+      .dismissible=${!busy}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        void show(event, false);
+      }}
+    >
+      <wt-form-actions slot="footer">
+        <wt-button
+          id="cancel-stop"
+          slot="cancel"
+          .disabled=${busy}
+          @click=${(e: Event) => show(e, false)}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button id="confirm-stop" variant="danger" .loading=${busy} @click=${confirmed}
+          >${t("cloud.stop")}</wt-button
+        >
+        ${error ? html`<div slot="above">${error}</div>` : nothing}
+      </wt-form-actions>
+    </wt-modal>`;
 }

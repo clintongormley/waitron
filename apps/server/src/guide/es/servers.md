@@ -523,20 +523,23 @@ activa **En línea** y guarda. Si se pierde la respuesta al paso, elige **Compro
 
 Después de restaurar una copia, [conecta el servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
 
-Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Si indica **Este restaurante ya vende en otro servidor**, [apaga el servidor de preparación](going-live.md#switch-off). Si otro servidor ha sustituido a este, la página lo indica, y **Volver a conectar** pregunta antes, porque el otro servidor perderá su acceso a Cloud cuando este servidor quede conectado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. Elige **Abrir Cloud** y pide al propietario de Cloud que apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después **Conectar este local**. Si la página indica entonces que el local pertenece a un negocio distinto del elegido, el propietario de Cloud puede volver a abrir la misma solicitud y elegir el negocio correcto. En cambio, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo, y los códigos QR ya impresos no abrirán su carta. Si el código ha caducado, elige antes **Empezar de nuevo**. Si el acceso remoto está desactivado, elige **Activar el acceso remoto**. En un servidor en modo Demostración o Preparación, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
+Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Si indica **Este restaurante ya vende en otro servidor**, [apaga el servidor de preparación](going-live.md#switch-off). Si otro servidor ha sustituido a este, la página lo indica, y **Volver a conectar** pregunta antes, porque el otro servidor perderá su acceso a Cloud cuando este servidor quede conectado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. Elige **Abrir Cloud** y pide al propietario de Cloud que apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después **Conectar este local**. Si la página indica entonces que el local pertenece a un negocio distinto del elegido, el propietario de Cloud puede volver a abrir la misma solicitud y elegir el negocio correcto. En cambio, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo, y los códigos QR ya impresos no abrirán su carta. Si el código ha caducado, elige antes **Empezar de nuevo**. Si el acceso remoto está desactivado, elige **Activar** junto a **Acceso remoto**. En un servidor en modo Demostración o Preparación, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
 
 Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir usando la demo en el servidor.
 
 Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, comprueba qué servidor está prestando servicio antes de volver a conectar.
 
-Para impedir que el personal abra el panel desde fuera del local, abre **Servicios Cloud** en **Sistema**
-en el servidor principal y elige **Desactivar el acceso remoto**. Si usas la dirección del personal,
-confirma **Desactivar el acceso remoto** para desconectarte también, o elige **Cancelar** para mantenerlo activado. Ten a mano la dirección local del servidor. La vinculación con
-Cloud y los demás servicios de Cloud se mantienen. Mantén el acceso remoto activado si compartes
-cartas públicas. Elige **Activar el acceso remoto** para que el servidor vuelva a conectarse.
+Mantén **Acceso remoto** activado si tus clientes usan la carta en línea. Si lo desactivas,
+dejarán de poder hacer pedidos desde la carta y los códigos QR impresos ya no la abrirán.
+Si usas la dirección del personal, el panel se cerrará aquí también. Ten a mano la dirección
+local del servidor.
 
-El estado junto al botón es la opción que has guardado. Abre la dirección del personal para
-comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Detener el acceso a Cloud** es la opción aparte
+En el servidor principal, abre **Sistema → Servicios Cloud**, desactiva **Acceso remoto**
+y confirma con **Desactivar**. Elige **Cancelar** para mantenerlo activado.
+Los demás servicios de Cloud siguen conectados.
+
+El estado bajo **Acceso remoto** es la opción que has guardado. Abre la dirección del personal para
+comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
 Si durante cinco minutos el servidor detecta que es posible que los clientes no puedan abrir tu carta en línea, la campana te avisa e **Ir a Servicios Cloud** abre esta página.
@@ -548,21 +551,22 @@ Puedes desactivarlo en **Revisar y configurar** durante la configuración o en
 **Sistema → Servicios Cloud**. Al conectarse por primera vez a Cloud, el servidor
 también puede enviar errores anteriores. Si desactivas el envío antes de conectar,
 no envía ninguno. Al restaurar una copia de seguridad, vuelve la opción guardada en esa copia.
-Junto a la opción, ambas páginas muestran un ejemplo de informe, o indican que esta
-versión no tiene ninguno. La lista `logs` del ejemplo siempre está vacía: los
+En **Servicios Cloud**, abre **Más** si el servidor está conectado. Elige **Qué se envía** junto a **Informes automáticos de errores**
+para ver qué comparte el servidor y, si está disponible, un ejemplo de informe.
+La lista `logs` del ejemplo siempre está vacía: los
 informes automáticos de errores no llevan líneas de registro.
 
 Cuando se conecta a Waitron Cloud, el servidor envía los códigos de error, sus
 orígenes, la versión de Waitron, las fechas y los recuentos de incidencias bajo
 el registro de este servidor en Cloud. Si se repite la misma incidencia abierta,
 cuenta una sola vez. El servidor guarda los informes mientras no pueda conectar
-con Cloud. Elige **Desactivar los informes de errores** para descartar los que
+con Cloud. Elige **Desactivar** para descartar los que
 queden pendientes de envío.
 
 ## Aprobar la recuperación del propietario de Cloud {#cloud-owner-recovery}
 
 Si estás recuperando una cuenta propietaria de Cloud, verifica primero tu correo en la página de recuperación de Cloud.
-En el local, abre **Sistema → Servicios Cloud** en el servidor principal vinculado y elige **Cargar solicitudes de recuperación**.
+En el local, abre **Sistema → Servicios Cloud** en el servidor principal vinculado y elige **Más → Recuperar una cuenta propietaria de Cloud**.
 Debe haber iniciado sesión un administrador del servidor; usa **Entrar como administrador** si se te pide.
 
 Comprueba el correo, la cuenta, la organización y el ID del local. **Aprobar recuperación** te permite terminar en la misma
@@ -571,24 +575,24 @@ de forma permanente. **Cancelar** no envía ninguna decisión. Cuando se registr
 
 ## Consultar el arranque de emergencia en Cloud {#cloud-emergency}
 
-Abre **Sistema → Servicios Cloud** en el servidor principal y consulta **Arranque de emergencia
-en Cloud**. La tarjeta indica si Cloud informa de que el arranque de emergencia está disponible,
+Abre **Sistema → Servicios Cloud** en el servidor principal y selecciona **Arranque de emergencia
+en Cloud**. La ventana indica si Cloud informa de que el arranque de emergencia está disponible,
 muestra la **Dirección de Cloud** del local y cuándo se consultaron los datos por última vez. Si
-Cloud no ofrece el arranque de emergencia, la tarjeta no aparece.
+Cloud no ofrece el arranque de emergencia, la fila no aparece.
 
 Si el arranque está desactivado, el plan Conectado no está activo o falta un método de pago,
-abre la cuenta de Cloud para corregirlo. **Cloud aún no puede iniciar este local** indica que el
+elige **Más → Abrir la cuenta de Cloud** para corregirlo. **Cloud aún no puede iniciar este local** indica que el
 alojamiento no está disponible para este local. Los datos anteriores se indican como tales. El
 precio diario es aproximado y no incluye IVA.
 
-Con permiso para gestionar el servidor, la tarjeta también muestra los usuarios autorizados y los
-que todavía tienen que configurar la verificación en dos pasos en su perfil. La tarjeta no inicia
+Con permiso para gestionar el servidor, la ventana también muestra los usuarios autorizados y los
+que todavía tienen que configurar la verificación en dos pasos en su perfil. La ventana no inicia
 el local.
 
 Si el servidor principal deja de responder, mantén la caja abierta. Cuando la pantalla roja ofrezca **Iniciar el local en la nube**, elige la opción para ver un código QR de la dirección de Cloud. Escanéalo con el móvil o elige **Abrir aquí** para salir de la caja y abrir la dirección en este navegador. **Cerrar** vuelve a la caja.
 
 Ten a mano la clave maestra (en el paquete de recuperación), tu contraseña de Waitron y un código del autenticador o de recuperación. Las llaves de acceso no funcionan allí. La opción permanece oculta hasta que Cloud habilite el alojamiento de emergencia para tu local.
 
-Cuando el arranque de emergencia en Cloud está disponible, la primera página del paquete de recuperación también lleva un código QR de la dirección de Cloud, con la dirección impresa debajo. Guarda el paquete bajo llave fuera del servidor. Si **Copias de seguridad** indica que un paquete no tiene el código QR de Waitron Cloud, [imprime un paquete nuevo](backups.md#recovery-pack) antes de necesitarlo. **Imprimir el paquete de recuperación** en la tarjeta de Cloud abre **Copias de seguridad**.
+Cuando el arranque de emergencia en Cloud está disponible, la primera página del paquete de recuperación también lleva un código QR de la dirección de Cloud, con la dirección impresa debajo. Guarda el paquete bajo llave fuera del servidor. Si **Copias de seguridad** indica que un paquete no tiene el código QR de Waitron Cloud, [imprime un paquete nuevo](backups.md#recovery-pack) antes de necesitarlo. **Imprimir el paquete de recuperación** en la ventana de Cloud abre **Copias de seguridad**.
 
 En la copia bloqueada, entra con tu correo de Waitron, contraseña y código del autenticador, o elige **Usar un código de recuperación**. Al entrar, comprueba tu nombre, la hora de cierre de la copia y cuándo fue el último contacto de Cloud con el servidor anterior. Si el estado de Cloud no está disponible, elige **Reintentar**. Esta página aún no ofrece la declaración ni inicia el local.

@@ -471,20 +471,21 @@ choose **Check connection**.
 
 After you restore a backup, [connect the box to Cloud](backup-recovery.md#after-recovery), even if the backup was made while the venue was connected.
 
-If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. If it says **This restaurant now sells on another box**, [switch off the Preparation box](going-live.md#switch-off). If another box has replaced this one, the page says so, and **Connect again** asks first, because the other box loses its Cloud access once this box is connected. When **Connect again** appears on the main box, it asks Waitron Cloud for the same venue. Choose **Open Cloud** and ask the Cloud owner to approve the request there. Back on the box, choose **Check connection**, then **Connect this venue**. If the page then says that the venue belongs to a different business from the one chosen, the Cloud owner can open the same request again and choose the right business. **Connect again** adds the venue to Waitron Cloud as a new venue instead, and QR codes already printed will not open its menu. If the code has expired, choose **Start again** first. If remote access is off, choose **Turn on remote access**. On a Demo or Preparation box, **Connect again** adds the venue to Waitron Cloud as a new venue instead. If **Sign in to Waitron Cloud** then appears, choose it to finish.
+If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. If it says **This restaurant now sells on another box**, [switch off the Preparation box](going-live.md#switch-off). If another box has replaced this one, the page says so, and **Connect again** asks first, because the other box loses its Cloud access once this box is connected. When **Connect again** appears on the main box, it asks Waitron Cloud for the same venue. Choose **Open Cloud** and ask the Cloud owner to approve the request there. Back on the box, choose **Check connection**, then **Connect this venue**. If the page then says that the venue belongs to a different business from the one chosen, the Cloud owner can open the same request again and choose the right business. **Connect again** adds the venue to Waitron Cloud as a new venue instead, and QR codes already printed will not open its menu. If the code has expired, choose **Start again** first. If remote access is off, choose **Turn on** beside **Remote access**. On a Demo or Preparation box, **Connect again** adds the venue to Waitron Cloud as a new venue instead. If **Sign in to Waitron Cloud** then appears, choose it to finish.
 
 If **Cloud services** says **Cloud demo expired**, you can still use the Demo on the box.
 
 If Cloud says another box took over and this box could not confirm it, check which box is serving before reconnecting.
 
-To stop staff reaching your dashboard from outside the venue, open **Cloud services** in **System**
-on the main box and choose **Turn off remote access**. If you are using the staff address,
-confirm **Turn off remote access** to disconnect yourself too, or choose **Cancel** to keep it on. Keep the box's local address available. Your Cloud pairing and other
-Cloud services stay in place. Keep remote access on if you share public customer menus.
-Choose **Turn on remote access** to let the box reconnect.
+Keep **Remote access** on if guests use your online menu. Turning it off stops orders through
+the menu and the printed QR codes no longer open it. If you’re using the staff address,
+the Dashboard will close here too. Keep the box’s local address handy.
 
-The status beside this button is your saved choice. Open your staff address to check whether
-you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **Stop Cloud access** is the separate stop for all Cloud services.
+On the main box, open **System → Cloud services**, switch off **Remote access** and confirm
+with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.
+
+The state under **Remote access** is your saved choice. Open your staff address to check whether
+you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
 
 If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
 
@@ -494,20 +495,21 @@ Automatic error reports are on by default, except in Demo. You can turn them off
 provision** during setup or in **System → Cloud services**. When you first connect
 to Cloud, the box can send earlier errors too. If you turn reporting off before
 connecting, it sends none. Restoring a backup brings back the choice saved in that backup.
-Beside the choice, both pages show an example report,
-or say that this version has none. The example's `logs` list is always empty:
+In **Cloud services**, open **More** if the box is connected. Choose **What is sent** beside **Automatic error reports** to see
+what the box shares and, when available, an example report.
+The example's `logs` list is always empty:
 automatic error reports carry no log lines.
 
 Once the box is connected to Waitron Cloud, it sends error codes, their
 sources, the Waitron version, times and incident counts under this box’s Cloud
 registration. If the same open incident repeats, it counts once. The box holds
-reports while it cannot reach Cloud. Choose **Turn off error reports** to discard
+reports while it cannot reach Cloud. Choose **Turn off** to discard
 the reports still waiting to be sent.
 
 ## Approve Cloud owner recovery {#cloud-owner-recovery}
 
 If you are recovering a Cloud owner account, verify your email on Cloud’s recovery page first.
-At the venue, open **System → Cloud services** on the paired main box and choose **Load recovery requests**.
+At the venue, open **System → Cloud services** on the paired main box and choose **More → Recover a Cloud owner account**.
 A box administrator must be signed in; use **Sign in as administrator** if asked.
 
 Check the email, account, organisation and venue ID. **Approve recovery** lets you finish on the same
@@ -516,23 +518,23 @@ recovery page in Cloud and set up sign-in again. **Refuse recovery** ends that r
 
 ## Check emergency start in Cloud {#cloud-emergency}
 
-Open **System → Cloud services** on the main box to check **Emergency start in Cloud**.
-The card says whether Cloud reports that emergency start is available, shows the venue's
+Open **System → Cloud services** on the main box and select **Emergency start in Cloud**.
+The window says whether Cloud reports that emergency start is available, shows the venue's
 **Cloud address** and when the details were last checked. If Cloud does not offer emergency start,
-the card is not shown.
+the row is not shown.
 
 If emergency start is switched off, your Connected plan is inactive or a payment method is
-missing, open the Cloud account to put it right. **Cloud cannot start this venue yet** means the
+missing, choose **More → Open Cloud account** to put it right. **Cloud cannot start this venue yet** means the
 hosting path is not available for this venue. Earlier details are labelled as such. The daily
 price is an estimate excluding VAT.
 
-With permission to manage the box, the card also lists the authorised users, and the users who
-still need to set up two-factor authorisation in their profile. The card does not start the venue.
+With permission to manage the box, the window also lists the authorised users, and the users who
+still need to set up two-factor authorisation in their profile. The window does not start the venue.
 
 If the main box stops answering, keep the till open. When the red screen offers **Start the venue in the cloud**, choose it to see a QR code for the Cloud address. Scan it with your phone, or choose **Open here** to leave the till and open it in this browser. **Close** returns to the till.
 
 Have the master key (in the recovery pack), your Waitron password and an authenticator or recovery code ready. Passkeys do not work there. The option stays hidden until Cloud has made emergency hosting available for your venue.
 
-When emergency start in Cloud is available, the recovery pack's first page also carries a QR code for the Cloud address, with the address printed under it. Keep the pack locked away off the box. If **Backups** says a pack has no Waitron Cloud QR code, [print a new pack](backups.md#recovery-pack) before you need it. **Print the recovery pack** on the Cloud card opens **Backups**.
+When emergency start in Cloud is available, the recovery pack's first page also carries a QR code for the Cloud address, with the address printed under it. Keep the pack locked away off the box. If **Backups** says a pack has no Waitron Cloud QR code, [print a new pack](backups.md#recovery-pack) before you need it. **Print the recovery pack** in this window opens **Backups**.
 
 On the locked copy, sign in with your Waitron email, password and authenticator code, or choose **Use a recovery code**. After signing in, check your name, the copy’s stop time and when Cloud last heard from the old box. If Cloud status is unavailable, choose **Try again**. This page does not yet offer the declaration or start the venue.

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  openDisclosure,
+  expectNoA11yViolations,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { DashboardApi } from "../api/client.js";
@@ -42,6 +47,7 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
   };
   let complete: () => Promise<Response> = connect;
   let check = async () => Response.json(current);
+  let service = async () => refusal("cloud.unavailable");
   const api = new DashboardApi("", async (url, init) => {
     if (String(url).endsWith("/complete")) {
       completions.push(JSON.parse(String(init!.body)));
@@ -49,7 +55,7 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
     }
     if (/billing|emergency/.test(String(url))) return refusal("cloud.unavailable");
     if (String(url).endsWith("/check")) return check();
-    if (/\/(refresh|error-reports)$/.test(String(url))) return refusal("cloud.unavailable");
+    if (/\/(refresh|error-reports|remote-access)$/.test(String(url))) return service();
     return Response.json(current);
   });
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
@@ -71,6 +77,9 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
     pageError: () => find("[data-test=cloud-error]")?.textContent?.trim(),
     answer: (next: (connectBox: typeof connect) => Promise<Response>) => {
       complete = () => next(connect);
+    },
+    answerService: (next: () => Promise<Response>) => {
+      service = next;
     },
     answerCheck: (next: () => Promise<Response>) => {
       check = next;
@@ -126,7 +135,7 @@ it("one press sends one request", async () => {
   } finally {
     release();
   }
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.completions).toEqual([choice]);
 });
 
@@ -177,7 +186,7 @@ const lost = async () =>
   Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
 
 async function showsOnlyConnected(f: Awaited<ReturnType<typeof fixture>>) {
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.pageError()).toBeUndefined();
   expect(f.find("#refresh")).not.toBeNull();
 }
@@ -227,7 +236,7 @@ it("keeps the refusal when a different request connected", async () => {
     }),
   );
   await f.press();
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.pageError()).toBe(codeMessage("cloud.binding_conflict"));
 });
 
@@ -240,8 +249,97 @@ it.each([
   await expect.poll(() => f.find(button)).not.toBeNull();
   await userEvent.click(f.find(button)!);
   await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
-  f.show({ state: "complete", legalBusinessName: "Moon SL" });
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain("Moon SL");
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  f.show({
+    state: "complete",
+    legalBusinessName: "Moon SL",
+    installation: {
+      state: "active",
+      revision: 1,
+      services: [],
+      lastContactAt: null,
+      leaseExpiresAt: null,
+    },
+  });
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_active"));
+  expect(f.el.shadowRoot!.textContent).not.toContain("Moon SL");
+  expect(f.el.shadowRoot!.textContent).toContain(t("cloud.never_contacted"));
   expect(f.pageError()).toBe(codeMessage("cloud.unavailable"));
+});
+
+it.each(["refresh", "error-reports-toggle", "remote-access"])(
+  "shows progress only on %s and its refusal just below the action",
+  async (id) => {
+    const f = await fixture({ errorReportsEnabled: false });
+    f.show({ state: "complete", remoteAccessEnabled: false });
+    const control = (name: string) => f.find<HTMLElementTagNameMap["wt-button"]>(`#${name}`)!;
+    await expect.poll(() => control("refresh")).not.toBeNull();
+    let respond!: (answer: Response) => void;
+    f.answerService(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve;
+        }),
+    );
+    const more = f.el.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(more.contains(control("error-reports-toggle"))).toBe(true);
+    await openDisclosure(more);
+    expect(f.find("#error-reports-heading")!.getBoundingClientRect().left).toBeCloseTo(
+      f.find("#remote-access-heading")!.getBoundingClientRect().left,
+      0,
+    );
+    await userEvent.click(control(id));
+    await f.el.updateComplete;
+    for (const name of ["refresh", "error-reports-toggle", "remote-access"]) {
+      expect(control(name).loading, name).toBe(name === id);
+      if (name !== id) expect(control(name).disabled, name).toBe(true);
+    }
+    if (id === "error-reports-toggle") more.open = false;
+    respond(refusal("cloud.unavailable"));
+    await expect.poll(() => more.open).toBe(true);
+    await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+    const line = f.find("[data-test=cloud-error]")!;
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      control(id).getBoundingClientRect().bottom,
+    );
+    expect(f.el.shadowRoot!.querySelectorAll("[data-test=cloud-error]")).toHaveLength(1);
+    await expect.poll(() => control(id).loading).toBe(false);
+    expect(control(id).disabled).toBe(false);
+  },
+);
+
+it("closes What is sent when connection moves reports under More", async () => {
+  const f = await fixture({ errorReportsEnabled: true });
+  await userEvent.click(f.find("#what-is-sent")!);
+  await expect
+    .poll(() => f.find("#report-dialog")?.shadowRoot?.querySelector("dialog")?.open)
+    .toBe(true);
+  f.show(connected);
+  await showsOnlyConnected(f);
+  expect(f.find("#report-dialog")!.hasAttribute("open")).toBe(false);
+});
+
+it("clears the remote question when the saved choice becomes off", async () => {
+  const f = await fixture();
+  f.show({ ...connected, remoteAccessEnabled: true });
+  await expect.poll(() => f.find("#remote-access")).toBeTruthy();
+  await userEvent.click(f.find("#remote-access")!);
+  await expect.poll(() => f.find("#remote-off-dialog[open]")).toBeTruthy();
+  f.show({ remoteAccessEnabled: false });
+  await expect
+    .poll(() => f.find("[data-test=remote-access-status]")?.textContent)
+    .toBe(t("cloud.remote_off"));
+  expect(f.find("#remote-off-dialog[open]")).toBeNull();
+});
+it("does not reopen Stop under closed More when the venue reconnects", async () => {
+  const f = await fixture();
+  f.show(connected);
+  await showsOnlyConnected(f);
+  await openDisclosure(f.el.shadowRoot!.querySelector("wt-disclosure")!);
+  await userEvent.click(f.find("#stop-access")!.shadowRoot!.querySelector("button")!);
+  await expect.poll(() => f.find("#stop-dialog")).toBeTruthy();
+  f.show({ state: "not_connected" });
+  await expect.poll(() => f.find("#connect")).toBeTruthy();
+  f.show(connected);
+  await showsOnlyConnected(f);
+  expect(f.find("#stop-dialog")).toBeNull();
 });

@@ -26,6 +26,7 @@ it.each(["en", "es-ES"])(
             configured: true,
             isPrimary: true,
             environment: "production",
+            isRemote: locale === "en",
             remoteAccessEnabled: true,
             installation: { state: "active", revision: 1, services: [] },
           })
@@ -37,17 +38,29 @@ it.each(["en", "es-ES"])(
     const root = el.shadowRoot!;
     const find = (id: string) => root.querySelector<HTMLElement>(id)!;
     await expect.poll(() => find("#stop-access")).not.toBeNull();
+    const more = root.querySelector("wt-disclosure")!;
+    more.open = true;
+    await more.updateComplete;
     // Stands the button at the foot of the window, where the question has no room below it.
     el.style.display = "block";
     el.style.paddingBlockStart = `${window.innerHeight}px`;
     find("#stop-access").scrollIntoView({ block: "end" });
     expect(find("#stop-access").getBoundingClientRect().bottom).toBeGreaterThan(850);
 
-    find("#stop-access").click();
+    find("#stop-access").shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
-    const question = find("#connection-actions [role=group] p");
+    expect(find("#stop-access").checkVisibility()).toBe(true);
+    const dialog = find("wt-modal#stop-dialog[open][size=compact]");
+    expect(dialog.getAttribute("heading")).toBe(
+      locale === "en" ? "Stop Cloud access?" : t("cloud.stop_question"),
+    );
+    const question = dialog.shadowRoot!.querySelector(".description")!;
+    expect(question.textContent?.includes(t("cloud.remote_help"))).toBe(locale === "en");
     const codes = /[^.]*QR[^.]*\./.exec(t("cloud.stop_help_live"))![0].trim();
-    if (locale === "en") expect(codes).toBe("Printed QR codes will not open the menu.");
+    if (locale === "en")
+      expect(codes).toBe(
+        "Remote access, the online menu, printed QR codes and new Cloud backups stop working.",
+      );
     const text = document.createTreeWalker(question, NodeFilter.SHOW_TEXT);
     let start = -1;
     while (start < 0 && text.nextNode()) start = text.currentNode.textContent!.indexOf(codes);
@@ -59,7 +72,7 @@ it.each(["en", "es-ES"])(
     const { left, top, bottom, width } = question.getBoundingClientRect();
     expect(top).toBeGreaterThanOrEqual(0);
     for (const y of [top + 1, bottom - 1, ...lines.map((line) => (line.top + line.bottom) / 2)])
-      expect(root.elementFromPoint(left + width / 2, y)).toBe(question);
+      expect(dialog.shadowRoot!.elementFromPoint(left + width / 2, y)).toBe(question);
     for (const id of ["#cancel-stop", "#confirm-stop"]) {
       const button = find(id).getBoundingClientRect();
       expect(button.top).toBeGreaterThanOrEqual(bottom);
@@ -71,3 +84,10 @@ it.each(["en", "es-ES"])(
     expect(root.querySelector("#confirm-stop")).toBeNull();
   },
 );
+
+it("uses the same Basque action on the row and in its question", () => {
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  setLocale("eu-ES");
+  expect(t("cloud.stop_question")).toBe(t("cloud.stop") + "?");
+});

@@ -524,7 +524,7 @@ Si la pàgina indica llavors que el local pertany a una empresa diferent de la t
 de Cloud pot tornar a obrir la mateixa sol·licitud i triar l’empresa correcta. En canvi,
 **Torna a connectar** afegeix el local a Waitron Cloud com a local nou, i els codis QR ja impresos no
 obriran la seva carta. Si el codi ha caducat, tria abans **Torna a començar**. Si l’accés
-remot està desactivat, tria **Activa l’accés remot**. En un servidor de demostració o de preparació,
+remot està desactivat, tria **Activa** al costat d’**Accés remot**. En un servidor de demostració o de preparació,
 **Torna a connectar** afegirà el local a Waitron Cloud com a local nou. Si després
 apareix **Inicia sessió a Waitron Cloud**, tria aquesta opció per acabar.
 
@@ -533,16 +533,18 @@ Si ha caducat la demostració de Cloud, encara pots fer servir la demostració a
 Si Cloud diu que un altre servidor ha pres el relleu i aquest no ho ha pogut confirmar,
 comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
-Per impedir que el personal entri al tauler des de fora del local, obre **Serveis al núvol**
-a **Sistema** del principal i desactiva l’accés remot. Si fas servir l’adreça del
-personal, confirma la desactivació per desconnectar-te també o tria **Cancel·la**
-per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
-i els altres serveis de Cloud. Si comparteixes menús públics, mantén l’accés remot activat.
-Activa l’accés remot perquè el servidor es pugui tornar a connectar.
+Mantén **Accés remot** activat si els clients fan servir la carta en línia. Si el desactives,
+ja no hi podran fer comandes i els codis QR impresos ja no obriran la carta.
+Si fas servir l’adreça del personal, el tauler es tancarà aquí també. Tingues a mà l’adreça
+local del servidor.
 
-L’estat al costat del botó indica la tria desada. Obre l’adreça del personal per comprovar la
+Al servidor principal, obre **Sistema → Serveis al núvol**, desactiva **Accés remot**
+i confirma amb **Desactiva**. Tria **Cancel·la** per mantenir-lo activat.
+Els altres serveis de Cloud continuen connectats.
+
+L’estat sota **Accés remot** indica la tria desada. Obre l’adreça del personal per comprovar la
 connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
-l’estat per tornar a provar la connexió. Si atures l’accés a Cloud, atures tots
+l’estat per tornar a provar la connexió. A **Més**, si atures l’accés a Cloud, atures tots
 els serveis de Cloud.
 
 Si durant cinc minuts el servidor detecta que potser els clients no poden obrir la teva carta en línia, la campana t’avisa i **Ves a Serveis al núvol** obre aquesta pàgina.
@@ -554,8 +556,9 @@ a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serv
 Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
 Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia
 de seguretat, torna l’opció desada en aquella còpia.
-Les dues pàgines mostren un exemple al costat de l’opció o indiquen que la versió
-no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
+A **Serveis al núvol**, obre **Més** si el servidor està connectat. Tria **Què s’envia** al costat d’**Informes d’errors automàtics**
+per veure què comparteix el servidor i, si està disponible, un exemple d’informe.
+La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
 línies del registre.
 
 Quan el servidor està connectat a Waitron Cloud, envia els codis d’error, l’origen, la versió
@@ -566,7 +569,7 @@ mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es des
 ## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}
 
 Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obre
-**Sistema → Serveis al núvol** al principal vinculat i carrega les sol·licituds de recuperació.
+**Sistema → Serveis al núvol** al principal vinculat i tria **Més → Recupera un compte de titular de Cloud**.
 Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
 Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
@@ -577,17 +580,17 @@ de recuperació de Cloud per acabar.
 
 ## Comprova l’inici d’emergència a Cloud {#cloud-emergency}
 
-Al principal, obre **Sistema → Serveis al núvol** i busca la targeta d’inici d’emergència a Cloud.
+Al principal, obre **Sistema → Serveis al núvol** i selecciona **Inici d’emergència a Cloud**.
 Indica si Cloud confirma que està disponible, l’adreça del local a Cloud i quan es van comprovar
-les dades per última vegada. Si Cloud no ofereix l’inici d’emergència, la targeta no apareix.
+les dades per última vegada. Si Cloud no ofereix l’inici d’emergència, la fila no apareix.
 
 Si l’inici d’emergència està desactivat, el pla Connected està inactiu o falta un mètode de
-pagament, obre el compte de Cloud per resoldre-ho. Si Cloud encara no pot obrir el local,
-l’allotjament no està disponible per a aquest local. La targeta identifica les dades anteriors.
+pagament, tria **Més → Obre el compte de Cloud** per resoldre-ho. Si Cloud encara no pot obrir el local,
+l’allotjament no està disponible per a aquest local. La finestra identifica les dades anteriors.
 El preu diari és orientatiu i no inclou l’IVA.
 
 Si pots gestionar el servidor, també hi veuràs qui té autorització i qui encara ha de configurar
-l’autenticació de dos factors al perfil. La targeta no obre el local.
+l’autenticació de dos factors al perfil. La finestra no obre el local.
 
 Si el principal deixa de respondre, mantén obert el punt de venda. A la pantalla vermella,
 tria **Inicia el local al núvol** per veure el codi QR de l’adreça de Cloud. Escaneja’l amb
@@ -601,7 +604,7 @@ quan Cloud ofereix allotjament d’emergència al local.
 Quan estigui disponible, a la primera pàgina del paquet de recuperació també hi trobaràs el codi QR
 amb l’adreça de Cloud a sota. Guarda el paquet sota clau fora del servidor. Si **Còpies de seguretat**
 diu que el paquet no té el codi QR de Waitron Cloud, [imprimeix-ne un de nou](backups.md#recovery-pack)
-abans que et calgui. A la targeta de Cloud, l’opció d’imprimir el paquet de recuperació obre **Còpies de seguretat**.
+abans que et calgui. A la finestra de Cloud, l’opció d’imprimir el paquet de recuperació obre **Còpies de seguretat**.
 
 A la còpia bloquejada, inicia sessió amb el correu de Waitron, la contrasenya i el codi
 d’autenticació o tria **Fes servir un codi de recuperació**. Comprova el nom, l’hora en què

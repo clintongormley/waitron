@@ -2,7 +2,7 @@ import type { StringKey } from "../strings.js";
 import { catalanSignInAndShell } from "./sign-in-shell.js";
 
 export const catalanCloudAndEmail = {
-  "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
+  "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.replacement_intro":
     "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
   "cloud.replacement_request": "Sol·licita la reconnexió",
@@ -17,11 +17,9 @@ export const catalanCloudAndEmail = {
   "cloud.replacement_warning":
     "Mantén fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.recovery_title": "Recupera un compte de titular de Cloud",
-  "cloud.recovery_help":
-    "Després de verificar el correu electrònic a Cloud, carrega aquí la sol·licitud de recuperació. Comprova el compte i el local abans de decidir.",
+  "cloud.recovery_help": "Comprova el compte i el local abans de decidir.",
   "cloud.recovery_local":
     "Per aprovar o rebutjar la recuperació, obre el tauler a l’adreça del servidor del local. L’accés remot del personal no permet aprovar-la.",
-  "cloud.recovery_load": "Carrega les sol·licituds de recuperació",
   "cloud.recovery_account": "Compte de Cloud",
   "cloud.recovery_venue": "Identificador del local",
   "cloud.recovery_expires": "La sol·licitud caduca",
@@ -51,7 +49,6 @@ export const catalanCloudAndEmail = {
     "En connectar, el servidor de preparació es queda sense Cloud i els codis QR de la carta deixen de funcionar uns minuts.",
   "cloud.organisation": "Organització",
   "cloud.business": "Empresa",
-  "cloud.connected": "Connectat",
   "cloud.menu_links_end":
     "{menu}: els enllaços i els codis QR impresos de /{address} deixaran de funcionar en connectar.",
   "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
@@ -74,60 +71,47 @@ export const catalanCloudAndEmail = {
   "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
   "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
-  "cloud.snapshots": "Còpies de seguretat diàries",
   "cloud.translation": "Tradueix-ho tot",
-  "cloud.continuous": "Còpies de seguretat contínues",
   "cloud.access_pending": "Esperant el servidor",
-  "cloud.access_active": "Accés a Cloud actiu",
-  "cloud.access_unavailable":
-    "L’estat de Cloud no està disponible. Es mostra l’última configuració coneguda.",
+  "cloud.access_active": "Connectat a Waitron Cloud",
+  "cloud.access_unavailable": "No es pot connectar amb Waitron Cloud",
   "cloud.refresh": "Actualitza l’estat",
   "cloud.last_contact": "Últim contacte",
-  "cloud.access_expires": "L’accés a Cloud caduca",
   "cloud.never_contacted": "Encara sense contacte",
   "cloud.stop": "Atura l’accés a Cloud",
-  "cloud.confirm_stop": "Confirma l’aturada",
-  "cloud.cancel_stop": "Mantén l’accés a Cloud",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’aquesta demostració. Pots continuar fent servir la demostració al servidor.",
+  "cloud.stop_question": "Vols aturar l’accés a Cloud?",
   "cloud.stop_help":
-    "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja són a Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
-    "S’acaba la connexió actual d’aquest servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies desades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, farà servir el mateix local de Waitron Cloud.",
-  "cloud.state_unconfigured": "Sense configurar",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja són a Cloud es conserven. No es cancel·la la subscripció.",
   "cloud.state_provisioning": "En configuració",
-  "cloud.state_ready": "Configurat",
   "cloud.state_failed": "Ha fallat la configuració",
-  "cloud.health_unknown": "Estat desconegut",
-  "cloud.health_healthy": "Funciona",
   "cloud.health_degraded": "Cal atenció",
   "cloud.health_failed": "No funciona",
   "cloud.remote": "Accés remot",
-  "cloud.remote_local": "Accés remot en aquest servidor",
   "cloud.error_reports": "Informes d’errors automàtics",
+  "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
-    "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’aquest servidor a Cloud.",
+    "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’aquest servidor a Cloud.",
   "cloud.error_reports_example": "Exemple d’informe",
-  "cloud.error_reports_no_example":
-    "No hi ha cap informe d’exemple per a aquesta versió de Waitron.",
-  "cloud.error_reports_on": "Enviament d’informes activat",
-  "cloud.error_reports_off": "Enviament d’informes desactivat",
+  "cloud.turn_on": "Activa",
+  "cloud.turn_off": "Desactiva",
   "cloud.error_reports_turn_on": "Activa els informes d’errors",
   "cloud.error_reports_turn_off": "Desactiva els informes d’errors",
-  "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar aquí",
-  "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar aquí",
-  "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedeix a distància, inclosa la teva sessió si fas servir l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantén l’accés remot activat si comparteixes cartes públiques.",
+  "cloud.remote_on": "Activat",
+  "cloud.remote_off": "Desactivat",
+  "cloud.remote_off_question": "Vols desactivar l’accés remot?",
+  "cloud.remote_help": "Ara fas servir aquesta adreça. El tauler es tancarà aquí.",
   "cloud.remote_menu_help":
-    "Si ho desactives, les cartes compartides deixaran d’estar en línia. L’ús local i els altres serveis de Cloud continuen. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
-  "cloud.remote_off_menu_help":
-    "Els codis QR impresos només obren la carta amb l’accés remot activat. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
+    "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
   "cloud.remote_turn_on": "Activa l’accés remot",
   "cloud.remote_turn_off": "Desactiva l’accés remot",
   "cloud.expires": "El codi caduca",
   "cloud.retry_start": "Torna a enviar la sol·licitud",
   "cloud.restart": "Torna a començar",
-  "cloud.not_configured": "Aquest servidor no està connectat a Waitron Cloud.",
+  "cloud.not_configured": "Aquest servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Aquest servidor no és el servidor principal actiu del local.",
   "cloud.status_load_error": "No s’ha pogut carregar l’estat de Cloud.",
   "cloud.billing": "Pla i preus",
@@ -165,6 +149,8 @@ export const catalanCloudAndEmail = {
   "cloud.emergency_permission":
     "Per veure qui pot iniciar aquest local cal el permís Gestiona els servidors.",
   "cloud.emergency_sign_in": "Inicia sessió com a administrador",
+  "cloud.available": "Disponible",
+  "cloud.not_available": "No disponible",
   "cloud.emergency_open": "Cloud indica que l’inici d’emergència està disponible.",
   "cloud.emergency_setting_off": "L’inici d’emergència està desactivat.",
   "cloud.emergency_level_inactive": "L’inici d’emergència requereix un pla Connectat actiu.",
@@ -308,7 +294,7 @@ export const valencianCloudAndEmail = {
   "email.guest.insert": "Inserix",
   "cloud.other_business":
     "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
-  "cloud.intro": "Després de restaurar una còpia, torna a connectar el local.",
+  "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",
   "cloud.replacement_intro":
@@ -317,8 +303,6 @@ export const valencianCloudAndEmail = {
     "Mantín fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",
   "cloud.replacement_pending": "S’ha guardat la sol·licitud. Consulta’n el resultat a Cloud.",
-  "cloud.recovery_help":
-    "Després de verificar el correu electrònic a Cloud, carrega ací la sol·licitud de recuperació. Comprova el compte i el local abans de decidir.",
   "cloud.recovery_approve_help":
     "Si ho aproves, este compte podrà recuperar l’accés a l’organització. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_refused":
@@ -328,7 +312,6 @@ export const valencianCloudAndEmail = {
   "cloud.code": "Si Cloud et demana un codi, introduïx este.",
   "cloud.confirm": "Connecta este local",
   "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar este local.",
-  "cloud.cancel_stop": "Mantín l’accés a Cloud",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.went_live":
     "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",
@@ -343,21 +326,19 @@ export const valencianCloudAndEmail = {
   "cloud.translation": "Traduïx-ho tot",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’esta demostració. Pots continuar usant la demostració al servidor.",
+  "cloud.stop_question": "Vols parar l’accés a Cloud?",
   "cloud.stop_help":
-    "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
-    "S’acaba la connexió actual d’este servidor a Cloud, inclosos l’accés remot i les còpies noves. Els codis QR impresos no obriran la carta. Les vendes locals continuen. Les còpies guardades i les subscripcions es mantenen al local de Waitron Cloud i la facturació continua. Si tornes a connectar el servidor, usarà el mateix local de Waitron Cloud.",
-  "cloud.remote_local": "Accés remot en este servidor",
+    "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció.",
+  "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
-    "Ajuda a millorar Waitron enviant els codis d’error, els orígens, la versió de Waitron, les hores i els recomptes. Els informes es vinculen al registre d’este servidor a Cloud.",
-  "cloud.error_reports_no_example": "No hi ha cap informe d’exemple per a esta versió de Waitron.",
-  "cloud.remote_on": "Activat a Serveis al núvol · connexió sense comprovar ací",
-  "cloud.remote_off": "Desactivat a Serveis al núvol · desconnexió sense comprovar ací",
-  "cloud.remote_help":
-    "Si ho desactives, es desconnectarà el personal que hi accedix a distància, inclosa la teua sessió si uses l’adreça del personal. Tingues a mà l’adreça local per tornar-ho a activar. L’ús local i els altres serveis de Cloud continuen. Mantín l’accés remot activat si compartixes cartes públiques.",
-  "cloud.remote_off_menu_help":
-    "Els codis QR impresos només obrin la carta amb l’accés remot activat. Per compartir les cartes també cal el certificat del servidor per a la carta dels clients.",
-  "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud.",
+    "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",
+  "cloud.remote_on": "Activat",
+  "cloud.remote_off": "Desactivat",
+  "cloud.remote_off_question": "Vols desactivar l’accés remot?",
+  "cloud.remote_help": "Ara uses esta adreça. El tauler es tancarà ací.",
+  "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":
     "Estos usuaris tenen permís, però encara han de configurar l’autorització de dos factors:",

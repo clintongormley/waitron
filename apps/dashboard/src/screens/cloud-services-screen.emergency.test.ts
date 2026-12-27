@@ -63,6 +63,17 @@ async function open(value: unknown, connected = status, canManageEmergency = fal
 const section = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-emergency]");
 
+async function openEmergency(el: CloudServicesScreen, value: string) {
+  const row = el.shadowRoot!.querySelector("wt-menu-row#emergency-row");
+  expect(row?.getAttribute("value")).toBe(value);
+  const dialog = section(el)!.closest("wt-modal")!;
+  expect(dialog.open).toBe(false);
+  row!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => dialog.open).toBe(true);
+  expect(dialog.heading).toBe(t("cloud.emergency"));
+  await dialog.updateComplete;
+}
+
 it.each([403, 503])(
   "keeps Cloud facts visible when the separate people read fails with %i",
   async (statusCode) => {
@@ -209,7 +220,10 @@ it.each(["setting_off", "level_inactive", "no_payment_method", "not_provisioned"
   async (reason) => {
     const { el } = await open(facts(9000, reason));
     await expect.poll(() => section(el)?.textContent).toContain(t(`cloud.emergency_${reason}`));
-    expect(section(el)!.querySelector('a[href="https://cloud.test/account"]')).not.toBeNull();
+    await openEmergency(el, "Not available");
+    expect(
+      el.shadowRoot!.querySelector('wt-disclosure a[href="https://cloud.test/account"]'),
+    ).not.toBeNull();
   },
 );
 it("a closed card with an address shows the closure and the address row, but no first step", async () => {
@@ -239,6 +253,7 @@ it("shows an explicit unavailable message without inventing an emergency link", 
     prices: { status: "unavailable", reason: "not_published" },
   });
   await expect.poll(() => section(el)?.textContent).toContain(t("cloud.emergency_unavailable"));
+  await openEmergency(el, "");
   expect(section(el)!.textContent).toContain(
     "Cloud may not provide emergency hosting for this venue yet.",
   );
@@ -321,26 +336,14 @@ it("links to the existing recovery-pack dialog on Backups", async () => {
   expect(link!.textContent).toContain(t("cloud.emergency_print_pack"));
 });
 
-it("spaces Print the recovery pack and Open Cloud account apart as an action row", async () => {
+it("keeps Print in Emergency start and the account link only in More", async () => {
   const { el } = await open(facts(), status, true);
-  await expect
-    .poll(() => section(el)?.querySelector(`a[href="${status.accountUrl}"]`))
-    .toBeTruthy();
-  const pack = section(el)!.querySelector<HTMLAnchorElement>(
-    'a[href="/backup?recovery-pack=make"]',
-  )!;
-  const account = section(el)!.querySelector<HTMLAnchorElement>(`a[href="${status.accountUrl}"]`)!;
-  const probe = document.createElement("div");
-  probe.style.width = "var(--wt-space-3)";
-  section(el)!.append(probe);
-  const space = probe.getBoundingClientRect().width;
-  probe.remove();
-  expect(space).toBeGreaterThan(0);
-  const first = pack.getBoundingClientRect();
-  const second = account.getBoundingClientRect();
-  const sameLine = Math.abs(first.top - second.top) < 1;
-  const apart = sameLine ? second.left - first.right : second.top - first.bottom;
-  expect(apart).toBeGreaterThanOrEqual(space - 0.5);
+  await expect.poll(() => section(el)).toBeTruthy();
+  await openEmergency(el, "Available");
+  expect(section(el)!.querySelector('a[href="/backup?recovery-pack=make"]')).not.toBeNull();
+  const links = el.shadowRoot!.querySelectorAll(`a[href="${status.accountUrl}"]`);
+  expect(links).toHaveLength(1);
+  expect(links[0]!.closest("wt-disclosure")).not.toBeNull();
 });
 
 it("names each failed Cloud read separately when the box answers", async () => {
@@ -444,12 +447,20 @@ it.each(["billing", "emergency"])(
     expect(cards(el)).toEqual(other);
     await read(service, offered);
     await expect.poll(() => cards(el)).toEqual(["billing", "emergency"]);
+    const dialog = () =>
+      el.shadowRoot!.querySelector(`[data-test=cloud-${service}]`)!.closest("wt-modal")!;
+    el.shadowRoot!.querySelector("#" + service + "-row")!
+      .shadowRoot!.querySelector("button")!
+      .click();
+    await expect.poll(() => dialog().open).toBe(true);
     await read(service, () => Response.json(null));
     await expect.poll(() => cards(el)).toEqual(other);
+    await read(service, offered);
+    expect(dialog().open).toBe(false);
   },
 );
 
-it("keeps one Open Cloud account link beside the connection's actions while neither card is drawn", async () => {
+it("keeps one Open Cloud account link in More while details load, fail and return", async () => {
   let release!: (response: Response) => void;
   const { el, host, read } = await openWith({
     billing: () => Response.json(null),
@@ -457,18 +468,20 @@ it("keeps one Open Cloud account link beside the connection's actions while neit
   });
   const links = () =>
     [...el.shadowRoot!.querySelectorAll(`a[href="${status.accountUrl}"]`)].map(
-      (link) => link.closest("section, .actions")!.id || link.closest("section")!.dataset.test,
+      (link) => link.closest("wt-disclosure")?.heading,
     );
-  await expect.poll(() => el.shadowRoot!.querySelector("#connection-actions")).not.toBeNull();
-  await new Promise((r) => setTimeout(r, 100));
-  expect(links()).toEqual([]);
+  await expect.poll(() => release).toBeDefined();
+  expect(links()).toEqual(["More"]);
   release(Response.json(null));
-  await expect.poll(links).toEqual(["connection-actions"]);
+  await read("emergency", () => Response.json(null));
+  expect(
+    el.shadowRoot!.querySelector('wt-menu-row[href="/backup"]')!.getBoundingClientRect().height,
+  ).toBeGreaterThan(56);
   await expectNoA11yViolations(host);
   await read("emergency", down);
-  expect(links()).toEqual(["connection-actions"]);
+  expect(links()).toEqual(["More"]);
   await read("billing", () => Response.json(plan));
-  await expect.poll(links).toEqual(["cloud-billing"]);
+  await expect.poll(links).toEqual(["More"]);
 });
 
 const failures = (el: CloudServicesScreen) =>

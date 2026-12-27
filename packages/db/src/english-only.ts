@@ -110,7 +110,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/dashboard/src/screens/cloud-services-screen.tunnel.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 5,
+    findings: 4,
   },
   "apps/dashboard/src/screens/content-languages-screen.test.ts": {
     reason: DASHBOARD_WORDING,
