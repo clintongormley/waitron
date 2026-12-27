@@ -73,6 +73,8 @@ files:
 - apps/server/src/till-api.move-dishes.test.ts
 - apps/server/src/today-names.test.ts
 - apps/server/src/waiting-course-copy.test.ts
+- docs/backlog.md
+- docs/backlog/kitchen.md
 - docs/superpowers/plans/2026-12-27-i-a2513-kitchen-tickets.md
 - packages/db/drizzle/0000_baseline.sql
 - packages/db/drizzle/meta/0000_snapshot.json

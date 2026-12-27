@@ -701,7 +701,7 @@ export async function readOriginalReceiptPrints(
 function originalReceiptOf(
   jobs: readonly {
     id: string;
-    status: "queued" | "printing" | "failed" | "done";
+    status: typeof printJobs.$inferSelect.status;
     attempts: number;
     kind: typeof printJobs.$inferSelect.kind;
     lastError: string | null;
@@ -717,7 +717,7 @@ function originalReceiptOf(
 ): OriginalReceiptPrint {
   // A completed original attempt remains complete even if a later resend fails.
   const job = jobs.find((candidate) => candidate.status === "done") ?? jobs[0];
-  if (job === undefined) return { status: "not_queued" };
+  if (job === undefined || job.status === "skipped") return { status: "not_queued" };
   const handedOver = jobs.find((candidate) => candidate.handedOverBy !== null);
   const targetDeleted = job.printerDeletedAt !== null;
   const chosen = job.chosen === null ? undefined : chosenNames.get(job.chosen);

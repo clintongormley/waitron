@@ -155,7 +155,12 @@ export async function copyKitchenPrintLinks(
     .where(inArray(kitchenPrintJobLines.workingOrderLineId, [...lineIds]));
   const jobStations = new Set(carried.map((row) => `${row.printJobId}|${row.stationId}`));
   const copies = (await readUncoveredLinks(tx, fromOrderId))
-    .filter((row) => row.status !== "done" && jobStations.has(`${row.printJobId}|${row.stationId}`))
+    .filter(
+      (row) =>
+        row.status !== "done" &&
+        row.status !== "skipped" &&
+        jobStations.has(`${row.printJobId}|${row.stationId}`),
+    )
     .map(({ printJobId, stationId, createdAt }) => ({ printJobId, stationId, createdAt }));
   await writeLinksAfter(tx, toOrderId, copies);
 }

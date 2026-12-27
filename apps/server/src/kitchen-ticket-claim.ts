@@ -1,5 +1,4 @@
 import { type Transaction, printJobs } from "@waitron/db";
-import { KITCHEN_SKIPPED, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { sql } from "drizzle-orm";
 import { inIds } from "./in-ids.js";
 import { kitchenWork } from "./kitchen-ticket-state.js";
@@ -22,8 +21,7 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
           where l.print_job_id = p.id and ${kitchenWork()}
         )
     )
-    update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
-      next_attempt_at = null, last_error = ${KITCHEN_SKIPPED}
+    update print_jobs set status = 'skipped', next_attempt_at = null
     where id in (
       select id from finished
       union all
@@ -40,7 +38,7 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
           select 1 from json_each(p.doc, '$.sourceIds') source
           left join print_jobs j on j.id = source.value
           where j.id is null or j.claimed_at is not null
-            or (j.last_error is not ${KITCHEN_SKIPPED} and j.id not in (select id from finished))
+            or (j.status <> 'skipped' and j.id not in (select id from finished))
         )
     ) returning id`);
   return new Set(skipped.rows.map((row) => row.id));

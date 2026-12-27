@@ -7,7 +7,7 @@ import {
   withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
-import { KITCHEN_SKIPPED, MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
 import {
   isStuckJob,
@@ -65,7 +65,6 @@ export function recentFailedPrintJobs(tx: Transaction) {
     .where(
       and(
         eq(printJobs.status, "failed"),
-        sql`${printJobs.lastError} is not ${KITCHEN_SKIPPED}`,
         or(ne(printJobs.kind, "document"), gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
       ),
     )

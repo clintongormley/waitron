@@ -39,7 +39,7 @@ const deliveryFailure = enumType([
   "print_job.stopped_answering",
   "print_job.delivery_failed",
 ]);
-export const printJobStatus = enumType(["queued", "printing", "done", "failed"]);
+export const printJobStatus = enumType(["queued", "printing", "done", "failed", "skipped"]);
 const printoutKind = enumType([
   "width_test",
   "test_page",

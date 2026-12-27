@@ -92,7 +92,9 @@ it("skips served and cancelled tickets and their unseen cancellation in one pull
     expect(skipped).toHaveLength(3);
     for (const job of skipped) {
       expect(job).toMatchObject({
-        status: "failed",
+        status: "skipped",
+        attempts: 0,
+        lastError: null,
         claimedAt: null,
         deliveredAt: null,
         nextAttemptAt: null,
@@ -216,7 +218,7 @@ it("ends finished tickets in the same batch even behind live work", async () => 
   await asApp((tx) => serveLine(tx, cfg, served, 1));
   const [live, finished] = await asApp(printJobsFor);
   expect((await pull()).map((j) => j.id)).toEqual([live!.id]);
-  expect((await asApp(printJobsFor)).find((j) => j.id === finished!.id)?.status).toBe("failed");
+  expect((await asApp(printJobsFor)).find((j) => j.id === finished!.id)?.status).toBe("skipped");
 });
 
 it("keeps a live allergy correction after Undo Served even if the original was skipped", async () => {

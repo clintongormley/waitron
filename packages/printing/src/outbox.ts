@@ -150,7 +150,6 @@ export function canResendPrintJob(job: {
 }): boolean {
   return (
     job.kind === "document" &&
-    job.lastError !== KITCHEN_SKIPPED &&
     job.lastError !== PRINTER_DELETED &&
     ((job.status === "done" && job.receiptCopy !== false) ||
       (job.status === "failed" && job.attempts >= MAX_DELIVERY_ATTEMPTS))
@@ -159,7 +158,6 @@ export function canResendPrintJob(job: {
 
 /** The `last_error` of a job {@link endMovedPrintJob} ended: a code the dashboard words. */
 export const PRINT_JOB_MOVED = "print_job.moved";
-export const KITCHEN_SKIPPED = "kitchen.skipped";
 
 /**
  * Ends a document job still waiting on its printer, so it never prints there once it is reprinted

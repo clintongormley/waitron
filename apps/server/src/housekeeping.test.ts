@@ -471,6 +471,8 @@ describe("print payload housekeeping", () => {
     const p = await printer();
     const cases = [
       [{ status: "done" }, 0],
+      [{ status: "skipped" }, 0],
+      [{ status: "skipped", createdAt: "2026-11-07T04:00:00.000Z" }, 3],
       [{ status: "done", createdAt: "2026-11-07T04:00:00.000Z" }, 3],
       [{ status: "done", createdAt: "2026-11-07T03:59:59.999Z" }, 0],
       [{ status: "done", createdAt: "2026-11-13T04:00:00.000Z" }, 3],
@@ -484,7 +486,7 @@ describe("print payload housekeeping", () => {
     ] as const;
     for (const [patch] of cases) await job(p.id, patch);
     const before = await suite.db.select().from(printJobs);
-    expect(await clearOldPrintPayloads(suite.db, now, new AbortController().signal)).toBe(4);
+    expect(await clearOldPrintPayloads(suite.db, now, new AbortController().signal)).toBe(5);
     expect(lengths()).toEqual(cases.map(([, want]) => ({ size: want, storage: "blob" })));
     const after = await suite.db.select().from(printJobs);
     expect(after.map((row) => ({ ...row, payload: null }))).toEqual(

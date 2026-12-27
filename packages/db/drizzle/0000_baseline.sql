@@ -1105,7 +1105,7 @@ CREATE TABLE `print_jobs` (
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`tender_refund_id`) REFERENCES `refunds`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "print_jobs_kind_ck" CHECK("print_jobs"."kind" in ('document', 'drawer', 'a4')),
-	CONSTRAINT "print_jobs_status_ck" CHECK("print_jobs"."status" in ('queued', 'printing', 'done', 'failed')),
+	CONSTRAINT "print_jobs_status_ck" CHECK("print_jobs"."status" in ('queued', 'printing', 'done', 'failed', 'skipped')),
 	CONSTRAINT "print_jobs_printout_kind_ck" CHECK("print_jobs"."printout_kind" in ('width_test', 'test_page', 'sample_receipt', 'equipment_label', 'drawer_close', 'report', 'collection_ticket', 'payment_slip', 'kitchen_notice')),
 	CONSTRAINT "print_jobs_delivery_failure_ck" CHECK("print_jobs"."last_delivery_failure" in ('print_job.could_not_connect', 'print_job.connection_refused', 'print_job.stopped_answering', 'print_job.delivery_failed')),
 	CONSTRAINT "print_jobs_delivery_failure_pair_ck" CHECK(("print_jobs"."last_delivery_failure" is null) = ("print_jobs"."last_delivery_failure_at" is null)),
