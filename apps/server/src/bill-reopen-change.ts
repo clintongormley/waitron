@@ -198,7 +198,15 @@ export async function changeSinceLastClose(
   });
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
   let drafts = draftsOf(slots, new Set(), billId, onBill);
-  if (returned.closedThere || (returned.some && drafts.length + deductions.length === 0))
+  // With the same dishes and figures, all that changed since is an advance and its own receipt.
+  const onlyAdvances =
+    returned.dishesClosedThere &&
+    vatBreakdown.every(({ base, tax }) => decimalToCents(base) + decimalToCents(tax) === 0);
+  if (
+    returned.closedThere ||
+    onlyAdvances ||
+    (returned.some && drafts.length + deductions.length === 0)
+  )
     return { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));

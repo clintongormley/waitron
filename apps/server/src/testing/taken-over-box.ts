@@ -55,13 +55,17 @@ export async function takeOverOnCopy(from: AdvanceVenue, series = "N"): Promise<
   return { ...from, venue: { ...from.venue, db, cfg, backend, app } };
 }
 
-/** The records `old` made come back to `to`, as when the old box is switched on again. */
-export async function comesBack(old: AdvanceVenue, to: AdvanceVenue): Promise<void> {
+/** The records `old` made come back to `to` at `now`, as when the old box is switched on again. */
+export async function comesBack(
+  old: AdvanceVenue,
+  to: AdvanceVenue,
+  now = new Date(),
+): Promise<void> {
   const source = old.venue.cfg.nodeId;
   const originals = await inTx(old.venue, (tx) => returns.readReturnedOriginals(tx, source));
   for (const batch of returns.makeReturnedBatches(originals))
     expect(
-      await inTx(to.venue, (tx) => returns.receiveReturnedOriginals(tx, source, batch, new Date())),
+      await inTx(to.venue, (tx) => returns.receiveReturnedOriginals(tx, source, batch, now)),
     ).toMatchObject({ complete: true });
 }
 
