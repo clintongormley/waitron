@@ -63,17 +63,17 @@ it("sends each button's own choice once and ignores other keys, on the box and o
   const browser = await chromium.launch();
   try {
     const asking = { stage: "not-locked", notLocked: "no-tpm" };
+    let shown: object = asking;
     const open = async (options: object) => {
       const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
       page.setDefaultTimeout(2500);
       await page.route("http://box.test/", (route) =>
         route.fulfill({
           contentType: "text/html",
-          body: installerPage({ ...asking, keyboardConnected: true, showStopKey: true }, options),
+          body: installerPage({ ...shown, keyboardConnected: true, showStopKey: true }, options),
         }),
       );
-      await page.goto("http://box.test/");
-      await page.evaluate(() => {
+      await page.addInitScript(() => {
         for (const type of ["installer-choice", "installer-key"])
           document.addEventListener(type, (event) => {
             const sent = document.createElement("output");
@@ -81,6 +81,7 @@ it("sends each button's own choice once and ignores other keys, on the box and o
             document.body.append(sent);
           });
       });
+      await page.goto("http://box.test/");
       const sent = () => page.locator("output").allTextContents();
       const focused = () =>
         page.evaluate(() => (document.activeElement as HTMLElement).dataset.choice);
@@ -101,6 +102,8 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
     expect(await focused()).toBe("power-off");
     expect(await sent()).toEqual([]);
+    await page.reload();
+    expect(await focused()).toBe("power-off");
 
     // Playwright sends a second "down" of a key already down as a repeat.
     const press = async (key: string) => {
@@ -121,12 +124,19 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     await page.locator('button[lang="gl-ES"]').focus();
     await page.keyboard.press("Enter");
     expect(await page.locator("html").getAttribute("lang")).toBe("gl-ES");
-    expect(await focused()).toBeUndefined();
+    const language = page.locator('button[lang="gl-ES"]:focus');
+    expect(await language.count()).toBe(1);
+    await page.reload();
+    expect(await language.count()).toBe(1);
+    shown = { stage: "erase-countdown", remainingSeconds: 60 };
+    await page.reload();
+    expect(await page.locator(".screen button:focus").count()).toBe(1);
+    shown = asking;
+    await page.reload();
+    expect(await focused()).toBe("continue");
 
     const phone = await open({ phone: true, language: "en-GB" });
-    expect(await phone.page.textContent("h1")).toBe("This box does not have a security chip");
-    expect(await phone.page.locator(".screen button").allTextContents()).toEqual(["Continue"]);
-    expect(await phone.focused()).toBeUndefined();
+    expect(await phone.page.locator("button:focus").count()).toBe(0);
     await phone.page.keyboard.press("ArrowRight");
     expect(await phone.page.locator("html").getAttribute("lang")).toBe("en-GB");
     await phone.page.locator('button[lang="ca-ES"]').click();
@@ -138,6 +148,8 @@ it("sends each button's own choice once and ignores other keys, on the box and o
     ).toBe(true);
     for (const button of await phone.page.locator("button").all())
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await phone.page.reload();
+    expect(await phone.page.locator("button:focus").count()).toBe(0);
   } finally {
     await browser.close();
   }

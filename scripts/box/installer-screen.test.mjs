@@ -101,6 +101,21 @@ it("offers Reinstall only when available and explains a disk refusal", () => {
   expect(show("disk-too-small")).not.toContain(">" + es("reinstall") + "</button>");
 });
 
+it("never names the restaurant on a phone, and gives it no Stop or Reinstall", () => {
+  for (const stage of ["waitron-found", "reinstall-screen", "erase-countdown"]) {
+    const returnNotice = { tag: { name: "Bar West", live: true }, reinstallBlockedBy: null };
+    const html = installerPage(
+      { ...initial, stage, returnNotice, showStopKey: true, remainingSeconds: 9 },
+      { phone: true },
+    );
+    expect(html).not.toContain("Bar West");
+    for (const t of languages.map(words))
+      for (const text of [t("live"), t("stop") + "</button>", t("reinstall") + "</button>"])
+        expect(html).not.toContain(">" + text);
+    expect(html).toContain(es(stage === "erase-countdown" ? "willInstall" : "hasPublic"));
+  }
+});
+
 describe("asking before the disk is left not locked", () => {
   const address = "http://192.168.1.20/";
   const code = '<div class="code"><svg';

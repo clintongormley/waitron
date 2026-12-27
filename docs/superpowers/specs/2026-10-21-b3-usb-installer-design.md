@@ -911,8 +911,8 @@ every receipt anyway.
 
 ### 7.7 A box with no security chip, or with Secure Boot off
 
-> **2026-12-27 (A2511):** the refusals below, and in §5 step 2, §13 and §16, are replaced. The owner
-> decided that the installer says what is missing and that anybody who steals the disk can read
+> **2026-12-27 (A2511):** the refusals below, and in §5 step 2, §13, §16 and §19 item 2, are replaced. The
+> owner decided that the installer says what is missing and that anybody who steals the disk can read
 > everything on it, and then waits, with no time limit, for **Continue** or **Cancel**. It downloads
 > and erases nothing before **Continue**. **Cancel** switches the box off. A phone on the same network
 > offers only **Continue**. A box that already has Waitron starts as before; the page comes after

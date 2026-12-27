@@ -379,7 +379,6 @@ function connected(state) {
   if (state.clockSet) return download(state);
   return decide(state, "set-clock", {
     phase: "clock",
-    heldOnline: false,
     message: message("installer.setting_clock"),
   });
 }

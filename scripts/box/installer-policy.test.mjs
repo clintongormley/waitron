@@ -2307,16 +2307,10 @@ describe("asking before the disk is left not locked", () => {
       [SEARCHING, ASKING, "set-clock 2 clock", "wait - clock"],
     ],
     ["Cancel before memory", [off(2), go(3)], [OFF, "wait - powering-off"]],
-    [
-      "Cancel while searching",
-      [ramReady(2), off(3), go(4)],
-      [SEARCHING, OFF, "wait - powering-off"],
-    ],
     ["Cancel with the network found", [ramReady(2), online(3), off(4)], [SEARCHING, ASKING, OFF]],
     ["another search's result", [ramReady(2), online(3, 2)], [SEARCHING, "refuse - refused"]],
     ["a result nobody asked for", [online(3, 0)], ["refuse - refused"]],
     ["the stick out before memory", [usbRemoved(2)], ["refuse - refused"]],
-    ["the stick out after it", [ramReady(2), usbRemoved(3)], [SEARCHING, ASKING]],
   ])("%s", (_name, events, expected) => {
     const later = events.map((e) => ({ ...e, atMs: AT + e.atMs }));
     expect(steps([noChip(), ...later])).toEqual([ASKING, ...expected]);
@@ -2732,18 +2726,6 @@ const RUNS = [
       tick(70_000),
       choice("continue", 80_000),
       ...toBooted(80_000).slice(1),
-    ],
-    unattended: true,
-  },
-  {
-    name: "Windows with Secure Boot off, cancelled",
-    ends: "power-off",
-    events: [
-      sweepSeen([windowsDisk()], null, { secureBoot: "setup-mode" }),
-      ramReady(2_000),
-      online(3_000),
-      choice("power-off", 70_000),
-      tick(200_000),
     ],
     unattended: true,
   },

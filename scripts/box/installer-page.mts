@@ -76,7 +76,7 @@ function content(s: Screen, code: string, input: boolean, phone: boolean) {
   const actions = (buttons: string) => `<div class="box-form recovery-actions">${buttons}</div>`;
   const button = (key: string) =>
     input ? actions(`<button type="button" class="secondary">${t(key)}</button>`) : "";
-  const tag = s.returnNotice?.tag;
+  const tag = phone ? null : s.returnNotice?.tag;
   const has = h(tag ? t("has", { name: escapeHtml(tag.name) }) : t("hasPublic"));
   const stop = (label: string, detail: string) =>
     `<div class="stop">${warning}${h(label)}${p(detail)}</div>`;
@@ -152,7 +152,7 @@ const controls = `<script>
 const buttons = [...document.querySelectorAll(".box-languages button")];
 const panel = document.querySelector(".screen > div");
 const ownChoices = panel.querySelector("[data-choice]");
-const phone = panel.parentElement.hasAttribute("data-phone");
+const { phone, stage } = panel.parentElement.dataset;
 function focusAction() { (panel.querySelector("[data-choice=continue]") ?? panel.querySelector("button"))?.focus(); }
 function choose(button) {
  button.closest("nav").setAttribute("aria-label", button.dataset.label);
@@ -174,7 +174,20 @@ try {
    panel.replaceChildren(document.getElementById(lang).content.cloneNode(true));
  }
 } catch {}
-if (!phone) focusAction();
+let focused;
+try {
+ const [page, control] = (sessionStorage.getItem("installer-focus") ?? "").split("|");
+ if (page === stage) focused = document.querySelector(control);
+ else sessionStorage.removeItem("installer-focus");
+} catch {}
+if (phone === undefined) {
+ if (focused) focused.focus();
+ else focusAction();
+ if (ownChoices) document.addEventListener("focusin", ({ target }) => {
+  const control = target.dataset.choice ? "[data-choice=" + target.dataset.choice + "]" : ".box-languages [lang=" + target.lang + "]";
+  try { sessionStorage.setItem("installer-focus", stage + "|" + control); } catch {}
+ });
+}
 function press() { document.dispatchEvent(new Event("installer-key")); }
 panel.onclick = event => {
  const button = event.target.closest("button");
@@ -197,7 +210,8 @@ if (document.querySelector(".box-languages kbd")) document.addEventListener("key
 }
 </script>`;
 
-/** `phone` is the page anyone on the network can open: it never offers to switch the box off. */
+/** `phone` is the page anyone on the network can open: it never names the venue, stops anything or
+ * switches the box off. */
 export function installerPage(
   screen: Screen,
   { pointer = false, phone = false, language = "es-ES" } = {},
@@ -220,7 +234,7 @@ export function installerPage(
           ? screen.address
           : null;
   const qr = link ? `<div class="code">${qrSvg(link)}</div>` : "";
-  const body = `<div class="screen${qr ? "" : " alone"}"${phone ? " data-phone" : ""}><div>${content(screen, first, action, phone)}</div>${qr}</div>`;
+  const body = `<div class="screen${qr ? "" : " alone"}" data-stage="${screen.stage}"${phone ? " data-phone" : ""}><div>${content(screen, first, action, phone)}</div>${qr}</div>`;
   const bodyEnd =
     choices
       .map(
