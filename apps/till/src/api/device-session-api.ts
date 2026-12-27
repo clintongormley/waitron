@@ -1,4 +1,4 @@
-import { PERSON_HEADER } from "@waitron/shared";
+import { PERSON_HEADER, DEVICE_CLOCK_HEADER } from "@waitron/shared";
 import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/module";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
@@ -517,7 +517,7 @@ export class DeviceSessionApi extends MenuApi {
       "GET",
       undefined,
       options.signal,
-      { headers: { "x-waitron-device-clock": String(Date.now()) } },
+      { headers: { [DEVICE_CLOCK_HEADER]: String(Date.now()) } },
     );
   }
   /**

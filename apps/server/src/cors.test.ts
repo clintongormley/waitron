@@ -1,3 +1,5 @@
+import { BUILD_HEADER, PERSON_HEADER, REQUEST_ID_HEADER, LIVE_HEADER } from "@waitron/shared";
+import { DEV_DEVICE_HEADER, DEVICE_CLOCK_HEADER } from "./device-session.js";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import { corsForVenue } from "./cors.js";
@@ -90,4 +92,31 @@ describe("corsForVenue", () => {
       "x-waitron-device-clock",
     );
   });
+});
+
+it("allows the device request headers and exposes the answering box's build", async () => {
+  const origin = "https://cloud.deli.test";
+  const names = [
+    "content-type",
+    DEV_DEVICE_HEADER,
+    DEVICE_CLOCK_HEADER,
+    PERSON_HEADER,
+    REQUEST_ID_HEADER,
+    LIVE_HEADER,
+  ];
+  const preflight = await app().request("/api/till", {
+    method: "OPTIONS",
+    headers: {
+      origin,
+      "access-control-request-method": "GET",
+      "access-control-request-headers": names.join(","),
+    },
+  });
+  expect(
+    preflight.headers.get("access-control-allow-headers")?.toLowerCase().split(/,\s*/),
+  ).toEqual(expect.arrayContaining(names));
+  const reply = await app().request("/api/till", { headers: { origin } });
+  expect(reply.headers.get("access-control-expose-headers")?.toLowerCase().split(/,\s*/)).toContain(
+    BUILD_HEADER,
+  );
 });
