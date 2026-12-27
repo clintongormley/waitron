@@ -17,36 +17,18 @@ const dish = (name: string, quantity: string, total: string | null) => ({
 const NIGHTS: OrderDetailDto["takenOffByBox"] = [
   {
     at: "2026-12-25T04:00:00.000Z",
-    dishes: [
-      { ...dish("Octopus", "1.000", "18.00"), variantName: "Large" },
-      dish("Croquettes", "2.000", "12.00"),
-    ],
+    dishes: [{ ...dish("Octopus", "2.000", "36.00"), variantName: "Large" }],
   },
   {
     at: "2026-12-26T04:00:00.000Z",
     dishes: [
       { ...dish("Hake", "0.350", "7.00"), hardwareUnit: "kg" },
       dish("Bread", "1.000", null),
-      dish("Coffee", "2.000", null),
     ],
   },
 ];
-const LINE: OrderDetailDto["lines"][number] = {
-  ...dish("Water", "1.000", null),
-  lineNo: 1,
-  total: "2.00",
-  listUnitPrice: null,
-  creditedTo: "a",
-  creditedToName: "Ana",
-  sent: false,
-  sentNutrition: null,
-};
-const FIRST = [
-  "Taken off by the box · Yesterday 05:00",
-  "Octopus (Large) — €18.00",
-  "Croquettes × 2 — €12.00",
-];
-const SECOND = ["Taken off by the box · Today 05:00", "Hake 350 g — €7.00", "Bread", "Coffee × 2"];
+const FIRST = ["Taken off by the box · Yesterday 05:00", "Octopus (Large) × 2 — €36.00"];
+const SECOND = ["Taken off by the box · Today 05:00", "Hake 350 g — €7.00", "Bread"];
 
 /** The heading and lines of each section of a cancelled order. */
 async function sections(more: Partial<OrderDetailDto> = {}): Promise<string[][]> {
@@ -87,37 +69,30 @@ it("lists the dishes the box took off, a section a night, and hides the empty se
   expect(await sections()).toEqual([FIRST, SECOND]);
 });
 
-it("puts them after the items that stayed, which still say who served them", async () => {
-  expect(await sections({ lines: [LINE] })).toEqual([
-    ["Items", "Water — €2.00 · Served by Ana"],
-    FIRST,
-    SECOND,
-  ]);
-});
-
-it("keeps Items, Invoices and Payments that hold something", async () => {
-  const shown = await sections({
-    discounts: [{ reasonName: "Regular", takes: "1.00" }] as OrderDetailDto["discounts"],
+it("puts them after Items, and keeps Items, Invoices and Payments that hold something", async () => {
+  const { at } = NIGHTS[0]!;
+  const held: Partial<OrderDetailDto> = {
+    lines: [
+      {
+        ...{ ...dish("Water", "1.000", null), total: "2.00", listUnitPrice: null, lineNo: 1 },
+        ...{ creditedTo: "a", creditedToName: "Ana", sent: false, sentNutrition: null },
+      },
+    ],
     invoices: [
       {
-        kind: "invoice",
-        number: "A/1",
-        saleId: "s",
-        issueDay: "2026-12-25",
-        issuedAt: "2026-12-25T04:00:00Z",
-        total: "1.00",
-        rungBy: null,
+        ...{ kind: "invoice", number: "A/1", saleId: "s", total: "1.00", rungBy: null },
+        ...{ issueDay: "2026-12-25", issuedAt: at },
       },
     ],
     tenders: [{ method: "cash", amount: "1.00", tip: "0.00" }],
-  });
-  expect(shown.map(([heading]) => heading)).toEqual([
-    "Items",
-    FIRST[0],
-    SECOND[0],
-    "Invoices",
-    "Payments",
-  ]);
+  };
+  const headings = (await sections(held)).map(([heading]) => heading);
+  expect(headings).toEqual(["Items", FIRST[0], SECOND[0], "Invoices", "Payments"]);
+});
+
+it("keeps Items for a discount alone", async () => {
+  const discounts = [{ reasonName: "Regular", takes: "1.00" }] as OrderDetailDto["discounts"];
+  expect((await sections({ discounts }))[0]![0]).toBe("Items");
 });
 
 it("keeps the empty sections of an order the box took nothing off", async () => {

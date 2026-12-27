@@ -20,6 +20,7 @@ import {
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readOrderDetail } from "./orders-detail.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { addDish } from "./testing/added-dish.js";
@@ -693,6 +694,10 @@ describe("the day close on a set menu with a dish never sent", () => {
         total: 600,
       });
       expect(filedFor(venue.db, bill.tabId)).toEqual([{ total: 600, vat: ["5.45 + 0.55"] }]);
+      const { takenOffByBox } = await inTx(venue, (tx) =>
+        readOrderDetail(tx, bill.tabId, "all", false),
+      );
+      expect(takenOffByBox).toMatchObject([{ dishes: [{ name: "Hake", total: null }] }]);
     },
   );
 

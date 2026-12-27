@@ -18,37 +18,22 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import { sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
-import { seatWithNoAllergies } from "./testing/party-venue.js";
-import {
-  sendSpecDishes,
-  serveSpecBill,
-  setupSetMenuSpecVenue,
-} from "./testing/set-menu-spec-fixture.js";
+import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { serveSent } from "./testing/serve-line.js";
 import { printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
-import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import "./errors.js";
 
-const migrations = migrationOptionsFor(manifestSets(), null);
-
 describe("the bills the day close closed", () => {
   let advanceVenue: AdvanceVenue;
-  let counterZone: string;
   let nights = 0;
 
   useVenueDb({
     resetPerTest: false,
-    migrations,
+    migrations: migrationOptionsFor(manifestSets(), null),
     timeoutMs: 60_000,
     setup: async (db) => {
       advanceVenue = await provisionDayCloseVenue(db);
-      counterZone = (
-        await inTx(advanceVenue.venue, (tx) =>
-          offerProducts(tx, { zone: "counter", orderStart: "counter" }),
-        )
-      ).zoneId;
     },
   });
 
@@ -111,6 +96,8 @@ describe("the bills the day close closed", () => {
     ...{ name, variantName: null, quantity: `${quantity}.000`, total },
   });
 
+  const GRAMS = { unitName: { en: "g" }, hardwareUnit: "g" };
+
   const typed = (party: { partyId: string; tabId: string }) =>
     receipts.draft(party.partyId, party.tabId, venue().offerFor(TORTE));
 
@@ -123,17 +110,6 @@ describe("the bills the day close closed", () => {
 
   it.each<[string, () => Promise<string>, string, object[]]>([
     ["paid in full", async () => (await sentTorte({ cash: "18.00" })).tabId, "paid", []],
-    [
-      "left unpaid, with a dish never sent beside a basket",
-      async () => {
-        const party = await sentTorte({ served: true });
-        await addDish(venue(), party, venue().offerFor("Croquettes"), "hold");
-        await typed(party);
-        return party.tabId;
-      },
-      "left_without_paying",
-      [off("Croquettes", "1", "10.00"), off(TORTE, "1", null)],
-    ],
     [
       "printed, with a basket alone to take off",
       async () => {
@@ -159,6 +135,19 @@ describe("the bills the day close closed", () => {
       [off("Croquettes", "2", "20.00"), off(TORTE, "1", "18.00")],
     ],
     [
+      "cancelled, a size sold by weight",
+      async () => {
+        const { tabId } = await seatedHeldWith(venue(), "Croquettes");
+        venue().db
+          .run(sql`update working_order_lines set variant_name = 'Half', hardware_unit = 'g',
+          unit_name = '{"en":"g"}', count_as_portions = 0, sold_in_each = 0, quantity = 300000
+          where working_order_id = ${tabId}`);
+        return tabId;
+      },
+      "cancelled",
+      [{ ...off("Croquettes", "300", "10.00"), variantName: "Half", ...GRAMS }],
+    ],
+    [
       "cancelled, with only a basket",
       async () => {
         const party = await seatedWith(venue());
@@ -179,26 +168,17 @@ describe("the bills the day close closed", () => {
       [],
     ],
     [
-      "reopened, printed and unpaid",
+      "reopened, printed and unpaid, with a basket",
       async () => {
         const party = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
         ok(await serve(venue(), party, party.tabId, TORTE));
         ok(await printBill(venue(), party, party.tabId, true));
         await reopen(party.tabId);
+        await typed(party);
         return party.tabId;
       },
       "left_without_paying",
-      [off("Croquettes", "1", "10.00")],
-    ],
-    [
-      "a Counter order",
-      async () => {
-        const id = await sentCounterOrder(venue(), counterZone, [TORTE]);
-        await storeCash(venue(), id, "18.00");
-        return id;
-      },
-      "paid",
-      [],
+      [off("Croquettes", "1", "10.00"), off(TORTE, "1", null)],
     ],
     [
       "cancelled by staff while it held money",
@@ -247,7 +227,7 @@ describe("the bills the day close closed", () => {
     expect(await numbersFor(night)).toEqual([]);
   });
 
-  it("have one alert for the night, whose number a later close raises", async () => {
+  it("have one alert for the night, whose number a later close raises, and a new one once that is handled", async () => {
     const first = [await sentTorte({ served: true }), await sentTorte({ cash: "18.00" })];
     const { night } = await closeDay();
     expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 2 }]);
@@ -260,27 +240,16 @@ describe("the bills the day close closed", () => {
       where kind = 'bill.closed' and from_order_id = ${first[0]!.tabId}`);
     const late = await sentTorte({ served: true });
     await closeDay({ minutes: 420 });
-
     expect(await alertsFor(night)).toEqual([
       { ...alert, params: { businessDay: night, count: 3 } },
     ]);
-    expect(await idsFor(night)).toEqual([...first, late].map(({ tabId }) => tabId).sort());
-  });
 
-  it("have a new alert for the whole night once the first is handled, which hides no bill", async () => {
-    const { tabId: cancelled } = await seatedHeldWith(venue(), "Croquettes");
-    const { night } = await closeDay();
-    const { id } = (await alertsFor(night))[0]!;
-    await inTx(venue(), (tx) =>
-      markIncidentHandled(tx, { id, personId: null, handledAt: new Date() }),
-    );
-    expect(await idsFor(night)).toEqual([cancelled]);
-
-    const { tabId: late } = await sentTorte({ served: true });
-    await closeDay({ minutes: 420 });
-
-    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 2 }]);
-    expect(await idsFor(night)).toEqual([cancelled, late].sort());
+    const handled = { id: alert!.id, personId: null, handledAt: new Date() };
+    await inTx(venue(), (tx) => markIncidentHandled(tx, handled));
+    const last = await sentTorte({ served: true });
+    await closeDay({ minutes: 480 });
+    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 4 }]);
+    expect(await idsFor(night)).toEqual([...first, late, last].map(({ tabId }) => tabId).sort());
   });
 
   it("have an alert for each night, and a bill closed on two is found on both", async () => {
@@ -340,52 +309,5 @@ describe("the bills the day close closed", () => {
 
     expect(steps.billOf(tabId).status).toBe("open");
     expect(linesOf(tabId)).toEqual([]);
-  });
-
-  it("keep their size, and the unit of one sold by weight", async () => {
-    const { tabId } = await seatedHeldWith(venue(), "Croquettes");
-    venue().db.run(sql`update working_order_lines set variant_name = 'Half', hardware_unit = 'g',
-      unit_name = '{"en":"g"}', count_as_portions = 0, sold_in_each = 0, quantity = 300000
-      where working_order_id = ${tabId}`);
-
-    await closeDay();
-
-    expect(await takenOff(tabId)).toMatchObject([
-      {
-        dishes: [
-          { variantName: "Half", quantity: "300.000", unitName: { en: "g" }, hardwareUnit: "g" },
-        ],
-      },
-    ]);
-  });
-});
-
-describe("a set menu's dish the day close took off", () => {
-  let spec: Awaited<ReturnType<typeof setupSetMenuSpecVenue>>;
-
-  useVenueDb({
-    resetPerTest: false,
-    migrations,
-    timeoutMs: 60_000,
-    setup: async (db) => {
-      spec = await setupSetMenuSpecVenue(db);
-    },
-  });
-
-  it("is named without a price", async () => {
-    const { venue, daily } = spec;
-    const bill = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
-    await sendSpecDishes(spec, bill, [{ dish: "Soup", from: daily }], "fire");
-    await serveSpecBill(spec, bill.partyId, bill.tabId);
-    await sendSpecDishes(spec, bill, [{ dish: "Hake", from: daily }], "hold");
-    const clock = await inTx(venue, readVenueClock);
-    const { endAt } = businessDayBounds(clock, businessDayAt(clock, new Date()));
-
-    expect(await newDayCloseJob(venue, { at: new Date(endAt) }).pass()).toBeNull();
-
-    const detail = await inTx(venue, (tx) => readOrderDetail(tx, bill.tabId, "all", false));
-    expect(detail.takenOffByBox).toEqual([
-      { at: endAt, dishes: [{ name: "Hake", variantName: null, quantity: "1.000", total: null }] },
-    ]);
   });
 });

@@ -197,6 +197,7 @@ describe("DashboardApi routes", () => {
       to: "2026-09-02",
       anyDate: false,
       credited: true,
+      closedByBox: true,
       staff: "person-1",
       table: "Table 5",
       q: "A/12",
@@ -208,33 +209,13 @@ describe("DashboardApi routes", () => {
 
     expect(callsOf(fetchImpl)).toEqual([
       [
-        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&staff=person-1&table=Table+5&q=A%2F12&counterLabel=" +
+        "/management-api/orders?status=unpaid&from=2026-09-01&to=2026-09-02&credited=true&closedByBox=true&staff=person-1&table=Table+5&q=A%2F12&counterLabel=" +
           encodeURIComponent(t("orders.counter")) +
           "&page=2&sortKey=invoice&sortDirection=ascending",
         "GET",
         undefined,
       ],
       ["/management-api/orders/bill-1/reprint", "POST", { printerId: "printer-2" }],
-    ]);
-  });
-
-  it("asks for the bills the box closed", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ rows: [] }));
-    await new DashboardApi("", fetchImpl).listOrdersPage({
-      status: "all",
-      anyDate: false,
-      credited: false,
-      closedByBox: true,
-      page: 0,
-      sortKey: "",
-      sortDirection: "descending",
-    });
-    expect(callsOf(fetchImpl)).toEqual([
-      [
-        "/management-api/orders?closedByBox=true&page=0&sortKey=&sortDirection=descending",
-        "GET",
-        undefined,
-      ],
     ]);
   });
 

@@ -1,6 +1,7 @@
 import type { HomeOrder, TranslationQuery } from "./client.js";
 import type { DeleteImpact } from "@waitron/shared";
 import { expect, it, vi } from "vitest";
+import { DEFAULT_ORDERS_FILTER } from "../screens/orders-filter.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { DashboardApi } from "./client.js";
 import { QUERY_DEPENDENCIES, dashboardQuery, type DashboardQueryName } from "./live-queries.js";
@@ -181,16 +182,7 @@ it.each([
   ],
   [
     "listOrdersPage",
-    [
-      {
-        status: "all",
-        anyDate: false,
-        credited: false,
-        page: 0,
-        sortKey: "",
-        sortDirection: "descending",
-      },
-    ],
+    [{ ...DEFAULT_ORDERS_FILTER, page: 0, sortKey: "", sortDirection: "descending" }],
     "order_events",
   ],
   ["getOrder", ["bill-1"], "order_events"],

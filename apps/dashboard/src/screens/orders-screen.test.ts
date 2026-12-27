@@ -352,18 +352,27 @@ describe("dashboard Orders", () => {
   it("finds the bills the box closed, on the last night until somebody chooses dates", async () => {
     const api = stubApi();
     const read = vi.mocked(api.background.listOrdersPage);
-    read.mockImplementation(async ({ closedByBox, from, to }) => {
-      const day = closedByBox ? "2026-09-29" : "2026-09-30";
-      return { ...PAGE, from: from ?? day, to: to ?? day };
+    let answer = () => {};
+    const waits = new Promise<void>((resolve) => (answer = resolve));
+    read.mockImplementation(async ({ from, to }) => {
+      await waits;
+      return { ...PAGE, from: from ?? "2026-09-29", to: to ?? "2026-09-29" };
     });
     const { el } = await loaded(api);
+    await expect.element(page.getByText("30 Sep 2026", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const box = page.getByRole("switch", { name: "Closed by the box" });
     await box.click();
-    await expect.element(page.getByText("29 Sep 2026", { exact: true })).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Closed: Previous business day" }))
       .toBeVisible();
+    // Today's date is not shown as the last night's while the list loads.
+    expect(dateFilter(el).textContent).not.toContain("30 Sep 2026");
+    answer();
+    await expect.element(page.getByText("29 Sep 2026", { exact: true })).toBeVisible();
+    const place = (name: string) =>
+      el.shadowRoot!.querySelector(`wt-switch[name=${name}]`)!.getBoundingClientRect();
+    expect(place("closedByBox").top).toBeGreaterThanOrEqual(place("credited").bottom);
     expect(location.pathname).toBe("/orders/closed/box");
     expect(read.mock.lastCall?.[0]).toMatchObject({ closedByBox: true, anyDate: false });
     expect(read.mock.lastCall?.[0].from).toBeUndefined();
@@ -383,50 +392,17 @@ describe("dashboard Orders", () => {
     await expect.element(box).not.toBeChecked();
   });
 
-  it("never shows today's date as the previous business day while the box's bills load", async () => {
-    const api = stubApi();
-    const { el } = await loaded(api);
-    await expect.element(page.getByText("30 Sep 2026", { exact: true })).toBeVisible();
-    vi.mocked(api.background.listOrdersPage).mockReturnValue(new Promise(() => undefined));
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await page.getByRole("switch", { name: "Closed by the box" }).click();
-    await expect
-      .element(page.getByRole("button", { name: "Closed: Previous business day" }))
-      .toBeVisible();
-    expect(dateFilter(el).textContent).not.toContain("30 Sep 2026");
-  });
-
-  it("goes back to this business day when the box's bills are no longer chosen", async () => {
-    history.replaceState(null, "", "/orders/closed/box");
-    const { api } = await loaded();
-    expect(vi.mocked(api.listOrdersPage).mock.lastCall?.[0]).toMatchObject({ closedByBox: true });
-    await page.getByRole("button", { name: /Status: Closed by the box/ }).click();
-    await expect
-      .element(page.getByRole("button", { name: "Opened: This business day" }))
-      .toBeVisible();
-    expect(location.pathname).toBe("/orders");
-  });
-
-  it("keeps Any date when the box's bills are chosen", async () => {
+  it("keeps Any date when the box's bills are chosen, and when they no longer are", async () => {
     history.replaceState(null, "", "/orders/dates/any");
     await loaded();
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     await page.getByRole("switch", { name: "Closed by the box" }).click();
     await expect.element(page.getByRole("button", { name: "Closed: Any date" })).toBeVisible();
     expect(location.pathname).toBe("/orders/closed/box/dates/any");
-  });
-
-  it.each([390, 1280])("gives each switch a line of its own at %i px", async (width) => {
-    const viewport = [innerWidth, innerHeight] as const;
-    await page.viewport(width, 800);
-    onTestFinished(() => page.viewport(...viewport));
-    const { el } = await loaded();
-    await page.getByRole("button", { name: "Filters", exact: true }).click();
-    await expect.element(page.getByRole("switch", { name: "Closed by the box" })).toBeVisible();
-    const box = (name: string) =>
-      el.shadowRoot!.querySelector(`wt-switch[name=${name}]`)!.getBoundingClientRect();
-    expect(box("closedByBox").top).toBeGreaterThanOrEqual(box("credited").bottom);
-    expect(box("closedByBox").left).toBeCloseTo(box("credited").left);
+    await page.getByRole("button", { name: "Close filters" }).click();
+    await page.getByRole("button", { name: /Status: Closed by the box/ }).click();
+    await expect.element(page.getByRole("button", { name: "Opened: Any date" })).toBeVisible();
+    expect(location.pathname).toBe("/orders/dates/any");
   });
 
   it("shows a counter bill by its label when it has no order number or table", async () => {

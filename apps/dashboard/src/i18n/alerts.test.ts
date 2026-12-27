@@ -240,36 +240,21 @@ it("names unanswered allergy information when a paid order could not be sent", (
 });
 
 it.each([
-  [
-    "en",
-    "The box closed 1 bill at the end of the day.",
-    "The box closed 4 bills at the end of the day.",
-  ],
-  [
-    "es",
-    "El servidor cerró 1 cuenta al final del día.",
-    "El servidor cerró 4 cuentas al final del día.",
-  ],
-  ...["ca-ES", "ca-ES-valencia"].map((locale) => [
-    locale,
-    "El servidor ha tancat 1 compte al final de la jornada.",
-    "El servidor ha tancat 4 comptes al final de la jornada.",
-  ]),
-  [
-    "gl-ES",
-    "O servidor pechou 1 conta ao final do día.",
-    "O servidor pechou 4 contas ao final do día.",
-  ],
-  [
-    "eu-ES",
-    "Waitron zerbitzariak kontu bat itxi du egunaren amaieran.",
-    "Waitron zerbitzariak 4 kontu itxi ditu egunaren amaieran.",
-  ],
-])("says in %s how many bills the box closed at the end of the day", (locale, one, four) => {
-  const message = (count: number) =>
-    alertMessage("bill.closed_at_day_end", { businessDay: "2026-12-25", count }, locale);
-  expect(message(1)).toBe(one);
-  expect(message(4)).toBe(four);
+  ["en", 1, "The box closed 1 bill at the end of the day."],
+  ["en", 4, "The box closed 4 bills at the end of the day."],
+  ["es", 1, "El servidor cerró 1 cuenta al final del día."],
+  ["es", 4, "El servidor cerró 4 cuentas al final del día."],
+  ["ca-ES", 1, "El servidor ha tancat 1 compte al final de la jornada."],
+  ["ca-ES", 4, "El servidor ha tancat 4 comptes al final de la jornada."],
+  ["ca-ES-valencia", 1, "El servidor ha tancat 1 compte al final de la jornada."],
+  ["ca-ES-valencia", 4, "El servidor ha tancat 4 comptes al final de la jornada."],
+  ["gl-ES", 1, "O servidor pechou 1 conta ao final do día."],
+  ["gl-ES", 4, "O servidor pechou 4 contas ao final do día."],
+  ["eu-ES", 1, "Waitron zerbitzariak kontu bat itxi du egunaren amaieran."],
+  ["eu-ES", 4, "Waitron zerbitzariak 4 kontu itxi ditu egunaren amaieran."],
+])("says in %s that the box closed %i at the end of the day", (locale, count, words) => {
+  const params = { businessDay: "2026-12-25", count };
+  expect(alertMessage("bill.closed_at_day_end", params, locale)).toBe(words);
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
