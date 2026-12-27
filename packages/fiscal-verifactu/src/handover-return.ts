@@ -664,7 +664,7 @@ async function storeBatch(
         );
       });
     } catch (error) {
-      if (recordDifference && comparison?.eligible && triggerRaised(error, COVERAGE_REFUSAL)) {
+      if (comparison?.original && triggerRaised(error, COVERAGE_REFUSAL)) {
         // A credit may follow the sale in filing order but precede payment.
         if (!retried.has(sale)) {
           retried.add(sale);

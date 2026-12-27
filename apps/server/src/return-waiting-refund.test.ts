@@ -565,3 +565,23 @@ it.each(["refunded", "kept as a tip", "given back"])(
     expect(await uncorrected(spare)).toEqual([]);
   },
 );
+
+it("stores the correction before accepting the payment with a tip refund waiting", async () => {
+  const old = await oldBox();
+  const party = await seatedWith(old, "Steak", "House salad");
+  const billId = party.tabId;
+  await printed(old, party);
+  const spare = await takeOver(old);
+  await saladOff(old, billId);
+  ok(await printReopened(old, billId));
+  const tip = { tip: "2.00", addedTip: "2.00" };
+  const paid = await sale.payPart(old, billId, { reader: "25.00" }, tip);
+  old.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  ok(await refundAsManager(old, billId, paid!, "0.00", { tip: "2.00" }));
+  expect(await (await returning(old, spare))()).toBe("confirmed");
+  expect(spare.db.all(sql`select amount from tenders`)).toEqual([{ amount: 2700 }]);
+  expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 200 }]);
+  expect((await inTx(spare, listOpenIncidents)).map(({ code }) => code)).not.toContain(
+    "bill.returned_payment_conflict",
+  );
+});
