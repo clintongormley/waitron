@@ -699,6 +699,7 @@ export {
   type PrintSection,
   type CustomerMenuSettings,
 } from "./menu-document/customer-menu-print.js";
+export { customerMenuPath, parseCustomerMenuPath } from "./customer-menu-paths.js";
 export { guestMenuWords, reportContentUrl } from "./i18n/guest-menu.js";
 export { RESET_BOX, RECOVERY_RESET } from "./i18n/reset-box.js";
 export { DASHBOARD_NAMES } from "./i18n/app-names.js";

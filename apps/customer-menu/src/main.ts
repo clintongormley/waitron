@@ -30,7 +30,12 @@ import {
   type PaymentStatus,
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
-import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import {
+  customerMenuPath,
+  formatMoney,
+  contentLanguageDisplayName,
+  guestMenuWords,
+} from "@waitron/shared";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import {
   orderAnnouncement,
@@ -195,7 +200,7 @@ function showMenu(
   const languagePath = (language: string) =>
     order
       ? location.pathname + "#" + encodeURIComponent(language)
-      : `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
+      : customerMenuPath(defaultLanguage, address, language);
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   liveMenu.applySnapshot(page, snapshot);

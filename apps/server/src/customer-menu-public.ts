@@ -12,7 +12,8 @@ import {
   CUSTOMER_MENU_FONT_HASH,
   findGuestDish,
   guestMenuWords,
-  isCustomerMenuAddress,
+  customerMenuPath,
+  parseCustomerMenuPath,
   isUuid,
   isValidEmail,
   isValidGuestCount,
@@ -419,21 +420,7 @@ export function createCustomerMenuApp(
       pathname.startsWith(CUSTOMER_FONTS) &&
       pathname.endsWith(".woff2") &&
       CUSTOMER_MENU_FONT_HASH.test(fontHash);
-    const [empty, address, language, detail, dishId, extra] = pathname.split("/");
-    const dishPath =
-      language !== undefined &&
-      detail === "dish" &&
-      dishId !== undefined &&
-      dishId === dishId.toLowerCase() &&
-      isUuid(dishId) &&
-      extra === undefined;
-    const page =
-      pathname === "/" ||
-      (empty === "" &&
-        (detail === undefined || dishPath) &&
-        address !== undefined &&
-        isCustomerMenuAddress(address) &&
-        (language === undefined || /^[a-z0-9-]+$/i.test(language)));
+    const page = parseCustomerMenuPath(pathname);
     const orderRequest =
       paymentRoute ||
       order ||
@@ -802,27 +789,36 @@ export function createCustomerMenuApp(
       }
       const { menus, previews, venueName } = await view.read();
       if (!serving()) return c.body(null, 503);
-      if (pathname === "/") {
-        const entries = [...menus.values()].map((snapshots) => snapshots.values().next().value!);
+      if (!page) return c.notFound();
+      const { address, dishId } = page;
+      const firstMenu = menus.values().next().value;
+      const defaultLanguage = firstMenu?.values().next().value?.defaultLanguage;
+      if (!defaultLanguage) return c.notFound();
+      const language = page.language ?? defaultLanguage;
+      if (address === undefined) {
+        const entries = [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
         const first = entries[0];
         if (!first) return c.notFound();
         if (query) return redirect(pathname);
-        if (entries.length === 1) return redirect(`/${first.address}/${first.defaultLanguage}`);
+        const list = customerMenuPath(defaultLanguage, undefined, page.language);
+        if (page.list && list !== pathname) return redirect(list);
+        if (entries.length === 1)
+          return redirect(customerMenuPath(defaultLanguage, first.address, language));
         const links = entries
           .map(
             (s) =>
-              `<li><a href="/${s.address}/${s.defaultLanguage}">${escapeHtml(s.menu.name)}</a></li>`,
+              `<li><a href="${customerMenuPath(defaultLanguage, s.address, language)}">${escapeHtml(s.menu.name)}</a></li>`,
           )
           .join("");
         let report = "";
         if (cloudOrigin) {
           // Never the request's own host: Cloud calls the box by its private staff name.
           const origin = await publicOrigin?.().catch(() => undefined);
-          report = reportLink(cloudOrigin, origin && `${origin}/`, first.defaultLanguage);
+          report = reportLink(cloudOrigin, origin && origin + pathname, language);
         }
         return reply(
           renderBoxPage(
-            first.defaultLanguage,
+            language,
             "Menus",
             `<ul>${links}</ul>${report}`,
             report && REPORT_LINK_STYLE,
@@ -832,18 +828,17 @@ export function createCustomerMenuApp(
           SHORT_CACHE,
         );
       }
-      const snapshots = menus.get(address!);
-      if (language === undefined) {
-        const first = snapshots?.values().next().value;
-        return first
-          ? redirect(query ? pathname : `/${first.address}/${first.defaultLanguage}`)
-          : c.notFound();
-      }
-      const snapshot = snapshots?.get(language);
+      const snapshot = menus.get(address)?.get(language);
       if (!snapshot) return c.notFound();
       if (query) return redirect(pathname);
+      const canonical =
+        customerMenuPath(defaultLanguage, address, page.language) +
+        (dishId ? `/dish/${dishId}` : "");
+      if (canonical !== pathname) return redirect(canonical);
+      const menuPath = customerMenuPath(defaultLanguage, address, language);
+      if (!page.language) return redirect(menuPath);
       const { menu, photoUrls, logoUrl, appearance } = snapshot;
-      const dish = dishPath
+      const dish = dishId
         ? findGuestDish(menu.members, (item) => item.dishId === dishId)
         : undefined;
       const origin = await publicOrigin?.().catch(() => undefined);
@@ -868,7 +863,7 @@ export function createCustomerMenuApp(
         title,
         dish ? menu.name : venueName,
         venueName,
-        origin && origin + (dish ? pathname : `/${address}/${language}`),
+        origin && origin + (dish ? pathname : menuPath),
         origin && previewPhoto ? origin + previewPhoto.path : undefined,
       );
       const html = renderMenu(language, title, tags, { ...snapshot, cloudOrigin });

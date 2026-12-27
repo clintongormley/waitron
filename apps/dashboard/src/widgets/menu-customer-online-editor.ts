@@ -117,6 +117,7 @@ export function renderCustomerOnlineEditor({
             )
           : online.settings(
               menuName,
+              defaultLanguage,
               status,
               previewHref,
               openPreview,

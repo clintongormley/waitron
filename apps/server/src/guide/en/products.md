@@ -579,6 +579,10 @@ or **Print** to put the code on a sign. To show the menu on your website, open *
 **Copy code** and paste it where you want the menu to appear. If a message in **Online** names a Cloud setting
 and links to **Cloud services**, follow the link to check the setting.
 
+Use the QR code for printed menus. It leaves out the language code, so guests see your default
+language. To share the menu in English, for example, open it in English and copy the address
+from your browser, such as `/en/menu/lunch`.
+
 To share one dish, open it in the public menu and copy the address from your browser.
 To share the same dish in another language, switch languages while it is open and copy the new address.
 

@@ -135,7 +135,7 @@ it("reads the published snapshot into the page's main heading and language links
   await main.getByText("EN", { exact: true }).click();
   await expect
     .element(main.getByRole("link", { name: contentLanguageDisplayName("es", "es") }))
-    .toHaveAttribute("href", "/lunch/es");
+    .toHaveAttribute("href", "/es/carta/lunch");
   await expect
     .element(main.getByRole("link", { name: "English" }))
     .toHaveAttribute("aria-current", "page");
@@ -147,7 +147,7 @@ it("reads the published snapshot into the page's main heading and language links
 });
 
 const dishId = "e63762b0-da86-4f4e-920b-23de0e97ab33";
-const dishPath = `/lunch/en/dish/${dishId}`;
+const dishPath = `/en/menu/lunch/dish/${dishId}`;
 const shareableDish = { ...menu.members[0]!, dishId, kind: "product" } as Extract<
   PublicGuestMenu["members"][number],
   { kind: "product" }
@@ -166,7 +166,7 @@ function atPath(path: string) {
 
 it("shares a dish link and returns to the listing that opened it", async () => {
   await page.viewport(390, 600);
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const section = (name: string) => ({
     kind: "section" as const,
     name,
@@ -195,7 +195,7 @@ it("shares a dish link and returns to the listing that opened it", async () => {
   await expect.poll(() => shadow.activeElement).toBe(await heading.findElement());
   history.back();
   await expect.poll(() => shadow.activeElement).toBe(opener);
-  expect(location.pathname).toBe("/lunch/en");
+  expect(location.pathname).toBe("/en/menu/lunch");
   expect(scrollY).toBe(top);
   history.forward();
   await expect.poll(() => shadow.activeElement).toBe(await heading.findElement());
@@ -204,7 +204,7 @@ it("shares a dish link and returns to the listing that opened it", async () => {
   await page.getByRole("button", { name: "Back to menu" }).click();
   expect(stepBack).toHaveBeenCalledOnce();
   await expect.poll(() => shadow.activeElement).toBe(opener);
-  expect(location.pathname).toBe("/lunch/en");
+  expect(location.pathname).toBe("/en/menu/lunch");
   expect(scrollY).toBe(top);
 });
 
@@ -218,7 +218,7 @@ const setMenu = {
 it("closes an open set menu on the browser's Back and stays on the menu page", async () => {
   // Without an entry of its own, Back would leave the test page rather than fail an assertion.
   history.pushState(null, "", location.href);
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const main = openMenu("none", {}, { ...menu, members: [shareableDish, setMenu] });
   const shadow = main.firstElementChild!.shadowRoot!;
   const button = page.getByRole("button", { name: "Two courses", exact: true });
@@ -227,15 +227,15 @@ it("closes an open set menu on the browser's Back and stays on the menu page", a
   await expect
     .poll(() => shadow.activeElement)
     .toBe(await page.getByRole("heading", { name: "Two courses" }).findElement());
-  expect(location.pathname).toBe("/lunch/en");
+  expect(location.pathname).toBe("/en/menu/lunch");
   history.back();
   await expect.poll(() => shadow.activeElement).toBe(opener);
-  expect(location.pathname).toBe("/lunch/en");
+  expect(location.pathname).toBe("/en/menu/lunch");
   expect(document.title).toBe("Lunch for guests");
 });
 
 it("steps back through a set menu's own entry from its Back to menu control", async () => {
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const main = openMenu("none", {}, { ...menu, members: [shareableDish, setMenu] });
   const shadow = main.firstElementChild!.shadowRoot!;
   const push = vi.spyOn(history, "pushState");
@@ -248,17 +248,17 @@ it("steps back through a set menu's own entry from its Back to menu control", as
   for (const round of [1, 2]) {
     await page.getByRole("button", { name: "Two courses", exact: true }).click();
     expect(push).toHaveBeenCalledTimes(round);
-    expect(location.pathname).toBe("/lunch/en");
+    expect(location.pathname).toBe("/en/menu/lunch");
     await page.getByRole("button", { name: "Back to menu" }).click();
     expect(stepBack).toHaveBeenCalledTimes(round);
     await expect.poll(() => shadow.activeElement).toBe(opener);
     expect(history.state).toBeNull();
-    expect(location.pathname).toBe("/lunch/en");
+    expect(location.pathname).toBe("/en/menu/lunch");
   }
 });
 
 it("keeps the dish in its language links until the guest returns to the list", async () => {
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   openMenu("none", {}, { ...menu, members: [shareableDish] });
   const dish = page.getByRole("link", { name: "Roast pepper" });
   const link = await dish.findElement();
@@ -273,17 +273,17 @@ it("keeps the dish in its language links until the guest returns to the list", a
   );
   link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, metaKey: true }));
   expect(handledByBrowser).toBe(true);
-  expect(location.pathname).toBe("/lunch/en");
+  expect(location.pathname).toBe("/en/menu/lunch");
   await dish.click();
   const chooser = page.getByText("EN", { exact: true });
   await expect.element(chooser).toBeVisible();
   await chooser.click();
   const spanish = page.getByRole("link", { name: contentLanguageDisplayName("es", "es") });
-  await expect.element(spanish).toHaveAttribute("href", `/lunch/es/dish/${dishId}`);
+  await expect.element(spanish).toHaveAttribute("href", `/es/carta/lunch/dish/${dishId}`);
   await page.getByRole("button", { name: "Back to menu" }).click();
   await expect.element(chooser).toBeVisible();
   await chooser.click();
-  await expect.element(spanish).toHaveAttribute("href", "/lunch/es");
+  await expect.element(spanish).toHaveAttribute("href", "/es/carta/lunch");
 });
 
 it.each([
@@ -297,7 +297,7 @@ it.each([
 ])(
   "returns to the list heading after filtering out an opener when $name",
   async ({ remaining }) => {
-    atPath("/lunch/en");
+    atPath("/en/menu/lunch");
     const main = openMenu(
       "none",
       {},
@@ -321,7 +321,7 @@ it.each([
 );
 
 it.each([true, false])("opens a localized direct dish link when listed is %s", async (listed) => {
-  atPath(`/lunch/es/dish/${dishId}`);
+  atPath(`/es/carta/lunch/dish/${dishId}`);
   const main = openMenu(
     "none",
     {},
@@ -347,7 +347,7 @@ it.each([true, false])("opens a localized direct dish link when listed is %s", a
     await expect.poll(() => shadow.activeElement).toBe(await heading("Daily menu").findElement());
   }
   expect(shadow.querySelector("article")?.lang).toBe("es");
-  expect(location.pathname).toBe("/lunch/es");
+  expect(location.pathname).toBe("/es/carta/lunch");
   expect(document.title).toBe("Daily menu");
 });
 
@@ -432,7 +432,7 @@ it.each(["light", "dark"] as const)(
   "opens the language chooser in the prepared %s style",
   async (scheme) => {
     await page.viewport(390, 900);
-    atPath("/lunch/en");
+    atPath("/en/menu/lunch");
     const longTitle = { ...menu, name: "Lunch for our guests today", members: [shareableDish] };
     const root = openMenu("none", {}, longTitle, {
       scheme,
@@ -499,7 +499,7 @@ it.each([
   const name = text.reportContent!;
   const back = text.backToMenu!;
   await page.viewport(390, 844);
-  const menuPath = `/lunch/${language}`;
+  const menuPath = `/${language}/${language === "en" ? "menu" : "carta"}/lunch`;
   atPath(menuPath);
   const main = openMenu("none", {}, reportMenu(language), undefined, undefined, { cloudOrigin });
   const shadow = main.querySelector("customer-menu-page")!.shadowRoot!;
@@ -540,18 +540,18 @@ it.each([
 });
 
 it("opens the report form in the language of the link's words", async () => {
-  atPath("/lunch/eu");
+  atPath("/eu/carta/lunch");
   openMenu("none", {}, reportMenu("eu"), undefined, undefined, {
     cloudOrigin,
     defaultLanguage: "es",
   });
   await expect
     .element(page.getByRole("link", { name: "Denunciar contenido ilegal", exact: true }))
-    .toHaveAttribute("href", reportPage("/lunch/eu", "es"));
+    .toHaveAttribute("href", reportPage("/eu/carta/lunch", "es"));
 });
 
 it("keeps a menu address that needs encoding whole in the report link", async () => {
-  const path = "/bar%20%26%20grill/en";
+  const path = "/en/menu/bar%20%26%20grill";
   atPath(path);
   openMenu("none", {}, reportMenu("en"), undefined, undefined, {
     address: "bar & grill",
@@ -564,7 +564,7 @@ it("keeps a menu address that needs encoding whole in the report link", async ()
 });
 
 it("has no report link without a Cloud address", async () => {
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const name = "Report illegal content";
   const main = openMenu("none", {}, reportMenu("en"));
   const customer = main.querySelector("customer-menu-page")!;
@@ -579,7 +579,7 @@ it("has no report link without a Cloud address", async () => {
 });
 
 it("leaves the report link off the printed menu", async () => {
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const name = "Report illegal content";
   const main = openMenu("none", {}, reportMenu("en"), undefined, undefined, { cloudOrigin });
   const customer = main.querySelector("customer-menu-page")!;
@@ -603,7 +603,7 @@ it("leaves the report link off the printed menu", async () => {
 
 it.each(["light", "dark"] as const)("draws an accessible report link in %s", async (theme) => {
   await page.viewport(390, 844);
-  atPath("/lunch/en");
+  atPath("/en/menu/lunch");
   const main = openMenu(
     "none",
     {},

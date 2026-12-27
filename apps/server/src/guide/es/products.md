@@ -625,6 +625,10 @@ abre **Código para insertar**, pulsa **Copiar código** y pégalo donde quieras
 Si un mensaje de **En línea** nombra un ajuste de Cloud y muestra un enlace a **Servicios Cloud**,
 sigue el enlace para revisar el ajuste.
 
+Usa el código QR para las cartas impresas. No incluye el código de idioma, así que los clientes
+ven la carta en el idioma predeterminado. Para compartirla en inglés, por ejemplo, ábrela en
+inglés y copia la dirección del navegador, como `/en/menu/lunch`.
+
 Para compartir un plato, ábrelo en la carta pública y copia la dirección del navegador.
 Para compartir el mismo plato en otro idioma, cambia de idioma con el plato abierto y copia la nueva dirección.
 

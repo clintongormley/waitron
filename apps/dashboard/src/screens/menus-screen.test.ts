@@ -729,10 +729,10 @@ it("shows the public address only on eligible menu rows in both layouts", async 
       if (width === 1280) el = await mount(client);
       const links = page.getByRole("link", { name: /\(opens in a new tab\)$/ });
       await expect.element(links).toHaveLength(1);
-      await expect.element(links).toHaveAccessibleName("/lunch (opens in a new tab)");
-      await expect.element(links).toHaveAttribute("href", "https://cafe.example.test/lunch");
+      await expect.element(links).toHaveAccessibleName("/carta/lunch (opens in a new tab)");
+      await expect.element(links).toHaveAttribute("href", "https://cafe.example.test/carta/lunch");
       await expect.element(links).toHaveAttribute("target", "_blank");
-      await expect.element(links).toMatchTextContent("/lunch");
+      await expect.element(links).toMatchTextContent("/carta/lunch");
       await vi.waitFor(() =>
         expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(
           width === 1280,
@@ -2626,7 +2626,7 @@ describe("the menus list's Status column and its changes link", () => {
         await el.updateComplete;
         await table(el).updateComplete;
         expect(table(el).hasAttribute("phone-rows")).toBe(true);
-        expect(phoneRowText(el, "menu-lunch")[2]).toContain("/lunch");
+        expect(phoneRowText(el, "menu-lunch")[2]).toContain("/carta/lunch");
         if (periods) expect(phoneRowText(el, "menu-brunch")[2]).not.toBe("");
       });
       return el;
@@ -2653,7 +2653,7 @@ describe("the menus list's Status column and its changes link", () => {
             [
               `${lunchTime} · ${t("menus.period_starts")}: Lunch, Dinner`,
               `${staff}: Late bar`,
-              `${t("customer_menu.online")}: /lunch ${t("menus.changes_link")} ${fill("menus.price_clashes", { count: "2" })}`,
+              `${t("customer_menu.online")}: /carta/lunch ${t("menus.changes_link")} ${fill("menus.price_clashes", { count: "2" })}`,
             ].join(" · "),
           );
           const name = phoneRowPiece(el, "menu-lunch", "title")!;

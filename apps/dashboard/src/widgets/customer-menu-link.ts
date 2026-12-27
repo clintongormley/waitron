@@ -1,3 +1,4 @@
+import { customerMenuPath } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
 import { fill } from "../i18n/t.js";
@@ -5,8 +6,10 @@ import { fill } from "../i18n/t.js";
 export function customerMenuPublicUrl(
   cloud: CustomerMenuCloudStatus | null,
   address: string | null | undefined,
+  defaultLanguage = "en",
 ): string | undefined {
-  if (cloud?.status === "ready" && address) return `${cloud.origin}/${address}`;
+  if (cloud?.status === "ready" && address)
+    return cloud.origin + customerMenuPath(defaultLanguage, address);
 }
 
 export function customerMenuLink(url: string | undefined, pathOnly = false) {

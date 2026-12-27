@@ -376,16 +376,68 @@ async function httpsFixture(
   };
 }
 
+it("distinguishes a menu named en from the English front page and keeps printed aliases", async () => {
+  const { menu, view, person } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en"] });
+    await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, address: "en" });
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const redirects = async (path: string, target: string) => {
+    const response = await ask(app, path);
+    expect(response.status, path).toBe(302);
+    expect(response.headers.get("location"), path).toBe(target);
+  };
+  await redirects("/menu/en", "/carta/en");
+  await redirects("/carta/en", "/es/carta/en");
+  await redirects("/carta", "/es/carta/en");
+  await redirects("/en/carta/en", "/en/menu/en");
+  await redirects("/en", "/en/menu/en");
+  await putDinnerOnline(person);
+  for (const path of ["/en", "/en/menu"]) {
+    const front = await ask(app, path);
+    expect(front.status).toBe(200);
+    const html = await front.text();
+    expect(html).toContain('href="/en/menu/en"');
+    expect(html).toContain('href="/en/menu/dinner"');
+  }
+  for (const path of ["/dinner", "/dinner/en", "/en/menu/en/extra", "/fr"])
+    expect((await ask(app, path)).status, path).toBe(404);
+});
+
+it("serves a language-first dish preview and preserves the dish across a word redirect", async () => {
+  const { menu, view, productId } = await fixture(true);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, address: "comida" }),
+  );
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const path = `/en/menu/comida/dish/${productId}`;
+  expect((await ask(app, `/en/carta/comida/dish/${productId}`)).headers.get("location")).toBe(path);
+  const dish = await ask(app, path);
+  expect(dish.status).toBe(200);
+  expect(await dish.text()).toContain('property="og:title" content="Soup"');
+});
+
 it("serves the guest snapshot and exact HTTPS reads, with relative redirects and no staff routes", async () => {
   const { ask } = await httpsFixture();
-  for (const path of ["/", "/lunch"])
-    expect(await ask(path)).toMatchObject({ status: 302, headers: { location: "/lunch/en" } });
-  expect(await ask("/lunch/es")).toMatchObject({
+  for (const path of ["/", "/menu/lunch"])
+    expect(await ask(path)).toMatchObject({ status: 302, headers: { location: "/en/menu/lunch" } });
+  expect(await ask("/es/carta/lunch")).toMatchObject({
     status: 200,
     body: expect.stringContaining('"language":"es"'),
     headers: { "cache-control": "public, max-age=60" },
   });
-  expect(await ask("/lunch/es", "HEAD")).toMatchObject({ status: 200, body: "" });
+  expect(await ask("/es/carta/lunch", "HEAD")).toMatchObject({ status: 200, body: "" });
   expect(await ask("/_customer-menu/assets/menu-123.js")).toMatchObject({
     status: 200,
     body: "export {};",
@@ -394,31 +446,33 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   for (const path of [
     "/management-api/session",
     "/management-api/session?source=social",
-    "/lunch/fr",
-    "/lunch/en/dish/1",
-    "/lunch/en/dish/E63762B0-DA86-4F4E-920B-23DE0E97AB33",
-    "/lunch/en/dish/10000000-0000-4000-8000-000000000001/",
-    "/lunch/fr/dish/10000000-0000-4000-8000-000000000001",
+    "/fr/menu/lunch",
+    "/en/menu/lunch/dish/1",
+    "/en/menu/lunch/dish/E63762B0-DA86-4F4E-920B-23DE0E97AB33",
+    "/en/menu/lunch/dish/10000000-0000-4000-8000-000000000001/",
+    "/fr/menu/lunch/dish/10000000-0000-4000-8000-000000000001",
     "/_customer-menu/THIRD-PARTY-NOTICES.txt",
     "/_customer-menu/assets/menu-456.js",
   ])
     expect((await ask(path)).status, path).toBe(404);
-  expect((await ask("/lunch/en", "POST")).status).toBe(404);
-  expect((await ask("/lunch/en", "GET", "other.waitron.local")).status).toBe(404);
-  expect((await ask("/lunch/en", "GET", "staff.waitron.local", "other.waitron.local")).status).toBe(
-    404,
-  );
+  expect((await ask("/en/menu/lunch", "POST")).status).toBe(404);
+  expect((await ask("/en/menu/lunch", "GET", "other.waitron.local")).status).toBe(404);
+  expect(
+    (await ask("/en/menu/lunch", "GET", "staff.waitron.local", "other.waitron.local")).status,
+  ).toBe(404);
 });
 
 it("previews the saved menu link with the venue's name and the preview photo", async () => {
   const { ask, photo } = await httpsFixture();
-  const saved = await ask((await ask("/lunch")).headers.location as string);
+  const saved = await ask((await ask("/menu/lunch")).headers.location as string);
   expect(saved.status).toBe(200);
   expect(saved.body).toContain('<meta property="og:title" content="Lunch">');
   expect(saved.body).toContain(
     '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
   );
-  expect(saved.body).toContain('<meta property="og:url" content="https://guest.example/lunch/en">');
+  expect(saved.body).toContain(
+    '<meta property="og:url" content="https://guest.example/en/menu/lunch">',
+  );
   expect(saved.body).toContain(
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
   );
@@ -426,7 +480,7 @@ it("previews the saved menu link with the venue's name and the preview photo", a
 
 it("shares the published dish in its language over HTTPS", async () => {
   const { ask, productId, photo } = await httpsFixture();
-  const path = `/lunch/es/dish/${productId}`;
+  const path = `/es/carta/lunch/dish/${productId}`;
   const dish = await ask(path);
   expect(dish.status).toBe(200);
   expect(dish.body).toContain("<title>Soup &quot;Special&quot;</title>");
@@ -448,12 +502,14 @@ it("shares the published dish in its language over HTTPS", async () => {
 
 it("serves the menu preview for a stale dish and uses its published photos", async () => {
   const { ask, menu, photo, productId } = await httpsFixture();
-  const missing = "/lunch/es/dish/10000000-0000-4000-8000-000000000001";
+  const missing = "/es/carta/lunch/dish/10000000-0000-4000-8000-000000000001";
   const stale = await ask(missing);
   expect(stale.status).toBe(200);
-  expect(stale.body).toBe((await ask("/lunch/es")).body);
+  expect(stale.body).toBe((await ask("/es/carta/lunch")).body);
   expect(stale.body).toContain('<meta property="og:title" content="Menu">');
-  expect(stale.body).toContain('<meta property="og:url" content="https://guest.example/lunch/es">');
+  expect(stale.body).toContain(
+    '<meta property="og:url" content="https://guest.example/es/carta/lunch">',
+  );
   expect(stale.body).toContain(
     '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
   );
@@ -461,7 +517,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
   );
 
-  const dish = `/lunch/es/dish/${productId}`;
+  const dish = `/es/carta/lunch/dish/${productId}`;
   await withTransaction(suite.db, async (tx) => {
     await tx
       .update(customerMenuStyles)
@@ -469,7 +525,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
       .where(eq(customerMenuStyles.isDefault, true));
   });
   const image = `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`;
-  expect((await ask("/lunch/es")).body).toContain(image);
+  expect((await ask("/es/carta/lunch")).body).toContain(image);
   expect((await ask(missing)).body).toContain(image);
   expect((await ask(dish)).body).toContain(image);
 
@@ -487,7 +543,7 @@ it("serves the link preview enlarged to at least 600 wide, and keeps it out of t
     async () => true,
     () => {},
   );
-  const page = await (await ask(app, "/lunch/en")).text();
+  const page = await (await ask(app, "/en/menu/lunch")).text();
   expect(page).toContain('"photoUrls"');
   expect(page).not.toContain("/preview/");
   const response = await ask(
@@ -516,11 +572,11 @@ it("previews the menu with a dish photo over a logo whose stored copy is narrowe
   const image = (filename: string) =>
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${filename}/preview/5000-5000-100.webp">`;
   await useLogo(299);
-  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(photo!.filename));
   await useLogo(300, 4000);
-  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(photo!.filename));
   const wide = await useLogo(300);
-  expect((await ask("/lunch/en")).body).toContain(image(wide));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(wide));
 });
 
 it.each([
@@ -533,7 +589,7 @@ it.each([
   ],
 ] as const)("serves text previews when the public origin %s", async (_label, origin) => {
   const { ask } = await httpsFixture(origin);
-  const menu = await ask("/lunch/en");
+  const menu = await ask("/en/menu/lunch");
   expect(menu.status).toBe(200);
   expect(menu.body).toContain('<meta property="og:title" content="Lunch">');
   expect(menu.body).toContain(
@@ -557,7 +613,7 @@ it("serves uploaded fonts through the customer listener only while their menu is
     await writeCustomerMenuStyle(tx, menu.id, style!.id, { headingFontFile: font });
   });
   expect(new Set(changes)).toEqual(new Set(["customer_menu_styles"]));
-  const page = await ask("/lunch/en");
+  const page = await ask("/en/menu/lunch");
   expect(page.body).toContain(path);
   expect(page.body).not.toContain(font.name);
   expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
@@ -578,7 +634,7 @@ it("serves uploaded fonts through the customer listener only while their menu is
 
 it("strips queries only from page paths", async () => {
   const { ask, photo } = await httpsFixture();
-  for (const path of ["/", "/lunch", "/lunch/en"])
+  for (const path of ["/", "/menu/lunch", "/en/menu/lunch"])
     expect(await ask(path + "?source=social")).toMatchObject({
       status: 302,
       headers: { location: path },
@@ -594,20 +650,20 @@ it("strips queries only from page paths", async () => {
 
 it("keeps the customer socket on the staff certificate renewal path", async () => {
   const { ask, renew } = await httpsFixture();
-  expect((await ask("/lunch/en")).status).toBe(200);
+  expect((await ask("/en/menu/lunch")).status).toBe(200);
   await renew();
-  expect((await ask("/lunch/en")).status).toBe(200);
+  expect((await ask("/en/menu/lunch")).status).toBe(200);
 });
 
 it("refuses even installed assets after the serving gate closes", async () => {
   const { ask, setRemoteAccess, stepDown } = await httpsFixture();
   expect((await ask("/_customer-menu/assets/menu-123.js")).status).toBe(200);
   setRemoteAccess(false);
-  expect((await ask("/lunch/en")).status).toBe(404);
+  expect((await ask("/en/menu/lunch")).status).toBe(404);
   stepDown();
-  expect((await ask("/lunch/en")).status).toBe(404);
+  expect((await ask("/en/menu/lunch")).status).toBe(404);
   setRemoteAccess(true);
-  for (const path of ["/_customer-menu/assets/menu-123.js", "/lunch/en"])
+  for (const path of ["/_customer-menu/assets/menu-123.js", "/en/menu/lunch"])
     expect(await ask(path)).toMatchObject({
       status: 503,
       headers: { "cache-control": "no-store" },
@@ -691,9 +747,9 @@ it("lists every published menu on the front page, and finds nothing for an unkno
   expect(html).toContain('<html lang="en">');
   expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
   expect(html).toContain(
-    '<ul><li><a href="/dinner/en">Dinner &amp; &lt;late&gt;</a></li><li><a href="/lunch/en">Lunch</a></li></ul>',
+    '<ul><li><a href="/en/menu/dinner">Dinner &amp; &lt;late&gt;</a></li><li><a href="/en/menu/lunch">Lunch</a></li></ul>',
   );
-  for (const path of ["/supper", "/supper/en", "/_customer-menu/photos/v1/missing.webp"])
+  for (const path of ["/menu/supper", "/en/menu/supper", "/_customer-menu/photos/v1/missing.webp"])
     expect((await ask(app, path)).status, path).toBe(404);
 });
 
@@ -777,7 +833,7 @@ it("gives the guest page the Cloud address only where the box has one", async ()
   const root = await guestBuild();
   const snapshot = async (cloudOrigin?: string) => {
     const app = cloudApp(root, view, cloudOrigin);
-    const body = await (await ask(app, "/lunch/en")).text();
+    const body = await (await ask(app, "/en/menu/lunch")).text();
     return JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(body)![1]!) as object;
   };
   expect(await snapshot(cloudOrigin)).toHaveProperty("cloudOrigin", cloudOrigin);
@@ -813,9 +869,9 @@ it("asks guests to retry once eight requests are already waiting", async () => {
     },
     () => {},
   );
-  const first = Array.from({ length: 8 }, () => ask(app, "/lunch/en"));
+  const first = Array.from({ length: 8 }, () => ask(app, "/en/menu/lunch"));
   await vi.waitFor(() => expect(waiting).toBe(8));
-  const refused = await ask(app, "/lunch/en");
+  const refused = await ask(app, "/en/menu/lunch");
   expect(refused.status).toBe(429);
   expect(refused.headers.get("retry-after")).toBe("1");
   release();
@@ -858,7 +914,7 @@ it("answers 503 when the box steps down while a menu or photo is being read", as
     () => {},
     () => serving,
   );
-  expect((await ask(app, "/lunch/en")).status).toBe(503);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(503);
   serving = true;
   const photoPath = `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
   const refused = await ask(app, photoPath);
@@ -903,7 +959,7 @@ it("logs a failed menu read and answers 503", async () => {
     async () => true,
     log,
   );
-  expect((await ask(app, "/lunch/en")).status).toBe(503);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(503);
   expect(log).toHaveBeenCalledWith("warn", "server.customer_menu_read_failed", {
     errorCode: "storage.disk_full",
   });
@@ -921,7 +977,7 @@ it("answers 503 when a menu read takes longer than four seconds", async () => {
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  const answer = ask(app, "/lunch/en");
+  const answer = ask(app, "/en/menu/lunch");
   await vi.advanceTimersByTimeAsync(3999);
   let settled = false;
   void Promise.resolve(answer).then(() => (settled = true));
@@ -1180,7 +1236,7 @@ it("works on two collection checks and two orders at once, and 300 of each a min
     const busy = [post(path, collected), post(path, collected)];
     await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(2));
     await refusedWith(await post(path, collected), "1");
-    if (path === "check") expect((await ask(app, "/lunch/en")).status).toBe(200);
+    if (path === "check") expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
     else {
       release();
       await Promise.all(busy);
@@ -1353,7 +1409,7 @@ it("reports only the area's live menu and availability without taking the write 
     expect((await ask(app, photo)).status).toBe(200);
   }
   expect((await ask(app, "/")).status).toBe(404);
-  expect((await ask(app, "/lunch/en")).status).toBe(404);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(404);
   expect((await ask(app, menuPath + "/de")).status).toBe(404);
   const stale = await ask(app, "/_order/api/menu/" + crypto.randomUUID() + "/en");
   expect(stale.status).toBe(404);
@@ -1429,7 +1485,7 @@ it("keeps menu capacity during payment reads and withholds their results after s
     const busy = await ask(app, url);
     expect(busy.status).toBe(429);
     expect(await busy.json()).toEqual({ error: { code: "limit.reached", params: {} } });
-    expect((await ask(app, "/lunch/en")).status).toBe(200);
+    expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
   } finally {
     serving = false;
     release();
@@ -2414,13 +2470,16 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   onTestFinished(() => clock.mockRestore());
   const picture = () =>
     ask(app, `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`);
-  const burst = await Promise.all([...Array.from({ length: 8 }, picture), ask(app, "/lunch/en")]);
+  const burst = await Promise.all([
+    ...Array.from({ length: 8 }, picture),
+    ask(app, "/en/menu/lunch"),
+  ]);
   expect(burst.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 429, 429, 200]);
   clock.mockReturnValue(performance.now() + 1000);
   for (let n = 0; n < 90; n++) expect((await picture()).status).toBe(200);
   const refused = await picture();
   expect(refused.status).toBe(429);
   expect(refused.headers.get("retry-after")).toBe("1");
-  for (let n = 0; n < 30; n++) expect((await ask(app, "/lunch/en")).status).toBe(200);
-  expect((await ask(app, "/lunch/en")).status).toBe(429);
+  for (let n = 0; n < 30; n++) expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
 });

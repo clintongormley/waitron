@@ -578,6 +578,10 @@ o **Imprimix** per posar el codi en un cartell. Per mostrar la carta al teu web,
 **Copia el codi** i enganxa’l on vullgues que aparega la carta. Si un missatge d’**En línia** indica un ajust del núvol
 i mostra un enllaç a **Serveis al núvol**, seguix l’enllaç per comprovar l’ajust.
 
+Usa el codi QR per a les cartes impreses. No inclou el codi d’idioma i els clients veuen
+la carta en l’idioma predeterminat. Per compartir-la en anglés, per exemple, obri-la en anglés
+i copia l’adreça del navegador, com ara `/en/menu/lunch`.
+
 Per compartir un plat, obri’l a la carta pública i copia l’adreça del navegador.
 Per compartir el mateix plat en un altre idioma, canvia d’idioma amb el plat obert i copia l’adreça nova.
 
