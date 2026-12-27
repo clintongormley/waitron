@@ -1,3 +1,4 @@
+import { LIVE_HEADER } from "@waitron/shared";
 /** The subset of `fetch` the dashboard client uses; the global satisfies it, and a test injects a stub. */
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
@@ -108,7 +109,7 @@ export function createRequest(
     const passive = method === "GET" && (options?.passive ?? opts.passive) === true;
     if (passive) {
       const headers = new Headers(init.headers);
-      headers.set("x-waitron-live", "1");
+      headers.set(LIVE_HEADER, "1");
       init.headers = headers;
     }
     const fail = (code: string): { code: string } => {

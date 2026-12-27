@@ -1045,3 +1045,22 @@ describe("the booted device chooser", () => {
     );
   });
 });
+
+it("accepts a routed till's request ID on a trusted preflight", async () => {
+  await withServer({}, async () => {
+    const response = await fetch(url("/api/till"), {
+      method: "OPTIONS",
+      headers: {
+        origin: TRUSTED,
+        "access-control-request-method": "GET",
+        "access-control-request-headers": "x-request-id",
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe(TRUSTED);
+    expect(response.headers.get("access-control-allow-credentials")).toBe("true");
+    expect(
+      response.headers.get("access-control-allow-headers")?.toLowerCase().split(/,\s*/),
+    ).toContain("x-request-id");
+  });
+});

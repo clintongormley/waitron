@@ -1,8 +1,9 @@
+import { DEV_DEVICE_HEADER } from "@waitron/shared";
 import { sessionStorageOrNull } from "../state/local-storage.js";
 
 export const DEVICE_LOCALE = "waitron.devDeviceLocale";
 export const DEV_DEVICE_STORAGE_KEY = "waitron.devDeviceId";
-export const DEV_DEVICE_HEADER = "x-waitron-dev-device";
+export { DEV_DEVICE_HEADER };
 
 export function readDevDeviceId(): string | null {
   const value = sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY);

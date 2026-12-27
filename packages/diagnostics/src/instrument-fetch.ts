@@ -1,3 +1,4 @@
+import { REQUEST_ID_HEADER } from "@waitron/shared";
 import type { DiagnosticsLog } from "./log.js";
 
 import { PATH_PATTERNS } from "./path-patterns.js";
@@ -51,7 +52,7 @@ export function createInstrumentedFetch(
     }
     const headers = new Headers(req?.headers);
     if (init?.headers) for (const [k, v] of new Headers(init.headers)) headers.set(k, v);
-    headers.set("x-request-id", id);
+    headers.set(REQUEST_ID_HEADER, id);
     log.record("debug", "api", { phase: "start", method, path, requestId: id });
     try {
       const res = await baseFetch(input, { ...init, headers });

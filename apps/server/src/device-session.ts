@@ -1,7 +1,7 @@
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
-import { AppError, diskFullIn, isUuid } from "@waitron/shared";
+import { AppError, DEV_DEVICE_HEADER, diskFullIn, isUuid } from "@waitron/shared";
 import { deviceProfiles, devices, nowIso, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { profileAllows } from "@waitron/layouts";
@@ -52,10 +52,7 @@ export function lastDeviceSighting(
 /** The trusted-device cookie: a long-lived DEVICE identity, unlike the session cookies. */
 export const DEVICE_COOKIE = "waitron_device";
 
-/** A token-free device choice, accepted only when the server enables its chooser. */
-export const DEV_DEVICE_HEADER = "x-waitron-dev-device";
-/** The device's own clock, in milliseconds since the epoch, sent with its equipment read. */
-export const DEVICE_CLOCK_HEADER = "x-waitron-device-clock";
+export { DEV_DEVICE_HEADER, DEVICE_CLOCK_HEADER } from "@waitron/shared";
 
 /** One year: a kitchen display must stay enrolled across reboots and power cuts. Revocation does
  * not wait on it: `requireDevice` rejects an `active = false` device whatever the cookie's
