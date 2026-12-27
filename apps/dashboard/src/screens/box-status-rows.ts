@@ -156,6 +156,7 @@ export function partOfAlert(
     alert.code.startsWith("clock.")
   )
     return "clock";
+  if (alert.code.startsWith("upgrade.")) return "upgrade";
   if (alert.area === "fiscal") return "tax";
   if (
     alert.code === "start.unplanned_stop" ||
@@ -284,7 +285,8 @@ function lineOf(
     return `${line} ${t(silent)}`;
   }
   const first = alerts[0];
-  if (notices.length === 0 && first !== undefined)
+  // The row's date is the last result's, so a waiting version is told below it.
+  if (notices.length === 0 && first !== undefined && first.code !== "upgrade.waiting")
     return alertMessage(first.code, first.params, currentLocale());
   return (id === "bucket" ? bucketFailure : undefined) ?? factLine(id, health, notices);
 }

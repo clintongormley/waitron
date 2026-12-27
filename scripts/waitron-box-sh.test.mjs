@@ -196,7 +196,7 @@ it("answers only the bounded last offered upgrade from the configured box direct
   const sb = sandbox();
   sb.env.WAITRON_DIR = join(sb.dir, "custom box");
   const file = sb.env.WAITRON_DIR + ".upgrade-result.json";
-  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result: null });
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result: null, waiting: null });
   const result = {
     attemptId: "attempt-1",
     finishedAt: "2026-11-21T03:45:00.000Z",
@@ -205,10 +205,31 @@ it("answers only the bounded last offered upgrade from the configured box direct
     status: "rolled-back",
   };
   writeFileSync(file, JSON.stringify(result) + "\n");
-  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result });
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: null });
   expect(answer(sb, "upgrade.status other-file")).toEqual({ ok: false, reason: "unknown_request" });
   writeFileSync(file, "x".repeat(4096));
   expect(answer(sb, "upgrade.status")).toEqual({ ok: false, reason: "host_failed" });
+});
+
+it("upgrade.status answers with what waits", () => {
+  const sb = sandbox();
+  sb.env.WAITRON_DIR = join(sb.dir, "custom box");
+  const file = sb.env.WAITRON_DIR + ".upgrade-waiting.json";
+  const waiting = {
+    installed: "1.2.2",
+    version: "1.2.3",
+    since: "2026-11-21T02:30:00.000Z",
+    reason: "busy",
+  };
+  writeFileSync(file, JSON.stringify(waiting) + "\n");
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result: null, waiting });
+  const result = { attemptId: "attempt-1" };
+  writeFileSync(sb.env.WAITRON_DIR + ".upgrade-result.json", JSON.stringify(result) + "\n");
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting });
+  for (const bytes of ['{"installed":', "", "null", JSON.stringify(waiting) + "x".repeat(4096)]) {
+    writeFileSync(file, bytes);
+    expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: null });
+  }
 });
 
 it("uses the configured retained driver and takes a separate lock only for saves", () => {

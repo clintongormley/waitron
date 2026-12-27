@@ -127,6 +127,53 @@ describe("partOfAlert", () => {
   });
 });
 
+describe("the upgrade alerts", () => {
+  const alerts = [
+    alert("upgrade.failed", "box", { params: { toVersion: "1.3.0", runningVersion: "1.2.2" } }),
+    alert("upgrade.waiting", "box", { params: { reason: "busy" } }),
+  ];
+
+  it("both show on the upgrade row", () => {
+    const { rows, other } = boxStatusRows(
+      quietHealth({
+        lastOfferedUpgrade: {
+          attemptId: "attempt-1",
+          finishedAt: "2026-10-22T03:45:00.000Z",
+          fromVersion: "1.2.2",
+          toVersion: "1.3.0",
+          status: "rolled-back",
+        },
+      }),
+      alerts,
+    );
+    expect(row(rows, "upgrade")).toMatchObject({ state: "attention", alerts });
+    expect(row(rows, "disk")).toMatchObject({ state: "ok", alerts: [] });
+    expect(other).toBe(0);
+  });
+
+  it("keeps the last result as the line over its date while a version waits", () => {
+    const lastOfferedUpgrade = {
+      attemptId: "attempt-1",
+      finishedAt: "2026-10-22T03:45:00.000Z",
+      fromVersion: "1.2.1",
+      toVersion: "1.2.2",
+      status: "upgraded",
+    } as const;
+    const waiting = alerts.slice(1);
+    const { rows } = boxStatusRows(quietHealth({ lastOfferedUpgrade }), waiting);
+    expect(row(rows, "upgrade")).toMatchObject({
+      line: "Upgraded from 1.2.1 to 1.2.2",
+      alerts: waiting,
+    });
+  });
+
+  it("count under other alerts without that row", () => {
+    const { rows, other } = boxStatusRows(quietHealth(), alerts);
+    expect(row(rows, "disk")).toMatchObject({ state: "ok", alerts: [] });
+    expect(other).toBe(2);
+  });
+});
+
 describe("partsOfNotice", () => {
   it("names the rows each staff notice colours", () => {
     expect(partsOfNotice("storage.disk_full")).toEqual(["sales", "disk"]);

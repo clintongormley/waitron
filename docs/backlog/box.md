@@ -109,9 +109,8 @@ used the installed command to build and check a candidate on a standalone Debian
 virtual box. A signed numbered release-to-release upgrade and physical-box qualification remain open.
 
 **Still open, 27 December.** Going back when a new version passes its checks but does not open (piece 3;
-no version is published before it), the alerts for a failed or long-waiting upgrade
-([plan](../superpowers/plans/2026-12-27-a-a950-nightly-install.md)), and the whole path on a real box
-with a signed offer.
+no version is published before it; [plan](../superpowers/plans/2026-12-27-a-a950-nightly-install.md)),
+and the whole path on a real box with a signed offer.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the

@@ -95,22 +95,23 @@ files:
 
 **Outcome:** managers and administrators see at most two alerts: a version went back, or one has waited 14 days, with the reason.
 
-**Current design:** the bell and Box status as built. DESIGN.md lists no approved drawing for Box status. No look changes. **Pieces used:** the bell's ordinary alert row, and the alert line in the row "Last offered upgrade". Without that row, on a box that never had an automatic upgrade (`box-status-rows.ts:182`), it counts under "other alerts". New pieces: none.
+**Current design:** the bell and Box status as built. DESIGN.md lists no approved drawing for Box status. No look changes, except that the row "Last offered upgrade" gets the other rows' amber dot while it has an alert (the watcher, 27 December, 02:50). **Pieces used:** the bell's ordinary alert row, and the alert line in the row "Last offered upgrade". Without that row, on a box that never had an automatic upgrade (`box-status-rows.ts:182`), it counts under "other alerts". New pieces: none.
 
 **How it works**
 
-- **Failed:** the result file says "went back" and its version is newer than the running one. It clears when that version or a later one runs. "Waitron could not be upgraded to {toVersion}. This box still runs {runningVersion}." It names the version really running, not the saved one.
+- **Failed:** the result file says "went back" and its version is newer than the running one. It clears when that version or a later one runs. "Waitron could not be upgraded to {toVersion}. This box still runs {runningVersion}. A power cut can also cause this." (The last sentence: the watcher, 27 December.) It names the version really running, not the saved one.
 - **Waiting:** nothing today records since when, or why. The installer writes `/opt/waitron.upgrade-waiting.json`, `{installed, version, since, reason}`. It writes `other` when an attempt may start, and a better reason later, so a run cut off at 60 minutes or a failed download leaves its record.
   - **`since`** is the first night this box saw a newer version it did not install. A still newer version does not reset it, or frequent releases would hide a box that never upgrades; a changed `installed` version does. "Nothing offered", or a release we paused, deletes the file.
-  - So the check reads the offer before it asks whether installing is allowed and the venue is quiet, not after (`cli.mjs:243-257`).
-  - The night's last tick always says "too late", so that never replaces a real reason.
+  - So the check still asks first whether installing is allowed and the venue is quiet, and its answer stands, but it now reads the offer even when the answer is no (`checkUpgradeOffer` in `cli.mjs`).
+  - The night's last tick always says "too late". It stops there, before the offer, so it never replaces a real reason.
+  - After a version went back, the 14 days count from that failure when it is later than `since` (the watcher, 27 December, 02:50).
   - The alert shows from 14 days on, while the waiting version is newer than the running one and is not the one that failed. "A newer version of Waitron has been waiting for more than 14 days." Then the reason:
 
 | Reason | Sentence |
 | --- | --- |
-| `busy` | A bill was open, or somebody had just sold or paid. |
-| `off` (the switch is off, or both hours are cleared) | Automatic installation is off or has no hours. |
-| `space` | There is not enough free space on the disk. |
+| `busy` | A bill, payment or refund was unfinished or had just finished. |
+| `off` (the switch is off, or both hours are cleared) | Automatic installation was off or had no hours. |
+| `space` | There was not enough free space on the disk. |
 | `checks` | The new version did not pass its checks. |
 | `other` | It could not be installed. |
 
@@ -128,17 +129,18 @@ files:
 
 **Checks:** `cli`, `host`, `waitron-box-sh`, `ongoing-alert-codes`, `staff-catalogues`, `english-only`, `errors-reachable`, `product-file-size`; `upgrade-alert`, `box-host-client`, `boot.alerts`, `guide-content` in `apps/server`; `alerts`, `box-status-rows`, `box-word` in the Dashboard.
 
-**Size,** beside counted work (#6931: 73 for its source, 16 for words; #7215: 83 and 7): the box 48-58, the server 65-80, words and row 50-60. If it passes 200, the smallest cut is the reason `checks`, which then reads "It could not be installed."
+**Size,** beside counted work (#6931: 73 for its source, 16 for words; #7215: 83 and 7): the box 48-58, the server 65-80, words and row 50-60. As built after review, in added lines: the box 76, the server 108, words and row 67, so 251 (41 were removed), and 578 of tests. The smallest cut is still the reason `checks`, which would then read "It could not be installed."
 
 ```
 Land-check:
-product: 160-200
-tests: 200-330
+product: 228-278
+tests: 520-636
 files:
 - scripts/box/upgrades/*
 - scripts/waitron-box-sh.test.mjs
 - scripts/ongoing-alert-codes.test.ts
 - deploy/box/waitron-box.sh
+- deploy/README.md
 - apps/server/src/upgrade-alert*
 - apps/server/src/box-host-client*
 - apps/server/src/boot.ts
@@ -147,7 +149,9 @@ files:
 - apps/server/src/guide/*/box-status.md
 - apps/dashboard/src/i18n/alert*
 - apps/dashboard/src/screens/box-status-rows*
+- apps/dashboard/src/screens/box-status-screen*
 - docs/backlog/box.md
+- docs/backlog.md
 - docs/superpowers/plans/*a950*
 ```
 

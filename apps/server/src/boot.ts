@@ -14,12 +14,7 @@ import { mountReturnRecordsApi } from "./return-records-api.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
-import {
-  boxHostClient,
-  type BoxHostClient,
-  type BoxHostRequests,
-  type LastOfferedUpgrade,
-} from "./box-host-client.js";
+import { boxHostClient, type BoxHostClient, type BoxHostRequests } from "./box-host-client.js";
 import { keepTimeServiceOn } from "./time-service-kept-on.js";
 import { timeServiceRetry } from "./time-service-retry.js";
 import { boxNameTagJob } from "./box-name-tag.js";
@@ -466,6 +461,7 @@ import { deleteIdentityChangeNote, readIdentityChangeNote } from "./identity-cha
 import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
+import { sharedUpgradeReading, upgradeAlertSource } from "./upgrade-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
 import { addBackupDownload } from "./boot-backup-download.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
@@ -3435,9 +3431,7 @@ async function bootServer(
     reading.settle(read.unavailable);
     return read;
   };
-  const upgradeResultCache = createTtlCache<LastOfferedUpgrade | null>({ ttlMs: 60_000, now });
-  const readLastOfferedUpgrade = () =>
-    upgradeResultCache.get("result", async () => (await hostClient.lastOfferedUpgrade?.()) ?? null);
+  const upgradeReading = sharedUpgradeReading(hostClient, now);
   const fiscalOutbox = enabledFiscal.outbox;
   const boxEmails = createBoxEmailDuty({
     filingWarning: filingWarning(db, node.nodeId, filesRecords, fiscalOutbox, returnStops),
@@ -3449,7 +3443,7 @@ async function bootServer(
     emailedIncidents: () => readOpenEmailedIncidents(db),
     backupStopped: () => backupOutcomes.runStopped,
     backupReads: { ...backupReads, ...backupRoom, ...tradingContext, supervisor: backupSupervisor },
-    lastOfferedUpgrade: readLastOfferedUpgrade,
+    lastOfferedUpgrade: upgradeReading.lastOffered,
     context: () =>
       readBoxEmailContext(db, {
         log,
@@ -3577,12 +3571,14 @@ async function bootServer(
   });
   const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
   const stuckBills = { current: [] };
+  const release = seams.builtRelease ?? builtRelease();
   const serverAlertSources: AlertSource[] = [
     ...jobAndBillAlertSources(() => jobRunner.views(), now, stuckBills),
     clockSyncAlertSource({
       status: readClockService,
       production: config.environment === "production",
     }),
+    upgradeAlertSource({ status: upgradeReading.status, release }),
     backupSource,
     storageAlertSource({ space: freeSpace, disk: diskFull }),
     staffNoticeAlertSource(readModuleNotices),
@@ -3726,7 +3722,7 @@ async function bootServer(
           authorityClock: authorityClock.read,
           startClock: startClockWaits,
           timeHealth: readTimeHealth,
-          lastOfferedUpgrade: readLastOfferedUpgrade,
+          lastOfferedUpgrade: upgradeReading.lastOffered,
           shutdown: shutdown.view,
           disk: diskFull,
           space: freeSpace,
@@ -3846,7 +3842,6 @@ async function bootServer(
     connection: cloudConnection,
   });
   const problemReportsWritable = () => cloudPrimary() && diskFull.since() === null;
-  const release = seams.builtRelease ?? builtRelease();
   const problemReports = cloudConnection
     ? createCloudProblemReports({
         ...cloudReportOptions,

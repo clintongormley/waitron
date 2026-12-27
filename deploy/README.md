@@ -690,7 +690,10 @@ completed offered upgrade or rollback.
 After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
 upgrade cut off once Waitron is closing, or about to, also counts as a rollback when the old version reopens.
 You can still install the version by hand. The box remembers only the latest result, so an older version
-that failed gets one more attempt if you offer it again.
+that failed gets one more attempt if you offer it again. It keeps that result in
+`/opt/waitron.upgrade-result.json`. Beside it, `/opt/waitron.upgrade-waiting.json` holds the offered
+version the box has not installed, the first night it saw one, and why. Without that file, the 14 days
+before the bell warns start again.
 
 ### Trying a branch before it merges
 

@@ -19,6 +19,7 @@ import {
   offeredUpgradeOutcome,
   upgradeResultPath,
   upgradeStatus,
+  upgradeWaitingPath,
   writeFileDurable,
 } from "./transaction.mjs";
 import { checkUpgradeCandidate, removeUpgradeCheckContainers } from "./candidate.mjs";
@@ -143,12 +144,46 @@ async function readOfferState(path) {
   return state;
 }
 
-async function wentBack(boxDirectory, version) {
+async function readableJson(path) {
   try {
-    const last = JSON.parse(await fs.readFile(upgradeResultPath(boxDirectory), "utf8"));
-    return last.status === "rolled-back" && last.toVersion === version;
+    return JSON.parse(await fs.readFile(path, "utf8"));
   } catch {
-    return false; // Without a readable result the version is tried once more, which writes it again.
+    return null;
+  }
+}
+
+async function wentBack(boxDirectory, version) {
+  // Without a readable result the version is tried once more, which writes it again.
+  const last = await readableJson(upgradeResultPath(boxDirectory));
+  return last?.status === "rolled-back" && last.toVersion === version;
+}
+
+const tooLate = "outside the offered upgrade start window in the venue time zone";
+
+// Matches the messages thrown here and in host.mjs, and the system's own full-disk message.
+function waitingReason(failure) {
+  if (failure === "venue has recent or unresolved trading activity") return "busy";
+  if (["automatic upgrades are paused", "automatic upgrade hours are cleared"].includes(failure))
+    return "off";
+  if (/not enough room for the upgrade copy|no space left on device/i.test(failure)) return "space";
+  return failure?.startsWith("Online migration trial failed") ? "checks" : "other";
+}
+
+/** Remembers the offered version not yet installed; without a version, nothing waits. */
+async function recordWaiting(boxDirectory, installed, version, failure) {
+  const path = upgradeWaitingPath(boxDirectory);
+  try {
+    if (!version) return await fs.rm(path, { force: true });
+    const last = await readableJson(path);
+    const known = last?.installed === installed && new Date(last.since).toJSON() === last.since;
+    await writeFileDurable(path, {
+      installed,
+      version,
+      since: known ? last.since : new Date().toISOString(),
+      reason: waitingReason(failure),
+    });
+  } catch (error) {
+    process.stderr.write(`could not save the waiting upgrade: ${error.message}\n`);
   }
 }
 
@@ -235,6 +270,8 @@ async function selectOffer(boxDirectory, installedVersion, trustDirectory, readO
   return version ? { status: "offered", version } : { status: "none" };
 }
 
+const nothingWaits = (offer) => offer.status === "none" || offer.reason === "release-unavailable";
+
 async function checkUpgradeOffer(
   boxDirectory,
   installedVersion,
@@ -249,13 +286,15 @@ async function checkUpgradeOffer(
   } catch {
     return deferred("upgrade-pending");
   }
+  let blocked;
   if (offeredInstall) {
     try {
       await checkUpgradeWindow(boxDirectory, run, true);
       await checkInstalledUpgradeQuiet(boxDirectory, run);
     } catch (error) {
-      return deferred(error.message);
+      blocked = error.message;
     }
+    if (blocked === tooLate) return deferred(tooLate); // Keeps the reason an earlier tick wrote.
   }
   const selected = await selectOffer(
     boxDirectory,
@@ -264,11 +303,12 @@ async function checkUpgradeOffer(
     () => fs.readFile(stagedOffer),
     run,
   );
-  if (offeredInstall && selected.version && (await wentBack(boxDirectory, selected.version)))
-    return deferred("version-returned");
-  return !offeredInstall && selected.reason === "release-unavailable"
-    ? { status: "none" }
-    : selected;
+  if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
+  if (selected.version || nothingWaits(selected))
+    await recordWaiting(boxDirectory, installedVersion, selected.version, blocked);
+  if (blocked === undefined && selected.version && (await wentBack(boxDirectory, selected.version)))
+    blocked = "version-returned";
+  return blocked === undefined ? selected : deferred(blocked);
 }
 
 async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
@@ -320,8 +360,7 @@ async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
     }
     if (now >= startMs && now < endMs && (!offeredInstall || now <= endMs - 30 * 60_000)) return;
   }
-  if (offeredInstall)
-    throw new Error("outside the offered upgrade start window in the venue time zone");
+  if (offeredInstall) throw new Error(tooLate);
   throw new Error(`upgrade check skipped: outside ${start}–${end} in the venue time zone`);
 }
 
@@ -333,10 +372,12 @@ export async function recheckOfferedUpgrade(
   target,
   trustDirectory,
   run,
+  onOffer = () => {},
 ) {
   const bytes = await downloadUpgradeOffer(run);
   if (bytes === null) throw new OfferedUpgradeDeferred("offer-download-failed");
   const offer = await selectOffer(boxDirectory, installedVersion, trustDirectory, () => bytes, run);
+  if (offer.version || nothingWaits(offer)) onOffer(offer.version);
   if (offer.status === "deferred") throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
   if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
@@ -404,6 +445,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
     const [installedVersion, target, trustDirectory] = automatic ? prepare.splice(0, 3) : [];
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
+    let waits = target;
     await fs.mkdir(`${boxDirectory}.upgrades`, { recursive: true, mode: 0o700 });
     const directory = join(`${boxDirectory}.upgrades`, `${Date.now()}-${randomUUID()}`);
     const candidate = await createUpgradeHost({
@@ -419,7 +461,15 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
           }
         : undefined,
       beforeAutomaticStop: automatic
-        ? () => recheckOfferedUpgrade(boxDirectory, installedVersion, target, trustDirectory, run)
+        ? () =>
+            recheckOfferedUpgrade(
+              boxDirectory,
+              installedVersion,
+              target,
+              trustDirectory,
+              run,
+              (version) => (waits = version),
+            )
         : undefined,
     });
     try {
@@ -437,8 +487,11 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       });
       if (!automatic) return marker;
       const status = offeredUpgradeOutcome(marker);
-      return status === "upgraded" ? { status } : { status, reason: marker.failure };
+      if (status === "upgraded") return { status };
+      await recordWaiting(boxDirectory, installedVersion, target, marker.failure);
+      return { status, reason: marker.failure };
     } catch (error) {
+      if (automatic) await recordWaiting(boxDirectory, installedVersion, waits, error.message);
       if (error instanceof OfferedUpgradeDeferred) return deferred(error.message);
       throw error;
     }

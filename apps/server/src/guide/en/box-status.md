@@ -113,6 +113,9 @@ local time, with at least 60 minutes between them. You can end after midnight.
 itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
 open. A box with a spare does not install new versions by itself yet.
 
+The bell warns managers and administrators when an automatic upgrade did not finish and the box went
+back to the previous version, or when a new version has been waiting for more than 14 days.
+
 To pause installation and keep your hours, turn off **Allow automatic installation** and choose
 **Save**. To skip installation of offered upgrades, clear both times and save. Choose **Cancel**
 to leave your saved settings as they were.

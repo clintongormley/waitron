@@ -98,6 +98,7 @@ export const checksPassed = (checks) =>
   Array.isArray(checks) && checks.length > 0 && checks.every((check) => check.ok === true);
 
 export const upgradeResultPath = (boxDirectory) => `${boxDirectory}.upgrade-result.json`;
+export const upgradeWaitingPath = (boxDirectory) => `${boxDirectory}.upgrade-waiting.json`;
 
 export function offeredUpgradeOutcome(marker) {
   if (marker.target === "candidate") return "upgraded";

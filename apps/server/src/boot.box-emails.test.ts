@@ -1281,7 +1281,10 @@ describe("the running server's notice and email checks", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       await bootServer(booted, venue, undefined, undefined, {
-        boxHost: { ...synchronisedBoxHost(), lastOfferedUpgrade },
+        boxHost: {
+          ...synchronisedBoxHost(),
+          upgradeStatus: async () => ({ result: await lastOfferedUpgrade(), waiting: null }),
+        },
       });
       await tick();
       result = {
@@ -1337,12 +1340,17 @@ describe("the running server's notice and email checks", () => {
         notAfter: new Date(Date.now() + 86_400_000),
       }),
     );
-    const lastOfferedUpgrade = vi.fn(() =>
-      boxHostClient({ socketPath: join(booted.scratch!, "box.sock") }).lastOfferedUpgrade(),
+    const lastOfferedUpgrade = vi.fn(
+      async () =>
+        (await boxHostClient({ socketPath: join(booted.scratch!, "box.sock") }).upgradeStatus())
+          .result,
     );
     try {
       await bootServer(booted, venue, undefined, undefined, {
-        boxHost: { ...synchronisedBoxHost(), lastOfferedUpgrade },
+        boxHost: {
+          ...synchronisedBoxHost(),
+          upgradeStatus: async () => ({ result: await lastOfferedUpgrade(), waiting: null }),
+        },
       });
       await tick();
       expect(lastOfferedUpgrade).toHaveBeenCalledTimes(1);
