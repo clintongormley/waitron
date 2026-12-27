@@ -556,8 +556,9 @@ Quan s’haja de retornar el pagament d’un compte, comença per eixe pagament 
 disponible per retornar.
 
 En la finestra de pagaments del compte, tria **Fes una devolució** al costat del pagament. La
-finestra **Retorna un pagament** et demana quant vols retornar i per què. Per a **Una part**, escriu
-l’**Import per retornar** en el teclat numèric. Tria el **Motiu** de la llista. Un motiu que necessita
+finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
+**Import per retornar** ja mostra l’import complet. Per a retornar menys, escriu l’import en el teclat numèric. La
+propina només es pot retornar amb el pagament sencer. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.

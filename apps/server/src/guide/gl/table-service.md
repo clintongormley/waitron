@@ -623,8 +623,9 @@ Para devolver diñeiro dunha conta, empeza polo pagamento correspondente. Así v
 por devolver.
 
 Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xanela **Devolve un
-pagamento** pregúntache canto queres devolver e por que. Se escolles **Unha parte**, introduce
-co teclado o **Importe que se devolve**. Escolle o **Motivo** na lista. Se o motivo precisa unha
+pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
+mostra o importe completo. Para devolver menos, introduce o importe co teclado. A propina só se
+devolve co pagamento enteiro. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.

@@ -549,7 +549,8 @@ Si has de retornar un pagament d’un compte, comença pel pagament per veure qu
 retornar.
 
 A la finestra de pagament del compte, tria **Fes una devolució** al costat del pagament. La finestra **Retorna un pagament**
-et demana quant vols tornar i per què. Si tries **Una part**, introdueix l’**Import per retornar** al teclat numèric. Tria
+et demana quant vols tornar i per què. El camp **Import per retornar** ja mostra l’import complet. Per
+retornar menys, introdueix l’import al teclat numèric. La propina només es pot retornar amb el pagament sencer. Tria
 el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, te la demana
 i la registra com a motiu.
 

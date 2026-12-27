@@ -580,7 +580,8 @@ Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comp
 disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
-pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver** en el teclado numérico.
+pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
+Para devolver menos, escribe el importe en el teclado numérico. La propina solo se devuelve con el pago entero.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
