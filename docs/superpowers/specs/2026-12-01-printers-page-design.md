@@ -1,5 +1,7 @@
 # Printers page: what is wrong, what it prints, and calibration
 
+> 27 December 2026 · [A2514](../plans/2026-12-27-a2514-phone-pay.md) changes “Last printed” to “Last sent” in the table and printer details.
+
 On 1 December 2026 the owner asked for an Impeccable critique of the dashboard's Printers page
 (**Hardware → Printers**). It scored 24 out of 40. The worst points were these:
 

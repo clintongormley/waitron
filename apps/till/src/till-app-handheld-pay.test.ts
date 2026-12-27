@@ -515,6 +515,12 @@ describe("till-app: paying a table from a handheld", () => {
     expect.soft(inDialog(el, "[data-pay-balance]")).toBeNull();
     expect.soft(inDialog(el, "[data-pay-scope]")).toBeNull();
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    await disconnect(el);
+    const warning = inDialog(el, "wt-banner[data-no-box]")!;
+    expect.soft(warning.shadowRoot!.querySelector("wt-button[part=action]")).toBeNull();
+    expect(inDialog(el, "[data-pay-applied]")!.getBoundingClientRect().top).toBeGreaterThan(
+      warning.getBoundingClientRect().bottom,
+    );
     takeBillPayment.mockResolvedValue(
       takenOf(
         { method: "cash", applied: "1.80", tendered: "1.80", change: "0.00" },
@@ -565,6 +571,11 @@ describe("till-app: paying a table from a handheld", () => {
       await disconnect(el);
       const notice = () => pay!.shadowRoot!.querySelector("wt-banner[data-no-box]");
       expect(notice()).not.toBeNull();
+      expect.soft(notice()!.getBoundingClientRect().left).toBe(12);
+      const body = pay!
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector('[part="body"]')!;
+      expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
       expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).toBeNull();
       const cashButton = pay!.shadowRoot!.querySelector("[data-quiet-pay-cash]")!;
       expect(cashButton.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
@@ -591,6 +602,20 @@ describe("till-app: paying a table from a handheld", () => {
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull();
   });
 
+  it("keeps the box notice when Cash opens before the first balance fails", async () => {
+    const read = deferred<ReturnType<typeof balanceOf>>();
+    const { el } = await mountApp(
+      onPhone({ getBillBalance: vi.fn().mockReturnValue(read.promise) }),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await press(el, "[data-quiet-pay-cash]");
+    read.reject(new TypeError("Failed to fetch"));
+    await expect.poll(() => dialog(el)?.retryBalance).toBeDefined();
+    await disconnect(el);
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(inDialog(el, "wt-banner[data-no-box]")).not.toBeNull();
+  });
+
   it.each(["getBillBalance", "previewBillPayment"])(
     "keeps one retry without another box notice on failed %s",
     async (read) => {
@@ -601,6 +626,11 @@ describe("till-app: paying a table from a handheld", () => {
       await disconnect(el);
       await expect.poll(() => inDialog(el, "[data-floor-retry]")).not.toBeNull();
       expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();
+      if (read === "getBillBalance") {
+        await choosePayWay(el, "share");
+        expect(inDialog(el, "till-split-equally")).not.toBeNull();
+        expect(inDialog(el, "wt-banner[data-no-box]")).not.toBeNull();
+      }
     },
   );
 

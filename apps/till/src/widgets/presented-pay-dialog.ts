@@ -180,7 +180,6 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ attribute: false }) equipmentErrors: Partial<Record<EquipmentRole, string>> = {};
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
-  /** What a sticker's tap or scan did while the sheet is open. */
   @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;

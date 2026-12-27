@@ -2229,7 +2229,7 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
 Esc te devuelven a **Cobrar** al momento y no cobran nada.
 
-Si el servidor no confirma el pago en efectivo, sigues viendo el efectivo recibido y el cambio. Los totales de la cuenta se ocultan hasta que el servidor confirme el resultado.
+Si el servidor no confirma el pago en efectivo, pulsa **Comprobar de nuevo** antes de volver a pedir el dinero.
 
 En **Buscar cuenta**, abre la cuenta pendiente. Si ves **Cobrar**, púlsalo.
 Algunas cuentas se abren directamente en **Cobrar** o **Una cantidad**. Aquí no está disponible **Artículos**.

@@ -1271,6 +1271,45 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     return el;
   }
 
+  it.each(["Back", "received"])(
+    "last share switches to Whole bill without an edit before %s",
+    async (outcome) => {
+      const { el } = await pendingShare();
+      const held = balanceOf({
+        revision: 2,
+        received: "80.00",
+        reserved: "40.00",
+        outstanding: "0.00",
+        payments: [paymentOf({ ...own, state: "pending", canChoose: true })],
+      });
+      const read = vi.mocked(api.getBillBalance);
+      read.mockResolvedValue(held);
+      await tick(el);
+      expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+      if (outcome === "Back") {
+        emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+        await flush(el);
+        expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
+        await expect.poll(() => dialog(el)).toBeNull();
+        return;
+      }
+      api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00", "F2"));
+      read.mockResolvedValue(
+        balanceOf({
+          ...held,
+          revision: 3,
+          received: "120.00",
+          reserved: "0.00",
+          status: "settled",
+          payments: [paymentOf({ ...own, state: "received" })],
+        }),
+      );
+      await tick(el);
+      await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+      expect(dialog(el)).toBeNull();
+    },
+  );
+
   it.each(["whole", "last share"])(
     "replaces the unanswered %s on the phone without reopening Pay",
     async (way) => {

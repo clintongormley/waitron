@@ -74,7 +74,13 @@ export function renderShellServerNotice(
   return connectionNotice(router, controls.retryLists, controls.floorReadAt);
 }
 
-export function connectionNotice(
+export function payConnectionNotice(router: ServerRouter | undefined, unconfirmed: boolean) {
+  return unconfirmed && router?.noBoxAnswering
+    ? serverConnectionNotice(true)
+    : connectionNotice(router);
+}
+
+function connectionNotice(
   router: ServerRouter | undefined,
   retryLists?: () => Promise<void>,
   floorReadAt?: number,

@@ -2295,7 +2295,7 @@ Se o cliente deixa propina en efectivo, pona no bote das propinas. Se a metes no
 como unha diferenza ao pechalo. Se a conta cambiou mentres tanto, a pantalla amosa os novos
 importes e non cobra nada. Revísaos e preme de novo.
 
-Se o servidor non confirma o pagamento en efectivo, segues vendo o efectivo recibido e o cambio. Os totais da conta ocúltanse ata que o servidor confirme o resultado.
+Se o servidor non confirma o pagamento en efectivo, escolle **Comproba de novo** antes de volver pedir os cartos.
 
 Se se abre unha confirmación, usa **Atrás** para volver a **Efectivo**. Desde **Efectivo**,
 **Atrás**, o retroceso do navegador ou Esc devólvente decontado, sen preguntar nin cobrar nada,
