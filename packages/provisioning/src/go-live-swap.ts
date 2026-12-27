@@ -173,6 +173,9 @@ export async function moveGoLivePieces(
 ): Promise<void> {
   try {
     const roots = await canonicalFirstSetupRoots(given);
+    // The lock wipes the heartbeat by which this start sees that the last server crashed.
+    const first = await stillWaiting(roots, swap, io).catch(() => undefined);
+    if (first?.length === 0) return;
     const hold = await lockVenueDatabase(roots.venueDir);
     try {
       await move(roots, swap, io);
@@ -185,16 +188,21 @@ export async function moveGoLivePieces(
   }
 }
 
-async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<void> {
-  const [source, aside] =
-    swap.to === "live" ? [GO_LIVE_NEW_DIR, GO_LIVE_PRACTICE_DIR] : [GO_LIVE_PRACTICE_DIR, GONE_DIR];
-  const from = join(roots.stateDir, source);
-  const inside = { stateDir: from, venueDir: join(from, VENUE_DIR_NAME) };
+function sourceOf({ stateDir }: Roots, to: GoLiveSwap["to"]): Roots {
+  const from = join(stateDir, to === "live" ? GO_LIVE_NEW_DIR : GO_LIVE_PRACTICE_DIR);
+  return { stateDir: from, venueDir: join(from, VENUE_DIR_NAME) };
+}
 
-  const pieces = inOrder(swap.incoming);
+/** The pieces that have not come in yet, in order; refuses when one was lost. */
+async function stillWaiting(
+  roots: Roots,
+  swap: GoLiveSwap,
+  io: SetAsideIo,
+): Promise<EnvironmentMovePiece[]> {
+  const inside = sourceOf(roots, swap.to);
   const waiting: EnvironmentMovePiece[] = [];
   const lost: string[] = [];
-  for (const piece of pieces) {
+  for (const piece of inOrder(swap.incoming)) {
     if (await present(environmentMovePiecePath(inside, piece), io)) waiting.push(piece);
     else if (DISK_KEY.test(piece.path)) continue;
     else if (waiting.length > 0 || !(await present(environmentMovePiecePath(roots, piece), io)))
@@ -203,12 +211,18 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
   // Once all are in, the new box may have run and removed files of its own, but never these.
   const missing = lost.find((name) => waiting.length > 0 || NEEDED.includes(name));
   if (missing !== undefined) throw unfinished(`missing ${missing}`);
+  return waiting;
+}
+
+async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<void> {
+  const waiting = await stillWaiting(roots, swap, io);
   if (waiting.length === 0) return;
 
   // A first write that never reached the disk must not leave the moves below without a reason.
   await writeGoLiveSwap(roots.stateDir, swap);
   await deleteBackupRoomNote(roots.stateDir);
-  if (waiting[0] === pieces[0]) {
+  if (nameOf(waiting[0]!) === NEEDED[0]) {
+    const aside = swap.to === "live" ? GO_LIVE_PRACTICE_DIR : GONE_DIR;
     const out = await outgoingPieces(roots);
     const folders = await makeDestinationFolders(
       roots,
@@ -217,6 +231,7 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
     );
     for (const piece of out) await movePiece(roots, folders, unit(piece), piece.path, io);
   }
+  const inside = sourceOf(roots, swap.to);
   const box = { state: roots.stateDir, venue: roots.venueDir };
   for (const piece of waiting) await movePiece(inside, box, unit(piece), piece.path, io);
 }

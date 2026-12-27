@@ -30,6 +30,7 @@ type Tree = Record<string, string>;
 const files = (owner: string, paths: readonly string[], at = ""): Tree =>
   Object.fromEntries(paths.map((path) => [at + path, `${owner}'s ${path}`]));
 
+const HEARTBEAT = "venue/venue.holder.json";
 const KEY = "disk-root/00000000000000aa";
 const BOTH = files("either", [
   ...["secrets.env", "tls/ca.crt", "logs/box.log", "records/old/one", "disk-root/00000000000000bb"],
@@ -99,8 +100,7 @@ async function box(to: GoLiveSwap["to"], extra: Tree = {}) {
       const path = join(entry.parentPath, entry.name);
       if (entry.isFile()) found[relative(stateDir, path)] = await fs.readFile(path, "utf8");
     }
-    for (const own of ["go-live/swap.json", "venue/venue.lock", "venue/venue.holder.json"])
-      delete found[own];
+    for (const own of ["go-live/swap.json", "venue/venue.lock", HEARTBEAT]) delete found[own];
     return found;
   };
   let renames = 0;
@@ -142,13 +142,15 @@ it.each(["live", "practice"] as const)(
     flush.on = false;
     const total = 2 * (await (await box(to)).move());
     expect(total).toBeGreaterThan(24);
+    const afterwards = ["resumes", "is cut again"];
+    if (to === "live") afterwards.push("has lost its disk key");
     for (let stop = 0; stop < total; stop++)
-      for (const then of ["resumes", "is cut again", "has lost its disk key"]) {
+      for (const then of afterwards) {
         const { tree, move, remove } = await box(to);
         await expect(move(stop), `stop ${stop}`).rejects.toMatchObject(refused);
         // Every start empties scratch, where the way back puts live's own files.
         await remove("scratch");
-        const lost = to === "live" && then === "has lost its disk key";
+        const lost = then === "has lost its disk key";
         if (lost) await Promise.all([KEY, `go-live/live/${KEY}`].map(remove));
         if (then === "is cut again") await move(1).catch(() => remove("scratch"));
 
@@ -182,8 +184,9 @@ it.each(["live", "practice"] as const)(
     await move();
 
     await fs.writeFile(file, "left alone");
-    await put({ "backup-room-note.json": "the new box's" });
+    await put({ "backup-room-note.json": "the new box's", [HEARTBEAT]: "a crashed server's" });
     expect(await move()).toBe(0);
+    expect(await fs.readFile(join(stateDir, HEARTBEAT), "utf8")).toBe("a crashed server's");
     expect(await fs.readFile(file, "utf8")).toBe("left alone");
     expect((await tree())["backup-room-note.json"]).toBe("the new box's");
   },
@@ -205,6 +208,16 @@ it("moves every entry of the state folder but those that stay", async () => {
   ];
   const cameIn = ["trading.env", "backup.env", "module-records"];
   expect((await fs.readdir(stateDir)).sort()).toEqual([...stay, ...cameIn].sort());
+  // A new entry goes out: list it here only once live is known to do without it.
+  const wentOut = [
+    ...["admin-shutdown.json", "backup-download.json", "backup-room-start-deleted.json", "cloud"],
+    ...["checked-addresses.json", "fiscal-readiness-db-1", "fiscal-readiness-db-2", "flows"],
+    ...["handover", "identity-change.json", "pair-copy", "pair-store", "pending-adoption.json"],
+    ...["problem-reports", "replaced.json", "reset-request.json", "setup-box-name", "stream"],
+    ...["setup-clock-step.json", "trading.env.replaced"],
+  ];
+  const out = await fs.readdir(join(stateDir, "go-live/practice"));
+  expect(out.sort()).toEqual([...cameIn, ...wentOut, "venue"].sort());
 });
 
 it("refuses to go on without a piece that has not come in, and moves nothing", async () => {
@@ -225,7 +238,7 @@ it("refuses to go on without a piece that has not come in, and moves nothing", a
       await expect(move(), `stop ${stop}, ${path}`).rejects.toMatchObject(refused);
       expect(await tree(), `stop ${stop}, ${path}`).toEqual(before);
     }
-}, 60_000);
+});
 
 it("never overwrites a file put in a waiting piece's place", async () => {
   flush.on = false;
@@ -247,7 +260,7 @@ it("never overwrites a file put in a waiting piece's place", async () => {
       });
     }
   expect(tried).toBeGreaterThan(10);
-}, 60_000);
+});
 
 it("still asks for the databases and trading.env once all is in, but not for side files", async () => {
   const { tree, move, remove } = await box("live");
