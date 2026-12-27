@@ -336,6 +336,9 @@ is left exactly as it was.
 
 ### 5.4 The release it installs
 
+> 2026-12-27. The [download step](../plans/2026-12-27-k-b3-download.md) waits for network time.
+> The watcher assigned the battery clock update to the operating system. Check it after sync in rehearsal.
+
 > 2026-12-27. The [installer release check](../plans/2026-12-26-k-b3-release-check.md)
 > reads the disk and minimum installer version from a second signed document,
 > `waitron-installer.json`. This keeps the existing container list format for installed boxes.

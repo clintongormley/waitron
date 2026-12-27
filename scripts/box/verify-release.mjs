@@ -30,7 +30,7 @@ async function readRelease(input) {
   return Buffer.concat(chunks);
 }
 
-function readKeys(directory) {
+export function readKeys(directory) {
   try {
     return ["current.pem", "spare.pem"].map((name) => readFileSync(join(directory, name), "utf8"));
   } catch {

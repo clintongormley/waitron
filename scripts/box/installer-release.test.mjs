@@ -1,3 +1,7 @@
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { download } from "./installer-download.mjs";
 import { Buffer } from "node:buffer";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { expect, it, vi } from "vitest";
@@ -291,5 +295,114 @@ it("leaves allocation failure to the caller instead of requesting a network retr
     await expect(checkDisk([])).rejects.toBe(failure);
   } finally {
     allocate.mockRestore();
+  }
+});
+
+const releases = "https://github.com/clintongormley/waitron/releases";
+function attempt({
+  redirect = "302 " + releases + "/tag/v1.2.3",
+  fields = {},
+  oversize = false,
+} = {}) {
+  const { keys, list, document } = fixture();
+  const requests = [];
+  const replies = [
+    Buffer.from(redirect),
+    oversize ? Buffer.alloc(16385) : list,
+    document(fields),
+    Buffer.from("abc"),
+  ];
+  async function* curl(args) {
+    requests.push(args.at(-1));
+    yield replies.shift();
+  }
+  return { requests, start: () => download(42, { curl, keys: () => keys, now: () => 789 }) };
+}
+
+it("checks one stable tag and hands the bytes only to its matching write once", async () => {
+  const { start, requests } = attempt();
+  const { event, take } = await start();
+  expect(event).toEqual({
+    kind: "release-checked",
+    requestId: 42,
+    atMs: 789,
+    outcome: "verified",
+    releaseVersion: null,
+  });
+  expect(requests).toEqual([
+    releases + "/latest",
+    ...["waitron-release.json", "waitron-installer.json", "waitron-disk"].map(
+      (file) => releases + "/download/v1.2.3/" + file,
+    ),
+  ]);
+  const write = { action: "write-owned-target", state: { requestId: 42 } };
+  expect(take({ ...write, action: "wait" })).toBeNull();
+  expect(take({ ...write, state: { requestId: 41 } })).toBeNull();
+  expect(take(write)).toEqual(Buffer.from("abc"));
+  expect(take(write)).toBeNull();
+});
+it.each([
+  [{ redirect: "302 " + releases }, "unavailable"],
+  [{ redirect: "302 " + releases + "/tag/v1.2.3-rc.1" }, "signature"],
+  [{ redirect: "302 https://example.org/tag/v1.2.3" }, "signature"],
+  [{ oversize: true }, "signature"],
+  [{ fields: { minimumInstaller: 2 } }, "installer-too-old"],
+])("requests no disk after %j", async (options, outcome) => {
+  const { start, requests } = attempt(options);
+  const { event, take } = await start();
+  expect(event.outcome).toBe(outcome);
+  expect(requests.some((url) => url.endsWith("/waitron-disk"))).toBe(false);
+  expect(take).toBeUndefined();
+});
+it("stops before requesting the disk if it cannot reserve memory", async () => {
+  const { start, requests } = attempt();
+  const allocate = vi.spyOn(Buffer, "alloc").mockImplementationOnce(() => {
+    throw new RangeError("disk buffer");
+  });
+  try {
+    const { event, take } = await start();
+    expect(event.outcome).toBe("too-large");
+    expect(requests).toHaveLength(3);
+    expect(take).toBeUndefined();
+  } finally {
+    allocate.mockRestore();
+  }
+});
+
+it.each([
+  ["abc", 0, "verified"],
+  ["abc", 18, "unavailable"],
+  ["abcd", 0, "too-large"],
+])("checks curl output %s and exit %i", async (bytes, code, outcome) => {
+  const { keys, list, document } = fixture();
+  const bin = mkdtempSync(join(tmpdir(), "transfer-"));
+  try {
+    vi.stubEnv("PATH", bin);
+    const log = join(bin, "requests");
+    const command = [
+      "#!/bin/sh",
+      'echo "$*" >> "' + log + '"',
+      'case "$*" in',
+      "*latest) printf '%s' '302 " + releases + "/tag/v1.2.3' ;;",
+      "*waitron-release.json) printf '%s' '" + list + "' ;;",
+      "*waitron-installer.json) printf '%s' '" + document() + "' ;;",
+      "*waitron-disk) printf '%s' '" + bytes + "'; exit " + code + " ;;",
+      "*) exit 22 ;;",
+      "esac",
+    ].join("\n");
+    writeFileSync(join(bin, "curl"), command, { mode: 0o700 });
+    const { event, take } = await download(7, { keys: () => keys });
+    expect(event.outcome).toBe(outcome);
+    if (outcome !== "verified") expect(take).toBeUndefined();
+    const calls = readFileSync(log, "utf8").trim().split("\n");
+    expect(calls).toHaveLength(4);
+    for (const call of calls) {
+      expect(call).toContain("--fail");
+      expect(call).toContain("--proto =https --proto-redir =https");
+    }
+    expect(calls[3]).toContain("--speed-limit 1 --speed-time 60");
+  } finally {
+    vi.unstubAllEnvs();
+    rmSync(bin, { recursive: true });
   }
 });
