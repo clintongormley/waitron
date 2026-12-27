@@ -142,9 +142,6 @@ export class RecoveryPackCard extends LitElement {
       .rows > .entry:first-child::before {
         display: none;
       }
-      wt-menu-row {
-        --wt-menu-row-padding-end: var(--wt-space-4);
-      }
       wt-menu-row::part(trailing) {
         white-space: normal;
         overflow-wrap: anywhere;
@@ -445,7 +442,7 @@ export class RecoveryPackCard extends LitElement {
               </div>`
         }
       </div>
-      ${keepBefore ? html`<p data-test="pack-keep">${fill("backup.front.pack_keep", { date: this.#date(keepBefore).replace(/[.]$/, "") })}</p>` : nothing}`;
+      ${keepBefore ? html`<p data-test="pack-keep">${fill("backup.front.pack_keep", { date: this.#date(keepBefore) })}</p>` : nothing}`;
   }
 
   #masterAction(): TemplateResult {

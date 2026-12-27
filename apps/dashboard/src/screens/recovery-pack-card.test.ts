@@ -304,16 +304,10 @@ async function typeKey(
 const DAYS = {
   "en-GB": {
     made: "12 Oct 2026",
-    first: "2 Sep",
-    changed: "20 Oct",
-    until: "19 Nov",
     backupKey: "Number 3, changed on 25 Nov 2026 · fingerprint 4f9a21c0",
   },
   "es-ES": {
     made: "12 oct 2026",
-    first: "2 sep",
-    changed: "20 oct",
-    until: "19 nov",
     backupKey: "Número 3, cambiada el 25 nov 2026 · huella 4f9a21c0",
   },
 } as const;

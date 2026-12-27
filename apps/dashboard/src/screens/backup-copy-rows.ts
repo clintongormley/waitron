@@ -61,7 +61,7 @@ export const copyRowStyles = css`
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-3));
     --wt-menu-row-label-size: var(--wt-font-size-md);
     --wt-menu-row-padding-start: var(--wt-space-4);
-    --wt-menu-row-padding-end: var(--wt-space-3);
+    --wt-menu-row-padding-end: var(--wt-space-4);
     --wt-menu-row-gap: var(--wt-space-3);
     --wt-menu-row-value-gap: var(--wt-space-3);
   }

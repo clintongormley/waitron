@@ -82,6 +82,9 @@ export const backupFrontStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  wt-menu-row {
+    --wt-menu-row-padding-end: var(--wt-space-3);
+  }
   wt-menu-row.strong::part(label),
   .lone wt-menu-row::part(label),
   .more wt-menu-row::part(label) {
