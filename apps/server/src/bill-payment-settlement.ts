@@ -32,6 +32,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
@@ -917,20 +918,18 @@ async function issueHeldSource(
   payment: PaymentRow,
   sourceId: string,
 ): Promise<void> {
-  await issueHeldBill(
+  const guest = payment.source === "customer";
+  const customer = { source: "customer" as const, deviceId: null };
+  const payer = { ...cfg, origin: guest ? customer : storedDeviceOrigin(payment) };
+  const invoice = await issueHeldBill(
     tx,
     deps,
-    {
-      ...cfg,
-      origin:
-        payment.source === "customer"
-          ? { source: "customer", deviceId: null }
-          : storedDeviceOrigin(payment),
-    },
+    payer,
     sourceId,
-    payment.source === "customer" ? undefined : paymentStaffId(payment),
+    guest ? undefined : paymentStaffId(payment),
     payment.state === "received" ? { paymentUnderWay: true } : {},
   );
+  if (invoice === null) await releaseWhenNothingOwed(tx, deps, payer, sourceId);
 }
 /** {@link putItemsBack}'s move, true when it moved the items. */
 async function movedItemsBack(

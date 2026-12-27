@@ -34,6 +34,7 @@ import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import { withTablePayFirst, inTx, send, type BillVenue } from "./testing/bill-venue.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -897,8 +898,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
                 approver: { personId: venue.adminId, pin: "1234" },
                 closeConfirmed: true,
               });
-          expect(closed.status, JSON.stringify(closed.json)).toBe(200);
-          expect(await statusOf(id)).toBe("settled");
+          const sent = [{ sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 }];
+          expect(read()).toEqual(sent);
+          await expectClosedByButton(venue, venue.cookie, id, closed);
         } else
           for (let i = 0; i < 2; i++)
             expect(await apply()).toMatchObject({

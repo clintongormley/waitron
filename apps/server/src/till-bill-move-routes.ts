@@ -16,9 +16,9 @@ import {
 import { billNameZoneSubject, setBillName } from "./bill-identities.js";
 import { asObject } from "./bill-payments-api.js";
 import { readBillExcess } from "./bill-payment-rows.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { afterStaffChange } from "./after-staff-change.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { sendingCfg } from "./made-here.js";
+import { madeHereSinkFor, sendingCfg } from "./made-here.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
 import { requireBillOfParty } from "./parties.js";
 import {
@@ -134,20 +134,10 @@ export function mountTillBillMoveRoutes(
                 excess: money(excess),
               });
           }
-          const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, fromBillId, personId);
-          const destinationInvoice = await issueIfFullyPaid(
-            tx,
-            fiscal,
-            saleCfg,
-            moved.billId,
-            personId,
-          );
+          await afterStaffChange(tx, fiscal, saleCfg, fromBillId, personId);
+          await afterStaffChange(tx, fiscal, saleCfg, moved.billId, personId);
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
-          return {
-            ...moved,
-            ...(destinationInvoice && { destinationInvoice }),
-            ...(invoice === null ? {} : { invoice }),
-          };
+          return moved;
         },
         log,
       );
@@ -215,7 +205,7 @@ export function mountTillBillMoveRoutes(
           },
           attendance,
         );
-        const invoice = await issueIfFullyPaid(
+        await afterStaffChange(
           tx,
           fiscal,
           sendingCfg(cfg, c, session.device),
@@ -223,10 +213,10 @@ export function mountTillBillMoveRoutes(
           personId,
         );
         await captureKitchenActivity(tx, attendance, personId, [intoBillId, fromBillId]);
-        return invoice;
       };
-      const invoice = await withIssuanceTransaction(deps.db, join, log);
-      return invoice ? c.json({ invoice }) : c.body(null, 204);
+      await withIssuanceTransaction(deps.db, join, log);
+      // What this device makes itself is answered in a JSON body.
+      return madeHereSinkFor(c).size > 0 ? c.json({}) : c.body(null, 204);
     }),
   );
 

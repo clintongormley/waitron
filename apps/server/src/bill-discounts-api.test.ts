@@ -32,6 +32,7 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { addTabRound, placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { expectClosedByButton, expectStillOpen } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // Held discounts through the till’s routes.
@@ -142,7 +143,7 @@ it.each([
   { action: "Send", discount: "2.00", paid: false },
   { action: "Remove", discount: "2.00", paid: true },
 ])(
-  "Counter $action after $discount off issues once only if paid ($paid)",
+  "Counter $action after $discount off issues nothing, and one press of the closing button files once if exactly paid ($paid)",
   async ({ action, discount, paid }) => {
     const id = randomUUID();
     const { zoneId } = await inTx(venue, (tx) =>
@@ -201,12 +202,17 @@ it.each([
     const result = await round(body);
     expect(result.status).toBe(200);
     expect(result.json.revision).toBe(await revisionOf(id));
-    expect(result.json).toMatchObject({ status: paid ? "settled" : "placed" });
+    expect(result.json).toMatchObject({ status: "placed" });
+    await expectStillOpen(venue, id, result, "placed");
+    expect((await round(body)).json).toEqual(result.json);
+    expect(await receipts()).toEqual([]);
+    if (!paid) return;
+    const till = { db: venue.db, app: venue.app };
+    const closed = await expectClosedByButton(till, venue.cookie.staff, id, result, "placed");
     const issued = await receipts();
-    expect(issued).toHaveLength(paid ? 1 : 0);
-    if (paid && action === "Send") expect(issued).toEqual(["A/1"]);
-    if (paid) expect(result.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
-    else expect(result.json).not.toHaveProperty("invoice");
+    expect(issued).toHaveLength(1);
+    if (action === "Send") expect(issued).toEqual(["A/1"]);
+    expect(closed.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
     expect((await round(body)).json).toEqual(result.json);
     expect(await receipts()).toEqual(issued);
   },
@@ -677,7 +683,7 @@ describe("a part-paid bill with held discounts", () => {
   });
 });
 
-it("issues once when removing the discount exactly covers the bill", async () => {
+it("leaves the bill open when removing the discount exactly covers it, for the button to close once", async () => {
   await letTheTillPrintReceipts(venue);
   const { billId, ten } = await tenOffFifty();
   expect((await payInCash(billId, "25.00")).status).toBe(200);
@@ -691,12 +697,15 @@ it("issues once when removing the discount exactly covers the bill", async () =>
   const body = await observed(billId);
   for (let attempt = 0; attempt < 2; attempt++) {
     const answer = await remove(billId, ten.id, body);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json.invoice).toMatchObject({ total: "25.00" });
-    expect(venue.db.all(sql`select total from sales where working_order_id=${billId}`)).toEqual([
-      { total: 2500 },
-    ]);
+    await expectStillOpen(venue, billId, answer);
+    if (attempt === 0) continue;
+    const closed = await expectClosedByButton(venue, venue.cookie.staff, billId, answer);
+    expect(closed.json.invoice).toMatchObject({ total: "25.00" });
+    expect(await remove(billId, ten.id, body)).toEqual(answer);
   }
+  expect(venue.db.all(sql`select total from sales where working_order_id=${billId}`)).toEqual([
+    { total: 2500 },
+  ]);
   const printed = () =>
     venue.db.all(
       sql`select s.total from sales s join print_jobs p on p.sale_id=s.id where s.working_order_id=${billId} and p.kind='document'`,

@@ -1,6 +1,5 @@
 import * as parking from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
-import type { CloseWay } from "../state/close-paid-bill.js";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -201,10 +200,10 @@ export class TillCounterPlacement {
   checkBeforeTender(event: Event, paused: () => boolean, approval: () => Promise<boolean>) {
     const options = this.options;
     const { store } = options;
-    const { resolve, direct, close } = (
+    const { resolve, direct, closeWord } = (
       event as CustomEvent<{
         direct: boolean;
-        close?: CloseWay;
+        closeWord?: StringKey;
         resolve: (proceed: boolean, answer?: LateSend, allergy?: AllergyPatch) => void;
       }>
     ).detail;
@@ -247,7 +246,7 @@ export class TillCounterPlacement {
             },
             undefined,
             undefined,
-            close,
+            closeWord,
           ),
       )
       .then(async (ok) => {

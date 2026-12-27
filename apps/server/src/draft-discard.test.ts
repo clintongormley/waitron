@@ -1,3 +1,8 @@
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentSender } from "./testing/bill-payment-fixture.js";
@@ -395,10 +400,10 @@ describe("Discard resolves the whole owned draft atomically", () => {
   });
 
   it.each([false, true])(
-    "rolls back the discard and its cached answer when issuance refuses (recorded=%s)",
+    "keeps the discard, and files nothing, when the button that closes the bill is refused (recorded=%s)",
     async (recordFirst) => {
       const p = await setup(true);
-      const body = await request(p);
+      await expectStillOpen(venue, p.billId, await discard(p, await request(p)));
       const before = await frozen();
       const records = fiscalRecordCount(venue);
       const recordSale = venue.backend.recordSale.bind(venue.backend);
@@ -412,7 +417,7 @@ describe("Discard resolves the whole owned draft atomically", () => {
         });
       });
       try {
-        const answer = await discard(p, body);
+        const answer = await pressClose(venue, venue.cookie.staff, p.billId);
         expect(answer.json).toMatchObject({ code: "clock.unusable" });
         expect(attempted).toBe(true);
         expect(await frozen()).toEqual(before);
@@ -423,15 +428,14 @@ describe("Discard resolves the whole owned draft atomically", () => {
     },
   );
 
-  it("rolls back the invoice when caching the completed discard refuses", async () => {
+  it("rolls back the discard when caching it completed refuses", async () => {
     const p = await setup(true);
     const body = await request(p);
     const before = await frozen();
     const records = fiscalRecordCount(venue);
-    expect(p.billId).toMatch(/^[a-f0-9-]{36}$/);
     await venue.db
       .execute(sql`create trigger refuse_completed_discard before insert on service_commands
-      when new.kind = 'draft.discard' and exists (select 1 from sales where working_order_id = '${sql.raw(p.billId)}')
+      when new.kind = 'draft.discard'
       begin select raise(abort, 'completed discard probe'); end`);
     try {
       const answer = await discard(p, body);
@@ -443,18 +447,18 @@ describe("Discard resolves the whole owned draft atomically", () => {
     }
   });
 
-  it("issues the paid bill once after the final fresh draft is discarded", async () => {
+  it("leaves the paid bill open after the final fresh draft is discarded, for the button to close once", async () => {
     const p = await setup(true);
     const body = await request(p);
     const before = await frozen();
     const recordsBefore = fiscalRecordCount(venue);
     const answer = await discard(p, body);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const closed = await expectClosedByButton(venue, venue.cookie.staff, p.billId, answer);
     const after = await frozen();
     const issued = after.sales.filter((s) => s.workingOrderId === p.billId);
     expect(issued).toHaveLength(1);
     expect(issued[0]).toMatchObject({ total: 200 });
-    expect(answer.json).toMatchObject({ invoice: { total: "2.00", invoiceType: "F2" } });
+    expect(closed.json).toMatchObject({ invoice: { total: "2.00", invoiceType: "F2" } });
     expect(after.saleLines.filter((l) => l.saleId === issued[0]!.id)).toMatchObject([
       { quantity: 1000, lineGross: 200 },
     ]);

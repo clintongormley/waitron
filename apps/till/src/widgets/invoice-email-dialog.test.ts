@@ -267,8 +267,9 @@ describe("the till invoice email dialog", () => {
 });
 
 describe("the email window that closes a paid bill", () => {
-  const step = (over: { refusal?: InvoiceEmailRefusal } = {}) => ({
+  const step = (over: { refusal?: InvoiceEmailRefusal; full?: boolean } = {}) => ({
     busy: false,
+    full: false,
     refusal: undefined,
     send: vi.fn(),
     cancel: vi.fn(),
@@ -282,15 +283,19 @@ describe("the email window that closes a paid bill", () => {
   }
 
   it.each([
-    ["en", "Close and email"],
-    ["es-ES", "Cerrar y enviar por correo"],
-  ])("says on its button that it closes the bill (%s)", async (locale, button) => {
-    setLocale(locale);
-    const { el } = await mountClose();
-    expect(el.form.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t("invoice.email_send"));
-    expect(send(el).textContent!.trim()).toBe(button);
-    expect(field(el).helpText).toBe("");
-  });
+    ["en", false, "Email receipt"],
+    ["es-ES", false, "Enviar por correo"],
+    ["en", true, "Email invoice"],
+  ])(
+    "names its button after what it emails (%s, full invoice: %s)",
+    async (locale, full, button) => {
+      setLocale(locale);
+      const { el } = await mountClose({ full });
+      expect(el.form.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t("invoice.email_send"));
+      expect(send(el).textContent!.trim()).toBe(button);
+      expect(field(el).helpText).toBe("");
+    },
+  );
 
   it("hands over the address and Cancel, and tells no other listener", async () => {
     const { el, asked } = await mountClose();

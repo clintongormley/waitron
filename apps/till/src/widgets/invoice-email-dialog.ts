@@ -7,6 +7,7 @@ import { t } from "../i18n/t.js";
 import { deliversAsFullInvoice } from "../screens/ticket-delivery.js";
 import type { PaidBillClose } from "../state/close-paid-bill.js";
 import type { TillSaleResult } from "../api/payments-api.js";
+import { closeWord } from "./order-foot.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface InvoiceEmailSendDetail {
@@ -67,7 +68,7 @@ export function renderInvoiceEmailDialog(
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      send: t(closing ? "close_paid.email" : "action.send"),
+      send: t(closing ? closeWord("email", closing.full) : "action.send"),
       cancel: t("action.cancel"),
     }}
     .refusal=${guard([refusal], () =>
@@ -105,6 +106,6 @@ export function renderInvoiceEmailDialog(
   ></wt-invoice-email-dialog>`;
 }
 
-/** The email window a paid bill's Close and email opens, or nothing without a step. */
+/** The email window a paid bill's email button opens, or nothing without a step. */
 export const renderCloseEmailDialog = (owner: HTMLElement, step: CloseEmailStep | null) =>
   step ? renderInvoiceEmailDialog(owner, false, step.busy, step.refusal, undefined, step) : nothing;

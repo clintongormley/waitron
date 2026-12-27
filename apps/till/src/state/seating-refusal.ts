@@ -14,8 +14,6 @@ function texts<K extends string>(error: object, keys: readonly K[]): Partial<Rec
   ) as Partial<Record<K, string>>;
 }
 
-/** A refused seating of a Counter order, when its sentence is picked or filled in by more than its
- * code: its set menus change what it comes to, and seating it can issue its invoice. */
 export function seatingRefusalOf(error: unknown): SeatingRefusal | undefined {
   if (typeof error !== "object" || error === null) return undefined;
   const { code } = error as { code?: unknown };

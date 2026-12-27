@@ -32,6 +32,11 @@ import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { systemClock } from "./till-backend.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // A comp on a bill that already holds money (bill payments design §6a, §8 tests 5, 11 and 23),
@@ -173,14 +178,13 @@ async function newTicket(before: Set<string>) {
   return tickets[0]!;
 }
 
-it("closes a bill when a fixed-amount comp brings it to zero", async () => {
+it("leaves a bill open when a fixed-amount comp brings it to zero, for the button to close", async () => {
   const billId = await tabWith(venue, "Small beer");
 
   const adjusted = await adjust(billId, 1, { action: "discount_amount", amount: "3.00" });
 
-  expect(adjusted).toMatchObject({ status: 200, json: { invoice: { total: "0.00" } } });
-  expect(await statusOf(venue, billId)).toBe("settled");
-  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  const closed = await expectClosedByButton(venue, venue.cookie, billId, adjusted);
+  expect(closed.json).toMatchObject({ invoice: { total: "0.00" } });
   expect(await tendersOfBill(venue, billId)).toEqual([]);
 });
 
@@ -278,11 +282,18 @@ it("adds a held percentage discount after a part payment without issuing an invo
 });
 
 describe("a discount that leaves a bill fully paid", () => {
-  it("rolls back the adjustment and its cached result when issuance refuses", async () => {
+  it("keeps the adjustment, and files nothing, when the button that closes the bill is refused", async () => {
     const billId = await tabWith(venue, "Red wine bottle", "Croquettes");
     await contribute(billId, "cash", "30.00");
+    await expectStillOpen(
+      venue,
+      billId,
+      await adjust(billId, 2, { action: "discount_amount", amount: "10.00" }),
+    );
     const commands = await venue.db.select().from(serviceCommands);
     const adjustmentsBefore = await recordedOn(billId);
+    const held = await inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
+    expect(held).toMatchObject([{ action: "discount_amount", amount: 1000 }]);
     const revision = await revisionOf(billId);
     const records = fiscalRecordCount(venue, billId);
     const probe = vi
@@ -291,9 +302,11 @@ describe("a discount that leaves a bill fully paid", () => {
         new AppError("clock.unusable", { clockAt: "2001-01-01T00:00:00.000Z", offsetMinutes: 0 }),
       );
     try {
-      const answer = await adjust(billId, 2, { action: "discount_amount", amount: "10.00" });
+      const answer = await pressClose(venue, venue.cookie, billId);
       expect(answer.json).toMatchObject({ code: "clock.unusable" });
+      expect(await statusOf(venue, billId)).toBe("open");
       expect(await recordedOn(billId)).toEqual(adjustmentsBefore);
+      expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, billId))).toEqual(held);
       expect(await revisionOf(billId)).toBe(revision);
       expect(await venue.db.select().from(serviceCommands)).toEqual(commands);
       expect(fiscalRecordCount(venue, billId)).toBe(records);
@@ -302,21 +315,23 @@ describe("a discount that leaves a bill fully paid", () => {
     }
   });
 
-  it("rolls back the issued invoice when caching the completed adjustment refuses", async () => {
+  it("rolls back the adjustment when caching it completed refuses", async () => {
     const billId = await tabWith(venue, "Red wine bottle", "Croquettes");
     await contribute(billId, "cash", "30.00");
     const before = await recordedOn(billId);
+    const revision = await revisionOf(billId);
     const commands = await venue.db.select().from(serviceCommands);
     const records = fiscalRecordCount(venue, billId);
-    expect(billId).toMatch(/^[a-f0-9-]{36}$/);
     await venue.db
       .execute(sql`create trigger refuse_completed_adjustment before insert on service_commands
-      when new.kind = 'adjustment.apply' and exists (select 1 from sales where working_order_id = '${sql.raw(billId)}')
+      when new.kind = 'adjustment.apply'
       begin select raise(abort, 'completed adjustment probe'); end`);
     try {
       const answer = await adjust(billId, 2, { action: "discount_amount", amount: "10.00" });
       expect(answer.json).toMatchObject({ code: "server.internal" });
       expect(await recordedOn(billId)).toEqual(before);
+      expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, billId))).toEqual([]);
+      expect(await revisionOf(billId)).toBe(revision);
       expect(await venue.db.select().from(serviceCommands)).toEqual(commands);
       expect(fiscalRecordCount(venue, billId)).toBe(records);
     } finally {
@@ -324,7 +339,7 @@ describe("a discount that leaves a bill fully paid", () => {
     }
   });
 
-  it("stores the party's count read when the discount issues the invoice", async () => {
+  it("stores the party's count read when the button closes the bill a discount left paid", async () => {
     const billId = await tabWith(venue, "Red wine bottle", "Croquettes");
     venue.db.run(
       sql`update parties set guest_count = 3
@@ -340,8 +355,9 @@ describe("a discount that leaves a bill fully paid", () => {
     };
     const discounted = await adjust(billId, 2, command);
 
-    expect(discounted.status).toBe(200);
-    expect(discounted.json).toMatchObject({ invoice: { total: "30.00" } });
+    expect(await adjust(billId, 2, command)).toEqual(discounted);
+    const closed = await expectClosedByButton(venue, venue.cookie, billId, discounted);
+    expect(closed.json).toMatchObject({ invoice: { total: "30.00" } });
     const records = fiscalRecordCount(venue, billId);
     expect(await adjust(billId, 2, command)).toEqual(discounted);
     expect(fiscalRecordCount(venue, billId)).toBe(records);

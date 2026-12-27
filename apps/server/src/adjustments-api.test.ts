@@ -35,7 +35,8 @@ import {
 } from "@waitron/adjustments";
 import { createPinThrottle, loginWithPin, persons } from "@waitron/identity";
 import { decimal } from "@waitron/shared";
-import { send } from "./testing/bill-venue.js";
+import { send, type Answer } from "./testing/bill-venue.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import {
   billWith,
   inTx,
@@ -161,6 +162,10 @@ function givenEntries(billId: string) {
       .where(and(eq(activityLog.kind, "discount.given"), eq(activityLog.subjectId, billId))),
   );
 }
+
+/** The change left the bill open; the button closes it, which writes the adjustment's record. */
+const closed = (billId: string, change: Answer) =>
+  expectClosedByButton(venue, venue.cookie.manager, billId, change);
 
 function recordedOn(billId: string) {
   return inTx(venue, (tx) =>
@@ -502,6 +507,7 @@ describe("approval through the route (plan D6)", () => {
     const { billId } = await billWith(venue, [{ name: "Burger" }]);
     const applied = await post(billId, await comp(billId), { cookie: venue.cookie.supervisor });
     expect(applied.status).toBe(200);
+    await closed(billId, applied);
     expect((await recordedOn(billId))[0]).toMatchObject({
       requestedBy: venue.supervisorId,
       approvedBy: null,
@@ -578,6 +584,7 @@ describe("approval through the route (plan D6)", () => {
         { cookie: venue.cookie.staff },
       );
       expect(applied.status).toBe(200);
+      await closed(billId, applied);
       expect((await recordedOn(billId))[0]).toMatchObject({
         reduction: 1200,
         approvedBy: venue.supervisorId,
@@ -730,6 +737,7 @@ describe("approval through the route (plan D6)", () => {
         ...approvedBy(PINS.manager),
       });
       expect(applied.status).toBe(200);
+      await closed(billId, applied);
       expect(await recordedOn(billId)).toMatchObject([{ approvedBy: venue.managerId }]);
     });
 
@@ -832,6 +840,7 @@ describe("approval through the route (plan D6)", () => {
 
       const otherDevice = await adjustAs(await sessionOn(handheld.deviceId), PINS.manager);
       expect(otherDevice.status).toBe(200);
+      await closed(billId, otherDevice);
       expect(await recordedOn(billId)).toMatchObject([{ approvedBy: venue.managerId }]);
     });
 
@@ -1015,6 +1024,7 @@ describe("an approver's PIN derives its key outside the write lock", () => {
 
     expect(applied.status).toBe(200);
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    await closed(billId, applied);
     expect((await recordedOn(billId))[0]).toMatchObject({ approvedBy: venue.managerId });
   });
 
@@ -1187,6 +1197,7 @@ describe("the route's own rules", () => {
     );
 
     expect(answer.status).toBe(200);
+    await closed(billId, answer);
     const recorded = await recordedOn(billId);
     expect(recorded).toEqual([
       expect.objectContaining({
@@ -1274,20 +1285,21 @@ describe("the route's own rules", () => {
     expect(answer.status).toBe(200);
     expect(answer.json).toEqual({
       adjustmentIds: [],
-      revision: revision + 2,
+      revision: revision + 1,
       party: null,
-      invoice: expect.objectContaining({ total: "0.00", tender: { method: "unpaid" } }),
     });
+    expect(await revisionOf(orderId)).toBe(answer.json.revision);
+    const { json } = await closed(orderId, answer);
+    expect(json.invoice).toMatchObject({ total: "0.00", tender: { method: "unpaid" } });
     expect(await recordedOn(orderId)).toMatchObject([
       { action: "comp", lineId: rows[0]!.id, reduction: 1200 },
     ]);
-    expect(await revisionOf(orderId)).toBe(answer.json.revision);
     expect((await rowsOf(venue, orderId)).map((row) => [row.name, row.lineTotal])).toEqual([
       ["Burger", "0.00"],
     ]);
   });
 
-  it("answers the saved revision when 100% off a dish closes a counter order holding Free on another", async () => {
+  it("answers the saved revision when 100% off a dish leaves nothing to pay on a counter order holding Free on another", async () => {
     const orderId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {
       id: orderId,
@@ -1308,10 +1320,8 @@ describe("the route's own rules", () => {
     });
 
     expect(answer.status).toBe(200);
-    expect(answer.json).toMatchObject({
-      invoice: expect.objectContaining({ total: "0.00" }),
-    });
     expect(await revisionOf(orderId)).toBe(answer.json.revision);
+    expect((await closed(orderId, answer)).json.invoice).toMatchObject({ total: "0.00" });
   });
 
   it("answers the saved revision when cancelling an extra leaves a bill holding 10% off paid", async () => {
@@ -1341,10 +1351,8 @@ describe("the route's own rules", () => {
     const answer = await post(billId, { action: "cancel", lineId: extra!.id });
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toMatchObject({
-      invoice: expect.objectContaining({ total: "8.10" }),
-    });
     expect(await revisionOf(billId)).toBe(answer.json.revision);
+    expect((await closed(billId, answer)).json.invoice).toMatchObject({ total: "8.10" });
   });
 
   it("maps weighed_partial to 409, a deleted reason to 400, and a comp past the reason's cap to 403", async () => {
@@ -1587,6 +1595,7 @@ describe("what the till reads", () => {
     );
 
     expect(answer.status).toBe(200);
+    await closed(billId, answer);
     expect((await recordedOn(billId))[0]!.reasonName).toBe("Guest complaint");
   });
 
@@ -1638,7 +1647,7 @@ describe("what the till reads", () => {
       expect(listed.status).toBe(200);
       expect(listed.headers.get("Vary")).toBe("Accept-Language");
       const { billId } = await billWith(venue, [{ name: "Burger" }]);
-      expect((await comp(billId, ENGLISH_BROWSER)).status).toBe(200);
+      await closed(billId, await comp(billId, ENGLISH_BROWSER));
       expect((await recordedOn(billId))[0]!.reasonName).toBe("Guest complaint");
     });
 
@@ -1664,7 +1673,7 @@ describe("what the till reads", () => {
           "Queja",
         );
         const { billId } = await billWith(venue, [{ name: "Burger" }]);
-        expect((await comp(billId, headers)).status).toBe(200);
+        await closed(billId, await comp(billId, headers));
         expect((await recordedOn(billId))[0]!.reasonName).toBe("Queja");
         const cancelled = await billWith(venue, [{ name: "Burger" }]);
         expect((await cancelDish(cancelled.billId, {}, headers)).status).toBe(200);
@@ -1714,6 +1723,7 @@ describe("what the till reads", () => {
         { "accept-language": "en-GB,en;q=0.9" },
       );
       expect(answer.status).toBe(200);
+      await closed(billId, answer);
       expect((await recordedOn(billId))[0]!.reasonName).toBe("Queja");
     } finally {
       await inTx(venue, (tx) =>

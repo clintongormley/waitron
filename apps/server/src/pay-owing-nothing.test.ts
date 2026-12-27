@@ -401,12 +401,15 @@ describe("other ways a bill owing nothing is paid", () => {
     expect(drawerJobCount()).toBe(drawerJobs);
   });
 
-  it("files and settles a 0.00 invoice as soon as a whole-bill comp leaves nothing due", async () => {
+  it("leaves a bill open once a whole-bill comp leaves nothing due, and files and settles its 0.00 invoice once when it is closed", async () => {
     const { tabId } = await seatedWith(venue, "Small beer");
     const drawerJobs = drawerJobCount();
 
     await compWholeBill(venue, tabId, 10000);
+    expect(await statusOf(venue, tabId)).toBe("open");
+    expect(fiscalRecordCount(venue, tabId)).toBe(0);
 
+    expect((await closeFreeBill(tabId, "0")).status).toBe(200);
     await expectClosedOwingNothing(tabId);
     expect(drawerJobCount()).toBe(drawerJobs);
 

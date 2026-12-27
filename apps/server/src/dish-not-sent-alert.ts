@@ -20,7 +20,7 @@ export type NamedDish = Pick<
   "productId" | "name" | "variantName"
 >;
 
-/** The dishes of a paid order that the kitchen was not told to prepare. */
+/** The dishes of a paid order, or of an open bill owing nothing, that the kitchen was not told to prepare. */
 export interface DishesNotSent {
   /** In line order; a dish may appear more than once. */
   dishes: readonly NamedDish[];
@@ -31,13 +31,14 @@ export interface DishesNotSent {
 /**
  * Record one alert for a paid sale's {@link DishesNotSent}, showing each staff name
  * once. Keyed by the sale, since the incidents table keeps one open incident per source, device,
- * code and sale. Called after the order is settled, so it reads the label the sale froze. An alert
- * the database refuses is logged under its code instead.
+ * code and sale; so with no sale yet, a second bill's from the same device is left out while the
+ * first is open. Called after a sale's order is settled, so it reads the label the sale froze. An
+ * alert the database refuses is logged under its code instead.
  */
 export async function raiseDishesNotSent(
   tx: Transaction,
   cfg: { origin: OrderOrigin },
-  saleId: string,
+  saleId: string | null,
   workingOrderId: string,
   notSent: DishesNotSent,
   now: Date,
@@ -68,7 +69,7 @@ const ALERT_REFUSALS = [...UNIQUE_VIOLATION, ...NOT_NULL_VIOLATION];
 async function recordDishesNotSent(
   tx: Transaction,
   cfg: { origin: OrderOrigin },
-  saleId: string,
+  saleId: string | null,
   workingOrderId: string,
   notSent: DishesNotSent,
   now: Date,
@@ -79,7 +80,7 @@ async function recordDishesNotSent(
     .where(eq(workingOrders.id, workingOrderId));
   await recordIncidentOnce(tx, {
     origin: cfg.origin,
-    saleId: brandSaleId(saleId),
+    ...(saleId === null ? {} : { saleId: brandSaleId(saleId) }),
     error: new AppError("route.dish_not_sent", {
       dishes: [...new Set(notSent.dishes.map(staffPresentationName))].join(", "),
       workingOrderId,

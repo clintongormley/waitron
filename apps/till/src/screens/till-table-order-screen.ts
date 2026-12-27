@@ -1527,7 +1527,7 @@ export class TillTableOrderScreen extends LitElement {
     onSelectionSent: () => {
       this.#controls.selectionSent = true;
     },
-    payOffered: () => this.#pay.payOffered(),
+    payOffered: () => this.#pay.payAndSendOffered(),
     readOrderSheetInsets: this.#readOrderSheetInsets,
     showOrder: () => this.#viewScroll.showOrder(),
     shownName,

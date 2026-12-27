@@ -248,12 +248,11 @@ export async function splitDraft(
           },
         );
       await captureDraft(tx, attendance, input.operatorId, id, draft.revision + 1, "save", at);
-      const { invoice, destinationPartyId = partyId } = (await complete?.(billId, newBillId)) ?? {};
+      const { destinationPartyId = partyId } = (await complete?.(billId, newBillId)) ?? {};
       return {
         billId: newBillId,
         revision: input.table ? await partyRevision(tx, partyId) : revision,
         source: {
-          ...(invoice == null ? {} : { invoice }),
           draft: empty ? null : await readOpenDraft(tx, partyId, id),
           edit: await readBillEditState(tx, billId),
         },

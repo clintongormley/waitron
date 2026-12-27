@@ -1106,6 +1106,10 @@ describe("till-app: sending the draft", () => {
         },
       ]),
       submitDraft,
+      getPartyBills: vi.fn(async (partyId: string) => {
+        const owes = submitDraft.mock.calls.length > 1 ? "5.00" : "0.00";
+        return [partyBillOf(partyId, "wo-4", 1, { total: owes, outstanding: owes })];
+      }),
     });
     const order = await openTable(el, "t4", ["payment.take"]);
     await tap(el, "Beer");

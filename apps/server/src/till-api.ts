@@ -132,7 +132,6 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
       },
       log,
     );
-  // What a write that leaves a bill fully paid issues its invoice with (bill payments design §7).
   const fiscal = saleDepsOf(deps, log);
   mountBillPaymentsApi(app, deps, log, run, pinThrottle);
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);
@@ -181,7 +180,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
 
   mountTillDrawerAndReopenRoutes(app, deps, log, pinThrottle);
 
-  mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor, fiscal);
+  mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor);
 
   mountTillGroupRoutes(app, deps, log, pinThrottle);
 

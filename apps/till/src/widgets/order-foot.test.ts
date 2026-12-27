@@ -254,6 +254,11 @@ describe("taps", () => {
 });
 
 describe("the foot of a bill with nothing left to pay", () => {
+  /** The full invoice a bill closes as. */
+  const invoice = {
+    ...{ name: "Acme SL", delivery: null, receiptAllowed: true, readOnly: false },
+    ...{ onChange: vi.fn(), onReceipt: vi.fn() },
+  };
   const closing = (over: object = {}) => ({
     print: true,
     email: true,
@@ -275,12 +280,19 @@ describe("the foot of a bill with nothing left to pay", () => {
     [
       {},
       [
-        ["print", "Close and print", "primary"],
-        ["email", "Close and email", "secondary"],
+        ["print", "Print receipt", "primary"],
+        ["email", "Email receipt", "secondary"],
       ],
     ],
-    [{ print: false }, [["email", "Close and email", "primary"]]],
-    [{ email: false }, [["print", "Close and print", "primary"]]],
+    [
+      { invoice },
+      [
+        ["print", "Print invoice", "primary"],
+        ["email", "Email invoice", "secondary"],
+      ],
+    ],
+    [{ print: false }, [["email", "Email receipt", "primary"]]],
+    [{ email: false }, [["print", "Print receipt", "primary"]]],
     [{ print: false, email: false }, [["close", "Close bill", "primary"]]],
   ])("draws %o in place of Pay and Send", async (over, expected) => {
     const { el, closes } = await mountClosing(over);
@@ -305,14 +317,20 @@ describe("the foot of a bill with nothing left to pay", () => {
     expect(closes.onPress).not.toHaveBeenCalled();
   });
 
-  it.each(["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"])(
-    "fits the pair at 390 in at most two lines each, the first wider (%s)",
-    async (locale) => {
+  it.each(
+    ["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"].flatMap((locale) => [
+      [locale, "a receipt", null] as const,
+      [locale, "a full invoice", invoice] as const,
+    ]),
+  )(
+    "fits the pair at 390 in at most two lines each, Basque's in three, the first wider (%s, %s)",
+    async (locale, _, closesAs) => {
       setLocale(locale);
       await page.viewport(390, 844);
-      const { el } = await mountClosing();
+      const { el } = await mountClosing({ invoice: closesAs });
       const [print, email] = buttons(el);
-      expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(2);
+      const most = locale === "eu-ES" ? 3 : 2;
+      expect(Math.max(lines(print!), lines(email!))).toBeLessThanOrEqual(most);
       expect(print!.offsetWidth).toBeGreaterThan(email!.offsetWidth);
       for (const b of [print!, email!])
         expect(inner(b).scrollWidth).toBeLessThanOrEqual(inner(b).clientWidth);
