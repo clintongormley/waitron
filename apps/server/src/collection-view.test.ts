@@ -393,7 +393,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const [request] = await suite.db.select().from(invoiceCorrections);
     const file = () => fileCorrectionAutomatically(deps, request!.id, null);
     expect(await file()).toBe(false);
-    expect(request!.correctiveSaleId).toBeNull();
+    expect(await suite.db.select().from(sales).where(isNotNull(sales.correctsSaleId))).toEqual([]);
     const [original] = await suite.db.select().from(sales);
     confirm();
     const [printer] = await suite.db.select().from(printers);

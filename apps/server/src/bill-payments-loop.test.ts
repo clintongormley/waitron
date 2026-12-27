@@ -3159,6 +3159,22 @@ it.each(["first attempt", "retry after a decline"])(
   },
 );
 
+it("keeps the first correction plain when staff repay the balance before its email goes out", async () => {
+  const order = await refundableCollection();
+  order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
+  expect(await order.cancel("25.00")).toMatchObject({ status: 200 });
+  await order.giveBack("10.00");
+  await order.giveBack("15.00");
+  expect(order.corrections()).toEqual([-1000, -1500]);
+  const rows = await venue.db.select().from(sales).where(eq(sales.correctsSaleId, order.saleId));
+  const read = (total: number) =>
+    inTx(venue, (tx) =>
+      collectionCancellation(tx, rows.find((r) => r.total === total)!.id, "customer@example.org"),
+    );
+  expect(await read(-1000)).toBeUndefined();
+  expect(await read(-1500)).toEqual({ number: (await order.guest()).number, amount: "15.00" });
+});
+
 it("keeps only the rest owed when a cancellation after an earlier refund is declined", async () => {
   const order = await refundableCollection({ tip: 300 });
   await order.giveBack("2.00");
