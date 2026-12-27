@@ -93,6 +93,7 @@ function giveBack(
   const core = services(opts);
   return core.withIssuance(venue().db, (tx) =>
     core.giveBackBookingAdvance(tx, {
+      place: "outside_waitron",
       saleId,
       payment,
       authz: { managementSessionId: opts.session ?? adminSession },
@@ -458,6 +459,22 @@ describe("Refund… through the bookings route", () => {
     };
   }
 
+  it("a drawer no longer offered refuses the refund without a corrective", async () => {
+    const post = bookingRoutes();
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const { amount, invoiceNumber } = await shownFor(party.advanceSaleId);
+    const before = written();
+    const res = await post(
+      `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
+      { amount, invoiceNumber, place: randomUUID() },
+    );
+    expect(res).toMatchObject({
+      status: 409,
+      json: { error: { code: "drawer.assignment_changed" } },
+    });
+    expect(written()).toEqual(before);
+  });
+
   it("K1 answers 200 with its corrective, given back", async () => {
     const post = bookingRoutes();
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
@@ -465,7 +482,7 @@ describe("Refund… through the bookings route", () => {
 
     const res = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     );
 
     const [filed] = await outcomesOf(party.advanceSaleId);
@@ -495,7 +512,7 @@ describe("Refund… through the bookings route", () => {
 
     const res = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     );
 
     expect(res).toEqual({
@@ -525,7 +542,7 @@ describe("Refund… through the bookings route", () => {
 
     const refused = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber },
+      { amount, invoiceNumber, place: "outside_waitron" },
     ).finally(() => refusing.mockRestore());
 
     expect(filings).toBe(1);

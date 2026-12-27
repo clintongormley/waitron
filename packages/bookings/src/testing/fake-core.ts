@@ -180,6 +180,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         return this.creditBookingAdvances(tx, {
           saleIds: [req.saleId],
           payments: [req.payment],
+          place: req.place,
           outcome: "given_back",
           authz: req.authz,
           personId: req.personId,

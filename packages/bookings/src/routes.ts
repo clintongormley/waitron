@@ -60,6 +60,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid_transition": 409,
   "booking.payments_changed": 409,
   "advance.not_waiting": 409,
+  "drawer.assignment_changed": 409,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -200,6 +201,10 @@ function requireGiveBack(saleId: string, body: Record<string, unknown>): Confirm
     throw new AppError("management.request_invalid", { field: "invoiceNumber" });
   }
   return { saleId, amount: decimal(amount), invoiceNumber };
+}
+
+function requireRefundPlace(value: unknown): string {
+  return value === "outside_waitron" ? value : requireBodyUuid(value, "place").toLowerCase();
 }
 
 function requirePurpose(v: unknown): BookingAdvancePurpose {
@@ -432,13 +437,16 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const id = requireUuidParam(c.req.param("id"), "BookingId");
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
-        const payment = requireGiveBack(saleId, requireBodyObject(await readJsonBody<unknown>(c)));
+        const body = requireBodyObject(await readJsonBody<unknown>(c));
+        const payment = requireGiveBack(saleId, body);
+        const place = requireRefundPlace(body.place);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>
             refundBookingPayment(tx, id, saleId, {
               core: core.bookingAdvances,
               payment,
+              place,
               managementSessionId: sessionId,
               personId: authorizedBy,
             }),
@@ -463,6 +471,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const body = requireBodyObject(await readJsonBody<unknown>(c));
           const payments = requirePayments(body.payments);
           const deposit = requireDeposit(body.deposit, payments.length > 0);
+          const place = deposit === "give_back" ? requireRefundPlace(body.place) : undefined;
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>
@@ -472,6 +481,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
                 managementSessionId: sessionId,
                 personId: authorizedBy,
                 ...(deposit === undefined ? {} : { deposit }),
+                ...(place === undefined ? {} : { place }),
               }),
             core.bookingAdvances.withIssuance,
             deposit === "give_back" ? "sale.refund" : undefined,

@@ -92,6 +92,8 @@ export interface CreditBookingAdvancesRequest {
   /** The waiting payments the person confirmed, exactly; nothing is credited unless they match. */
   payments: readonly ConfirmedAdvance[];
   outcome: "kept" | "given_back";
+  /** Drawer printer id or outside_waitron for a return. */
+  place?: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;
@@ -101,6 +103,7 @@ export interface CreditBookingAdvancesRequest {
 export interface GiveBackBookingAdvanceRequest {
   saleId: string;
   payment: ConfirmedAdvance;
+  place: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;

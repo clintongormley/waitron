@@ -36,6 +36,7 @@ it("refuses every booking payment verb and describes no payments", async () => {
   ).rejects.toEqual(refusal);
   await expect(
     advances.giveBackBookingAdvance(tx, {
+      place: "outside_waitron",
       saleId: "s",
       payment: { saleId: "s", amount: decimal("1.00"), invoiceNumber: "S/1" },
       authz: { managementSessionId: "m" },

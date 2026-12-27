@@ -1193,12 +1193,38 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     },
   );
 
+  it("requires a drawer id or Outside before filing any return", async () => {
+    const { app, core, id, saleId, payments, managerCookie, filings, statusOf } =
+      await paidBooking();
+    for (const [suffix, body] of [
+      [`payments/${saleId}/give-back`, payments[0]],
+      ["cancel", { payments, deposit: "give_back" }],
+      ["no-show", { payments, deposit: "give_back", place: "none" }],
+    ] as const) {
+      const res = await send(
+        app,
+        "POST",
+        `/management-api/bookings/${id}/${suffix}`,
+        managerCookie,
+        body,
+      );
+      expect(res.status, suffix).toBe(400);
+      expect(await res.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "place" } },
+      });
+    }
+    expect(filings).toEqual([]);
+    expect(core.credited).toEqual([]);
+    expect(await statusOf()).toBe("booked");
+  });
+
   it("no-show with give_back credits it as given_back", async () => {
     const { app, core, id, saleId, payments, managerCookie, managerId, statusOf } =
       await paidBooking();
     const res = await send(app, "POST", `/management-api/bookings/${id}/no-show`, managerCookie, {
       payments,
       deposit: "give_back",
+      place: "outside_waitron",
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -1209,6 +1235,7 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
         saleIds: [saleId],
         payments,
         outcome: "given_back",
+        place: "outside_waitron",
         authz: { managementSessionId: sessionOf(managerCookie) },
         personId: managerId,
       },
@@ -1222,12 +1249,15 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {
       payments,
       deposit: "give_back",
+      place: "outside_waitron",
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       correctives: [{ saleId, invoiceNumber: "R/1", emailed: false }],
     });
-    expect(core.credited).toMatchObject([{ saleIds: [saleId], outcome: "given_back" }]);
+    expect(core.credited).toMatchObject([
+      { saleIds: [saleId], outcome: "given_back", place: "outside_waitron" },
+    ]);
     expect(core.credited).toMatchObject([
       { authz: { managementSessionId: sessionOf(managerCookie) }, personId: managerId },
     ]);
@@ -1314,9 +1344,11 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       const { app, core, id, saleId, payments, filings, managerCookie, managerId, statusOf } =
         await paidBooking();
       const { amount, invoiceNumber } = payments[0]!;
+      const drawer = randomUUID();
       const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, {
         amount,
         invoiceNumber,
+        place: drawer,
       });
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({
@@ -1328,6 +1360,7 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
           saleIds: [saleId],
           payments,
           outcome: "given_back",
+          place: drawer,
           authz: { managementSessionId: sessionOf(managerCookie) },
           personId: managerId,
         },
@@ -1341,6 +1374,7 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
       core.bookingAdvances.creditBookingAdvances = async (tx, req) =>
         (await credit(tx, req)).map((each) => ({ ...each, invoiceNumber: "FR/9", emailed: true }));
       const res = await send(app, "POST", giveBackPath(id, saleId), managerCookie, {
+        place: "outside_waitron",
         amount: payments[0]!.amount,
         invoiceNumber: payments[0]!.invoiceNumber,
       });
@@ -1351,7 +1385,11 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
 
     it("a second press answers 409 advance.not_waiting and credits nothing more", async () => {
       const { app, core, id, saleId, payments, managerCookie } = await paidBooking();
-      const body = { amount: payments[0]!.amount, invoiceNumber: payments[0]!.invoiceNumber };
+      const body = {
+        place: "outside_waitron",
+        amount: payments[0]!.amount,
+        invoiceNumber: payments[0]!.invoiceNumber,
+      };
       expect((await send(app, "POST", giveBackPath(id, saleId), managerCookie, body)).status).toBe(
         200,
       );
@@ -1373,6 +1411,7 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
         return giveBack(tx, req);
       };
       const res = await send(app, "POST", giveBackPath(other, saleId), managerCookie, {
+        place: "outside_waitron",
         amount: payments[0]!.amount,
         invoiceNumber: payments[0]!.invoiceNumber,
       });
@@ -1387,6 +1426,7 @@ describe("Bookings API: no-show and cancel with a waiting payment", () => {
     it("without booking.manage: refused 403 and credits nothing", async () => {
       const { app, core, id, saleId, payments, staffCookie } = await paidBooking();
       const res = await send(app, "POST", giveBackPath(id, saleId), staffCookie, {
+        place: "outside_waitron",
         amount: payments[0]!.amount,
         invoiceNumber: payments[0]!.invoiceNumber,
       });

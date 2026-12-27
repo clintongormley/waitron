@@ -22,6 +22,7 @@ import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig } from "./trading-context.js";
+import { chosenDrawer } from "./tender-refund-completion.js";
 import { readVenuePrinters } from "./venue-printers.js";
 
 type Documents = Awaited<ReturnType<typeof currentDocuments>>;
@@ -81,6 +82,8 @@ export async function creditBookingAdvances(
   if (left.size === 0) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  if (req.outcome === "given_back" && req.place !== undefined && req.place !== "outside_waitron")
+    await chosenDrawer(tx, req.place);
   const venue = await readVenuePrinters(tx);
   const credited: { saleId: string; correctiveSaleId: string }[] = [];
   for (const saleId of req.saleIds) {
@@ -162,6 +165,7 @@ export async function giveBackBookingAdvance(
   return creditBookingAdvances(tx, deps, cfg, {
     saleIds: [req.saleId],
     payments: [req.payment],
+    place: req.place,
     outcome: "given_back",
     authz: req.authz,
     personId: req.personId,

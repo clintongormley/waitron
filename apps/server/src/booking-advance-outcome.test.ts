@@ -942,6 +942,7 @@ describe("No-show and Cancel through the bookings routes", () => {
     const core = services();
     await core.withIssuance(venue().db, (tx) =>
       core.giveBackBookingAdvance(tx, {
+        place: "outside_waitron",
         saleId: second,
         payment: secondShown!,
         authz: { managementSessionId: adminSession },
@@ -1165,6 +1166,7 @@ describe("No-show and Cancel through the bookings routes", () => {
     const answer = await post(`/management-api/bookings/${cancelled.bookingId}/cancel`, {
       payments: await shownFor([cancelled.advanceSaleId]),
       deposit: "give_back",
+      place: "outside_waitron",
     });
     const [filed] = await outcomesOf(cancelled.advanceSaleId);
     const corrective = await correctiveOf(filed!.correctiveSaleId!);
@@ -1207,6 +1209,7 @@ describe("No-show and Cancel through the bookings routes", () => {
     const answer = await post(`/management-api/bookings/${party.bookingId}/no-show`, {
       payments,
       deposit: "give_back",
+      place: "outside_waitron",
     });
     const [filed] = await outcomesOf(party.advanceSaleId);
     const corrective = await correctiveOf(filed!.correctiveSaleId!);
@@ -1324,6 +1327,7 @@ describe("No-show and Cancel through the bookings routes", () => {
       await post(`/management-api/bookings/${party.bookingId}/cancel`, {
         payments,
         deposit: "give_back",
+        place: "outside_waitron",
       }),
     ).toEqual(changed);
 
