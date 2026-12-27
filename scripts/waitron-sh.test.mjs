@@ -506,6 +506,11 @@ case "$2" in
   apply-offered-upgrade)
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
+    if [ -n "\${WT_LEAVES:-}" ]; then
+      mkdir -p "\${WAITRON_DIR}.upgrades/attempt/copies"
+      printf '%s\n' "$WT_LEAVES" > "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
+      exit 1
+    fi
     if [ "\${WT_RUN_CANDIDATE:-0}" = 1 ]; then
       shift 3
       if [ "$1" = --release ]; then shift 2; fi
@@ -1032,6 +1037,34 @@ describe("waitron.sh recovery owner", () => {
     expect(result.status).toBe(1);
     expect(loggedCalls(sb).some((line) => line.startsWith("docker inspect"))).toBe(true);
     expect(result.stderr).toContain("unreadable attempt");
+  });
+
+  it("says when an upgrade by hand did not open, and offers no way back", () => {
+    const sentence =
+      "The new version is installed but did not open. The old version cannot be put back.";
+    const saved = { mode: "manual", phase: "committed", copied: true, target: "candidate" };
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const install = (marker) =>
+      run(sb, ["install", "my-branch"], {
+        WAITRON_SH_REFRESHED: "1",
+        WT_LEAVES: JSON.stringify(marker),
+      });
+    expect(install(saved).stderr.split("\n")).toContain(sentence);
+    expect(run(sb, ["status"]).stdout.split("\n")).toContain(sentence);
+    expect(run(sb, ["status"], { WT_UPGRADE_BUSY: "1" }).stdout).not.toContain(sentence);
+    const next = install(saved);
+    expect(next.status).toBe(1);
+    expect(next.stderr).toContain(sentence);
+    expect(next.stderr).not.toContain("restore or keep");
+    const attempts = `${sb.boxDir}.upgrades`;
+    rmSync(join(attempts, "attempt/copies"), { recursive: true });
+    expect(run(sb, ["status"]).stdout).not.toContain(sentence);
+    for (const other of [{ mode: "automatic" }, { target: "old" }, { phase: "awaiting-choice" }]) {
+      rmSync(attempts, { recursive: true });
+      expect(install({ ...saved, ...other }).stderr).not.toContain(sentence);
+      expect(run(sb, ["status"]).stdout).not.toContain(sentence);
+    }
   });
 
   it.each(["restore", "keep"])("restarts the installed owner after a successful %s", (verb) => {

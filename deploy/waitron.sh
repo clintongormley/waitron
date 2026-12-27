@@ -785,6 +785,7 @@ cmd_status() {
     local held
     if held="$(upgrade_cli status)"; then
       if [ "$held" = null ]; then echo "upgrade: none waiting"; else printf '%s\n' "$held"; fi
+      say_not_opened || true
     else
       echo "waitron.sh: retain ${WAITRON_DIR}.upgrades for inspection" >&2
       result=1
@@ -1030,7 +1031,19 @@ upgrade_pending() {
   [[ "$attempts" == *$'\n'* || ! -d "$attempts" || -L "$attempts" ]]
 }
 
+# An upgrade by hand deletes its copies once its version has opened. While another process holds the
+# upgrade lock, the version may still be opening.
+say_not_opened() {
+  local attempt
+  attempt="$(cat "${WAITRON_DIR}.upgrades"/*/copies/../attempt.json 2>/dev/null)" || return 1
+  [[ "$attempt" == *'"mode":"manual"'* && "$attempt" == *'"phase":"committed"'* \
+    && "$attempt" == *'"target":"candidate"'* ]] || return 1
+  { flock -n 9 || flock -n "${WAITRON_DIR}.upgrade.lock" true; } 2>/dev/null || return 1
+  echo "The new version is installed but did not open. The old version cannot be put back."
+}
+
 refuse_pending_upgrade() {
+  if say_not_opened >&2; then die "nothing was refreshed or reset"; fi
   if upgrade_pending; then
     die "upgrade pending — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes); nothing was refreshed or reset"
   fi
@@ -1294,7 +1307,7 @@ cmd_checked_install() (
   fi
   result="$(upgrade_cli "${apply[@]}" bash "$WAITRON_HOST_DIR/waitron.sh" __candidate "$ref" "$metadata" "$WAITRON_DIR" "$@")" || status=$?
   [ -z "$result" ] || printf '%s\n' "$result"
-  [ "$status" -eq 0 ] || exit "$status"
+  [ "$status" -eq 0 ] || { say_not_opened >&2 || true; exit "$status"; }
   if upgrade_pending; then
     die "upgrade held — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes)"
   fi
