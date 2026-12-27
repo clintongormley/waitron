@@ -71,6 +71,7 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
     async read({ tx }) {
       const alerts = new Map<string, OngoingAlert>();
       const listed = await listedBoxes(tx, stops.size);
+      if (!listed) return [];
       for (const { nodeId, since, why } of stops.values()) {
         if (!listed(nodeId)) continue;
         const shown = alerts.get(nodeId);
@@ -97,8 +98,9 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
 
 async function listedBoxes(tx: Transaction, size: number) {
   const chart = size > 0 ? await readNodeMembership(tx) : null;
+  if (!chart) return null;
   return (nodeId: string) => {
-    const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
+    const listed = chart.body.nodes.find((row) => row.nodeId === nodeId);
     return listed !== undefined && listed.standing !== "evicted";
   };
 }
@@ -107,6 +109,7 @@ export async function refusedInvoices(tx: Transaction, stops: ReturnStops) {
   const refused = stops.refusedInvoices;
   if (!refused?.size) return false;
   const listed = await listedBoxes(tx, refused.size);
+  if (!listed) return false;
   for (const id of refused) if (!listed(id)) refused.delete(id);
   return refused.size > 0;
 }

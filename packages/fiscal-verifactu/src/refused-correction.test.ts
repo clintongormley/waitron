@@ -742,6 +742,8 @@ describe("issuing a refused correction again by itself", () => {
     await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
     expect(await due()).toEqual([]);
     expect(await warning()).toBe(false);
+    await answered(first, { codigoError: "1100" });
+    expect(await warning()).toBe(true);
   });
 
   it("waits for the original answer but warns if the original is cancelled", async () => {

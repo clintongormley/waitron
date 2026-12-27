@@ -1549,3 +1549,18 @@ it("cancels a pending filing warning on recovery and skips Cloud-only delivery",
   await d.check();
   expect(await d.rows()).toHaveLength(2);
 });
+
+it("needs a minute of warning even after an early wake or a skipped check", async () => {
+  const d = duty();
+  d.filingWarning.mockResolvedValue(true);
+  await d.tick();
+  await d.tick({ advanceMs: 1000 });
+  expect(d.sent()).toEqual([]);
+  d.state.primary = false;
+  await d.tick();
+  d.state.primary = true;
+  await d.tick();
+  expect(d.sent()).toEqual([]);
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
+});

@@ -1683,6 +1683,8 @@ describe("the running server's notice and email checks", () => {
 it("warns about old invoices only while a listed box has a refused return", async () => {
   const stops: ReturnStops = new Map();
   const warning = () => withTransaction(suite.db, (tx) => refusedInvoices(tx, stops));
+  stops.refusedInvoices = new Set(["B", "C", "removed"]);
+  expect(await warning()).toBe(false);
   await writeNodeMembership(
     suite.db,
     signedMembershipDoc(1, {
@@ -1693,7 +1695,6 @@ it("warns about old invoices only while a listed box has a refused return", asyn
       ],
     }),
   );
-  stops.refusedInvoices = new Set(["B", "C", "removed"]);
   expect(await warning()).toBe(true);
   expect(stops.refusedInvoices).toEqual(new Set(["B"]));
   stops.refusedInvoices.delete("B");

@@ -378,7 +378,7 @@ export function createBoxEmailDuty(deps: {
   isPrimary: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {
-  let filingSeen = false;
+  let filingSince: number | undefined;
   let episodes = new Map<string, Episode>();
   let cleanedUp = false;
   /** The refusal episode's `runStopped.since`; a different one is a new refusal. */
@@ -488,6 +488,8 @@ export function createBoxEmailDuty(deps: {
   }
 
   async function check(): Promise<void> {
+    const previousFiling = filingSince;
+    filingSince = undefined;
     const beforeCheck = episodes;
     const beforeRefusal = refusedSince;
     try {
@@ -521,9 +523,12 @@ export function createBoxEmailDuty(deps: {
         deps.log("warn", "box_email.check_failed", { errorCode: codeOf(error) });
         return undefined;
       });
-      if (warn && filingSeen) due.push({ episode: begin(filing, filing) });
-      else if (warn === false) episodes.delete(filing);
-      filingSeen = warn === true;
+      if (warn) {
+        // A shutdown pause can wake the job before the next minute check.
+        const now = deps.now().getTime();
+        filingSince = Math.min(previousFiling ?? now, now);
+        if (now - filingSince >= BOX_EMAIL_CHECK_MS) due.push({ episode: begin(filing, filing) });
+      } else if (warn === false) episodes.delete(filing);
       const stoppedRun = deps.backupStopped();
       const refusal = stoppedRun?.code === "backup.staging_space_low" ? stoppedRun : undefined;
       if (refusal?.since !== refusedSince) episodes.delete(BACKUP_REFUSED_EMAIL_CODE);
