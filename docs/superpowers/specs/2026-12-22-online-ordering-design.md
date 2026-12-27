@@ -332,7 +332,8 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
 - **The table's tip** follows the till's existing rule (`apps/till/src/state/agreed-tip.ts`): a percentage applies to each share; a typed
   amount is divided, less the tips already paid, among the people left. It is only what each screen starts with, never owed.
 - **Two people paying at once** each hold their people and share from **Pay**. A payment that fails or is cancelled gives them back.
-- **Change** corrects the number of people left when somebody joins or leaves.
+- **Change** corrects the number of people left when somebody joins or leaves. It also corrects the table's tip (the
+  watcher, 27 December 2026 16:35; not an owner decision).
 - **The box keeps the split with the bill**, so every phone shows the same one; the till keeps it only in its open window today. The
   till's Split equally opens with it, and a share a waiter takes there counts as one person paid (**my call**). The till's
   own steps do not change otherwise.

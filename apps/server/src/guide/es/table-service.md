@@ -2387,6 +2387,12 @@ Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.
 Con **Elegir platos** empieza sin ninguno marcado. Comprueba con el cliente el importe de **Continuar**.
 
+Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes iguales** en su
+móvil y elige cuántas personas son y qué propina dejar. Quien pulse después
+**Dividir a partes iguales** en la mesa ve su parte y cuántas personas faltan por pagar. Si alguien
+llega o se va, o la propina está mal, pulsa **Cambiar** en un móvil. Una parte cobrada en la caja
+cuenta como una persona que ya ha pagado.
+
 ## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
 
 Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,

@@ -30,15 +30,17 @@ type ChosenTip = { percent: number } | { amount: string } | null;
 export interface SplitPress {
   submissionId: string;
   billId: string;
-  set: { kind: "start"; people: number; tip: ChosenTip } | { kind: "change"; people: number };
+  /** `paid`: on a change, how many people the phone showed as paid for when it was sent. */
+  set: { kind: "start" | "change"; people: number; tip: ChosenTip; paid?: number };
 }
 
 interface SavedSplit {
   no: number;
   /** Everyone in the split: those already covered by a payment and those still to pay. */
   total: number;
-  /** `before`: the payments made before a typed tip was chosen, whose tips are no part of it. */
-  tip: { percent: number } | { amount: string; before: string[] } | null;
+  tip: ChosenTip;
+  /** The payments made before the split started, whose tips are no part of a typed total. */
+  before: string[];
 }
 
 function object(value: unknown): Record<string, unknown> {
@@ -63,14 +65,15 @@ export function splitPress(body: unknown): SplitPress | { field: string } {
   const { submissionId, billId, set } = object(body);
   if (typeof submissionId !== "string" || !isUuid(submissionId)) return { field: "submissionId" };
   if (typeof billId !== "string" || !billId) return { field: "billId" };
-  const { kind, people, tip } = object(set);
+  const { kind, people, tip, paid } = object(set);
   if (kind !== "start" && kind !== "change") return { field: "set" };
   if (!isValidGuestCount(people) || (kind === "start" && people < 2))
     return { field: "set.people" };
-  if (kind === "change") return { submissionId, billId, set: { kind, people } };
   const chosen = chosenTip(tip);
   if (chosen === undefined) return { field: "set.tip" };
-  return { submissionId, billId, set: { kind, people, tip: chosen } };
+  if (kind === "start") return { submissionId, billId, set: { kind, people, tip: chosen } };
+  if (!Number.isInteger(paid) || (paid as number) < 0) return { field: "set.paid" };
+  return { submissionId, billId, set: { kind, people, tip: chosen, paid: paid as number } };
 }
 
 const isLive = ({ state, readerChoice }: { state: string; readerChoice?: string | null }) =>
@@ -122,11 +125,8 @@ async function tablePayments(tx: Transaction, billId: string) {
 
 async function tipsSince(tx: Transaction, billId: string, before: readonly string[]) {
   const payments = await tablePayments(tx, billId);
-  return sumDecimals(
-    payments
-      .filter(({ row }) => isLive(row) && !before.includes(row.id))
-      .map(({ netTip }) => netTip),
-  );
+  const since = payments.filter(({ row }) => isLive(row) && !before.includes(row.id));
+  return sumDecimals([ZERO, ...since.map(({ netTip }) => netTip)]);
 }
 
 /** The split a guest's phone shows: the people still to pay, and each one's share and suggested tip
@@ -139,7 +139,8 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
   if (!isValidGuestCount(left) || decimalToCents(bill.outstanding) < left) return null;
   const shares = equalShares(bill.outstanding, left);
   const tip = tipsOffered ? latest.tip : null;
-  let paid = tip && "amount" in tip ? await tipsSince(tx, bill.workingOrderId, tip.before) : ZERO;
+  const tipsPaid = tipsOffered ? await tipsSince(tx, bill.workingOrderId, latest.before) : ZERO;
+  let paid = tipsPaid;
   const tips = shares.map((share, index): string => {
     if (!tip) return ZERO;
     if ("percent" in tip) return guestTipAmount(share, tip.percent)!;
@@ -147,7 +148,7 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
     paid = addDecimal(paid, part);
     return part;
   });
-  return { left, shares, tips };
+  return { left, paid: covered, shares, tips, tip, tipsPaid };
 }
 
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */
@@ -216,18 +217,20 @@ export async function setGuestSplit(
       await refuseUnansweredCopiedBill(tx, [billId]);
       const active = await readGuestSplit(tx, bill, false);
       const { latest, covered } = await savedSplit(tx, bill);
-      const next = { no: (latest?.no ?? 0) + 1, total: set.people + covered };
       if (set.kind === "change" && !active) throw refuse("split.none");
       if (set.kind === "start" && active) throw refuse("split.exists");
-      if (set.people > decimalToCents(bill.outstanding))
+      // Whoever paid since the phone last looked was one of the people it counted.
+      const people = active ? Math.max(1, set.people + set.paid! - covered) : set.people;
+      if (!isValidGuestCount(people) || people > decimalToCents(bill.outstanding))
         throw new GuestPaymentRefusal(400, "request.invalid", { field: "set.people" });
-      if (set.kind === "change") return { ...next, tip: latest!.tip };
       const { tip } = set;
       if (tip && !(await readPaymentsSettings(tx)).doc.tipsEnabled)
         throw refuse("bill.tip_not_allowed");
-      if (!tip || "percent" in tip) return { ...next, tip };
-      const before = (await tablePayments(tx, billId)).map(({ row }) => row.id);
-      return { ...next, tip: { ...tip, before } };
+      const before =
+        set.kind === "change"
+          ? latest!.before
+          : (await tablePayments(tx, billId)).map(({ row }) => row.id);
+      return { no: (latest?.no ?? 0) + 1, total: people + covered, tip, before };
     },
   );
 }

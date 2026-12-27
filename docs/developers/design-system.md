@@ -785,7 +785,7 @@ Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-mon
 for a read-only list in the venue’s time zone. To show a reason under a refund, pass a fourth argument with the row renderers and a `refundNote(refund, keptTipOnly)` function. The second argument is true when the entire refund comes from a kept tip. Return an empty string to omit the note. On the dashboard, include the drawer name in the note. When a completed refund has `drawer.opening` set to `failed`, the row shows “Drawer didn’t open” above the note and keeps the refunded amount. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
-Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount left and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
+Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
 
 Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected.
 

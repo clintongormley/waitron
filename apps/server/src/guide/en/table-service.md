@@ -2272,6 +2272,11 @@ If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 something still to pay. **Choose dishes** starts with nothing ticked. Check the amount on
 **Continue** together.
 
+To share what’s left equally, a guest presses **Split equally** on their phone and chooses how many
+people and what tip to leave. Anyone at the table who then presses **Split equally** sees their
+share and how many people are left to pay. If someone joins or leaves, or the tip is wrong, press
+**Change** on a phone. A share taken on the till counts as one person paid.
+
 ## Close a bill with nothing left to pay {#close-paid-bill}
 
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,
