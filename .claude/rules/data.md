@@ -255,9 +255,11 @@ are relative to this file.
   which run while no backup supervisor is running in this process**. Guard:
   `scripts/backup-staging-touchers.test.ts`, weaker than its name. Receipt:
   [conventions-data.md](../../docs/developers/conventions-data.md#backup-staging-is-touched-only-inside-the-staging-turn).
-- **Work that a start does by itself writes no venue row while an overnight upgrade may still go back
-  (three minutes to open, then the comparison), unless `scripts/box/upgrades/copy.mjs` already lets
-  that column or table differ: the box goes back only when nothing else changed.** Never add to those
+- **Work that a start does by itself writes no row in `venue.db` or `node.db` while an overnight
+  upgrade may still go back (up to three minutes to open, then the comparison), unless
+  `scripts/box/upgrades/copy.mjs` already lets that column or table differ: the box goes back only
+  when nothing else changed. The alert after an unplanned stop is the known exception: after it, the
+  box stays.** Never add to those
   lists to make room for a write. Cost: housekeeping ran one second after every start, so a venue with
   old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`, weaker than the
   rule: one venue, watched for a few seconds. Why:

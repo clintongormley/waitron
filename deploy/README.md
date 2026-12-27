@@ -347,8 +347,9 @@ to start the candidate despite the failed checks. Keep refuses an upgrade to a n
 that has a change of software producer to make, and still uses the ordinary boot guards.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
-starts again from its intact copy. If the checks pass but the new version does not open, the command and
-`status` say "The new version is installed but did not open. The old version cannot be put back." Restore
+starts again from its intact copy. If the checks of an upgrade by hand pass but the new version does
+not open, the command and `status` say "The new version is installed but did not open. The old version
+cannot be put back." Restore
 and Keep then only try to open the new version again. Install and reset refuse while
 an attempt is held; an install stopped before it recorded anything, such as with Ctrl-C, holds
 nothing, and the next install, reset or offered upgrade goes ahead. On an unfinished setup, Keep continues setup; choose Restore before

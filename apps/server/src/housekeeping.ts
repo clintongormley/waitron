@@ -164,7 +164,7 @@ export function housekeepingJob(deps: {
   return {
     name: "housekeeping",
     applies: deps.isPrimary,
-    // An upgrade goes back only while these rows are unchanged, and waits three minutes to decide.
+    // An upgrade goes back only while these rows are unchanged; a start has three minutes to open.
     firstPassAfterMs: 10 * 60_000,
     minSleepMs: 60000,
     maxSleepMs: deps.maxWaitMs,

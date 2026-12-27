@@ -256,7 +256,7 @@ it("never restores after completion even if reopening the candidate failed", asy
   await expect(applyUpgrade({ ...f.input, mode: "manual" })).rejects.toThrow(
     "service start failed",
   );
-  // deploy/waitron.sh searches for this exact text.
+  // deploy/waitron.sh searches for these three pieces, written without spaces.
   const text = await fs.readFile(join(f.directory, "attempt.json"), "utf8");
   expect(text).toMatch(/"mode":"manual","phase":"committed".*"target":"candidate"/);
   await fs.writeFile(join(f.state, "venue.db"), "later business data");
