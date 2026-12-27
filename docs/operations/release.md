@@ -128,13 +128,17 @@ Keep the package database, copyright files and common licences in each input. Th
 works offline. Discard its output on any failure.
 
 Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer together.
-Include the folders under `WAITRON/licencias` on the stick and put the offer and its
-lists on the disk before compression. Check both images before release. The staging
-command doesn't pack them. When you change a Docker package in `deploy/box/build.sh`,
+Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
+disk, app, print agent and tunnel folders together before compression. Check both
+images before release. The staging command doesn’t pack them. When you change a Docker package in `deploy/box/build.sh`,
 check its notices and update `deploy/box/docker-notices.json` in the same change.
 
-On the connected Debian release machine, configure signed source indexes for the
-snapshots used to build each root. In a separate empty archive directory for each
+On the connected Debian release machine, enable signed source indexes (`deb-src` entries) for the Debian
+suites in each root, including updates and security. Run `apt-get update`. If a version
+has left those indexes, look up the exact source name and version in the Debian
+snapshot archive. Add the signed source index for a date that includes it, update
+the indexes again and check the version with `apt-cache showsrc --only-source NAME`.
+Keep the index dates with the release. In a separate empty archive directory for each
 list, set `list` to the absolute path of its `sources.txt` and run this in Bash.
 
 ```bash
@@ -145,8 +149,10 @@ done < "$list"
 ```
 
 Stop the release if any exact version is unavailable. Keep the downloaded files with
-the release for the full term of the offer. Docker and host Node have separate notices
-and don't go through this Debian download step.
+the release for the full term of the offer. The host and container Node licences come from
+the unpacked roots. Docker and Node stay outside this Debian download step.
+Keep the release on hold until the Docker project and dependency notices are staged
+and checked for all five packages in `deploy/box/docker-notices.json`.
 
 ## 3. Load the producer's settings
 

@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { isMainScript } from "../is-main-script.mjs";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const deploy = join(import.meta.dirname, "../../deploy");
@@ -16,7 +16,9 @@ function installedPackages(root) {
         match[2].trim(),
       ]),
     );
-    if (!fields.Status?.endsWith(" installed")) continue;
+    if (!paragraph.trim() || / (config-files|not-installed)$/.test(fields.Status)) continue;
+    if (!fields.Status?.endsWith(" ok installed"))
+      throw new Error(`Unfinished installation: ${fields.Package}`);
     if (
       !/^[a-z0-9][a-z0-9+.-]*$/.test(fields.Package ?? "") ||
       !fields.Architecture ||
@@ -44,6 +46,8 @@ function addSources(sources, pkg) {
 }
 
 export function stage(root, output) {
+  if (existsSync(output) && readdirSync(output).length)
+    throw new Error("Expected empty output folder");
   const sources = new Set();
   const packages = [];
   for (const pkg of installedPackages(root)) {
@@ -71,11 +75,16 @@ export function stage(root, output) {
     recursive: true,
     dereference: true,
   });
-  const nodeNotice = join(root, "app/third-party/node-host-LICENSE");
-  if (existsSync(nodeNotice) || existsSync(join(root, "opt/waitron-host/node"))) {
-    if (!existsSync(nodeNotice) || !readFileSync(nodeNotice, "utf8").trim())
-      throw new Error("Missing node-host-LICENSE");
-    cpSync(nodeNotice, join(output, "node-host-LICENSE"), { dereference: true });
+  for (const [binary, licence, file] of [
+    ["opt/waitron-host/node", "app/third-party/node-host-LICENSE", "node-host-LICENSE"],
+    ["usr/local/bin/node", "usr/local/LICENSE", "node-LICENSE"],
+  ]) {
+    const notice = join(root, licence);
+    if (!existsSync(join(root, binary)) && !(file === "node-host-LICENSE" && existsSync(notice)))
+      continue;
+    if (!existsSync(notice) || !readFileSync(notice, "utf8").trim())
+      throw new Error(`Missing ${file}`);
+    cpSync(notice, join(output, file), { dereference: true });
   }
   cpSync(join(deploy, "box/source-offer.md"), join(output, "source-offer.md"));
   writeFileSync(join(output, "packages.tsv"), packages.sort().join("\n") + "\n");

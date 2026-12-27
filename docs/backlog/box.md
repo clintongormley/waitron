@@ -28,8 +28,8 @@ down, none of it built:
 - **Open:** whether the box's own screen enrols as a till like any other device or is treated
   differently because it is local, and what address it opens the till at.
 - **Related:** the print-agent's AppArmor policy (A129, #862) was chosen on the owner's "we'll be
-  shipping with our own OS"; the licence notices for what an OS image adds (Debian packages, Chromium,
-  `cage`) need an answer too, beside the container image's `/app/third-party/`.
+  shipping with our own OS"; see the [box release step](../operations/release.md#keep-the-sources-for-a-box-release)
+  for operating system notices alongside the container image’s `/app/third-party/`.
 
 ## a local maintenance account on each box
 

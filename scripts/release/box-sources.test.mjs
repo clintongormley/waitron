@@ -144,3 +144,38 @@ it("keeps installed packages on hold and preserves their notice bytes", () => {
   stage(root, output);
   expect(readFileSync(join(output, "doc/local/copyright"))).toEqual(original);
 });
+
+it.each([
+  ["Status: install ok installed", /Incomplete installed/],
+  [installed + "\nSource: broken (version", /Invalid Source/],
+  [installed.replace("ok installed", "ok triggers-pending"), /unfinished.*local/i],
+])("refuses to omit a package with %s", (record, error) => {
+  put(inventory, `Package: other\n${installed}\n\nPackage: local\n${record}`);
+  put("usr/share/doc/other/copyright", "other notice");
+  put("usr/share/doc/local/copyright", "local notice");
+  expect(() => stage(root, output)).toThrow(error);
+});
+
+it("keeps both architectures and makes linked licences independent of the input", () => {
+  const pkg = `Package: local\n${installed}`;
+  put(inventory, pkg + "\n\n" + pkg.replace("amd64", "arm64"));
+  put("usr/share/doc/local/copyright", "local notice");
+  symlinkSync("GPL-2", join(root, "usr/share/common-licenses/GPL"));
+  put("usr/local/bin/node", "node");
+  put("usr/local/LICENSE", "container Node notice");
+  stage(root, output);
+  expect(read("packages.tsv")).toBe("local\tamd64\t1:6.1-2+b1\nlocal\tarm64\t1:6.1-2+b1\n");
+  rmSync(join(output, "common-licenses/GPL-2"));
+  expect(read("common-licenses/GPL")).toBe("common text");
+  expect(read("node-LICENSE")).toBe("container Node notice");
+});
+
+it("refuses to mix releases or ship a blank host licence", () => {
+  put(inventory, `Package: local\n${installed}`);
+  put("usr/share/doc/local/copyright", "local notice");
+  put("app/third-party/node-host-LICENSE", " ");
+  expect(() => stage(root, output)).toThrow(/node-host-LICENSE/);
+  put("app/third-party/node-host-LICENSE", "valid");
+  put("offer/doc/old/copyright", "obsolete");
+  expect(() => stage(root, output)).toThrow(/empty output/);
+});
