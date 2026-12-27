@@ -225,6 +225,27 @@ describe("units-screen", () => {
     expect(selectedCount()).toBe("0 selected");
   });
 
+  it("keeps Move to where it is when one ticked product becomes two", async () => {
+    const before = currentLocale();
+    setLocale("es-ES");
+    onTestFinished(() => setLocale(before));
+    const el = await mount(
+      inUseApi(["p1", "p2"].map((id) => ({ id, name: `Product ${id}`, active: true }))),
+    );
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const table = dialog.querySelector("wt-data-table")!;
+    const bar = table.querySelector("wt-selecting-header")!;
+    const lefts: number[] = [];
+    for (const id of ["p1", "p2"]) {
+      await userEvent.click(table.shadowRoot!.querySelector(`[data-test=select-${id}]`)!);
+      await bar.updateComplete;
+      lefts.push(moveAction(dialog).getBoundingClientRect().left);
+    }
+    expect(bar.label).toBe("2 seleccionados");
+    expect(lefts[1]).toBe(lefts[0]);
+  });
+
   it("clears a filled Products search before Escape cancels the ticks", async () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
