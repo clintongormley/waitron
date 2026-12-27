@@ -358,9 +358,7 @@ l’AEAT i que aquest servidor no ha emès apareixeran a **Factures que té l’
 Tria **Exporta aquests casos per a l’assessor fiscal** i dona-li el fitxer. No tornis a introduir aquestes vendes.
 L’AEAT ja les té.
 
-Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat:
-
-A **Sistema → Serveis al núvol**:
+Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat a **Sistema → Serveis al núvol**.
 
 - Si apareix **Sol·licita la reconnexió**, tria aquesta opció i després **Obre Cloud**.
   Demana al propietari de Cloud que hi aprovi la sol·licitud amb el codi que mostra el servidor. De

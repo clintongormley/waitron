@@ -294,6 +294,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       if (phase === "unreadable") return refuseLocally();
       if (phase !== "staged" && phase !== "placing") {
         delete state.phase;
+        state.environment = options.environment;
         await save(state);
       }
     }

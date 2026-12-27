@@ -611,7 +611,8 @@ If the box refuses the restore itself because of the old box, the replacement bo
 numbers, the ticks under **Before you restore** stay for the same snapshot. After **Back**, after any
 other refusal of the restore itself, or for another snapshot, they are empty.
 
-Use a production box for a production snapshot and a preparation box for a preparation snapshot.
+When you restore a checked snapshot on a blank box with no `WAITRON_ENV`, the box takes the
+snapshot’s environment. If you set `WAITRON_ENV`, it must match the snapshot.
 The box checks the archive’s environment before replacing its database. It restores a retained
 snapshot through the same local cold restore and module hooks as a backup file. It does not recover changes after the
 snapshot, activate a Cloud route, or fence a running server. Reconnecting the replacement to its
@@ -672,8 +673,11 @@ recorded, if `cloud/connection.json` is lost, the import on the next start or **
 reconnection** restores the connection with the stop still waiting, and the next check with
 Cloud, once a minute or **Refresh status**, sends the stop again. A stop pressed while **Check
 reconnection** is running may be refused as busy; if it is, press it again once the check
-finishes. On a server that was not restored from a Cloud snapshot, the screen offers **Connect to
-Cloud** instead of **Request reconnection**. Keep the previous server out of service throughout.
+finishes.
+
+If the hour for reconnection has passed, choose **Connect to Cloud** (or **Sign in to Waitron
+Cloud**) and select the existing restaurant. This option stays available while you wait for
+approval. Keep the previous server out of service throughout.
 
 If the screen says the saved reconnection request cannot be read, choose **Get a fresh
 reconnection request**. The server keeps the unreadable `cloud/replacement.json` under a second

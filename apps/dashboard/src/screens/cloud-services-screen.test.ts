@@ -447,7 +447,7 @@ it.each([
     .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent?.trim())
     .toBe(message);
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
-  expect(el.shadowRoot!.querySelector("#connect")).toBeNull();
+  expect(el.shadowRoot!.querySelector("#connect")?.textContent?.trim()).toBe(t("cloud.connect"));
   expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
   await expectNoA11yViolations(host);
 });
@@ -1827,9 +1827,10 @@ it.each([
 });
 
 it.each([
-  ["cancelled", "cloud.sign_in_cancelled"],
-  ["retry", "cloud.sign_in_retry"],
-] as const)("says the same-tab Cloud sign-in came back %s, once", async (result, wording) => {
+  ["cancelled", "cloud.sign_in_cancelled", false],
+  ["cancelled", "cloud.sign_in_cancelled", true],
+  ["retry", "cloud.sign_in_retry", false],
+] as const)("reports Cloud sign-in %s once (#%#)", async (result, wording, restored) => {
   setLocale("en");
   const key = "waitron-cloud-sign-in-result";
   onTestFinished(() => sessionStorage.removeItem(key));
@@ -1840,6 +1841,7 @@ it.each([
       code: "",
       configured: true,
       isPrimary: true,
+      replacementEligible: restored,
       sameTabSignIn: true,
     }),
   );

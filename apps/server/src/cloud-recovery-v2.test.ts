@@ -1,4 +1,4 @@
-import { stageRestoreRequest } from "./restore-request.js";
+import { stageRestoreRequest, type ArchiveFileRestoreRequest } from "./restore-request.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
@@ -6,7 +6,7 @@ import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { mkdir } from "node:fs/promises";
 import { hashPassword } from "@waitron/identity";
-import { publishRestoreFlow } from "./restore-flow.js";
+import { endRestoreFlow, publishRestoreFlow } from "./restore-flow.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH } from "./recovery-state.js";
@@ -518,6 +518,26 @@ describe("target-bound snapshot recovery v2", () => {
       expect(await f.saved()).toMatchObject({ environment, phase: "reported" });
     },
   );
+  it("a blank box retries after a stop between binding the mode and publishing the restore", async () => {
+    const f = await fixture();
+    vi.spyOn(verificationRuntime, "currentBackupVerificationTarget").mockImplementation(target);
+    const options = { ...f.options, environment: "copy" } as const;
+    const client = createCloudRecoveryClient(options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    const stage = (request: ArchiveFileRestoreRequest<"copy">) =>
+      stageRestoreRequest(f.stateDir, request, async () => ({
+        environment: "production" as const,
+        adminVerifiers: [],
+        masterKeyName: null,
+      }));
+    await client.restore(stage, point.id);
+    await endRestoreFlow(f.stateDir);
+    const restarted = createCloudRecoveryClient(options);
+    await restarted.status();
+    await restarted.restore(stage, point.id);
+    expect(await f.saved()).toMatchObject({ environment: "production", phase: "staged" });
+  });
   it("restarts production recovery in the same environment and stages a production archive", async () => {
     const f = await fixture();
     const options = { ...f.options, environment: "production" } as const;

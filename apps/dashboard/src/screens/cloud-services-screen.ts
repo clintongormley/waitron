@@ -1069,6 +1069,73 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
+    const disconnected = () => {
+      const { replacement, replacementError } = s;
+      const approved = replacement?.state === "complete";
+      const pending = replacement || s.replacementPending;
+      const restored = pending || s.replacementEligible || replacementError;
+      const approval = pending && !approved ? s.replacementApproval : null;
+      const label = t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect");
+      const connect =
+        s.isPrimary && !approved ? button("connect", label, () => this.#connect()) : nothing;
+      const action = () => {
+        if (replacementError && replacementError !== "cloud.replacement_state_invalid")
+          return nothing;
+        const kind = replacementError ? "reissue" : pending ? "check" : "request";
+        return button(
+          `${kind}-reconnection`,
+          t(`cloud.replacement_${kind}`),
+          () => {
+            if (kind === "reissue") return this.api.reissueCloudReplacement();
+            if (kind === "check") return this.api.checkCloudReplacement();
+            return this.api.prepareCloudReplacement();
+          },
+          "primary",
+        );
+      };
+      return html`
+        ${replacementError ? nothing : html`<p>${t(restored ? "cloud.replacement_intro" : "cloud.intro")}</p>`}
+        ${
+          replacement
+            ? html`
+                <p role="status">
+                  ${t(approved ? "cloud.replacement_approved" : "cloud.replacement_waiting")}
+                </p>
+                <dl>
+                  <dt>${t("cloud.replacement_old")}</dt>
+                  <dd>${replacement.oldInstallationId}</dd>
+                  <dt>${t("cloud.organisation")}</dt>
+                  <dd>${replacement.organisationName}</dd>
+                  <dt>${t("cloud.business")}</dt>
+                  <dd>${replacement.legalBusinessName}</dd>
+                </dl>
+                <p>${t("cloud.replacement_warning")}</p>
+              `
+            : s.replacementPending
+              ? html`<p role="status">${t("cloud.replacement_pending")}</p>`
+              : nothing
+        }
+        ${
+          approval
+            ? html`
+                <p>${t("cloud.replacement_code")}</p>
+                <p class="code">${approval.code}</p>
+                <a
+                  id="replacement-open-cloud"
+                  href=${approval.openCloudUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >${t("cloud.open")}</a
+                >
+              `
+            : nothing
+        }
+        ${s.sameTabSignIn && this.signInResult ? html`<p role="status">${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}</p>` : nothing}
+        ${approved ? nothing : cloudEndingMenus(s)}
+        ${restored && s.isPrimary ? html`<div class="actions reconnection-actions">${action()}${connect}</div>` : connect}
+        ${!restored && s.signupUrl ? html`<a id="cloud-signup" href=${s.signupUrl} target="_blank" rel="noopener noreferrer">${t("cloud.signup")}</a>` : nothing}
+      `;
+    };
     const reconnect = () => this.api.reconnectCloudConnection();
     const error = this.error || s.replacementError;
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
@@ -1080,107 +1147,7 @@ export class CloudServicesScreen extends LitElement {
           : html` ${!s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing}
             ${
               s.state === "not_connected"
-                ? s.replacementError
-                  ? s.replacementError === "cloud.replacement_state_invalid" && s.isPrimary
-                    ? button("reissue-reconnection", t("cloud.replacement_reissue"), () =>
-                        this.api.reissueCloudReplacement(),
-                      )
-                    : nothing
-                  : s.replacement || s.replacementPending || s.replacementEligible
-                    ? html`<p>${t("cloud.replacement_intro")}</p>
-                        ${
-                          s.replacement
-                            ? html`
-                                <p role="status">
-                                  ${t(s.replacement.state === "complete" ? "cloud.replacement_approved" : "cloud.replacement_waiting")}
-                                </p>
-                                <dl>
-                                  <dt>${t("cloud.replacement_old")}</dt>
-                                  <dd>${s.replacement.oldInstallationId}</dd>
-                                  <dt>${t("cloud.organisation")}</dt>
-                                  <dd>${s.replacement.organisationName}</dd>
-                                  <dt>${t("cloud.business")}</dt>
-                                  <dd>${s.replacement.legalBusinessName}</dd>
-                                </dl>
-                                <p>${t("cloud.replacement_warning")}</p>
-                                ${
-                                  s.replacement.state === "awaiting_owner" && s.replacementApproval
-                                    ? html`
-                                        <p>${t("cloud.replacement_code")}</p>
-                                        <p class="code">${s.replacementApproval.code}</p>
-                                        <a
-                                          id="replacement-open-cloud"
-                                          href=${s.replacementApproval.openCloudUrl}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          >${t("cloud.open")}</a
-                                        >
-                                      `
-                                    : nothing
-                                }
-                              `
-                            : s.replacementPending
-                              ? html`<p role="status">${t("cloud.replacement_pending")}</p>
-                                  ${
-                                    s.replacementApproval
-                                      ? html`
-                                          <p>${t("cloud.replacement_code")}</p>
-                                          <p class="code">${s.replacementApproval.code}</p>
-                                          <a
-                                            id="replacement-open-cloud"
-                                            href=${s.replacementApproval.openCloudUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            >${t("cloud.open")}</a
-                                          >
-                                        `
-                                      : nothing
-                                  } `
-                              : nothing
-                        }
-                        ${
-                          s.isPrimary
-                            ? html`<div class="actions reconnection-actions">
-                                ${
-                                  s.replacement || s.replacementPending
-                                    ? button(
-                                        "check-reconnection",
-                                        t("cloud.replacement_check"),
-                                        () => this.api.checkCloudReplacement(),
-                                        "primary",
-                                      )
-                                    : button(
-                                        "request-reconnection",
-                                        t("cloud.replacement_request"),
-                                        () => this.api.prepareCloudReplacement(),
-                                        "primary",
-                                      )
-                                }
-                                ${s.replacement?.state === "complete" ? nothing : button("connect", t("cloud.connect"), () => this.#connect())}
-                              </div>`
-                            : nothing
-                        }`
-                    : html`<p>${t("cloud.intro")}</p>
-                        ${
-                          s.sameTabSignIn && this.signInResult
-                            ? html`<p role="status">
-                                ${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}
-                              </p>`
-                            : nothing
-                        }
-                        ${cloudEndingMenus(s)}
-                        ${s.isPrimary ? button("connect", t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect"), () => this.#connect()) : nothing}
-                        ${
-                          s.signupUrl
-                            ? html`<a
-                                id="cloud-signup"
-                                href=${s.signupUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                >${t("cloud.signup")}</a
-                              >`
-                            : nothing
-                        }`
+                ? disconnected()
                 : s.state === "complete"
                   ? s.installation?.state === "revoked"
                     ? cloudEnded(

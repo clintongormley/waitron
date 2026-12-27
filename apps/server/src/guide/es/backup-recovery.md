@@ -335,9 +335,7 @@ tiene y que este servidor no emitió aparecerán entonces en **Facturas que la
 AEAT tiene y este servidor no emitió**. Elige **Exportar estos casos para tu asesor fiscal** y
 entrégale el archivo. No vuelvas a registrar esas ventas: la AEAT ya las tiene.
 
-Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado:
-
-En **Sistema → Servicios Cloud**:
+Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado en **Sistema → Servicios Cloud**.
 
 - Si aparece **Solicitar reconexión**, elige esa opción y después **Abrir Cloud**. Pide
   al propietario de Cloud que apruebe allí la solicitud con el código que muestra el servidor. De

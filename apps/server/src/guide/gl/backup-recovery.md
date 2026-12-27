@@ -151,9 +151,7 @@ Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no his
 
 Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas que a AEAT ten e que este servidor non emitiu aparecen en **Facturas que ten a AEAT e que non emitiu este servidor**. Escolle **Exporta estes casos para a asesoría fiscal** e entrégalle o ficheiro. Non volvas rexistrar esas vendas, porque a AEAT xa as ten.
 
-Se o local usa Waitron Cloud, volve conectar o servidor recuperado:
-
-En **Sistema → Servizos na nube**:
+Se o local usa Waitron Cloud, volve conectar o servidor recuperado en **Sistema → Servizos na nube**.
 
 - Se aparece **Solicita a reconexión**, escolle esa opción e despois **Abre Cloud**. Pídelle á persoa propietaria en Cloud que aprobe alí a solicitude co código que amosa o servidor. De volta no servidor, escolle **Comproba a reconexión**.
 - Se a solicitude caducou ou non ves ese botón, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.

@@ -311,9 +311,7 @@ box did not issue then appear under **Invoices AEAT holds that this box did not 
 **Export these cases for your tax adviser** and give them the file. Do not enter those sales again:
 AEAT already has them.
 
-If the venue uses Waitron Cloud, connect the recovered box again:
-
-In **System → Cloud services**:
+If the venue uses Waitron Cloud, connect the recovered box again in **System → Cloud services**.
 
 - If **Request reconnection** appears, choose it, then **Open Cloud**. Ask the Cloud owner
   to approve the request there with the code the box shows. Back on the box, choose **Check
