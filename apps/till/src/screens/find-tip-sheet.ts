@@ -617,13 +617,6 @@ export function tipSheet(
       >${refund.approvalView()}`;
   }
   const first = openingWay(offers, payments);
-  const noCash =
-    !blocked &&
-    !step &&
-    !first &&
-    destinations?.length === 1 &&
-    destinations[0]!.method === "cash" &&
-    !capabilities.includes("take-cash");
   const action =
     !refund || blocked || !first || !total
       ? nothing
@@ -681,7 +674,7 @@ export function tipSheet(
               }
             </div>`
       }
-      ${formMessage(refusal ?? (noCash ? t("give_back.uw_no_cash") : ""))}
+      ${formMessage(refusal ?? "")}
       <wt-form-actions
         slot="footer"
         .error=${step?.footer.error ?? ""}

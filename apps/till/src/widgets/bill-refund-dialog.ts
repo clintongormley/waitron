@@ -832,10 +832,9 @@ export class TillBillRefundDialog extends LitElement {
     ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
-    const noCash = this.overpaid?.destinations && !this.#ways.offers().length;
     const actions = html`<wt-form-actions
       slot=${this.overpaid ? nothing : "footer"}
-      .error=${noCash ? t("give_back.uw_no_cash") : this.#bottomMessage()}
+      .error=${this.#bottomMessage()}
     >
       ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
       ${
@@ -850,7 +849,7 @@ export class TillBillRefundDialog extends LitElement {
         data-refund-continue
         ${ignoreEarlyPress()}
         .loading=${this.busy || (this.#cash() && this.#drawer.loading)}
-        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || noCash || this.busy || own.size > 0 || this.#delivery.blocked}
+        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${

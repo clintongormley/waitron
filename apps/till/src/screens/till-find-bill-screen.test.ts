@@ -3670,16 +3670,10 @@ const both = [
 const byCard = { paymentId: "card" };
 it.each([
   [
-    "names two people's money",
-    [{}, booking],
+    "names two people's money and opens outside Waitron for a booking's payment",
+    [booking, { ...booking, payer: "Berta" }],
     [offer("cash", "5.00", { shares: both }), offer("outside_waitron", "2.00", byCard)],
-    ["*Cash 5 Paid by guests · Acme SL", "Outside Waitron 2 Paid by Acme SL"],
-  ],
-  [
-    "opens outside Waitron for a booking's payment",
-    [{}, booking],
-    [offer("cash", "5.00", byCard), offer("outside_waitron", "5.00", byCard)],
-    ["Cash 5", "*Outside Waitron 5"],
+    ["Cash 5 Paid by Acme SL · Berta", "*Outside Waitron 2 Paid by Berta"],
   ],
   [
     "greys Cash for a card on a device with no drawer",
@@ -4370,12 +4364,11 @@ const decisionCases = [
   "no permission",
   "on account",
   "partial",
-  "no cash",
 ];
 it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
   async (label) => {
-    const partial = label === "partial" || label === "no cash";
+    const partial = label === "partial";
     const inAdvances = { "beside an advance": "4.00", "all in advances": "9.00" }[label];
     let gone = false;
     let kept = false;
@@ -4483,7 +4476,7 @@ it.each(decisionCases)(
       }),
     );
     el.permissions = label === "no permission" ? [] : ["payment.take"];
-    el.capabilities = label === "no cash" ? [] : ["take-cash", "integrated-card-payment"];
+    el.capabilities = ["take-cash", "integrated-card-payment"];
     await ready(el);
     const item = row(el, "overpaid:order");
     expect(words(item.querySelector("[data-way]"))).toContain(
@@ -4496,7 +4489,6 @@ it.each(decisionCases)(
     const totals = words(sheet()!.querySelector("dl"));
     expect(totals).toContain("Tip €1.00");
     if (partial) {
-      if (label === "no cash") expect(words(sheet())).toContain("This device cannot refund cash.");
       expect(totals).toContain("Paid €14.00");
       const returned = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
       expect(returned.label).toBe("Refunded to the card");

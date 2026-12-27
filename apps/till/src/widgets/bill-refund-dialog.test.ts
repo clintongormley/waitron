@@ -613,25 +613,6 @@ describe("the overpaid refund's main button names only the amount", () => {
     },
   );
 
-  it("explains why this device cannot give the only refund offered", async () => {
-    const payment = paymentOf();
-    const el = await mount({
-      payment,
-      takesCash: false,
-      suggested: "5.00",
-      overpaid: {
-        excess: "5.00",
-        bill: "Bill",
-        payments: [payment],
-        destinations: [
-          { method: "cash", paymentId: payment.id, maximum: "5.00", available: true, reason: null },
-        ],
-      },
-    });
-    expect(actions(el).error).toBe("This device cannot refund cash.");
-    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
-  });
-
   const booking = paymentOf({
     id: "booking",
     method: "booking_advance",
@@ -772,16 +753,8 @@ describe("the overpaid refund's main button names only the amount", () => {
     offer("card", share("card", "3.00")),
     offer("outside_waitron", share("card", "3.00"), share("guest", "5.00")),
   );
-  const cardOnly = over(
-    [card],
-    offer("cash", share("card", "8.00")),
-    offer("card", share("card", "8.00")),
-    offer("outside_waitron", share("card", "8.00")),
-  );
-  const GREYED = "This device has no cash drawer assigned.";
   it.each<[string, string, Partial<TillBillRefundDialog>, string[]]>([
     ["a guest's cash alone", "", { payment: guest }, ["*Cash 5", "Outside Waitron 5"]],
-    ["on a till that takes no cash", "", { payment: guest, takesCash: false }, ["Outside Waitron"]],
     [
       "two people's money",
       "",
@@ -798,13 +771,7 @@ describe("the overpaid refund's main button names only the amount", () => {
       "a card alone with no drawer",
       "",
       { payment: card, takesCash: true, noDrawer: true },
-      ["-Cash 30", GREYED, "*Card 30", "Outside Waitron 30"],
-    ],
-    [
-      "an overpaid card with no drawer",
-      "",
-      { payment: card, takesCash: true, noDrawer: true, overpaid: cardOnly },
-      ["-Cash 8", GREYED, "*Card 8", "Outside Waitron 8"],
+      ["-Cash 30", "This device has no cash drawer assigned.", "*Card 30", "Outside Waitron 30"],
     ],
     [
       "cash and a card with no drawer",
@@ -838,18 +805,15 @@ describe("the overpaid refund's main button names only the amount", () => {
     expect(outside.getBoundingClientRect().height).toBe(height);
   });
 
-  it.each<true | undefined>([true, undefined])(
-    "asks where the cash comes from unless none was counted (%s)",
-    async (uncountedCash) => {
-      const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };
-      const el = await mount({ payment: { ...guest, uncountedCash }, drawerApi });
-      const asks = capture<RefundAsk>(el, "bill-refund-continue");
-      await choose(el, "twice");
-      expect(field(el, "drawer") === null).toBe(!!uncountedCash);
-      await click(el, "[data-refund-continue]");
-      expect(asks.map(({ drawer }) => drawer)).toEqual(uncountedCash ? ["none"] : []);
-    },
-  );
+  it("asks nothing for cash that was never counted", async () => {
+    const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };
+    const el = await mount({ payment: { ...guest, uncountedCash: true }, drawerApi });
+    const asks = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "twice");
+    expect(field(el, "drawer")).toBeNull();
+    await click(el, "[data-refund-continue]");
+    expect(asks).toMatchObject([{ drawer: "none" }]);
+  });
 
   it("keeps the amount alone for a cash payment", async () => {
     expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(

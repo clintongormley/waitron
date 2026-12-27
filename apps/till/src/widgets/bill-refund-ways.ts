@@ -48,22 +48,22 @@ export const uncountedCash = (
   payoutParts(payments, cash, amount, "as-offered").every(({ payment }) => payment?.uncountedCash);
 
 /** The ways on a device whose cash back for a card payment the box refuses (`drawer.no_printer`):
- * Cash gives back only what comes before the first card payment. */
+ * Cash gives back only what was paid in cash, which goes back before a card's. */
 export function waysWithoutDrawer(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
 ): RefundDestination[] {
   return offers.map((offer) => {
     if (offer.method !== "cash") return offer;
-    const parts = offer.shares
-      ? payoutParts(payments, offer)
-      : [{ payment: payments.find(({ id }) => id === offer.paymentId)!, amount: offer.maximum }];
-    const card = parts.findIndex(({ payment }) => payment.method === "card");
-    if (card < 0) return offer;
-    if (card === 0) return { ...offer, available: false, reason: { code: "drawer.no_printer" } };
-    const shares = parts
-      .slice(0, card)
-      .map(({ payment, amount }) => ({ paymentId: payment.id, amount }));
+    const all = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
+    const paidBy = (way: Paid["method"]) =>
+      all.filter((share) =>
+        payments.some(({ id, method }) => id === share.paymentId && method === way),
+      );
+    if (!paidBy("card").length) return offer;
+    const shares = paidBy("cash");
+    if (!shares.length)
+      return { ...offer, available: false, reason: { code: "drawer.no_printer" } };
     return { ...offer, shares, maximum: sumOf(shares.map(({ amount }) => amount)) };
   });
 }
@@ -126,9 +126,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
 
   get way(): Way {
     if (this.#way !== "cash") return this.#way;
-    const offers = this.offers();
-    if (offers.some(({ method, available }) => method === "cash" && available)) return "cash";
-    return offers.find(({ available }) => available)?.method ?? "cash";
+    return this.offers().find(({ available }) => available)?.method ?? "cash";
   }
   set way(value: Way) {
     this.#way = value;
