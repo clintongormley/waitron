@@ -588,8 +588,9 @@ cost, so the call can be revisited with a number.
 
 > **2026-12-26 (A2412):** the plan updates a second copy of the system and works out that copy's disk
 > key before the restart, so it uses no temporary seal. Built so far: the disk check accepts one chip
-> key for each of two systems, and the start menu can start the other system once. Not built: the
-> update command, which makes the copy and adds its key. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+> key for each of two systems, the start menu can start the other system once, and the code that
+> replaces the other system's key is written. Not built: the update command, which makes the copy and
+> calls that code. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A new kernel, startup image or boot loader changes registers 8 and 9 (P36), and a change to the
 firmware's certificate lists changes register 7 (P43) — including Microsoft's 2026 certificate
