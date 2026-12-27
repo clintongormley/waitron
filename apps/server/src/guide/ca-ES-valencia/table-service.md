@@ -1915,6 +1915,7 @@ un conjunt Terrassa d’estiu. Tria una zona dins d’un conjunt per a col·loca
 mòbil, toca el nombre de zones del conjunt per a mostrar primer les zones. Una taula que deixes fora
 del plànol queda de reserva. Per a llevar una taula de la llista i del plànol alhora, confirma
 **Elimina** i després prem **Guarda**.
+Després de guardar, prem **Tanca** per a eixir de l’editor. **Cancel·la** descarta els canvis sense guardar.
 
 Tria **Afig un conjunt** al costat del departament. Si ja té conjunts, tria’n un per a copiar-lo, i
 després obri cada zona que vulgues organitzar.

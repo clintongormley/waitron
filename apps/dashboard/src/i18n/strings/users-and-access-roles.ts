@@ -148,7 +148,7 @@ export const catalanUsersAndAccessRoles = {
   "staff.invitation_sent":
     "El correu d’invitació està de camí. Comprova la safata d’entrada de la persona d’aquí a uns minuts.",
   "staff.invitation_captured":
-    "La invitació està de camí a la safata del servidor. Obre Safata d’entrada per llegir-la.",
+    "La invitació està de camí a la safata del servidor. Obre {page} per llegir-la.",
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat. Obre Correu electrònic, configura els enviaments i envia una invitació nova.",
   "staff.invitation_reset_throttled":
@@ -288,7 +288,7 @@ export const valencianUsersAndAccessRoles = {
   "staff.invitation_sent":
     "El correu d’invitació està de camí. Comprova la safata d’entrada de la persona d’ací a uns minuts.",
   "staff.invitation_captured":
-    "La invitació està de camí a la safata del servidor. Obri Safata d’entrada per a llegir-la.",
+    "La invitació està de camí a la safata del servidor. Obri {page} per a llegir-la.",
   "staff.invitation_unconfigured":
     "No s’ha enviat cap invitació perquè el correu no està configurat. Obri Correu electrònic, configura els enviaments i envia una invitació nova.",
   "staff.invitation_reset_throttled":

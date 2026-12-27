@@ -427,9 +427,8 @@ export class TillGuestBill extends LitElement {
                 <span
                   ><span lang=${namesLanguage} data-guest-name>${part.name}</span
                   >${rowAmount(part.name, dishQuantityText(part.name, part.quantity, part, language))}</span
-                ><span
-                  >${index === 0 && row.surcharge ? "+" : ""}${formatMoney(index === 0 ? row.dishPrice : part.price, language)}</span
                 >
+                ${index === 0 && row.dishPrice === null ? nothing : html`<span>${index === 0 && row.surcharge ? "+" : ""}${formatMoney(index === 0 ? row.dishPrice! : part.price, language)}</span>`}
               </div>`,
           )}
           ${row.discounts.map((discount) => this.#discount(discount, language))}`,

@@ -127,7 +127,12 @@ describe("Customer menu page", () => {
             name: "Starters",
             after: null,
             dishes: [
-              { ...dish("Salad"), state: "preparing" },
+              {
+                ...dish("Salad"),
+                state: "preparing",
+                choices: ["Salt"],
+                breakdown: { dish: "0.00", extras: [{ name: "Salt", price: "0.00" }] },
+              },
               { ...dish("Soup"), state: "not_started" },
               { ...dish("Bread"), state: "sent" },
               { ...dish("Olives"), state: "ready" },
@@ -189,6 +194,24 @@ describe("Customer menu page", () => {
     await expect.element(page.getByText("Roast pepper", { exact: true })).not.toBeVisible();
     expect(page.getByText("Discount", { exact: true }).query()).toBeNull();
     const bill = customer.table.bill!;
+    customer.sendDish = vi.fn();
+    const product = customer
+      .menu!.members.find((m) => m.kind === "section")!
+      .members.find((m) => m.kind === "product")!;
+    customer.menu = {
+      ...customer.menu!,
+      members: [
+        ...customer.menu!.members,
+        {
+          ...product,
+          menuItemId: "water",
+          name: "Water",
+          counted: true,
+          variants: [],
+          modifiers: [],
+        },
+      ],
+    };
     const water = bill.courses[0]!.dishes.find((row) => row.name === "Water")!;
     customer.table = {
       ...customer.table,
@@ -200,8 +223,19 @@ describe("Customer menu page", () => {
             dishes: [
               {
                 ...water,
-                choices: ["Cold", "Lemon"],
-                breakdown: { dish: "4.00", extras: ["1.00"] },
+                choices: ["Cold", "Mint", "Lemon"],
+                canChange: true,
+                menuItemId: "water",
+                variantId: null,
+                options: [],
+                extras: [],
+                breakdown: {
+                  dish: "3.50",
+                  extras: [
+                    { name: "Mint × 2", price: "0.50" },
+                    { name: "Lemon × 2", price: "1.00" },
+                  ],
+                },
               },
             ],
           },
@@ -211,15 +245,19 @@ describe("Customer menu page", () => {
     await customer.updateComplete;
     const line = page.getByText("Water × 2", { exact: true }).element().closest(".order-line")!;
     expect(line).toMatchTextContent("Cold");
-    expect(line).toMatchTextContent("€4.00");
-    expect(line).toMatchTextContent(/Lemon\s*€1.00/);
+    expect(line).toMatchTextContent("€3.50");
+    expect(line).toMatchTextContent(/Mint × 2\s*€0.50/);
+    expect(line).toMatchTextContent(/Lemon × 2\s*€1.00/);
     expect(line).not.toMatchTextContent("€5.00");
     const right = (price: string) => {
       const range = document.createRange();
       range.selectNodeContents(page.getByText(price, { exact: true }).element());
       return range.getBoundingClientRect().right;
     };
-    expect(Math.abs(right("€4.00") - right("€1.00"))).toBeLessThan(1);
+    expect(Math.abs(right("€3.50") - right("€1.00"))).toBeLessThan(1);
+    expect(line.querySelector("wt-button")!.getBoundingClientRect().top).toBeGreaterThan(
+      page.getByText("Lemon × 2", { exact: true }).element().getBoundingClientRect().bottom,
+    );
     const dishes = [
       { ...dish("Steak"), price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
       {

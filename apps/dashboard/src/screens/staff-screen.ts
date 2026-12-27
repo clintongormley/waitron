@@ -84,6 +84,7 @@ export class StaffScreen extends LitElement {
   @property({ attribute: false }) viewerPermissions: string[] = [];
   @property({ attribute: false }) viewerRoleIds: string[] = [];
   @state() private accessRoles: AccessRole[] = [];
+  @property({ type: Boolean }) demo = false;
   @property({ type: Boolean }) canManageSchedule = false;
   @property({ type: Boolean }) canExportPersonalData = false;
   @state() private people: PersonSummary[] = [];
@@ -782,7 +783,7 @@ export class StaffScreen extends LitElement {
       ${
         this.invitationStatus
           ? html`<p class="status" role="status" data-test="invitation-status">
-              ${t(`staff.invitation_${this.invitationStatus}`)}
+              ${fill(`staff.invitation_${this.invitationStatus}`, { page: t(this.demo ? "nav.email_inbox" : "nav.email") })}
             </p>`
           : nothing
       }

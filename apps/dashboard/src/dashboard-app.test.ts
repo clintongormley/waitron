@@ -11077,12 +11077,19 @@ describe("the nav search", () => {
     expect(layout(el).classList.contains("drawer-open")).toBe(true);
   }
 
-  it("finds the invitation's Email inbox in Preparation", async () => {
-    const el = await mountSession(sessionIn("en-GB", { onboardingIntent: "prepare" }));
-    await search(el, "Email inbox");
-    expect(shownItems(el)).toEqual(["nav-email"]);
-    expect(navItem(el, "email")!.textContent!.trim()).toBe("Email inbox");
-  });
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "finds the invitation's Email page in Preparation in %s",
+    async (locale) => {
+      const el = await mountSession(sessionIn(locale, { onboardingIntent: "prepare" }));
+      const email = t("nav.email");
+      expect(fill("staff.invitation_captured", { page: email })).toContain(email);
+      for (const term of [email, t("nav.email_inbox")]) {
+        await search(el, term);
+        expect(shownItems(el)).toContain("nav-email");
+        expect(navItem(el, "email")!.textContent!.trim()).toBe(email);
+      }
+    },
+  );
 
   it.each(["Extras", "Options"])("opens %s from search as a page", async (label) => {
     const el = await mountSession(sessionIn("en-GB"));

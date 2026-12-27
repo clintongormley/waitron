@@ -767,7 +767,7 @@ it("decides the sheet by the modal's width, not the width of the page around the
 
 it("at 390 px docks the sheet over the bottom of the canvas, and nothing else scrolls", async () => {
   await viewport(390, 844);
-  const el = await open(lowApi());
+  const el = await open(lowApi(42));
   await expect.poll(() => sheet(el)).not.toBeNull();
   const body = modalBody(el);
   for (const step of ["collapsed", "expanded"]) {
@@ -782,14 +782,23 @@ it("at 390 px docks the sheet over the bottom of the canvas, and nothing else sc
 });
 
 /** Terrace with T1 and T2 low on the canvas, where an expanded sheet at 390 × 844 covers them. */
-const lowApi = () =>
+const lowApi = (reserve = 0) =>
   stubApi({
     getFloorPlan: vi.fn().mockResolvedValue({
       ...terrace(),
-      tables: terrace().tables.map((t) => ({
-        ...t,
-        placement: { ...placement, y: t.id === "m1" ? 40 : 70 },
-      })),
+      tables: [
+        ...terrace().tables.map((t) => ({
+          ...t,
+          placement: { ...placement, y: t.id === "m1" ? 40 : 70 },
+        })),
+        ...Array.from({ length: reserve }, (_, i) => ({
+          ...terrace().tables[0]!,
+          id: "spare" + i,
+          liveTableId: "reserve" + i,
+          label: "Table " + i,
+          placement: null,
+        })),
+      ],
     }),
   });
 

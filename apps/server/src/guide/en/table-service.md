@@ -1792,6 +1792,7 @@ keep the terrace clear in your Standard set and open it in a Summer terrace set.
 under a set to place its tables. On a phone, tap the set’s zone count to show its zones first.
 A table you leave off the plan is spare. To remove a table from both the list and the plan,
 confirm **Delete**, then press **Save**.
+After saving, choose **Close** to leave the editor. **Cancel** discards unsaved changes.
 
 Choose **Add set** beside the department. If it already has sets, choose one to copy, then open
 each zone you want to arrange.

@@ -1937,6 +1937,7 @@ segundo o servizo. Por exemplo, podes deixar a terraza baleira no conxunto habit
 nun conxunto para o verán. Escolle unha zona baixo un conxunto para colocar as mesas. No móbil,
 toca primeiro o número de zonas do conxunto para velas. As mesas que deixas fóra do plano quedan
 de reserva. Para quitar unha mesa da lista e do plano, confirma **Elimina** e preme **Garda**.
+Despois de gardar, preme **Pecha** para saír do editor. **Cancela** descarta os cambios sen gardar.
 
 Escolle **Engade un conxunto** a carón do departamento. Se xa ten conxuntos, escolle un para
 copialo e abre cada zona que queiras distribuír. Cada período usa o conxunto predeterminado do

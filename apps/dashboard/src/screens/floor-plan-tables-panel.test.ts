@@ -108,7 +108,7 @@ it("shows each row's marker, name, seats and a bin, under Name and Seats heads",
   const [placed, spare] = rows(el);
   expect(placed!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("placed");
   expect(spare!.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("spare");
-  await expect.element(toggle(spare!)).toHaveAccessibleName(/^Terrace 2 Floor plan Seats/);
+  await expect.element(toggle(spare!)).toHaveAccessibleName("Terrace 2 Floor plan");
   expect(placed!.querySelector("[data-seats]")!.textContent!.trim()).toBe("4");
   expect(spare!.querySelector("[data-seats]")!.textContent!.trim()).toBe("—");
   expect(

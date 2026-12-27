@@ -2101,7 +2101,7 @@ export const en = {
   "profile.load_failed": "Your profile could not be loaded.",
   "profile.google_load_failed": "Google settings could not be loaded.",
   "staff.invitation_captured":
-    "The invitation is on its way to the box’s inbox. Open Email inbox to read it.",
+    "The invitation is on its way to the box’s inbox. Open {page} to read it.",
   "staff.invitation_unconfigured":
     "No invitation was sent because email is not set up. Open Email settings, then send a new invitation.",
   "staff.invitation_reset_throttled":
@@ -7723,7 +7723,7 @@ export const es: Record<StringKey, string> = {
   "profile.load_failed": "No se ha podido cargar tu perfil.",
   "profile.google_load_failed": "No se ha podido cargar la configuración de Google.",
   "staff.invitation_captured":
-    "La invitación va a la bandeja de correo del servidor. Abre la bandeja de correo para leerla.",
+    "La invitación va a la bandeja de correo del servidor. Abre {page} para leerla.",
   "staff.invitation_unconfigured":
     "No se ha enviado la invitación porque el correo no está configurado. Abre Correo y envía una nueva invitación.",
   "staff.invitation_reset_throttled":

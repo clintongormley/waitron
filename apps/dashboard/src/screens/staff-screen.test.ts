@@ -14,7 +14,7 @@ import {
   formMessageOf,
 } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import {
   catalanUsersAndAccessRoles,
   valencianUsersAndAccessRoles,
@@ -2252,12 +2252,19 @@ describe("account email outcome messages", () => {
       { result: { invitationSent: true, delivery: "queued" }, key: "staff.invitation_sent" },
       { result: { invitationSent: true, delivery: "captured" }, key: "staff.invitation_captured" },
       {
+        result: { invitationSent: true, delivery: "captured" },
+        key: "staff.invitation_captured",
+        demo: true,
+      },
+      {
         result: { invitationSent: false, problem: "email.unconfigured", uncertain: false },
         key: "staff.invitation_unconfigured",
       },
     ] as const)(
-      `shows the actual account email outcome in ${locale}: $key`,
-      async ({ result, key }) => {
+      `shows the actual account email outcome in ${locale}: $key (case %#)`,
+      async (outcome) => {
+        const { result, key } = outcome;
+        const demo = "demo" in outcome;
         const previous = currentLocale();
         setLocale(locale);
         try {
@@ -2265,6 +2272,7 @@ describe("account email outcome messages", () => {
           const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
             api,
             canAdminister: true,
+            demo,
           });
           await flush(el);
           el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
@@ -2273,8 +2281,12 @@ describe("account email outcome messages", () => {
           await vi.waitFor(() =>
             expect(
               el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent?.trim(),
-            ).toBe(t(key)),
+            ).toBe(fill(key, { page: t(demo ? "nav.email_inbox" : "nav.email") })),
           );
+          if (key === "staff.invitation_captured")
+            expect(
+              el.shadowRoot!.querySelector("[data-test=invitation-status]")!.textContent,
+            ).toContain(t(demo ? "nav.email_inbox" : "nav.email"));
           expect(form(el).open).toBe(false);
         } finally {
           setLocale(previous);

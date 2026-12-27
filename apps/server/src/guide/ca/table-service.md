@@ -1800,6 +1800,7 @@ deixar la terrassa lliure al conjunt Estàndard i obrir-la en un conjunt Terrass
 d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre de zones del conjunt per mostrar-les.
 Una taula que deixis fora del plànol queda de reserva. Per treure una taula de la llista i del plànol,
 confirma **Suprimeix** i després prem **Desa**.
+Després de desar, prem **Tanca** per sortir de l’editor. **Cancel·la** descarta els canvis sense desar.
 
 Tria **Afegeix un conjunt** al costat del departament. Si ja té conjunts, tria’n un per copiar-lo i obre
 cada zona que vols distribuir.

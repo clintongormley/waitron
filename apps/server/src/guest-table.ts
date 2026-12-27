@@ -456,7 +456,15 @@ async function guestCourses(
         ...unitCode(line.hardwareUnit),
         cancelledQuantity,
         price: amount,
-        ...(children.length > 0 && { breakdown: line.breakdown }),
+        ...(children.length > 0 && {
+          breakdown: {
+            dish: line.breakdown.dish,
+            extras: names.extras.map((name, i) => ({
+              name: formatNameWithQuantity(String(picks[i]!.quantity * shownQuantity), name),
+              price: line.breakdown.extras[i]!,
+            })),
+          },
+        }),
         ...(canChange &&
           line.unitName &&
           !children.length && {

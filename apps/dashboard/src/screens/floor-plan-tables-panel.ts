@@ -242,13 +242,12 @@ export class FloorPlanTablesPanel extends LitElement {
           type="button"
           class="toggle"
           data-action="toggle"
-          aria-labelledby=${`name-${index} plan-${index} details-${index} parts-${index}`}
+          aria-label=${[name, t("floor_plan_editor.title"), ...(joined ? [this.#madeOf(table, joined)] : [])].join(" ")}
           aria-pressed=${placed ? "true" : "false"}
           aria-disabled=${held ? "true" : nothing}
           aria-describedby=${mark === undefined ? nothing : markId}
           @click=${() => this.#press(table)}
         >
-          <span id=${`plan-${index}`} class="visually-hidden">${t("floor_plan_editor.title")}</span>
           <span class="marker ${marker}" data-marker=${marker}></span>
         </button>
         <button
@@ -263,14 +262,12 @@ export class FloorPlanTablesPanel extends LitElement {
               this.#send<FloorPlanSelect>("floor-plan-select", { key: table.key });
           }}
         >
-          <span id=${`name-${index}`} class="name" data-name>${name}</span>
-          <span id=${`details-${index}`}
+          <span class="name" data-name>${name}</span>
+          <span
             ><span class="visually-hidden">${t("floor_plan_editor.seats")} </span
             ><span data-seats>${table.seats ?? "—"}</span></span
           >
-          <span id=${`parts-${index}`} class="made-of" data-made-of
-            >${this.#madeOf(table, joined)}</span
-          >
+          <span class="made-of" data-made-of>${this.#madeOf(table, joined)}</span>
         </button>
       </div>
       <wt-button

@@ -1878,6 +1878,7 @@ ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el 
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. En el móvil, toca el número
 de zonas del conjunto para verlas primero. Las mesas que dejes fuera del plano quedan de reserva.
 Para quitar una mesa de la lista y del plano, confirma **Eliminar** y pulsa **Guardar**.
+Después de guardar, pulsa **Cerrar** para salir del editor. **Cancelar** descarta los cambios sin guardar.
 
 Elige **Añadir conjunto** junto al departamento. Si ya tiene conjuntos, elige uno para copiarlo y
 abre cada zona que quieras organizar. Cada periodo usa el conjunto predeterminado de su

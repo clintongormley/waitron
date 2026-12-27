@@ -100,7 +100,10 @@ it("returns the chosen label and extra count per dish with customer wording and 
       choices: ["Soy customer", "Syrup customer\u00a0×\u00a02"],
       quantity: 2,
       price: "5.00",
-      breakdown: { dish: "3.00", extras: ["2.00"] },
+      breakdown: {
+        dish: "3.00",
+        extras: [{ name: "Syrup customer\u00a0×\u00a04", price: "2.00" }],
+      },
       options,
       extras,
     },

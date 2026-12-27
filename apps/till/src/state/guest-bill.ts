@@ -67,7 +67,7 @@ interface GuestBillItem extends Pick<TabLine, "unitName" | "hardwareUnit"> {
 
 export interface GuestBillRow extends GuestBillItem {
   id: string;
-  dishPrice: string;
+  dishPrice: string | null;
   extras: GuestBillItem[];
   /** A set menu's dish costing more than the set menu covers, whose price prints with a plus. */
   surcharge: boolean;
@@ -203,7 +203,13 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
       {
         id: first.id,
         ...dish,
-        dishPrice: dish.price,
+        dishPrice:
+          inSetMenu &&
+          !above(dish.price) &&
+          first.listUnitPriceGross === undefined &&
+          discounts.length === 0
+            ? null
+            : dish.price,
         extras,
         price: total,
         surcharge: inSetMenu && above(tabLineGross(first)),
