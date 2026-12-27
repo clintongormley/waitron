@@ -173,6 +173,7 @@ export interface FiscalOutboxState {
  * page draws Retry now whenever `read` answers. */
 export interface FiscalOutboxSeat {
   countUnsent(tx: Transaction): Promise<number>;
+  needsAttention?(tx: Transaction, nodeId: NodeId): Promise<boolean>;
   /** Select-only; the host calls it in a write-lock turn with no change-log drain. */
   read(tx: Transaction): Promise<FiscalOutboxState>;
 }

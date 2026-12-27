@@ -28,6 +28,7 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedFixtureSif } from "../test/sif-fixture.js";
 import { acceptedByAeat, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
+import { needsAttention } from "./submission-alerts.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
@@ -732,6 +733,42 @@ describe("issuing a refused correction again by itself", () => {
     expect(await due(position)).toEqual([one.recordId]);
     expect(await due()).toEqual([one.recordId, two.recordId]);
     expect(await byItself(two.recordId, position)).toBeNull();
+  });
+
+  const warning = () => withTransaction(suite.db, (tx) => needsAttention(tx, node.nodeId));
+
+  it("stays quiet while a reopened bill holds back an automatic correction", async () => {
+    const { billId, first } = await refusedChange();
+    await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
+    expect(await due()).toEqual([]);
+    expect(await warning()).toBe(false);
+    await answered(first, { codigoError: "1100" });
+    expect(await warning()).toBe(true);
+  });
+
+  it("waits for the original answer but warns if the original is cancelled", async () => {
+    const { billed } = await refusedChange();
+    await answered(billed, { estado: "pendiente" });
+    expect(await due()).toEqual([]);
+    expect(await warning()).toBe(false);
+    await appendCancellation(suite.db, (await recordOf(billed)).id, 3);
+    expect(await warning()).toBe(true);
+  });
+
+  it("keeps an automatic correction quiet but warns when its repeat is refused", async () => {
+    const { recordId } = await refusedChange();
+    expect(await warning()).toBe(false);
+    const again = (await byItself(recordId))!.saleId as SaleId;
+    expect(await warning()).toBe(false);
+    await refused(again);
+    expect(await warning()).toBe(true);
+  });
+
+  it("warns for a refused original until its case is resolved", async () => {
+    const record = await refused(await invoice());
+    expect(await warning()).toBe(true);
+    await send(record, { kind: "replacement-invoice", operationDate: "2026-02-28" });
+    expect(await warning()).toBe(false);
   });
 
   it("never issues one a third time when AEAT refuses the new one too", async () => {

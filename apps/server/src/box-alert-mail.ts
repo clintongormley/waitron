@@ -1,7 +1,7 @@
 import type { MailLogo } from "./mail-brand.js";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { BackupEmailFacts } from "./backup-stopped-email.js";
-import { BACKUP_STOPPED_EMAIL_WORDS } from "./i18n/box-emails.js";
+import { BACKUP_STOPPED_EMAIL_WORDS, FILING_WARNING_WORDS } from "./i18n/box-emails.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
@@ -27,6 +27,7 @@ export interface BoxAlertWords {
   logo: MailLogo | null;
   code: BoxAlertCode;
   regionalLocale?: RegionalMailLocale;
+  filingLanguage?: import("@waitron/shared").OutputLanguage;
   language: "en" | "es";
   venue: string;
   timeZone: string;
@@ -192,6 +193,7 @@ export function boxAlertMail(deps: {
           code,
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
+          filingLanguage: code === "fiscal.filing_warning" ? recipient.localLanguage : undefined,
           venue: venue.name,
           logo: await readNoticeLogo(tx, deps.log),
           timeZone: venue.timeZone,
@@ -203,7 +205,7 @@ export function boxAlertMail(deps: {
       const linked = words.code === "backup.overdue" || words.code === "backup.resumed";
       const params = linked ? { ...words.params, backupsUrl } : words.params;
       const facts = cloudFacts(words.code, params);
-      const language = words.regionalLocale ?? words.language;
+      const language = words.filingLanguage ?? words.regionalLocale ?? words.language;
       const message = boxEmailMessage(words.code, language, words.venue, words.params);
       return {
         ...(await noticeEmail(
@@ -215,9 +217,17 @@ export function boxAlertMail(deps: {
           linked
             ? {
                 url: backupsUrl,
-                label: mailWords(BACKUP_STOPPED_EMAIL_WORDS, language).link.slice(0, -1),
+                label: mailWords(
+                  BACKUP_STOPPED_EMAIL_WORDS,
+                  words.regionalLocale ?? words.language,
+                ).link.slice(0, -1),
               }
-            : undefined,
+            : words.code === "fiscal.filing_warning"
+              ? {
+                  url: new URL("/alerts", deps.managementOrigin).href,
+                  label: FILING_WARNING_WORDS[language].link,
+                }
+              : undefined,
         )),
         ...(facts && {
           staffNotice: {

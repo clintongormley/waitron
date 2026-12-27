@@ -6,6 +6,10 @@ import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
  * of it has a cancellation record. A version is newest when no later alta of its sale fixes it.
  */
 export function heldByAeat(saleId: SQL): SQL {
+  return originalVersion(saleId, false);
+}
+
+export function originalVersion(saleId: SQL, includePending: boolean): SQL {
   return sql`exists (
     with own (id) as (
       select ${saleId}
@@ -16,7 +20,8 @@ export function heldByAeat(saleId: SQL): SQL {
     select 1 from verifactu_records version indexed by verifactu_records_sale_idx
     join verifactu_submissions version_envio on version_envio.registro_id = version.id
     where version.tipo_registro = 'alta' and version.sale_id in (select id from own)
-      and version_envio.estado in ('aceptado', 'aceptado_con_errores')
+      and version_envio.estado in ('aceptado', 'aceptado_con_errores'
+        ${includePending ? sql`, 'pendiente', 'enviando'` : sql``})
       and not exists (
         select 1 from verifactu_records fix where fix.corrects_registro_id = version.id
       )

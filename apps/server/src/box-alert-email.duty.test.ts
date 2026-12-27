@@ -137,6 +137,7 @@ function duty({ startedAt = at(0) } = {}) {
     recipients: state.recipients,
     delivery: state.delivery,
   }));
+  const filingWarning = vi.fn(async () => false);
   const moduleNotices = vi.fn(async (): Promise<StaffNoticesRead> => state.notices);
   const emailedIncidents = vi.fn(async (): Promise<readonly EmailedIncident[]> => state.incidents);
   const send = vi.fn<
@@ -155,6 +156,7 @@ function duty({ startedAt = at(0) } = {}) {
           ? { freeBytes: null, readAt: null, lowSince: null }
           : { freeBytes: 1, readAt: state.lowSince, lowSince: state.lowSince },
     },
+    filingWarning,
     moduleNotices,
     emailedIncidents,
     backupStopped: () => state.backupStopped,
@@ -239,6 +241,7 @@ function duty({ startedAt = at(0) } = {}) {
     armed,
     state,
     context,
+    filingWarning,
     moduleNotices,
     emailedIncidents,
     send,
@@ -1505,4 +1508,59 @@ it("stops a direct warning while its message is being prepared", async () => {
   } finally {
     compose.mockRestore();
   }
+});
+
+it("queues one filing warning per manager until a successful check clears it", async () => {
+  const d = duty();
+  d.filingWarning.mockResolvedValueOnce(true);
+  await d.tick();
+  await d.tick();
+  d.filingWarning.mockResolvedValue(true);
+  await d.tick();
+  expect(d.sent()).toEqual([]);
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
+  d.filingWarning.mockRejectedValueOnce(new Error("unavailable"));
+  await d.tick();
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
+  d.filingWarning.mockResolvedValueOnce(false);
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
+  await d.tick();
+  expect(d.sent()).toHaveLength(4);
+});
+
+it("cancels a pending filing warning on recovery and skips Cloud-only delivery", async () => {
+  const d = duty();
+  d.filingWarning.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  await d.check();
+  await d.check();
+  expect(await d.rows()).toHaveLength(2);
+  await d.tick();
+  expect(d.sent()).toEqual([]);
+  d.state.delivery = { mode: "unconfigured" };
+  d.state.cloudRelayEnabled = true;
+  d.state.paidCloudRelayEnabled = true;
+  d.filingWarning.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  await d.check();
+  await d.check();
+  expect(await d.rows()).toHaveLength(2);
+});
+
+it("needs a minute of warning even after an early wake or a skipped check", async () => {
+  const d = duty();
+  d.filingWarning.mockResolvedValue(true);
+  await d.tick();
+  await d.tick({ advanceMs: 1000 });
+  expect(d.sent()).toEqual([]);
+  d.state.primary = false;
+  await d.tick();
+  d.state.primary = true;
+  await d.tick();
+  expect(d.sent()).toEqual([]);
+  await d.tick();
+  expect(d.sent()).toHaveLength(2);
 });

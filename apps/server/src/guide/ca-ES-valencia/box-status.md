@@ -456,6 +456,9 @@ Els dispositius mai no ajusten el rellotge del servidor pel seu compte.
 Si pots gestionar el sistema i tens una adreça electrònica, el servidor t’envia un correu en
 estos casos.
 
+- Pot ser que falten factures a l’Agència Tributària. Necessites un servidor de correu propi per a
+  rebre este avís. Si el servidor es reinicia, pots tornar a rebre l’avís o perdre’n un de pendent
+  d’enviament.
 - Queden uns 2 GB lliures o menys després d’eliminar les còpies antigues que pot eliminar.
 - El disc està ple i no es pot guardar res.
 - El rellotge marca una data anterior al 28 d’octubre de 2024 i no es poden registrar vendes.

@@ -36,6 +36,7 @@ import {
   BANK_ACCOUNT_CHANGED_EMAIL_WORDS,
   BACKUP_REFUSED_EMAIL_WORDS,
   BOX_EMAIL_WORDS,
+  FILING_WARNING_WORDS,
   CLOCK_CORRECTED_EMAIL_WORDS,
   REPLACED_EMAIL_WORDS,
   SELLING_UNCONFIRMED_EMAIL_WORDS,
@@ -96,6 +97,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_CODE = "venue.bank_account_changed";
 export const BACKUP_DOWNLOADED_EMAIL_CODE = "backup.downloaded";
 
 export type BoxAlertCode =
+  | "fiscal.filing_warning"
   | BoxEmailCode
   | IncidentEmailCode
   | typeof BACKUP_REFUSED_EMAIL_CODE
@@ -130,9 +132,11 @@ const TIME_PLACEHOLDERS = {
 /** A code's subject and text, with the slots only that code fills in `values`. */
 function wordsFor(
   code: EmailCode,
-  language: "en" | "es" | RegionalMailLocale,
+  language: "en" | "es" | RegionalMailLocale | "gl-ES",
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string; values?: Record<string, string>; details?: NoticeDetails } {
+  if (code === "fiscal.filing_warning") return FILING_WARNING_WORDS[language];
+  if (language === "gl-ES") language = "es";
   const locale = language === "es" ? "es-ES" : language === "en" ? "en-GB" : language;
   if (code === "start.shutdown_paused") return mailWords(SHUTDOWN_PAUSED_EMAIL_WORDS, language);
   if (code === "start.shutdown_upload_stalled")
@@ -255,7 +259,7 @@ function wordsFor(
 
 export function boxEmailMessage(
   code: EmailCode,
-  language: "en" | "es" | RegionalMailLocale,
+  language: "en" | "es" | RegionalMailLocale | "gl-ES",
   venue: string,
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string; details?: NoticeDetails } {
@@ -358,6 +362,7 @@ export function createBoxEmailDuty(deps: {
   now: () => Date;
   disk: Pick<DiskFullState, "since">;
   space: Pick<FreeSpaceState, "current">;
+  filingWarning?: () => Promise<boolean>;
   /** The enabled modules' notices, read in turns. */
   moduleNotices: () => Promise<StaffNoticesRead>;
   emailedIncidents: () => Promise<readonly EmailedIncident[]>;
@@ -373,6 +378,7 @@ export function createBoxEmailDuty(deps: {
   isPrimary: () => boolean;
   log: Logger;
 }): { check(): Promise<void>; halt(): void; remember: (incident: EmailedIncident) => void } {
+  let filingSince: number | undefined;
   let episodes = new Map<string, Episode>();
   let cleanedUp = false;
   /** The refusal episode's `runStopped.since`; a different one is a new refusal. */
@@ -482,6 +488,8 @@ export function createBoxEmailDuty(deps: {
   }
 
   async function check(): Promise<void> {
+    const previousFiling = filingSince;
+    filingSince = undefined;
     const beforeCheck = episodes;
     const beforeRefusal = refusedSince;
     try {
@@ -510,6 +518,17 @@ export function createBoxEmailDuty(deps: {
           toldAlready: episodes.get("storage.disk_full")?.sentTo,
         });
       }
+      const filing = "fiscal.filing_warning";
+      const warn = await deps.filingWarning?.().catch((error: unknown) => {
+        deps.log("warn", "box_email.check_failed", { errorCode: codeOf(error) });
+        return undefined;
+      });
+      if (warn) {
+        // A shutdown pause can wake the job before the next minute check.
+        const now = deps.now().getTime();
+        filingSince = Math.min(previousFiling ?? now, now);
+        if (now - filingSince >= BOX_EMAIL_CHECK_MS) due.push({ episode: begin(filing, filing) });
+      } else if (warn === false) episodes.delete(filing);
       const stoppedRun = deps.backupStopped();
       const refusal = stoppedRun?.code === "backup.staging_space_low" ? stoppedRun : undefined;
       if (refusal?.since !== refusedSince) episodes.delete(BACKUP_REFUSED_EMAIL_CODE);

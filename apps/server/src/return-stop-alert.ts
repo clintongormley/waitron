@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { nodes, readNodeMembership } from "@waitron/db";
+import { nodes, readNodeMembership, type Transaction } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { codeOf } from "@waitron/server-kit";
 import { hasCode, isAppError } from "@waitron/shared";
@@ -12,7 +12,7 @@ type Stop = { nodeId: string; since: Date; why: Why };
 
 /** The returns this box is refusing, one for each part a box sends. Kept in memory, so a refusal
  * that rolls its batch back cannot take the alert with it. */
-export type ReturnStops = Map<string, Stop>;
+export type ReturnStops = Map<string, Stop> & { refusedInvoices?: Set<string> };
 
 /** A box that cannot take records now, or whose chart moved under the batch, takes them later. */
 function passesByItself(error: unknown): boolean {
@@ -39,6 +39,7 @@ export async function watchReturn(
   const key = `${source} ${others ? "others" : "own"}`;
   const hours = deps.modules.some((row) => row.name === body.module && row.fiscal === undefined);
   const refused = (why: Why) => {
+    if (!hours && why !== "clock") (stops.refusedInvoices ??= new Set()).add(source);
     const since = stops.get(key)?.since ?? deps.now?.() ?? new Date();
     stops.set(key, { nodeId: source, since, why: hours ? "hours" : why });
   };
@@ -50,8 +51,11 @@ export async function watchReturn(
     // invoice is here all the same; of an earlier box's, a correction was held back. It does step
     // over an earlier box's record clash, so a last batch that goes in clears that stop.
     done = last && (accounted || !others);
-    if (done) stops.delete(key);
-    else if (!accounted) refused(others ? undefined : "differs");
+    if (done) {
+      stops.delete(key);
+      // Earlier boxes go first. A later batch can succeed despite an earlier invoice clash.
+      if (!others && !stops.has(`${source} others`)) stops.refusedInvoices?.delete(source);
+    } else if (!accounted) refused(others ? undefined : "differs");
     return await reply();
   } catch (error) {
     if (!done && !passesByItself(error))
@@ -66,10 +70,10 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
     permission: "fiscal.view",
     async read({ tx }) {
       const alerts = new Map<string, OngoingAlert>();
-      const chart = stops.size > 0 ? await readNodeMembership(tx) : null;
+      const listed = await listedBoxes(tx, stops.size);
+      if (!listed) return [];
       for (const { nodeId, since, why } of stops.values()) {
-        const listed = chart?.body.nodes.find((row) => row.nodeId === nodeId);
-        if (listed === undefined || listed.standing === "evicted") continue;
+        if (!listed(nodeId)) continue;
         const shown = alerts.get(nodeId);
         if (shown && (why === "hours" || shown.params.hours !== true)) continue;
         const [box] = await tx.select({ name: nodes.name }).from(nodes).where(eq(nodes.id, nodeId));
@@ -90,4 +94,22 @@ export function returnStopAlertSource(stops: ReturnStops): AlertSource {
       return [...alerts.values()];
     },
   };
+}
+
+async function listedBoxes(tx: Transaction, size: number) {
+  const chart = size > 0 ? await readNodeMembership(tx) : null;
+  if (!chart) return null;
+  return (nodeId: string) => {
+    const listed = chart.body.nodes.find((row) => row.nodeId === nodeId);
+    return listed !== undefined && listed.standing !== "evicted";
+  };
+}
+
+export async function refusedInvoices(tx: Transaction, stops: ReturnStops) {
+  const refused = stops.refusedInvoices;
+  if (!refused?.size) return false;
+  const listed = await listedBoxes(tx, refused.size);
+  if (!listed) return false;
+  for (const id of refused) if (!listed(id)) refused.delete(id);
+  return refused.size > 0;
 }

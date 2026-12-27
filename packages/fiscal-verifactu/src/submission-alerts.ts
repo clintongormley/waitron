@@ -1,4 +1,6 @@
-import { count, eq, inArray, min, sql } from "drizzle-orm";
+import type { NodeId } from "@waitron/shared";
+import { automaticCorrections } from "./refused-correction.js";
+import { and, isNotNull, isNull, count, eq, inArray, min, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { SAME_CODE_REFUSAL_LIMIT } from "./drain.js";
@@ -54,11 +56,7 @@ export const fiscalSubmissionSource: AlertSource = {
   async read({ tx }): Promise<readonly OngoingAlert[]> {
     const alerts: OngoingAlert[] = [];
 
-    const [stopped] = await tx
-      .select({ n: count(), oldest: min(verifactuRecords.fechaHoraHusoGenRegistro) })
-      .from(verifactuSubmissions)
-      .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
-      .where(eq(verifactuSubmissions.estado, "detenido"));
+    const stopped = await stoppedSubmissionSummary(tx);
     if (stopped && Number(stopped.n) > 0) {
       // count > 0 means the join matched a registro, whose `fechaHoraHusoGenRegistro` is not null.
       alerts.push({
@@ -159,4 +157,31 @@ async function refusalsRepeated(tx: Transaction): Promise<OngoingAlert[]> {
       since: new Date(row.opened_at).toISOString(),
       screen: "fiscal-filing",
     }));
+}
+
+async function stoppedSubmissionSummary(tx: Transaction) {
+  const [stopped] = await tx
+    .select({ n: count(), oldest: min(verifactuRecords.fechaHoraHusoGenRegistro) })
+    .from(verifactuSubmissions)
+    .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
+    .where(eq(verifactuSubmissions.estado, "detenido"));
+  return stopped;
+}
+
+export async function needsAttention(tx: Transaction, nodeId: NodeId): Promise<boolean> {
+  if ((await stoppedSubmissionSummary(tx)).n > 0) return true;
+  const cases = verifactuSubmissions;
+  const refused = await tx
+    .select({ id: cases.registroId })
+    .from(cases)
+    .where(
+      and(
+        eq(cases.estado, "rechazado"),
+        isNotNull(cases.caseOpenedAt),
+        isNull(cases.caseResolvedAt),
+      ),
+    );
+  if (!refused.length) return false;
+  const automatic = await automaticCorrections(tx, nodeId);
+  return refused.some(({ id }) => !automatic.has(id));
 }

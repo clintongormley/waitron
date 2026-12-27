@@ -420,6 +420,8 @@ Devices never set the box's clock by themselves.
 
 The box emails everyone who can manage the system and has an email address when:
 
+- the tax agency may be missing invoices. You need your own mail server for this warning. If the
+  box restarts, you may get the warning again or lose a warning still waiting to go out;
 - its disk has about 2 GB free or less, after deleting any old backups it may;
 - its disk is full, so nothing can be saved;
 - its clock is set before 28 October 2024, so no sale can be recorded;

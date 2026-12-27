@@ -4,7 +4,13 @@ import { newId, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
-import { fiscalSubmissionDelayedSource, fiscalSubmissionSource } from "./submission-alerts.js";
+import { openAcceptedWithErrorsCase } from "./filing-cases.js";
+import { nodeId } from "@waitron/shared";
+import {
+  needsAttention,
+  fiscalSubmissionDelayedSource,
+  fiscalSubmissionSource,
+} from "./submission-alerts.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
@@ -72,13 +78,14 @@ async function seedWaiting(
   id: Identity,
   genTime: Date,
   estado: string,
-): Promise<void> {
+): Promise<string> {
   const registroId = await seedRegistro(db, id, genTime);
   // `proximo_intento_en` is another `$defaultFn` column; nothing under test reads it.
   await db.execute(sql`
     insert into verifactu_submissions (registro_id, estado, proximo_intento_en)
     values (${registroId}, ${estado}, ${genTime.toISOString()})
   `);
+  return registroId;
 }
 
 describe("fiscalSubmissionSource", () => {
@@ -190,4 +197,23 @@ describe("fiscalSubmissionSource", () => {
       });
     });
   });
+});
+
+it("warns managers for stopped filing but not delays or accepted records with errors", async () => {
+  const id = await seedIdentity(suite.db);
+  const warning = () => withTransaction(suite.db, (tx) => needsAttention(tx, nodeId(id.nodeId)));
+  await seedWaiting(suite.db, id, hoursAgo(25), "pendiente");
+  const registroId = await seedWaiting(suite.db, id, hoursAgo(2), "aceptado_con_errores");
+  await withTransaction(suite.db, (tx) =>
+    openAcceptedWithErrorsCase(tx, {
+      registroId,
+      codigo: null,
+      mensaje: null,
+      csv: null,
+      now: NOW,
+    }),
+  );
+  expect(await warning()).toBe(false);
+  await seedWaiting(suite.db, id, hoursAgo(1), "detenido");
+  expect(await warning()).toBe(true);
 });

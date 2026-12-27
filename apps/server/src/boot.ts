@@ -1,3 +1,4 @@
+import { filingWarning } from "./filing-warning.js";
 import { mountSetupRoutes } from "./boot-setup.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import type { MiddlewareHandler } from "hono";
@@ -3437,7 +3438,9 @@ async function bootServer(
   const upgradeResultCache = createTtlCache<LastOfferedUpgrade | null>({ ttlMs: 60_000, now });
   const readLastOfferedUpgrade = () =>
     upgradeResultCache.get("result", async () => (await hostClient.lastOfferedUpgrade?.()) ?? null);
+  const fiscalOutbox = enabledFiscal.outbox;
   const boxEmails = createBoxEmailDuty({
+    filingWarning: filingWarning(db, node.nodeId, filesRecords, fiscalOutbox, returnStops),
     db,
     now,
     disk: diskFull,
@@ -3696,7 +3699,6 @@ async function bootServer(
     { disk: diskFull, space: freeSpace },
     enabledAtStart,
   );
-  const fiscalOutbox = enabledFiscal.outbox;
   mountBoxHealthApi(
     app,
     {

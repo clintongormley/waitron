@@ -455,6 +455,9 @@ del servidor por sí solos.
 El servidor envía un correo a todas las personas que pueden gestionar el sistema y tienen dirección de
 correo cuando:
 
+- puede que falten facturas en la Agencia Tributaria. Necesitas tu propio servidor de correo para
+  este aviso. Si el servidor se reinicia, puedes volver a recibir el aviso o perder uno pendiente
+  de envío;
 - a su disco le quedan unos 2 GB libres o menos, después de borrar las copias antiguas que puede;
 - su disco está lleno, así que no se puede guardar nada;
 - su reloj marca una fecha anterior al 28 de octubre de 2024, así que no se puede registrar ninguna

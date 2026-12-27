@@ -1,3 +1,7 @@
+import * as returns from "./return-stop-alert.js";
+import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { writeNodeMembership } from "@waitron/db";
 import * as cloudClient from "./cloud-client.js";
 import * as liveApi from "./live-api.js";
 import { runTestJob } from "./testing/run-job.js";
@@ -9,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { readVenue, saveCloudVenueId } from "@waitron/db";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { currentSif } from "@waitron/fiscal-verifactu";
+import { currentSif, FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { verifactuCertificates } from "@waitron/fiscal-verifactu/src/schema/index.js";
 import { CLOUD_CONNECTION_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { dirname, join } from "node:path";
@@ -1675,3 +1679,48 @@ describe("the running server's notice and email checks", () => {
     }
   });
 });
+
+it("warns about old invoices only while a listed box has a refused return", async () => {
+  const stops: ReturnStops = new Map();
+  const warning = () => withTransaction(suite.db, (tx) => refusedInvoices(tx, stops));
+  stops.refusedInvoices = new Set(["B", "C", "removed"]);
+  expect(await warning()).toBe(false);
+  await writeNodeMembership(
+    suite.db,
+    signedMembershipDoc(1, {
+      nodes: [
+        { nodeId: "A", contactUrl: "https://a", standing: "serving-primary" },
+        { nodeId: "B", contactUrl: "https://b", standing: "sell-only" },
+        { nodeId: "C", contactUrl: "https://c", standing: "evicted" },
+      ],
+    }),
+  );
+  expect(await warning()).toBe(true);
+  expect(stops.refusedInvoices).toEqual(new Set(["B"]));
+  stops.refusedInvoices.delete("B");
+  expect(await warning()).toBe(false);
+});
+
+it.each([false, true])(
+  "checks refused returns for the filing warning only when filing is enabled (%s)",
+  async (enabled) => {
+    const venue = await setupVenue(suite.db);
+    const booted: Booted = {};
+    const read = vi.spyOn(returns, "refusedInvoices").mockResolvedValue(false);
+    const filing = vi.spyOn(FISCAL_SLOT.outbox!, "needsAttention");
+    try {
+      await bootServer(booted, venue, enabled ? { intent: "live", development: false } : undefined);
+      expect(await holder.deps!.filingWarning!()).toBe(false);
+      filing.mockResolvedValue(true);
+      expect(await holder.deps!.filingWarning!()).toBe(enabled);
+      filing.mockResolvedValue(false);
+      read.mockResolvedValue(true);
+      expect(await holder.deps!.filingWarning!()).toBe(enabled);
+      expect(read.mock.calls.length > 0).toBe(enabled);
+    } finally {
+      filing.mockRestore();
+      read.mockRestore();
+      await shutDown(booted);
+    }
+  },
+);

@@ -18,6 +18,7 @@ import { makeCertificateDiagnosisChild } from "./certificate-diagnosis-child.js"
 import { diagnoseCertificate } from "./certificate-diagnosis.js";
 import { drain as runDrain, resetInFlightClaims } from "./drain.js";
 import { createRuntimeReconciliation } from "./reconcile-runtime.js";
+import { needsAttention } from "./submission-alerts.js";
 import { readOutbox } from "./outbox.js";
 import { keptDeclarations } from "./declaration/kept.js";
 import { currentSif } from "./registro-sif.js";
@@ -179,7 +180,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     alerts: certificateAlerts,
     reminders: { queue: queueReminders, current: currentReminderInstall, word: wordReminder },
   },
-  outbox: { read: readOutbox, countUnsent },
+  outbox: { read: readOutbox, countUnsent, needsAttention },
   declarations: keptDeclarations,
   installationStartedAt: async (tx, nodeId) => {
     try {
