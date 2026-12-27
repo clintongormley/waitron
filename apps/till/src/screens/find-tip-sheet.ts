@@ -509,7 +509,7 @@ export function tipSheet(
   capabilities: readonly string[],
   close: () => void,
   retry: () => void,
-  { compactKeys: compact, tight }: Pick<DialogKeysFit, "compactKeys" | "tight">,
+  { compactKeys: compact, tight, tightest }: DialogKeysFit,
 ) {
   const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
@@ -608,6 +608,7 @@ export function tipSheet(
           class="tip-actions body"
           ?data-compact=${compact}
           ?data-tight=${tight}
+          ?data-tightest=${tightest}
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}

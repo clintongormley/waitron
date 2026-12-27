@@ -666,6 +666,7 @@ export class TillBillRefundDialog extends LitElement {
       <div
         class="body"
         ?data-compact=${this.#keys.compactKeys && !this.terminal}
+        ?data-tightest=${this.#keys.tightest}
         ?data-tight=${this.#keys.tight && !this.terminal && (!this.overpaid || this.#usesOverpaidReason())}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >

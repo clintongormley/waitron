@@ -1812,14 +1812,26 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   });
 
   const overpaid = { excess: "8.00", bill: "Bill 1", payments: [cardWithTip] };
+  const cash = paymentOf({ id: "cash" });
+  const acme = paymentOf({ id: "acme", method: "booking_advance", payer: "Acme SL" });
+  const digits = { ...cardWithTip, cardLast4: "3721" };
+  const from = (method: "cash" | "card" | "outside_waitron", paymentId: string) => ({
+    ...{ method, paymentId, maximum: "8.00", available: true, reason: null },
+  });
+  const named = {
+    ...{ ...overpaid, payments: [cash, acme, digits] },
+    destinations: [from("cash", "cash"), from("card", digits.id), from("outside_waitron", "acme")],
+  };
   it.each([
     { window: "a payment's", width: 390, height: 640, most: 10, hidden: ["h2"] },
     { window: "a payment's", width: 390, height: 844, most: 5, hidden: [] },
     { window: "a payment's", width: 1280, height: 800, most: 0, hidden: [] },
     { window: "the bill's", width: 390, height: 640, most: 0, hidden: [], overpaid },
+    { window: "the bill's named", width: 390, height: 640, most: 0.5, hidden: [], overpaid: named },
   ])(
     "at $width × $height shows $window amount and keys with three ways and Cash from, moved at most $most px by leaving Cash",
     async ({ width, height, most, hidden, overpaid }) => {
+      if (overpaid === named) setLocale("eu-ES");
       await usePhoneFont();
       await pageAt(width, height);
       const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };

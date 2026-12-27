@@ -24,7 +24,8 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * everything in it, measured from what it holds rather than from a screen size it happens to fit.
  * A dialog can reserve the typing error’s height under the amount so a half-typed value does not
  * move the keys. When the body still scrolls by more than its padding under the keys, it gives up
- * that room and then takes the tightest spacing (`tight`), which a short screen has from the start.
+ * that room, then takes tighter spacing (`tight`), which a short screen has from the start. While
+ * it scrolls by more than all its padding, it then takes the tightest (`tightest`).
  * When it still scrolls, it is scrolled so the keypad's last row ends above the buttons, with as
  * much of the body's padding under it as is left over its heading but never less than a quarter of
  * it, whenever its contents change size. No step goes back while the window keeps its size, nor
@@ -40,7 +41,8 @@ export class DialogKeysFit implements ReactiveController {
   readonly #sheet: string;
   readonly #screen: MediaQueryController;
   readonly #short: MediaQueryController;
-  /** What the window has given up to fit: 1 full-size keys, 2 the typing error's room, 3 spacing. */
+  /** What the window has given up to fit: 1 full-size keys, 2 the typing error's room, 3 and 4
+   * spacing. */
   #given = 0;
   /** The element whose height is held, so content leaving it moves no key. */
   #held: HTMLElement | null = null;
@@ -98,9 +100,13 @@ export class DialogKeysFit implements ReactiveController {
     return this.#step > 0;
   }
 
-  /** Whether the window draws its tightest spacing: `bill-refund-compact.ts`. */
+  /** Whether the window draws tighter spacing: `bill-refund-compact.ts`. */
   get tight(): boolean {
     return this.#step > 2;
+  }
+
+  get tightest(): boolean {
+    return this.#step > 3;
   }
 
   hostConnected(): void {
@@ -168,7 +174,8 @@ export class DialogKeysFit implements ReactiveController {
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
     const overflow = scroller.scrollHeight - scroller.clientHeight;
     const step = this.#step;
-    if (step < 3 && overflow > (step === 0 ? 0 : padding[1]!)) {
+    const spare = step === 0 ? 0 : step < 3 ? padding[1]! : padding[0]! + padding[1]!;
+    if (step < 4 && overflow > spare) {
       this.#given = step + 1;
       this.#release();
       this.#host.requestUpdate();
