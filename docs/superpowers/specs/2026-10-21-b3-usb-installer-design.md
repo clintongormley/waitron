@@ -167,8 +167,8 @@ checks its signature, writes it onto the box's own disk inside an encrypted cont
 into it once the stick has been taken out.** The ready-made disk is built once per release in CI and
 is already a complete box: Debian 13, Docker, the release's Waitron images, the box files in place,
 the clock service on, the full-screen browser and the box's host service (§8). On its first start
-the box seals its disk key into its security chip, starts Waitron, and opens the setup wizard on its
-screen if it has one (§8, §9).
+the box seals its disk key into its security chip, starts Waitron and, if it has a screen, shows where to open
+the setup wizard on a phone or computer (§8, §9).
 
 **My call, against running Debian's own installer with an answer file.** Both were weighed:
 

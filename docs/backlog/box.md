@@ -6,20 +6,12 @@ their full text.
 ## The box the customer buys probably doubles as a till, so the image ships a screen and a browser
 
 (owner, 2026-09-29: "we probably want the server the customer buys to also serve as a till, which
-means that we need to ship Debian with a UI and chromium"). A lean then; **decided 2026-10-21 in
-B3's answers**: every box carries Chromium under `cage`, no desktop, and its screen opens the
-dashboard after setup and can become a till
-([B3 design §9](../superpowers/specs/2026-10-21-b3-usb-installer-design.md)). The rest of this entry
-is the lean as it was recorded. The hardware
-decisions already put the deli's box under the counter driving the counter touchscreen (O5,
-[handheld and till hardware §5](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)),
-but as a machine built by hand; this makes it how every box ships. What it asks of the image B3 lays
-down, none of it built:
+means that we need to ship Debian with a UI and chromium"). [B3 §9](../superpowers/specs/2026-10-21-b3-usb-installer-design.md)
+calls for a full-screen browser on each box. The service and Chromium policy in
+`deploy/box/waitron-screen.*` use labwc. The Debian guest trial exposed the address bar
+under Cage with Ctrl+N (A2481, 27 December 2026). The image still needs the service
+installed and enabled, the page before setup and the choice of Dashboard or till.
 
-- **Debian with a graphical session and Chromium**, not a server-only install. Spec §5's lean is the
-  smallest one: automatic login on the console, then one full-screen Chromium under `cage` (a Wayland
-  compositor that runs a single application), restarted as a service, with no desktop environment.
-  Whether "a UI" means only that or a fuller desktop is not yet settled.
 - **The four traps spec §5 lists, each established on the first real build:** the "restore pages?"
   bubble after a power cut, Chromium's own certificate store (the box's root certificate is installed
   there separately), screen blanking and sleep, and the BIOS set to power on when mains returns.
@@ -257,7 +249,7 @@ unconfirmed (watcher, 2026-11-16 12:48, Lane J questions).
   (`apps/server/src/time-service-kept-on.ts`); the image makes it standing.
 - **Identity on a standby:** `persons` and `webauthn_credentials` are `state`, so a standby can
   authenticate the venue's people on failover; re-establishment is PIN-re-prompt v1.
-- Kiosk options, none built: Chromium in the box image, every box (the owner's decision in B3's
+- Kiosk options to package: Chromium in the box image, every box (the owner's decision in B3's
   answers, 2026-10-21, B3 design §9), and, later, Fully Kiosk resale for dedicated tablets. Cloud-managed device enrolment is tracked in the
   [Cloud backlog](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog.md). The counter till
   boots into the app with no operating-system login — automatic console login, one full-screen

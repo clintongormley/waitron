@@ -14,6 +14,8 @@ StandardInput=tty
 StandardOutput=journal
 StandardError=journal
 InaccessiblePaths=-/run/docker.sock -/run/waitron-box
+Environment=XKB_DEFAULT_LAYOUT=es
+ExecStartPre=+/usr/local/lib/waitron/waitron-screen-policy.sh /usr/local/lib/waitron/waitron-screen.json /etc/chromium/policies/managed/waitron-screen.json /opt/waitron/.env
 ExecStart=/usr/local/lib/waitron/waitron-screen.sh
 Restart=always
 RestartSec=3s

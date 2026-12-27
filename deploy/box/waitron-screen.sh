@@ -7,8 +7,13 @@ if [ "${1-}" = browser ]; then
   trap 'labwc --exit' EXIT
   chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
     --no-first-run --no-default-browser-check --no-proxy-server \
-    '--host-resolver-rules=MAP waitron.local 127.0.0.1' https://waitron.local/
+    '--host-resolver-rules=MAP waitron.local 127.0.0.1' "${SCREEN_URL:-https://waitron.local/}"
   exit
+fi
+
+# The installer serves its own local page before the box has a certificate.
+if [ -n "${SCREEN_URL:-}" ]; then
+  exec labwc -s "$0 browser"
 fi
 
 # Leave the startup display in place until the box answers over verified HTTPS.

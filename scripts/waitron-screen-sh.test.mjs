@@ -36,9 +36,15 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(home, { recursive: true }));
 
-function launch(fail = "", certificate = "current") {
+function launch(fail = "", certificate = "current", address = "") {
   const result = spawnSync("sh", ["deploy/box/waitron-screen.sh"], {
-    env: { HOME: home, PATH: home + ":/usr/bin:/bin", FAIL: fail, CERT: certificate },
+    env: {
+      HOME: home,
+      SCREEN_URL: address,
+      PATH: home + ":/usr/bin:/bin",
+      FAIL: fail,
+      CERT: certificate,
+    },
     encoding: "utf8",
     timeout: 5000,
   });
@@ -85,6 +91,8 @@ it("restarts the unprivileged screen on a normal close as well as a crash", () =
   expect(unit).toEqual(
     expect.arrayContaining([
       "User=waitron-screen",
+      "Environment=XKB_DEFAULT_LAYOUT=es",
+      "ExecStartPre=+/usr/local/lib/waitron/waitron-screen-policy.sh /usr/local/lib/waitron/waitron-screen.json /etc/chromium/policies/managed/waitron-screen.json /opt/waitron/.env",
       "ExecStart=/usr/local/lib/waitron/waitron-screen.sh",
       "Restart=always",
       "RestartSec=3s",
@@ -114,4 +122,43 @@ it("blocks browser printing, downloads and file pickers on the box", () => {
     DownloadRestrictions: 3,
     AllowFileSelectionDialogs: false,
   });
+});
+
+it("starts the installer at its local address without fetching the box certificate", () => {
+  const result = launch("", "", "http://127.0.0.1:8080/");
+  expect(result.events).not.toMatch(/\/(curl|certutil) /);
+  expect(result.events).toMatch(/chromium .*--kiosk .* http:\/\/127\.0\.0\.1:8080\/\n/);
+});
+
+function policy(template, ...args) {
+  const target = join(home, "managed.json");
+  const result = spawnSync(
+    "sh",
+    ["deploy/box/waitron-screen-policy.sh", template, target, ...args],
+    { encoding: "utf8" },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  return JSON.parse(readFileSync(target, "utf8"));
+}
+
+it("allows peer boxes and replaces the exact Cloud destination on restart", () => {
+  const template = "deploy/box/waitron-screen.json";
+  const env = join(home, ".env");
+  const allowed = ["https://waitron.local:443", "https://.accounts.google.com:443"];
+  expect(policy(template, env).URLAllowlist).toEqual(allowed);
+  writeFileSync(env, "WAITRON_CLOUD_ORIGIN=https://cloud.example:8443\n");
+  expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:8443"]);
+  writeFileSync(env, 'WAITRON_CLOUD_ORIGIN="https://login.example"\n');
+  expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.login.example:443"]);
+  for (const value of ["", "https://*", "http://example.org", "https://host@other.example"]) {
+    writeFileSync(env, "WAITRON_CLOUD_ORIGIN=" + value + "\n");
+    expect(policy(template, env).URLAllowlist).toEqual(allowed);
+  }
+});
+
+it("uses only the installer policy when given its template", () => {
+  const template = join(home, "stick.json");
+  const stick = { URLBlocklist: ["*"], URLAllowlist: ["http://127.0.0.1:8080"] };
+  writeFileSync(template, JSON.stringify(stick));
+  expect(policy(template)).toEqual(stick);
 });
