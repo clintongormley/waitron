@@ -48,6 +48,7 @@ export const catalanFindBill = {
   "find_page.full-replacement": "Correcció de factura per substitució",
   "find_page.receipt-credit": "Abonament d’un tiquet",
   "find_page.any_staff": "Qualsevol persona",
+  "find_page.open": "Obertes",
   "find_page.any_kind": "Qualsevol tipus",
   "find_page.any_staff_chip": "Personal",
   "find_page.any_kind_chip": "Tipus",

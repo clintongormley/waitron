@@ -70,8 +70,7 @@ import {
   owing,
   settled,
   json,
-  listPage,
-  resolvedDates,
+  openPage,
   transactionRow,
 } from "../test/find-bill-fixtures.js";
 import {
@@ -237,7 +236,7 @@ async function findBill(
       .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" }))),
     getFindBill: vi.fn().mockResolvedValue(found),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listBills: vi.fn().mockResolvedValue(listPage([found])),
+    listTransactions: vi.fn().mockResolvedValue(openPage([found])),
     getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("52.00")),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     takeBillPayment: box.takeBillPayment.bind(box),
@@ -1412,7 +1411,7 @@ it.each([
   "a bill settled elsewhere refuses %s at %s (%s) without showing Paid",
   async (method, stage, outcome) => {
     const counter = outcome === "phone Counter";
-    const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
+    const listTransactions = vi.fn().mockResolvedValue(openPage([found]));
     const getBillBalance = vi.fn().mockResolvedValue(owing);
     const getFindBill = vi
       .fn()
@@ -1428,7 +1427,7 @@ it.each([
           ]
         : [],
       { otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
-      { getFindBill, getBillBalance, listBills, smallScreen: counter },
+      { getFindBill, getBillBalance, listTransactions, smallScreen: counter },
     );
     await openCollectionPay(el);
     if (method === "cash") await type(el, "tendered", "60.00");
@@ -1463,14 +1462,12 @@ it.each([
     expect(posts).toHaveLength(stage === "preview" ? 0 : 1);
     if (outcome === "offline") {
       const screen = el.shadowRoot!.querySelector("till-find-bill-screen")!;
-      listBills.mockResolvedValue(listPage([{ ...found, workingOrderId: "wo-53" }, found], 2));
+      listTransactions.mockResolvedValue(openPage([{ ...found, workingOrderId: "wo-53" }, found]));
       screen.readAgain();
       await expect.poll(() => openBills(el)).toContain("wo-53");
       expect(appRefusal(el)?.textContent).toBe(t("tender.owed_changed_manual_card"));
       getFindBill.mockResolvedValue(found);
-      const strip = pageOf(el)!.querySelector('[data-sheet="owed-strip"]')!;
-      await userEvent.click(strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!);
-      await userEvent.click(strip.querySelector<HTMLElement>('[data-bill="wo-52"]')!);
+      await userEvent.click(pageOf(el)!.querySelector<HTMLElement>('[data-bill="wo-52"]')!);
       await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
     }
   },
@@ -2277,7 +2274,7 @@ const otherBill = { ...found, workingOrderId: "wo-53", invoiceNumber: "S/102", s
  * when she signs out and Luis signs in. `goThrough` sends the box's answer that it was taken. */
 async function cashOutAsAnotherSignsIn(source: "Find a bill" | "the table") {
   let goThrough!: () => void;
-  const listBills = vi.fn().mockResolvedValue(listPage([waiting], 1));
+  const listTransactions = vi.fn().mockResolvedValue(openPage([waiting]));
   const collectOrder = vi.fn(
     () =>
       new Promise<ReturnType<typeof invoiceOf>>(
@@ -2288,7 +2285,7 @@ async function cashOutAsAnotherSignsIn(source: "Find a bill" | "the table") {
     [() => new Promise<Response>((resolve) => (goThrough = () => resolve(receivedCash())))],
     {
       getBillBalance: vi.fn(async (workingOrderId: string) => ({ ...owing, workingOrderId })),
-      listBills,
+      listTransactions,
       collectOrder,
       getFindBill: vi.fn(async (id: string) => (id === "wo-53" ? otherBill : waiting)),
     },
@@ -2302,7 +2299,7 @@ async function cashOutAsAnotherSignsIn(source: "Find a bill" | "the table") {
     await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
   }
   await signInAgain(el);
-  return { el, api, listBills, goThrough: () => goThrough() };
+  return { el, api, listTransactions, goThrough: () => goThrough() };
 }
 
 it.each([
@@ -2313,7 +2310,7 @@ it.each([
 ] as const)(
   "cash for S/101 from %s that goes through once another person has %s open closes it, shows no Paid and reads the page's lists again, and one Back then leaves the page",
   async (source, shown) => {
-    const { el, listBills, goThrough } = await cashOutAsAnotherSignsIn(source);
+    const { el, listTransactions, goThrough } = await cashOutAsAnotherSignsIn(source);
     emit(shell(el), "find-bill");
     await flush(el);
     await reopen(el);
@@ -2325,7 +2322,7 @@ it.each([
       }
     }
     await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
-    listBills.mockResolvedValue(listPage([], 0));
+    listTransactions.mockResolvedValue(openPage([]));
 
     goThrough();
 
@@ -2341,7 +2338,7 @@ it.each([
 );
 
 it("cash for S/101 that goes through once another person has Pay open over S/102's window leaves both open and reads the page's lists again", async () => {
-  const { el, listBills, goThrough } = await cashOutAsAnotherSignsIn("Find a bill");
+  const { el, listTransactions, goThrough } = await cashOutAsAnotherSignsIn("Find a bill");
   emit(shell(el), "find-bill");
   await flush(el);
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
@@ -2350,7 +2347,7 @@ it("cash for S/101 that goes through once another person has Pay open over S/102
   await expect.poll(() => windowOf(el)?.bill?.workingOrderId).toBe("wo-53");
   const shown = await openCollectionPay(el);
   await vi.waitFor(() => expect(openBills(el)).toEqual(["wo-52"]));
-  listBills.mockResolvedValue(listPage([otherBill], 1));
+  listTransactions.mockResolvedValue(openPage([otherBill]));
 
   goThrough();
 
@@ -2506,7 +2503,7 @@ function findWaiting(
     {},
     {
       getFindBill: vi.fn().mockResolvedValue(waiting),
-      listBills: vi.fn().mockResolvedValue(listPage([waiting])),
+      listTransactions: vi.fn().mockResolvedValue(openPage([waiting])),
       getBillBalance: vi.fn().mockResolvedValue(owing),
       getDeviceEquipment: vi
         .fn()
@@ -3129,10 +3126,6 @@ it("Cash pressed as the till's box connection is replaced sends nothing", async 
   expect(ticket(el)).toBeNull();
 });
 
-const salesPage = (rows: ReturnType<typeof transactionRow>[]) => ({
-  ...listPage(rows, rows.length),
-  dates: resolvedDates,
-});
 const earlierSale = transactionRow({ transactionId: "sale:s-90", saleId: "s-90" });
 const paidSale = transactionRow({ transactionId: "sale:s-101", saleId: "s-101", amount: "52.00" });
 const pageOf = (el: TillApp) =>
@@ -3140,7 +3133,7 @@ const pageOf = (el: TillApp) =>
 const openBills = (el: TillApp) =>
   [...pageOf(el)!.querySelectorAll<HTMLElement>("[data-bill]")].map((row) => row.dataset.bill);
 const salesShown = (el: TillApp) =>
-  [...pageOf(el)!.querySelectorAll<HTMLElement>("[data-transaction]")].map(
+  [...pageOf(el)!.querySelectorAll<HTMLElement>("[data-transaction]:not([data-bill])")].map(
     (row) => row.dataset.transaction,
   );
 
@@ -3149,17 +3142,16 @@ async function findBillOnPage(
   answers: (() => Promise<Response> | Response)[],
   over: Parameters<typeof findBill>[2] = {},
 ) {
-  const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
-  const listTransactions = vi.fn().mockResolvedValue(salesPage([earlierSale]));
+  const listTransactions = vi.fn().mockResolvedValue(openPage([found], [earlierSale]));
   const opened = await findBill(
     answers,
     { otherCardMachines: [{ id: "m-1", name: "BBVA", paysInto: "other" }] },
-    { listBills, listTransactions, ...over },
+    { listTransactions, ...over },
   );
   await vi.waitFor(() => expect(openBills(opened.el)).toEqual(["wo-52"]));
   await vi.waitFor(() => expect(salesShown(opened.el)).toEqual(["sale:s-90"]));
-  expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([1, 1]);
-  return { ...opened, listBills, listTransactions };
+  expect(listTransactions).toHaveBeenCalledTimes(1);
+  return { ...opened, listTransactions };
 }
 it.each([
   ["cash", "New sale", receivedCash, (el: TillApp) => payWith(el, "cash"), {}],
@@ -3190,9 +3182,8 @@ it.each([
 ] as const)(
   "once S/101 is paid with %s, the page reads its lists again while Paid is on show, and not again as %s closes Paid",
   async (_way, leave, answer, take, over) => {
-    const { el, listBills, listTransactions } = await findBillOnPage([answer], over);
-    listBills.mockResolvedValue(listPage([], 0));
-    listTransactions.mockResolvedValue(salesPage([paidSale, earlierSale]));
+    const { el, listTransactions } = await findBillOnPage([answer], over);
+    listTransactions.mockResolvedValue(openPage([], [paidSale, earlierSale]));
 
     await take(el);
 
@@ -3207,13 +3198,12 @@ it.each([
     await vi.waitFor(() => expect(ticket(el)).toBeNull());
     await flush(el, 6);
     expect(pageOf(el)).toBeNull();
-    expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([2, 2]);
+    expect(listTransactions).toHaveBeenCalledTimes(2);
   },
 );
 
 it("a list read that fails after S/101 is paid leaves Paid as it was", async () => {
-  const { el, listBills, listTransactions } = await findBillOnPage([receivedCash]);
-  listBills.mockRejectedValue(new TypeError("Failed to fetch"));
+  const { el, listTransactions } = await findBillOnPage([receivedCash]);
   listTransactions.mockRejectedValue(new TypeError("Failed to fetch"));
 
   await openCollectionPay(el);
@@ -3221,7 +3211,6 @@ it("a list read that fails after S/101 is paid leaves Paid as it was", async () 
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
   const paid = ticket(el)!;
-  await vi.waitFor(() => expect(pageOf(el)!.querySelector("[data-owed-error]")).not.toBeNull());
   await vi.waitFor(() => expect(pageOf(el)!.querySelector("[data-list-error]")).not.toBeNull());
   expect(ticket(el)).toBe(paid);
   expect(paid.shadowRoot!.activeElement).not.toBeNull();
@@ -3229,7 +3218,7 @@ it("a list read that fails after S/101 is paid leaves Paid as it was", async () 
 });
 
 it("a reader payment for less than S/101 owes makes the page read its lists again, with what is owed now", async () => {
-  const { el, api, listBills, listTransactions } = await findBillOnPage([
+  const { el, api, listTransactions } = await findBillOnPage([
     () =>
       json({
         outcome: "received",
@@ -3237,8 +3226,10 @@ it("a reader payment for less than S/101 owes makes the page read its lists agai
         balance: { ...owing, received: "20.00", outstanding: "32.00" },
       }),
   ]);
-  const strip = () => pageOf(el)!.querySelector("[data-strip-detail]")!.textContent;
-  listBills.mockResolvedValue(listPage([{ ...found, paid: "20.00", stillOwed: "32.00" }], 1));
+  const amount = () => pageOf(el)!.querySelector("[data-bill] > .number")?.textContent;
+  listTransactions.mockResolvedValue(
+    openPage([{ ...found, paid: "20.00", stillOwed: "32.00" }], [earlierSale]),
+  );
   vi.mocked(api.getFindBill).mockResolvedValue({
     ...found,
     state: "part-paid",
@@ -3251,9 +3242,9 @@ it("a reader payment for less than S/101 owes makes the page read its lists agai
   await expect.poll(() => dialog(el)?.taken).toBeTruthy();
   await closeBillPay(el);
   expect(windowOf(el)?.bill?.stillOwed).toBe("32.00");
-  await vi.waitFor(() => expect(strip()).toContain(money("32.00")));
+  await vi.waitFor(() => expect(amount()).toContain(money("32.00")));
   expect(windowOf(el)?.bill?.workingOrderId).toBe("wo-52");
-  expect([listBills, listTransactions].map((read) => read.mock.calls.length)).toEqual([2, 2]);
+  expect(listTransactions).toHaveBeenCalledTimes(2);
 });
 
 /** The native dialog a till element draws itself in. */
@@ -3511,7 +3502,7 @@ it.each(["unpaid", "part-paid"] as const)(
         listOnly: true,
         previewBillPayment,
         getFindBill: vi.fn().mockResolvedValue(row),
-        listBills: vi.fn().mockResolvedValue(listPage([row])),
+        listTransactions: vi.fn().mockResolvedValue(openPage([row])),
         boxBalance: balance,
         checkBillReaderPayment,
         takeBillPayment,
@@ -3596,7 +3587,7 @@ it.each(["paid", "ticket unread", "Counter ticket unread", "part paid", "decline
         payments: [checked],
       },
     };
-    const listBills = vi.fn().mockResolvedValue(listPage([found], 1));
+    const listTransactions = vi.fn().mockResolvedValue(openPage([found]));
     const checkBillReaderPayment = vi.fn().mockResolvedValue(reply);
     const getFiledTicket = vi
       .fn()
@@ -3611,7 +3602,7 @@ it.each(["paid", "ticket unread", "Counter ticket unread", "part paid", "decline
         listOnly: true,
         smallScreen: counterBill,
         printReceipt,
-        listBills,
+        listTransactions,
         basket: !counterBill,
         printPaymentSlip,
         getDeviceEquipment: vi.fn().mockResolvedValue({
@@ -3629,7 +3620,7 @@ it.each(["paid", "ticket unread", "Counter ticket unread", "part paid", "decline
       },
     );
     await expect.poll(() => openBills(el)).toEqual(["wo-52"]);
-    listBills.mockResolvedValue(listPage([], 0));
+    listTransactions.mockResolvedValue(openPage([]));
     const store = counter?.store;
     if (!counterBill) store!.addProduct(coffee, "2");
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
@@ -3907,7 +3898,7 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
       listOnly: true,
       getDeviceEquipment,
       getFindBill,
-      listBills: vi.fn().mockResolvedValue(listPage([row])),
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
       getBillBalance: vi.fn().mockResolvedValue(balance),
       previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
       takeBillPayment,
@@ -3996,7 +3987,7 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
       paid: "60.00",
       close: { ...collection.close, revision: 9 },
     });
-  vi.mocked(api.listBills).mockClear();
+  vi.mocked(api.listTransactions).mockClear();
   await press(el, "[data-pay-confirm]");
   await expect.poll(() => takeBillPayment.mock.calls[sends]?.[1]).toEqual(original);
   if (refresh === "settled") {
@@ -4007,7 +3998,7 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
     expect(paid.next).toBe("Back");
     paid.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
     await expect.poll(() => ticket(el)).toBeNull();
-    await expect.poll(() => api.listBills).toHaveBeenCalled();
+    await expect.poll(() => api.listTransactions).toHaveBeenCalled();
     return;
   }
   if (refresh === "offline") {
@@ -4265,7 +4256,7 @@ it.each([
     if (result === "closed") attest.mockRejectedValueOnce(new Error("offline"));
     else {
       expect(openBills(el)).toEqual(["wo-52"]);
-      vi.mocked(api.listBills).mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50 });
+      vi.mocked(api.listTransactions).mockResolvedValue(openPage([]));
       attest.mockResolvedValueOnce({ outcome: "received" });
     }
     confirm();
@@ -4814,7 +4805,7 @@ it.each(["contribution", "share"] as const)(
       {},
       {
         listOnly: true,
-        listBills: vi.fn().mockResolvedValue(listPage([row])),
+        listTransactions: vi.fn().mockResolvedValue(openPage([row])),
         getFindBill: vi.fn().mockResolvedValue(row),
         getBillBalance: vi.fn(() => read.promise),
         previewBillPayment: vi.fn().mockResolvedValue(cash("16.00", "0.00")),
@@ -4853,7 +4844,7 @@ it.each(["contribution", "share"] as const)(
 
 it("Back after paying €16 of €32 from the list reads the new balance for the list", async () => {
   const row = { ...partPaid("42.00"), state: "part-paid" as const };
-  const listBills = vi.fn().mockResolvedValue(listPage([row]));
+  const listTransactions = vi.fn().mockResolvedValue(openPage([row]));
   const balance = { ...owing, received: "20.00", outstanding: "32.00" };
   const payment = paymentOf({ applied: "16.00", tendered: "16.00", change: "0.00" });
   const takeBillPayment = vi.fn().mockResolvedValue({
@@ -4866,7 +4857,7 @@ it("Back after paying €16 of €32 from the list reads the new balance for the
     {},
     {
       listOnly: true,
-      listBills,
+      listTransactions,
       getFindBill: vi.fn().mockResolvedValue(row),
       boxBalance: balance,
       previewBillPayment: vi.fn().mockResolvedValue(cash("16.00", "0.00")),
@@ -4876,15 +4867,15 @@ it("Back after paying €16 of €32 from the list reads the new balance for the
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
   await expect.poll(() => dialog(el)?.amount).toBe("32.00");
   await type(el, "amount", "16");
-  listBills
+  listTransactions
     .mockClear()
-    .mockResolvedValue(listPage([{ ...row, paid: "36.00", stillOwed: "16.00" }]));
+    .mockResolvedValue(openPage([{ ...row, paid: "36.00", stillOwed: "16.00" }]));
   await takeCash(el, { tendered: "16.00" });
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("16.00");
-  await expect.poll(() => listBills).toHaveBeenCalled();
-  listBills.mockClear();
+  await expect.poll(() => listTransactions).toHaveBeenCalled();
+  listTransactions.mockClear();
   await closeBillPay(el);
-  await expect.poll(() => listBills).toHaveBeenCalled();
+  await expect.poll(() => listTransactions).toHaveBeenCalled();
 });
 
 it.each([
@@ -4908,7 +4899,7 @@ it.each([
     open();
     await expect.poll(() => appText(el)).toContain(t("sale.unconfirmed"));
     expect(api.printReceipt).not.toHaveBeenCalled();
-    vi.mocked(api.listBills).mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50 });
+    vi.mocked(api.listTransactions).mockResolvedValue(openPage([]));
     end(state, settled);
     open();
     await expect.poll(() => api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
@@ -5071,7 +5062,7 @@ const placedCounter = {
 it("A2229 a placed Counter cash settlement after staff change requests the owed receipt", async () => {
   const answer = deferred<Response>();
   const printReceipt = vi.fn().mockResolvedValue(undefined);
-  const listBills = vi.fn().mockResolvedValue(listPage([found]));
+  const listTransactions = vi.fn().mockResolvedValue(openPage([found]));
   const { el, posts } = await findBill(
     [() => answer.promise],
     {},
@@ -5079,7 +5070,7 @@ it("A2229 a placed Counter cash settlement after staff change requests the owed 
       smallScreen: true,
       getFindBill: vi.fn().mockResolvedValue(placedCounter),
       printReceipt,
-      listBills,
+      listTransactions,
     },
   );
   await payWith(el, "cash");
@@ -5089,7 +5080,7 @@ it("A2229 a placed Counter cash settlement after staff change requests the owed 
   await flush(el);
   await reopen(el);
   await expect.poll(() => windowOf(el)?.paymentSending).toBe(true);
-  listBills.mockResolvedValue(listPage([], 0));
+  listTransactions.mockResolvedValue(openPage([]));
   answer.resolve(receivedCash());
   await expect.poll(() => windowOf(el)).toBeNull();
   expect(ticket(el)).toBeNull();

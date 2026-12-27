@@ -3203,12 +3203,9 @@ export class TillApp extends TillStartup {
         app.drill = v;
       },
       setErrorKey: (value) => (app.errorKey = value),
-      openRow: ({ row, timeZone }) => {
-        if (app.drill?.kind !== "find-bill" || app.findBillBusy) return;
-        const refresh = () => app.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
-        if (!timeZone || !app.#copiedBills.collection(row, timeZone, refresh))
-          void app.#opening.onFindBillOpen(row.workingOrderId);
-      },
+      rendered: () => app.updateComplete,
+      refreshFloor: () => app.#floorRead.refresh(),
+      copiedBills: () => app.#copiedBills,
       findBillBusy: () => app.findBillBusy,
       setFindBillBusy: (value) => (app.findBillBusy = value),
       get historicalReceipt() {
@@ -4249,7 +4246,7 @@ export class TillApp extends TillStartup {
 
   readonly #refunds = this.#createRefunds(this);
 
-  #createRefunds(app: TillApp) {
+  #createRefunds(app: TillApp): BillRefunds {
     return new BillRefunds(this.#billActionHost, {
       element: app,
       navigation: app.#navigation,
@@ -6690,7 +6687,7 @@ export class TillApp extends TillStartup {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#bodies.activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody()}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody(this.#box.live, this.counterWaiting, this.heldOrders, this.#refunds, this.#counterListRefresh.forFloor(counters))}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn

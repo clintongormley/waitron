@@ -23,58 +23,47 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "both strips and their sheets, sales, the Days, Staff and Kind sheets, empty and error in %s",
+    "open bills and refunds, sales, the Days, Staff and Kind sheets, empty and error in %s",
     async (language) => {
       setLocale(language);
       await page.viewport(390, 844);
       expect(window.innerWidth).toBe(390);
       let state = "rows";
-      const { api } = findBillApi(
-        async (url) =>
-          url.pathname.endsWith("options")
-            ? json(billOptions)
-            : state === "error"
-              ? json({ error: { code: "server.internal" } }, 500)
-              : json(
-                  url.pathname === "/api/bills"
-                    ? listPage(
-                        [
-                          billRow({
-                            label: "A very long group name that must not widen the phone page",
-                          }),
-                          billRow({
-                            workingOrderId: "bill-owed",
-                            partyId: "party-1",
-                            departedAt: "2026-10-15T21:30:00Z",
-                          }),
-                        ],
-                        51,
-                      )
-                    : {
-                        ...listPage(
-                          state === "empty" ? [] : [transactionRow()],
-                          state === "empty" ? 0 : 125,
-                        ),
-                        dates: resolvedDates,
-                      },
-                ),
-        [
-          {
-            id: "correction-1",
-            saleId: "sale-1",
-            state: "open",
-            gross: "6.05",
-            moneyBack: "2.00",
-            pending: "4.05",
-            left: "0.00",
-            reason: "Overcharged",
-            openedAt: "2026-10-15T12:00:00Z",
-            correctiveSaleId: null,
-            legs: [],
-            invoiceNumber: "T/0012",
-          },
-        ],
-      );
+      const bill = billRow({ label: "A very long group name that must not widen the phone page" });
+      const debt = billRow({
+        workingOrderId: "bill-owed",
+        partyId: "party-1",
+        departedAt: "2026-10-15T21:30:00Z",
+      });
+      const correction = {
+        id: "correction-1",
+        saleId: "sale-1",
+        state: "open",
+        gross: "6.05",
+        moneyBack: "2.00",
+        pending: "4.05",
+        left: "0.00",
+        reason: "Overcharged",
+        openedAt: "2026-10-15T12:00:00Z",
+        correctiveSaleId: null,
+        legs: [],
+        invoiceNumber: "T/0012",
+      };
+      const { api } = findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (state === "error") return json({ error: { code: "server.internal" } }, 500);
+        const rows =
+          state === "empty"
+            ? []
+            : url.searchParams.get("type") === "open"
+              ? [
+                  { transactionId: "parked", issuedAt: bill.openedAt, bill },
+                  { transactionId: "table", issuedAt: debt.openedAt, bill: debt },
+                  { transactionId: "refund", issuedAt: correction.openedAt, correction },
+                ]
+              : [transactionRow()];
+        return json({ ...listPage(rows, rows.length ? 125 : 0), dates: resolvedDates });
+      });
       const { el, host } = await mountWidget<TillFindBillScreen>(
         "till-find-bill-screen",
         { api, active: true },
@@ -106,18 +95,14 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
         await expectNoA11yViolations(host);
         await userEvent.click(days().querySelector<HTMLElement>(`[data-choice="${preset}"]`)!);
       };
-      await vi.waitFor(() => expect(shown()).toHaveLength(1));
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector('[data-owed] [data-bill="bill-owed"]')).not.toBeNull(),
-      );
-      expect(
-        el.shadowRoot!.querySelector('[data-counter-orders] [data-bill="bill-1"]'),
-      ).not.toBeNull();
+      await vi.waitFor(() => expect(shown()).toHaveLength(3));
+      expect(shown()[0]!.textContent).toContain(bill.label!);
+      expect(shown()[1]!.getAttribute("data-bill")).toBe("bill-owed");
+      expect(shown()[2]!.textContent).toContain(correction.invoiceNumber);
       expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
-      expect(shown()[0]!.textContent).toContain(transactionRow().customerName!);
       await expectNoA11yViolations(host);
-      expect(el.shadowRoot!.querySelector('[role="menuitem"][data-owed-more]')).not.toBeNull();
-      for (const name of ["refunds-strip", "owed-strip", "staff", "kind"]) await openAndCheck(name);
+      expect(el.shadowRoot!.querySelector("[data-list-more]")).not.toBeNull();
+      for (const name of ["staff", "kind"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>
         expect(dateFilter().shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),
@@ -125,6 +110,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       await expectNoA11yViolations(host);
       await choose("today");
       await vi.waitFor(() => expect(shown()).toHaveLength(1));
+      expect(shown()[0]!.textContent).toContain(transactionRow().customerName!);
       state = "empty";
       await choose("yesterday");
       await vi.waitFor(() =>

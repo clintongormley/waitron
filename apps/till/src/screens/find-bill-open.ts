@@ -1,0 +1,71 @@
+import type { BillRefunds } from "./till-bill-refund.js";
+import type { BillRow } from "../api/find-bill-types.js";
+import type { FoundBillOpening } from "./found-bill-opening.js";
+import type { TableState } from "../api/floor-api.js";
+import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import type { TillLiveConnection } from "../api/live-connection.js";
+import type { FoundBillOpeningHost } from "./found-bill-opening.js";
+
+export interface BillSnapshot {
+  tables: readonly TableState[];
+  orders: (CounterWaitingOrder | HeldOrderSummary)[];
+  live?: TillLiveConnection | undefined;
+  refresh(): void;
+  payments(billId: string): void;
+}
+
+export async function openParty(h: FoundBillOpeningHost, party: string, current: () => boolean) {
+  const session = h.operatorSession();
+  const read = await h.refreshFloor();
+  if (!current()) return;
+  if (!read) return h.setErrorKey("table.reread_failed");
+  if (
+    h.opening.resolveScreen("floor") !== "floor" ||
+    !h.opening.tables().some((t) => t.party?.id === party)
+  )
+    return h.setErrorKey("held.stale");
+  h.onTabSelect("floor", false, false, false);
+  await h.rendered();
+  if (session === h.operatorSession())
+    h.renderRoot().querySelector("till-floor-screen")?.openParty(party);
+}
+
+export type BillSources = [
+  live: TillLiveConnection | undefined,
+  waiting: CounterWaitingOrder[],
+  held: HeldOrderSummary[],
+  refunds: BillRefunds,
+  refreshCounter: () => void,
+];
+
+export function billSnapshot(
+  h: FoundBillOpeningHost,
+  [live, waiting, held, refunds, refreshCounter]: BillSources,
+): BillSnapshot {
+  return {
+    tables: h.opening.tables(),
+    orders: [...waiting, ...held],
+    live,
+    refresh: () => {
+      void h.refreshFloor();
+      refreshCounter();
+    },
+    payments: (billId) =>
+      void refunds.openRefund(
+        null,
+        { surface: "counter", billId, visit: h.operatorSession(), found: { expectedEdit: null } },
+        { stillCurrent: () => h.drill?.kind === "find-bill" },
+      ),
+  };
+}
+
+export function selectBill(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+  { row, timeZone }: { row: BillRow; timeZone?: string },
+) {
+  if (h.drill?.kind !== "find-bill" || h.findBillBusy()) return;
+  const refresh = () => h.renderRoot().querySelector("till-find-bill-screen")?.readAgain();
+  if (!timeZone || !h.copiedBills().collection(row, timeZone, refresh))
+    void opening.onFindBillOpen(row.workingOrderId);
+}

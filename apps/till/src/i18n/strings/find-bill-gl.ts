@@ -47,6 +47,7 @@ export const galicianFindBill = {
   "find_page.full-replacement": "Corrección de factura por substitución",
   "find_page.receipt-credit": "Abono dun tícket",
   "find_page.any_staff": "Calquera persoa",
+  "find_page.open": "Abertas",
   "find_page.any_kind": "Calquera tipo",
   "find_page.any_staff_chip": "Persoal",
   "find_page.any_kind_chip": "Tipo",

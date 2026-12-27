@@ -239,6 +239,7 @@ export const basqueRefunds = {
   "find_page.full-replacement": "Fakturaren zuzenketa ordezkapen bidez",
   "find_page.receipt-credit": "Tiketaren abonua",
   "find_page.any_staff": "Edozein langile",
+  "find_page.open": "Irekiak",
   "find_page.any_kind": "Edozein mota",
   "find_page.any_staff_chip": "Langilea",
   "find_page.any_kind_chip": "Mota",

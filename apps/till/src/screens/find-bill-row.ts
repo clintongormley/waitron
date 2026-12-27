@@ -37,7 +37,7 @@ export function remainingTip(row: TransactionRow) {
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
-function rowTime(issuedAt: string, timeZone: string): string {
+export function rowTime(issuedAt: string, timeZone: string): string {
   const at = new Date(issuedAt);
   if (isVenueToday(at, timeZone)) return clockTime(at, timeZone);
   const day = calendarDateKey(at, timeZone);
@@ -49,8 +49,11 @@ export const isVenueToday = (at: Date, timeZone: string) =>
 
 /** Whether the row's date column shows a day instead of a time; a kept tip or an
  * overpaid bill has no such column. */
-export function showsAnotherDay(row: TransactionRow, timeZone: string): boolean {
-  if (row.type === "tip" || row.type === "overpaid") return false;
+export function showsAnotherDay(
+  row: import("../api/find-bill-types.js").FoundRow,
+  timeZone: string,
+): boolean {
+  if ("type" in row && (row.type === "tip" || row.type === "overpaid")) return false;
   return !isVenueToday(new Date(row.issuedAt), timeZone);
 }
 

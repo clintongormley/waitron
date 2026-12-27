@@ -1,3 +1,6 @@
+import { liveGate } from "../state/live-gate.js";
+import { TILL_LIVE_TYPES } from "../api/live-connection.js";
+import type { BillSnapshot } from "./find-bill-open.js";
 import {
   localRefusals,
   localRefusalStyles,
@@ -21,8 +24,9 @@ import { stillUnanswered } from "./refund-outcome.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
-import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
+import { openRow } from "./find-bill-open-row.js";
 import type {
+  FoundRow,
   FindBillDates,
   FindBillOptions,
   TransactionRow,
@@ -46,16 +50,6 @@ import {
   showsAnotherDay,
   upcomingBookingRow,
 } from "./find-bill-row.js";
-import { FindBillOwed } from "./find-bill-owed.js";
-import {
-  findBillSheetRow,
-  findBillSheetStyles,
-  findBillStrip,
-  refundLines,
-  underWayInTimeOrder,
-  underWayStripLine,
-  waitingRefundLines,
-} from "./find-bill-sheets.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -73,7 +67,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
-const kinds = ["any", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
+const kinds = ["any", "open", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -98,7 +92,6 @@ export class TillFindBillScreen extends LitElement {
     choiceChipStyles,
     findBillRowStyles,
     billMoneyNoticeStyles,
-    findBillSheetStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
@@ -127,6 +120,9 @@ export class TillFindBillScreen extends LitElement {
         padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--find-bill-edge));
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
+      .band .chip::part(trigger) {
+        padding-inline: var(--wt-space-1);
       }
       .search {
         --wt-search-hint-font-size: var(--wt-font-size-md);
@@ -193,6 +189,30 @@ export class TillFindBillScreen extends LitElement {
     billRefundCompactStyles,
   ];
   @property({ attribute: false }) capabilities: string[] = [];
+  @property({ attribute: false }) snapshot?: BillSnapshot;
+  #watch?: ReturnType<typeof liveGate>;
+  #watchList() {
+    this.#watch?.stop();
+    if (!this.isConnected || !this.active) return;
+    this.#watch = liveGate(this.snapshot?.live, {
+      types: [...TILL_LIVE_TYPES.floor!, ...TILL_LIVE_TYPES.counter!],
+      intervalMs: 15000,
+      quietWhileConnected: false,
+      run: () => {
+        if (
+          (this.kind !== "open" && this.kind !== "any") ||
+          this.busy ||
+          this.listLoading ||
+          this.#refresh ||
+          !this.options ||
+          this.listError
+        )
+          return;
+        this.snapshot?.refresh();
+        this.readAgain();
+      },
+    });
+  }
   @property({ attribute: false }) permissions: string[] = [];
   @property({ attribute: false }) api!: TillApi;
   @property({ type: Boolean }) active = false;
@@ -205,8 +225,14 @@ export class TillFindBillScreen extends LitElement {
   @state() private dateTo = "";
   @state() private search = "";
   @state() private staffId?: string;
-  @state() private kind: (typeof kinds)[number] = "any";
-  @state() private rows: TransactionRow[] = [];
+  @state() private chosenKind?: (typeof kinds)[number];
+  get kind(): (typeof kinds)[number] {
+    return (
+      this.chosenKind ?? (this.#searching || this.dates.preset !== "unchosen" ? "any" : "open")
+    );
+  }
+  #history?: FindBillOptions;
+  @state() private rows: FoundRow[] = [];
   @state() private upcoming: UpcomingBooking[] = [];
   /** The booking whose window is open. */
   @state() private booking?: string;
@@ -287,7 +313,7 @@ export class TillFindBillScreen extends LitElement {
             return;
           }
           if (pending) {
-            if (updated && this.tip) this.tip = { ...this.tip, row: updated };
+            if (updated && "type" in updated && this.tip) this.tip = { ...this.tip, row: updated };
             return;
           }
           if (!updated) {
@@ -295,7 +321,7 @@ export class TillFindBillScreen extends LitElement {
             else this.#closeWindows();
             return;
           }
-          await this.#openTip(updated, timeZone, refusal, ending);
+          if ("type" in updated) await this.#openTip(updated, timeZone, refusal, ending);
         },
         refusal,
         ending,
@@ -312,10 +338,6 @@ export class TillFindBillScreen extends LitElement {
         };
     }
   }
-  @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
-  @state() private correctionsError?: FailedReadView;
-  #correctionsController?: AbortController;
-  readonly #owed = new FindBillOwed(this, (detail) => this.#emit("find-bill-open", detail));
   #controller?: AbortController;
   #optionsController?: AbortController;
   #generation = 0;
@@ -323,6 +345,13 @@ export class TillFindBillScreen extends LitElement {
   #optionsGeneration = 0;
 
   protected override updated(changed: PropertyValues): void {
+    if (
+      changed.has("active") ||
+      changed.has("api") ||
+      ((changed.get("snapshot") as BillSnapshot | undefined)?.live !== this.snapshot?.live &&
+        changed.has("snapshot"))
+    )
+      this.#watchList();
     if (changed.has("active") || changed.has("api")) {
       this.#closeWindows();
       this.#cancel();
@@ -330,103 +359,39 @@ export class TillFindBillScreen extends LitElement {
       this.#optionsGeneration++;
       if (changed.has("api") && changed.get("api") !== undefined) {
         this.options = undefined;
+        this.#history = undefined;
+        this.#opened = undefined;
         this.#clearRows();
         this.#page = 0;
         this.more = false;
         this.listError = null;
         this.optionsError = undefined;
-        this.#owed.clear();
-        this.underWay = { corrections: [], waitingRefunds: [] };
       }
       if (this.active && this.api) {
         if (this.options) void this.#reread();
         else void this.#loadOptions();
       }
-      void this.#loadCorrections();
-      void this.#owed.load();
     }
   }
   override disconnectedCallback(): void {
     this.#closeWindows();
-    this.#correctionsController?.abort();
-    this.#owed.cancel();
     this.#cancel();
     this.#optionsController?.abort();
     this.#optionsGeneration++;
+    this.#watch?.stop();
     super.disconnectedCallback();
   }
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated && this.active) {
+      this.#watchList();
       if (this.options) void this.#reread();
       else void this.#loadOptions();
-      void this.#loadCorrections();
-      void this.#owed.load();
     }
   }
   readAgain(): void {
-    void this.#reread(true);
-    this.#owed.readAgain();
-  }
-  async #loadCorrections(): Promise<void> {
-    this.#correctionsController?.abort();
-    this.#correctionsController = undefined;
-    this.correctionsError = undefined;
-    if (!this.active || !this.api) return;
-    const controller = (this.#correctionsController = new AbortController());
-    try {
-      const underWay = await this.api.listInvoiceCorrections({ signal: controller.signal });
-      if (controller === this.#correctionsController) this.underWay = underWay;
-    } catch (error) {
-      if (controller === this.#correctionsController)
-        this.correctionsError = failedTillRead(error, "find_page.load_failed");
-    }
-  }
-  #correctionsList(timeZone: string) {
-    const underWay = underWayInTimeOrder(this.underWay);
-    const count = underWay.length;
-    if (count === 0 && !this.correctionsError) return nothing;
-    return html`<div class="strip-group" data-corrections>
-      ${
-        this.correctionsError
-          ? html`<section class="strip-error" data-corrections-error>
-              ${count === 0 ? html`<h2>${label("corrections")}</h2>` : nothing}
-              ${firstReadNotice(this.correctionsError, () => this.#loadCorrections(), count === 0)}
-            </section>`
-          : nothing
-      }
-      ${
-        count === 0
-          ? nothing
-          : findBillStrip({
-              name: "refunds-strip",
-              title: countText(
-                count,
-                "find_page.refunds_under_way",
-                "find_page.refunds_under_way_one",
-              ),
-              detail: underWayStripLine(underWay[0]!),
-              heading: label("corrections"),
-              rows: html`<div role="menu" aria-label=${label("corrections")}>
-                ${underWay.map((row) =>
-                  row.kind === "correction"
-                    ? findBillSheetRow(
-                        refundLines(row.correction, timeZone),
-                        this.busy,
-                        () => this.#emit("find-refund-open", { saleId: row.correction.saleId }),
-                        { correction: row.correction.id },
-                      )
-                    : findBillSheetRow(
-                        waitingRefundLines(row.refund, timeZone),
-                        this.busy,
-                        () => this.#emit("find-refund-open", { saleId: row.refund.saleId }),
-                        { refund: row.refund.id },
-                      ),
-                )}
-              </div>`,
-            })
-      }
-    </div>`;
+    if (this.active && this.optionsError) void this.#loadOptions();
+    else void this.#reread(true);
   }
   #clearRows(): void {
     this.rows = [];
@@ -447,9 +412,19 @@ export class TillFindBillScreen extends LitElement {
     const controller = (this.#optionsController = new AbortController());
     this.optionsError = undefined;
     try {
+      if (this.kind === "open") {
+        const first = await this.#readPage(0, true, controller.signal);
+        if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
+        if (this.staffId && !first.transactionStaff!.some(({ id }) => id === this.staffId)) {
+          this.staffId = undefined;
+          return this.#loadOptions();
+        }
+        this.#take(first, 0, []);
+        return;
+      }
       const options = await this.api.findBillOptions({ signal: controller.signal });
       if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
-      this.options = options;
+      this.options = this.#history = options;
       if (!options.transactionStaff.some(({ id }) => id === this.staffId)) this.staffId = undefined;
       void this.#read();
     } catch (error) {
@@ -463,7 +438,11 @@ export class TillFindBillScreen extends LitElement {
     this.#clearRows();
     this.#page = 0;
     this.#opened = undefined;
-    if (!this.active || !this.options || this.#dateErrorField) return;
+    if (!this.active || this.#dateErrorField) return;
+    if (!this.options) {
+      void this.#loadOptions();
+      return;
+    }
     this.listLoading = "list";
     if (debounce)
       this.#timer = setTimeout(() => {
@@ -550,10 +529,27 @@ export class TillFindBillScreen extends LitElement {
         this.#refresh = null;
       }
     }
+    const body = kept
+      ? this.renderRoot
+          .querySelector("wt-full-screen-panel")
+          ?.shadowRoot?.querySelector<HTMLElement>(".body")
+      : null;
+    const anchor = body?.scrollTop
+      ? [...this.renderRoot.querySelectorAll<HTMLElement>("[data-transaction]")].find(
+          (el) => el.getBoundingClientRect().bottom > body.getBoundingClientRect().top,
+        )
+      : undefined;
+    const top = anchor?.getBoundingClientRect().top;
+    const id = anchor?.dataset.transaction;
     this.#clearRows();
     // A visit ended part-way leaves #page alone, so the next visit reads the same pages again.
     for (const { result, page } of read) this.#take(result, page, this.rows);
     if (!kept) void this.#showOpened();
+    else if (body && id && top !== undefined) {
+      await this.updateComplete;
+      const after = this.renderRoot.querySelector(`[data-transaction="${CSS.escape(id)}"]`);
+      if (after) body.scrollTop += after.getBoundingClientRect().top - top;
+    }
   }
   /** The reread draws the list from empty, losing its scroll position and the sale staff opened. */
   async #showOpened(): Promise<void> {
@@ -570,7 +566,12 @@ export class TillFindBillScreen extends LitElement {
   }
   /** `anyDate` says what page 0 covered: the box can start or stop answering `unchosen` for every
    * date between two pages, and a later page must stay on page 0's range. */
-  #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
+  async #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
+    if (this.kind !== "open" && !this.#history) {
+      const options = await this.api.findBillOptions({ signal });
+      signal.throwIfAborted();
+      this.#history = options;
+    }
     let dates = this.dates;
     if (dates.preset === "unchosen") {
       if (!this.#searching) dates = { preset: "today" };
@@ -582,12 +583,17 @@ export class TillFindBillScreen extends LitElement {
         page,
         dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
-        ...(this.kind === "any" ? {} : { type: this.kind }),
+        type: this.kind === "any" ? "all" : this.kind,
       },
       { signal },
     );
   }
-  #take(result: TransactionsPage, page: number, shown: TransactionRow[]): void {
+  #take(result: TransactionsPage, page: number, shown: FoundRow[]): void {
+    if (page === 0)
+      this.options =
+        this.kind === "open"
+          ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff! }
+          : this.#history;
     // Paging is by offset, so a sale recorded between reads would come back a second time.
     const held = new Set(shown.map((row) => row.transactionId));
     this.rows = [...shown, ...result.rows.filter((row) => !held.has(row.transactionId))];
@@ -614,11 +620,18 @@ export class TillFindBillScreen extends LitElement {
     this.#schedule(true);
   }
   get #shownPreset(): (typeof presets)[number] {
+    if (this.kind === "open") return "any";
     if (this.dates.preset !== "unchosen") return this.dates.preset;
     return this.#searching && this.answeredAnyDate ? "any" : "today";
   }
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
+    if (preset === "any" && this.kind === "open") return;
+    if (preset === "any" && !this.chosenKind) {
+      this.dates = { preset: "unchosen" };
+      this.#dateChanged();
+      return;
+    }
     this.dates =
       preset === "custom" ? { preset, from: this.dateFrom, to: this.dateTo } : { preset };
     this.#dateChanged();
@@ -630,8 +643,13 @@ export class TillFindBillScreen extends LitElement {
     this.#schedule();
   }
   #setKind(kind: (typeof kinds)[number]): void {
-    if (kind === this.kind) return;
-    this.kind = kind;
+    const previous = this.kind;
+    this.chosenKind = kind === "open" ? undefined : kind;
+    if (kind === "open") {
+      this.search = "";
+      this.dates = { preset: "unchosen" };
+    }
+    if (kind === previous) return;
     if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
   }
@@ -768,7 +786,8 @@ export class TillFindBillScreen extends LitElement {
     </div>`;
   }
   #orderLabel(): string {
-    if (this.rows[0]?.amountMatch === "amount") return label("amount_match");
+    if (this.rows[0] && "type" in this.rows[0] && this.rows[0].amountMatch === "amount")
+      return label("amount_match");
     if (this.upcoming.length > 0) return label("past");
     const newestFirst = this.rows.every(
       (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
@@ -794,7 +813,9 @@ export class TillFindBillScreen extends LitElement {
     if (this.rows.length + this.upcoming.length === 0)
       return this.#dateErrorField
         ? nothing
-        : html`<div data-list-empty>${emptyReadMessage(label("none"))}</div>`;
+        : html`<div data-list-empty>
+            ${emptyReadMessage(this.kind === "open" && !this.staffId ? t("floor.no_open_bills") : label("none"))}
+          </div>`;
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order" data-order-label>${text}</p>`;
     const bills = this.rows.length > 0;
@@ -815,20 +836,25 @@ export class TillFindBillScreen extends LitElement {
           )}
           ${bills && coming ? heading(this.#orderLabel()) : nothing}
           ${this.rows.map((row) =>
-            findBillRow(row, {
-              timeZone,
-              disabled,
-              open: () => {
-                if (!this.busy && this.active) {
-                  if (row.type === "tip" || row.type === "overpaid") {
-                    void this.#openTip(row, timeZone);
-                    return;
-                  }
+            !("type" in row)
+              ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
                   this.#opened = row.transactionId;
-                  this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
-                }
-              },
-            }),
+                  this.#emit(name, detail);
+                })
+              : findBillRow(row, {
+                  timeZone,
+                  disabled,
+                  open: () => {
+                    if (!this.busy && this.active) {
+                      if (row.type === "tip" || row.type === "overpaid") {
+                        void this.#openTip(row, timeZone);
+                        return;
+                      }
+                      this.#opened = row.transactionId;
+                      this.#emit("find-transaction-open", { row, found: foundLine(row, timeZone) });
+                    }
+                  },
+                }),
           )}
         </div>
       </div>
@@ -853,17 +879,10 @@ export class TillFindBillScreen extends LitElement {
         ? html`<div class="read-error" data-options-error>
             ${firstReadNotice(this.optionsError, () => this.#loadOptions(), true)}
           </div>`
-        : this.#optionsLoading.view === "quiet"
-          ? nothing
-          : this.#optionsLoading.render("options-loading");
-    return html`${
-      this.#searching
-        ? nothing
-        : html`<div class="sections">
-            ${this.#correctionsList(options.timeZone)}${this.#owed.render(options.timeZone)}
-          </div>`
-    }
-    ${this.#list(options.timeZone)}`;
+        : html`<div data-list-loading>
+            ${this.#optionsLoading.view === "quiet" ? nothing : this.#optionsLoading.render("options-loading")}
+          </div>`;
+    return this.#list(options.timeZone);
   }
   override render() {
     return html`<wt-full-screen-panel .bodyLabel=${findBillName()}>

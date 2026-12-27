@@ -529,6 +529,11 @@ export class TillFloorScreen extends LitElement {
     return this.#zoneSlide.page(this.#pagingRooms(), shown, direction);
   }
 
+  openParty(id: string) {
+    const table = this.tables.find((t) => t.party?.id === id);
+    if (table) this.#tableDialogs.openTable(table);
+  }
+
   #onCanvasOpen(event: Event): void {
     event.stopPropagation();
     const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;

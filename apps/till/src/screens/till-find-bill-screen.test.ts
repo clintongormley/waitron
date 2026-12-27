@@ -1,3 +1,4 @@
+import { heldSummary, openTable } from "../../test/till-app-shared.js";
 import { deferred } from "../../test/clock-app.js";
 import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
@@ -15,7 +16,6 @@ import {
   resetPage,
   measured,
   textRects,
-  tokenColour,
 } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
@@ -24,13 +24,14 @@ import {
   findBillApi,
   json,
   listPage,
+  openPage,
   resolvedDates,
   foundBooking,
   transactionRow,
   upcomingBooking,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
-import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
+import type { TransactionRow } from "../api/find-bill-types.js";
 import {
   holdPressClock,
   pastEarlyPress,
@@ -128,12 +129,6 @@ async function openSheet(el: Screen, name: string) {
 }
 const rowLabel = (button: Element) =>
   button.querySelector<HTMLElement & { label: string }>("wt-menu-row")!.label;
-const menuRow = (button: Element) => {
-  const row = button.querySelector<
-    HTMLElement & { label: string; value: string | number; chevron: boolean }
-  >("wt-menu-row")!;
-  return { label: row.label, value: row.value, chevron: row.chevron };
-};
 async function pick(el: Screen, chip: string, choice: string) {
   const menu = await openSheet(el, chip);
   await userEvent.click(menu.querySelector<HTMLElement>(`[data-choice="${choice}"]`)!);
@@ -161,7 +156,9 @@ it.each(["ca-ES", "ca-ES-valencia"])(
       expect(topBar(el).heading).not.toBe(t("find_bill.open", "ca-ES"));
     }
     expect(topBar(el).subtitle).toBe("");
-    expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(today);
+    expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(
+      t("find_page.any", language),
+    );
     const dates = await openSheet(el, "days");
     const todayRow = dates.querySelector('[data-choice="today"]')!;
     expect(rowLabel(todayRow)).toBe(today);
@@ -181,85 +178,51 @@ it("shows the Galician bill list and keeps staff names in the filter", async () 
   expect(rowLabel(staff.querySelector('[data-choice="staff-2"]')!)).toBe("Former worker");
 });
 
-it("formats both lists in the venue time zone even when the browser uses another day", async () => {
+it("formats the sale and open bill in the venue time zone even on another browser day", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-15T09:45:00.000Z"));
-  const at = "2026-10-15T09:30:00.000Z";
-  const left = "2026-10-14T09:30:00.000Z";
-  const source = findBillApi(async (url) =>
-    json(
-      url.pathname.endsWith("options")
-        ? { ...billOptions, timeZone: "Pacific/Honolulu" }
-        : url.pathname === "/api/bills"
-          ? listPage([billRow({ partyId: "party-1", departedAt: left })])
-          : { ...listPage([transactionRow({ issuedAt: at })]), dates: resolvedDates },
+  vi.setSystemTime(new Date("2026-10-15T09:45:00Z"));
+  const at = "2026-10-15T09:30:00Z";
+  const { el } = await mount(
+    findBillApi(async () =>
+      json({
+        ...listPage(
+          [
+            transactionRow({ issuedAt: at }),
+            { transactionId: "debt", issuedAt: at, bill: departed },
+          ],
+          2,
+        ),
+        timeZone: "Pacific/Honolulu",
+        dates: null,
+      }),
     ),
   );
-  const { el } = await mount(source);
   await ready(el);
   expect(words(row(el).querySelector("[data-time]"))).toBe("23:30");
-  await vi.waitFor(() =>
-    expect(words(sheetOf(el, "owed-strip")?.querySelector("[data-strip-detail]"))).toContain(
-      "13 Oct 2026",
-    ),
-  );
+  expect(words(row(el, "debt"))).toContain("23:30");
+  expect(words(row(el, "debt"))).toContain("Left without paying");
 });
-it("leaves out the date of a bill left today and labels a refund opened today in the venue's zone", async () => {
+it("writes a sale and refund in the venue's 24-hour time in English", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-15T21:45:00.000Z"));
+  vi.setSystemTime(new Date("2026-10-15T21:30:00Z"));
+  const correction = openCorrection();
   const { el } = await mount(
-    findBillApi(
-      async (url) =>
-        json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage([departed], 1)
-              : { ...listPage([transactionRow()]), dates: resolvedDates },
+    findBillApi(async () =>
+      json({
+        ...listPage(
+          [
+            transactionRow({ issuedAt: "2026-10-15T20:58:00Z" }),
+            { transactionId: "pending", issuedAt: correction.openedAt, correction },
+          ],
+          2,
         ),
-      [openCorrection()],
+        dates: null,
+      }),
     ),
   );
   await ready(el);
-  const strip = await openSheet(el, "owed-strip");
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
-    "T4 · Ana · €30.00 owed · Left without paying",
-  );
-  expect(rowLabel(el.shadowRoot!.querySelector('[data-bill="bill-owed"]')!)).toBe(
-    "T4 · Ana · Left without paying",
-  );
-  await userEvent.keyboard("{Escape}");
-  await openSheet(el, "refunds-strip");
-  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    "T/0012 · Today 14:00 · Overcharged · Left to refund",
-  );
-});
-it("writes a sale's and a refund's time of day on the 24-hour clock in English", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
-  const { el } = await mount(
-    findBillApi(
-      async (url) =>
-        json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage([])
-              : {
-                  ...listPage([transactionRow({ issuedAt: "2026-10-15T20:58:00.000Z" })]),
-                  dates: resolvedDates,
-                },
-        ),
-      [openCorrection()],
-    ),
-  );
-  await ready(el);
-  setLocale("en");
-  el.requestUpdate();
-  await el.updateComplete;
   expect(words(row(el).querySelector("[data-time]"))).toBe("22:58");
-  await openSheet(el, "refunds-strip");
-  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
+  expect(words(row(el, "pending"))).toContain(
     "T/0012 · Today 14:00 · Overcharged · Left to refund",
   );
 });
@@ -348,11 +311,149 @@ it("counts a search only once its own answer arrives, never while it waits or af
   );
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("2 found"));
 });
-it("opens on today's finished sales, newest first, under a top bar and a search band", async () => {
+it("shows the floor job and the counter dishes, and opens a ready order for handover", async () => {
+  const table = billRow({ partyId: "v-2" });
+  const counter = billRow({ workingOrderId: "wo-1", orderStatus: "placed", tables: [] });
+  const { el } = await mount(findBillApi(async () => json(openPage([table, counter]))));
+  Object.assign(el, {
+    snapshot: {
+      tables: [{ ...openTable, readyToServe: 1 }],
+      orders: [
+        {
+          ...heldSummary,
+          sentAt: heldSummary.openedAt,
+          items: [{ name: "Coffee", quantity: "1" }],
+        },
+      ],
+    },
+  });
+  const buttons = await ready(el);
+  expect(words(buttons[0])).toContain(t("floor.job_collect"));
+  expect(words(buttons[1])).toContain("Coffee");
+  expect(words(buttons[1])).toContain(t("counter.floor_ready"));
+  const opened = vi.fn();
+  el.addEventListener("open-parked", opened);
+  buttons[1]!.click();
+  expect(opened.mock.calls[0]?.[0].detail).toMatchObject({
+    id: "wo-1",
+    zoneId: "zone-1",
+    ready: true,
+  });
+});
+
+it("checks parked card payments before reopening and never calls deferred money paid", async () => {
+  const parked = billRow({ workingOrderId: "wo-1", state: "held" });
+  const deferredOrder = {
+    ...billRow({ workingOrderId: "wo-2", orderStatus: "settled", stillOwed: "0.00" }),
+    deferred: true,
+  };
+  const { el } = await mount(findBillApi(async () => json(openPage([parked, deferredOrder]))));
+  Object.assign(el, { snapshot: { tables: [], orders: [{ ...heldSummary, hasPayments: true }] } });
+  const buttons = await ready(el);
+  const opened = vi.fn();
+  el.addEventListener("find-bill-open", opened);
+  buttons[0]!.click();
+  expect(opened.mock.calls[0]?.[0].detail.row).toEqual(parked);
+  expect(words(buttons[1])).toContain(t("table.bill_deferred"));
+  expect(words(buttons[1])).not.toContain(t("table.bill_paid"));
+});
+
+it("lists an unsent table, a parked order and unfinished refunds together without strip reads", async () => {
+  const bill = {
+    ...billRow({
+      partyId: "party",
+      tables: ["Table 3"],
+      total: "9.00",
+      paid: "0.00",
+      stillOwed: "9.00",
+    }),
+    unsent: true,
+  };
+  const items = [
+    { bill },
+    { bill: billRow({ tables: [] }) },
+    { correction: openCorrection() },
+    { refund: waitingRefund() },
+  ];
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname === "/api/bills"
+          ? listPage([])
+          : {
+              ...billOptions,
+              ...listPage(
+                items.map((item, i) => ({
+                  ...item,
+                  transactionId: String(i),
+                  issuedAt: bill.openedAt,
+                })),
+                4,
+              ),
+              dates: null,
+            },
+      ),
+    ),
+  );
+  const buttons = await ready(el);
+  expect(words(buttons[0])).toContain("Table 3");
+  expect(words(buttons[0])).toContain("Not sent");
+  expect(words(buttons[0])).toContain("€9.00");
+  expect(words(buttons[1])).toContain("Parked");
+  expect(words(buttons[1])).toContain("€20.10 to pay");
+  expect(words(buttons[2])).toContain("Left to refund");
+  expect(words(buttons[3])).toContain("Waiting for the card company");
+  const opened = vi.fn();
+  el.addEventListener("find-bill-open", opened);
+  el.addEventListener("find-refund-open", opened);
+  for (const button of buttons) button.click();
+  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+    { row: bill },
+    { row: items[1]!.bill },
+    { saleId: openCorrection().saleId },
+    { saleId: waitingRefund().saleId },
+  ]);
+  expect(requests(fetcher, "/api/bills")).toHaveLength(0);
+  expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(0);
+});
+
+it("starts with open bills without reading history and switches on typing and clearing", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  const kinds = () => requests(fetcher).map((url) => url.searchParams.get("type"));
+  expect(kinds()).toEqual(["open"]);
+  expect(requests(fetcher, "/api/find-bill/options")).toHaveLength(0);
+  expect(dateChip(el)).toBe("Any date");
+  await type(el, "4242");
+  await vi.waitFor(() => expect(kinds()).toEqual(["open", "all"]));
+  await ready(el);
+  await type(el, "");
+  await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
+});
+
+it("switches from Open on a date choice and keeps a chosen kind when clearing", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await choose(el, "yesterday");
+  await ready(el);
+  expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("all");
+  await choose(el, "any");
+  await ready(el);
+  expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("open");
+  await pick(el, "kind", "refund");
+  await ready(el);
+  await type(el, "4242");
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await type(el, "");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(6));
+  expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("refund");
+});
+
+it("opens on open bills, newest first, under a top bar and a search band", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   expect(requests(fetcher).map((url) => Object.fromEntries(url.searchParams))).toEqual([
-    { q: "", page: "0", preset: "today" },
+    { q: "", page: "0", preset: "today", type: "open" },
   ]);
   expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   expect(el.shadowRoot!.querySelector("h1")).toBeNull();
@@ -368,7 +469,7 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   );
   expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
-  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Today");
+  expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
 });
 it.each([
@@ -397,7 +498,6 @@ it.each([
   ["business-day", "This business day", "Paid this business day"],
   ["last-7-days", "Last 7 days", "Paid in the last 7 days"],
   ["this-month", "This month", "Paid this month"],
-  ["any", "Any date", "Paid on any date"],
 ])("the Days sheet's %s reads the list again once", async (preset, chip, subtitle) => {
   const { el, fetcher } = await mount();
   await ready(el);
@@ -829,7 +929,7 @@ it("changing the API context drops old rows and reads the new context even for a
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("New session bill"));
   expect(row(el, "sale-1")).toBeNull();
   expect(requests(replacement.fetcher)).toHaveLength(1);
-  expect(requests(replacement.fetcher, "/api/find-bill/options")).toHaveLength(1);
+  expect(requests(replacement.fetcher, "/api/find-bill/options")).toHaveLength(0);
 });
 it("reconnecting the retained page refreshes its rows without reloading its options", async () => {
   let calls = 0;
@@ -854,24 +954,17 @@ it("reconnecting the retained page refreshes its rows without reloading its opti
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("After returning"));
   expect(el.shadowRoot!.textContent).not.toContain("Before leaving");
   expect(requests(fetcher)).toHaveLength(2);
-  expect(requests(fetcher, "/api/find-bill/options")).toHaveLength(1);
+  expect(requests(fetcher, "/api/find-bill/options")).toHaveLength(0);
 });
 it("reconnecting during the options read requests fresh options and ignores the detached visit", async () => {
   let finishOld!: (response: Response) => void;
   let optionsCalls = 0;
-  const source = findBillApi(async (url) =>
-    url.pathname.endsWith("options")
-      ? ++optionsCalls === 1
-        ? new Promise((resolve) => {
-            finishOld = resolve;
-          })
-        : json(billOptions)
-      : url.pathname === "/api/bills"
-        ? json(listPage([]))
-        : json({
-            ...listPage([transactionRow({ tableName: "Returned order" })]),
-            dates: resolvedDates,
-          }),
+  const source = findBillApi(async () =>
+    ++optionsCalls === 1
+      ? new Promise((resolve) => {
+          finishOld = resolve;
+        })
+      : json({ ...listPage([transactionRow({ tableName: "Returned order" })]), dates: null }),
   );
   const { el, host, fetcher } = await mount(source);
   await vi.waitFor(() => expect(finishOld).toBeTypeOf("function"));
@@ -882,8 +975,7 @@ it("reconnecting during the options read requests fresh options and ignores the 
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("Returned order");
-  expect(requests(fetcher, "/api/find-bill/options")).toHaveLength(2);
-  expect(requests(fetcher)).toHaveLength(1);
+  expect(requests(fetcher)).toHaveLength(2);
 });
 it("removing the screen aborts options and a late options response cannot start a list request", async () => {
   let finish!: (response: Response) => void;
@@ -902,7 +994,7 @@ it("removing the screen aborts options and a late options response cannot start 
   expect(signal!.aborted).toBe(true);
   finish(json(billOptions));
   await new Promise((resolve) => setTimeout(resolve, 30));
-  expect(requests(fetcher)).toHaveLength(0);
+  expect(requests(fetcher)).toHaveLength(1);
 });
 it.each([
   ["en-GB", "Name, phone, number, table or amount"],
@@ -967,7 +1059,7 @@ it.each(["en-GB", "es-ES"])(
 it("options can be retried without losing the full-page Back action", async () => {
   let calls = 0;
   const source = findBillApi(async (url) =>
-    url.pathname.endsWith("options") && ++calls === 1
+    url.pathname === "/api/transactions" && ++calls === 1
       ? json({ error: { code: "server.internal" } }, 500)
       : json(
           url.pathname.endsWith("options")
@@ -1905,19 +1997,19 @@ const anyDateWithWords = (more?: true) =>
 const presetsAsked = (fetcher: ReturnType<typeof findBillApi>["fetcher"]) =>
   requests(fetcher).map((url) => url.searchParams.get("preset"));
 
-it("typing looks at any date, and clearing goes back to Today", async () => {
+it("typing looks at any date, and clearing goes back to Open", async () => {
   const { el, fetcher } = await mount(anyDateWithWords());
   await ready(el);
-  expect(dateChip(el)).toBe("Today");
+  expect(dateChip(el)).toBe("Any date");
   await type(el, "marta");
-  await vi.waitFor(() => expect(dateChip(el)).toBe("Any date"));
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
   const checked = daysMenu(el).querySelectorAll<HTMLElement>('[data-choice][aria-checked="true"]');
   expect([...checked].map((choice) => choice.dataset.choice)).toEqual(["any"]);
   expect(topBar(el).subtitle).toBe("1 found");
   await type(el, "");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
   await ready(el);
-  expect(dateChip(el)).toBe("Today");
+  expect(dateChip(el)).toBe("Any date");
   expect(topBar(el).subtitle).toBe("");
   expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]);
 });
@@ -1947,7 +2039,7 @@ it("chooses Today over the any date that typed words brought", async () => {
   const { el, fetcher } = await mount(anyDateWithWords());
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(dateChip(el)).toBe("Any date"));
+  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
   await choose(el, "today");
   await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
@@ -2008,33 +2100,6 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     }
   },
 );
-it("hides the refunds under way and the owed bills while a search is typed", async () => {
-  const { el } = await mount(
-    findBillApi(
-      async (url) =>
-        json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage([billRow({ partyId: "party-1" }), billRow({ workingOrderId: "c" })], 2)
-              : { ...listPage([transactionRow()], 1), dates: resolvedDates },
-        ),
-      [openCorrection()],
-    ),
-  );
-  await ready(el);
-  const sections = () =>
-    el.shadowRoot!.querySelectorAll("[data-corrections], [data-owed], [data-counter-orders]");
-  await vi.waitFor(() => expect(sections()).toHaveLength(3));
-  await type(el, "T3");
-  await el.updateComplete;
-  expect(sections()).toHaveLength(0);
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
-  await type(el, "");
-  await el.updateComplete;
-  expect(sections()).toHaveLength(3);
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
-});
 it("Show more appends the next page once, leaving out a sale it already shows", async () => {
   const first = Array.from({ length: 50 }, (_, index) =>
     transactionRow({ transactionId: `sale-${index + 1}` }),
@@ -2358,6 +2423,29 @@ async function leaveAndReturn(el: Screen, host: HTMLElement) {
   host.hidden = false;
   await el.updateComplete;
 }
+it("refreshes both pages of Open and keeps the visible row when a new order arrives", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  let rows = fiftyOne;
+  const { el, host } = await mount(
+    findBillApi(async (url) => {
+      const page = Number(url.searchParams.get("page"));
+      return json({
+        ...listPage(rows.slice(page * 50, page * 50 + 50), rows.length, page),
+        dates: null,
+      });
+    }),
+  );
+  host.style.blockSize = "600px";
+  await ready(el);
+  await showMore(el, 51);
+  row(el, "sale-51").scrollIntoView({ block: "end" });
+  const top = () => row(el, "sale-49").getBoundingClientRect().top;
+  const before = top();
+  rows = [pagedSale(52), ...rows];
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
+  expect(top()).toBeCloseTo(before, 0);
+});
 it("keeps a search's count while Show more waits and after Show more fails", async () => {
   let release!: (response: Response) => void;
   const source = fiftyOneSource(() => new Promise<Response>((resolve) => (release = resolve)));
@@ -2489,7 +2577,7 @@ it("shows shared shapes while waiting for the search options", async () => {
   const options = deferred<Response>();
   const { el } = await mount(
     findBillApi(async (url) => {
-      if (url.pathname.endsWith("options")) return options.promise;
+      if (url.pathname === "/api/transactions") return options.promise;
       if (url.pathname === "/api/bills") return json(listPage([]));
       return json(pagedAnswer(0));
     }),
@@ -2499,7 +2587,7 @@ it("shows shared shapes while waiting for the search options", async () => {
       el.shadowRoot!.querySelector("[data-test=options-loading] wt-placeholder"),
     ).not.toBeNull(),
   );
-  options.resolve(json(billOptions));
+  options.resolve(json(pagedAnswer(0)));
   await ready(el);
   expect(el.shadowRoot!.querySelector("[data-test=options-loading]")).toBeNull();
 });
@@ -2515,7 +2603,9 @@ it("readAgain with no rows shown says the list is loading, not that it is empty"
       return new Promise<Response>((done) => (release = done));
     }),
   );
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-options-error]")).not.toBeNull(),
+  );
   fail = false;
 
   el.readAgain();
@@ -2525,7 +2615,9 @@ it("readAgain with no rows shown says the list is loading, not that it is empty"
   expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-list-loading]")).not.toBeNull();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-list-loading] wt-placeholder")).not.toBeNull(),
+    expect(
+      el.shadowRoot!.querySelector("[data-test=options-loading] wt-placeholder"),
+    ).not.toBeNull(),
   );
   release(json(pagedAnswer(0)));
   await ready(el);
@@ -2774,7 +2866,7 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
+    ["Any kind", "Open", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
     "Correction or credit",
   ],
 ])(
@@ -2782,11 +2874,13 @@ it.each([
   async (chip, param, choice, labels, shownAs) => {
     const { el, fetcher } = await mount();
     await ready(el);
-    expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(labels[0]);
+    expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(
+      labels[chip === "kind" ? 1 : 0],
+    );
     const rows = [...(await openSheet(el, chip)).querySelectorAll("[data-choice]")];
     expect(rows.map(rowLabel)).toEqual(labels);
     expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(
-      labels.map((_, index) => String(index === 0)),
+      labels.map((_, index) => String(index === (chip === "kind" ? 1 : 0))),
     );
     await userEvent.click(rows.find((r) => r.getAttribute("data-choice") === choice)!);
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
@@ -2795,6 +2889,7 @@ it.each([
       q: "",
       page: "0",
       preset: "today",
+      type: "open",
       [param]: choice,
     });
     expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(shownAs);
@@ -2803,7 +2898,7 @@ it.each([
     expect(requests(fetcher)).toHaveLength(2);
     await pick(el, chip, "any");
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
-    expect(requests(fetcher)[2]!.searchParams.has(param)).toBe(false);
+    expect(requests(fetcher)[2]!.searchParams.get(param)).toBe(chip === "kind" ? "all" : null);
   },
 );
 it.each([
@@ -2818,18 +2913,12 @@ it.each([
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
     expect(requests(fetcher)[1]!.searchParams.get("staffId")).toBe("staff-2");
     await ready(el);
-    const next = findBillApi(async (url) =>
-      json(
-        url.pathname.endsWith("options")
-          ? { ...billOptions, transactionStaff: staff }
-          : url.pathname === "/api/bills"
-            ? listPage([])
-            : { ...listPage([transactionRow()]), dates: resolvedDates },
-      ),
+    const next = findBillApi(async () =>
+      json({ ...listPage([transactionRow()]), transactionStaff: staff, dates: null }),
     );
     el.api = next.api;
-    await vi.waitFor(() => expect(requests(next.fetcher)).toHaveLength(1));
-    expect(requests(next.fetcher)[0]!.searchParams.get("staffId")).toBe(staffId);
+    await vi.waitFor(() => expect(requests(next.fetcher)).toHaveLength(staffId ? 1 : 2));
+    expect(requests(next.fetcher).at(-1)!.searchParams.get("staffId")).toBe(staffId);
     await ready(el);
     const sheet = sheetOf(el, "staff")!;
     await sheet.updateComplete;
@@ -2845,7 +2934,7 @@ it("offers no Show more when every sale is shown, and says when nothing matches"
   expect(el.shadowRoot!.querySelector("[data-list-more]")).toBeNull();
   const empty = await mount(answering([], 0));
   await vi.waitFor(() =>
-    expect(words(empty.el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results"),
+    expect(words(empty.el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No open bills"),
   );
   expect(
     empty.el.shadowRoot!.querySelector("[data-list-empty] .empty-read-message[role=status]"),
@@ -2870,65 +2959,6 @@ const openCorrection = (patch: Record<string, unknown> = {}) => ({
   ...patch,
 });
 
-it("lists the refunds under way in a lifted strip whose sheet opens the one chosen", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const correction = {
-    id: "correction-1",
-    saleId: "sale-1",
-    state: "open",
-    gross: "6.05",
-    moneyBack: "2.00",
-    pending: "0.00",
-    left: "4.05",
-    reason: "Overcharged",
-    openedAt: "2026-10-15T12:00:00Z",
-    correctiveSaleId: null,
-    legs: [],
-    invoiceNumber: "T/0012",
-  };
-  const waiting = openCorrection({ id: "correction-2", invoiceNumber: "T/0013", pending: "15.00" });
-  const { el, fetcher } = await mount(findBillApi(undefined, [waiting, correction]));
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(words(strip.querySelector("[data-strip-title]"))).toBe("2 refunds under way");
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
-    "T/0013 · €15.00 waiting for the card company",
-  );
-  const chevron = strip.querySelector('[slot="trigger"] wt-icon')!;
-  expect([chevron.getAttribute("name"), chevron.getAttribute("size")]).toEqual([
-    "chevron-right",
-    "lg",
-  ]);
-  expect(strip.getAttribute("sheet-heading")).toBe("Refunds under way");
-  await strip.updateComplete;
-  expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
-    "2 refunds under way, T/0013 · €15.00 waiting for the card company, open the list",
-  );
-  expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1);
-  await openSheet(el, "refunds-strip");
-  const button = el.shadowRoot!.querySelector<HTMLElement>('[data-correction="correction-1"]')!;
-  expect(menuRow(button)).toEqual({
-    label: "T/0012 · 15 Oct 14:00 · Overcharged · Left to refund",
-    value: "€4.05",
-    chevron: true,
-  });
-  expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-2"]')!)).toEqual({
-    label: "T/0013 · 15 Oct 14:00 · Overcharged · Waiting for the card company",
-    value: "€15.00",
-    chevron: true,
-  });
-  const opened = vi.fn();
-  el.addEventListener("find-refund-open", opened);
-  await userEvent.click(button);
-  expect(opened.mock.calls[0]![0].detail).toEqual({ saleId: "sale-1" });
-  expect(menuOpen(strip)).toBe(false);
-});
-
 const waitingRefund = (patch: Record<string, unknown> = {}) => ({
   id: "refund-1",
   saleId: "sale-20",
@@ -2943,335 +2973,6 @@ const waitingRefund = (patch: Record<string, unknown> = {}) => ({
   ...patch,
 });
 
-it("counts card refunds still waiting beside the corrections, and a refund's row opens its sale", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const { el } = await mount(findBillApi(undefined, [openCorrection()], [waitingRefund()]));
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(words(strip.querySelector("[data-strip-title]"))).toBe("2 refunds under way");
-  await openSheet(el, "refunds-strip");
-  const row = el.shadowRoot!.querySelector<HTMLElement>('[data-refund="refund-1"]')!;
-  expect(menuRow(row)).toEqual({
-    label: "T/0020 · 16 Oct 10:30 · Waiting for the card company",
-    value: "€11.50",
-    chevron: true,
-  });
-  const opened = vi.fn();
-  el.addEventListener("find-refund-open", opened);
-  await userEvent.click(row);
-  expect(opened.mock.calls[0]![0].detail).toEqual({ saleId: "sale-20" });
-});
-
-it("says one card refund waits, in Spanish too, when no correction is under way", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const { el } = await mount(findBillApi(undefined, [], [waitingRefund()]));
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(words(strip.querySelector("[data-strip-title]"))).toBe("1 refund under way");
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
-    "T/0020 · €11.50 waiting for the card company",
-  );
-  setLocale("es-ES");
-  await el.updateComplete;
-  await openSheet(el, "refunds-strip");
-  expect(menuRow(el.shadowRoot!.querySelector('[data-refund="refund-1"]')!)).toEqual({
-    label: "T/0020 · 16 oct 10:30 · Pendiente de la tarjeta",
-    value: "11,50\u00a0€",
-    chevron: true,
-  });
-});
-
-it("lists corrections and waiting card refunds as one list, oldest first, the strip naming the first", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const today = openCorrection({
-    pending: "15.00",
-    openedAt: "2026-10-20T09:00:00Z",
-    tableName: "Table 9",
-  });
-  const yesterdays = waitingRefund({
-    id: "refund-yesterday",
-    createdAt: "2026-10-19T20:30:00Z",
-    orderNumber: 44,
-    zoneName: "Bar",
-  });
-  const later = waitingRefund({ id: "refund-later", createdAt: "2026-10-20T10:30:00Z" });
-  const { el } = await mount(findBillApi(undefined, [today], [yesterdays, later]));
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
-    "Bar · No. 44 · €11.50 waiting for the card company",
-  );
-  await openSheet(el, "refunds-strip");
-  const order = [...strip.querySelectorAll<HTMLElement>("[data-row-choice]")].map(
-    (row) => row.dataset.refund ?? row.dataset.correction,
-  );
-  expect(order).toEqual(["refund-yesterday", "correction-1", "refund-later"]);
-});
-
-it.each([
-  [
-    "a table",
-    { tableName: "Table 9" },
-    "Table 9 · €15.00 waiting for the card company",
-    "Table 9 · 15,00 € pendientes de la tarjeta",
-  ],
-  [
-    "a counter order",
-    { orderNumber: 44 },
-    "No. 44 · €15.00 waiting for the card company",
-    "N.º 44 · 15,00 € pendientes de la tarjeta",
-  ],
-  [
-    "a customer alone",
-    { customerName: "Garcia Lopez SL" },
-    "Garcia Lopez SL · €15.00 waiting for the card company",
-    "Garcia Lopez SL · 15,00 € pendientes de la tarjeta",
-  ],
-  [
-    "no place",
-    {},
-    "T/0013 · €15.00 waiting for the card company",
-    "T/0013 · 15,00 € pendientes de la tarjeta",
-  ],
-] as const)(
-  "names the place of a refund at %s in the strip",
-  async (_, place, english, spanish) => {
-    const { el } = await mount(
-      findBillApi(undefined, [
-        openCorrection({ invoiceNumber: "T/0013", pending: "15.00", ...place }),
-      ]),
-    );
-    await ready(el);
-    const strip = await vi.waitFor(() => {
-      const found = sheetOf(el, "refunds-strip");
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    expect(words(strip.querySelector("[data-strip-detail]"))).toBe(english);
-    setLocale("es-ES");
-    await el.updateComplete;
-    expect(words(strip.querySelector("[data-strip-detail]"))).toBe(spanish);
-  },
-);
-
-it("says one refund under way and what is left to refund", async () => {
-  const { el } = await mount(findBillApi(undefined, [openCorrection()]));
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  expect(words(strip.querySelector("[data-strip-title]"))).toBe("1 refund under way");
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe("T/0012 · €4.05 left to refund");
-});
-
-it("says in Spanish, in a short line, that a refund waits for the card company", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const { el } = await mount(
-    findBillApi(undefined, [openCorrection({ invoiceNumber: "T/0013", pending: "15.00" })]),
-  );
-  setLocale("es-ES");
-  await ready(el);
-  const strip = await vi.waitFor(() => {
-    const found = sheetOf(el, "refunds-strip");
-    expect(found).not.toBeNull();
-    return found!;
-  });
-  await el.updateComplete;
-  expect(words(strip.querySelector("[data-strip-detail]"))).toBe(
-    "T/0013 · 15,00 € pendientes de la tarjeta",
-  );
-  await openSheet(el, "refunds-strip");
-  expect(menuRow(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toEqual({
-    label: "T/0013 · 15 oct 14:00 · Overcharged · Pendiente de la tarjeta",
-    value: "15,00\u00a0€",
-    chevron: true,
-  });
-});
-
-it("shows no corrections section when none is under way", async () => {
-  const { el, fetcher } = await mount();
-  await ready(el);
-  await vi.waitFor(() => expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(1));
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-corrections]")).toBeNull();
-});
-
-it("writes a reason exactly as typed, even one holding replacement patterns", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-10-20T12:00:00Z"));
-  const reason = "Paid $& twice {left}";
-  const { el } = await mount(findBillApi(undefined, [openCorrection({ reason })]));
-  await ready(el);
-  await openSheet(el, "refunds-strip");
-  expect(rowLabel(el.shadowRoot!.querySelector('[data-correction="correction-1"]')!)).toBe(
-    `T/0012 · 15 Oct 14:00 · ${reason} · Left to refund`,
-  );
-});
-
-it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole at phone width", async () => {
-  const previous = { width: innerWidth, height: innerHeight };
-  await page.viewport(390, 844);
-  try {
-    const long = openCorrection({
-      id: "correction-2",
-      reason: "Dish sent back cold, customer asked for the whole table's mains refunded",
-    });
-    const { el } = await mount(findBillApi(undefined, [openCorrection(), long]));
-    await ready(el);
-    const strip = await openSheet(el, "refunds-strip");
-    const trigger = strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
-    const style = getComputedStyle(trigger);
-    const probe = document.createElement("div");
-    probe.style.background = "var(--wt-color-surface-lifted)";
-    el.parentElement!.append(probe);
-    const lifted = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    expect([style.borderRadius, style.backgroundColor]).toEqual(["10px", lifted]);
-    const title = getComputedStyle(strip.querySelector("[data-strip-title]")!);
-    const detail = getComputedStyle(strip.querySelector("[data-strip-detail]")!);
-    expect([title.fontSize, title.fontWeight, detail.fontSize]).toEqual(["14px", "600", "14px"]);
-    expect(trigger.getBoundingClientRect().height).toBeCloseTo(58, 0);
-    expect(detail.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
-    const box = trigger.getBoundingClientRect();
-    const panel = el.getBoundingClientRect();
-    expect([box.left - panel.left, panel.right - box.right]).toEqual([12, 12]);
-    const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
-    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-correction]")];
-    expect(rows).toHaveLength(2);
-    for (const row of rows) {
-      const drawn = row.getBoundingClientRect();
-      expect([drawn.left - sheet.left, sheet.right - drawn.right]).toEqual([1, 1]);
-    }
-    const text = rows[1]!
-      .querySelector("wt-menu-row")!
-      .shadowRoot!.querySelector<HTMLElement>(".label")!;
-    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
-    expect(text.getBoundingClientRect().height).toBeGreaterThan(
-      rows[0]!
-        .querySelector("wt-menu-row")!
-        .shadowRoot!.querySelector(".label")!
-        .getBoundingClientRect().height,
-    );
-  } finally {
-    await page.viewport(previous.width, previous.height);
-  }
-});
-
-const unbroken = "RestauranteGarciaLopezEventos".repeat(3);
-it.each([
-  ["refunds-strip", "customer", { customerName: unbroken }, {}],
-  ["refunds-strip", "table", { tableName: unbroken }, {}],
-  ["owed-strip", "table", {}, { tables: [unbroken] as string[] }],
-  ["owed-strip", "customer", {}, { label: unbroken }],
-] as const)(
-  "keeps the %s and its chevron inside a 390 px screen when a %s name is one long word",
-  async (name, _, place, bill) => {
-    const previous = { width: innerWidth, height: innerHeight };
-    await page.viewport(390, 844);
-    try {
-      const { el } = await mount(
-        findBillApi(
-          async (url) =>
-            json(
-              url.pathname.endsWith("options")
-                ? billOptions
-                : url.pathname === "/api/bills"
-                  ? listPage([billRow(bill)], 1)
-                  : { ...listPage([transactionRow()]), dates: resolvedDates },
-            ),
-          [openCorrection(place)],
-        ),
-      );
-      await ready(el);
-      const strip = await vi.waitFor(() => {
-        const found = sheetOf(el, name);
-        expect(found).not.toBeNull();
-        return found!;
-      });
-      await strip.updateComplete;
-      expect(words(strip.querySelector("[data-strip-detail]"))).toContain(unbroken);
-      const trigger = strip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
-      const chevron = strip.querySelector('wt-icon[name="chevron-right"]')!;
-      const box = trigger.getBoundingClientRect();
-      expect([el.getBoundingClientRect().right - box.right, box.right]).toEqual([12, 378]);
-      expect(chevron.getBoundingClientRect().right).toBeLessThanOrEqual(box.right);
-    } finally {
-      await page.viewport(previous.width, previous.height);
-    }
-  },
-);
-
-it("offers Retry when the corrections cannot be read, still loading the bills", async () => {
-  let fail = true;
-  const source = findBillApi(async (url) =>
-    json(
-      url.pathname.endsWith("options")
-        ? billOptions
-        : url.pathname === "/api/bills"
-          ? listPage()
-          : { ...listPage([transactionRow()]), dates: resolvedDates },
-    ),
-  );
-  const answer = source.fetcher.getMockImplementation()!;
-  source.fetcher.mockImplementation(async (url, init) =>
-    new URL(String(url), location.origin).pathname === "/api/invoice-corrections"
-      ? fail
-        ? json({ error: { code: "server.internal" } }, 500)
-        : json({ corrections: [openCorrection()], waitingRefunds: [] })
-      : answer(url, init),
-  );
-  const { el, fetcher } = await mount(source);
-  const bills = await ready(el);
-  expect(bills).toHaveLength(1);
-  const section = () => el.shadowRoot!.querySelector("[data-corrections]")!;
-  await vi.waitFor(() =>
-    expect(words(section().querySelector('[role="alert"]'))).toBe("The list could not be loaded."),
-  );
-  fail = false;
-  await userEvent.click(
-    section().querySelector<HTMLElement>("[data-corrections-error] [data-first-read-retry]")!,
-  );
-  await vi.waitFor(() =>
-    expect(section().querySelector('[data-correction="correction-1"]')).not.toBeNull(),
-  );
-  expect(section().querySelector('[role="alert"]')).toBeNull();
-  expect(requests(fetcher, "/api/invoice-corrections")).toHaveLength(2);
-});
-
-const untilAborted = (signal?: AbortSignal | null) =>
-  new Promise<Response>((_, reject) =>
-    signal?.addEventListener("abort", () => reject(signal.reason)),
-  );
-const owedSource = (rows: unknown[], fail = () => false) =>
-  findBillApi(async (url) =>
-    url.pathname === "/api/bills" && fail()
-      ? json({ error: { code: "server.internal" } }, 500)
-      : json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage(rows, rows.length)
-              : { ...listPage([transactionRow()]), dates: resolvedDates },
-        ),
-  );
 const departed = billRow({
   workingOrderId: "bill-owed",
   partyId: "party-1",
@@ -3286,987 +2987,6 @@ const departed = billRow({
   departedAt: "2026-10-15T21:30:00Z",
   collectionStatus: "left_without_paying",
 });
-const counterRow = (state: BillState) =>
-  billRow({
-    workingOrderId: `counter-${state}`,
-    tables: [],
-    label: "Riley",
-    state,
-    orderStatus:
-      state === "held" ? "open" : state === "paid-not-handed-over" ? "settled" : "placed",
-  });
-
-it("shows one list of finished sales with no tabs, and reads unpaid bills and counter orders once", async () => {
-  const { el, fetcher } = await mount(owedSource([]));
-  await ready(el);
-  expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
-  expect(shown(el)).toHaveLength(1);
-  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(1));
-  expect(Object.fromEntries(requests(fetcher, "/api/bills")[0]!.searchParams)).toEqual({
-    q: "",
-    page: "0",
-    sort: "openedAt",
-    direction: "descending",
-    owed: "true",
-    counter: "true",
-  });
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-owed]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-counter-orders]")).toBeNull();
-});
-
-it.each([
-  [
-    "a bill guests left owing",
-    departed,
-    "[data-owed]",
-    "Unpaid bills",
-    "T4 · Ana · €30.00 owed · Left without paying on 15 Oct 2026",
-    { label: "T4 · Ana · Left without paying on 15 Oct 2026", value: "€30.00", chevron: true },
-  ],
-  [
-    "a parked counter order",
-    counterRow("held"),
-    "[data-counter-orders]",
-    "Counter orders",
-    "#42 · Counter · Riley · €25.10 · Parked",
-    { label: "#42 · Riley · Parked", value: "€25.10", chevron: true },
-  ],
-  [
-    "a presented counter order",
-    counterRow("unpaid"),
-    "[data-counter-orders]",
-    "Counter orders",
-    "#42 · Counter · Riley · €25.10 · Unpaid",
-    { label: "#42 · Riley · Unpaid", value: "€25.10", chevron: true },
-  ],
-  [
-    "a counted counter order awaiting a card answer",
-    { ...counterRow("unpaid"), countedPending: true, stillOwed: "0.00" },
-    "[data-counter-orders]",
-    "Counter orders",
-    "#42 · Counter · Riley · €25.10 · Pending: no answer yet",
-    { label: "#42 · Riley · Pending: no answer yet", value: "€25.10", chevron: true },
-  ],
-  [
-    "a paid counter order not handed over",
-    counterRow("paid-not-handed-over"),
-    "[data-counter-orders]",
-    "Counter orders",
-    "#42 · Counter · Riley · €25.10 · Paid, not handed over",
-    { label: "#42 · Riley · Paid, not handed over", value: "€25.10", chevron: true },
-  ],
-] as const)(
-  "lists %s in the bills strip above the sales and opens it as a bill from its sheet",
-  async (_, row, section, heading, words, sheetRow) => {
-    const { el } = await mount(owedSource([row]));
-    await ready(el);
-    const strip = await openSheet(el, "owed-strip");
-    expect(strip.querySelector("[data-strip-title]")!.textContent).toBe("1 bill still open");
-    expect(strip.querySelector("[data-strip-detail]")!.textContent).toBe(words);
-    const button = el.shadowRoot!.querySelector<HTMLElement>(
-      `${section} [data-bill="${row.workingOrderId}"]`,
-    )!;
-    expect(el.shadowRoot!.querySelector(section)!.getAttribute("aria-label")).toBe(heading);
-    expect(menuRow(button)).toEqual(sheetRow);
-    const opened = vi.fn();
-    el.addEventListener("find-bill-open", opened);
-    el.busy = true;
-    await el.updateComplete;
-    expect((button as HTMLElement & { disabled: boolean }).disabled).toBe(true);
-    el.busy = false;
-    await el.updateComplete;
-    await userEvent.click(button);
-    expect(opened).toHaveBeenCalledOnce();
-    expect(opened.mock.calls[0]![0].detail).toEqual({ row });
-    expect(menuOpen(strip)).toBe(false);
-  },
-);
-
-it.each([
-  ["owed-strip", "[data-bill]"],
-  ["refunds-strip", "[data-correction]"],
-])("paints the %s sheet's rows muted and untappable while the till is busy", async (name, rows) => {
-  const { el } = await mount(
-    findBillApi(
-      async (url) =>
-        json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage([departed], 1)
-              : { ...listPage([transactionRow()]), dates: resolvedDates },
-        ),
-      [openCorrection()],
-    ),
-  );
-  await ready(el);
-  await openSheet(el, name);
-  const button = el.shadowRoot!.querySelector<HTMLButtonElement>(rows)!;
-  el.busy = true;
-  await el.updateComplete;
-  expect(button.disabled).toBe(true);
-  await userEvent.hover(button, { force: true });
-  await expect.poll(() => button.matches(":hover")).toBe(true);
-  expect(button.matches(":hover")).toBe(true);
-  const style = getComputedStyle(button);
-  expect([style.color, style.backgroundColor, style.cursor]).toEqual([
-    tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
-    "rgba(0, 0, 0, 0)",
-    "not-allowed",
-  ]);
-  el.busy = false;
-  await el.updateComplete;
-  expect(getComputedStyle(button).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
-});
-
-it.each([
-  ["held", "Aparcado"],
-  ["part-paid", "Pagado en parte"],
-  ["paid-not-handed-over", "Pagado, sen entregar"],
-] as const)("shows the Galician status of a %s counter order", async (state, status) => {
-  const { el } = await mount(owedSource([counterRow(state)]), "gl-ES");
-  await ready(el);
-  const strip = await openSheet(el, "owed-strip");
-  expect(rowLabel(strip.querySelector("[data-counter-orders] [data-bill]")!)).toBe(
-    `#42 · Riley · ${status}`,
-  );
-});
-
-it("names the unpaid bills and counter orders in Spanish", async () => {
-  const { el } = await mount(owedSource([departed, counterRow("held")]));
-  setLocale("es-ES");
-  await ready(el);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-counter-orders]")).not.toBeNull(),
-  );
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-owed]")!.getAttribute("aria-label")).toBe(
-    "Cuentas sin pagar",
-  );
-  expect(el.shadowRoot!.querySelector("[data-counter-orders]")!.getAttribute("aria-label")).toBe(
-    "Pedidos de mostrador",
-  );
-  expect(el.shadowRoot!.querySelector("[data-strip-title]")!.textContent).toBe(
-    "2 cuentas abiertas",
-  );
-  const strip = sheetOf(el, "owed-strip")!;
-  await strip.updateComplete;
-  expect(strip.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label")).toBe(
-    "2 cuentas abiertas, T4 · Ana · Debe 30,00\u00a0€ · Se fueron sin pagar el 15 oct 2026, abrir la lista",
-  );
-});
-
-it.each([
-  ["en-GB", "Unpaid bills", "Counter orders", "Unpaid bills and counter orders"],
-  [
-    "es-ES",
-    "Cuentas sin pagar",
-    "Pedidos de mostrador",
-    "Cuentas sin pagar y pedidos de mostrador",
-  ],
-])(
-  "heads the bills sheet's table rows and counter rows each with its own small capitals (%s)",
-  async (language, unpaid, counter, sheetName) => {
-    const { el } = await mount(owedSource([departed, counterRow("held")]));
-    setLocale(language);
-    await ready(el);
-    const strip = await openSheet(el, "owed-strip");
-    const sheet = actionSheetPart(strip.shadowRoot!, "sheet");
-    expect(sheet.querySelector("h2")).toBeNull();
-    expect(sheet.getAttribute("aria-label")).toBe(sheetName);
-    for (const [section, heading] of [
-      ["[data-owed]", unpaid],
-      ["[data-counter-orders]", counter],
-    ] as const) {
-      const group = el.shadowRoot!.querySelector(section)!;
-      const shown = group.querySelector<HTMLElement>("[data-section-heading]")!;
-      expect(words(shown)).toBe(heading);
-      expect(getComputedStyle(shown).textTransform).toBe("uppercase");
-      expect(shown.getBoundingClientRect().height).toBeGreaterThan(0);
-      expect(shown.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        group.querySelector("[data-bill]")!.getBoundingClientRect().top,
-      );
-      expect(group.getAttribute("aria-label")).toBe(heading);
-    }
-  },
-);
-
-it("opens unpaid bills below the search field at 1024 px", async () => {
-  await pageAt(1024, 800);
-  try {
-    const { el } = await mount(owedSource([departed]));
-    await ready(el);
-    const band = el.shadowRoot!.querySelector<HTMLElement>(".band")!;
-    const stripHost = sheetOf(el, "owed-strip")!;
-    expect(stripHost.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      band.getBoundingClientRect().bottom,
-    );
-    const strip = await openSheet(el, "owed-strip");
-    await vi.waitFor(() => {
-      const panel = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
-      expect(panel.height).toBeGreaterThan(0);
-      expect(panel.top).toBeGreaterThanOrEqual(strip.getBoundingClientRect().bottom);
-      expect(panel.bottom).toBeLessThanOrEqual(innerHeight);
-    });
-  } finally {
-    await resetPage();
-  }
-});
-
-it("keeps the Counter orders heading at the top of the long bills sheet's scroll area while its rows show", async () => {
-  await pageAt(390, 844);
-  try {
-    const unpaid = Array.from({ length: 12 }, (_, index) =>
-      billRow({ ...departed, workingOrderId: `owed-${index + 1}`, tables: [`T${index + 1}`] }),
-    );
-    const counter = Array.from({ length: 20 }, (_, index) => counterOrder(index + 1));
-    const { el } = await mount(owedSource([...unpaid, ...counter]));
-    await ready(el);
-    const strip = await openSheet(el, "owed-strip");
-    const scroller = actionSheetPart(strip.shadowRoot!, "rows");
-    const heading = el.shadowRoot!.querySelector<HTMLElement>(
-      "[data-counter-orders] [data-section-heading]",
-    )!;
-    scroller.scrollTop = scroller.scrollHeight;
-    await vi.waitFor(() =>
-      expect(scroller.scrollTop).toBe(scroller.scrollHeight - scroller.clientHeight),
-    );
-    expect(scroller.scrollTop).toBeGreaterThan(0);
-    expect(heading.getBoundingClientRect().top).toBeCloseTo(
-      scroller.getBoundingClientRect().top,
-      1,
-    );
-    expect(getComputedStyle(heading).backgroundColor).toBe(
-      tokenColour(el.shadowRoot!, "--wt-color-surface"),
-    );
-    const box = heading.getBoundingClientRect();
-    expect(el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.bottom - 1)).toBe(heading);
-  } finally {
-    await resetPage();
-  }
-});
-
-it.each(["staff", "kind"])(
-  "draws the short %s sheet's rows 52 px tall with --wt-space-5 under the last one and nothing to scroll",
-  async (chip) => {
-    await pageAt(390, 844);
-    try {
-      const { el } = await mount();
-      await ready(el);
-      const menu = await openSheet(el, chip);
-      const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
-      const scroller = actionSheetPart(menu.shadowRoot!, "rows");
-      const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
-      for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
-      expect(
-        sheet.getBoundingClientRect().bottom - rows.at(-1)!.getBoundingClientRect().bottom,
-      ).toBeCloseTo(24, 1);
-      expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
-    } finally {
-      await resetPage();
-    }
-  },
-);
-
-it("draws the bills strip's line whole at 390 px in Spanish, wrapping it rather than cutting the amount", async () => {
-  const face = await loadPhoneFont();
-  try {
-    await pageAt(390, 844);
-    const long = billRow({
-      ...departed,
-      tables: ["Terrace 12"],
-      partyName: "The Ruiz Fernandez family",
-      stillOwed: "1234.50",
-    });
-    const { el, host } = await mount(owedSource([long]));
-    host.style.setProperty("--wt-font-family", PHONE_FONT);
-    setLocale("es-ES");
-    await ready(el);
-    const detail = await vi.waitFor(() => {
-      const found = sheetOf(el, "owed-strip")?.querySelector<HTMLElement>("[data-strip-detail]");
-      expect(found).toBeTruthy();
-      return found!;
-    });
-    await el.updateComplete;
-    expect(words(detail)).toBe(
-      "Terrace 12 · The Ruiz Fernandez family · Debe 1234,50 € · Se fueron sin pagar el 15 oct 2026",
-    );
-    expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
-    expect(new Set(textRects(detail).map((rect) => Math.round(rect.top))).size).toBeGreaterThan(1);
-  } finally {
-    document.fonts.delete(face);
-    await resetPage();
-  }
-});
-
-it.each([
-  ["en-GB", "Unpaid bills and counter orders", "The list could not be loaded."],
-  ["es-ES", "Cuentas sin pagar y pedidos de mostrador", "No se pudo cargar la lista."],
-])(
-  "offers one Retry under one heading when the unpaid bills and counter orders cannot be read (%s)",
-  async (language, heading, words) => {
-    let fail = true;
-    const { el, fetcher } = await mount(owedSource([departed, counterRow("held")], () => fail));
-    setLocale(language);
-    expect(await ready(el)).toHaveLength(1);
-    const alerts = () => el.shadowRoot!.querySelectorAll('[data-owed-error] [role="alert"]');
-    await vi.waitFor(() => expect(alerts()).toHaveLength(1));
-    await el.updateComplete;
-    expect(alerts()[0]!.textContent?.trim()).toBe(words);
-    expect(el.shadowRoot!.querySelector("[data-owed-error] [data-danger-icon]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-owed-error] h2")!.textContent).toBe(heading);
-    expect(
-      el.shadowRoot!.querySelectorAll("[data-owed-error] [data-first-read-retry]"),
-    ).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector("[data-owed]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-counter-orders]")).toBeNull();
-    fail = false;
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]")!,
-    );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-owed] [data-bill="bill-owed"]')).not.toBeNull(),
-    );
-    expect(
-      el.shadowRoot!.querySelector('[data-counter-orders] [data-bill="counter-held"]'),
-    ).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-    expect(requests(fetcher, "/api/bills")).toHaveLength(2);
-  },
-);
-
-it("shows no earlier row once a refresh of the unpaid bills and counter orders fails, nor while its Retry waits", async () => {
-  let bills: "answer" | "fail" | "wait" = "answer";
-  const { el } = await mount(
-    findBillApi(async (url, signal) => {
-      if (url.pathname === "/api/bills" && bills === "fail")
-        return json({ error: { code: "server.internal" } }, 500);
-      if (url.pathname === "/api/bills" && bills === "wait") return untilAborted(signal);
-      return json(
-        url.pathname.endsWith("options")
-          ? billOptions
-          : url.pathname === "/api/bills"
-            ? listPage([departed, counterRow("held")], 2)
-            : { ...listPage([transactionRow()]), dates: resolvedDates },
-      );
-    }),
-  );
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2));
-  bills = "fail";
-  el.active = false;
-  await el.updateComplete;
-  el.active = true;
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-error]")).not.toBeNull());
-  expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);
-  expect(el.shadowRoot!.querySelectorAll("[data-owed-error] [data-first-read-retry]")).toHaveLength(
-    1,
-  );
-  bills = "wait";
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]")!,
-  );
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
-  expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);
-});
-
-it("shows none of the old API's rows once the API is replaced, while the new reads wait or fail", async () => {
-  const { el } = await mount(
-    findBillApi(
-      async (url) =>
-        json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : url.pathname === "/api/bills"
-              ? listPage([departed, counterRow("held")], 2)
-              : { ...listPage([transactionRow()]), dates: resolvedDates },
-        ),
-      [openCorrection()],
-    ),
-  );
-  await ready(el);
-  await vi.waitFor(() => {
-    expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2);
-    expect(el.shadowRoot!.querySelectorAll("[data-correction]")).toHaveLength(1);
-  });
-  const next = findBillApi(async (url, signal) =>
-    url.pathname === "/api/bills"
-      ? untilAborted(signal)
-      : json(
-          url.pathname.endsWith("options")
-            ? billOptions
-            : { ...listPage([transactionRow()]), dates: resolvedDates },
-        ),
-  );
-  const answer = next.fetcher.getMockImplementation()!;
-  next.fetcher.mockImplementation(async (url, init) =>
-    new URL(String(url), location.origin).pathname === "/api/invoice-corrections"
-      ? json({ error: { code: "server.internal" } }, 500)
-      : answer(url, init),
-  );
-  el.api = next.api;
-  await vi.waitFor(() => {
-    expect(requests(next.fetcher, "/api/bills")).toHaveLength(1);
-    expect(
-      el.shadowRoot!.querySelector("[data-corrections-error] [data-first-read-retry]"),
-    ).not.toBeNull();
-  });
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(0);
-  expect(el.shadowRoot!.querySelectorAll("[data-correction]")).toHaveLength(0);
-});
-
-it("tells two unnamed counter orders apart by their order numbers", async () => {
-  const unnamed = (orderNumber: number) =>
-    billRow({
-      workingOrderId: `counter-${orderNumber}`,
-      orderNumber,
-      tables: [],
-      label: null,
-      state: "held",
-    });
-  const { el } = await mount(owedSource([unnamed(41), unnamed(43)]));
-  await ready(el);
-  const texts = await vi.waitFor(() => {
-    const found = [...el.shadowRoot!.querySelectorAll("[data-counter-orders] [data-bill]")];
-    expect(found).toHaveLength(2);
-    return found.map(rowLabel);
-  });
-  expect(texts).toEqual(["#41 · Parked", "#43 · Parked"]);
-});
-
-const counterOrder = (index: number) =>
-  billRow({
-    workingOrderId: `counter-${index}`,
-    orderNumber: index,
-    tables: [],
-    label: null,
-    state: "held",
-  });
-const pagedSource = (nextPage: () => boolean | Promise<boolean> = () => true) => {
-  const first = Array.from({ length: 50 }, (_, index) => counterOrder(index + 1));
-  const last = billRow({
-    workingOrderId: "counter-51",
-    orderNumber: 51,
-    tables: [],
-    label: null,
-    state: "paid-not-handed-over",
-    orderStatus: "settled",
-  });
-  return findBillApi(async (url) => {
-    if (url.pathname.endsWith("options")) return json(billOptions);
-    if (url.pathname !== "/api/bills")
-      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-    if (url.searchParams.get("page") === "0") return json(listPage(first, 51, 0));
-    return (await nextPage())
-      ? json(listPage([first[49], last], 51, 1))
-      : json({ error: { code: "server.internal" } }, 500);
-  });
-};
-
-it("reads the next page of unpaid bills and counter orders when more exist than are shown", async () => {
-  let failMore = true;
-  const { el, fetcher } = await mount(pagedSource(() => !failMore));
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  expect(el.shadowRoot!.querySelector('[data-bill="counter-51"]')).toBeNull();
-  const strip = await openSheet(el, "owed-strip");
-  const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  expect(words(more)).toBe("Show more");
-  await userEvent.click(more);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
-  expect(bills()).toHaveLength(50);
-  expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
-  failMore = false;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-bill="counter-51"]')).not.toBeNull(),
-  );
-  expect(bills()).toHaveLength(51);
-  expect(el.shadowRoot!.querySelector("[data-owed-more]")).toBeNull();
-  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-  expect(menuOpen(strip)).toBe(true);
-  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
-    "0",
-    "1",
-    "1",
-  ]);
-});
-
-it("draws Show more as a centred link in the brand text colour, 15 semibold, with no ›", async () => {
-  const { el } = await mount(pagedSource());
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
-  const strip = await openSheet(el, "owed-strip");
-  const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  const style = getComputedStyle(more);
-  expect([style.color, style.fontSize, style.fontWeight]).toEqual([
-    tokenColour(el.shadowRoot!, "--wt-color-primary-text"),
-    "15px",
-    "600",
-  ]);
-  expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
-  const row = more.getBoundingClientRect();
-  const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
-  // The sheet's own line runs down each side.
-  expect([row.left - sheet.left, sheet.right - row.right]).toEqual([1, 1]);
-  const [text] = textRects(more);
-  expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(
-    1,
-  );
-});
-
-it("reaches Show more and Retry from the keyboard, keeping the sheet open and focus in it", async () => {
-  let failMore = true;
-  const { el, fetcher } = await mount(pagedSource(() => !failMore));
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  const strip = await openSheet(el, "owed-strip");
-  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
-  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
-  await userEvent.keyboard("{End}");
-  expect(focused()!.hasAttribute("data-owed-more")).toBe(true);
-  expect(focused()!.getAttribute("role")).toBe("menuitem");
-  expect(words(focused()!)).toBe("Show more");
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(focused()?.hasAttribute("data-owed-retry")).toBe(true));
-  expect(focused()!.matches("[data-first-read-failed] [data-first-read-retry]")).toBe(true);
-  expect(words(focused()!)).toBe("Try again");
-  expect(menuOpen(strip)).toBe(true);
-  expect(words(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
-    "More results could not be loaded.",
-  );
-  const failed = focused()!.closest("[data-first-read-failed]")!;
-  expect(
-    actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect().bottom -
-      failed.getBoundingClientRect().bottom,
-  ).toBeGreaterThanOrEqual(8);
-  await userEvent.keyboard("{Home}");
-  expect(focused()?.dataset.bill).toBe("counter-1");
-  await userEvent.keyboard("{End}");
-  expect(focused()?.hasAttribute("data-owed-retry")).toBe(true);
-  failMore = false;
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
-  expect(menuOpen(strip)).toBe(true);
-  expect(el.shadowRoot!.querySelector("[data-owed-more], [data-owed-retry]")).toBeNull();
-  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
-    "0",
-    "1",
-    "1",
-  ]);
-});
-
-const partyBill = (index: number) =>
-  billRow({
-    workingOrderId: `party-${index}`,
-    partyId: `party-${index}`,
-    partyName: "Ana",
-    tables: ["T4"],
-    label: null,
-    state: "unpaid",
-    departedAt: "2026-10-15T21:30:00Z",
-  });
-const firstFifty = Array.from({ length: 50 }, (_, index) => counterOrder(index + 1));
-const pagesSource = (pages: Record<string, { rows: BillRow[]; total: number }>) =>
-  findBillApi(async (url) => {
-    if (url.pathname.endsWith("options")) return json(billOptions);
-    if (url.pathname !== "/api/bills")
-      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-    const page = url.searchParams.get("page")!;
-    return json(listPage(pages[page]!.rows, pages[page]!.total, Number(page)));
-  });
-async function pressPageRow(el: Screen, fetcher: ReturnType<typeof findBillApi>["fetcher"]) {
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-page-row]")).not.toBeNull());
-  const strip = await openSheet(el, "owed-strip");
-  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
-  await userEvent.keyboard("{End}");
-  expect(focused()?.hasAttribute("data-page-row")).toBe(true);
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(2));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector('[data-page-row][aria-busy="true"]')).toBeNull(),
-  );
-  await el.updateComplete;
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(menuOpen(strip)).toBe(true);
-  return focused();
-}
-it("returns focus to Show more when the retried page only repeats bills and more remain", async () => {
-  let failed = false;
-  const { el, fetcher } = await mount(
-    findBillApi(async (url) => {
-      if (url.pathname.endsWith("options")) return json(billOptions);
-      if (url.pathname !== "/api/bills")
-        return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-      if (url.searchParams.get("page") === "0") return json(listPage(firstFifty, 101, 0));
-      if (failed) return json(listPage(firstFifty.slice(48), 101, 1));
-      failed = true;
-      return json({ error: { code: "server.internal" } }, 500);
-    }),
-  );
-  await ready(el);
-  expect((await pressPageRow(el, fetcher))?.hasAttribute("data-first-read-retry")).toBe(true);
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.activeElement?.hasAttribute("data-owed-more")).toBe(true),
-  );
-});
-it.each([
-  [
-    "holding only bills already shown, while more remain, leaves focus on Show more",
-    { 0: { rows: firstFifty, total: 101 }, 1: { rows: firstFifty.slice(48), total: 101 } },
-    "[data-owed-more]",
-  ],
-  [
-    "arriving while more remain focuses its first new bill as the sheet draws it",
-    {
-      0: { rows: firstFifty, total: 101 },
-      1: { rows: [counterOrder(51), partyBill(1)], total: 101 },
-    },
-    '[data-bill="party-1"]',
-  ],
-  [
-    "that is the last and holds only bills already shown focuses the last bill as the sheet draws it",
-    {
-      0: { rows: [...firstFifty.slice(0, 49), partyBill(1)], total: 51 },
-      1: { rows: [partyBill(1)], total: 50 },
-    },
-    '[data-bill="counter-49"]',
-  ],
-])("a later page of bills %s", async (_, pages, target) => {
-  const { el, fetcher } = await mount(pagesSource(pages));
-  await ready(el);
-  const focused = await pressPageRow(el, fetcher);
-  expect(focused).toBe(el.shadowRoot!.querySelector(target));
-});
-it("keeps focus in the sheet when the last page of bills arrives while the till is busy", async () => {
-  const { el, fetcher } = await mount(
-    pagesSource({
-      0: { rows: firstFifty, total: 51 },
-      1: { rows: [firstFifty[49]!, counterOrder(51)], total: 51 },
-    }),
-  );
-  await ready(el);
-  el.busy = true;
-  await el.updateComplete;
-  const focused = await pressPageRow(el, fetcher);
-  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(focused).toBe(el.shadowRoot!.querySelector('[data-sheet="owed-strip"] [role="menu"]'));
-});
-it.each([
-  ["once Show more has read it", false],
-  ["while Show more is reading it", true],
-])(
-  "readAgain reads the second page of bills again %s, and shows it with the first",
-  async (_, reading) => {
-    const counter = (from: number, to: number) =>
-      Array.from({ length: to - from + 1 }, (_, index) => counterOrder(from + index));
-    let pages: Record<string, { rows: BillRow[]; total: number }> = {
-      0: { rows: counter(1, 50), total: 52 },
-      1: { rows: counter(51, 52), total: 52 },
-    };
-    let hold = false;
-    const held: (() => void)[] = [];
-    const { el, fetcher } = await mount(
-      findBillApi(async (url) => {
-        if (url.pathname.endsWith("options")) return json(billOptions);
-        if (url.pathname !== "/api/bills")
-          return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-        const page = url.searchParams.get("page")!;
-        if (hold) await new Promise<void>((release) => held.push(release));
-        return json(listPage(pages[page]!.rows, pages[page]!.total, Number(page)));
-      }),
-    );
-    await ready(el);
-    const bills = () =>
-      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-bill]")].map(
-        (bill) => bill.dataset.bill,
-      );
-    await vi.waitFor(() => expect(bills()).toHaveLength(50));
-    await openSheet(el, "owed-strip");
-    hold = reading;
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-    await vi.waitFor(() => expect(reading ? held : bills()).toHaveLength(reading ? 1 : 52));
-    const before = requests(fetcher, "/api/bills").length;
-    pages = { 0: { rows: counter(2, 51), total: 51 }, 1: { rows: counter(52, 52), total: 51 } };
-    hold = false;
-
-    el.readAgain();
-    held.forEach((release) => release());
-
-    await vi.waitFor(() =>
-      expect(bills()).toEqual(counter(2, 52).map((bill) => bill.workingOrderId)),
-    );
-    expect(
-      requests(fetcher, "/api/bills")
-        .slice(before)
-        .map((url) => url.searchParams.get("page")),
-    ).toEqual(["0", "1"]);
-  },
-);
-it("readAgain failing on the second page of bills shows the first, with Try again", async () => {
-  let failSecond = false;
-  const { el } = await mount(
-    findBillApi(async (url) => {
-      if (url.pathname.endsWith("options")) return json(billOptions);
-      if (url.pathname !== "/api/bills")
-        return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-      const page = Number(url.searchParams.get("page"));
-      if (failSecond && page === 1) throw new TypeError("Failed to fetch");
-      const rows = page === 0 ? firstFifty : [counterOrder(51)];
-      return json(listPage(rows, 51, page));
-    }),
-  );
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-  await vi.waitFor(() => expect(bills()).toHaveLength(51));
-  failSecond = true;
-
-  el.readAgain();
-
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
-  expect(bills()).toHaveLength(50);
-  expect(el.shadowRoot!.querySelector("[data-owed-error]")).toBeNull();
-});
-/** Bills in pages of 50; `hold` keeps a page's answer back until released, `fail` refuses it. */
-const heldBills = (total: number) => {
-  const control = {
-    total,
-    hold: new Set<number>(),
-    fail: new Set<number>(),
-    held: [] as (() => void)[],
-  };
-  const api = findBillApi(async (url) => {
-    if (url.pathname.endsWith("options")) return json(billOptions);
-    if (url.pathname !== "/api/bills")
-      return json({ ...listPage([transactionRow()]), dates: resolvedDates });
-    const page = Number(url.searchParams.get("page"));
-    if (control.hold.has(page)) await new Promise<void>((release) => control.held.push(release));
-    if (control.fail.has(page)) throw new TypeError("Failed to fetch");
-    const from = page * 50 + 1;
-    const rows = Array.from({ length: Math.min(50, control.total - from + 1) }, (_, index) =>
-      counterOrder(from + index),
-    );
-    return json(listPage(rows, control.total, page));
-  });
-  return { api, control };
-};
-it("Show more pressed while readAgain is reading the bills adds its page once the refresh answers", async () => {
-  const { api, control } = heldBills(51);
-  const { el, fetcher } = await mount(api);
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  control.hold.add(0);
-
-  el.readAgain();
-  await vi.waitFor(() => expect(control.held).toHaveLength(1));
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-  control.hold.clear();
-  control.held.forEach((release) => release());
-
-  await vi.waitFor(() => expect(bills()).toHaveLength(51));
-  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
-    "0",
-    "0",
-    "1",
-  ]);
-});
-it("readAgain bringing in the page Show more asked for from the keyboard focuses its first new bill", async () => {
-  const { api, control } = heldBills(51);
-  const { el } = await mount(api);
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
-  const strip = await openSheet(el, "owed-strip");
-  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
-  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
-  await userEvent.keyboard("{End}");
-  expect(focused()?.hasAttribute("data-owed-more")).toBe(true);
-  control.hold.add(1);
-  await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() => expect(control.held).toHaveLength(1));
-
-  el.readAgain();
-  await vi.waitFor(() => expect(control.held).toHaveLength(2));
-  control.held.forEach((release) => release());
-
-  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-51"));
-  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(menuOpen(strip)).toBe(true);
-});
-it("readAgain reading only the bills shown leaves focus on Show more", async () => {
-  const { api, control } = heldBills(101);
-  const { el, fetcher } = await mount(api);
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(50));
-  const strip = await openSheet(el, "owed-strip");
-  const focused = () => el.shadowRoot!.activeElement as HTMLElement | null;
-  await vi.waitFor(() => expect(focused()?.dataset.bill).toBe("counter-1"));
-  await userEvent.keyboard("{End}");
-  const more = focused();
-  expect(more?.hasAttribute("data-owed-more")).toBe(true);
-  control.total = 102;
-
-  el.readAgain();
-
-  await vi.waitFor(() => expect(words(strip.querySelector("[data-strip-title]"))).toMatch(/^102 /));
-  expect(requests(fetcher, "/api/bills")).toHaveLength(2);
-  await el.updateComplete;
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(focused()).toBe(more);
-});
-it("Try again after readAgain failed part-way through the bills reads every page it had left", async () => {
-  const { api, control } = heldBills(101);
-  const { el, fetcher } = await mount(api);
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  for (const shown of [100, 101]) {
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
-  }
-  control.fail.add(1);
-  el.readAgain();
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
-  expect(bills()).toHaveLength(50);
-  const before = requests(fetcher, "/api/bills").length;
-  control.fail.clear();
-
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-retry]")!);
-
-  await vi.waitFor(() => expect(bills()).toHaveLength(101));
-  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(
-    requests(fetcher, "/api/bills")
-      .slice(before)
-      .map((url) => url.searchParams.get("page")),
-  ).toEqual(["1", "2"]);
-});
-it("readAgain while a part-way failure of the bills shows reads every page the failed read had left", async () => {
-  const { api, control } = heldBills(101);
-  const { el, fetcher } = await mount(api);
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  for (const shown of [100, 101]) {
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-    await vi.waitFor(() => expect(bills()).toHaveLength(shown));
-  }
-  control.fail.add(1);
-  el.readAgain();
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-owed-retry]")).not.toBeNull());
-  const before = requests(fetcher, "/api/bills").length;
-  control.fail.clear();
-
-  el.readAgain();
-
-  await vi.waitFor(() => expect(bills()).toHaveLength(101));
-  expect(el.shadowRoot!.querySelector("[data-page-row]")).toBeNull();
-  expect(
-    requests(fetcher, "/api/bills")
-      .slice(before)
-      .map((url) => url.searchParams.get("page")),
-  ).toEqual(["0", "1", "2"]);
-});
-
-it("offers no Show more when every unpaid bill and counter order is shown", async () => {
-  const { el } = await mount(owedSource([departed, counterRow("held")]));
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2));
-  expect(el.shadowRoot!.querySelector("[data-owed-more]")).toBeNull();
-});
-
-it("starts again at the first page of unpaid bills and counter orders on a refresh after Show more", async () => {
-  const { el, fetcher } = await mount(pagedSource());
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!);
-  await vi.waitFor(() => expect(bills()).toHaveLength(51));
-  el.active = false;
-  await el.updateComplete;
-  el.active = true;
-  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(3));
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  expect(el.shadowRoot!.querySelector("[data-owed-more]")).not.toBeNull();
-  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
-    "0",
-    "1",
-    "0",
-  ]);
-});
-
-it("marks Show more busy while unpaid bills and counter orders are read, and reads the next page once", async () => {
-  let release!: () => void;
-  const held = new Promise<boolean>((done) => (release = () => done(true)));
-  const { el, fetcher } = await mount(pagedSource(() => held));
-  await ready(el);
-  const bills = () => el.shadowRoot!.querySelectorAll("[data-bill]");
-  await vi.waitFor(() => expect(bills()).toHaveLength(50));
-  await openSheet(el, "owed-strip");
-  const more = el.shadowRoot!.querySelector<HTMLElement>("[data-owed-more]")!;
-  expect(more.getAttribute("aria-busy")).toBe("false");
-  await userEvent.click(more);
-  await el.updateComplete;
-  expect(more.getAttribute("aria-busy")).toBe("true");
-  expect(more.getAttribute("aria-disabled")).toBe("true");
-  more.click();
-  more.click();
-  release();
-  await vi.waitFor(() => expect(bills()).toHaveLength(51));
-  expect(requests(fetcher, "/api/bills").map((url) => url.searchParams.get("page"))).toEqual([
-    "0",
-    "1",
-  ]);
-});
-
-it("keeps the unpaid bills and counter orders shown when the screen is moved while a read waits", async () => {
-  let bills: "answer" | "wait" = "answer";
-  const { el, fetcher } = await mount(
-    findBillApi(async (url, signal) =>
-      url.pathname === "/api/bills" && bills === "wait"
-        ? untilAborted(signal)
-        : json(
-            url.pathname.endsWith("options")
-              ? billOptions
-              : url.pathname === "/api/bills"
-                ? listPage([departed, counterRow("held")], 2)
-                : { ...listPage([transactionRow()]), dates: resolvedDates },
-          ),
-    ),
-  );
-  await ready(el);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2));
-  bills = "wait";
-  el.active = false;
-  await el.updateComplete;
-  el.active = true;
-  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(2));
-  const parent = el.parentNode!;
-  el.remove();
-  await new Promise((done) => setTimeout(done));
-  parent.appendChild(el);
-  await vi.waitFor(() => expect(requests(fetcher, "/api/bills")).toHaveLength(3));
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelectorAll("[data-bill]")).toHaveLength(2);
-  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-});
-
 it("in Spanish, the Staff and Kind chips read a short word until something is chosen, while their sheets' clearing rows keep the long words", async () => {
   const { el } = await mount();
   setLocale("es-ES");
@@ -4274,9 +2994,9 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   await el.updateComplete;
   const chipText = (name: string) => words(sheetOf(el, name)!.querySelector('[slot="trigger"]'));
   expect(chipText("staff")).toBe("Personal");
-  expect(chipText("kind")).toBe("Tipo");
+  expect(chipText("kind")).toBe("Abiertas");
   expect(sheetOf(el, "staff")!.getAttribute("label")).toBe("Personal, elegir la persona");
-  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Tipo, elegir el tipo");
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Abiertas, elegir el tipo");
   for (const [name, first] of [
     ["staff", "Cualquier persona"],
     ["kind", "Cualquier tipo"],
@@ -4312,47 +3032,10 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
   }
 });
 
-it.each([
-  ["its own Try again when the unpaid bills fail again", true],
-  ["the screen's heading when the unpaid bills load", false],
-])(
-  "with corrections failed too, Enter on the unpaid bills' Try again leaves focus on %s",
-  async (_case, failAgain) => {
-    let bills = true;
-    const source = owedSource([departed], () => bills);
-    const answer = source.fetcher.getMockImplementation()!;
-    source.fetcher.mockImplementation(async (url, init) =>
-      new URL(String(url), location.origin).pathname === "/api/invoice-corrections"
-        ? json({ error: { code: "server.internal" } }, 500)
-        : answer(url, init),
-    );
-    const { el } = await mount(source);
-    const root = el.shadowRoot!;
-    const owedRetry = () =>
-      root.querySelector<HTMLElement>("[data-owed-error] [data-first-read-retry]");
-    await vi.waitFor(() => {
-      expect(owedRetry()).not.toBeNull();
-      expect(root.querySelector("[data-corrections-error] [data-first-read-retry]")).not.toBeNull();
-    });
-    bills = failAgain;
-    owedRetry()!.focus();
-    await userEvent.keyboard("{Enter}");
-    if (failAgain) {
-      await vi.waitFor(() => expect(requests(source.fetcher, "/api/bills")).toHaveLength(2));
-      await vi.waitFor(() => expect(root.activeElement).toBe(owedRetry()));
-    } else {
-      const bar = topBar(el);
-      await vi.waitFor(() =>
-        expect(bar.shadowRoot!.activeElement).toBe(bar.shadowRoot!.querySelector("h2")),
-      );
-    }
-  },
-);
-
 it("moves keyboard focus to the screen's heading once the retried search choices load", async () => {
   let calls = 0;
   const source = findBillApi(async (url) =>
-    url.pathname.endsWith("options") && ++calls === 1
+    url.pathname === "/api/transactions" && ++calls === 1
       ? json({ error: { code: "server.internal" } }, 500)
       : json(
           url.pathname.endsWith("options")
