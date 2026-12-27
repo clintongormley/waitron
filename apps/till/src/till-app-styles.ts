@@ -116,10 +116,7 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
-  /* A shell that rises by the page's padding (shell-edge.ts: under a table order, a drill screen
-     with its own top bar, or the Counter's live ticket) takes that padding back from below the last
-     page notice above it, which leaves --till-notice-room (--wt-space-3 unless the notice sets it)
-     plus the padding there. */
+  /* Leave room under the last notice for the negative margin in shell-edge.ts. */
   .page-notice:not(:has(~ .page-notice)):has(
       ~ :is(
         till-shell[data-order-edge]:not([data-order-edge="counter"]),

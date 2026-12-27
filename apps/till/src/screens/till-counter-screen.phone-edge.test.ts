@@ -436,6 +436,7 @@ it.each([390, 1024])(
     });
     const shell = await inTill(screen, [banner]);
     const strip = await staffNoticeIn(shell);
+    expect(shell.shadowRoot!.querySelector(".floor-controls[data-room-title]")).not.toBeNull();
     await frame();
     expect(strip.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(strip.getBoundingClientRect().top).toBeGreaterThanOrEqual(
