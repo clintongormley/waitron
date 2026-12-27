@@ -376,7 +376,8 @@ If the guests paid only on the old box and this box left its bill unpaid, the sa
 invoiced twice. Put it right once the old box's records are back. Open the bill in **Find a bill**,
 [choose **Reopen bill**](table-service.md#bill-switcher) and pick a free table. There,
 [select every dish](table-service.md#portions) that is also on the old box's receipt and cancel them
-together. Finish before the day ends, or this box issues another receipt for the dishes left. If
+together. Finish before the day ends, or this box issues another receipt for the dishes left. Mark any dish
+you leave on the bill as served, or the day close takes it off without a receipt. If
 [Fiscal filing](fiscal-filing.md) shows the old box's receipt as **Refused**, do not reopen the bill.
 If you reopen it on the Counter instead, cancel the dishes one at a time; the empty order stays there
 until the day closes.

@@ -1398,7 +1398,8 @@ El que passa després depèn del compte:
   imprès, tria **Torna a imprimir** per donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir. Cap dels dos límits s’aplica si
-  [els dos servidors van emetre un tiquet](servers.md#reconciliation).
+  [els dos servidors van emetre un tiquet](servers.md#reconciliation) i ja han tornat els registres de
+  l’antic.
 - **Els clients han pagat més del que ara suma:** l’import sobrant és a **Cerca un compte**, a **Pagat de més**.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emès, Waitron el corregeix a 0,00 €.
 

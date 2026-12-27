@@ -5,7 +5,7 @@ import { invoiceSeries, readVenueClock, saleVoids } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, computeVatReturn } from "@waitron/reporting";
-import { createServiceZone, VENUE_SERVICE } from "@waitron/venue-service";
+import { createServiceZone, replaceZoneClosedWeek, VENUE_SERVICE } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -160,10 +160,10 @@ async function soldTwice(bill: Bill): Promise<Double> {
 const COUNTER = ({ venue }: AdvanceVenue) => ({ counter: { zoneId: venue.zoneId } });
 const freeTable = ({ venue: { zoneId, ...venue } }: AdvanceVenue) =>
   inTx(venue, async (tx) => ({ tableId: (await createTable(tx, { label: "Free", zoneId })).id }));
-const reopen = async (b: AdvanceVenue, id: string, to: object = COUNTER(b)) =>
-  split(b.venue, id, b.venue.cookie, b.venue.app, { to, expectedEdits: [] });
-async function reopened(b: AdvanceVenue, id: string, to?: object) {
-  const { status, json } = await reopen(b, id, to);
+const reopen = async (b: AdvanceVenue, id: string, to: object = COUNTER(b), confirmed = {}) =>
+  split(b.venue, id, b.venue.cookie, b.venue.app, { to, expectedEdits: [], ...confirmed });
+async function reopened(b: AdvanceVenue, id: string, to?: object, confirmed?: object) {
+  const { status, json } = await reopen(b, id, to, confirmed);
   expect(status, JSON.stringify(json)).toBe(200);
   return json.billId as string;
 }
@@ -330,16 +330,23 @@ it("names Reopen bill where the deposit on a Counter order sold twice is refunde
   });
 });
 
-it("takes a Counter order to the counter staff choose", async () => {
-  const { now, id } = await soldTwice({ counter: true });
-  const { zoneId } = now.venue;
+it("takes a Counter order to the counter staff choose, once they confirm it is closed", async () => {
+  const { now, id, agency } = await soldTwice({ counter: true });
   const terrace = await inTx(now.venue, async (tx) => {
-    const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, zoneId);
-    return createServiceZone(tx, { name: "Terrace counter", departmentId });
+    const { departmentId } = await VENUE_SERVICE.resolveZoneContext(tx, now.venue.zoneId);
+    const zone = await createServiceZone(tx, { name: "Terrace counter", departmentId });
+    const { dayCutover: cut } = await readVenueClock(tx);
+    const ranges = [{ startsAt: cut, endsAt: cut }];
+    const week = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, ranges }));
+    await replaceZoneClosedWeek(tx, zone.id, week, 1, new Date());
+    return zone.id;
   });
-  const next = await reopened(now, id, { counter: { zoneId: terrace.id } });
+  const to = { counter: { zoneId: terrace } };
+  expect((await reopen(now, id, to)).json.code).toBe("service_zone.closed");
+  expect(await agency()).toBe("60.00");
+  const next = await reopened(now, id, to, { closedZoneId: terrace });
   const placed = await inTx(now.venue, (tx) => VENUE_SERVICE.findOrderContext(tx, next));
-  expect(placed?.zoneId).toBe(terrace.id);
+  expect(placed?.zoneId).toBe(terrace);
 });
 
 it("records a Counter order's reopening once, refusing a second press", async () => {
