@@ -253,16 +253,16 @@ Comproba o correo, a conta, a organización e o identificador do local. **Aproba
 
 ## Comproba o arranque de emerxencia en Cloud {#cloud-emergency}
 
-Abre **Sistema → Servizos na nube** no servidor principal e consulta **Arranque de emerxencia en Cloud**. A tarxeta indica se Cloud informa de que o arranque de emerxencia está dispoñible. Tamén amosa o **Enderezo de Cloud** do local e cando se comprobaron os datos por última vez. Se Cloud non ofrece o arranque de emerxencia, a tarxeta non aparece.
+Abre **Sistema → Servizos na nube** no servidor principal e escolle **Arranque de emerxencia en Cloud**. A xanela indica se Cloud informa de que o arranque de emerxencia está dispoñible. Tamén amosa o **Enderezo de Cloud** do local e cando se comprobaron os datos por última vez. Se Cloud non ofrece o arranque de emerxencia, a fila non aparece.
 
 Se o arranque está desactivado, o plan Conectado non está activo ou falta un método de pagamento, abre a conta de Cloud para corrixilo. **Cloud aínda non pode arrancar este local.** indica que o aloxamento non está dispoñible para este local. Os datos anteriores indícanse como tales. O prezo diario é aproximado e non inclúe o IVE.
 
-Co permiso para xestionar servidores, a tarxeta tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. A tarxeta non inicia o local.
+Co permiso para xestionar servidores, a xanela tamén amosa as persoas autorizadas e as que aínda precisan configurar a verificación en dous pasos no seu perfil. A xanela non inicia o local.
 
 Se o servidor principal deixa de responder, mantén o punto de venda aberto. Cando a pantalla vermella ofreza **Inicia o local na nube**, escolle esa opción para ver un código QR do enderezo de Cloud. Escanéao co móbil ou escolle **Abre aquí** para saír do punto de venda e abrilo neste navegador. **Pecha** volve ao punto de venda.
 
 Ten á man a chave mestra (no paquete de recuperación), o contrasinal de Waitron e un código do autenticador ou de recuperación. Alí non funcionan as claves de acceso. A opción permanece oculta ata que Cloud habilite o aloxamento de emerxencia para o teu local.
 
-Cando o arranque de emerxencia en Cloud está dispoñible, a primeira páxina do paquete de recuperación tamén leva un código QR do enderezo de Cloud, co enderezo impreso debaixo. Garda o paquete baixo chave fóra do servidor. Se **Copias de seguridade** indica que un paquete non ten o código QR de Waitron Cloud, [imprime un paquete novo](backups.md#recovery-pack) antes de precisalo. **Imprime o paquete de recuperación** na tarxeta de Cloud abre **Copias de seguridade**.
+Cando o arranque de emerxencia en Cloud está dispoñible, a primeira páxina do paquete de recuperación tamén leva un código QR do enderezo de Cloud, co enderezo impreso debaixo. Garda o paquete baixo chave fóra do servidor. Se **Copias de seguridade** indica que un paquete non ten o código QR de Waitron Cloud, [imprime un paquete novo](backups.md#recovery-pack) antes de precisalo. **Imprime o paquete de recuperación** na xanela de Cloud abre **Copias de seguridade**.
 
 Na copia bloqueada, inicia sesión co teu correo de Waitron, o contrasinal e o código do autenticador, ou escolle **Usa un código de recuperación**. Ao entrar, comproba o teu nome, a hora en que se detivo a copia e cando foi o último contacto de Cloud co servidor anterior. Se o estado de Cloud non está dispoñible, escolle **Téntao de novo**. Esta páxina aínda non permite facer a declaración nin iniciar o local.

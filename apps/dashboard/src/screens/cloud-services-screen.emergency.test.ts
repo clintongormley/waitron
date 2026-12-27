@@ -63,6 +63,17 @@ async function open(value: unknown, connected = status, canManageEmergency = fal
 const section = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-emergency]");
 
+async function openEmergency(el: CloudServicesScreen, value: string) {
+  const row = el.shadowRoot!.querySelector("wt-menu-row#emergency-row");
+  expect(row?.getAttribute("value")).toBe(value);
+  const dialog = section(el)!.closest("wt-modal")!;
+  expect(dialog.open).toBe(false);
+  row!.shadowRoot!.querySelector("button")!.click();
+  await expect.poll(() => dialog.open).toBe(true);
+  expect(dialog.heading).toBe(t("cloud.emergency"));
+  await dialog.updateComplete;
+}
+
 it.each([403, 503])(
   "keeps Cloud facts visible when the separate people read fails with %i",
   async (statusCode) => {
@@ -209,6 +220,7 @@ it.each(["setting_off", "level_inactive", "no_payment_method", "not_provisioned"
   async (reason) => {
     const { el } = await open(facts(9000, reason));
     await expect.poll(() => section(el)?.textContent).toContain(t(`cloud.emergency_${reason}`));
+    await openEmergency(el, "Not available");
     expect(section(el)!.querySelector('a[href="https://cloud.test/account"]')).not.toBeNull();
   },
 );
@@ -239,6 +251,7 @@ it("shows an explicit unavailable message without inventing an emergency link", 
     prices: { status: "unavailable", reason: "not_published" },
   });
   await expect.poll(() => section(el)?.textContent).toContain(t("cloud.emergency_unavailable"));
+  await openEmergency(el, "");
   expect(section(el)!.textContent).toContain(
     "Cloud may not provide emergency hosting for this venue yet.",
   );
@@ -326,6 +339,7 @@ it("spaces Print the recovery pack and Open Cloud account apart as an action row
   await expect
     .poll(() => section(el)?.querySelector(`a[href="${status.accountUrl}"]`))
     .toBeTruthy();
+  await openEmergency(el, "Available");
   const pack = section(el)!.querySelector<HTMLAnchorElement>(
     'a[href="/backup?recovery-pack=make"]',
   )!;

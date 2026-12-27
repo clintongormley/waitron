@@ -580,17 +580,17 @@ de recuperació de Cloud per acabar.
 
 ## Comprova l’inici d’emergència a Cloud {#cloud-emergency}
 
-Al principal, obri **Sistema → Serveis al núvol** i busca la targeta d’inici d’emergència a Cloud.
+Al principal, obri **Sistema → Serveis al núvol** i selecciona **Inici d’emergència a Cloud**.
 Indica si Cloud confirma que està disponible, l’adreça del local a Cloud i quan es van comprovar
-les dades per última vegada. Si Cloud no oferix l’inici d’emergència, la targeta no apareix.
+les dades per última vegada. Si Cloud no oferix l’inici d’emergència, la fila no apareix.
 
 Si l’inici d’emergència està desactivat, el pla Connected està inactiu o falta un mètode de
 pagament, obri el compte de Cloud per resoldre-ho. Si Cloud encara no pot obrir el local,
-l’allotjament no està disponible per a este local. La targeta identifica les dades anteriors.
+l’allotjament no està disponible per a este local. La finestra identifica les dades anteriors.
 El preu diari és orientatiu i no inclou l’IVA.
 
 Si pots gestionar el servidor, també hi veuràs qui té autorització i qui encara ha de configurar
-l’autenticació de dos factors al perfil. La targeta no obri el local.
+l’autenticació de dos factors al perfil. La finestra no obri el local.
 
 Si el principal deixa de respondre, mantín obert el punt de venda. A la pantalla vermella,
 tria **Inicia el local al núvol** per veure el codi QR de l’adreça de Cloud. Escaneja’l amb
@@ -604,7 +604,7 @@ quan Cloud oferix allotjament d’emergència al local.
 Quan estiga disponible, a la primera pàgina del paquet de recuperació també hi trobaràs el codi QR
 amb l’adreça de Cloud a sota. Guarda el paquet sota clau fora del servidor. Si **Còpies de seguretat**
 diu que el paquet no té el codi QR de Waitron Cloud, [imprimix-ne un de nou](backups.md#recovery-pack)
-abans que et calga. A la targeta de Cloud, l’opció d’imprimir el paquet de recuperació obri **Còpies de seguretat**.
+abans que et calga. A la finestra de Cloud, l’opció d’imprimir el paquet de recuperació obri **Còpies de seguretat**.
 
 A la còpia bloquejada, inicia sessió amb el correu de Waitron, la contrasenya i el codi
 d’autenticació o tria **Fes servir un codi de recuperació**. Comprova el nom, l’hora en què

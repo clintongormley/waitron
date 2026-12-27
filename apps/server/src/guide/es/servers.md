@@ -575,24 +575,24 @@ de forma permanente. **Cancelar** no envía ninguna decisión. Cuando se registr
 
 ## Consultar el arranque de emergencia en Cloud {#cloud-emergency}
 
-Abre **Sistema → Servicios Cloud** en el servidor principal y consulta **Arranque de emergencia
-en Cloud**. La tarjeta indica si Cloud informa de que el arranque de emergencia está disponible,
+Abre **Sistema → Servicios Cloud** en el servidor principal y selecciona **Arranque de emergencia
+en Cloud**. La ventana indica si Cloud informa de que el arranque de emergencia está disponible,
 muestra la **Dirección de Cloud** del local y cuándo se consultaron los datos por última vez. Si
-Cloud no ofrece el arranque de emergencia, la tarjeta no aparece.
+Cloud no ofrece el arranque de emergencia, la fila no aparece.
 
 Si el arranque está desactivado, el plan Conectado no está activo o falta un método de pago,
 abre la cuenta de Cloud para corregirlo. **Cloud aún no puede iniciar este local** indica que el
 alojamiento no está disponible para este local. Los datos anteriores se indican como tales. El
 precio diario es aproximado y no incluye IVA.
 
-Con permiso para gestionar el servidor, la tarjeta también muestra los usuarios autorizados y los
-que todavía tienen que configurar la verificación en dos pasos en su perfil. La tarjeta no inicia
+Con permiso para gestionar el servidor, la ventana también muestra los usuarios autorizados y los
+que todavía tienen que configurar la verificación en dos pasos en su perfil. La ventana no inicia
 el local.
 
 Si el servidor principal deja de responder, mantén la caja abierta. Cuando la pantalla roja ofrezca **Iniciar el local en la nube**, elige la opción para ver un código QR de la dirección de Cloud. Escanéalo con el móvil o elige **Abrir aquí** para salir de la caja y abrir la dirección en este navegador. **Cerrar** vuelve a la caja.
 
 Ten a mano la clave maestra (en el paquete de recuperación), tu contraseña de Waitron y un código del autenticador o de recuperación. Las llaves de acceso no funcionan allí. La opción permanece oculta hasta que Cloud habilite el alojamiento de emergencia para tu local.
 
-Cuando el arranque de emergencia en Cloud está disponible, la primera página del paquete de recuperación también lleva un código QR de la dirección de Cloud, con la dirección impresa debajo. Guarda el paquete bajo llave fuera del servidor. Si **Copias de seguridad** indica que un paquete no tiene el código QR de Waitron Cloud, [imprime un paquete nuevo](backups.md#recovery-pack) antes de necesitarlo. **Imprimir el paquete de recuperación** en la tarjeta de Cloud abre **Copias de seguridad**.
+Cuando el arranque de emergencia en Cloud está disponible, la primera página del paquete de recuperación también lleva un código QR de la dirección de Cloud, con la dirección impresa debajo. Guarda el paquete bajo llave fuera del servidor. Si **Copias de seguridad** indica que un paquete no tiene el código QR de Waitron Cloud, [imprime un paquete nuevo](backups.md#recovery-pack) antes de necesitarlo. **Imprimir el paquete de recuperación** en la ventana de Cloud abre **Copias de seguridad**.
 
 En la copia bloqueada, entra con tu correo de Waitron, contraseña y código del autenticador, o elige **Usar un código de recuperación**. Al entrar, comprueba tu nombre, la hora de cierre de la copia y cuándo fue el último contacto de Cloud con el servidor anterior. Si el estado de Cloud no está disponible, elige **Reintentar**. Esta página aún no ofrece la declaración ni inicia el local.

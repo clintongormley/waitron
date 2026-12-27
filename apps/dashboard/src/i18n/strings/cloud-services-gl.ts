@@ -148,6 +148,8 @@ export const galicianCloudServices = {
   "cloud.menu_permission": `Para publicar estas cartas cómpre o permiso «${galicianUsersAndAccessRoles["permission.menu.manage"]}».`,
   "cloud.emergency_permission": `Para consultar quen pode arrancar este local cómpre o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   "cloud.emergency_sign_in": "Inicia sesión como administrador",
+  "cloud.available": "Dispoñible",
+  "cloud.not_available": "Non dispoñible",
   "cloud.emergency_open": "Cloud indica que o arranque de emerxencia está dispoñible.",
   "cloud.emergency_setting_off": "O arranque de emerxencia está desactivado.",
   "cloud.emergency_level_inactive": "O arranque de emerxencia require un plan Conectado activo.",

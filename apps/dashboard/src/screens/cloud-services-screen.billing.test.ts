@@ -80,6 +80,8 @@ async function open(api: DashboardApi) {
 }
 const section = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cloud-billing]");
+const planRow = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelector("wt-menu-row#billing-row");
 const rows = (el: CloudServicesScreen) =>
   [...(section(el)?.querySelectorAll("dt") ?? [])].map((dt) => [
     dt.textContent!.trim(),
@@ -123,7 +125,14 @@ for (const [language, expected] of [
     const { api } = screenApi(Response.json(connected()), Response.json(answer()));
     const { el, host } = await open(api);
     await expect.poll(() => rows(el).length).toBe(6);
-    expect(section(el)!.querySelector("h2")!.textContent!.trim()).toBe(expected.heading);
+    const row = planRow(el);
+    expect(row?.getAttribute("label")).toBe(expected.heading);
+    expect(row?.getAttribute("value")).toBe(expected.rows[0][1]);
+    const dialog = section(el)!.closest("wt-modal")!;
+    expect(dialog.open).toBe(false);
+    row!.shadowRoot!.querySelector("button")!.click();
+    await expect.poll(() => dialog.open).toBe(true);
+    expect(dialog.heading).toBe(expected.heading);
     expect(rows(el)).toEqual(expected.rows);
     const link = section(el)!.querySelector<HTMLAnchorElement>("a#cloud-account")!;
     expect(link.textContent!.trim()).toBe(expected.link);
@@ -131,6 +140,8 @@ for (const [language, expected] of [
     expect(link.target).toBe("_blank");
     expect(link.rel).toBe("noopener noreferrer");
     await expectNoA11yViolations(host);
+    dialog.querySelector<HTMLElement>("wt-button[slot=footer]")!.click();
+    await expect.poll(() => dialog.open).toBe(false);
   });
 
 it.each([
@@ -187,6 +198,9 @@ it.each([
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(plan.length + 3);
   expect(rows(el).slice(0, plan.length)).toEqual(plan);
+  const warning = billing.state !== "active";
+  expect(planRow(el)?.getAttribute("value")).toBe(warning ? plan[1]![1] : "Hosted");
+  expect(planRow(el)?.classList.contains("danger")).toBe(warning);
 });
 
 it("says the plan is not available when Cloud has no billing state yet, and still shows the prices", async () => {
@@ -196,6 +210,7 @@ it("says the plan is not available when Cloud has no billing state yet, and stil
   );
   const { el } = await open(api);
   await expect.poll(() => rows(el).length).toBe(3);
+  expect(planRow(el)?.getAttribute("value")).toBe("");
   expect(section(el)!.textContent).toContain(
     "Your plan's details are not available right now. This page tries again on its own.",
   );

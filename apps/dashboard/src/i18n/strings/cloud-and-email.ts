@@ -151,6 +151,8 @@ export const catalanCloudAndEmail = {
   "cloud.emergency_permission":
     "Per veure qui pot iniciar aquest local cal el permís Gestiona els servidors.",
   "cloud.emergency_sign_in": "Inicia sessió com a administrador",
+  "cloud.available": "Disponible",
+  "cloud.not_available": "No disponible",
   "cloud.emergency_open": "Cloud indica que l’inici d’emergència està disponible.",
   "cloud.emergency_setting_off": "L’inici d’emergència està desactivat.",
   "cloud.emergency_level_inactive": "L’inici d’emergència requereix un pla Connectat actiu.",

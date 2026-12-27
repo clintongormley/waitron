@@ -518,23 +518,23 @@ recovery page in Cloud and set up sign-in again. **Refuse recovery** ends that r
 
 ## Check emergency start in Cloud {#cloud-emergency}
 
-Open **System → Cloud services** on the main box to check **Emergency start in Cloud**.
-The card says whether Cloud reports that emergency start is available, shows the venue's
+Open **System → Cloud services** on the main box and select **Emergency start in Cloud**.
+The window says whether Cloud reports that emergency start is available, shows the venue's
 **Cloud address** and when the details were last checked. If Cloud does not offer emergency start,
-the card is not shown.
+the row is not shown.
 
 If emergency start is switched off, your Connected plan is inactive or a payment method is
 missing, open the Cloud account to put it right. **Cloud cannot start this venue yet** means the
 hosting path is not available for this venue. Earlier details are labelled as such. The daily
 price is an estimate excluding VAT.
 
-With permission to manage the box, the card also lists the authorised users, and the users who
-still need to set up two-factor authorisation in their profile. The card does not start the venue.
+With permission to manage the box, the window also lists the authorised users, and the users who
+still need to set up two-factor authorisation in their profile. The window does not start the venue.
 
 If the main box stops answering, keep the till open. When the red screen offers **Start the venue in the cloud**, choose it to see a QR code for the Cloud address. Scan it with your phone, or choose **Open here** to leave the till and open it in this browser. **Close** returns to the till.
 
 Have the master key (in the recovery pack), your Waitron password and an authenticator or recovery code ready. Passkeys do not work there. The option stays hidden until Cloud has made emergency hosting available for your venue.
 
-When emergency start in Cloud is available, the recovery pack's first page also carries a QR code for the Cloud address, with the address printed under it. Keep the pack locked away off the box. If **Backups** says a pack has no Waitron Cloud QR code, [print a new pack](backups.md#recovery-pack) before you need it. **Print the recovery pack** on the Cloud card opens **Backups**.
+When emergency start in Cloud is available, the recovery pack's first page also carries a QR code for the Cloud address, with the address printed under it. Keep the pack locked away off the box. If **Backups** says a pack has no Waitron Cloud QR code, [print a new pack](backups.md#recovery-pack) before you need it. **Print the recovery pack** in this window opens **Backups**.
 
 On the locked copy, sign in with your Waitron email, password and authenticator code, or choose **Use a recovery code**. After signing in, check your name, the copy’s stop time and when Cloud last heard from the old box. If Cloud status is unavailable, choose **Try again**. This page does not yet offer the declaration or start the venue.

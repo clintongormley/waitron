@@ -148,6 +148,8 @@ export const basqueCloudServices = {
   "cloud.menu_permission": `Karta hauek argitaratzeko «${basqueUsersAndAccessRoles["permission.menu.manage"]}» baimena behar da.`,
   "cloud.emergency_permission": `Lokal hau nork abiaraz dezakeen ikusteko «${basqueUsersAndAccessRoles["permission.node.manage"]}» baimena behar da.`,
   "cloud.emergency_sign_in": "Hasi saioa administratzaile gisa",
+  "cloud.available": "Eskuragarri",
+  "cloud.not_available": "Ez dago eskuragarri",
   "cloud.emergency_open": "Clouden arabera, larrialdiko abioa erabilgarri dago.",
   "cloud.emergency_setting_off": "Larrialdiko abioa desaktibatuta dago.",
   "cloud.emergency_level_inactive": "Larrialdiko abiorako «Konektatuta» plan aktiboa behar da.",

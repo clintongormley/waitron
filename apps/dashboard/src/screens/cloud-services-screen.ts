@@ -27,7 +27,7 @@ import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { linkedCodeMessage } from "../passkey-errors.js";
-import { lastIncludedDay } from "./cloud-billing-day.js";
+
 import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.js";
 import { cloudEnded } from "./cloud-ended.js";
 import { priceDisplay } from "./cloud-price-display.js";
@@ -38,6 +38,8 @@ import {
   connectionCard,
   planRefusal,
   reportRow,
+  billingRow,
+  detailRow,
   serviceRows,
   serviceRowStyles,
   switchRow,
@@ -434,6 +436,7 @@ export class CloudServicesScreen extends LitElement {
   );
   /** Undefined until the first answer, and again after a failure, so no old value stays shown; null
    * once Cloud says it does not offer this, which a failure leaves alone. */
+  @state() private showingBilling = false;
   @state() private billing: CloudBilling | null | undefined;
   get #billingFailure() {
     return this.#billingQueries.failure("getCloudBilling");
@@ -447,6 +450,7 @@ export class CloudServicesScreen extends LitElement {
       if (this.billing !== null) this.billing = undefined;
     },
   );
+  @state() private showingEmergency = false;
   @state() private emergency: CloudEmergency | null | undefined;
   get #emergencyFailure() {
     return this.#emergencyQueries.failure("getCloudEmergency");
@@ -514,6 +518,7 @@ export class CloudServicesScreen extends LitElement {
     this.#peopleQueries.release("getCloudEmergencyPeople");
   }
   #stopEmergency() {
+    this.showingEmergency = false;
     this.#stopPeople();
     this.#emergencyQueries.release("getCloudEmergency");
     this.#emergencyKey = undefined;
@@ -645,6 +650,7 @@ export class CloudServicesScreen extends LitElement {
       .catch(() => undefined);
   }
   #stopBilling() {
+    this.showingBilling = false;
     this.#billingQueries.release("getCloudBilling");
     this.#billingKey = undefined;
     this.billing = undefined;
@@ -753,145 +759,98 @@ export class CloudServicesScreen extends LitElement {
         .filter((p) => p.hasAuthenticator === withAuthenticator)
         .map((p) => p.displayName)
         .join(", ") || t("cloud.emergency_nobody");
-    return html`<section data-test="cloud-emergency" aria-labelledby="cloud-emergency-heading">
-      <h2 id="cloud-emergency-heading">${t("cloud.emergency")}</h2>
-      ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
-      ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
-      ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
-      ${
-        facts?.status === "ready"
-          ? html`<p>
-              ${facts.open ? t("cloud.emergency_open") : t(`cloud.emergency_${facts.closedReason!}`)}
-            </p>`
-          : nothing
-      }
-      ${address && facts?.status === "ready" && facts.open ? html`<p>${t("cloud.emergency_first_step")}</p>` : nothing}
-      ${
-        address || people
-          ? html`<dl>
-              ${
-                address
-                  ? html`<dt>${t("cloud.emergency_address")}</dt>
-                      <dd>
-                        <a href=${address} target="_blank" rel="noopener noreferrer"
-                          >${new URL(address).hostname}</a
-                        >
-                      </dd>`
-                  : nothing
-              }
-              ${
-                people
-                  ? html`<dt>${t("cloud.emergency_people")}</dt>
-                      <dd>${names(true)}</dd>
-                      <dt>${t("cloud.emergency_needs_authenticator")}</dt>
-                      <dd data-test="emergency-needs-authenticator">${names(false)}</dd>`
-                  : nothing
-              }
-            </dl>`
-          : nothing
-      }
-      ${
-        facts?.status === "ready"
-          ? html`<p class="muted">
-              ${t("cloud.emergency_checked")}:
-              <time datetime=${answer!.asOf}
-                >${formatRecentMinute(answer!.asOf, currentLocale())}</time
-              >
-            </p>`
-          : nothing
-      }
-      ${prices?.status === "published" ? html`<p>${fill("cloud.emergency_daily", { amount: money(Number((BigInt(prices.hostedMonthlyCents) + 15n) / 30n)), vat })}</p>` : prices?.status === "unavailable" ? html`<p>${t("cloud.billing_prices_unpublished")}</p>` : nothing}
-      ${
-        this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
-          ? this.peopleError
-            ? this.#detailNotice("people")
-            : this.#peopleRead.render("people-loading")
-          : html`<p>${t("cloud.emergency_permission")}</p>
-              <wt-button
-                @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
-                >${t("cloud.emergency_sign_in")}</wt-button
-              >`
-      }
-      <div class="actions">
-        <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
-        ${s.accountUrl ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer">${t("cloud.account")}</a>` : nothing}
-      </div>
-    </section>`;
-  }
-  #billing(s: CloudConnectionStatus) {
-    const answer = this.billing;
-    if (answer === null || (!answer && !this.#billingFailure)) return nothing;
-    const locale = currentLocale();
-    const level = (value: string) =>
-      t(`cloud.billing_level_${value}` as "cloud.billing_level_hosted");
-    const facts = answer?.billing;
-    const prices = answer?.prices;
-    const { money, vat } = priceDisplay(prices);
-    return html`<section data-test="cloud-billing" aria-labelledby="cloud-billing-heading">
-      <h2 id="cloud-billing-heading">${t("cloud.billing")}</h2>
-      ${this.#billingFailure ? this.#detailNotice("billing") : nothing}
-      ${
-        facts?.status === "unavailable"
-          ? html`<p>${t("cloud.billing_unavailable")}</p>`
-          : facts?.status === "ready"
+    const value =
+      facts?.status === "ready" ? t(facts.open ? "cloud.available" : "cloud.not_available") : "";
+    return detailRow(
+      "emergency",
+      t("cloud.emergency"),
+      value,
+      false,
+      this.showingEmergency,
+      (open) => (this.showingEmergency = open),
+      html`
+        ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
+        ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
+        ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
+        ${
+          facts?.status === "ready"
+            ? html`<p>
+                ${facts.open ? t("cloud.emergency_open") : t(`cloud.emergency_${facts.closedReason!}`)}
+              </p>`
+            : nothing
+        }
+        ${address && facts?.status === "ready" && facts.open ? html`<p>${t("cloud.emergency_first_step")}</p>` : nothing}
+        ${
+          address || people
             ? html`<dl>
-                <dt>${t("cloud.billing_plan")}</dt>
-                <dd>${level(facts.level)}</dd>
-                <dt>${t("cloud.billing_status")}</dt>
-                <dd>${t(`cloud.billing_state_${facts.state}`)}</dd>
                 ${
-                  facts.period
-                    ? html`<dt>
-                          ${t(facts.period.kind === "trial" ? "cloud.billing_last_trial" : "cloud.billing_last_paid")}
-                        </dt>
+                  address
+                    ? html`<dt>${t("cloud.emergency_address")}</dt>
                         <dd>
-                          ${lastIncludedDay(facts.period.until, locale)}${
-                            facts.period.level === facts.level
-                              ? ""
-                              : ` (${level(facts.period.level)})`
-                          }
+                          <a href=${address} target="_blank" rel="noopener noreferrer"
+                            >${new URL(address).hostname}</a
+                          >
                         </dd>`
+                    : nothing
+                }
+                ${
+                  people
+                    ? html`<dt>${t("cloud.emergency_people")}</dt>
+                        <dd>${names(true)}</dd>
+                        <dt>${t("cloud.emergency_needs_authenticator")}</dt>
+                        <dd data-test="emergency-needs-authenticator">${names(false)}</dd>`
                     : nothing
                 }
               </dl>`
             : nothing
-      }
-      ${
-        prices?.status === "published"
-          ? html`<dl>
-              <dt>${level("registered")}</dt>
-              <dd>${t("cloud.billing_free")}</dd>
-              <dt>${level("connected")}</dt>
-              <dd>
-                ${fill("cloud.billing_monthly", { price: money(prices.connectedMonthlyCents), vat })}
-              </dd>
-              <dt>${level("hosted")}</dt>
-              <dd>
-                ${fill("cloud.billing_daily", { price: money(prices.hostedMonthlyCents), vat })}
-              </dd>
-            </dl>`
-          : prices?.status === "unavailable"
-            ? html`<p>${t("cloud.billing_prices_unpublished")}</p>`
+        }
+        ${
+          facts?.status === "ready"
+            ? html`<p class="muted">
+                ${t("cloud.emergency_checked")}:
+                <time datetime=${answer!.asOf}
+                  >${formatRecentMinute(answer!.asOf, currentLocale())}</time
+                >
+              </p>`
             : nothing
-      }
-      ${
-        s.accountUrl
-          ? html`<a
-              id="cloud-account"
-              href=${s.accountUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              >${t("cloud.account")}</a
-            >`
-          : nothing
-      }
-    </section>`;
+        }
+        ${prices?.status === "published" ? html`<p>${fill("cloud.emergency_daily", { amount: money(Number((BigInt(prices.hostedMonthlyCents) + 15n) / 30n)), vat })}</p>` : prices?.status === "unavailable" ? html`<p>${t("cloud.billing_prices_unpublished")}</p>` : nothing}
+        ${
+          this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
+            ? this.peopleError
+              ? this.#detailNotice("people")
+              : this.#peopleRead.render("people-loading")
+            : html`<p>${t("cloud.emergency_permission")}</p>
+                <wt-button
+                  @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}
+                  >${t("cloud.emergency_sign_in")}</wt-button
+                >`
+        }
+        <div class="actions">
+          <a href="/backup?recovery-pack=make">${t("cloud.emergency_print_pack")}</a>
+          ${s.accountUrl ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer">${t("cloud.account")}</a>` : nothing}
+        </div>
+      `,
+    );
+  }
+  #billing(s: CloudConnectionStatus) {
+    if (this.billing === null || (!this.billing && !this.#billingFailure)) return nothing;
+    return billingRow(
+      s,
+      this.billing,
+      this.#billingFailure ? this.#detailNotice("billing") : nothing,
+      this.showingBilling,
+      (open) => (this.showingBilling = open),
+    );
   }
   #installation(
     s: CloudConnectionStatus,
     installation: Exclude<CloudConnectionStatus["installation"], { state: "revoked" }>,
   ) {
-    const { remoteStatus, links } = serviceRows(s);
+    const { remoteStatus, links } = serviceRows(
+      s,
+      readsBilling(s) ? html`${this.#billing(s)}${this.#emergency(s)}` : nothing,
+    );
     return html`${connectionCard(
         s,
         installation,
@@ -1182,8 +1141,7 @@ export class CloudServicesScreen extends LitElement {
     if (connected)
       return html`<div class="page">
         ${this.#detailNotice("status")} ${this.#errorLine(error)}
-        ${this.#installation(s, installation)}
-        ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}
+        ${this.#installation(s, installation)} ${readsBilling(s) ? this.#recoveryPanel(s) : nothing}
         ${reports}
       </div>`;
     return html`<wt-card>

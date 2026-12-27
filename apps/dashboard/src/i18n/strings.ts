@@ -1004,6 +1004,8 @@ export const en = {
   "cloud.emergency_permission":
     "Viewing who can start this venue requires Manage boxes permission.",
   "cloud.emergency_sign_in": "Sign in as an administrator",
+  "cloud.available": "Available",
+  "cloud.not_available": "Not available",
   "cloud.emergency_open": "Cloud reports that emergency start is available.",
   "cloud.emergency_setting_off": "Emergency start is switched off.",
   "cloud.emergency_level_inactive": "Emergency start needs an active Connected plan.",
@@ -6595,6 +6597,8 @@ export const es: Record<StringKey, string> = {
   "cloud.emergency_permission":
     "Para ver quién puede iniciar el local se necesita el permiso Gestionar servidores.",
   "cloud.emergency_sign_in": "Iniciar sesión como administrador",
+  "cloud.available": "Disponible",
+  "cloud.not_available": "No disponible",
   "cloud.emergency_open": "Cloud indica que el arranque de emergencia está disponible.",
   "cloud.emergency_setting_off": "El arranque de emergencia está desactivado.",
   "cloud.emergency_level_inactive": "El arranque de emergencia necesita un plan Conectado activo.",

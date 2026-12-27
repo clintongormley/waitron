@@ -1,5 +1,7 @@
 import { css, html, nothing } from "lit";
-import type { CloudConnectionStatus } from "../api/cloud-api.js";
+import { lastIncludedDay } from "./cloud-billing-day.js";
+import { priceDisplay } from "./cloud-price-display.js";
+import type { CloudBilling, CloudConnectionStatus } from "../api/cloud-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { formatRecentMinute } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -16,6 +18,10 @@ export const serviceRowStyles = css`
   }
   .switches .rows > .entry:first-child::before {
     display: none;
+  }
+  .danger::part(trailing) {
+    color: var(--wt-color-danger);
+    font-weight: var(--wt-font-weight-bold);
   }
   .again {
     padding: var(--wt-space-1) var(--wt-space-4);
@@ -98,7 +104,44 @@ export function planRefusal(accountUrl?: string) {
     : message;
 }
 
-export function serviceRows({ installation, remoteAccessEnabled }: CloudConnectionStatus) {
+export function detailRow(
+  id: string,
+  label: string,
+  value: string,
+  danger: boolean,
+  open: boolean,
+  show: (open: boolean) => void,
+  body: unknown,
+) {
+  return html`<div class="entry">
+    <wt-menu-row
+      id=${id + "-row"}
+      action
+      chevron
+      label=${label}
+      value=${value}
+      class=${danger ? "danger" : ""}
+      @click=${() => show(true)}
+    ></wt-menu-row>
+    <wt-modal
+      size="compact"
+      heading=${label}
+      .open=${open}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        show(false);
+      }}
+    >
+      <section aria-label=${label} data-test=${"cloud-" + id}>${body}</section>
+      <wt-button slot="footer" @click=${() => show(false)}>${t("action.close")}</wt-button>
+    </wt-modal>
+  </div>`;
+}
+
+export function serviceRows(
+  { installation, remoteAccessEnabled }: CloudConnectionStatus,
+  details: unknown,
+) {
   const cutoff = Date.now() - 300_000;
   const recent =
     installation?.state === "active"
@@ -124,6 +167,7 @@ export function serviceRows({ installation, remoteAccessEnabled }: CloudConnecti
       <div class="entry">
         <wt-menu-row href="/backup" label=${t("nav.backup")} chevron></wt-menu-row>
       </div>
+      ${details}
       ${translationFailed ? html`<div class="entry"><wt-menu-row label=${t("cloud.translation")} value=${t("cloud.health_failed")}></wt-menu-row></div>` : nothing}
     </div>`,
   };
@@ -214,4 +258,87 @@ export function reportRow(options: {
       </wt-form-actions>
     </wt-modal>
   </div>`;
+}
+
+export function billingRow(
+  s: CloudConnectionStatus,
+  answer: CloudBilling | undefined,
+  failure: unknown,
+  open: boolean,
+  show: (open: boolean) => void,
+) {
+  const locale = currentLocale();
+  const level = (value: string) =>
+    t(`cloud.billing_level_${value}` as "cloud.billing_level_hosted");
+  const facts = answer?.billing;
+  const prices = answer?.prices;
+  const { money, vat } = priceDisplay(prices);
+  const ready = facts?.status === "ready" ? facts : undefined;
+  const danger = ready?.state === "payment_failing" || ready?.state === "lapsed";
+  return detailRow(
+    "billing",
+    t("cloud.billing"),
+    ready ? (danger ? t(`cloud.billing_state_${ready.state}`) : level(ready.level)) : "",
+    danger,
+    open,
+    show,
+    html`
+      ${failure}
+      ${
+        facts?.status === "unavailable"
+          ? html`<p>${t("cloud.billing_unavailable")}</p>`
+          : facts?.status === "ready"
+            ? html`<dl>
+                <dt>${t("cloud.billing_plan")}</dt>
+                <dd>${level(facts.level)}</dd>
+                <dt>${t("cloud.billing_status")}</dt>
+                <dd>${t(`cloud.billing_state_${facts.state}`)}</dd>
+                ${
+                  facts.period
+                    ? html`<dt>
+                          ${t(facts.period.kind === "trial" ? "cloud.billing_last_trial" : "cloud.billing_last_paid")}
+                        </dt>
+                        <dd>
+                          ${lastIncludedDay(facts.period.until, locale)}${
+                            facts.period.level === facts.level
+                              ? ""
+                              : ` (${level(facts.period.level)})`
+                          }
+                        </dd>`
+                    : nothing
+                }
+              </dl>`
+            : nothing
+      }
+      ${
+        prices?.status === "published"
+          ? html`<dl>
+              <dt>${level("registered")}</dt>
+              <dd>${t("cloud.billing_free")}</dd>
+              <dt>${level("connected")}</dt>
+              <dd>
+                ${fill("cloud.billing_monthly", { price: money(prices.connectedMonthlyCents), vat })}
+              </dd>
+              <dt>${level("hosted")}</dt>
+              <dd>
+                ${fill("cloud.billing_daily", { price: money(prices.hostedMonthlyCents), vat })}
+              </dd>
+            </dl>`
+          : prices?.status === "unavailable"
+            ? html`<p>${t("cloud.billing_prices_unpublished")}</p>`
+            : nothing
+      }
+      ${
+        s.accountUrl
+          ? html`<a
+              id="cloud-account"
+              href=${s.accountUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              >${t("cloud.account")}</a
+            >`
+          : nothing
+      }
+    `,
+  );
 }
