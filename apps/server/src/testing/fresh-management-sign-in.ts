@@ -19,8 +19,12 @@ export async function setFreshManagementSignIn(
     .where(eq(dashboardSessions.tokenHash, hashSessionToken(token)));
 }
 
-export async function outsideCookie(db: Database, personId: string): Promise<string> {
-  const session = await withOutsideDashboard("staff.example.test", () =>
+export async function outsideCookie(
+  db: Database,
+  personId: string,
+  address = "staff.example.test",
+): Promise<string> {
+  const session = await withOutsideDashboard(address, () =>
     withTransaction(db, (tx) => startManagementSession(tx, { method: "passkey", personId })),
   );
   return `waitron_management_session=${session.token}`;
