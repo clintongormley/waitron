@@ -435,8 +435,9 @@ export interface CorrectionDue {
 }
 
 /**
- * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened, one whose close files nothing, and one whose change is refused. A discount that no
+ * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
+ * the reopened bill is as it was last closed. Neither for a bill not reopened, nor for one whose
+ * change is refused, which a close would refuse too. A discount that no
  * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
@@ -445,24 +446,24 @@ export async function readCorrectionDue(
   cfg: DeviceRequestConfig,
   billId: string,
   showAddress: boolean,
-): Promise<CorrectionDue | undefined> {
+): Promise<{ correctionDue?: CorrectionDue; nothingToCorrect?: true }> {
   // Most bills are not reopened, and this read takes no write lock.
-  if (!(await isReopenedIn(deps.db, null, billId))) return undefined;
+  if (!(await isReopenedIn(deps.db, null, billId))) return {};
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
-      if (!(await isReopenedIn(tx, null, billId))) return undefined;
+      if (!(await isReopenedIn(tx, null, billId))) return {};
       if (
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )
-        return undefined;
+        return { nothingToCorrect: true };
       const { id } = (await readOrderInvoice(tx, billId))!;
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
-      return { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) };
+      return { correctionDue: { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) } };
     });
   } catch (error) {
-    if (isAppError(error)) return undefined;
+    if (isAppError(error)) return {};
     throw error;
   }
 }

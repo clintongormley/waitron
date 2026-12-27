@@ -650,21 +650,29 @@ describe("closing a bill that has nothing left to pay", () => {
     );
   });
 
-  it("leaves a reopened bill that owes nothing open", async () => {
+  it("closes a reopened bill that owes nothing, filing and sending nothing", async () => {
     const party = await printed(venue, await seatedWith(venue, TORTE));
     await takeCashContribution(venue, party.tabId, "18.00");
     expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
     const [record] = filedOf(venue, party.tabId);
     const before = fiscalRecordCount(venue);
+    const sent = documentsSent();
 
     const answer = await press(party.tabId);
 
-    expect(answer.json).toMatchObject(AMOUNT);
-    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(reopeningsOf(venue, party.tabId)).toEqual(["unchanged"]);
     expect(filedOf(venue, party.tabId)).toEqual([record]);
     expect(fiscalRecordCount(venue)).toBe(before);
+    expect(documentsSent()).toEqual(sent);
   });
 });
+
+/** How many documents the box has printed or delivered. */
+const documentsSent = () =>
+  venue.db.get(sql`select (select count(*) from print_jobs) as prints,
+    (select count(*) from invoice_deliveries) as deliveries`);
 
 /** A table's bill, sent dishes first: a Torte at 18.00 and Croquettes at 10.00. */
 type Changed = { tabId: string; partyId: string };
@@ -1655,7 +1663,6 @@ describe("a bill Pay for items reopened and left open, its card declined", () =>
   it.each([
     ["owes all of it", undefined, undefined],
     ["owes part of it", "10.00", undefined],
-    ["owes nothing", "10.00", "18.00"],
     ["holds too much", "10.00", "20.00"],
   ])("is left open by 0.00 and by the day close when it %s", async (_, held, stored) => {
     const id = await reopenedByPayForItems(held);
@@ -1672,6 +1679,26 @@ describe("a bill Pay for items reopened and left open, its card declined", () =>
     expect(reopeningsOf(venue, id)).toEqual([null]);
     expect(filedOf(venue, id)).toEqual(filed);
     expect(fiscalRecordCount(venue)).toBe(before);
+  });
+
+  it("is closed by 0.00 when it owes nothing, filing and sending nothing, and not by the day close", async () => {
+    const id = await reopenedByPayForItems("10.00");
+    await storeCash(venue, id, "18.00");
+    const filed = filedOf(venue, id);
+    const before = fiscalRecordCount(venue);
+    const sent = documentsSent();
+
+    expect(await closeTheDay(id)).toEqual({ kind: "not_due" });
+    expect(await statusOf(venue, id)).toBe("open");
+    expect(reopeningsOf(venue, id)).toEqual([null]);
+    const answer = await press(id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await statusOf(venue, id)).toBe("settled");
+    expect(reopeningsOf(venue, id)).toEqual(["unchanged"]);
+    expect(filedOf(venue, id)).toMatchObject(filed.map(({ number, total }) => ({ number, total })));
+    expect(fiscalRecordCount(venue)).toBe(before);
+    expect(documentsSent()).toEqual(sent);
   });
 
   it("is closed by 0.00 when it comes to 0.00, its receipt corrected, and not by the day close", async () => {

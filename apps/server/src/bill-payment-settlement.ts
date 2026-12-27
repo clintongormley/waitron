@@ -183,7 +183,7 @@ type IssueOptions = {
    * back in a refund, so it is written as it stands (plan A1621 D6). `moneyMoved` implies it, and
    * also files a product taken off sale. */
   unattended?: true;
-  closeZero?: boolean;
+  closeZero?: boolean | "pressed";
   keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
@@ -272,7 +272,7 @@ export async function readyToIssue(
   // An advance given back in full through Correct invoice pays nothing of the bill.
   const crediting = credits.some((credit) => compareDecimal(credit.gross, ZERO) > 0);
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
-  if (ownReceived.length === 0 && !crediting && options.closeZero !== true) return notYet;
+  if (ownReceived.length === 0 && !crediting && !options.closeZero) return notYet;
   if (rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")) {
     if (!phone) return notYet;
     return {

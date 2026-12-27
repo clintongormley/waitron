@@ -37,9 +37,12 @@ import {
 } from "./testing/bill-venue.js";
 import {
   expectRefused as expectSplitRefused,
+  invoiceOf,
+  lastSaleRowid,
   payInCash,
   printed,
   reopenInPlace,
+  salesSince,
   split,
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -376,6 +379,45 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
       }),
   );
 
+  it("closes a reopened bill for them too, filing its correction", async () => {
+    await letTheTillPrintReceipts(venue);
+    const { tabId } = await printed(venue, await seatedWith(venue, TORTE));
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    await seedGivenAwayLine(venue, tabId, 1);
+    const filed = fiscalRecordCount(venue);
+    const lastSale = lastSaleRowid(venue);
+    const { id: receipt } = await invoiceOf(venue, tabId);
+    gate.deny = true;
+    await withCapabilities(["take-orders"], async () => {
+      const answer = await press(tabId);
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(fiscalRecordCount(venue)).toBe(filed + 1);
+      expect(salesSince(venue, lastSale)).toEqual([[null, receipt, -1800]]);
+      expect(await paymentRows(venue, tabId)).toEqual([]);
+    });
+  });
+
+  it("refuses that person 0.00 on a reopened bill that owes, and any other amount", async () => {
+    await letTheTillPrintReceipts(venue);
+    const { tabId } = await printed(venue, await seatedWith(venue, TORTE));
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    const filed = fiscalRecordCount(venue);
+    gate.deny = true;
+
+    expect(await press(tabId)).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "amount" } },
+    });
+    const all = { amount: "18.00", tendered: "18.00", applied: "18.00" };
+    expectRefused(await billPayment(tabId, closeRequest(all)));
+
+    expect(await paymentRows(venue, tabId)).toEqual([]);
+    expect(await statusOf(venue, tabId)).toBe("open");
+    expect(fiscalRecordCount(venue)).toBe(filed);
+  });
+
   it("refuses that person 0.00 on a bill that owes, and any other amount", async () => {
     const billId = await paidBill("17.00");
     gate.deny = true;
@@ -434,7 +476,7 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
       expect(filedOf(venue, billId)).toMatchObject([{ total: 0 }]);
     }));
 
-  it("asks for payment.take on a reopened bill of 0.00", async () => {
+  it("answers a reopened bill of 0.00 holding money the same with and without payment.take", async () => {
     await letTheTillPrintReceipts(venue);
     const party = await printed(venue, await seatedWith(venue, TORTE));
     await payInCash(venue, party.tabId, "18.00");
@@ -442,7 +484,10 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
     await seedGivenAwayLine(venue, party.tabId, 1);
     const filed = fiscalRecordCount(venue);
     gate.deny = true;
-    expectRefused(await press(party.tabId));
+    expect(await press(party.tabId)).toMatchObject({
+      status: 409,
+      json: { code: "bill.nothing_outstanding" },
+    });
     gate.deny = false;
     expect((await press(party.tabId)).json).toMatchObject({ code: "bill.nothing_outstanding" });
     expect(fiscalRecordCount(venue)).toBe(filed);

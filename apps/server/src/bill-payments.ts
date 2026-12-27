@@ -61,6 +61,7 @@ import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { requireNothingToPay, requireSeenRevision } from "./close-bill-access.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import "./errors.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -320,14 +321,13 @@ async function requireReadyForPayment(
 }
 
 /** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. A
- * reopened bill closes here only when it comes to 0.00, once `mayCloseReopened` has not refused. */
+ * reopened bill files its correction, if any, delivered as `cfg.receiptWay` chooses. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
-  mayCloseReopened?: (tx: Transaction) => Promise<void>,
 ): Promise<SettledBill> {
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -346,7 +346,7 @@ export async function closeZeroBill(
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
       // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
-      await requireNothingToPay(tx, workingOrderId, req, balance, mayCloseReopened);
+      await requireNothingToPay(tx, workingOrderId, req, balance);
       return closeZeroBillIn(
         tx,
         deps,
@@ -362,18 +362,16 @@ export async function closeZeroBill(
   );
 }
 
-/** The answer for a reopened bill its settle close just closed. */
-async function closedBySettling(
+/** The answer for a bill already closed, or a reopened one just closed again. */
+async function closedBill(
   tx: Transaction,
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
-  workingOrderId: string,
-  now: Date,
+  balance: BillBalance,
 ): Promise<SettledBill> {
-  return settledBill(
-    await readBillBalance(tx, workingOrderId, { now }),
-    await readBillTicket(deps.backend, tx, cfg, workingOrderId),
-  );
+  const ticket = await readBillTicket(deps.backend, tx, cfg, balance.workingOrderId);
+  const correction = await readClosingCorrection(tx, balance.workingOrderId);
+  return { ...settledBill(balance, ticket), ...(correction && { correction }) };
 }
 
 async function closeZeroBillIn(
@@ -386,9 +384,7 @@ async function closeZeroBillIn(
   balance: BillBalance,
   diskFull: boolean,
 ): Promise<SettledBill> {
-  if (balance.status === "settled") {
-    return settledBill(balance, await readBillTicket(deps.backend, tx, cfg, workingOrderId));
-  }
+  if (balance.status === "settled") return closedBill(tx, deps, cfg, balance);
 
   const payable = await requirePayableBill(tx, workingOrderId);
   requireSeenRevision(workingOrderId, payable, req.revision);
@@ -408,13 +404,16 @@ async function closeZeroBillIn(
     operator.personId,
     {
       waitForReceipt: !req.noReceiptRequest,
-      closeZero: true,
+      closeZero: "pressed",
       guestCount: req.guestCount,
       ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
     },
   );
   if (invoice === null) {
-    if (closedReopened) return closedBySettling(tx, deps, cfg, workingOrderId, reading.instant);
+    if (closedReopened) {
+      const closed = await readBillBalance(tx, workingOrderId, { now: reading.instant });
+      return closedBill(tx, deps, cfg, closed);
+    }
     throw new AppError("bill.nothing_outstanding", { workingOrderId });
   }
   await captureWholePayment(
@@ -726,10 +725,10 @@ export async function beginBillPayment(
           ),
         };
       }
-      if (closedReopened)
-        return {
-          settled: await closedBySettling(tx, deps, cfg, workingOrderId, reading.instant),
-        };
+      if (closedReopened) {
+        const closed = await readBillBalance(tx, workingOrderId, { now: reading.instant });
+        return { settled: await closedBill(tx, deps, cfg, closed) };
+      }
     }
     throw new AppError("bill.payments_received", { workingOrderId });
   }

@@ -422,13 +422,13 @@ export function mountTillWorkingOrderRoutes(
           emailNeedsReceiptContact: transport && !emailAvailable,
         };
       });
-      const correctionDue = await readCorrectionDue(
+      const correction = await readCorrectionDue(
         fiscal,
         requestCfg(deps.cfg, session),
         orderId,
         await maySeeCorrectionAddress(deps, c, session),
       );
-      return c.json({ ...answer, correctionDue });
+      return c.json({ ...answer, ...correction });
     }),
   );
 

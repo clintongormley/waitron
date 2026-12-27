@@ -11,6 +11,7 @@ import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import type { HeldOrderMenuLine, UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import type { InvoiceIdentity } from "./merge-invoice.js";
 import type { ItemsInvoiceChoice } from "./pay-for-items-invoice.js";
+import type { ClosingCorrection } from "./refund-receipt-way.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
   paymentsEnabled?: boolean;
@@ -101,4 +102,11 @@ export interface BillPaymentResult {
   /** Present when the bill is invoiced: by this payment, or, on a replay, since. */
   invoice?: TillSaleResult;
 }
-export type SettledBill = { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+export type SettledBill = {
+  outcome: "settled";
+  balance: BillBalance;
+  /** A reopened bill's is the invoice standing for it, which a correction by differences leaves
+   * the earlier one: `correction` names what closing it filed. */
+  invoice: TillSaleResult;
+  correction?: ClosingCorrection;
+};

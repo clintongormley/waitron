@@ -71,6 +71,7 @@ import { holdTenPercent } from "./testing/bill-discounts.js";
 import * as cancel from "./testing/cancel-line.js";
 import { correctCustomer, repeatRefused, replaceRefused } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
@@ -1921,6 +1922,22 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   };
 
   describe("open with a dish off at the last copy, untouched here", () => {
+    it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
+      const bill = await paid37();
+      await takeOff(bill.venue, bill.billId);
+      const spare = await switched(bill, () => giveBack(bill));
+      await comesBack(bill.venue, spare);
+      await answerNotPaid(spare, bill.billId);
+
+      const answer = await pressClose(spare, spare.cookie, bill.billId);
+
+      ok(answer);
+      expect(answer.json).not.toHaveProperty("correction");
+      expect(corrections(spare)).toEqual(["old -12.00"]);
+      expect(isOpen(spare, bill.billId)).toBe(false);
+      expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
+    });
+
     it.each(Object.keys(AFTER))("closes and files nothing: the old box %s", async (what) => {
       const [last, old, total] = AFTER[what]!;
       const bill = await paid37();
@@ -2306,6 +2323,17 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await cancelLine(spare, bill.billId, 3);
         expect(isOpen(spare, bill.billId)).toBe(true);
         await refusedFilingNothing(spare, bill.billId);
+        // Owing nothing, it has the button, which files nothing either and says why.
+        expect(await pressClose(spare, spare.cookie, bill.billId)).toMatchObject({
+          status: 400,
+          json: { code: REFUSED },
+        });
+        const url = `/api/invoice-delivery-options?orderId=${bill.billId}`;
+        const due = (await send(spare.app, spare.cookie, "GET", url)).json;
+        expect(due).not.toHaveProperty("nothingToCorrect");
+        expect(due.correctionDue).toEqual({ fullInvoice: false });
+        expect(corrections(spare)).toEqual(["old 3.00"]);
+        expect(isOpen(spare, bill.billId)).toBe(true);
         expect(documentsTotal(spare, bill)).toBe(33);
       },
     );
