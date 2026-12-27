@@ -26,6 +26,8 @@
 
 Watcher clearance, 27 December 02:18 in Lane F questions.md, allows 290 product lines including the move. Setup and the replaced-box page follow separately. The watcher’s 26 December 22:50 instruction removes the dropped A2470 from the backlog in this PR.
 
+Watcher amendment, 02:38. Use one click path for links and help bubbles. Check Enter, ordinary, modified and middle clicks, bubble dismissal and focus return.
+
 Land-check:
 product: 175-290
 tests: 140-240
@@ -34,7 +36,7 @@ files:
 - apps/server/src/spa-api.test.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/dashboard-app.help.test.ts
-- apps/till/src/widgets/guide-sheet.test.ts
+- packages/ui/src/guide-sheet.test.ts
 - apps/till/src/widgets/guide-sheet.ts
 - apps/till/src/i18n/help-strings.ts
 - packages/ui/src/i18n/guide-strings.ts

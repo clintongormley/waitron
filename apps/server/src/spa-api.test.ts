@@ -174,6 +174,15 @@ describe("mountSpa", () => {
     const html = { headers: { Accept: "text/html" } };
     const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
     const local = from("127.0.0.1");
+    const dashboard = new Hono();
+    mountBuiltApps(
+      dashboard,
+      { dashboardAppDir: join(import.meta.dirname, "../../dashboard") },
+      noopLog,
+    );
+    expect(await (await dashboard.request("/", html, local)).text()).toContain(
+      "<html data-box-guides>",
+    );
     for (const route of ["/", "/settings/servers", "/index.html"]) {
       const res = await app.request(route, html, local);
       expect(await res.text()).toContain("<html data-box-guides>");

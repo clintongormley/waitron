@@ -1163,18 +1163,14 @@ export class DashboardApp extends LitElement {
   #guideOpener?: HTMLElement;
 
   readonly #openGuide = (event: Event): void => {
+    if (event instanceof MouseEvent && event.type === "auxclick" && event.button !== 1) return;
     const path = event.composedPath();
     const badge = path.find(
       (node) => node instanceof HTMLElement && node.localName === "wt-help-tooltip",
     );
-    if (badge && event.type === "click") return;
     const link = path.find((node) => node instanceof HTMLAnchorElement);
-    const href =
-      event instanceof CustomEvent
-        ? (event as CustomEvent<{ href: string }>).detail.href
-        : link?.href;
-    if (!href) return;
-    const guide = localGuideHref(href);
+    if (!link) return;
+    const guide = localGuideHref(link.href);
     if (!guide) return;
     event.preventDefault();
     this.#guideOpener =
@@ -1198,8 +1194,7 @@ export class DashboardApp extends LitElement {
     this.sidebarFolded = readStoredFold() ?? window.matchMedia(FOLDED_BY_DEFAULT).matches;
     this.#breakpoint.addEventListener("change", this.#onBreakpointChange);
     if (document.documentElement.hasAttribute("data-box-guides")) {
-      for (const type of ["click", "auxclick", "wt-guide-open"])
-        this.addEventListener(type, this.#openGuide, true);
+      for (const type of ["click", "auxclick"]) this.addEventListener(type, this.#openGuide, true);
     }
     this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
@@ -1223,8 +1218,7 @@ export class DashboardApp extends LitElement {
     this.liveUpdates?.stop();
     this.#breakpoint?.removeEventListener("change", this.#onBreakpointChange);
     this.#breakpoint = undefined;
-    for (const type of ["click", "auxclick", "wt-guide-open"])
-      this.removeEventListener(type, this.#openGuide, true);
+    for (const type of ["click", "auxclick"]) this.removeEventListener(type, this.#openGuide, true);
     this.#releaseAppLinks?.();
     this.#releaseAppLinks = undefined;
     window.removeEventListener("waitron-session-invalid", this.#onSessionInvalid);
@@ -1699,6 +1693,8 @@ export class DashboardApp extends LitElement {
   }
 
   #suspendIdentity(): void {
+    this.guideUrl = "";
+    this.#guideOpener = undefined;
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();

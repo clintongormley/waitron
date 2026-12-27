@@ -1,3 +1,4 @@
+import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { guideHref } from "./help-guide.js";
 import "./screens/email-settings-panel.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
@@ -697,7 +698,7 @@ function onBox() {
 }
 
 function guideClick(link: HTMLAnchorElement, button = 0, ctrlKey = false) {
-  const type = button === 1 ? "auxclick" : "click";
+  const type = button === 0 ? "click" : "auxclick";
   let cancelled = false;
   link.addEventListener(
     type,
@@ -735,6 +736,7 @@ it.each([true, false])(
     ] as const) {
       link.href = guideHref(key);
       link.target = target;
+      expect(guideClick(link, 2)).toBe(false);
       for (const [button, ctrl] of [
         [0, false],
         [0, true],
@@ -768,13 +770,27 @@ it("opens the Backups menu row and Profile help in one sheet, including middle c
   expect(guideClick(row.shadowRoot!.querySelector("a")!)).toBe(true);
   await flush(el);
   expect(frameOf(el)?.getAttribute("src")).toBe(row.href);
+  sheetOf(el).shadowRoot!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(frameOf(el)).toBeFalsy());
   const link = badge.shadowRoot!.querySelector("a")!;
-  for (const button of [1, 0]) {
-    expect(guideClick(link, button)).toBe(true);
+  setLocale("es-ES");
+  const popup = badge.shadowRoot!.querySelector("[popover]")!;
+  for (const press of ["click", "Enter", "middle", "Ctrl"]) {
+    await userEvent.click(badgeButton(badge));
+    expect(popup.matches(":popover-open")).toBe(true);
+    if (press === "Enter") {
+      link.focus();
+      await userEvent.keyboard("{Enter}");
+    } else expect(guideClick(link, press === "middle" ? 1 : 0, press === "Ctrl")).toBe(true);
     await flush(el);
     expect(frameOf(el)?.getAttribute("src")).toBe(badge.guideHref);
+    expect(frameOf(el)?.title).toBe(guideStrings["es-ES"]["help.guide_title"]);
+    expect(popup.matches(":popover-open")).toBe(false);
     expect(el.shadowRoot!.querySelectorAll("waitron-guide-sheet")).toHaveLength(1);
     expect(sheetOf(el).shadowRoot!.querySelectorAll("iframe")).toHaveLength(1);
+    sheetOf(el).shadowRoot!.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(frameOf(el)).toBeFalsy());
+    expect(deepActiveElement()).toBe(badgeButton(badge));
   }
 });
 
@@ -831,3 +847,20 @@ it.each(["Close", "Escape"])(
     await vi.waitFor(() => expect(dialog.open).toBe(false));
   },
 );
+
+it("uncovers sign-in when a session expires during a guide", async () => {
+  onBox();
+  const { el } = await signedIn();
+  const link = document.createElement("a");
+  link.href = guideHref("email.set-up");
+  el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(frameOf(el)?.src).toBe(link.href);
+  window.dispatchEvent(
+    new CustomEvent("waitron-session-invalid", { detail: { code: "management_session.expired" } }),
+  );
+  await el.updateComplete;
+  expect(login(el)).not.toBeNull();
+  expect(frameOf(el)).toBeFalsy();
+});
