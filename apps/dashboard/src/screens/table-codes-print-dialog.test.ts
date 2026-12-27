@@ -463,3 +463,21 @@ it("still prints the A4 sheet when the printers cannot be read", async () => {
   await expect.poll(printing.buttons).toContain("Bar 80 mm");
   expect(failure()).toBeNull();
 });
+
+it("on the box only the A4 choice goes to the phone and leaves the sheet unprinted", async () => {
+  const print = vi.fn<Print>(async () => "printed");
+  const printOn = vi.fn<PrintOn>(async (_, tables) => tables.length);
+  const printing = await openPrint({ readPrinters, print, printOn });
+  const phone = vi.fn((event: Event) => event.preventDefault());
+  document.addEventListener("wt-open-on-phone", phone);
+  try {
+    await printFrom(printing, "A4 sheet…");
+    expect(print).not.toHaveBeenCalled();
+    expect(printing.buttons()[0]).toBe("Cancel");
+    await printFrom(printing, "Counter 58 mm");
+    await expect.poll(() => status(printing)).toBe("5 codes queued for printing.");
+    expect(phone).toHaveBeenCalledOnce();
+  } finally {
+    document.removeEventListener("wt-open-on-phone", phone);
+  }
+});

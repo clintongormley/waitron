@@ -1,3 +1,4 @@
+import { divertToPhone } from "./phone-action.js";
 export function saveFile(blob: Blob, name: string, parent?: HTMLElement): void {
   const url = URL.createObjectURL(blob);
   try {
@@ -8,6 +9,7 @@ export function saveFile(blob: Blob, name: string, parent?: HTMLElement): void {
 }
 
 export function saveFileUrl(url: string, name: string, parent?: HTMLElement): void {
+  if (divertToPhone()) return;
   const link = document.createElement("a");
   link.href = url;
   link.download = name;

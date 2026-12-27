@@ -1,4 +1,4 @@
-import { capturePhoneLink } from "@waitron/ui/src/open-on-phone.js";
+import { capturePhoneLink, registerPhoneActions } from "@waitron/ui/src/open-on-phone.js";
 import { PHONE_HEADING, PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import "@waitron/ui/src/guide-sheet.js";
 import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
@@ -1172,16 +1172,21 @@ export class DashboardApp extends LitElement {
 
   #guideOpener?: HTMLElement;
 
+  #phoneOptions() {
+    return {
+      heading: pickLocale(PHONE_HEADING),
+      network: pickLocale(PHONE_NETWORK),
+      close: t("action.close"),
+      error: codeMessage("unknown"),
+      readHost: () => this.api.getPhoneHost(),
+    };
+  }
+
+  #releasePhoneActions?: () => void;
+
   readonly #openBoxLink = (event: Event): void => {
     const guide = captureGuideLink(event);
-    if (!guide)
-      return capturePhoneLink(event, {
-        heading: pickLocale(PHONE_HEADING),
-        network: pickLocale(PHONE_NETWORK),
-        close: t("action.close"),
-        error: codeMessage("unknown"),
-        readHost: () => this.api.getPhoneHost(),
-      });
+    if (!guide) return capturePhoneLink(event, this.#phoneOptions());
     this.#guideOpener = guide.opener;
     this.guideUrl = guide.href;
   };
@@ -1209,6 +1214,7 @@ export class DashboardApp extends LitElement {
       // The address still works for this page when tab storage is unavailable.
     }
     if (document.documentElement.hasAttribute(guides)) {
+      this.#releasePhoneActions = registerPhoneActions(() => this.#phoneOptions());
       for (const type of ["click", "auxclick"])
         this.addEventListener(type, this.#openBoxLink, true);
     }
@@ -1236,6 +1242,7 @@ export class DashboardApp extends LitElement {
     this.#breakpoint = undefined;
     for (const type of ["click", "auxclick"])
       this.removeEventListener(type, this.#openBoxLink, true);
+    this.#releasePhoneActions?.();
     this.#releaseAppLinks?.();
     this.#releaseAppLinks = undefined;
     window.removeEventListener("waitron-session-invalid", this.#onSessionInvalid);

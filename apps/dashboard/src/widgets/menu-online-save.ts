@@ -1,3 +1,4 @@
+import { saveFileUrl } from "@waitron/ui/src/save-file.js";
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -765,11 +766,7 @@ export class MenuOnlineSave implements ReactiveController {
             aria-label=${t("customer_menu.download_qr")}
             .disabled=${!qr}
             @click=${() => {
-              if (qr)
-                Object.assign(document.createElement("a"), {
-                  href: qr,
-                  download: `${new URL(url).pathname.slice(1)}-qr.png`,
-                }).click();
+              if (qr) saveFileUrl(qr, `${new URL(url).pathname.slice(1)}-qr.png`);
             }}
             >${t("action.download")}</wt-button
           >

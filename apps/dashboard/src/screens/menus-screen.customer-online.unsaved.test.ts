@@ -553,6 +553,11 @@ it("keeps the Print and Online drafts through a switch and saves them together",
   const print = vi.spyOn(frame.contentWindow!, "print").mockImplementation(() => {});
   const parentPrint = vi.spyOn(window, "print").mockImplementation(() => {});
   try {
+    document.addEventListener("wt-open-on-phone", (event) => event.preventDefault(), {
+      once: true,
+    });
+    await printButton.click();
+    expect(print).not.toHaveBeenCalled();
     await printButton.click();
     expect(print).toHaveBeenCalledOnce();
     expect(parentPrint).not.toHaveBeenCalled();
@@ -1054,6 +1059,11 @@ it("copies the saved address and withholds sharing when availability changes", a
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
     try {
+      document.addEventListener("wt-open-on-phone", (event) => event.preventDefault(), {
+        once: true,
+      });
+      await download.click();
+      expect(downloadImage).not.toHaveBeenCalled();
       await download.click();
       expect(downloadImage).toHaveBeenCalledOnce();
       const downloaded = downloadImage.mock.contexts[0] as HTMLAnchorElement;

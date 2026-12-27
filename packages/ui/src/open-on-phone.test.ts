@@ -1,0 +1,43 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, mount } from "./test-helpers.js";
+import { registerPhoneActions } from "./open-on-phone.js";
+import { saveFile } from "./save-file.js";
+import { printEquipmentLabel } from "./print-label.js";
+import "./components/wt-dialog.js";
+import "./components/wt-button.js";
+import "./components/wt-form-actions.js";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it("diverts browser downloads and printing into one phone window and returns focus", async ({
+  onTestFinished,
+}) => {
+  const button = await mount("<button>Print</button>");
+  onTestFinished(
+    registerPhoneActions(() => ({
+      heading: "Open on your phone",
+      network: "Same network",
+      close: "Close",
+      error: "Failed",
+      readHost: async () => "192.168.3.8",
+    })),
+  );
+  button.focus();
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const frames = document.querySelectorAll("iframe").length;
+  printEquipmentLabel({ qr: "", code: "A", name: "Bar" }, vi.fn());
+  expect(document.querySelectorAll("iframe")).toHaveLength(frames);
+  saveFile(new Blob(), "file.txt");
+  expect(click).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(document.querySelector("[data-phone-dialog] p")).toBeTruthy());
+  const dialogs = document.querySelectorAll("[data-phone-dialog]");
+  expect(dialogs).toHaveLength(1);
+  expect(dialogs[0]!.querySelector("p")!.textContent).toContain("192.168.3.8");
+  await vi.waitFor(() => expect(document.activeElement).not.toBe(button));
+  dialogs[0]!.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(dialogs[0]!.isConnected).toBe(false));
+  await vi.waitFor(() => expect(document.activeElement).toBe(button));
+});

@@ -1,3 +1,4 @@
+import { deepActiveElement } from "./tabbable.js";
 import { html, nothing, render } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
@@ -10,8 +11,38 @@ interface PhoneWindow {
   readHost: () => Promise<string | null>;
 }
 
+function openPage(options: PhoneWindow, destination = location.href) {
+  const opener = deepActiveElement();
+  openOnPhone(
+    options,
+    opener instanceof HTMLElement ? opener : document.body,
+    new URL(destination, location.href),
+  );
+}
+
+export function registerPhoneActions(options: () => PhoneWindow): () => void {
+  const handle = (event: Event) => {
+    event.preventDefault();
+    openPage(options(), (event as CustomEvent<string | null>).detail ?? undefined);
+  };
+  document.addEventListener("wt-open-on-phone", handle);
+  return () => document.removeEventListener("wt-open-on-phone", handle);
+}
+
 export function capturePhoneLink(event: Event, options: PhoneWindow): void {
   if (event instanceof MouseEvent && event.type === "auxclick" && event.button !== 1) return;
+  if (
+    event
+      .composedPath()
+      .some(
+        (node) =>
+          (node instanceof HTMLInputElement && node.type === "file") ||
+          (node instanceof HTMLAnchorElement && node.hasAttribute("download")),
+      )
+  ) {
+    event.preventDefault();
+    return openPage(options);
+  }
   const link = event
     .composedPath()
     .find(

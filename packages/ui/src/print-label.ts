@@ -1,3 +1,4 @@
+import { divertToPhone } from "./phone-action.js";
 import { ownSize } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { applyTokens } from "./tokens/index.js";
@@ -31,6 +32,7 @@ export function printEquipmentLabel(
   label: EquipmentLabelContent | EquipmentLabelContent[],
   printFrame: (view: Window) => void = (view) => view.print(),
 ): void {
+  if (divertToPhone()) return;
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   applyTokens(frame);

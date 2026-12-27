@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -203,7 +204,7 @@ export class TableCodesPaperDialog extends LitElement {
 
   /** Prints the A4 sheet, or a label for each table on the receipt printer given. */
   async #print(printer?: TableCodesPrinter) {
-    if (this.busy) return;
+    if (this.busy || (!printer && divertToPhone())) return;
     this.busy = true;
     this.#clearOutcome();
     try {

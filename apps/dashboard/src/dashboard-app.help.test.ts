@@ -1,3 +1,5 @@
+import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import { startBrowserDownload } from "./tax-office-download.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { guideHref } from "./help-guide.js";
@@ -946,3 +948,63 @@ it("keeps outside links intact and retries the serving box address after handove
   );
   await close();
 });
+
+it("diverts a browser download only while the box Dashboard is connected", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  startBrowserDownload("/file");
+  expect(click).not.toHaveBeenCalled();
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  dialog.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  el.remove();
+  startBrowserDownload("/file");
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it("keeps the shutdown file address off the phone", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  const link = document.createElement("a");
+  link.download = "backup";
+  link.href = "/api/box/shutdown/download/backup";
+  el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  expect(dialog.querySelector("p")!.textContent).toContain("192.168.3.8");
+  expect(dialog.textContent).not.toContain("/api/");
+  dialog.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+});
+
+it.each(["wt-file-input", "wt-master-key-input"] as const)(
+  "blocks the %s chooser on the box",
+  async (tag) => {
+    history.replaceState(null, "", "/#box-guides");
+    const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+    const field = document.createElement(tag);
+    if (field.localName === "wt-master-key-input")
+      Object.assign(field, { copy: masterKeyFieldWords(currentLocale()) });
+    el.shadowRoot!.prepend(field);
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector<HTMLInputElement>("input[type=file]")!;
+    const text = field.shadowRoot!.querySelector("wt-input");
+    if (text) await userEvent.fill(text.shadowRoot!.querySelector("input")!, "ABCD");
+    let blocked = false;
+    input.addEventListener("click", (event) => {
+      blocked = event.defaultPrevented;
+      event.preventDefault();
+    });
+    (field.shadowRoot!.querySelector<HTMLElement>("wt-button.choose") ?? input).click();
+    expect(blocked).toBe(true);
+    await flush(el);
+    const dialog = document.querySelector("[data-phone-dialog]")!;
+    expect(dialog.querySelector("p")!.textContent).toContain("192.168.3.8");
+    dialog.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+    if (tag === "wt-master-key-input") expect(text!.value).toBe("ABCD");
+  },
+);
