@@ -83,6 +83,7 @@ files:
 - apps/till/src/till-app.ts
 - apps/till/src/api/floor-api.ts
 - apps/till/src/guest-orders.ts
+- apps/till/src/widgets/quiet-pay.ts
 - apps/till/src/widgets/guest-approval.ts
 - apps/till/src/till-app-current-bill-pay.test.ts
 - docs/superpowers/plans/2026-12-27-i-a2375-staff-refund.md

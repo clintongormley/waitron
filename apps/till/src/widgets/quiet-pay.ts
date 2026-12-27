@@ -109,6 +109,9 @@ const quietPanelStyles = css`
     margin-block-end: var(--wt-space-2);
   }
 
+  .quiet-pay-controls > .credited:not(:last-child) {
+    margin-block-end: var(--wt-space-4);
+  }
   .quiet-pay-controls legend.help-anchor {
     margin-block-end: 0;
   }
