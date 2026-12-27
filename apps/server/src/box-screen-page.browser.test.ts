@@ -68,18 +68,29 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect(
       await choices.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("lang"))),
     ).toEqual(["ca-ES", "ca-ES-valencia", "en-GB", "es-ES", "gl-ES"]);
-    expect(
-      await choices.evaluateAll((buttons) =>
-        buttons.every((button) => {
-          const { x, y, width, height } = button.getBoundingClientRect();
-          return [-21, 21].every((dx) =>
-            [-21, 21].every(
-              (dy) => document.elementFromPoint(x + width / 2 + dx, y + height / 2 + dy) === button,
-            ),
-          );
-        }),
-      ),
-    ).toBe(true);
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      expect(
+        await choices.evaluateAll((buttons) =>
+          buttons.every((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              rect.width >= 44 &&
+              rect.height >= 44 &&
+              [-21, 21].every((dx) =>
+                [-21, 21].every(
+                  (dy) =>
+                    document.elementFromPoint(
+                      rect.x + rect.width / 2 + dx,
+                      rect.y + rect.height / 2 + dy,
+                    ) === button,
+                ),
+              )
+            );
+          }),
+        ),
+      ).toBe(true);
+    }
     expect(await selected.getAttribute("lang")).toBe("es-ES");
     expect(await heading()).toBe(BOX_SCREEN["es-ES"].offline);
     await page.keyboard.press("ArrowRight");
