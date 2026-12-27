@@ -4889,6 +4889,33 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   amount after the dish here (the watcher, 25 Dec 2026 11:20), the button's other languages (11:29),
   "Order not sent." and the closed area (the watcher, 26 Dec 2026 04:33 and 06:05), what follows
   Change order, the refusals and orders switched Off.
+  **Ordering at a table that pays first, on the guest's phone:** lane P's
+  `~/waitron-campaign-p/designs/a2375/` frames 1 to 8, 10, 14 and 16. Built in #7410 (A2375). No guest can use it yet: these rooms show only the menu until
+  pull request 2. **Your order**'s button, and the one in its sheets, is "Pay €34.50" («Pagar 34,50
+  €»), or **Send order** («Enviar pedido») when a waiter must accept first. The waiting order then
+  says "Waiting for a waiter to accept your order. Then you pay." («Esperando a que un camarero
+  acepte tu pedido. Después, pagas.») After Accept the same place says "Order accepted. Pay to send
+  it to the kitchen." («Pedido aceptado. Paga para enviarlo a cocina.»), with **Change order** above
+  a filled Pay. While an order waits there, a bill with nothing on it is not shown; otherwise it
+  says "Nothing ordered yet". Pay opens the tip and email page of "Paying a table's bill by phone",
+  without the choice of what to pay. On every paying page Back names the page it opens: "‹ Your
+  order", with the dishes kept and no message, or "‹ Our order" after an Accept. When the order
+  cannot be taken back, the tip page stays, with "Request unsuccessful, please try again." above
+  Pay. The box checks the dishes before any money is taken. When one has gone, **Your order** opens
+  with "A dish in your order is no longer available." and Pay for the rest; when only a price has
+  changed, with "The total has changed to €X."; when the menu has changed, with "The menu has
+  changed", the dishes the phone finds on the new menu and Pay with the new total. When no menu is
+  running, the menu opens with "Order not sent." in red and the dishes are kept. "Phone payment is
+  unavailable." stays on the paying page, above Pay. A refused card says "The payment didn't go
+  through" and "Order not sent." in bold, with Pay; the refusal does not stop the payment, but Back
+  does, and so, for now, does the box after ten minutes; that limit goes before any of these rooms
+  opens (owner, 27 Dec 2026 01:01, "There wasn't supposed to be any timeout on that page. The order
+  simply isn't placed until they pay."). **Paid** adds "Sent to the kitchen" («Enviado a cocina»)
+  only when every dish went. Each paid order is a bill of its own. Owner, 26 Dec 2026 22:35: "yes
+  but without a time limit. the order is placed when they pay (and if the period has ended and those
+  dishes are no longer available then those dishes are rejected)". Not owner decisions: the new
+  sentences (the watcher, same day), the menu sentence (lane P's read) and phone payment that
+  becomes unavailable.
   **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
   1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
   Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
