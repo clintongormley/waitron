@@ -11,7 +11,7 @@ import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
 const MASTER_TOKEN = "waitron-master-key";
 const DISK_SLOT = /^(?:[0-9]|[12][0-9]|3[01])$/;
 
-function masterSlotTokens(metadata) {
+export function masterSlotTokens(metadata) {
   const chipSlots = Object.values(metadata.tokens)
     .filter((token) => token.type === "systemd-tpm2")
     .flatMap((token) => token.keyslots);
@@ -471,7 +471,9 @@ export async function readDiskOpening({ path = "/run/waitron-disk-opened", owner
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Bundled readers share the entry module's URL.
+const isEntry = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isEntry && fileURLToPath(import.meta.url).endsWith("/disk-start.mjs")) {
   const mode = process.argv[2];
   try {
     if (process.getuid() !== 0 || !["prepare", "check"].includes(mode))

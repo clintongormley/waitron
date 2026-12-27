@@ -40,3 +40,17 @@ declare module "*/scripts/box/wifi-boot-copy.mjs" {
 declare module "*/scripts/box/name-tag.mjs" {
   export function usableVenueName(value: unknown): string | null;
 }
+
+declare module "*/scripts/box/disk-start.mjs" {
+  export function masterSlotTokens(
+    metadata: unknown,
+  ): { slot: string; boxId: string; masterKeyId: string }[];
+  export function runDiskCommand(
+    command: string,
+    args: string[],
+    secret?: Uint8Array,
+  ): Promise<{ status: number; stdout: string }>;
+}
+declare module "*/scripts/box/disk-recovery-key.mjs" {
+  export function diskRecoveryKeyPassphrase(key: Uint8Array): Uint8Array;
+}

@@ -169,6 +169,8 @@ export const ROOT_SCOPE_CONSUMERS = new Map([
   ["scripts/mutation-aggregate.mjs", ["packages/shared"]],
   ["scripts/setup-s3-test-server.mjs", ["apps/server"]],
   ["scripts/vitest-duration-sequencer.mjs", ["apps/dashboard", "apps/server", "apps/till"]],
+  ["scripts/box/disk-recovery-key.mjs", ["apps/server"]],
+  ["scripts/box/disk-start.mjs", ["apps/server"]],
   ["scripts/box/host-protocol.mjs", ["apps/server"]],
   ["scripts/box/name-tag.mjs", ["apps/server"]],
   ["scripts/box/wifi-record.mjs", ["apps/server"]],

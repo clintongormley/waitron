@@ -881,7 +881,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   The published image and B3 installer currently support amd64 only.
   [Detail](backlog/box.md#a1483-native-arm-image-and-installer-before-go-live)
 
-- **B3. The bootable USB installer** — Connect the [reinstall rules](superpowers/plans/2026-12-27-a2488-reinstall-rules.md) to the installer loop and screens. Wire the Wi-Fi adapter into the installer, phone page and disk writer (A2480). Box status scans, joins and confirms forgetting saved Wi-Fi; connect the verified download to the running installer, writes and publication; release gates remain; design approved with changes; [six-slice plan](superpowers/plans/2026-10-26-b3-usb-installer.md).
+- **B3. The bootable USB installer** — Pack the read-only disk inspection command beside its caller. Connect the [reinstall rules](superpowers/plans/2026-12-27-a2488-reinstall-rules.md) to the installer loop and screens. Wire the Wi-Fi adapter into the installer, phone page and disk writer (A2480). Box status scans, joins and confirms forgetting saved Wi-Fi; connect the verified download to the running installer, writes and publication; release gates remain; design approved with changes; [six-slice plan](superpowers/plans/2026-10-26-b3-usb-installer.md).
   Signed boot/Secure Boot, other-stick and missing-container checks, failure/recovery screens, key sheets,
   update resealing and physical-device qualification remain release gates. [Detail](backlog/box.md#b3-the-bootable-usb-installer)
 

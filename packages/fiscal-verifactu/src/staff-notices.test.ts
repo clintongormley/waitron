@@ -5,7 +5,13 @@ import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing } from "@waitron/credentials";
 import { AppError } from "@waitron/shared";
-import { appendPendingAlta, seedPendingEnvios } from "../test/drain-fixtures.js";
+import { FISCAL_SLOT } from "./slot.js";
+import {
+  appendCorrection,
+  seedSecondChain,
+  appendPendingAlta,
+  seedPendingEnvios,
+} from "../test/drain-fixtures.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
@@ -281,4 +287,26 @@ describe("unsentNotices", () => {
     expect(await readUnsent({ enabled: false })).toEqual([]);
     expect(await withTransaction(suite.db, (tx) => unsentNotices(tx, undefined))).toEqual([]);
   });
+});
+
+it("counts unsent records across chains and corrections before any incident", async () => {
+  const seeded = await seedPendingEnvios(suite.db, { count: 5 });
+  const correction = await appendCorrection(suite.db, seeded.registroIds[0]!, 6);
+  const other = await seedSecondChain(suite.db, seeded, 7);
+  const states = [
+    "pendiente",
+    "enviando",
+    "aceptado",
+    "aceptado_con_errores",
+    "rechazado",
+    "detenido",
+    "retenido",
+  ];
+  for (const [index, id] of [...seeded.registroIds, correction, other.registroId].entries()) {
+    await suite.db.execute(
+      sql`update verifactu_submissions set estado = ${states[index]!} where registro_id = ${id}`,
+    );
+  }
+  expect(await withTransaction(suite.db, (tx) => unsentNotices(tx, FILING))).toEqual([]);
+  expect(await withTransaction(suite.db, (tx) => FISCAL_SLOT.outbox!.countUnsent(tx))).toBe(4);
 });
