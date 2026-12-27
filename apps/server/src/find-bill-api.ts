@@ -14,6 +14,7 @@ import {
   readFindTransactions,
 } from "./find-bill-transactions.js";
 import { salesFound } from "./find-bill-word-search.js";
+import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
 import { readUpcoming } from "./find-bill-upcoming.js";
@@ -65,15 +66,16 @@ async function foundClose(
 }
 
 /** `cancellable`, the revision Close without paying asks for, on a bill the day close left unpaid
- * that it can still cancel. */
+ * and that holds no money; the cancel's own checks still decide. */
 async function foundCancel(
   tx: Transaction,
   id: string,
-  { collectionStatus, paid, partyId }: Awaited<ReturnType<typeof readFindBill>>,
+  { collectionStatus, partyId }: Awaited<ReturnType<typeof readFindBill>>,
   nodeId: string,
 ) {
-  if (collectionStatus !== "left_without_paying" || paid !== "0.00") return {};
+  if (collectionStatus !== "left_without_paying") return {};
   if (!(await leftUnservedByDayClose(tx, id, nodeId))) return {};
+  if ((await readHeld(tx, [id])).held.some(receivedHoldsMoney)) return {};
   if (partyId === null)
     return { cancellable: { expectedRevision: await readOrderRevision(tx, id) } };
   return { cancellable: { expectedPartyRevision: await partyRevision(tx, partyId) } };

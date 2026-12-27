@@ -146,6 +146,23 @@ describe("cancelling a bill the box left unpaid", () => {
     expect(filed(bill)).toEqual([3000, -3000]);
   });
 
+  it("is not offered, and refused, while a card tip is still on it", async () => {
+    let paid = "";
+    const bill = await closedByTheBox(async () => {
+      const made = await printed(allSent)();
+      paid = await venues.takeContribution(v(), made, "5.00", { method: "card", tip: "1.00" });
+      return made;
+    });
+    must(await venues.refundAsManager(v(), bill, paid, "5.00"));
+    expect(await findBill(bill)).not.toHaveProperty("cancellable");
+    const code = "bill.payments_received";
+    expect(await cancel(bill)).toMatchObject({ status: 409, json: { code } });
+    must(await venues.refundAsManager(v(), bill, paid, "0.00", { tip: "1.00" }));
+    expect(await findBill(bill)).toHaveProperty("cancellable");
+    must(await cancel(bill));
+    expect(filed(bill)).toEqual([3000, -3000]);
+  });
+
   it("annuls it once from two tills at once, and for a request sent twice", async () => {
     const bill = await closedByTheBox(printed(allSent));
     const path = cancels.closeWithoutPayingPath(bill);
