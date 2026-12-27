@@ -318,7 +318,8 @@ it("ends when nobody is left or less than a cent each is owed, and can start aga
   expect(await read()).toMatchObject({ owed: "0.02", split: null });
   expect(await set(start(3))).toEqual(refusal("request.invalid", { field: "set.people" }, 400));
   expect(await set(start(2))).toMatchObject({ status: 200 });
-  expect((await read()).split).toMatchObject({ shares: ["0.01", "0.01"] });
+  expect(await set(change(3))).toEqual(refusal("request.invalid", { field: "set.people" }, 400));
+  expect((await read()).split).toMatchObject({ left: 2, shares: ["0.01", "0.01"] });
 });
 
 it.each([
@@ -331,6 +332,7 @@ it.each([
   [{ set: start(2, { percent: 101 }) }, "set.tip"],
   [{ set: start(2, { percent: "10" }) }, "set.tip"],
   [{ set: start(2, { amount: "1" }) }, "set.tip"],
+  [{ set: start(2, { amount: "1.00", percent: 50 }) }, "set.tip"],
   [{ set: { kind: "end" } }, "set"],
   [{ set: null }, "set"],
   [{ submissionId: "one" }, "submissionId"],

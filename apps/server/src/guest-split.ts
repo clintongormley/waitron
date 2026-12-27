@@ -47,7 +47,9 @@ function object(value: unknown): Record<string, unknown> {
 
 function chosenTip(value: unknown): ChosenTip | undefined {
   if (value === null) return null;
-  const { percent, amount } = object(value);
+  const tip = object(value);
+  if (Object.keys(tip).length !== 1) return undefined;
+  const { percent, amount } = tip;
   if (typeof amount === "string" && MONEY.test(amount) && amount.at(-3) === ".")
     return decimalToCents(decimal(amount)) === 0 ? null : { amount };
   if (percent === 0) return null;
@@ -215,13 +217,11 @@ export async function setGuestSplit(
       const active = await readGuestSplit(tx, bill, false);
       const { latest, covered } = await savedSplit(tx, bill);
       const next = { no: (latest?.no ?? 0) + 1, total: set.people + covered };
-      if (set.kind === "change") {
-        if (!active) throw refuse("split.none");
-        return { ...next, tip: latest!.tip };
-      }
-      if (active) throw refuse("split.exists");
+      if (set.kind === "change" && !active) throw refuse("split.none");
+      if (set.kind === "start" && active) throw refuse("split.exists");
       if (set.people > decimalToCents(bill.outstanding))
         throw new GuestPaymentRefusal(400, "request.invalid", { field: "set.people" });
+      if (set.kind === "change") return { ...next, tip: latest!.tip };
       const { tip } = set;
       if (tip && !(await readPaymentsSettings(tx)).doc.tipsEnabled)
         throw refuse("bill.tip_not_allowed");
