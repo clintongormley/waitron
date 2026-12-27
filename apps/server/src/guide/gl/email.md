@@ -25,7 +25,8 @@ antes de repetir a proba.
 
 Se engades o teu propio servidor de correo, introduce os seus datos e envía unha proba ao enderezo de administración. O asistente só
 proba servidores que admitan usuario e contrasinal. Se o teu acepta correo sen iniciar sesión,
-usa un con autenticación durante a configuración. Logo cambia ao teu en
+omíteo se o asistente cho permite. Se non, usa un con autenticación durante a configuración.
+Despois engade o teu en
 **Sistema → Correo electrónico**, onde podes deixar **Usa autenticación** sen marcar.
 Podes omitir o servidor de correo en **Comeza un restaurante novo**, en desenvolvemento ou se
 iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor conectado

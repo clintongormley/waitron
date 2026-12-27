@@ -22,8 +22,8 @@ tria **Canvia el servidor de correu** i corregix **Adreça del remitent** abans 
 
 Si afiges el teu propi servidor de correu, introduïx-ne les dades i envia una prova a l’adreça de l’administrador. La configuració inicial
 només prova servidors de correu que permeten iniciar sessió amb usuari i contrasenya.
-Si el teu accepta correu sense iniciar sessió, configura primer un servidor amb inici de sessió
-i després canvia’l pel teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
+Si el teu accepta correu sense iniciar sessió, omet-lo si l’assistent t’ho permet. Si no, usa un servidor
+amb inici de sessió durant la configuració. Després afig el teu a **Sistema → Correu electrònic**, on pots deixar desactivada l’opció
 **Usa l’autenticació**. Pots ometre el servidor de correu a **Inicia un restaurant nou**, en desenvolupament o si
 has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor connectat a
 Cloud envia els correus a través de Cloud mentres no té cap servidor de correu propi.
