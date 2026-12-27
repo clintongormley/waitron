@@ -102,7 +102,10 @@ read that anybody who steals its disk can read everything on it.
   master key. The installer writes a mark in the disk's header and the option
   `rd.waitron.not-locked` on the kernel command line; only the rehearsal can choose that so far. A
   disk with neither starts as before.
-- **Open:** run the rehearsal `installed-not-locked` on an emulated PC; it has not been run.
+- **Open:** run the rehearsal `installed-not-locked` again. On 27 December it installed on an emulated PC
+  without a chip and started once, up to setup. It then failed because the box could not read its own
+  network, which [#7576](https://github.com/clintongormley/waitron/pull/7576) has since cured. The
+  second start and the setup screens have not been tried.
 - **Built:** Box status warns that anyone who steals a disk marked as not locked can read it.
 - **Built, not connected:** the installer's page that asks, and the installer's decisions that wait for
   the answer before anything is downloaded or erased. Nothing opens the page yet.
