@@ -1,4 +1,8 @@
-import { capturePhoneLink, registerPhoneActions } from "@waitron/ui/src/open-on-phone.js";
+import {
+  capturePhoneLink,
+  openOnPhone,
+  registerPhoneActions,
+} from "@waitron/ui/src/open-on-phone.js";
 import { PHONE_HEADING, PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import "@waitron/ui/src/guide-sheet.js";
 import { captureGuideLink } from "@waitron/ui/src/guide-page-href.js";
@@ -1953,8 +1957,21 @@ export class DashboardApp extends LitElement {
     const generation = this.sessionGeneration;
     try {
       const { pending } = await this.api.getSetupPackPending();
-      if (pending && this.isConnected && generation === this.sessionGeneration)
-        this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.showSetupOffer();
+      if (pending && this.isConnected && generation === this.sessionGeneration) {
+        if (this.#releasePhoneActions) {
+          openOnPhone(
+            {
+              ...this.#phoneOptions(),
+              heading: t("master_key_shown.heading"),
+              close: t("master_key_dialog.stop"),
+              intro: t("master_key_dialog.setup"),
+              shortAddress: true,
+            },
+            this,
+            new URL("/backup/view/pack", location.href),
+          );
+        } else this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.showSetupOffer();
+      }
     } catch {
       // Sign-in still succeeds when the box cannot answer. The next sign-in asks again.
     }

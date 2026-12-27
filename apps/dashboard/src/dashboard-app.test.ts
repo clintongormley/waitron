@@ -1,3 +1,5 @@
+import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
 import { kitchenAgent } from "./testing/printer-settings-fixture.js";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
@@ -98,7 +100,7 @@ function stubDrawerMatchMedia(): { set: (narrow: boolean) => void; restore: () =
     },
   };
 }
-import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, pickLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
 import { LiveConnection, LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -14278,6 +14280,7 @@ describe("the setup recovery pack at sign-in", () => {
         .fn()
         .mockRejectedValueOnce({ code: "management_session.required" })
         .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
+      getPhoneHost: async () => "192.168.3.8",
       getSetupPackPending: vi
         .fn()
         .mockResolvedValue(typeof pending === "boolean" ? { pending } : pending),
@@ -14297,6 +14300,33 @@ describe("the setup recovery pack at sign-in", () => {
     const dialog = () => el.shadowRoot!.querySelector("dashboard-recovery-pack-dialog");
     return { api, el, dialog };
   }
+
+  it("offers the pack on a phone with only Stop on the box", async () => {
+    document.documentElement.setAttribute("data-box-guides", "");
+    onTestFinished(() => {
+      document.documentElement.removeAttribute("data-box-guides");
+      document.querySelector("[data-phone-dialog]")?.remove();
+    });
+    const { api, dialog } = await enter(true);
+    expect(dialog()?.isOpen).toBeFalsy();
+    const offer = document.querySelector("[data-phone-dialog]")!;
+    expect(offer.textContent).toContain(t("master_key_dialog.setup"));
+    expect(offer.textContent).toContain(pickLocale(PHONE_NETWORK));
+    const target = new URL("/backup/view/pack", location.href);
+    target.hostname = "192.168.3.8";
+    expect(offer.querySelector("p:last-child")?.textContent).toBe(target.origin);
+    const code = new DOMParser().parseFromString(qrSvg(target.href), "image/svg+xml");
+    expect(offer.querySelector("svg path")?.getAttribute("d")).toBe(
+      code.querySelector("path")!.getAttribute("d"),
+    );
+    expect(offer.querySelectorAll("wt-button")).toHaveLength(1);
+    const stop = offer.querySelector<HTMLElement>("wt-button")!;
+    expect(stop.textContent?.trim()).toBe(t("master_key_dialog.stop"));
+    stop.click();
+    await expect.poll(() => offer.isConnected).toBe(false);
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
+  });
 
   it("opens only Account settings when an administrator activates their account", async () => {
     const { el, api, dialog } = await enter(true, undefined, true);

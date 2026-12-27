@@ -5,6 +5,8 @@ import { qrSvg } from "@waitron/shared/src/qr.js";
 
 interface PhoneWindow {
   heading: string;
+  intro?: string;
+  shortAddress?: boolean;
   network: string;
   close: string;
   error: string;
@@ -58,6 +60,7 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
   if (document.querySelector("[data-phone-dialog]")) return;
   const own = url.origin === location.origin;
   const address = () => {
+    const label = options.shortAddress ? url.origin : url.href;
     return html` ${own ? options.network : nothing}
       <div
         role="img"
@@ -66,7 +69,7 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
       >
         ${unsafeHTML(qrSvg(url.href))}
       </div>
-      <p style="margin:0;overflow-wrap:anywhere">${url.href}</p>`;
+      <p style="margin:0;overflow-wrap:anywhere">${label}</p>`;
   };
   const host = document.createElement("div");
   host.dataset.phoneDialog = "";
@@ -82,6 +85,7 @@ export function openOnPhone(options: PhoneWindow, opener: HTMLElement, url: URL)
         <div
           style="inline-size:var(--wt-till-form-column-width);max-inline-size:100%;text-align:center"
         >
+          ${options.intro ? html`<p style="margin:0 0 var(--wt-space-4);text-align:start">${options.intro}</p>` : nothing}
           ${body}
         </div>
         <wt-form-actions slot="footer" .error=${error}>

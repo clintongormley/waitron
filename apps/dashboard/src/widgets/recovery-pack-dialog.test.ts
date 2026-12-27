@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -148,6 +149,11 @@ it("closes the typed-key form after an unreadable backup and opens the new-key f
   button(el, "make-pack")!.click();
   await expect.poll(() => bottom(el)).toBe("The backup's secrets did not open.");
   expect(field(el)!.getClientRects()).toHaveLength(0);
+  pressOnBox(
+    el.shadowRoot!.querySelector<HTMLElement>('wt-button[variant="primary"]')!,
+    "/backup/view/pack",
+  );
+  expect(api.makeRecoveryPack).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Make a new master key", exact: true }).click();
   button(el, "make-pack")!.click();
   await expect
