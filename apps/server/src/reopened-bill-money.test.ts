@@ -1,4 +1,5 @@
 import { guestHistory } from "./guest-order-money.js";
+import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { readFindBill } from "./find-bill-bills.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import {
@@ -19,6 +20,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   billAdvances,
   billPayments,
+  devices,
   incidents,
   printJobs,
   refunds,
@@ -568,6 +570,46 @@ describe("the money on a reopened bill", () => {
       how: "print",
       expectedRevision: await billRevisionOf(venue(), billId),
     });
+
+  it.each(["missing", "failed", "done"] as const)(
+    "prints the full invoice after reopening when the first job is %s",
+    async (first) => {
+      const bill = await seated("Wine box");
+      await advance(bill, "22.00");
+      await chooseFullInvoice(venue(), bill);
+      await pay(bill, "cash", "3.00");
+      const saleId = await restId(bill);
+      if (first !== "missing") {
+        await inTx(venue(), async (tx) => {
+          const [device] = await tx.select().from(devices).where(eq(devices.id, venue().deviceId));
+          const { jobId } = await enqueuePrintJob(
+            tx,
+            device!.receiptPrinterId!,
+            new Uint8Array([1]),
+            null,
+            {
+              saleId,
+              receiptCopy: false,
+            },
+          );
+          await tx
+            .update(printJobs)
+            .set({ status: first, attempts: MAX_DELIVERY_ATTEMPTS })
+            .where(eq(printJobs.id, jobId));
+        });
+      }
+      ok(await reopenInPlace(venue(), bill));
+      ok(await printReopened(bill));
+      const jobs = await venue()
+        .db.select({ copy: printJobs.receiptCopy, state: printJobs.status })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, saleId));
+      expect(jobs.filter((job) => job.state === "queued")).toEqual([
+        { copy: first === "done", state: "queued" },
+      ]);
+      expect(jobs).toHaveLength(first === "missing" ? 1 : 2);
+    },
+  );
 
   it.each([
     ["before", "cash"],
