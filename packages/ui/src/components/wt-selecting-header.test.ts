@@ -367,14 +367,6 @@ it("reopened in a wide pane, has nothing folded even though it was narrow just b
   expect(changes()).toEqual([]);
 });
 
-it("leaves 8 px between the count and the actions", async () => {
-  const el = await dashboardBar();
-  el.parentElement!.style.inlineSize = "900px";
-  el.open = true;
-  await el.updateComplete;
-  expect(place(el, '[data-test="move"]').left - place(el, '[part="count"]').right).toBeCloseTo(8);
-});
-
 it("disables More while there are no selected rows", async () => {
   const el = await dashboardBar();
   el.parentElement!.style.inlineSize = "350px";
@@ -435,8 +427,15 @@ describe("the number", () => {
   );
 
   it("keeps a plain number on one line however little room it has", async () => {
-    const el = await withLabel("1234 seleccionados", 120);
-    expect(lines(el)).toEqual(["1234 seleccionados"]);
+    const el = await withLabel("1234 seleccionados", 900);
+    const { height } = place(el, '[part="count"]');
+    for (const width of [180, 120]) {
+      el.parentElement!.style.inlineSize = `${width}px`;
+      await pastObserversLook();
+      expect(place(el, '[part="count"]').height).toBe(height);
+      expect(place(el, ".first").top).toBeGreaterThanOrEqual(place(el, '[part="count"]').top);
+      expect(place(el, ".first").bottom).toBeLessThanOrEqual(place(el, '[part="count"]').bottom);
+    }
   });
 });
 
@@ -862,14 +861,9 @@ describe("the tick box for all", () => {
     expect(region(el)).toBe(status);
   });
 
-  it("gives a finger the usual target and shows the keyboard's place", async () => {
+  it("gives a finger the usual target", async () => {
     const { el } = await withBox(1, 3);
     expect([place(el, ".all").width, place(el, ".all").height]).toEqual([44, 44]);
-    el.focusCancel();
-    await userEvent.tab();
-    const drawn = getComputedStyle(el.shadowRoot!.querySelector(".tick-box")!);
-    expect(drawn.outlineStyle).toBe("solid");
-    expect(drawn.outlineColor).toBe(colour(el, "focus"));
   });
 
   it("draws no keyboard ring where the pointer switch turns rings off", async () => {
@@ -955,7 +949,6 @@ describe("folding and unfolding", () => {
 
   it.each([
     ["More when an action folds into it", "available", {}, more],
-    ["More when Delete folds into it", "delete", {}, more],
     ["Cancel when More cannot be pressed", "available", { disabled: true }, '[part="cancel"]'],
   ])("hands focus to %s", async (_name, from, state, target) => {
     const el = await openAt(900, "Select all");

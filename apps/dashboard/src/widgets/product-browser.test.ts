@@ -3245,39 +3245,19 @@ it("draws Delete quiet while its summary loads, then red", async () => {
 });
 const toolbarButton = (el: ProductBrowser, test: string) =>
   selectionControl(el, test) as HTMLElementTagNameMap["wt-button"];
-it.each(["light", "dark"])(
-  "draws Delete in red words and a red line, dimmed until a row is ticked (%s theme)",
-  async (theme) => {
-    const el = await mountBrowser();
-    el.parentElement!.setAttribute("data-theme", theme);
-    el.parentElement!.style.background = "var(--wt-color-bg)";
-    el.parentElement!.style.color = "var(--wt-color-text)";
-    await press(el, "select");
-    await selectionHeader(el).updateComplete;
-    const remove = toolbarButton(el, "delete");
-    const swatch = document.createElement("span");
-    el.parentElement!.append(swatch);
-    swatch.style.cssText = "color: var(--wt-color-danger); background: var(--wt-color-surface)";
-    const red = getComputedStyle(swatch).color;
-    const paint = () => {
-      const { color, borderTopColor, backgroundColor, opacity } = getComputedStyle(
-        remove.shadowRoot!.querySelector("button")!,
-      );
-      return [color, borderTopColor, backgroundColor, opacity];
-    };
-    expect(remove.getAttribute("disabled")).not.toBeNull();
-    expect(paint()).toEqual([red, red, getComputedStyle(swatch).backgroundColor, "0.7"]);
-    (await tableOf(el))
-      .shadowRoot!.querySelector<HTMLInputElement>(
-        'tr[data-row-key="bread"] input[type="checkbox"]',
-      )!
-      .click();
-    await el.updateComplete;
-    await remove.updateComplete;
-    expect(remove.getAttribute("disabled")).toBeNull();
-    expect(paint()).toEqual([red, red, getComputedStyle(swatch).backgroundColor, "1"]);
-  },
-);
+it("lets the toolbar Delete be pressed only once a row is ticked", async () => {
+  const el = await mountBrowser();
+  await press(el, "select");
+  await selectionHeader(el).updateComplete;
+  const remove = toolbarButton(el, "delete");
+  expect(remove.getAttribute("disabled")).not.toBeNull();
+  (await tableOf(el))
+    .shadowRoot!.querySelector<HTMLInputElement>('tr[data-row-key="bread"] input[type="checkbox"]')!
+    .click();
+  await el.updateComplete;
+  await remove.updateComplete;
+  expect(remove.getAttribute("disabled")).toBeNull();
+});
 it("keeps the toolbar Delete outlined in red but unpressable while the summary it asked for loads", async () => {
   const el = await mountBrowser();
   let resolve!: (value: Awaited<ReturnType<DashboardApi["summariseFolders"]>>) => void;

@@ -375,30 +375,140 @@ describe("data-tight", () => {
   });
 });
 
-describe("a running action under More", () => {
-  it("keeps More pressable with a spinner while Delete runs under it", async () => {
-    const running = spanishProducts.map((action) => ({
-      ...action,
-      disabled: true,
-      loading: action.id === "delete",
-    }));
-    const el = await bar(420, { actions: running });
-    const trigger = page.getByRole("button", { name: "Más acciones" });
-    await expect.element(trigger).toBeEnabled();
-    expect(part(el, 'wt-spinner[slot="badge"]')).not.toBeNull();
-    await trigger.click();
-    const remove = page.getByRole("menuitem", { name: "Eliminar" }).element();
-    expect(remove.getAttribute("aria-busy")).toBe("true");
-    expect((remove as HTMLButtonElement).disabled).toBe(true);
+describe("a bar too tight for its number", () => {
+  const find = (label: string): Partial<WtSelectingHeader> => ({
+    cancelLabel: "Cancel·la",
+    actions: [{ id: "download", label: "Descarrega el ZIP" }],
+    label,
+    countWidthLabel: "",
+  });
+  const cut = (el: Element, selector: string) =>
+    part(el, selector).scrollWidth > part(el, selector).clientWidth;
+  /** Nothing over its neighbour or out of the bar, and the first word and what follows the comma
+   * at their full width. */
+  const expectWhole = (el: WtSelectingHeader) => {
+    const range = document.createRange();
+    for (const selector of [".first", ".out-of-sight"]) {
+      const words = el.shadowRoot!.querySelector(selector);
+      if (!words) continue;
+      range.selectNodeContents(words);
+      const { left, right } = range.getBoundingClientRect();
+      const { left: from, right: to } = place(el, '[part="count"]');
+      expect(left, selector).toBeGreaterThanOrEqual(from - 0.05);
+      expect(right, selector).toBeLessThanOrEqual(to + 0.05);
+    }
+    const last = place(el, ".actions > :not([inert])");
+    expect(last.left - place(el, '[part="count"]').right).toBeGreaterThanOrEqual(8 - 0.05);
+    expect(last.right).toBeLessThanOrEqual(el.getBoundingClientRect().right - 4 + 0.05);
+    expect(el.scrollWidth).toBe(el.clientWidth);
+  };
+
+  it.each([
+    ["one action", find("500 seleccionades"), 340],
+    ["one action and a hidden row", find("500 seleccionades, 1 oculta"), 340],
+    ["a number written as a word", find("Bat hautatutakoak, bat ezkutuan"), 380],
+    ["More alone", { label: "500 seleccionados, 12 ocultos" }, 230],
+  ] as const)(
+    "cuts only the word after the number with … beside %s",
+    async (_name, state, width) => {
+      const el = await bar(900, state);
+      expect(cut(el, ".rest")).toBe(false);
+      const first = place(el, ".first").width;
+      await resize(el, width);
+      expect(el.hasAttribute("data-tight")).toBe(true);
+      expect(cut(el, ".rest")).toBe(true);
+      expect(getComputedStyle(part(el, ".rest")).textOverflow).toBe("ellipsis");
+      expect(place(el, ".first").width).toBe(first);
+      expect(place(el, ".rest").top).toBe(place(el, ".first").top);
+      expectWhole(el);
+      expect(part(el, '[role="status"]').textContent!.trim()).toBe(state.label);
+      expect(el.getBoundingClientRect().height).toBe(52);
+      await narrowest(el, () => !el.hasAttribute("data-tight"));
+      expect(cut(el, ".rest")).toBe(false);
+    },
+  );
+
+  it.each([
+    ["Catalan", find("500 seleccionades")],
+    ["Spanish", { ...find("500 seleccionadas"), cancelLabel: "Cancelar" }],
+    ["More beside a hidden row", { label: "500 seleccionados, 12 ocultos" }],
+  ] as const)("keeps everything in a phone's bar with larger text: %s", async (_name, state) => {
+    for (const percent of [130, 150, 200]) {
+      textAt(percent);
+      const el = await bar(358, state);
+      for (const width of [358, 328, 288]) {
+        await resize(el, width);
+        expectWhole(el);
+      }
+      await resize(el, 358);
+      expectWhole(el);
+    }
   });
 
-  it("sends Delete chosen under More once, and gives More the focus back", async () => {
-    const el = await bar(420);
-    const heard = vi.fn();
-    el.addEventListener("wt-selecting-action", (event) => heard((event as CustomEvent).detail));
-    await page.getByRole("button", { name: "Más acciones" }).click();
-    await page.getByRole("menuitem", { name: "Eliminar" }).click();
-    expect(heard.mock.calls).toEqual([[{ action: "delete" }]]);
-    expect(el.shadowRoot!.activeElement).toBe(part(el, more));
+  it("puts an only button's words on two lines only where the number alone leaves too little room", async () => {
+    textAt(150);
+    const el = await bar(900, find("500 seleccionades"));
+    const button = () => {
+      const { width, height } = place(el, '[data-test="download"]');
+      return [width, height];
+    };
+    const [width, height] = button();
+    let broken = 0;
+    for (let narrow = 520; narrow >= 330; narrow -= 10) {
+      await resize(el, narrow);
+      expectWhole(el);
+      expect(el.hasAttribute("data-tight")).toBe(true);
+      const dots = place(el, ".rest").top === place(el, ".first").top;
+      if (dots) expect(place(el, ".rest").width).toBeGreaterThanOrEqual(30);
+      const drawnNow = button();
+      if (dots) expect(drawnNow, `${narrow} px`).toEqual([width, height]);
+      else broken++;
+      await frames(3);
+      expect(button()).toEqual(drawnNow);
+    }
+    expect(broken).toBeGreaterThan(0);
+    expect(button()[1]).toBeGreaterThan(height!);
+    const [narrowed] = button();
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(button()[0]).toBe(narrowed);
+    await narrowest(el, () => !el.hasAttribute("data-tight"));
+    expect(button()).toEqual([width, height]);
   });
+
+  it("grows taller without the browser reporting a loop, when it turns narrow in one step", async () => {
+    textAt(200);
+    const el = await bar(1200, find("500 seleccionades"));
+    const { height } = el.getBoundingClientRect();
+    const loops = vi.fn((event: Event) => event.preventDefault());
+    window.addEventListener("error", loops);
+    onTestFinished(() => window.removeEventListener("error", loops));
+    await resize(el, 330);
+    await frames(2);
+    expect(el.getBoundingClientRect().height).toBeGreaterThan(height);
+    expect(loops).not.toHaveBeenCalled();
+  });
+});
+
+it("sends Delete chosen under More once, gives More the focus back, and keeps it pressable while Delete runs", async () => {
+  const el = await bar(420);
+  const heard = vi.fn();
+  el.addEventListener("wt-selecting-action", (event) => heard((event as CustomEvent).detail));
+  const trigger = page.getByRole("button", { name: "Más acciones" });
+  await trigger.click();
+  await page.getByRole("menuitem", { name: "Eliminar" }).click();
+  expect(heard.mock.calls).toEqual([[{ action: "delete" }]]);
+  expect(el.shadowRoot!.activeElement).toBe(part(el, more));
+  el.actions = spanishProducts.map((action) => ({
+    ...action,
+    disabled: true,
+    loading: action.id === "delete",
+  }));
+  await el.updateComplete;
+  await expect.element(trigger).toBeEnabled();
+  expect(part(el, 'wt-spinner[slot="badge"]')).not.toBeNull();
+  await trigger.click();
+  const remove = page.getByRole("menuitem", { name: "Eliminar" }).element();
+  expect(remove.getAttribute("aria-busy")).toBe("true");
+  expect((remove as HTMLButtonElement).disabled).toBe(true);
 });

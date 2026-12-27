@@ -169,6 +169,13 @@ export class WtSelectingHeader extends LitElement {
         visibility: hidden;
       }
 
+      /* As wide as the bar, and watched in its place: a bar that a cut number makes taller would
+         otherwise report itself inside its own observer's turn. */
+      .room {
+        position: absolute;
+        inset-inline: 0;
+      }
+
       .words {
         display: grid;
         text-wrap: nowrap;
@@ -180,6 +187,53 @@ export class WtSelectingHeader extends LitElement {
 
       .words::after {
         content: attr(data-out-of-sight);
+      }
+
+      /* Too long even with everything folded: the word after the number's first word is cut, then an
+         only button's words take two lines. */
+      :host([data-tight]) :is(.chosen, .title) {
+        flex: 1;
+        min-inline-size: auto;
+      }
+
+      :host([data-tight]) .title::after {
+        display: none;
+      }
+
+      :host([data-tight]) .out-of-sight {
+        text-wrap: wrap;
+      }
+
+      /* Within a word only where a whole one would stand outside the bar. */
+      :host([data-tight]) :is(.actions, .chosen:has(~ [data-folded]) .out-of-sight) {
+        overflow-wrap: anywhere;
+      }
+
+      /* Where not even the dots fit beside the first word, the rest goes to a line that is not
+         shown, rather than leave a piece of them. */
+      :host([data-tight]) .counted {
+        display: flex;
+        flex-wrap: wrap;
+        block-size: 1lh;
+        overflow: clip;
+      }
+
+      :host([data-tight]) .rest {
+        flex: 1;
+        contain: inline-size;
+        min-inline-size: var(--wt-space-5);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Without it the space before the word would start a line, and go. */
+      :host([data-tight]) .rest::before {
+        content: "";
+        display: inline-block;
+      }
+
+      :host([data-tight]) :is(.actions, .actions > [data-test]) {
+        flex: 0 1 auto;
       }
 
       .all {
@@ -362,7 +416,7 @@ export class WtSelectingHeader extends LitElement {
     if (this.isUpdatePending || !this.isConnected || !this.#folds) return;
     this.#fold();
     if (!this.isUpdatePending) this.#held = null;
-    this.#watch([this, ...controls, ...this.renderRoot.querySelectorAll(".words")]);
+    this.#watch([...controls, ...this.renderRoot.querySelectorAll(".room, .words")]);
   }
 
   /** Leaves alone what is watched already: watching it anew reports it once more, and inside the
@@ -393,6 +447,8 @@ export class WtSelectingHeader extends LitElement {
       marginsOf(find(".actions"));
     const [now = 0, ...reserved] = [...this.renderRoot.querySelectorAll(".words")].map(widthOf);
     const between = pixels(getComputedStyle(find(".actions")), "column-gap");
+    // An only button narrower than its words has left room for the number's first word alone, so
+    // the full number does not fit beside it either.
     const buttons = this.#buttons.map(widthOf);
     const more = this.#more && widthOf(this.#more);
     const fits = (kept: number, number: number): boolean => {
@@ -619,7 +675,7 @@ export class WtSelectingHeader extends LitElement {
   override render() {
     const withAll = this.#folds && this.selectAllLabel !== "";
     return html`${this.open ? this.renderCancel() : nothing}${this.renderChosen(withAll)}${
-      this.#folds ? this.renderActions() : nothing
+      this.#folds ? html`${this.renderActions()}<span class="room"></span>` : nothing
     }`;
   }
 }
