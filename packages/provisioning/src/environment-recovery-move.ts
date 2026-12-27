@@ -1,5 +1,5 @@
 import * as fs from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
@@ -259,7 +259,7 @@ async function copyHistory(from: string, to: string) {
 }
 
 /** A restore can cancel a reset. No unfinished Move may then claim the restored files. */
-export async function archiveBeforeReset(roots: Roots) {
+export async function archiveBeforeReset(roots: Roots, reportsSkipped: () => void) {
   const presentNames = (await fs.readdir(roots.stateDir)).filter((name) =>
     historyFolders.has(name),
   );
@@ -270,12 +270,24 @@ export async function archiveBeforeReset(roots: Roots) {
     { listed: { units: [{ root: "state" }] }, setAside },
     realIo,
   );
-  for (const name of presentNames) {
-    const source = join(roots.stateDir, name);
-    if (!(await fs.lstat(source)).isDirectory()) throw unfinished();
-    await copyHistory(source, join(folders.state, name));
+  try {
+    for (const name of presentNames) {
+      const source = join(roots.stateDir, name);
+      const target = join(folders.state, name);
+      try {
+        if (!(await fs.lstat(source)).isDirectory()) throw unfinished();
+        await copyHistory(source, target);
+      } catch (error) {
+        if (name !== PROBLEM_REPORTS_DIR) throw error;
+        reportsSkipped();
+        await fs.rm(target, { recursive: true, force: true });
+      }
+    }
+    await syncFolder(folders.state);
+  } catch (error) {
+    await fs.rm(dirname(folders.state), { recursive: true, force: true });
+    throw error;
   }
-  await syncFolder(folders.state);
 }
 
 async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | "setup") {

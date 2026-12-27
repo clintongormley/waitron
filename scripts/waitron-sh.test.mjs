@@ -3832,7 +3832,9 @@ describe("waitron.sh reset", () => {
   it("a failed archive stops reset before volume removal", () => {
     const sb = sandbox();
     installedBox(sb);
-    expect(run(sb, ["reset", "--yes"], { WT_ARCHIVE_FAIL: "1" }).status).not.toBe(0);
+    const result = run(sb, ["reset", "--yes"], { WT_ARCHIVE_FAIL: "1" });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("The box could not save its history before the reset.");
     const calls = readFileSync(sb.log, "utf8");
     expect(calls).toContain("module-records handover problem-reports");
     expect(calls).not.toMatch(/docker volume rm|! -name tls/);
@@ -3854,6 +3856,7 @@ describe("waitron.sh reset", () => {
     );
     writeFileSync(join(state, "spare-space"), "room");
     expect(cleanUp(state, undefined, bin)).not.toBe(0);
+    expect(readdirSync(join(state, "records/set-aside"))).toEqual([]);
     expect(existsSync(join(state, "spare-space"))).toBe(false);
     expect(existsSync(join(state, "module-records"))).toBe(true);
     expect(existsSync(join(state, "secrets.env"))).toBe(true);
@@ -3863,9 +3866,16 @@ describe("waitron.sh reset", () => {
     const saved = readdirSync(base).map((stem) => join(base, stem, "state"));
     for (const name of names) {
       const files = saved.map((folder) => join(folder, name, "one")).filter(existsSync);
-      expect(files).toHaveLength(name === "module-records" ? 2 : 1);
+      expect(files).toHaveLength(1);
       for (const file of files) expect(readFileSync(file, "utf8")).toBe(name);
     }
+  });
+
+  it("a broken problem reports folder does not prevent reset", () => {
+    const state = stateWith([]);
+    writeFileSync(join(state, "problem-reports"), "broken");
+    expect(cleanUp(state)).toBe(0);
+    expect(existsSync(join(state, "secrets.env"))).toBe(false);
   });
 
   function resetStateWith(tlsFiles) {

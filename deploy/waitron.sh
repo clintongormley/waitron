@@ -1504,20 +1504,30 @@ wipe_box() {
         base="$root/records/set-aside"
         rm -f "$root/spare-space"
         saved=
+        discard_partial() { if [ -n "$saved" ]; then rm -rf -- "$saved"; fi; }
+        trap discard_partial EXIT
         for name in module-records handover problem-reports; do
           src="$root/$name"
-          [ ! -L "$src" ] || exit 1
-          [ -e "$src" ] || continue
-          [ -d "$src" ] || exit 1
+          [ -e "$src" ] || [ -L "$src" ] || continue
+          if [ -L "$src" ] || [ ! -d "$src" ]; then
+            [ "$name" = problem-reports ] || exit 1
+            echo "Problem reports could not be saved." >&2
+            continue
+          fi
           if [ -z "$saved" ]; then
             [ ! -L "$root/records" ] && [ ! -L "$base" ] || exit 1
             mkdir -p "$base"
             saved=$(mktemp -d "$base/$(date +%s)-XXXXXXXX")
             mkdir "$saved/state"
           fi
-          cp -R "$src" "$saved/state/"
+          if ! cp -R "$src" "$saved/state/" 2>/dev/null; then
+            [ "$name" = problem-reports ] || exit 1
+            rm -rf -- "$saved/state/problem-reports"
+            echo "Problem reports could not be saved." >&2
+          fi
         done
-        if [ -n "$saved" ]; then sync -f "$saved"; fi'
+        if [ -n "$saved" ]; then sync -f "$saved"; fi
+        trap - EXIT' || die "The box could not save its history before the reset."
   fi
   # A failed removal ABORTS the reset before later volumes or the remaining state are deleted,
   # so a box whose wipe half-failed is never restarted against surviving data with its settings

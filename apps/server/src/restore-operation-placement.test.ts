@@ -806,7 +806,16 @@ it("carries the runner through encrypted file validation and placement with a se
   }
 });
 
-it.each(["confirmed", "open", "missing", "damaged", "scratch failure", "write failure"])(
+const setupMoveHandoverEvidenceCases = [
+  "confirmed",
+  "open",
+  "missing",
+  "damaged",
+  "scratch failure",
+  "write failure",
+  "event failure",
+];
+it.each(setupMoveHandoverEvidenceCases)(
   "setup Move with %s handover evidence",
   async (evidence) => {
     const { deps } = await fixture(regime(async () => ({ report: "restored" })));
@@ -842,6 +851,17 @@ it.each(["confirmed", "open", "missing", "damaged", "scratch failure", "write fa
         });
       });
       await suite.node.archiveTo(local);
+    }
+    if (evidence === "event failure") {
+      const file = new DatabaseSync(local);
+      const page = file
+        .prepare("SELECT rootpage FROM sqlite_schema WHERE name = 'node_handover_events'")
+        .get()!;
+      const size = file.prepare("PRAGMA page_size").get()!;
+      file.close();
+      const bytes = await readFile(local);
+      bytes[(Number(page.rootpage) - 1) * Number(size.page_size)] = 0xff;
+      await writeFile(local, bytes);
     }
     if (evidence === "scratch failure") await writeFile(join(deps.stateDir, "scratch"), "blocked");
     if (evidence === "write failure")

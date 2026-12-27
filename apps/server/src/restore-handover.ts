@@ -60,17 +60,19 @@ export async function requireSuccessorGone(roots: Roots, source: string, confirm
 
 /** The caller holds the venue lock through inspection, marking and Move. */
 export async function moveSetupFiles(roots: Roots, source: string) {
+  let sourceFound = false;
   const evidence = await readOnCopy(roots, async (db) => {
     const restriction = await readHandoverRestriction(db, source);
     const open = restriction ?? (await readOpenHandoverOperation(db, source));
     if (!open || ("role" in open && open.role !== "source")) return null;
+    sourceFound = true;
     return (
       (await readHandoverEvent(db, source, open.operationId, HANDOVER_EVENT.filingRelinquished)) !==
       null
     );
   }).catch((error: unknown) => {
     const code = error instanceof Error && "errcode" in error ? Number(error.errcode) & 255 : 0;
-    if (code === 11 || code === 26) return null;
+    if (!sourceFound && (code === 11 || code === 26)) return null;
     throw new AppError("setup.not_ready", {});
   });
   if (evidence === false) throw new AppError("setup.not_ready", {});

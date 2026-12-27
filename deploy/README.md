@@ -800,8 +800,10 @@ re-pairs with Cloud and makes a new WireGuard key. Both forms clear the venue da
   `secrets.env`, a copy of the key ring the box was using at the Move, because the moved
   databases' sealed rows open only with it. Anyone who copies this folder off the box copies that
   key ring too.
-  Before a plain reset deletes the venue, it copies any local module records, handover files and
-  problem reports into a new folder under `records/set-aside/`. Archived names no longer block reuse.
+  Before a plain reset deletes the venue, it copies local module records and handover files into
+  a new folder under `records/set-aside/`. It also tries to save problem reports. If the box cannot
+  copy them, the reset can still finish and you may lose those reports. Archived names no longer
+  block reuse.
 
 `reset --all` removes the whole `state` volume, both folders included, so the box mints a brand-new
 certificate authority on its next boot and every device has to go through the trust step again. That includes any device with a dashboard or till tab left open across the reset:

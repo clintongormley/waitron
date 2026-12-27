@@ -104,9 +104,13 @@ export class ArchiveFull extends Error {
 /** Deletes the environment Move's list; `scratch/` is left for the start's `emptyScratch`. */
 async function deleteAll(deps: ReplacedResetDeps): Promise<void> {
   try {
-    await archiveBeforeReset(deps);
+    await archiveBeforeReset(deps, () => deps.log("warn", "replaced-reset.reports_skipped", {}));
   } catch (error) {
-    if (errnoOf(error) === "ENOSPC") throw new ArchiveFull("ENOSPC", { cause: error });
+    if (
+      errnoOf(error) === "ENOSPC" ||
+      (isAppError(error) && error.reason?.startsWith("set-aside failed: ENOSPC "))
+    )
+      throw new ArchiveFull("ENOSPC", { cause: error });
     throw error;
   }
   // A tunnel volume fault must leave the venue's files intact for the next start.
