@@ -1,6 +1,45 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import type { CloudConnectionStatus } from "../api/cloud-api.js";
 import { t } from "../i18n/t.js";
+
+export const serviceRowStyles = css`
+  .service-switch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px var(--wt-space-3);
+    padding: var(--wt-space-3) var(--wt-space-4);
+  }
+  .service-switch h2,
+  .service-switch span {
+    grid-column: 1;
+    overflow-wrap: anywhere;
+  }
+  .service-switch h2 {
+    margin: 0;
+    text-wrap: balance;
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .service-switch wt-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .reports:has(+ *) {
+    margin-block-end: var(--wt-space-4);
+  }
+  #cloud-signup {
+    justify-content: center;
+    padding: var(--wt-space-2) var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+    text-decoration: none;
+  }
+  #cloud-signup:hover {
+    border-color: var(--wt-color-primary-text);
+  }
+`;
 
 export function serviceRows({ installation, remoteAccessEnabled }: CloudConnectionStatus) {
   const cutoff = Date.now() - 300_000;

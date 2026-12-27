@@ -322,6 +322,14 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   );
   expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
   expect(connect.getAttribute("variant")).toBe("primary");
+  el.style.width = "366px";
+  await document.fonts.ready;
+  const primary = connect.getBoundingClientRect();
+  const signup = link.getBoundingClientRect();
+  expect(signup.top).toBeGreaterThan(primary.bottom);
+  expect(signup.width).toBe(primary.width);
+  expect(signup.height).toBe(primary.height);
+  expect(getComputedStyle(link).borderTopStyle).toBe("solid");
   expect(root.querySelector("wt-disclosure")).toBeNull();
   expect(root.querySelectorAll("#error-reports-toggle")).toHaveLength(1);
 });

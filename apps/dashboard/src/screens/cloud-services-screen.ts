@@ -34,7 +34,7 @@ import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
 import { copyRowStyles } from "./backup-copy-rows.js";
-import { reportRow, serviceRows, switchRow } from "./cloud-service-rows.js";
+import { reportRow, serviceRows, serviceRowStyles, switchRow } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
@@ -66,36 +66,13 @@ export class CloudServicesScreen extends LitElement {
     cloudEndingMenusStyles,
     backupFrontStyles,
     copyRowStyles,
+    serviceRowStyles,
     css`
       :host {
         display: block;
       }
       h1 {
         margin: 0 0 var(--wt-space-4);
-      }
-      .service-switch {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 2px var(--wt-space-3);
-        padding: var(--wt-space-3) var(--wt-space-4);
-      }
-      .service-switch h2,
-      .service-switch span {
-        grid-column: 1;
-        overflow-wrap: anywhere;
-      }
-      .service-switch h2 {
-        margin: 0;
-        text-wrap: balance;
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .service-switch wt-button {
-        grid-column: 2;
-        grid-row: 1 / span 2;
-      }
-      .reports:has(+ *) {
-        margin-block-end: var(--wt-space-4);
       }
       h2 {
         font-size: var(--wt-font-size-md);
@@ -1173,8 +1150,28 @@ export class CloudServicesScreen extends LitElement {
         }
         ${!approved && s.sameTabSignIn && this.signInResult ? html`<p role="status">${t(this.signInResult === "cancelled" ? "cloud.sign_in_cancelled" : "cloud.sign_in_retry")}</p>` : nothing}
         ${approved ? nothing : cloudEndingMenus(s)}
-        ${restored && s.isPrimary ? html`<div class="actions reconnection-actions">${action()}${connect}</div>` : connect}
-        ${!restored && s.signupUrl ? html`<a id="cloud-signup" href=${s.signupUrl} target="_blank" rel="noopener noreferrer">${t("cloud.signup")}</a>` : nothing}
+        ${
+          restored
+            ? s.isPrimary
+              ? html`<div class="actions reconnection-actions">${action()}${connect}</div>`
+              : nothing
+            : html`<div class="act">
+                <div class="buttons">
+                  ${connect}
+                  ${
+                    s.signupUrl
+                      ? html`<a
+                          id="cloud-signup"
+                          href=${s.signupUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          >${t("cloud.signup")}</a
+                        >`
+                      : nothing
+                  }
+                </div>
+              </div>`
+        }
       `;
     };
     const reconnect = () => this.api.reconnectCloudConnection();
