@@ -928,6 +928,7 @@ export class TillGiveBackDialog extends LitElement {
         receipt: this.invoiceNumber,
         place: this.orderLabel,
         amount: this.draft.amount,
+        view: this.view,
         extra: purpose ? this.#extra() : "0.00",
       },
       panelResult(this.step, underWay, this.underWayNow.title),

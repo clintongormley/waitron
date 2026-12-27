@@ -786,7 +786,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   los platos que has marcado.
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
-- **Pagado de más**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
+- **Propina** o **Pagado de más**. Devuelve toda la propina o parte de ella, o lo que el cliente pagó de más por error. Si hay ambos importes, verás cada uno en una línea de la misma opción.
 
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.

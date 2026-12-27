@@ -769,7 +769,7 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
   Tria **Un import** per a retornar més del que valen els plats que has triat.
 - **Un import**. Escriu l’import en **Import per retornar** amb el teclat numèric, fins al saldo que
   es mostra.
-- **Pagat de més**. Retorna una part o tots els diners que el client va pagar de més sobre el compte.
+- **Propina** o **Pagat de més**. Retorna tota la propina o una part, o el que el client ha pagat de més per error. Si hi ha els dos imports, voràs cada un en una línia de la mateixa opció.
 
 Després d’un canvi d’emergència, no pots retornar un pagament ací si el servidor anterior
 en va registrar una devolució després de liquidar el compte, encara que conste com a fallida. Pots retornar altres pagaments del compte.

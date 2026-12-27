@@ -837,7 +837,7 @@ Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres o
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
 - **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
-- **Pago de máis**. Devolve todo ou parte do que o cliente pagou por riba da conta.
+- **Propina** ou **Pago de máis**. Devolve toda a propina ou unha parte, ou o que o cliente pagou de máis por erro. Se hai ambos os importes, verás cada un nunha liña da mesma opción.
 
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
 rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.

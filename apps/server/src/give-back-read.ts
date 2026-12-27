@@ -101,6 +101,7 @@ export interface GiveBackWay {
   manual: boolean;
   moneyLeft: string;
   extraLeft: string;
+  tipLeft?: string;
   pending: boolean;
   allowedHere: boolean;
   cashInstead?: Availability;
@@ -125,7 +126,10 @@ export interface GiveBackView {
   /** The refunds this read counts; a press sends them back as `refundsSeen`. */
   refundIds: string[];
   choices: Record<GiveBackPurpose, Availability>;
-  refundDestinations: Record<GiveBackPurpose, (Availability & { way: string; maximum: string })[]>;
+  refundDestinations: Record<
+    GiveBackPurpose,
+    (Availability & { way: string; maximum: string; tipLeft?: string })[]
+  >;
 }
 
 export interface GiveBackDeps {
@@ -438,6 +442,7 @@ function waysOf(
           : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
     const own = group.filter((tender) => tender.saleId === ownSaleId);
+    const tipLeft = sumDecimals(own.map((tender) => decimal(tender.tipRemaining)));
     const overpaidHere = Math.min(
       overpaid,
       decimalToCents(sumDecimals(own.map((tender) => decimal(tender.appliedRemaining)))),
@@ -447,10 +452,8 @@ function waysOf(
       last4: first.last4,
       manual: !combined && first.manual,
       moneyLeft: sumDecimals(group.map((tender) => decimal(tender.appliedRemaining))),
-      extraLeft: centsToDecimal(
-        decimalToCents(sumDecimals(own.map((tender) => decimal(tender.tipRemaining)))) +
-          overpaidHere,
-      ),
+      extraLeft: centsToDecimal(decimalToCents(tipLeft) + overpaidHere),
+      ...(positive(tipLeft) && { tipLeft }),
       pending: pending !== undefined,
       allowedHere: refused === null,
       reason,
@@ -822,7 +825,14 @@ export async function readFacts(
       }
       if (purpose === "dishes" && overpaid > 0)
         maximum = centsToDecimal(Math.min(owed, decimalToCents(decimal(room))));
-      return [{ way: way.way, maximum, ...state }];
+      return [
+        {
+          way: way.way,
+          maximum,
+          ...state,
+          ...(purpose === "extra" && way.tipLeft && { tipLeft: way.tipLeft }),
+        },
+      ];
     });
   }
   return {

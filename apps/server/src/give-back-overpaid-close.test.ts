@@ -375,7 +375,8 @@ describe("Give money back on a bill closed €9.50 overpaid by a card that carri
     const { partyId, tabId, cardId, saleId } = await closedOverpaid({ tip: "2.00" });
     const view = await windowOf(saleId);
     const [card] = view.ways;
-    expect(card).toMatchObject({ extraLeft: "11.50" });
+    expect(card).toMatchObject({ extraLeft: "11.50", tipLeft: "2.00" });
+    expect(view.refundDestinations.extra[0]).toMatchObject({ way: "cash", tipLeft: "2.00" });
     expect(view.extraPaid).toBe("11.50");
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);

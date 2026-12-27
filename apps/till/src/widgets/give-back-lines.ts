@@ -191,11 +191,12 @@ export function choiceRow(
   { available }: GiveBackAvailability,
   onChoose: () => void,
   detail = "",
+  label = t(`give_back.${purpose}`),
 ) {
   return html`<wt-choice-tile
     data-choice=${purpose}
     check-position="none"
-    .label=${t(`give_back.${purpose}`)}
+    .label=${label}
     .hint=${hint}
     ?disabled=${!available}
     @click=${() => {

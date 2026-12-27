@@ -350,6 +350,53 @@ describe("the choice", () => {
     ]);
   });
 
+  it("calls the remaining tip Tip through the choice and the amount step", async () => {
+    const { el } = await mount(withView({ ways: [{ ...CARD, tipLeft: "3.00" }] }));
+    const row = choice(el, "extra")!;
+    expect([row.label, row.hint]).toEqual(["Tip", "€3.00"]);
+    expect(row.querySelector('[slot="detail"]')).toBeNull();
+    await choose(el, "extra");
+    expect(heading(el)).toBe("Tip");
+  });
+
+  it("shows a tip and the shared overpayment once each on the same choice", async () => {
+    const { el } = await mount(
+      withView({
+        ways: [
+          { ...CASH, extraLeft: "9.50" },
+          { ...CARD, extraLeft: "11.50", tipLeft: "2.00" },
+        ],
+        extraPaid: "11.50",
+      }),
+    );
+    const row = choice(el, "extra")!;
+    expect([row.label, row.hint]).toEqual(["Tip €2.00", ""]);
+    expect(text(row.querySelector('[slot="detail"]'))).toBe("Overpaid €9.50");
+    await choose(el, "extra");
+    expect(heading(el)).toBe("Tip · Overpaid");
+  });
+
+  it("names the card tip offered back in cash alongside dishes", async () => {
+    const offer = { way: "cash", maximum: "3.00", available: true, reason: null };
+    const { el } = await mount(
+      withView({
+        ways: [{ ...CARD, tipLeft: "3.00" }],
+        refundDestinations: {
+          dishes: [{ ...offer, maximum: "17.00" }],
+          goodwill: [],
+          extra: [{ ...offer, tipLeft: "3.00" }],
+        },
+      }),
+    );
+    await choose(el, "dishes");
+    await tick(el, "croquetas");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!.label,
+    ).toBe("Tip €3.00");
+  });
+
   it("tells a closed bill's €9.50 overpayment once, though the cash and the card can each give some of it back", async () => {
     const { el } = await mount(
       withView({

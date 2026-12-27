@@ -47,6 +47,7 @@ export interface GiveBackWay {
   manual: boolean;
   moneyLeft: string;
   extraLeft: string;
+  tipLeft?: string;
   pending: boolean;
   allowedHere: boolean;
   cashInstead?: GiveBackAvailability;
@@ -72,7 +73,7 @@ export interface GiveBackView {
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   refundDestinations?: Record<
     GiveBackPurpose,
-    (GiveBackAvailability & { way: string; maximum: string })[]
+    (GiveBackAvailability & { way: string; maximum: string; tipLeft?: string })[]
   >;
 }
 
