@@ -451,6 +451,7 @@ export function acceptTableOrder(
         let request = body;
         let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
         if (row.reason === "first") {
+          if (partyId) expectedParty = await survivingParty(tx, partyId);
           const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
           if (!current.error && current.partyId) {
             const open = current.bills.filter((bill) => !bill.paid);

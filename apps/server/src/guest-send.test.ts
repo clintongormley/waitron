@@ -1397,7 +1397,7 @@ it.each(["station", "limit"])(
   },
 );
 
-it.each(["served", "moved", "still waiting", "reopened", "joined"])(
+it.each(["served", "moved", "still waiting", "new bill", "joined", "join pending"])(
   "seats new guests after the last bill is %s without sharing their bill",
   async (reason) => {
     const { v, seat, visit, body, sendFirst: start, deps } = await orderFixture();
@@ -1439,6 +1439,13 @@ it.each(["served", "moved", "still waiting", "reopened", "joined"])(
           .update(workingOrders)
           .set({ status: "abandoned" })
           .where(eq(workingOrders.id, destination.tabId));
+      }
+      if (reason === "join pending") {
+        const { pass } = await scan(seat.tableId);
+        const sent = await placeTableOrder({ ...deps, serving: () => true }, pass, start);
+        expect(sent).toMatchObject({ state: "waiting" });
+      }
+      if (reason === "joined" || reason === "join pending") {
         const command = await billCommand(destination.partyId);
         const expectedOtherPartyRevision = await revisionOf(seat.partyId);
         await inTx((tx) =>
@@ -1448,6 +1455,12 @@ it.each(["served", "moved", "still waiting", "reopened", "joined"])(
             expectedOtherPartyRevision,
           }),
         );
+        if (reason === "join pending") {
+          expect(await accept(deps, seat.tableId, start.submissionId)).toMatchObject({
+            table: { bill: { billId: destination.tabId, total: "22.00" } },
+          });
+          return;
+        }
         const fresh = await scan(seat.tableId);
         expect(fresh.partyId).toBe(destination.partyId);
         expect(
@@ -1455,7 +1468,7 @@ it.each(["served", "moved", "still waiting", "reopened", "joined"])(
         ).toMatchObject({ state: "waiting" });
         return;
       }
-      if (reason === "still waiting" || reason === "reopened") {
+      if (reason === "still waiting" || reason === "new bill") {
         const fresh = await scan(seat.tableId);
         expect.soft(await inTx((tx) => tableSummary(ring)(tx, fresh.pass, at))).toMatchObject({
           table: { bills: [], guests: 4, askGuests: true },
@@ -1483,7 +1496,7 @@ it.each(["served", "moved", "still waiting", "reopened", "joined"])(
         expect(await inTx((tx) => tableSummary(ring)(tx, other.pass, at))).toMatchObject({
           table: { bills: [] },
         });
-        if (reason === "reopened") {
+        if (reason === "new bill") {
           const expectedPartyRevision = await revisionOf(seat.partyId);
           const { billId } = await inTx((tx) =>
             createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
