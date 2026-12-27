@@ -408,6 +408,7 @@ export class CloudServicesScreen extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   private actionFailure?: unknown;
   #connecting?: string;
+  #action?: string;
   @state() private error: string | undefined;
   @state() private requestUnavailable = false;
   @state() private signInResult?: "retry" | "cancelled";
@@ -663,12 +664,12 @@ export class CloudServicesScreen extends LitElement {
   }
   async #run(
     request: () => Promise<CloudConnectionStatus>,
-    readAfterFailure = false,
-    connecting?: string,
+    { action, connecting }: { action?: string; connecting?: string } = {},
   ) {
     if (this.busy) return;
     this.busy = true;
     this.#connecting = connecting;
+    this.#action = action;
     this.actionFailure = undefined;
     this.error = undefined;
     this.readError = null;
@@ -684,7 +685,7 @@ export class CloudServicesScreen extends LitElement {
         this.actionFailure = error;
         this.error = codeOf(error);
         if (this.error === "cloud.request_unavailable") this.requestUnavailable = true;
-        if (readAfterFailure || this.error === "cloud.request_not_found") {
+        if (connecting || action === "remote-access" || this.error === "cloud.request_not_found") {
           // Only a check asks Cloud: the box misses a connection whose reply never reached it.
           // With no saved request, only the status says whether the venue can connect again.
           const asksCloud = connecting && this.error !== "cloud.request_not_found";
@@ -732,8 +733,7 @@ export class CloudServicesScreen extends LitElement {
     const { requestId, organisationId, legalBusinessId } = s;
     void this.#run(
       () => this.api.completeCloudConnection({ requestId, organisationId, legalBusinessId }),
-      true,
-      requestId,
+      { connecting: requestId },
     );
   }
   #emergency(s: CloudConnectionStatus) {
@@ -913,6 +913,21 @@ export class CloudServicesScreen extends LitElement {
         <dd>${date(installation?.lastContactAt)}</dd>
       </dl>
       ${
+        s.isPrimary
+          ? html`<div class="act">
+              <wt-button
+                id="refresh"
+                variant="ghost"
+                .disabled=${this.busy}
+                .loading=${this.busy && this.#action === "refresh"}
+                @click=${() => void this.#run(() => this.api.refreshCloudConnection(), { action: "refresh" })}
+                >${t("cloud.refresh")}</wt-button
+              >
+              ${this.#action === "refresh" ? this.#errorLine(this.error) : nothing}
+            </div>`
+          : nothing
+      }
+      ${
         typeof s.remoteAccessEnabled === "boolean"
           ? html`<section class="act" aria-labelledby="remote-access-heading">
               <h2 id="remote-access-heading">${t("cloud.remote_local")}</h2>
@@ -928,6 +943,7 @@ export class CloudServicesScreen extends LitElement {
                 s.isPrimary
                   ? html`<wt-button
                       id="remote-access"
+                      .loading=${this.busy && this.#action === "remote-access"}
                       variant="primary"
                       .disabled=${this.busy}
                       @click=${() => {
@@ -936,13 +952,14 @@ export class CloudServicesScreen extends LitElement {
                         else
                           void this.#run(
                             () => this.api.setCloudRemoteAccess(!s.remoteAccessEnabled),
-                            true,
+                            { action: "remote-access" },
                           );
                       }}
                       >${t(s.remoteAccessEnabled ? "cloud.remote_turn_off" : "cloud.remote_turn_on")}</wt-button
                     >`
                   : nothing
               }
+              ${this.#action === "remote-access" ? this.#errorLine(this.error) : nothing}
               <wt-modal
                 id="remote-off-dialog"
                 size="compact"
@@ -966,7 +983,9 @@ export class CloudServicesScreen extends LitElement {
                     variant="primary"
                     @click=${() => {
                       this.confirmingRemoteOff = false;
-                      void this.#run(() => this.api.setCloudRemoteAccess(false), true);
+                      void this.#run(() => this.api.setCloudRemoteAccess(false), {
+                        action: "remote-access",
+                      });
                     }}
                     >${t("cloud.remote_turn_off")}</wt-button
                   >
@@ -977,18 +996,6 @@ export class CloudServicesScreen extends LitElement {
       }
       <div class="card">${links}</div>
       <div class="actions" id="connection-actions">
-        ${
-          s.isPrimary
-            ? html`<wt-button
-                id="refresh"
-                .disabled=${this.busy}
-                @click=${() => {
-                  void this.#run(() => this.api.refreshCloudConnection());
-                }}
-                >${t("cloud.refresh")}</wt-button
-              >`
-            : nothing
-        }
         ${cloudStopQuestion(
           s,
           this.confirmingStop,
@@ -1049,9 +1056,10 @@ export class CloudServicesScreen extends LitElement {
       html`<wt-button
         id=${id}
         variant=${variant}
+        .loading=${this.busy && this.#action === id}
         .disabled=${this.busy}
         @click=${() => {
-          void this.#run(request);
+          void this.#run(request, { action: id });
         }}
         >${label}</wt-button
       >`;
@@ -1123,7 +1131,15 @@ export class CloudServicesScreen extends LitElement {
       `;
     };
     const reconnect = () => this.api.reconnectCloudConnection();
-    const error = this.error || (s.state === "not_connected" ? s.replacementError : null);
+    const connected = s.configured && s.state === "complete" && s.installation?.state !== "revoked";
+    const underRow =
+      (this.#action === "error-reports-toggle" && s.errorReportsEnabled !== undefined) ||
+      (connected &&
+        ((this.#action === "refresh" && s.isPrimary) ||
+          (this.#action === "remote-access" && typeof s.remoteAccessEnabled === "boolean")));
+    const error = underRow
+      ? null
+      : this.error || (s.state === "not_connected" ? s.replacementError : null);
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
       ${this.#detailNotice("status")} ${checking ? nothing : this.#errorLine(error)}
@@ -1215,6 +1231,7 @@ export class CloudServicesScreen extends LitElement {
                     )
                   : nothing
               }
+              ${this.#action === "error-reports-toggle" ? this.#errorLine(this.error) : nothing}
             </section>`
       }
     </wt-card>`;

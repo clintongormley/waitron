@@ -404,10 +404,9 @@ it.each([
     .closest(".card")!
     .getBoundingClientRect();
   expect(backup.top - remote!.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  expect(refresh!.top - backup.bottom).toBeGreaterThanOrEqual(space - 0.5);
-  const gap =
-    stop!.top > refresh!.top + 1 ? stop!.top - refresh!.bottom : stop!.left - refresh!.right;
-  expect(Math.abs(gap - space)).toBeLessThanOrEqual(0.5);
+  expect(remote!.top - refresh!.bottom).toBeGreaterThanOrEqual(space - 0.5);
+  expect(stop!.top - backup.bottom).toBeCloseTo(space, 0);
+  expect(root.querySelector("#refresh")!.getAttribute("variant")).toBe("ghost");
 });
 
 it.each([

@@ -42,6 +42,7 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
   };
   let complete: () => Promise<Response> = connect;
   let check = async () => Response.json(current);
+  let service = async () => refusal("cloud.unavailable");
   const api = new DashboardApi("", async (url, init) => {
     if (String(url).endsWith("/complete")) {
       completions.push(JSON.parse(String(init!.body)));
@@ -49,7 +50,7 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
     }
     if (/billing|emergency/.test(String(url))) return refusal("cloud.unavailable");
     if (String(url).endsWith("/check")) return check();
-    if (/\/(refresh|error-reports)$/.test(String(url))) return refusal("cloud.unavailable");
+    if (/\/(refresh|error-reports|remote-access)$/.test(String(url))) return service();
     return Response.json(current);
   });
   const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
@@ -71,6 +72,9 @@ async function fixture(status: Partial<CloudConnectionStatus> = { replacesPrepar
     pageError: () => find("[data-test=cloud-error]")?.textContent?.trim(),
     answer: (next: (connectBox: typeof connect) => Promise<Response>) => {
       complete = () => next(connect);
+    },
+    answerService: (next: () => Promise<Response>) => {
+      service = next;
     },
     answerCheck: (next: () => Promise<Response>) => {
       check = next;
@@ -256,3 +260,35 @@ it.each([
   expect(f.el.shadowRoot!.textContent).toContain(t("cloud.never_contacted"));
   expect(f.pageError()).toBe(codeMessage("cloud.unavailable"));
 });
+
+it.each(["refresh", "error-reports-toggle", "remote-access"])(
+  "shows progress only on %s and its refusal just below the action",
+  async (id) => {
+    const f = await fixture({ errorReportsEnabled: false });
+    f.show({ state: "complete", remoteAccessEnabled: false });
+    const control = (name: string) => f.find<HTMLElementTagNameMap["wt-button"]>(`#${name}`)!;
+    await expect.poll(() => control("refresh")).not.toBeNull();
+    let respond!: (answer: Response) => void;
+    f.answerService(
+      () =>
+        new Promise<Response>((resolve) => {
+          respond = resolve;
+        }),
+    );
+    await userEvent.click(control(id));
+    await f.el.updateComplete;
+    for (const name of ["refresh", "error-reports-toggle", "remote-access"]) {
+      expect(control(name).loading, name).toBe(name === id);
+      if (name !== id) expect(control(name).disabled, name).toBe(true);
+    }
+    respond(refusal("cloud.unavailable"));
+    await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
+    const line = f.find("[data-test=cloud-error]")!;
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      control(id).getBoundingClientRect().bottom,
+    );
+    expect(f.el.shadowRoot!.querySelectorAll("[data-test=cloud-error]")).toHaveLength(1);
+    await expect.poll(() => control(id).loading).toBe(false);
+    expect(control(id).disabled).toBe(false);
+  },
+);
