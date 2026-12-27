@@ -60,7 +60,7 @@ export type CounterPayment = CounterPaymentBasket & {
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   noReceiptRequest?: boolean;
   submissionId: string;
-  /** The Counter order's revision the till showed; read only when 0.00 closes the order. */
+  /** The revision the till showed of the bill or Counter order; read only when 0.00 closes it. */
   revision?: number;
   /** A card only: `manual` is a card charged on a terminal the POS does not drive, `reader` one
    * the provider drives. */
@@ -105,8 +105,7 @@ export interface BillPaymentResult {
 export type SettledBill = {
   outcome: "settled";
   balance: BillBalance;
-  /** A reopened bill's is the invoice standing for it, which a correction by differences leaves
-   * the earlier one: `correction` names what closing it filed. */
+  /** A reopened bill's may be an earlier one: `correction` names what closing it filed. */
   invoice: TillSaleResult;
   correction?: ClosingCorrection;
 };
