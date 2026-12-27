@@ -1,5 +1,6 @@
 import { heldSetup } from "../test/held-setup-database.js";
-import { missingHeldDatabase, invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
+import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
+import * as setup from "../test/start-again-held-fixture.js";
 import { checkpointed } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
 import { join } from "node:path";
@@ -7,7 +8,7 @@ import { FIRST_SETUP_FILE } from "@waitron/store";
 import { openVenueDatabase } from "@waitron/db";
 import { classifyBootFailure } from "./boot-failure.js";
 import { readRestoreFlow, updateRestoreFlow } from "./restore-flow.js";
-import { stageRestoreRequest, readRestoreAdminVerifiers } from "./restore-request.js";
+import { runStagedRestore, readRestoreAdminVerifiers } from "./restore-request.js";
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
@@ -252,10 +253,8 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
       expect(exit).not.toHaveBeenCalled();
       expect(startServer).not.toHaveBeenCalled();
     }
-    const expected = {
-      database: shape.startsWith("missing") ? "missing" : "unreadable",
-      emptyDatabase: false,
-    };
+    const database = shape.startsWith("missing") ? "missing" : "unreadable";
+    const expected = { database, emptyDatabase: false };
     expect(await f.host.resolution.inspectFirstSetupDatabase()).toMatchObject(expected);
     unchanged();
     expect(await f.host.resolution.inspectFirstSetupResolution()).toMatchObject(expected);
@@ -272,7 +271,7 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
 );
 
 it("keeps the missing-file confirmation reachable for unfinished setup with a journal", async () => {
-  const f = await missingHeldDatabase();
+  const f = await setup.missingHeldDatabase();
   foreignHotJournal(venueDb(f) + "-journal", "rolls-back");
   const unchanged = unchangedVenue(venueDb(f));
   const entry = await resolveFirstSetupEntry(f.roots, {});
@@ -282,25 +281,24 @@ it("keeps the missing-file confirmation reachable for unfinished setup with a jo
   });
   expect((await f.host.resolution.inspectFirstSetupResolution()).database).toBe("missing");
   unchanged();
+  await setup.startAgainMissing(f);
 });
 
 it.each(["staged", "placing"] as const)(
   "allows a confirmed %s restore to resume before opening",
   async (phase) => {
-    const f = await missingHeldDatabase();
+    const f = await setup.missingHeldDatabase();
     const { stateDir } = f.roots;
-    await rm(join(stateDir, FIRST_SETUP_FILE));
-    await stageRestoreRequest(stateDir, {
-      artifact: Uint8Array.of(1),
-      recoveryKey: "key",
-      environment: "preproduction",
-    });
+    await setup.startAgainMissing(f);
+    await setup.stageFreshRestore(f, { ...f.archive, outcome: await setup.hourAfterWipe(f) });
     if (phase === "placing")
       await updateRestoreFlow(stateDir, { ...(await readRestoreFlow(stateDir))!, phase });
     foreignWal(venueDb(f) + "-wal", "page-1");
     const unchanged = unchangedVenue(venueDb(f));
     expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
     unchanged();
+    expect(await runStagedRestore(f.archive.restore)).toBe(true);
+    expect(await setup.exists(venueDb(f))).toBe(true);
   },
 );
 
@@ -312,17 +310,19 @@ it("recovers when the venue folder is a file", async () => {
   });
 });
 
-it.each(["empty", "missing", "invalid", "log", "short"])(
+it.each(["empty", "missing", "invalid", "pages", "log", "short"])(
   "checks the original page count before first creation (%s)",
   async (shape) => {
-    const f = await missingHeldDatabase();
+    const f = await setup.missingHeldDatabase();
     await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
     const file = venueDb(f);
     if (shape !== "missing") await writeFile(file, shape === "short" ? "x" : "");
     const header = Buffer.alloc(512);
     if (shape !== "invalid")
       header.write("00000000000000000000000056545360000000000000020000001000", "hex");
-    await writeFile(file + "-journal", header);
+    if (shape === "pages") header.writeUInt32BE(1, 16);
+    if (shape === "missing") foreignHotJournal(file + "-journal", "empty-original");
+    else await writeFile(file + "-journal", header);
     if (shape === "log") foreignWal(file + "-wal", "page-1");
     const unchanged = unchangedVenue(file);
     const entry = await resolveFirstSetupEntry(f.roots, {});
@@ -332,7 +332,7 @@ it.each(["empty", "missing", "invalid", "log", "short"])(
       await db.close();
       expect((await readFile(file)).length).toBeGreaterThan(0);
     } else {
-      expect(entry.kind).toBe("refused");
+      expect(entry).toMatchObject({ kind: "refused", code: "provisioning.database_unreachable" });
       unchanged();
     }
   },
