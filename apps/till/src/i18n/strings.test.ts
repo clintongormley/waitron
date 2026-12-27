@@ -10,7 +10,7 @@ it("names the payment without assuming a table when another device answered", ()
     "Someone already said on another device whether this bill was paid, or the bill has closed.",
   );
   expect(es["copied_bill.answered_elsewhere"]).toBe(
-    "Ya se indicó en otro dispositivo si se pagó esta cuenta o la cuenta se ha cerrado.",
+    "Ya se indicó en otro dispositivo si se pagó esta cuenta, o la cuenta se ha cerrado.",
   );
   expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
 });

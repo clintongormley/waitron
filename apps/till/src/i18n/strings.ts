@@ -5200,7 +5200,7 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta tiene platos sin enviar, así que no se puede cerrar como pagada en el servidor anterior.",
   "copied_bill.number_too_long": "Usa como máximo {max} caracteres",
   "copied_bill.answered_elsewhere":
-    "Ya se indicó en otro dispositivo si se pagó esta cuenta o la cuenta se ha cerrado.",
+    "Ya se indicó en otro dispositivo si se pagó esta cuenta, o la cuenta se ha cerrado.",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",

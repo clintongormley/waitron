@@ -362,7 +362,7 @@ list is not a complete history of earlier returns. To find a bill invoiced on bo
 
 **Bills from before a switch or restore** lists every bill that was open or printed in the copy
 this box started from, and how it ended. **Not answered yet** means the till still asks
-[**Has this table paid?**](table-service.md#copied-bill) for it: answer it on its table.
+[**Has this table paid?**](table-service.md#copied-bill) for it: answer it on its table or at the Counter.
 **Two invoices** means the old box was paid for the bill and this box also issued an invoice for
 it. If this box also took a payment, the guests paid twice: refund this box's payment
 ([how](table-service.md#give-money-back)). If you can export reports, **Download spreadsheet**
