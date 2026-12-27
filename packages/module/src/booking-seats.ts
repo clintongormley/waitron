@@ -70,7 +70,8 @@ export interface DescribedAdvance {
   outcome: {
     kind: "kept" | "given_back";
     on: string;
-    place?: "outside_waitron" | { name: string; failed: boolean };
+    place?:
+      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   } | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */

@@ -1,3 +1,4 @@
+import { CustomerSearch } from "./find-customer-search.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtDataTable, WtInput } from "@waitron/ui";
@@ -59,6 +60,25 @@ async function searched(answer: FoundVisitDto[] = ROWS, options = {}) {
   await expect.poll(() => rows(mounted.root).length).toBeGreaterThan(0);
   return { ...mounted, find };
 }
+
+it("checks a waiting refund drawer until the search gets its result", async () => {
+  vi.useFakeTimers();
+  const answer = (opening: "waiting" | "failed") => {
+    const booking = structuredClone(BO);
+    const payment = booking.booking!.payments[0]!;
+    payment.waiting = false;
+    payment.outcome = { kind: "given_back", on: "2026-12-24", place: { name: "Bar", opening } };
+    return found([booking]);
+  };
+  const findCustomers = vi.fn().mockResolvedValue(answer("failed"));
+  findCustomers.mockResolvedValueOnce(answer("waiting"));
+  const search = new CustomerSearch(document.createElement("wt-input"), () => ({ findCustomers }));
+  search.type("Bo Li");
+  await vi.advanceTimersByTimeAsync(5300);
+  expect(search.rows).toEqual(answer("failed").rows);
+  await vi.advanceTimersByTimeAsync(5100);
+  expect(findCustomers).toHaveBeenCalledTimes(2);
+});
 
 it("opens ready to type, with only the field, and one letter alone asks nothing", async () => {
   const { root, request } = await mountFind(vi.fn());

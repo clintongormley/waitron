@@ -215,7 +215,7 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
       kind: row.kind as "kept" | "given_back",
       on: localCalendarDate(new Date(row.issuedAt), row.offset),
       ...(drawer
-        ? { place: { name: drawer.name, failed: drawer.opening === "failed" } }
+        ? { place: drawer }
         : row.method === "outside_waitron"
           ? { place: "outside_waitron" }
           : {}),

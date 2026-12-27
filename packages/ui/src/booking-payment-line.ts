@@ -17,7 +17,8 @@ export interface BookingPaymentFacts {
   outcome: {
     kind: "kept" | "given_back";
     on: string;
-    place?: "outside_waitron" | { name: string; failed: boolean };
+    place?:
+      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   } | null;
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
   usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
@@ -146,9 +147,14 @@ export function paymentState(payment: BookingPaymentFacts, locale: string): stri
   return fill(said["payment.state_given_back"], { date });
 }
 
+export function waitingForDrawer(payment: BookingPaymentFacts) {
+  const place = payment.outcome?.place;
+  return typeof place === "object" && place.opening === "waiting";
+}
+
 export function drawerWarning(payment: BookingPaymentFacts, locale: string) {
   const place = payment.outcome?.place;
-  return typeof place === "object" && place.failed
+  return typeof place === "object" && place.opening === "failed"
     ? html`<span part="booking-drawer-failed"
         >${billMoneyWords(locale)["bill_pay.drawer_failed"]}</span
       >`

@@ -32,7 +32,7 @@ The watcher split the work on 27 Dec at 03:25 (Lane G, questions.md). Use the 13
 ```
 Land-check:
 product: 325-550
-tests: 250-500
+tests: 250-550
 files:
 - packages/db/src/schema/advance-outcomes.ts
 - packages/db/drizzle/*

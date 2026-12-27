@@ -356,7 +356,8 @@ export interface DashboardBookingPayment {
   outcome: {
     kind: "kept" | "given_back";
     on: string;
-    place?: "outside_waitron" | { name: string; failed: boolean };
+    place?:
+      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   } | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */

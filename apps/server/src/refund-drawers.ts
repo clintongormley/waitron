@@ -26,7 +26,7 @@ export async function refundDrawers(tx: Transaction, ids: string[], now: number)
       and(eq(printJobs.id, drawerEntries.refundId), eq(printJobs.kind, "drawer")),
     )
     .where(inArray(drawerEntries.refundId, ids));
-  function opening(job: (typeof rows)[number]) {
+  function opening(job: (typeof rows)[number]): "waiting" | "failed" | "done" | "unknown" {
     if (job.state === "queued") {
       const age = now - Date.parse(job.created!);
       return age >= DRAWER_QUEUE_WAIT_MS || age < -DRAWER_QUEUE_WAIT_MS ? "failed" : "waiting";

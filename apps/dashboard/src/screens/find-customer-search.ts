@@ -1,3 +1,4 @@
+import { waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { FoundVisitDto } from "../api/orders-api.js";
@@ -85,6 +86,8 @@ export class CustomerSearch implements ReactiveController {
       if (run !== this.#run) return;
       if (answer.state !== "ready") throw new Error("The box could not build its search list.");
       this.rows = answer.rows;
+      if (answer.rows.some(({ booking }) => booking?.payments.some(waitingForDrawer)))
+        this.#timer = setTimeout(() => void this.reread(), 5_000);
       this.timeZone = answer.timeZone;
       this.hasMore = answer.more;
       this.#pages = pages;

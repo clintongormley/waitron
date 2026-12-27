@@ -202,7 +202,11 @@ describe("opening a booking by its id", () => {
           {
             ...PAST.payments[0]!,
             saleId: "second",
-            outcome: { kind: "given_back", on: "2026-11-19", place: { name: "Bar", failed: true } },
+            outcome: {
+              kind: "given_back",
+              on: "2026-11-19",
+              place: { name: "Bar", opening: "failed" as const },
+            },
           },
         ],
       },

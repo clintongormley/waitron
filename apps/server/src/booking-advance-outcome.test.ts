@@ -1196,15 +1196,18 @@ describe("No-show and Cancel through the bookings routes", () => {
       (
         await inTx(venue(), (tx) => services().describeAdvances(tx, [party.advanceSaleId, second]))
       ).map((payment) => payment.outcome?.place);
-    const waiting = { name: drawer!.name, failed: false };
-    expect(await places()).toEqual([waiting, waiting]);
+    const unknown = { name: drawer!.name, opening: "unknown" };
+    const queued = await places();
+    expect(queued).toHaveLength(2);
+    expect(queued).toContainEqual(unknown);
+    expect(queued).toContainEqual({ ...unknown, opening: "waiting" });
     const markFailed = (error: string) =>
       venue().db.run(sql`update print_jobs set status = 'failed', last_error = ${error}
       where kind = 'drawer' and id in (select id from refunds where sale_id in (${party.advanceSaleId}, ${second}))`);
     markFailed("print_job.drawer_outcome_unknown");
-    expect(await places()).toEqual([waiting, waiting]);
+    expect(await places()).toEqual([unknown, unknown]);
     markFailed("print_job.drawer_expired");
-    expect(await places()).toContainEqual({ name: drawer!.name, failed: true });
+    expect(await places()).toContainEqual({ name: drawer!.name, opening: "failed" });
   });
 
   it("K1: no-show files the corrective and keeps it; cancel with give_back gives it back", async () => {
