@@ -8,6 +8,7 @@ import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
+import { readGuestSplit } from "./guest-split.js";
 import { memberTables } from "./parties.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -189,10 +190,8 @@ export async function guestBillBalance(
   db?: Database,
   canChangeDishes = true,
 ) {
-  const { total, received, reserved, outstanding, payments, status, saleId, cancelled } =
-    await readBillBalance(tx, billId, {
-      now,
-    });
+  const balance = await readBillBalance(tx, billId, { now });
+  const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
   const details = await guestCourses(
     tx,
@@ -231,6 +230,7 @@ export async function guestBillBalance(
   const tillOnly =
     (status === "placed" && !printed) ||
     (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId)));
+  const tips = await guestTips(tx);
   return {
     billId,
     number,
@@ -248,8 +248,8 @@ export async function guestBillBalance(
       readerPending: true,
     }),
     owed: outstanding,
-    tips: await guestTips(tx),
-    split: null,
+    tips,
+    split: await readGuestSplit(tx, balance, tips !== null),
     payments: db && phoneId ? await phonePayments(tx, db, billId, phoneId, now) : [],
   };
 }
