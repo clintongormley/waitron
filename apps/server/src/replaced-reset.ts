@@ -2,8 +2,8 @@ import { readFile, readdir, rm, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { lockVenueDatabase, type VenueLock } from "@waitron/db";
 import {
-  beginEnvironmentMove,
   archiveBeforeReset,
+  beginEnvironmentMove,
   deleteBackupRoomNote,
   environmentMoveInventory,
   environmentMovePiecePath,
@@ -98,10 +98,10 @@ export async function removeResetPrefixEntries(stateDir: string): Promise<void> 
 }
 
 /** Deletes the environment Move's list; `scratch/` is left for the start's `emptyScratch`. */
-async function deleteAll(deps: ReplacedResetDeps, resumed: boolean): Promise<void> {
+async function deleteAll(deps: ReplacedResetDeps): Promise<void> {
   // A tunnel volume fault must leave the venue's files intact for the next start.
   await requestTunnelKeyRotation(deps.tunnelDir);
-  if (resumed || (await archiveBeforeReset(deps))) await finishEnvironmentMove(deps.stateDir);
+  await archiveBeforeReset(deps);
   await deleteBackupRoomNote(deps.stateDir);
   await clearSelectedCopy(deps.stateDir);
   for (const piece of await environmentMoveInventory(deps)) {
@@ -156,8 +156,10 @@ export async function finishReplacedReset(
     const marker = await readReplacedResetMarker(deps.stateDir);
     if (marker?.phase !== "wiping") return false;
     // A set-aside reset comes from the restricted start, which serves no page that begins a Move.
-    const resumed = (await resumeEnvironmentMove(deps, undefined, !marker.setAside)) !== null;
-    if (marker.setAside === false) await deleteAll(deps, resumed);
+    const resumed =
+      marker.setAside &&
+      (await resumeEnvironmentMove({ stateDir: deps.stateDir, venueDir: deps.venueDir })) !== null;
+    if (marker.setAside === false) await deleteAll(deps);
     else if (!(await setAsideAll(deps, resumed))) return false;
     await reachDisk(deps.venueDir);
     await reachDisk(deps.stateDir);

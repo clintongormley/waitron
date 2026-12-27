@@ -68,7 +68,11 @@ export async function moveSetupFiles(roots: Roots, source: string) {
       (await readHandoverEvent(db, source, open.operationId, HANDOVER_EVENT.filingRelinquished)) !==
       null
     );
-  }).catch(() => null);
+  }).catch((error: unknown) => {
+    const code = error instanceof Error && "errcode" in error ? Number(error.errcode) & 255 : 0;
+    if (code === 11 || code === 26) return null;
+    throw new AppError("setup.not_ready", {});
+  });
   if (evidence === false) throw new AppError("setup.not_ready", {});
   if (evidence && !(await hasRelinquishmentMark(roots.stateDir, source)))
     await writeRelinquishmentMark(roots.stateDir, source);

@@ -8,7 +8,6 @@ import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import {
   beginEnvironmentMove,
   beginSetupMove,
-  archiveBeforeReset,
   resumeEnvironmentMove,
   finishEnvironmentMove,
 } from "./environment-recovery-move.js";
@@ -138,9 +137,17 @@ it("sets aside registered venue state, keeps unrelated files and preserves first
 it("moves joined TLS authority with its saved backup destination", async () => {
   const roots = await fixture();
   await put(join(roots.stateDir, "tls/joined.json"), "joined");
+  const child = "tls/ca.key.incoming";
+  await put(join(roots.stateDir, child), "staged");
   await put(join(roots.stateDir, "tls/server.key"), "old authority");
   await put(join(roots.stateDir, "backup.env"), "old bucket");
   const result = await beginEnvironmentMove(roots);
+  expect(await fs.readFile(join(result.folders.state, child), "utf8")).toBe("staged");
+  const record = JSON.parse(
+    await fs.readFile(join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE), "utf8"),
+  ) as { pieces: unknown[] };
+  expect(record.pieces).toContainEqual({ root: "state", path: "tls" });
+  expect(record.pieces).not.toContainEqual({ root: "state", path: child });
   expect(await fs.readFile(join(result.folders.state, "tls/server.key"), "utf8")).toBe(
     "old authority",
   );
@@ -237,23 +244,12 @@ it("keeps local history live through a setup Move and its restart, setting stage
   expect(await fs.readFile(join(result!.folders.venue, "venue.db"), "utf8")).toBe("saved");
 });
 
-it("resumes a plain reset archive cut between history folders", async () => {
+it("skips a linked TLS folder without touching its staged secrets", async () => {
   const roots = await fixture();
-  const names = ["module-records", "handover", "problem-reports"];
-  for (const name of names) await put(join(roots.stateDir, name, "one"), name);
-  let moved = 0;
-  await expect(
-    archiveBeforeReset(roots, {
-      ...fs,
-      rename: async (from, to) => {
-        if (names.includes(from.split("/").at(-1)!) && ++moved === 2) throw new Error("cut");
-        await fs.rename(from, to);
-      },
-    }),
-  ).rejects.toMatchObject({ code: "setup.environment_move_unfinished" });
-  const result = await resumeEnvironmentMove(roots, fs, true);
-  for (const name of names)
-    expect(await fs.readFile(join(result!.folders.state, name, "one"), "utf8")).toBe(name);
+  await put(join(roots.venueDir, "ca.key.incoming"), "key");
+  await fs.symlink(roots.venueDir, join(roots.stateDir, "tls"));
+  await beginEnvironmentMove(roots);
+  expect(await fs.readFile(join(roots.stateDir, "tls/ca.key.incoming"), "utf8")).toBe("key");
 });
 
 it("refuses a linked module folder before moving the database", async () => {

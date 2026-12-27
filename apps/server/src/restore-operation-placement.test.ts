@@ -1,3 +1,5 @@
+import { finishReplacedReset, writeReplacedResetMarker } from "./replaced-reset.js";
+import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { lockVenueDatabase } from "@waitron/db";
 import { appendHandoverEventTx, beginHandoverOperationTx } from "@waitron/node-db";
 import { hasRelinquishmentMark } from "./stop-mark.js";
@@ -7,7 +9,7 @@ import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { symlink, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -804,7 +806,7 @@ it("carries the runner through encrypted file validation and placement with a se
   }
 });
 
-it.each(["confirmed", "open", "damaged", "write failure"])(
+it.each(["confirmed", "open", "damaged", "scratch failure", "write failure"])(
   "setup Move with %s handover evidence",
   async (evidence) => {
     const { deps } = await fixture(regime(async () => ({ report: "restored" })));
@@ -841,6 +843,7 @@ it.each(["confirmed", "open", "damaged", "write failure"])(
       });
       await suite.node.archiveTo(local);
     }
+    if (evidence === "scratch failure") await writeFile(join(deps.stateDir, "scratch"), "blocked");
     if (evidence === "write failure")
       await mkdir(join(deps.stateDir, "handover", "relinquished-" + NODE + ".tmp"), {
         recursive: true,
@@ -848,7 +851,7 @@ it.each(["confirmed", "open", "damaged", "write failure"])(
     const hold = await lockVenueDatabase(deps.venueDir);
     try {
       const moving = moveSetupFiles(deps, NODE);
-      if (evidence === "open" || evidence === "write failure") {
+      if (evidence === "open" || evidence.endsWith("failure")) {
         await expect(moving).rejects.toThrow();
         expect(await readdir(deps.venueDir)).toContain("node.db");
       } else {
@@ -865,3 +868,20 @@ it.each(["confirmed", "open", "damaged", "write failure"])(
     }
   },
 );
+
+it("a restore after an interrupted plain reset keeps its new key on startup", async () => {
+  const { deps, validated } = await fixture(regime(async () => ({ report: "restored" })));
+  await mkdir(deps.venueDir);
+  await writeFile(join(deps.venueDir, "venue.db.incoming"), "partial");
+  await writeFile(join(deps.stateDir, "secrets.env"), "old key");
+  await mkdir(join(deps.stateDir, "module-records"));
+  await symlink(deps.venueDir, join(deps.stateDir, "handover"));
+  await writeReplacedResetMarker(deps.stateDir, { phase: "wiping", setAside: false });
+  await expect(finishReplacedReset({ ...deps, backupsDir: null })).rejects.toThrow();
+  expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("old key");
+  await rm(join(deps.stateDir, "handover"));
+  validated.secretEntries.push({ name: "secrets/secrets.env", bytes: Buffer.from("new key") });
+  await writeValidated(validated, deps);
+  expect(await resumeEnvironmentRecovery(deps)).toBeNull();
+  expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("new key");
+});

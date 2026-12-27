@@ -226,14 +226,7 @@ export async function surveyStartAgainLeftovers(roots: Roots): Promise<StartAgai
     const drafts = draftsOf(findings, marked, markedState);
     const extras = await interruptedVenueFiles(canonical);
     await workingSecrets(canonical.stateDir, extras);
-    for (const piece of extras)
-      if (
-        !drafts.some(
-          (d) =>
-            d.root === piece.root && (d.path === piece.path || piece.path.startsWith(d.path + "/")),
-        )
-      )
-        drafts.push({ ...piece, why: "not-created", database: false });
+    for (const piece of extras) drafts.push({ ...piece, why: "not-created", database: false });
     await setupRecordParses(canonical, marker.attemptId, marker.frozenDigest);
     if (drafts.length === 0) throw new Explain("nothing found");
     const budget = { left: START_AGAIN_ENTRY_LIMIT };

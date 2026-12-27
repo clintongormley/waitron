@@ -52,9 +52,9 @@ vi.mock("@waitron/provisioning", async (importOriginal) => {
           await realFs.rename(from, to);
         },
       }),
-    resumeEnvironmentMove: (...args: Parameters<typeof actual.resumeEnvironmentMove>) => {
+    resumeEnvironmentMove: (roots: Parameters<typeof actual.resumeEnvironmentMove>[0]) => {
       calls.resume += 1;
-      return actual.resumeEnvironmentMove(...args);
+      return actual.resumeEnvironmentMove(roots);
     },
     finishEnvironmentMove: (stateDir: string) => {
       calls.finish += 1;
@@ -201,10 +201,9 @@ it.each([false, true])(
     await expect(finishReplacedReset(deps)).resolves.toBe(true);
     const stems = await newSetAside(root);
     expect(stems).toHaveLength(1);
-    const saved = join(deps.stateDir, "records/set-aside", stems[0]!, "venue");
-    expect(await readFile(join(saved, "../state/secrets.env"), "utf8")).toBe(
-      "state/secrets.env body",
-    );
+    const saved = setAside
+      ? join(deps.stateDir, "records/set-aside", stems[0]!, "venue")
+      : deps.venueDir;
     for (const file of restoreFiles) expect(await readFile(join(saved, file), "utf8")).toBe(file);
   },
 );
@@ -215,7 +214,7 @@ const historyFiles = ["module-records", "handover", "problem-reports"].map(
 const archived = historyFiles.map((file) => "state/records/set-aside/<stem>/" + file);
 
 it("saves the previous and published keys with both databases after an interrupted restore", async () => {
-  const { root, deps } = await box(false);
+  const { root, deps } = await box(false, true);
   await writeFile(join(deps.stateDir, "secrets.env.restore-previous"), "old");
   await writeFile(join(deps.stateDir, "tls/ca.key.incoming"), "key");
   await writeFile(join(deps.venueDir, "node.db.incoming"), "node");
@@ -287,11 +286,7 @@ describe("finishReplacedReset without set-aside", () => {
     const steps = removals.length;
     // Every removed file goes through a removal of its own or of a folder holding it.
     const removedPaths = removals.map((path) => relative(reference.root, path));
-    for (const file of [
-      ...REMOVED.filter((file) => !historyFiles.includes(file)),
-      ...TLS,
-      "state/tls/joined.json",
-    ])
+    for (const file of [...REMOVED, ...TLS, "state/tls/joined.json"])
       expect(
         removedPaths.some((path) => file === path || file.startsWith(`${path}/`)),
         file,
@@ -310,10 +305,17 @@ describe("finishReplacedReset without set-aside", () => {
       });
       failAt.index = -1;
       await expect(finishReplacedReset(deps)).resolves.toBe(true);
-      const empty = removedPaths[index]!.endsWith("state/environment-recovery-move.json.tmp")
-        ? 1
-        : 0;
-      expect(await settled(root, empty), `stop at removal ${index}`).toEqual(finished);
+      const actual = await tree(root);
+      const stems = await newSetAside(root);
+      expect(stems.length).toBeGreaterThan(0);
+      const normalized: Record<string, string> = {};
+      for (const [file, body] of Object.entries(actual)) {
+        const stem = stems.find((name) => file.startsWith("state/records/set-aside/" + name + "/"));
+        const key = stem ? file.replace(stem, "<stem>") : file;
+        if (key in normalized) expect(body).toBe(normalized[key]);
+        normalized[key] = body;
+      }
+      expect(normalized, `stop at removal ${index}`).toEqual(finished);
     }
   });
 

@@ -3,7 +3,6 @@ import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
-  SECRETS_ENV_FILE,
   MODULE_RECORDS_DIR,
   HANDOVER_DIR,
   PROBLEM_REPORTS_DIR,
@@ -44,7 +43,7 @@ import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import { canonicalFirstSetupRoots } from "./first-setup-directories.js";
 import { readDurableHostJson } from "./durable-host-json.js";
 import { stagedPath, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
-import { removeAndSync } from "./folder-sync.js";
+import { syncFolder, removeAndSync } from "./folder-sync.js";
 import { deleteBackupRoomNote } from "./backup-room-note-file.js";
 import {
   prepareSetAside,
@@ -131,7 +130,9 @@ export async function workingSecrets(stateDir: string, pieces: Piece[]) {
     if (pieces.some((p) => p.root === "state" && p.path === dir)) continue;
     const folder = join(stateDir, dir);
     if (!(await present(folder, realIo))) continue;
-    if (!(await fs.lstat(folder)).isDirectory()) throw unfinished();
+    const info = await fs.lstat(folder);
+    if (dir === TLS_DIR && info.isSymbolicLink()) continue;
+    if (!info.isDirectory()) throw unfinished();
     for (const entry of await fs.readdir(folder, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (workingSecret(path) && entry.isFile()) pieces.push({ root: "state", path });
@@ -203,17 +204,15 @@ async function discardDiskRoots(stateDir: string): Promise<void> {
   }
 }
 
-async function move(record: Move, io: SetAsideIo, plainReset = false) {
+async function move(record: Move, io: SetAsideIo) {
   try {
     const folders = await makeDestinationFolders(
       record.roots,
       { listed: { units: record.pieces }, setAside: record.setAside },
       io,
     );
-    if (!plainReset) {
-      await deleteBackupRoomNote(record.roots.stateDir);
-      await discardDiskRoots(record.roots.stateDir);
-    }
+    await deleteBackupRoomNote(record.roots.stateDir);
+    await discardDiskRoots(record.roots.stateDir);
     for (const piece of record.pieces) {
       const source = await present(environmentMovePiecePath(record.roots, piece), io);
       const destination = await present(join(folders[piece.root], piece.path), io);
@@ -244,39 +243,52 @@ export function beginSetupMove(given: Roots, io: SetAsideIo = realIo) {
   return beginMove(given, io, "setup");
 }
 
-export function archiveBeforeReset(given: Roots, io: SetAsideIo = realIo) {
-  return beginMove(given, io, "reset");
+async function copyHistory(from: string, to: string) {
+  await fs.mkdir(to, { mode: 0o700 });
+  for (const entry of await fs.readdir(from, { withFileTypes: true })) {
+    const source = join(from, entry.name);
+    const target = join(to, entry.name);
+    if (entry.isDirectory()) await copyHistory(source, target);
+    else if (entry.isFile()) {
+      await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
+      await using file = await fs.open(target, "r");
+      await file.sync();
+    } else throw unfinished();
+  }
+  await syncFolder(to);
 }
 
-function beginMove(
-  given: Roots,
-  io: SetAsideIo,
-  purpose: "environment" | "setup",
-): ReturnType<typeof move>;
-function beginMove(
-  given: Roots,
-  io: SetAsideIo,
-  purpose: "reset",
-): Promise<Awaited<ReturnType<typeof move>> | null>;
-async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | "setup" | "reset") {
+/** A restore can cancel a reset. No unfinished Move may then claim the restored files. */
+export async function archiveBeforeReset(roots: Roots) {
+  const presentNames = (await fs.readdir(roots.stateDir)).filter((name) =>
+    historyFolders.has(name),
+  );
+  if (!presentNames.length) return;
+  const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
+  const folders = await makeDestinationFolders(
+    roots,
+    { listed: { units: [{ root: "state" }] }, setAside },
+    realIo,
+  );
+  for (const name of presentNames) {
+    const source = join(roots.stateDir, name);
+    if (!(await fs.lstat(source)).isDirectory()) throw unfinished();
+    await copyHistory(source, join(folders.state, name));
+  }
+  await syncFolder(folders.state);
+}
+
+async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | "setup") {
   const roots = await canonicalFirstSetupRoots(given);
   if (await present(join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE), realIo))
     throw unfinished();
-  const interrupted = await interruptedVenueFiles(roots);
-  const pieces = (await environmentMoveInventory(roots)).filter((piece) => {
-    const history = piece.root === "state" && historyFolders.has(piece.path);
-    if (purpose === "reset")
-      return (
-        history ||
-        (interrupted.length > 0 && piece.root === "state" && piece.path === SECRETS_ENV_FILE)
-      );
-    return (
-      !(purpose === "setup" && history) && !(piece.root === "state" && piece.path === DISK_ROOT_DIR)
-    );
-  });
-  pieces.push(...interrupted);
+  const pieces = (await environmentMoveInventory(roots)).filter(
+    (piece) =>
+      piece.root !== "state" ||
+      (piece.path !== DISK_ROOT_DIR && (purpose !== "setup" || !historyFolders.has(piece.path))),
+  );
+  pieces.push(...(await interruptedVenueFiles(roots)));
   await workingSecrets(roots.stateDir, pieces);
-  if (purpose === "reset" && !pieces.length) return null;
   const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
   await prepareSetAside(roots, pieces.map(unit), setAside, io);
   const record: Move = { version: 1, roots, pieces, setAside };
@@ -285,7 +297,7 @@ async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | 
     JSON.stringify(record),
     0o600,
   );
-  return move(record, io, purpose === "reset");
+  return move(record, io);
 }
 
 /**
@@ -334,11 +346,7 @@ function parse(value: unknown): Move {
 }
 
 /** Takes the recorded venue lock; a destination alone already completed its rename. */
-export async function resumeEnvironmentMove(
-  given: Roots,
-  io: SetAsideIo = realIo,
-  plainReset = false,
-) {
+export async function resumeEnvironmentMove(given: Roots, io: SetAsideIo = realIo) {
   const value = await readDurableHostJson(
     join(given.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE),
     64 * 1024,
@@ -357,7 +365,7 @@ export async function resumeEnvironmentMove(
     throw unfinished();
   const hold = await lockVenueDatabase(canonical.venueDir);
   try {
-    return await move(record, io, plainReset);
+    return await move(record, io);
   } finally {
     hold.release();
   }

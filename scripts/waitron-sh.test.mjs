@@ -2273,12 +2273,14 @@ describe("waitron.sh install of a release", () => {
     const calls = loggedCalls(sb);
     const pull = calls.indexOf("compose pull");
     const wipe = calls.findIndex((call) =>
-      /^compose run .*--entrypoint sh app -c set -e; .*module-records handover problem-reports; .*mv .*done; find .* -exec rm -rf/.test(
-        call,
-      ),
+      /^compose run .*--entrypoint sh app -c find .* -exec rm -rf/.test(call),
     );
     expect(pull).toBeGreaterThanOrEqual(0);
-    expect(wipe).toBeGreaterThan(pull);
+    const archive = calls.findIndex((call) =>
+      call.includes("--entrypoint sh app -c set -e; umask 077; root="),
+    );
+    expect(archive).toBeGreaterThan(pull);
+    expect(wipe).toBeGreaterThan(archive);
     expect(calls.findIndex((call) => call.startsWith("compose up "))).toBeGreaterThan(wipe);
     expect(readFileSync(`${sb.log}.up-images`, "utf8")).toBe(
       `${signedApp}\n${signedAgent}\n${signedTunnel}\n`,
@@ -3677,6 +3679,10 @@ describe("waitron.sh reset", () => {
     const r = run(sb, ["reset", "--yes"]);
     expect(r.status).toBe(0);
     const calls = readFileSync(sb.log, "utf8");
+    expect(calls.indexOf("module-records handover problem-reports")).toBeGreaterThan(0);
+    expect(calls.indexOf("module-records handover problem-reports")).toBeLessThan(
+      calls.indexOf("docker volume rm"),
+    );
     for (const v of ["logs", "backups", "mailpit", "print_agent"]) {
       expect(calls).toMatch(new RegExp(`docker volume rm .*waitron_${v}\\b`));
     }
@@ -3689,7 +3695,7 @@ describe("waitron.sh reset", () => {
     const compose = composeCalls(sb);
     expect(compose).toContainEqual(
       expect.stringMatching(
-        /^run\b.*--entrypoint sh app -c set -e; .*module-records handover problem-reports; .*mv .*done; find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls/,
+        /^run\b.*--entrypoint sh app -c find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls/,
       ),
     );
     expect(readFileSync(join(sb.boxDir, ".env"), "utf8")).toContain("WAITRON_IMAGE=waitron:pinned");
@@ -3705,16 +3711,25 @@ describe("waitron.sh reset", () => {
     expect(r.status).toBe(0);
     expect(composeCalls(sb)).toContainEqual(
       expect.stringMatching(
-        /^run\b.*-c set -e; .*module-records handover problem-reports; .*mv .*done; find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls ! -name records /,
+        /^run\b.*-c find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls ! -name records /,
       ),
     );
   });
 
-  it("the reset's state clean-up keeps tls/ and records/ and removes the rest", () => {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(set -e; [^']*module-records handover problem-reports; [^']*mv [^']*done; find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
+  function resetCommands() {
+    const script = readFileSync(SCRIPT, "utf8");
+    const archive = script.match(
+      /-c '(set -e; umask 077; root=[^']*module-records handover problem-reports;[^']*cp -R [^']*)'/,
     );
-    expect(match).not.toBeNull();
+    const wipe = script.match(/-c '(find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/);
+    expect(archive).not.toBeNull();
+    expect(wipe).not.toBeNull();
+    expect(archive.index).toBeLessThan(wipe.index);
+    return archive[1] + "\n" + wipe[1];
+  }
+
+  it("the reset's state clean-up keeps tls/ and records/ and removes the rest", () => {
+    const command = resetCommands();
     const state = mkdtempSync(join(tmpdir(), "waitron-sh-state-"));
     dirs.push(state);
     mkdirSync(join(state, "tls"));
@@ -3731,7 +3746,7 @@ describe("waitron.sh reset", () => {
     writeFileSync(join(state, "flows/setup/record.json"), "{}");
     writeFileSync(join(state, "trading.env"), "WAITRON_ENV=preproduction\n");
     writeFileSync(join(state, ".leftover"), "x");
-    const r = spawnSync("sh", ["-c", match[1]], {
+    const r = spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, WAITRON_STATE_DIR: state },
       timeout: 10_000,
@@ -3743,10 +3758,7 @@ describe("waitron.sh reset", () => {
   });
 
   it("the reset's state clean-up keeps the Start again choices and the set-aside folder, and removes the guess counter", () => {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(set -e; [^']*module-records handover problem-reports; [^']*mv [^']*done; find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
-    );
-    expect(match).not.toBeNull();
+    const command = resetCommands();
     const state = mkdtempSync(join(tmpdir(), "waitron-sh-state-"));
     dirs.push(state);
     mkdirSync(join(state, "tls"));
@@ -3759,7 +3771,7 @@ describe("waitron.sh reset", () => {
     writeFileSync(join(state, "flows/setup/start-again-guesses.json"), "{}");
     mkdirSync(join(state, "flows/setup"), { recursive: true });
     writeFileSync(join(state, "flows/setup/record.json"), "{}");
-    const r = spawnSync("sh", ["-c", match[1]], {
+    const r = spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, WAITRON_STATE_DIR: state },
       timeout: 10_000,
@@ -3786,10 +3798,7 @@ describe("waitron.sh reset", () => {
    * path it is handed but the one ending in `/<blocked>`, then fails, as a power cut part-way would.
    */
   function cleanUp(state, blocked, binDir) {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(set -e; [^']*module-records handover problem-reports; [^']*mv [^']*done; find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
-    );
-    expect(match).not.toBeNull();
+    const command = resetCommands();
     let path = binDir ? binDir + delimiter + process.env.PATH : process.env.PATH;
     if (blocked !== undefined) {
       const realRm = spawnSync("sh", ["-c", "command -v rm"], { encoding: "utf8" }).stdout.trim();
@@ -3812,7 +3821,7 @@ describe("waitron.sh reset", () => {
       chmodSync(join(bin, "rm"), 0o755);
       path = `${bin}${delimiter}${path}`;
     }
-    return spawnSync("sh", ["-c", match[1]], {
+    return spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: path, WAITRON_STATE_DIR: state, BLOCKED: blocked ?? "" },
       timeout: 10_000,
@@ -3829,12 +3838,14 @@ describe("waitron.sh reset", () => {
     const bin = mkdtempSync(join(tmpdir(), "waitron-cut-"));
     dirs.push(bin);
     writeFileSync(
-      join(bin, "mv"),
-      '#!/bin/sh\ncase "$1" in */handover) exit 1;; esac\nexec /bin/mv "$@"\n',
+      join(bin, "cp"),
+      '#!/bin/sh\ncase "$2" in */handover) exit 1;; esac\nexec /bin/cp "$@"\n',
       { mode: 0o755 },
     );
+    writeFileSync(join(state, "spare-space"), "room");
     expect(cleanUp(state, undefined, bin)).not.toBe(0);
-    expect(existsSync(join(state, "module-records"))).toBe(false);
+    expect(existsSync(join(state, "spare-space"))).toBe(false);
+    expect(existsSync(join(state, "module-records"))).toBe(true);
     expect(existsSync(join(state, "secrets.env"))).toBe(true);
     expect(cleanUp(state)).toBe(0);
     expect(readdirSync(state)).toEqual(["records"]);
@@ -3842,8 +3853,8 @@ describe("waitron.sh reset", () => {
     const saved = readdirSync(base).map((stem) => join(base, stem, "state"));
     for (const name of names) {
       const files = saved.map((folder) => join(folder, name, "one")).filter(existsSync);
-      expect(files).toHaveLength(1);
-      expect(readFileSync(files[0], "utf8")).toBe(name);
+      expect(files).toHaveLength(name === "module-records" ? 2 : 1);
+      for (const file of files) expect(readFileSync(file, "utf8")).toBe(name);
     }
   });
 
@@ -4083,7 +4094,7 @@ describe("waitron.sh --reset install", () => {
     expect(r.status).toBe(0);
     expect(loggedCalls(sb)).toContainEqual(
       expect.stringMatching(
-        /^compose run\b.*-c set -e; .*module-records handover problem-reports; .*mv .*done; find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls ! -name records /,
+        /^compose run\b.*-c find "\$\{WAITRON_STATE_DIR:\?\}" .*! -name tls ! -name records /,
       ),
     );
   });

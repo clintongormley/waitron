@@ -1498,7 +1498,28 @@ confirm_reset() {
 # Run from $WAITRON_DIR. Leaves the box down; the caller starts it.
 wipe_box() {
   COMPOSE_PROFILES=staff-tunnel,practice-inbox docker compose down --remove-orphans
-  # A failed removal ABORTS the reset before the volumes further down this loop or state are touched,
+  if [ "$RESET_ALL" -eq 0 ]; then
+    docker compose -f "$WAITRON_DIR/compose.yml" run --rm --no-deps -T \
+      --entrypoint sh app -c 'set -e; umask 077; root=${WAITRON_STATE_DIR:?}
+        base="$root/records/set-aside"
+        rm -f "$root/spare-space"
+        saved=
+        for name in module-records handover problem-reports; do
+          src="$root/$name"
+          [ ! -L "$src" ] || exit 1
+          [ -e "$src" ] || continue
+          [ -d "$src" ] || exit 1
+          if [ -z "$saved" ]; then
+            [ ! -L "$root/records" ] && [ ! -L "$base" ] || exit 1
+            mkdir -p "$base"
+            saved=$(mktemp -d "$base/$(date +%s)-XXXXXXXX")
+            mkdir "$saved/state"
+          fi
+          cp -R "$src" "$saved/state/"
+        done
+        if [ -n "$saved" ]; then sync -f "$saved"; fi'
+  fi
+  # A failed removal ABORTS the reset before later volumes or the remaining state are deleted,
   # so a box whose wipe half-failed is never restarted against surviving data with its settings
   # already gone. logs is simply first; nothing depends on the order beyond that. A volume that is
   # already absent is not a failure. `waitron_db` is deliberately absent from the list: the box runs
@@ -1517,7 +1538,7 @@ wipe_box() {
     # existing tls/ for a lost certificate and serves its repair page instead of minting a new one.
     docker compose -f "$WAITRON_DIR/compose.yml" run --rm --no-deps -T \
       --entrypoint sh app \
-      -c 'set -e; umask 077; root=${WAITRON_STATE_DIR:?}; base="$root/records/set-aside"; saved=; for name in module-records handover problem-reports; do src="$root/$name"; [ ! -L "$src" ] || exit 1; [ -e "$src" ] || continue; if [ -z "$saved" ]; then [ ! -L "$root/records" ] && [ ! -L "$base" ] || exit 1; mkdir -p "$base"; saved=$(mktemp -d "$base/reset-XXXXXXXX"); mkdir "$saved/state"; fi; mv "$src" "$saved/state/"; done; find "${WAITRON_STATE_DIR:?}" -mindepth 1 -maxdepth 1 ! -name tls ! -name records -exec rm -rf {} + && if [ -e "${WAITRON_STATE_DIR:?}/tls/joined.json" ]; then find "${WAITRON_STATE_DIR:?}/tls/" -mindepth 1 -maxdepth 1 -name joined.json -prune -o -exec rm -rf {} + && rm -f "${WAITRON_STATE_DIR:?}/tls/joined.json"; fi && if [ -d "${WAITRON_STATE_DIR:?}/tls" ] && [ ! -L "${WAITRON_STATE_DIR:?}/tls" ] && [ -z "$(ls -A "${WAITRON_STATE_DIR:?}/tls")" ]; then rmdir "${WAITRON_STATE_DIR:?}/tls"; fi'
+      -c 'find "${WAITRON_STATE_DIR:?}" -mindepth 1 -maxdepth 1 ! -name tls ! -name records -exec rm -rf {} + && if [ -e "${WAITRON_STATE_DIR:?}/tls/joined.json" ]; then find "${WAITRON_STATE_DIR:?}/tls/" -mindepth 1 -maxdepth 1 -name joined.json -prune -o -exec rm -rf {} + && rm -f "${WAITRON_STATE_DIR:?}/tls/joined.json"; fi && if [ -d "${WAITRON_STATE_DIR:?}/tls" ] && [ ! -L "${WAITRON_STATE_DIR:?}/tls" ] && [ -z "$(ls -A "${WAITRON_STATE_DIR:?}/tls")" ]; then rmdir "${WAITRON_STATE_DIR:?}/tls"; fi'
   fi
 }
 
