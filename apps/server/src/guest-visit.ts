@@ -268,7 +268,7 @@ export async function tillBillLink(
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
     .where(at);
-  // An open link outlives Off, so opening it below does not check this.
+  // `openBillLink` does not check this; the guest's `openBill` route does.
   if (room!.ordering === "off") return null;
   const visit = { ...(await scanTable(tx, at))!, openedAt: now };
   const link = await signBillLink(tx, await orderingSecret(tx, ring), visit, billId);
@@ -414,12 +414,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
     const table = await currentTable(tx, bill.partyId, visit.tableId);
     if (!table) return ended;
     const movedAlone = !!last || bill.partyId !== partyId;
-    const bills = await guestBills(
-      tx,
-      bill.partyId,
-      visit.departureNumber,
-      movedAlone ? bill.id : undefined,
-    );
+    const bills = await guestBills(tx, bill.partyId, visit, movedAlone ? bill.id : undefined);
     if (!bills.some((entry) => entry.billId === bill.id)) return invalid;
     return {
       ...visit,
@@ -439,7 +434,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
         partyId,
         tableId: table.tableId,
         movedAlone: false,
-        bills: await guestBills(tx, partyId, visit.departureNumber),
+        bills: await guestBills(tx, partyId, visit),
       }
     : ended;
 }
@@ -447,7 +442,7 @@ async function resolveParty(tx: Transaction, visit: Visit, billId?: string) {
 async function guestBills(
   tx: Transaction,
   partyId: string,
-  departureNumber: number,
+  scan: Pick<Visit, "departureNumber" | "openedAt">,
   onlyBill?: string,
 ) {
   const rows = await tx
@@ -466,7 +461,9 @@ async function guestBills(
         ne(workingOrders.status, "abandoned"),
         sql`not exists (select 1 from bill_departures where bill_id = ${workingOrders.id}
           and ${workingOrders.status} = 'settled'
-          and kind = 'settlement' and number <= ${departureNumber})`,
+          and kind = 'settlement' and number <= ${scan.departureNumber}
+          and not exists (select 1 from bill_reopenings where working_order_id = ${workingOrders.id}
+            and closed_at >= ${new Date(scan.openedAt).toISOString()}))`,
         sql`(${workingOrders.itemsPaidFrom} is null or (
           ${workingOrders.status} <> 'settled' and not exists (
             select 1 from bill_payments p

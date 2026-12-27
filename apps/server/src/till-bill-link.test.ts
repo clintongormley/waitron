@@ -7,7 +7,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
-import { openBillLink } from "./guest-visit.js";
+import { openBillLink, openVisit, resolveVisit, tableCodes } from "./guest-visit.js";
 import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
@@ -126,23 +126,35 @@ it("refuses with one answer, never kept, whatever stops the link", async () => {
   expect((await ask(partyId, billId)).status).toBe(200);
 });
 
-it("gives a link that opens once a paid bill is reopened", async () => {
+it("gives a link that opens once a paid bill is reopened, and keeps it on that phone once closed again", async () => {
   const { partyId, billId } = await eating();
   await pay(v, billId, "12.00");
   expect(await (await ask(partyId, billId)).json()).toEqual(refused);
-  const reopened = await app.request(`/api/working-orders/${billId}/reopen`, {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie: `${session}; ${device}` },
-    body: JSON.stringify({
-      expectedRevision: await inTx(v, (tx) => readOrderRevision(tx, billId)),
-    }),
-  });
-  expect(reopened.status, await reopened.text()).toBe(200);
+  const staff = async (action: string, how?: string) => {
+    const expectedRevision = await inTx(v, (tx) => readOrderRevision(tx, billId));
+    const answer = await app.request(`/api/working-orders/${billId}/${action}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${session}; ${device}` },
+      body: JSON.stringify({ expectedRevision, how }),
+    });
+    expect(answer.status, await answer.text()).toBe(200);
+  };
+  await staff("reopen");
   const answer = await ask(partyId, billId);
   expect(answer.status).toBe(200);
   const link = ((await answer.json()) as { url: string }).url.split("/").at(-1)!;
   const now = v.clock.now().instant.getTime();
-  expect(await inTx(v, (tx) => openBillLink(tx, ring, link, now))).toMatchObject({ billId });
+  const guest = await inTx(v, (tx) => openBillLink(tx, ring, link, now));
+  if ("error" in guest) throw new Error(guest.error);
+  await staff("close-reopened", "unchanged");
+  const kept = await inTx(v, (tx) => resolveVisit(tx, ring, guest.pass, now, guest.billId));
+  expect(kept).toMatchObject({ billId, bills: [{ billId, paid: true }] });
+  const later = now + 1000;
+  const [code] = (await inTx(v, (tx) => tableCodes(tx, ring, false))).values();
+  const fresh = await inTx(v, (tx) => openVisit(tx, ring, code!, later));
+  if ("error" in fresh) throw new Error(fresh.error);
+  const seen = await inTx(v, (tx) => resolveVisit(tx, ring, fresh.pass, later));
+  expect(seen).toMatchObject({ bills: [] });
 });
 
 it("refuses without a sign-in", async () => {
