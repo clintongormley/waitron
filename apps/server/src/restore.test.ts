@@ -59,6 +59,8 @@ import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { readModuleConfig } from "./module-config.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudConnection } from "./cloud-client.js";
 import { ALL_MODULES } from "./modules.js";
 import { finishReplacedReset } from "./replaced-reset.js";
 import { type ArchiveEntry, packArchive } from "./backup-archive.js";
@@ -449,6 +451,34 @@ setInterval(() => db, 1000);`;
     await copy.discard();
     expect(await readdir(stagingDir)).toEqual([]);
   });
+  it("switches off only outside Dashboard access when restoring on the same box", async () => {
+    const hostname = "staff.example.test";
+    const f = await installationFixture(undefined, {
+      environment: "production",
+      remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
+    });
+    try {
+      const options = { ...f.options, nodeId: T.nodeId };
+      const client = createCloudConnection(options);
+      await client.refresh();
+      await client.setRemoteAccess(true, async () => {});
+      await client.setOutsideDashboard(true, async () => {});
+      expect(await client.outsideHostname()).toBe(hostname);
+
+      await restoreFromArtifact(deps({ stateDir: f.stateDir }));
+
+      const restarted = createCloudConnection(options);
+      expect(await restarted.outsideHostname()).toBeUndefined();
+      expect(await restarted.status()).toMatchObject({
+        state: "complete",
+        remoteAccessEnabled: true,
+        outsideDashboardEnabled: false,
+      });
+    } finally {
+      await f.close();
+    }
+  });
+
   it("places the archive's database at venue.db and writes the secrets", async () => {
     await restoreFromArtifact(deps());
 
