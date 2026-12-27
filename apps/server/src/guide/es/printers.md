@@ -163,7 +163,7 @@ Abre **Cola de impresión** para ver por qué espera un trabajo. Filtra por impr
 USB o Bluetooth, comprueba la conexión de la impresora y su agente de impresión. El mensaje de
 conexión puede aparecer junto al último error de impresión comunicado. Si falla el envío, el trabajo muestra el motivo y los intentos fallidos que se hayan registrado. La vista previa muestra
 el mismo motivo.
-Antes de volver a imprimir, comprueba el estado. **Hecho** significa que el trabajo se imprimió, aunque fallara un intento anterior.
+Antes de volver a imprimir, comprueba el estado. **Hecho** significa que el trabajo se envió sin que se detectara ningún error, aunque fallara un intento anterior.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
 

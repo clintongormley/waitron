@@ -177,7 +177,6 @@ export class TillModifierPicker extends LitElement {
    * The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
    * follows `wt-modifier-change`. */
   @property({ type: Boolean }) inline = false;
-  /** A set menu's dish: added one at a time, under the folder's price. */
   @property({ type: Boolean }) setMenuDish = false;
   /** What an opened row adds to the bill when the box prices any of it inside a set menu; Save then
    * shows no amount, since the box, not this panel, prices the change. */
@@ -700,6 +699,13 @@ export class TillModifierPicker extends LitElement {
     const typesAmount = this.#editsQuantity && !this.#stepsPortions;
     const price = adding ? addSheetPrice(this.product, selected) : rowUnitPrice(selected);
     const name = adding ? productName(this.product) : lineProductName(selected);
+    const subtitle = this.setMenuDish
+      ? setMenuDishSubtitle(this.product)
+      : this.setMenuRowPrice !== undefined
+        ? Number(this.setMenuRowPrice.amount) === 0
+          ? ""
+          : coursePriceText(this.setMenuRowPrice)
+        : price;
     return renderDishOptionsPanel({
       open: this.active,
       orderSheetInsets: this.orderSheetInsets,
@@ -710,13 +716,7 @@ export class TillModifierPicker extends LitElement {
         this.setMenuRowPrice !== undefined
           ? name
           : draftDishText(name, { product: selected, quantity: this.quantity }),
-      subtitle: this.setMenuDish
-        ? setMenuDishSubtitle(this.product)
-        : this.setMenuRowPrice !== undefined
-          ? Number(this.setMenuRowPrice.amount) === 0
-            ? ""
-            : coursePriceText(this.setMenuRowPrice)
-          : price,
+      subtitle: [subtitle, soldOut && t("basket.blocked.unavailable")].filter(Boolean).join(" · "),
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),

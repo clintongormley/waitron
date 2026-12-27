@@ -948,7 +948,9 @@ describe("editing a row through the dish options panel", () => {
     const { basket, store } = await editing(cupOfSoup, "1", {});
     store.setBlocked(["unavailable"]);
     const picker = await opened(basket);
+    expect(topLine(picker)[1]).toBe(`${formatMoney("5.00", currentLocale())} · Sold out`);
     await userEvent.click(sizeTile(picker, "v-bowl"));
+    expect(topLine(picker)[1]).toBe(formatMoney("8.00", currentLocale()));
     expect(portions(picker)!.max).toBe(PORTIONS_AT_ONCE);
   });
 
