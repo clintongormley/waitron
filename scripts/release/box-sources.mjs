@@ -45,7 +45,7 @@ function addSources(sources, pkg) {
   }
 }
 
-export function stage(root, output) {
+export function stage(root, output, folder) {
   if (existsSync(output) && readdirSync(output).length)
     throw new Error("Expected empty output folder");
   const sources = new Set();
@@ -57,9 +57,15 @@ export function stage(root, output) {
     if (Object.hasOwn(docker, name)) {
       const [version, project, url] = docker[name];
       if (version !== pkg.Version) throw new Error(`No pinned notice for ${name}=${pkg.Version}`);
+      if (!folder || pkg.Architecture !== "amd64")
+        throw new Error(`Missing amd64 notices for ${name}`);
+      const set = JSON.parse(readFileSync(join(folder, `${name}.json`), "utf8"));
+      if (JSON.stringify(set.pin) !== JSON.stringify(docker[name]) || !set.text?.trim())
+        throw new Error(`Invalid notices for ${name}`);
       text = Buffer.concat([
         Buffer.from(`${project} (${name}=${version})\n${url}\n`),
         text,
+        Buffer.from(`\n${set.text}\n`),
         readFileSync(join(deploy, "third-party/licenses/Apache-2.0.txt")),
       ]);
     } else {
@@ -91,4 +97,4 @@ export function stage(root, output) {
   writeFileSync(join(output, "sources.txt"), [...sources].sort().join("\n") + "\n");
 }
 
-if (isMainScript(import.meta.url)) stage(process.argv[2], process.argv[3]);
+if (isMainScript(import.meta.url)) stage(process.argv[2], process.argv[3], process.argv[4]);

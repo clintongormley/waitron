@@ -120,11 +120,31 @@ it("supplies notices for the box recipe's Docker packages without requesting Deb
     ].join("\n\n"),
   );
   put("usr/share/doc/libc6/copyright", "library notice");
-  stage(root, output);
+  const folder = join(root, "docker");
+  const list = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../../deploy/box/docker-notices.json")),
+  );
+  const save = (name, pin, text) => put(`docker/${name}.json`, JSON.stringify({ pin, text }));
+  const first = pins[0][1];
+  const pin = list[first];
+  expect(() => stage(root, output, folder)).toThrow(/ENOENT/);
+  save(first, pin, " ");
+  expect(() => stage(root, output, folder)).toThrow(/Invalid notices/);
+  save(first, ["older", ...pin.slice(1)], "old");
+  expect(() => stage(root, output, folder)).toThrow(/Invalid notices/);
+  const changed = globalThis.structuredClone(pin);
+  changed[3].sources[0].sha256 = "wrong";
+  save(first, changed, "wrong archive");
+  expect(() => stage(root, output, folder)).toThrow(/Invalid notices/);
+  for (const [, name] of pins) save(name, list[name], `dependency notices for ${name}`);
+  put("usr/share/doc/containerd.io/copyright", "package copyright");
+  stage(root, output, folder);
+  expect(read("doc/containerd.io/copyright")).toContain("package copyright");
   expect(read("sources.txt")).toBe("glibc=2.41-1\n");
   for (const [, name, version] of pins) {
     const notice = read(`doc/${name}/copyright`);
     expect(notice).toContain(name);
+    expect(notice).toContain(`dependency notices for ${name}`);
     expect(notice).toContain(version);
     expect(notice).toContain("Apache License");
     expect(notice).toContain("END OF TERMS AND CONDITIONS");
