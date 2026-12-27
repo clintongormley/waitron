@@ -97,6 +97,7 @@ export class WtReportDialog extends LitElement {
   @property() description = "";
   @property() preview = "";
   @property() validationError = "";
+  @property({ type: Boolean }) hideDownload = false;
   @property() downloadError = "";
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @property({ attribute: false }) beforeClose?: (reason: LeaveReason) => Promise<boolean>;
@@ -277,7 +278,8 @@ export class WtReportDialog extends LitElement {
     const delivery = this.delivery;
     const delivered = delivery === "sent" || delivery === "queued";
     const showSend = cloudCopy && saved && !delivered;
-    const threeButtons = local && (!saved || showSend);
+    const downloadable = !this.hideDownload;
+    const threeButtons = downloadable && local && (!saved || showSend);
     const deliveryMessage =
       cloudCopy && delivered
         ? [
@@ -321,7 +323,7 @@ export class WtReportDialog extends LitElement {
       <span class="description-notice" aria-live="polite"
         >${saved && local ? local.saved : this.validationError}</span
       >
-      ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : html`<p>${c.scope}</p>`}
+      ${local ? html`<p>${saved ? nothing : local.scope} ${local.readers}</p>` : downloadable ? html`<p>${c.scope}</p>` : nothing}
       ${saved ? nothing : html`<p>${c.warning}</p>`}
       ${
         saved
@@ -371,14 +373,18 @@ export class WtReportDialog extends LitElement {
               >`
             : nothing
         }
-        <wt-button
-          slot=${local ? "secondary" : ""}
-          data-download
-          variant=${ready && !local ? "primary" : "secondary"}
-          ?disabled=${!ready}
-          @click=${this.download}
-          >${c.download}</wt-button
-        >
+        ${
+          downloadable
+            ? html`<wt-button
+                slot=${local ? "secondary" : ""}
+                data-download
+                variant=${ready && !local ? "primary" : "secondary"}
+                ?disabled=${!ready}
+                @click=${this.download}
+                >${c.download}</wt-button
+              >`
+            : nothing
+        }
       </wt-form-actions>
     </wt-modal>`;
   }

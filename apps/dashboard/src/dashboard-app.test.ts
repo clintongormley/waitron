@@ -1,3 +1,5 @@
+import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
 import { kitchenAgent } from "./testing/printer-settings-fixture.js";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
@@ -98,7 +100,7 @@ function stubDrawerMatchMedia(): { set: (narrow: boolean) => void; restore: () =
     },
   };
 }
-import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, pickLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { es } from "./i18n/strings.js";
 import { LiveConnection, LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -14272,12 +14274,14 @@ describe("the setup recovery pack at sign-in", () => {
     pending: boolean | Promise<{ pending: boolean }>,
     permissions = ["system.manage", "venue.view"],
     accountSetup = false,
+    code = "management_session.required",
   ) {
     const api = stubApi({
       getMe: vi
         .fn()
-        .mockRejectedValueOnce({ code: "management_session.required" })
+        .mockRejectedValueOnce({ code })
         .mockResolvedValue({ ...meResponse, onboardingIntent: "live", permissions }),
+      getPhoneHost: async () => "192.168.3.8",
       getSetupPackPending: vi
         .fn()
         .mockResolvedValue(typeof pending === "boolean" ? { pending } : pending),
@@ -14297,6 +14301,33 @@ describe("the setup recovery pack at sign-in", () => {
     const dialog = () => el.shadowRoot!.querySelector("dashboard-recovery-pack-dialog");
     return { api, el, dialog };
   }
+
+  it("offers the pack on a phone with only Stop on the box", async () => {
+    document.documentElement.setAttribute("data-box-guides", "");
+    onTestFinished(() => {
+      document.documentElement.removeAttribute("data-box-guides");
+      document.querySelector("[data-phone-dialog]")?.remove();
+    });
+    const { api, dialog } = await enter(true);
+    expect(dialog()?.isOpen).toBeFalsy();
+    const offer = document.querySelector("[data-phone-dialog]")!;
+    expect(offer.textContent).toContain(t("master_key_dialog.setup"));
+    expect(offer.textContent).toContain(pickLocale(PHONE_NETWORK));
+    const target = new URL("/backup/view/pack", location.href);
+    target.hostname = "192.168.3.8";
+    expect(offer.querySelector("p:last-child")?.textContent).toBe(target.origin);
+    const code = new DOMParser().parseFromString(qrSvg(target.href), "image/svg+xml");
+    expect(offer.querySelector("svg path")?.getAttribute("d")).toBe(
+      code.querySelector("path")!.getAttribute("d"),
+    );
+    expect(offer.querySelectorAll("wt-button")).toHaveLength(1);
+    const stop = offer.querySelector<HTMLElement>("wt-button")!;
+    expect(stop.textContent?.trim()).toBe(t("master_key_dialog.stop"));
+    stop.click();
+    await expect.poll(() => offer.isConnected).toBe(false);
+    expect(api.makeRecoveryPack).not.toHaveBeenCalled();
+    expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
+  });
 
   it("opens only Account settings when an administrator activates their account", async () => {
     const { el, api, dialog } = await enter(true, undefined, true);
@@ -14355,6 +14386,38 @@ describe("the setup recovery pack at sign-in", () => {
     expect(dialog()?.isOpen).toBe(false);
     expect(dialog()?.shadowRoot?.querySelector("wt-master-key-box")).toBeNull();
   });
+
+  it.each(["management_session.required", "management_session.expired"])(
+    "keeps the scanned Backups page through phone sign-in %s",
+    async (code) => {
+      history.replaceState(null, "", "/backup/view/pack");
+      const { el, dialog } = await enter(true, undefined, false, code);
+      await expect.poll(() => dialog()?.isOpen).toBe(true);
+      expect(location.pathname).toBe("/backup/view/pack");
+      expect(el.shadowRoot!.querySelector("dashboard-backup-screen")).not.toBeNull();
+    },
+  );
+
+  it("clears the scanned page when the first session check reports suspension", async () => {
+    history.replaceState(null, "", "/backup/view/pack");
+    const { el } = await enter(false, undefined, false, "person.suspended");
+    expect(location.pathname).toBe("/overview");
+    expect(overview(el)).not.toBeNull();
+  });
+
+  it.each(["management_session.expired", "sign-out"])(
+    "clears the scanned page on %s after sign-in",
+    async (reason) => {
+      history.replaceState(null, "", "/backup/view/pack");
+      const { el } = await enter(false);
+      expect(location.pathname).toBe("/backup/view/pack");
+      if (reason === "sign-out") logoutBtn(el)!.click();
+      else createSessionSignals().reportError(reason);
+      await flush(el);
+      expect(login(el)).not.toBeNull();
+      expect(location.pathname).toBe("/");
+    },
+  );
 
   it("lets the administrator dismiss the offer without replacing a key or signing out", async () => {
     const { api, el, dialog } = await enter(true);

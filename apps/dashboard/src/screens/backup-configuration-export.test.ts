@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -89,6 +90,10 @@ it("exports prepared configuration under a confirmed passphrase", async () => {
     vi.setSystemTime(new Date(`2026-12-23T12:${minute}:00Z`));
     setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
     setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
+    if (minute === "04") {
+      pressOnBox(q(el, "[data-test=configuration-export]") as HTMLElement);
+      expect(api.exportConfiguration).not.toHaveBeenCalled();
+    }
     (q(el, "[data-test=configuration-export]") as HTMLElement).click();
     await flush(el);
   }

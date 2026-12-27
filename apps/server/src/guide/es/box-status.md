@@ -8,17 +8,21 @@ registro del servidor, usa **Diagnóstico**.
 
 ## Abre la página {#open}
 
+En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo o imprimir desde el navegador. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Las impresoras de Waitron siguen imprimiendo como siempre.
+
+En la pantalla del servidor solo puedes ver y guardar un informe de problema nuevo si has iniciado sesión, tienes conexión y puedes guardar informes. No puedes descargarlo allí.
+
 Para guardar un archivo sobre un problema del panel, elige el botón con un bocadillo y un signo de exclamación
-en la barra superior (**Informar de un problema**). También puedes hacerlo antes de iniciar sesión.
+en la barra superior (**Informar de un problema**).
 Abre el panel por HTTPS si no aparece el botón.
-Con la sesión iniciada y conexión, abre **Detalles técnicos** para revisar el archivo. Pulsa **Informar de un problema** para guardarlo en el servidor para los encargados y administradores. Antes de iniciar sesión, sin conexión o con acceso solo para inspeccionar facturas, solo puedes descargarlo. El envío a Cloud es un paso aparte después de guardarlo.
+Con la sesión iniciada y conexión, abre **Detalles técnicos** para revisar el archivo. Pulsa **Informar de un problema** para guardarlo en el servidor para los encargados y administradores. Antes de iniciar sesión, sin conexión o con acceso solo para inspeccionar facturas, puedes descargarlo en otro dispositivo. El envío a Cloud es un paso aparte después de guardarlo.
 
 Si en **Detalles técnicos** aparece **Informe adjunto para Cloud**, revísalo antes de guardar. Después de guardar, pulsa **Enviar a Waitron Cloud** para enviarlo. Incluye códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te indica si Cloud lo ha recibido o si volverá a intentar enviarlo. Si lo envías con una descripción, esta queda pendiente de que un administrador la revise en el servidor. Si eres administrador, envías tu propia descripción directamente.
 
 Durante la configuración, elige **Informar de un problema** en la cabecera de la página. Puedes
 guardar un informe aunque el servidor no responda o esta página ya abierta pierda la conexión.
 
-Para conservar un archivo, describe qué ha pasado, revisa la vista previa de la descarga y elige
+En otro dispositivo, describe qué ha pasado, revisa la vista previa de la descarga y elige
 **Descargar informe**. El archivo incluye tu descripción y la actividad reciente de este navegador.
 No incluyas contraseñas, datos de pago ni información personal en tu descripción.
 

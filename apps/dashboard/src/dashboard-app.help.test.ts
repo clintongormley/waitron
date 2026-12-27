@@ -1,16 +1,25 @@
+import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import { startBrowserDownload } from "./tax-office-download.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { guideStrings } from "@waitron/ui/src/i18n/guide-strings.js";
 import { guideHref } from "./help-guide.js";
 import "./screens/email-settings-panel.js";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
-import { currentHelpMode, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
+import {
+  applyTokens,
+  currentHelpMode,
+  setHelpMode,
+  type WtHelpTooltip,
+  type WtRowActions,
+} from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi, type MockInstance } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { DashboardApp } from "./dashboard-app.js";
-import type { DashboardApi } from "./api/client.js";
+import { DashboardApi } from "./api/client.js";
 import type { PersonSummary } from "./api/staff-api.js";
 import type { AlertView } from "./api/servers-api.js";
 
@@ -730,6 +739,10 @@ it.each([true, false])(
     const url = location.href;
     link.href = "https://example.test/help/en/products";
     expect(guideClick(link)).toBe(false);
+    if (!local) {
+      link.target = "_blank";
+      expect(guideClick(link)).toBe(false);
+    }
     for (const [key, target] of [
       ["email.set-up", "_self"],
       ["box-status.network", "_blank"],
@@ -891,3 +904,157 @@ it("keeps a guide on the new Dashboard after following the old box's handover li
   expect(guideClick(link)).toBe(true);
   expect(document.documentElement.hasAttribute("data-box-guides")).toBe(true);
 });
+
+it("keeps outside links intact and retries the serving box address after handover", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const fetcher = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ phoneHost: null }))
+    .mockResolvedValueOnce(Response.json({ phoneHost: "192.168.3.8" }));
+  const client = new DashboardApi("", fetcher);
+  const { el } = await signedIn({ getPhoneHost: () => client.getPhoneHost() });
+  const link = document.createElement("a");
+  link.textContent = "Account";
+  link.target = "_blank";
+  link.href = "https://example.test/account?language=en#contact";
+  el.shadowRoot!.prepend(link);
+  const dialog = () => document.querySelector<HTMLElement>("[data-phone-dialog]")!;
+  const close = async () => {
+    dialog().querySelector<HTMLElement>("wt-button")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+  };
+  expect(guideClick(link, 2)).toBe(false);
+  for (const button of [0, 1]) {
+    expect(guideClick(link, button)).toBe(true);
+    await flush(el);
+    expect(dialog().querySelector("p")?.textContent).toBe(link.href);
+    expect(dialog().textContent).not.toContain("same network");
+    await close();
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+  link.setAttribute("data-box-address", "");
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().textContent).toContain("same network");
+  expect(dialog().querySelector("p")?.textContent).toBe(link.href);
+  await close();
+  link.removeAttribute("data-box-address");
+  link.href = "/venue-operations/view/zones?from=2026-12-01&recovery-pack=make#box-guides";
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().querySelector("wt-form-actions")).toHaveProperty("error", codeMessage("unknown"));
+  await close();
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(dialog().querySelector("wt-form-actions")).toHaveProperty(
+    "error",
+    "The box has no network address for the phone.",
+  );
+  await close();
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  expect(fetcher).toHaveBeenLastCalledWith(
+    "/management-api/session/me?phone=1",
+    expect.objectContaining({ credentials: "include" }),
+  );
+  const destination = new URL("/venue-operations/view/zones?from=2026-12-01", location.href);
+  destination.hostname = "192.168.3.8";
+  expect(dialog().querySelector("p")?.textContent).toBe(destination.href);
+  expect(dialog().textContent).toContain("same network");
+  const expected = new DOMParser().parseFromString(qrSvg(destination.href), "image/svg+xml");
+  expect(dialog().querySelector("svg path")?.getAttribute("d")).toBe(
+    expected.querySelector("path")!.getAttribute("d"),
+  );
+  await close();
+});
+
+it.each(["light", "dark"] as const)("checks the phone window in %s", async (theme) => {
+  const root = document.documentElement;
+  applyTokens(root);
+  root.setAttribute("data-theme", theme);
+  onTestFinished(() => {
+    root.removeAttribute("data-theme");
+    root.removeAttribute("data-wt-theme-root");
+  });
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" }, theme);
+  startBrowserDownload("/file");
+  await flush(el);
+  await expectNoA11yViolations(document.querySelector<HTMLElement>("[data-phone-dialog]")!);
+});
+
+it("closes the phone window when the session expires", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  startBrowserDownload("/file");
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  expect(dialog.isConnected).toBe(true);
+  window.dispatchEvent(
+    new CustomEvent("waitron-session-invalid", { detail: { code: "management_session.expired" } }),
+  );
+  await flush(el);
+  expect(dialog.isConnected).toBe(false);
+});
+
+it("diverts a browser download only while the box Dashboard is connected", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  startBrowserDownload("/file");
+  expect(click).not.toHaveBeenCalled();
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  dialog.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  el.remove();
+  startBrowserDownload("/file");
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it("keeps the shutdown file address off the phone", async () => {
+  history.replaceState(null, "", "/#box-guides");
+  const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+  const link = document.createElement("a");
+  link.download = "backup";
+  link.href = "/api/box/shutdown/download/backup";
+  el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  await flush(el);
+  const dialog = document.querySelector("[data-phone-dialog]")!;
+  expect(dialog.querySelector("p")!.textContent).toContain("192.168.3.8");
+  expect(dialog.textContent).not.toContain("/api/");
+  dialog.querySelector("wt-button")!.click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+});
+
+it.each(["wt-file-input", "wt-master-key-input"] as const)(
+  "blocks the %s chooser on the box",
+  async (tag) => {
+    history.replaceState(null, "", "/#box-guides");
+    const { el } = await signedIn({ getPhoneHost: async () => "192.168.3.8" });
+    const field = document.createElement(tag);
+    if (field.localName === "wt-master-key-input")
+      Object.assign(field, { copy: masterKeyFieldWords(currentLocale()) });
+    el.shadowRoot!.prepend(field);
+    await field.updateComplete;
+    const input = field.shadowRoot!.querySelector<HTMLInputElement>("input[type=file]")!;
+    const text = field.shadowRoot!.querySelector("wt-input");
+    if (text) await userEvent.fill(text.shadowRoot!.querySelector("input")!, "ABCD");
+    let blocked = false;
+    input.addEventListener("click", (event) => {
+      blocked = event.defaultPrevented;
+      event.preventDefault();
+    });
+    (field.shadowRoot!.querySelector<HTMLElement>("wt-button.choose") ?? input).click();
+    expect(blocked).toBe(true);
+    await flush(el);
+    const dialog = document.querySelector("[data-phone-dialog]")!;
+    expect(dialog.querySelector("p")!.textContent).toContain("192.168.3.8");
+    dialog.querySelector("wt-button")!.click();
+    await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+    if (tag === "wt-master-key-input") expect(text!.value).toBe("ABCD");
+  },
+);

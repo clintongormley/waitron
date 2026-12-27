@@ -4,6 +4,8 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 ## Paquet de recuperació {#recovery-pack}
 
+Si veus un codi a la pantalla del servidor, escaneja’l amb un telèfon connectat a la mateixa xarxa. Inicia la sessió i obre **Paquet de recuperació** al telèfon. Escanejar el codi no crea cap paquet ni cap clau mestra nova.
+
 Si no vas desar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’hagi desat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet o copia la clau. Si tries **Atura**, la sessió es manté oberta i el tauler torna a oferir el paquet el proper cop que un administrador iniciï la sessió.
 
 A **Còpies de seguretat**, obre **Paquet de recuperació** i tria **Imprimeix**. Escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i torna a iniciar la sessió si se’t demana. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.

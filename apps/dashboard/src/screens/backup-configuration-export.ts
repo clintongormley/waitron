@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -98,6 +99,7 @@ export class BackupConfigurationExport extends LitElement {
   }
 
   async #export(): Promise<void> {
+    if (divertToPhone()) return;
     if (this.exporting) return;
     this.failure = null;
     this.#feedback.press();

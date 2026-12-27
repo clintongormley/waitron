@@ -24,6 +24,7 @@ note should become its own document type.
   tables as they are and logs nothing. The 27 December buying walk (A2543) found no supplier orders,
   delivery matching or payment tracking. A dish showed its selling price only (see Recipes below).
 - **A supplier credit note cannot be entered through the dashboard** — OPEN, unqueued.
+  Owner, 27 December 2026 (A2543), “Wait for the full design” (A1326).
   [Detail](back-office.md#a-supplier-credit-note-cannot-be-entered-through-the-dashboard)
 
 ## Decisions and deliberate limits

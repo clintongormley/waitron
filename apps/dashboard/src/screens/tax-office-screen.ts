@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -461,6 +462,7 @@ export class TaxOfficeScreen extends LitElement {
 
   /** The answer goes to the app shell, which keeps it unless a read already saw that build. */
   async #requestMonth(): Promise<void> {
+    if (divertToPhone()) return;
     const month = this.#month();
     if (month === null || this.#busyMonth() !== null) return;
     this.requestingMonth = month;
@@ -475,6 +477,7 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   async #saveMonth(file: { id: string; month: string }): Promise<void> {
+    if (divertToPhone()) return;
     if (this.#saving) return;
     this.#saving = true;
     this.actionRefusal = null;

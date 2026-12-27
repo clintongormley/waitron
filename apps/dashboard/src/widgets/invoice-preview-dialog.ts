@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -111,6 +112,7 @@ export class InvoicePreviewDialog extends LitElement {
   }
 
   async #download(): Promise<void> {
+    if (divertToPhone()) return;
     const id = this.invoiceId;
     const number = this.preview?.invoiceNumber ?? this.invoiceNumber;
     const opening = this.#opening;

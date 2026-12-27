@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -177,6 +178,7 @@ export abstract class DownloadNotice<V extends FileView> {
   }
 
   async #save(file: Ready<V>): Promise<void> {
+    if (divertToPhone(this.topic === "backup_download" ? "/backup" : "/invoices")) return;
     if (this.#saving !== null) return;
     const saving = (this.#saving = {});
     let next: Notice<V> | null = null;

@@ -1,3 +1,4 @@
+import { pressOnBox } from "./testing/phone-press.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { nothing } from "lit";
 import type { WtToast } from "@waitron/ui";
@@ -403,6 +404,8 @@ it.each([
     menu.focus();
     const press = action(el)!.shadowRoot!.querySelector("button")!;
     press.focus();
+    pressOnBox(press, "/backup");
+    expect(startDownload).not.toHaveBeenCalled();
     holds(held);
     press.click();
     press.click();

@@ -1,3 +1,4 @@
+import { pressOnBox } from "./testing/phone-press.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -214,6 +215,8 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(toast(el).tone).toBe("info");
     expect(toast(el).duration).toBe(0);
     expect(saveButton(el)!.textContent!.trim()).toBe("Download (1\u00a0kB)");
+    pressOnBox(saveButton(el)!, "/invoices");
+    expect(startDownload).not.toHaveBeenCalled();
     saveButton(el)!.click();
     await expect.poll(() => startDownload.mock.calls).toEqual([[fileUrl("b1")]]);
     await expect.poll(() => toast(el).open).toBe(false);

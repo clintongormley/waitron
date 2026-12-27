@@ -345,6 +345,38 @@ const packStatus: RecoveryPackStatus = {
   timeZone: "Europe/Madrid",
   backupKey: null,
 };
+it.each([
+  "/backup?recovery-pack=make",
+  "/backup/view/pack?recovery-pack=make",
+  "/backup/view/keys",
+])("sends a make link at %s and the pack button to the phone without the action", async (base) => {
+  document.documentElement.setAttribute("data-box-guides", "");
+  onTestFinished(() => {
+    document.documentElement.removeAttribute("data-box-guides");
+    document.querySelector("[data-phone-dialog]")?.remove();
+  });
+  const { app } = await mount(base, undefined, { getPhoneHost: async () => "192.168.3.8" });
+  const destination = new URL("/backup/view/pack", location.href);
+  destination.hostname = "192.168.3.8";
+  const phone = () => document.querySelector("[data-phone-dialog]");
+  const keys = base.endsWith("/keys");
+  const button = () =>
+    packCard(app)?.shadowRoot?.querySelector<HTMLElement>(
+      keys ? "[data-test=make-master-key]" : "[data-test=make-recovery-pack]",
+    );
+  if (keys) {
+    await expect.poll(button).toBeTruthy();
+    button()!.click();
+  }
+  for (const again of keys ? [false] : [true, false]) {
+    await expect.poll(() => phone()?.querySelector("p")?.textContent).toBe(destination.href);
+    expect(packMaker(app)()?.open).toBeFalsy();
+    phone()!.querySelector<HTMLElement>("wt-button")!.click();
+    await expect.poll(phone).toBeNull();
+    if (again) button()!.click();
+  }
+});
+
 async function openPackLink() {
   const { app } = await mount("/backup?recovery-pack=make");
   const dialog = packMaker(app);

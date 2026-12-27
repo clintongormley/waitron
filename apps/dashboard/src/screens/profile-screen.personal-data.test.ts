@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import type { DownloadedFile } from "@waitron/dashboard-kit";
 import { setHelpMode, type WtButton } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -112,6 +113,8 @@ describe("profile-screen copy of your data", () => {
     const api = stubApi();
     const { el } = await mount(api);
     const saving = spyOnSaving();
+    pressOnBox(button(el));
+    expect(api.downloadOwnPersonalData).not.toHaveBeenCalled();
     button(el).click();
     await settle(el);
     expect(api.downloadOwnPersonalData).toHaveBeenCalledExactlyOnceWith();

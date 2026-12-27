@@ -1162,6 +1162,11 @@ describe("vf-fiscal-filing-screen", () => {
       names.push(this.download);
     });
     const { screen } = await mount(request);
+    const phone = vi.fn((event: Event) => event.preventDefault());
+    document.addEventListener("wt-open-on-phone", phone, { once: true });
+    button(screen, "export").click();
+    expect(phone).toHaveBeenCalledOnce();
+    expect(request).not.toHaveBeenCalledWith("/management-api/fiscal-filing?cases=all", "GET");
     button(screen, "export").click();
     await vi.waitFor(() => expect(names).toHaveLength(1));
     expect(request).toHaveBeenLastCalledWith("/management-api/fiscal-filing?cases=all", "GET");

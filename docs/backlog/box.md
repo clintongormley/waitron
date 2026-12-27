@@ -1285,6 +1285,14 @@ client. No screen calls them yet.
 
 ## Decisions and deliberate limits
 
+- **Dashboard on the box’s own screen (A2516, owner, 27 December 2026, “Yes, as drawn (Recommended)”).**
+  To save or choose a file, print from the browser or open an outside link, scan the code
+  with your phone. Waitron printers still print as usual. Make the recovery pack on another
+  device. The box’s Dashboard shows replacement sign-in codes for copying by hand
+  (watcher, 27 December 2026, 18:19).
+  The box’s Dashboard offers a new problem report only when it can be saved. You can preview it
+  there but cannot download it (watcher, 27 December 2026 at 19:30 and 19:49).
+
 - **Waitron Cloud keeps no spare of a restaurant's master key (owner, 2026-12-24 18:01,
   "No spare (Recommended)", replacing that day's 13:17 "Cloud can hold a spare").** Waitron holds no
   restaurant's certificate or payment keys: "so we're storing somebody else's secrets, which makes us

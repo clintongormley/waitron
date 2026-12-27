@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
@@ -246,6 +247,7 @@ export class AttendanceExportDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("export-close", { bubbles: true, composed: true }));
   }
   async #download() {
+    if (divertToPhone()) return;
     if (
       !this.open ||
       !this.isConnected ||

@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
@@ -138,6 +139,7 @@ export class BackupDownloadButton extends LitElement {
   }
 
   async #start(): Promise<void> {
+    if (divertToPhone()) return;
     this.refusal = await this.#send("start", async () => {
       const file = await this.api.startBackupDownload();
       if ("id" in file && file.askedByYou) rememberPress(file.id);
@@ -145,6 +147,7 @@ export class BackupDownloadButton extends LitElement {
   }
 
   async #save(id: string): Promise<void> {
+    if (divertToPhone()) return;
     forgetPress();
     this.refusal = await this.#send("save", () => saveBackupFile(this.api, id, this.startDownload));
   }

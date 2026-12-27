@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -163,6 +164,7 @@ export class StaffScreen extends LitElement {
     if (this.downloadingPerson !== null || !this.canExportPersonalData) return;
     const person = this.people.find((person) => person.personId === event.detail.personId);
     if (person === undefined) return;
+    if (divertToPhone()) return;
     const download = ++this.#download;
     this.downloadingPerson = person;
     this.#listRefusals.clear();

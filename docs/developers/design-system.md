@@ -1218,7 +1218,7 @@ What each element sends, and what its code does not show at a glance:
   mark is decorative. A screen that needs another size or margin sets it on `.large-success-mark`
   in its own styles, after the shared ones.
 - `wt-report-dialog`: give it a stable `beforeClose`. Closing, changing `cloud` or removing the dialog
-  cancels its preview, save or send request. For local saving, supply `copy.local`, the
+  cancels its preview, save or send request. Dashboard sets `hideDownload` on the box’s own screen. It hides Download and the sentence about keeping a file. For local saving, supply `copy.local`, the
   controller’s `reportId` and `saveProblemReport` on the client. While the report is open, the controller listens for connection changes and hides saving and Cloud delivery offline. Before saving, **Technical details** contains the file
   and any Cloud attachment. After saving, the dialog hides both previews and offers Cloud delivery
   if available.
@@ -2433,6 +2433,20 @@ so the app can show the guide its own way, as `till-shell` does
 Set `heading` to replace the guide title. On `guide-close`, clear the address or remove the
 sheet and focus the opener. In a browser running on the box itself, Dashboard, Setup and handover call `captureGuideLink` for a click or a middle click. It cancels navigation for local guide links and returns the address and the control to focus on close.
 The till uses `till-guide-sheet` to track the open dialog and follow language changes.
+
+**Open on your phone.** On the box’s Dashboard, call `registerPhoneActions` from
+`@waitron/ui/src/open-on-phone.js` with a function that supplies the translated heading,
+network line, Close label, `noAddress` for a null host, `error` for a failed request and `readHost`. Call the returned function on disconnect.
+Give local guides first choice of clicks, then pass the rest to `capturePhoneLink` for file
+inputs, download links and links that open a new tab. Mark links to other boxes with `data-box-address` to show the same network line without changing the address.
+
+For a button, call `divertToPhone(destination)` from `@waitron/ui/src/phone-action.js`
+before doing any work. It dispatches `wt-open-on-phone` on the document and returns true
+when the listener cancels the event. Stop there. Omit the destination for the current page.
+Pass a page the person can reopen after signing in, with no secrets or instructions to run
+an action. For the offer after sign-in, `openOnPhone(options, opener, url)` takes an
+`intro` and `shortAddress` in the options. The short address shows only the origin in
+text while the code keeps the page path.
 
 **A tab.** Set `help` on a `wt-tabs` item with `text` and `label`. To link to the guide, also set
 `guideHref` and `guideLabel`. The badge sits after the label and any warning triangle. Its reserved space

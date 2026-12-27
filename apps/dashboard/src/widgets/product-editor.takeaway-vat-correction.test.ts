@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { WtBanner, WtButton, WtCombobox, WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -171,6 +172,8 @@ it("downloads the report of the recording the answer named", async () => {
   ) {
     names.push(this.download);
   });
+  pressOnBox(downloadButton(el)!, "/vat-return");
+  expect(api.downloadWrongVatRates).not.toHaveBeenCalled();
   downloadButton(el)!.click();
   await settled(el);
   expect(api.downloadWrongVatRates).toHaveBeenCalledExactlyOnceWith("rec-1");

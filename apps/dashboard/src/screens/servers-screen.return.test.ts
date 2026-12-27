@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -320,6 +321,10 @@ describe("Wipe and remove", () => {
     const link = dialog(el, "reset").querySelector<HTMLAnchorElement>(
       "[data-test=reset-download] a",
     )!;
+    expect(
+      table(el).querySelector(`[data-test="address-${OLD}"]`)?.closest("a[data-box-address]"),
+    ).toBeTruthy();
+    expect(link.hasAttribute("data-box-address")).toBe(true);
     expect(link.getAttribute("href")).toBe("https://old.venue.example");
     expect(link.target).toBe("_blank");
     expect(link.rel).toContain("noopener");
@@ -579,6 +584,8 @@ describe("Download the old main box's data", () => {
     );
     const el = await mount(stubApi(resettable, { downloadOldBoxData }));
     await openAction(el, "reset");
+    pressOnBox(downloadButton(el)!);
+    expect(downloadOldBoxData).not.toHaveBeenCalled();
     downloadButton(el)!.click();
     downloadButton(el)!.click();
     await flush(el);

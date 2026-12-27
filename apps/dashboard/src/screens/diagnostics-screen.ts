@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { saveFile } from "@waitron/ui/src/save-file.js";
 import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
@@ -433,6 +434,7 @@ export class DiagnosticsScreen extends LitElement {
   }
 
   #download(id: string) {
+    if (divertToPhone()) return;
     if (this.file === undefined) return;
     try {
       saveFile(

@@ -1,3 +1,5 @@
+import { reportEntry } from "../problem-report.js";
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packDownloadName } from "./recovery-pack-words.js";
 import { confirmedPack } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
@@ -133,6 +135,8 @@ export class RecoveryPackDialog extends LitElement {
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
 
+  readonly #offerReport = reportEntry(this);
+
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -145,6 +149,7 @@ export class RecoveryPackDialog extends LitElement {
   show(status: RecoveryPackStatus | null, kind?: "pack" | "master-key"): void;
   show(status: RecoveryPackStatus | null, kind: RecoveryPackDialogKind = "pack"): void {
     if (this.opened) return;
+    if (kind !== "check" && divertToPhone("/backup/view/pack")) return;
     this.#generation++;
     this.opened = true;
     this.#sent = false;
@@ -743,22 +748,27 @@ export class RecoveryPackDialog extends LitElement {
               <wt-button
                 variant="primary"
                 @click=${() => {
+                  if (divertToPhone("/backup/view/pack")) return;
                   this.kind = "master-key";
                   this.#remake();
                 }}
                 >${t("recovery_pack.make_master_key")}</wt-button
               >
-              <wt-button
-                variant="secondary"
-                @click=${() => {
-                  this.#dialog()?.closeAfter("security");
-                  this.#close();
-                  this.dispatchEvent(
-                    new CustomEvent("backup-check-report", { bubbles: true, composed: true }),
-                  );
-                }}
-                >${t("problem_report.title")}</wt-button
-              >
+              ${
+                this.#offerReport(true)
+                  ? html`<wt-button
+                      variant="secondary"
+                      @click=${() => {
+                        this.#dialog()?.closeAfter("security");
+                        this.#close();
+                        this.dispatchEvent(
+                          new CustomEvent("backup-check-report", { bubbles: true, composed: true }),
+                        );
+                      }}
+                      >${t("problem_report.title")}</wt-button
+                    >`
+                  : nothing
+              }
             `
           : this.step === "checked" || this.step === "taken"
             ? nothing

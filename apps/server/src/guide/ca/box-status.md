@@ -7,6 +7,10 @@ administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre 
 
 ## Com obrir la pàgina {#open}
 
+A la pantalla del servidor, el tauler mostra **Obre-ho al telèfon** quan deses o tries un fitxer o imprimeixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repeteix l’acció al telèfon. Per obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimeixen com sempre.
+
+A la pantalla del servidor només pots previsualitzar i desar un informe de problema nou si has iniciat la sessió, tens connexió i pots desar informes. No el pots baixar des d’allà.
+
 Obre **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Només veuràs la pàgina
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
@@ -15,17 +19,16 @@ Si el servidor només conserva una còpia de lectura d’un altre servidor, no p
 **Allibera**. A **Espai al disc** veuràs el motiu.
 
 Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
-d’exclamació de la barra superior (**Informa d’un problema**). També ho pots fer abans d’iniciar
-la sessió. Si no veus el botó, obre el tauler per HTTPS.
+d’exclamació de la barra superior (**Informa d’un problema**). Si no veus el botó, obre el tauler per HTTPS.
 
-Amb la sessió iniciada i connexió, obre **Detalls tècnics** per revisar el fitxer. Prem **Informa d’un problema** per desar-lo al servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per inspeccionar factures, només el pots descarregar. L’enviament a Cloud és un pas a part després de desar-lo.
+Amb la sessió iniciada i connexió, obre **Detalls tècnics** per revisar el fitxer. Prem **Informa d’un problema** per desar-lo al servidor per als responsables i administradors. Abans d’iniciar la sessió, sense connexió o amb accés només per inspeccionar factures, el pots descarregar en un altre dispositiu. L’enviament a Cloud és un pas a part després de desar-lo.
 
 Si a **Detalls tècnics** hi ha **Annex per a Waitron Cloud**, revisa’l abans de desar. Després de desar, prem **Envia a Waitron Cloud** per enviar-lo. Inclou els codis d’error, la versió de Waitron i dades bàsiques de la instal·lació. El servidor t’indica si Cloud l’ha rebut o si ho tornarà a provar. Si l’envies amb una descripció, la descripció queda al servidor perquè la revisi un administrador. Si ets administrador, envies directament la teva descripció.
 
 Durant la configuració, tria **Informa d’un problema** a la capçalera. Pots conservar l’informe
 encara que el servidor no respongui o la pàgina oberta perdi la connexió.
 
-Per conservar el fitxer, descriu què ha passat, revisa la previsualització i tria **Descarrega
+En un altre dispositiu, descriu què ha passat, revisa la previsualització i tria **Descarrega
 l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
 contrasenyes, dades de pagament o informació personal.
 

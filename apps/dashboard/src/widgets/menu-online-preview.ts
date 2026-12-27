@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -535,7 +536,10 @@ export class MenuOnlinePreview extends LitElement {
               <wt-button
                 variant="secondary"
                 .disabled=${typeof this.pageCount !== "number"}
-                @click=${() => this.renderRoot.querySelector("iframe")?.contentWindow?.print()}
+                @click=${() => {
+                  if (!divertToPhone())
+                    this.renderRoot.querySelector("iframe")?.contentWindow?.print();
+                }}
                 >${t("customer_menu.print_action")}</wt-button
               >
             </div>`

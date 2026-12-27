@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -140,7 +141,9 @@ function bottom(el: RecoveryPackDialog): string {
     .error as string;
 }
 
-it("closes the typed-key form after an unreadable backup and opens the new-key flow", async () => {
+it("closes the typed-key form after an unreadable backup and opens the new-key flow", async ({
+  onTestFinished,
+}) => {
   const { el, api } = await open({ kind: "check" });
   expect(words(el.shadowRoot!.querySelector("[data-test=intro]"))).toBe("Nothing is restored.");
   api.checkBackup.mockRejectedValue({ code: "backup.check_secrets_unopenable" });
@@ -148,6 +151,21 @@ it("closes the typed-key form after an unreadable backup and opens the new-key f
   button(el, "make-pack")!.click();
   await expect.poll(() => bottom(el)).toBe("The backup's secrets did not open.");
   expect(field(el)!.getClientRects()).toHaveLength(0);
+  document.documentElement.setAttribute("data-box-guides", "");
+  onTestFinished(() => document.documentElement.removeAttribute("data-box-guides"));
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  window.dispatchEvent(new Event("offline"));
+  await el.updateComplete;
+  expect(words(el.shadowRoot!.querySelector("wt-dialog"))).not.toContain("Report a problem");
+  online.mockReturnValue(true);
+  window.dispatchEvent(new Event("online"));
+  await el.updateComplete;
+  expect(words(el.shadowRoot!.querySelector("wt-dialog"))).toContain("Report a problem");
+  pressOnBox(
+    el.shadowRoot!.querySelector<HTMLElement>('wt-button[variant="primary"]')!,
+    "/backup/view/pack",
+  );
+  expect(api.makeRecoveryPack).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Make a new master key", exact: true }).click();
   button(el, "make-pack")!.click();
   await expect

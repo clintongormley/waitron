@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { formMessageOf, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { WtButton, WtCombobox, WtFormActions } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -182,6 +183,8 @@ describe("dashboard-vat-return-screen", () => {
     await press(el);
     await chooseOption(field(el, "period"), "2T");
     await chooseOption(field(el, "declarationType"), "N");
+    pressOnBox(button(el));
+    expect(api.downloadVatReturnFile).not.toHaveBeenCalled();
 
     await press(el);
 
@@ -318,6 +321,8 @@ describe("dashboard-vat-return-screen", () => {
       const el = await mount(api);
       await chooseOption(field(el, "period"), "1T");
 
+      pressOnBox(correctionsButton(el));
+      expect(api.downloadVatCorrections).not.toHaveBeenCalled();
       await pressCorrections(el);
 
       expect(api.downloadVatCorrections).toHaveBeenCalledWith({ year: 2026, period: "1T" });

@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
@@ -1024,6 +1025,7 @@ export class ServersScreen extends LitElement {
   }
 
   async #downloadOldBoxData(row: ServerRow): Promise<void> {
+    if (divertToPhone()) return;
     if (this.#working) return;
     this.downloading = true;
     this.actionErrorKey = null;
@@ -1141,7 +1143,11 @@ export class ServersScreen extends LitElement {
     return html`<p class="explanation follows" data-test="reset-download">
         ${before}${
           webAddress(target.contactUrl)
-            ? html`<a href=${target.contactUrl} target="_blank" rel="noopener noreferrer"
+            ? html`<a
+                data-box-address
+                href=${target.contactUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 >${target.contactUrl}</a
               >`
             : target.contactUrl

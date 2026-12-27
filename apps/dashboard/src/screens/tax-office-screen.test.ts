@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { NavigationGuard } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page as browserPage, userEvent } from "vitest/browser";
@@ -1027,6 +1028,8 @@ it("hides Print without a visible bill and downloads one PDF on request", async 
   const dialog = await visiblePreview(el);
   expect(dialog.querySelector("[data-test=preview-print]")).toBeNull();
   const download = dialog.querySelector<HTMLElement>("[data-test=preview-download]")!;
+  pressOnBox(download);
+  expect(downloadTaxOfficeInvoicePdf).not.toHaveBeenCalled();
   await userEvent.click(download);
   await vi.waitFor(() => expect(clicked).toEqual([{ href: "blob:the-pdf", download: "B-7.pdf" }]));
   expect(downloadTaxOfficeInvoicePdf).toHaveBeenCalledExactlyOnceWith(twoRates.id);
@@ -1248,6 +1251,8 @@ it("Download asks the server to prepare the month, tells the app, and shows it b
   await vi.waitFor(() => expect(table(el).loading).toBe(false));
   expect(monthLine(el)).toBeNull();
 
+  pressOnBox(monthButton(el));
+  expect(requestTaxOfficeMonth).not.toHaveBeenCalled();
   await userEvent.click(monthButton(el));
 
   await vi.waitFor(() => expect(told).toEqual([building()]));
@@ -1359,6 +1364,8 @@ it("Download on the ready line starts the browser's download, shows the file's s
     })} Download (154 MB)`,
   );
 
+  pressOnBox(saveButton(el)!);
+  expect(startDownload).not.toHaveBeenCalled();
   await userEvent.click(saveButton(el)!);
 
   await vi.waitFor(() =>

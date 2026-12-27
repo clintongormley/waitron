@@ -1,3 +1,4 @@
+import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtDataTable, WtInput } from "@waitron/ui";
@@ -134,6 +135,8 @@ it("keeps every tick, by visit and person, through a new search and Show more, a
   root.querySelector<HTMLElement>("[data-test=show-more]")!.click();
   await expect.poll(() => ticked(root)).toEqual([true, false]);
   expect(count(root)).toBe("2 selected");
+  pressOnBox(zip(root));
+  expect(download).not.toHaveBeenCalled();
   zip(root).click();
   await expect.poll(() => download.mock.calls).toEqual([[[TERRACE, LI]]]);
 

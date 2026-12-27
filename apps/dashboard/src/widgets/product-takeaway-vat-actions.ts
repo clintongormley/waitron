@@ -1,3 +1,4 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { formMessage, saveFile } from "@waitron/ui";
 import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
@@ -114,6 +115,7 @@ export class ProductTakeawayVatActions {
   }
 
   async #download(recorded: Recorded): Promise<void> {
+    if (divertToPhone("/vat-return")) return;
     if (recorded.downloading) return;
     recorded.downloading = true;
     recorded.refusal = null;

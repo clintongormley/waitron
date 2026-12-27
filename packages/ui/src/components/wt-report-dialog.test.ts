@@ -415,6 +415,15 @@ test.each(["sent", "queued"] as const)(
   },
 );
 
+test("the box keeps Send after a local save without offering Download", async () => {
+  const { el } = await cloudReady();
+  el.hideDownload = true;
+  await el.updateComplete;
+  await saveLocal(el);
+  expect(sendButton(el)!.disabled).toBe(false);
+  expect(download(el)).toBeNull();
+});
+
 test("loads the Cloud preview once on opening and shows the Cloud copy around it", async () => {
   const [width, height] = [window.innerWidth, window.innerHeight];
   onTestFinished(() => page.viewport(width, height));
