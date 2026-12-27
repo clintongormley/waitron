@@ -832,7 +832,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it("keeps the serving spinner on Serve, leaving cancellation grey", async () => {
     const { el, dialog } = await serveFromFinish();
     const pending = held();
-    vi.mocked(api.markServed).mockImplementationOnce(pending.call);
+    vi.mocked(api.markServed).mockImplementationOnce(async () => {
+      await pending.call();
+      return { revision: 4 };
+    });
     const root = dialog.shadowRoot!;
     const serve = root.querySelector<HTMLElement>("[data-mark-served]")!;
     dialog.reasonsLoading = true;
@@ -853,7 +856,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         disabled: true,
       });
     } finally {
-      pending.answer.settle({ revision: 4 });
+      pending.answer.settle(undefined);
       await flush(el, 8);
     }
   });
