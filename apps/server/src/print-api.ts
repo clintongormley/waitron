@@ -255,18 +255,16 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
               ),
             ),
           );
-        const retryingPrinters = new Set(
-          pending.filter((job) => job.status === "failed").map((job) => job.printerId),
-        );
+        const retryDue = (job: (typeof pending)[number]) =>
+          job.status === "failed" ||
+          (job.status === "queued" &&
+            job.kind === "document" &&
+            job.nextAttemptAt !== null &&
+            job.nextAttemptAt > lastClaim &&
+            job.nextAttemptAt <= retryAhead);
+        const retryingPrinters = new Set(pending.filter(retryDue).map((job) => job.printerId));
         for (const job of pending) {
-          if (
-            job.status === "failed" ||
-            (job.status === "queued" &&
-              job.kind === "document" &&
-              job.nextAttemptAt !== null &&
-              job.nextAttemptAt > lastClaim &&
-              job.nextAttemptAt <= retryAhead)
-          ) {
+          if (retryDue(job)) {
             remaining = Math.min(remaining, Date.parse(job.nextAttemptAt!) - Date.now());
             continue;
           }

@@ -7028,12 +7028,16 @@ describe("held print pulls", () => {
       const r = await rig();
       const printer = await createNetworkPrinter(r.app, "192.0.2.15", 9100);
       vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-      const dueAt = Date.now() + 1_500;
+      const dueAt = Date.now() + 5_000;
       const { jobId } = await withTransaction(suite.db, (tx) =>
         enqueuePrintJob(tx, printer, new Uint8Array([1]), kind, {
           nextAttemptAt: new Date(dueAt).toISOString(),
         }),
       );
+      if (kind === "kitchen_notice")
+        await withTransaction(suite.db, (tx) =>
+          enqueuePrintJob(tx, printer, new Uint8Array([2]), kind),
+        );
       const pending = r.request();
       await held(r.bus);
       await vi.advanceTimersByTimeAsync(dueAt - Date.now() - 1);
