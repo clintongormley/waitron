@@ -771,7 +771,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       servedQuantity: "1.000",
     };
     const orders = sentCurrent(
-      [sentDish("line-2", bill), sentDish("other", bill)],
+      [
+        sentDish("line-2", bill),
+        sentDish("other", bill),
+        sentDish("unsent", { ...bill, released: false, firedAt: null }),
+      ],
       [
         sentGroup(
           "group",
@@ -780,9 +784,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ),
       ],
     );
-    const rows = ["line-2", "line-3", "held"].map((id) => dish(id, "wo-check"));
+    const rows = ["line-2", "line-3", "held", "unsent"].map((id) => dish(id, "wo-check"));
     rows[0]!.context.components[0]!.id = null;
     rows[2]!.context.components[0]!.id = null;
+    rows[3]!.context.components[0]!.id = null;
     const { el } = await mountFinish({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -821,6 +826,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       dialog.shadowRoot!.querySelector(`[data-dish="${id}"] [data-removal]`)!.textContent;
     expect(text("line-2")).toContain("Take it off the bill");
     expect(text("held")).toContain("Still on hold · take it off the bill");
+    expect(text("unsent")).toContain("Not sent to the kitchen · take it off the bill");
   });
 
   it("keeps the serving spinner on Serve, leaving cancellation grey", async () => {
