@@ -1,6 +1,6 @@
 import * as fs from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
+import { changeSinceCopy, copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
 
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
 const RETAINED_LOCK_PATHS = ["recovery.lock", "venue/venue.lock"];
@@ -130,9 +130,50 @@ async function saveOfferedResult(directory, marker, resultPath) {
   return marker;
 }
 
+/**
+ * A version that opened, or that must stay because something was written, is finished: from the
+ * saved `finishedAt` on, no copy is put back. Any other is replaced by the version before it.
+ */
+async function openOrGoBack(directory, host, marker, resultPath) {
+  const candidate = marker.images.candidate;
+  const opened = await host.open(candidate);
+  if (opened === false) return marker;
+  if (opened !== "healthy") {
+    const written = () =>
+      changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
+    let notOpened =
+      opened === "stopped" || marker.healthyBefore
+        ? await written()
+        : "the box was not healthy before the upgrade either";
+    if (notOpened === null) {
+      await host.halt();
+      notOpened = await written();
+    }
+    if (notOpened === null) {
+      const failure = `the new version did not open (${opened})`;
+      return restore(directory, host, { ...marker, failure }, resultPath);
+    }
+    marker = { ...marker, notOpened };
+  }
+  try {
+    marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
+  } catch (error) {
+    await host.start(candidate);
+    throw error;
+  }
+  return reopen(directory, host, marker, resultPath);
+}
+
 async function reopen(directory, host, marker, resultPath) {
+  // Only an automatic attempt records `healthyBefore`.
+  const decides = marker.healthyBefore !== undefined;
+  const chosen = marker.target === "candidate";
+  if (decides && chosen && marker.finishedAt === undefined)
+    return openOrGoBack(directory, host, marker, resultPath);
+  // Once decided, the box keeps that version whether or not it opens.
+  const resume = decides && (chosen || marker.restored) ? host.start : host.resume;
   // Pre-Docker recovery returns false until the selected image can reopen the venue.
-  if ((await host.resume(marker.images[marker.target])) === false) return marker;
+  if ((await resume(marker.images[marker.target])) === false) return marker;
   marker = await saveOfferedResult(directory, marker, resultPath);
   await fs.rm(join(directory, "copies"), { recursive: true, force: true });
   await syncDirectory(directory);
@@ -161,7 +202,8 @@ async function restore(directory, host, marker, resultPath) {
  * The caller holds the host upgrade lock for apply/recovery. prepareImages pins old images
  * before pulling and returns exact old/candidate IDs; stop verifies every writer drained.
  * installCandidate/checkCandidate stay contained; resume uses ordinary boot's fiscal guards
- * and tolerates repetition after an interrupted cleanup.
+ * and tolerates repetition after an interrupted cleanup. An automatic attempt also uses open
+ * (one start, answering what Docker says of it), halt (stop and lock) and start (without waiting).
  * The host owns the fixed volume/config inventory and its free-space check before this call.
  * It supplies a fresh attempt directory and the default state-volume layout.
  */
@@ -170,9 +212,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, marker;
+  let images, healthyBefore, marker;
   try {
-    images = await host.prepareImages();
+    ({ healthyBefore, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -182,6 +224,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       images,
       checks: null,
       failure: null,
+      healthyBefore,
       ...(versions === undefined ? {} : { versions }),
     });
   } catch (error) {

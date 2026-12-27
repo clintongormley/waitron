@@ -14,7 +14,9 @@ import { DatabaseSync } from "node:sqlite";
 import { parseEnv, promisify } from "node:util";
 import { createServer, createConnection } from "node:net";
 import { once } from "node:events";
+import { performance } from "node:perf_hooks";
 import { clearTimeout, setTimeout } from "node:timers";
+import { setTimeout as delay } from "node:timers/promises";
 import { createHash, randomUUID } from "node:crypto";
 
 const execute = promisify(execFile);
@@ -71,7 +73,11 @@ export async function stopUpgradeWriters({ run: ask = command, compose, requireR
   } else if (requireRunning) {
     throw new Error("app already stopped; no upgrade copy permitted");
   }
-  await run("docker", [
+  await stopEverything(compose, run);
+}
+
+const stopEverything = (compose, run) =>
+  run("docker", [
     ...compose,
     "--profile",
     "staff-tunnel",
@@ -81,6 +87,53 @@ export async function stopUpgradeWriters({ run: ask = command, compose, requireR
     "--timeout",
     "10",
   ]);
+
+/** What Docker says of the server and the print agent: "healthy", "running" or "stopped". */
+async function openingState(compose, run) {
+  let healthy = true;
+  for (const service of ["app", "print-agent"]) {
+    const id = (await run("docker", [...compose, "ps", "-a", "-q", service])).stdout.trim();
+    const state = id && JSON.parse((await run("docker", ["inspect", id])).stdout)[0].State;
+    if (service === "app" && !state?.Running) return "stopped";
+    healthy &&= state?.Running === true && state.Health?.Status === "healthy";
+  }
+  return healthy ? "healthy" : "running";
+}
+
+/** The steps of an attempt that decides by itself. `hold` locks the state, `release` lets go. */
+function decidingSteps(boxDirectory, run, { offline = false, hold, release }) {
+  const compose = composeFor(boxDirectory);
+  return {
+    async open(images) {
+      await pinImages(boxDirectory, images);
+      if (offline) return false;
+      release();
+      const deadline = performance.now() + 180_000;
+      try {
+        // Restarted by Docker, a server that crashed would write an alert, which counts as a change.
+        await reopenImages(boxDirectory, images, run, { rules: { app: "no" }, wait: true });
+      } catch (error) {
+        process.stderr.write(`the new version did not open yet: ${error.message}\n`);
+      }
+      while (true) {
+        const state = await openingState(compose, run);
+        if (state !== "running" || performance.now() >= deadline) return state;
+        await delay(1000);
+      }
+    },
+    async halt() {
+      await stopEverything(compose, run);
+      const left = (await run("docker", [...compose, "--profile", "*", "ps", "-q"])).stdout.trim();
+      if (left !== "") throw new Error("a container is still running; nothing is put back");
+      await hold();
+    },
+    async start(images) {
+      await pinImages(boxDirectory, images);
+      if (offline) return false;
+      release();
+      await reopenImages(boxDirectory, images, run, { wait: false });
+    },
+  };
 }
 
 const COPIED_VOLUMES = ["state", "print_agent", "mailpit", "tunnel_control", "tunnel_keys"];
@@ -290,6 +343,10 @@ export async function createUpgradeHost({
   }
   const tags = [];
   let releaseState;
+  const release = () => {
+    releaseState?.();
+    releaseState = undefined;
+  };
   let identityNote = null;
   return {
     paths,
@@ -360,8 +417,10 @@ export async function createUpgradeHost({
             .filter(Boolean);
           await beforeAutomaticStop?.();
           await beforeManualStop?.();
+          const healthyBefore =
+            beforeAutomaticStop && (await openingState(compose, run)) === "healthy";
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
-          return { old, candidate: next };
+          return { old, candidate: next, healthyBefore };
         } catch (error) {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;
@@ -397,10 +456,13 @@ export async function createUpgradeHost({
       checkCandidate,
       async resume(images) {
         await pins(images);
-        releaseState?.();
-        releaseState = undefined;
+        release();
         await reopenImages(boxDirectory, images, run);
       },
+      ...decidingSteps(boxDirectory, run, {
+        release,
+        hold: async () => (releaseState = await holdUpgradeState(paths[0])),
+      }),
       async cleanup() {
         for (const tag of tags) await removeImageTag(tag, run);
         await discardAttempt(directory);
@@ -449,6 +511,11 @@ export async function recoverInstalledUpgrade({
   const compose = composeFor(boxDirectory);
   const recorded = await upgradeStatus(directory);
   let releaseState;
+  const release = () => {
+    releaseState?.();
+    releaseState = undefined;
+  };
+  const hold = async () => (releaseState ??= await holdUpgradeState(recorded.paths[0]));
   let marker;
   try {
     marker = await recoverUpgrade({
@@ -458,7 +525,7 @@ export async function recoverInstalledUpgrade({
       host: {
         async stop() {
           if (!offline) await stopUpgradeWriters({ run, compose });
-          releaseState ??= await holdUpgradeState(recorded.paths[0]);
+          await hold();
         },
         async installCandidate(images) {
           let candidate;
@@ -475,10 +542,10 @@ export async function recoverInstalledUpgrade({
         async resume(images) {
           await pinImages(boxDirectory, images);
           if (offline) return false;
-          releaseState?.();
-          releaseState = undefined;
+          release();
           await reopenImages(boxDirectory, images, run);
         },
+        ...decidingSteps(boxDirectory, run, { offline, hold, release }),
         async cleanup(images) {
           for (const [kind, services] of Object.entries(images))
             for (const [key, id] of Object.entries(services)) {
@@ -495,7 +562,7 @@ export async function recoverInstalledUpgrade({
       },
     });
   } finally {
-    releaseState?.();
+    release();
   }
   if (!offline && marker?.phase === "committed") {
     await discardAttempt(directory);
@@ -689,7 +756,8 @@ async function composeConfig(boxDirectory, run, input) {
   );
 }
 
-async function reopenImages(boxDirectory, images, run) {
+/** With `deciding`, the restart rules are set between creating and starting, for a single start. */
+async function reopenImages(boxDirectory, images, run, deciding) {
   const compose = composeFor(boxDirectory);
   const up = [
     ...compose,
@@ -701,12 +769,13 @@ async function reopenImages(boxDirectory, images, run) {
     "never",
     "--remove-orphans",
   ];
-  await run("docker", up);
-  await restoreRestartPolicies(boxDirectory, run);
-  await run("docker", [...up, "--wait", "--wait-timeout", "180"]);
+  await run("docker", deciding ? [...up, "--no-start"] : up);
+  await restoreRestartPolicies(boxDirectory, run, deciding?.rules);
+  const wait = deciding?.wait === false ? [] : ["--wait", "--wait-timeout", "180"];
+  await run("docker", [...up, ...wait]);
 }
 
-export async function restoreRestartPolicies(boxDirectory, run = command) {
+export async function restoreRestartPolicies(boxDirectory, run = command, rules = {}) {
   const compose = composeFor(boxDirectory);
   const config = JSON.parse(
     (await run("docker", [...compose, "--profile", "*", "config", "--format", "json"])).stdout,
@@ -717,7 +786,11 @@ export async function restoreRestartPolicies(boxDirectory, run = command) {
       .split(/\s+/)
       .filter(Boolean);
     if (ids.length > 0)
-      await run("docker", ["update", `--restart=${service.restart ?? "no"}`, ...ids]);
+      await run("docker", [
+        "update",
+        `--restart=${rules[name] ?? service.restart ?? "no"}`,
+        ...ids,
+      ]);
   }
 }
 

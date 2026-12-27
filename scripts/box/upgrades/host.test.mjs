@@ -2,6 +2,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { URL } from "node:url";
 import { Buffer } from "node:buffer";
 import { execFile, execFileSync } from "node:child_process";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import {
   lstat,
   mkdtemp,
@@ -16,6 +18,7 @@ import {
 } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import { once } from "node:events";
+import { performance } from "node:perf_hooks";
 import { clearInterval, setInterval } from "node:timers";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
@@ -2385,5 +2388,434 @@ describe("the note of a change of producer", () => {
       for (const word of [FROM, TO, "fromProducerTaxId", IDENTITY_CHANGE_FILE])
         expect(text).not.toContain(word);
     expect(written.trialEnvironment).toContain("UPGRADE_SETTING");
+  });
+});
+
+describe("a chosen version that does not open", () => {
+  const start = Date.parse("2026-11-21T03:45:00.000Z");
+  const SALE = "insert into sales values ('2026-11-21T03:46:00.000Z')";
+
+  /** A box at night, with real databases. `docker` is the stand-in's containers and behaviour. */
+  async function night() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => vi.useRealTimers());
+    vi.setSystemTime(start);
+    let waited = 0;
+    const now = performance.now.bind(performance);
+    const steady = vi.spyOn(performance, "now").mockImplementation(() => now() + waited);
+    onTestFinished(() => steady.mockRestore());
+    const box = await imageFixture({ prepare: false });
+    const { root } = box;
+    for (const name of ["result", "waiting"])
+      onTestFinished(() => rm(`${root}.upgrade-${name}.json`, { force: true }));
+    for (const config of [box.config, box.candidate])
+      for (const service of Object.values(config.services)) service.restart = "unless-stopped";
+    box.candidate.services["print-agent"].healthcheck = { test: ["CMD", "true"] };
+    await writeFile(join(root, "compose.yml"), JSON.stringify(box.config));
+    const { link, offer } = await offerTrustFixture(root, "one");
+    await writeFile(join(root, "state", "trading.env"), "WAITRON_NODE_ID=one\n");
+    const [venue, node] = ["venue.db", "node.db"].map((name) => join(root, "state/venue", name));
+    const sql = (text, path = venue) => {
+      const db = new DatabaseSync(path);
+      try {
+        db.exec(text);
+      } finally {
+        db.close();
+      }
+    };
+    const count = (table) => {
+      const db = new DatabaseSync(venue, { readOnly: true });
+      try {
+        return db.prepare(`select count(*) as total from ${table}`).get().total;
+      } finally {
+        db.close();
+      }
+    };
+    await mkdir(dirname(venue));
+    sql(`pragma journal_mode = wal; create table settings (module, version, doc);
+      insert into settings values ('business_day', 1, '{"timeZone":"UTC"}');
+      create table payments (state, created_at, updated_at);
+      create table working_orders (status, opened_at, settled_at);
+      create table sales (issued_at);
+      insert into sales values ('2026-11-20T19:00:00.000Z');
+      create table bill_payments (state, created_at, received_at);
+      create table refunds (state, created_at, completed_at);
+      create table incidents (code);`);
+    sql("create table box (node_id, mode, singleton_role)", node);
+
+    const installed = (image) => ({
+      image,
+      running: true,
+      health: "healthy",
+      rule: "unless-stopped",
+      starts: 0,
+    });
+    const docker = {
+      app: installed("sha256:app:old"),
+      "print-agent": installed("sha256:agent:old"),
+      down: () => false,
+      // What happens once a container has started, and just before everything is stopped.
+      opening: () => {},
+      returning: () => {},
+      agentOpening: () => {},
+      stopping: () => {},
+    };
+    const services = ["app", "print-agent"];
+    const calls = [];
+    const begin = (name) => {
+      const container = docker[name];
+      if (container.running) return;
+      Object.assign(container, { running: true, health: "healthy" });
+      container.starts += 1;
+      const old = container.image === "sha256:app:old" ? "returning" : "opening";
+      docker[name === "app" ? old : "agentOpening"](container);
+      if (name !== "app" || container.running || container.rule === "no") return;
+      // The server writes this alert when the start before it ended badly.
+      container.starts += 1;
+      sql("insert into incidents values ('start.unplanned_stop')");
+    };
+    const up = async (args) => {
+      const pinned = JSON.parse(await readFile(join(root, "compose.yml"), "utf8")).services;
+      for (const name of services)
+        if (docker[name].image !== pinned[name].image)
+          docker[name] = { ...installed(pinned[name].image), running: false };
+      if (args.includes("--no-start")) return;
+      for (const name of services) begin(name);
+      if (!args.includes("--wait")) return;
+      if (services.every((name) => docker[name].running && docker[name].health === "healthy"))
+        return;
+      if (docker.app.running && docker["print-agent"].health === "healthy") waited += 180_000;
+      throw new Error("container app is not healthy");
+    };
+    const run = async (file, args, ...rest) => {
+      if (file === "prepare-fixture")
+        return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
+      if (file === "curl") return { stdout: offer(1, "1.2.3") };
+      if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
+      calls.push(args);
+      if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
+      const name = services.find((service) => args.includes(`${service}-id`));
+      if (args.includes("ps")) {
+        const listed = services.filter(
+          (service) =>
+            [service, "-q"].includes(args.at(-1)) &&
+            (args.includes("-a") || docker[service].running),
+        );
+        return { stdout: listed.map((service) => `${service}-id\n`).join("") };
+      }
+      if (args[0] === "inspect") {
+        if (name === undefined && args.includes("--format"))
+          throw Object.assign(new Error("missing"), { code: 1, stderr: "No such container" });
+        const container = docker[name] ?? installed();
+        if (args.at(-1) === "{{.Image}}") return { stdout: container.image };
+        if (args.at(-1) === "{{.State.Running}}") return { stdout: String(container.running) };
+        if (args.includes("--format")) return { stdout: join(root, "compose.yml") };
+        const State = {
+          Running: container.running,
+          ExitCode: 0,
+          Health: { Status: container.health },
+        };
+        return { stdout: JSON.stringify([{ State }]) };
+      }
+      if (args[0] === "logs")
+        return { stdout: docker.app.running ? "" : '0 {"event":"server.shutdown_complete"}\n' };
+      if (args[0] === "stop") {
+        if (name) docker[name].running = false;
+        return { stdout: "" };
+      }
+      if (args.includes("stop")) {
+        docker.stopping();
+        for (const service of services) docker[service].running = docker.stuck === service;
+        return { stdout: "" };
+      }
+      if (args[0] === "update") {
+        for (const service of services)
+          if (args.includes(`${service}-id`)) docker[service].rule = args[1].split("=")[1];
+        return { stdout: "" };
+      }
+      if (args.includes("up")) {
+        await up(args);
+        return { stdout: "" };
+      }
+      for (const check of ["readiness", "sale"])
+        if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
+      if (args.includes("release-held")) return { stdout: '[{"name":"release-held","ok":true}]' };
+      if (["run", "exec"].includes(args[0]) && !args.includes("capture") && !args.includes("trial"))
+        return { stdout: "" };
+      return box.run(file, args, ...rest);
+    };
+    const saved = async (path) => JSON.parse(await readFile(path, "utf8"));
+    const attempt = async () => join(`${root}.upgrades`, (await readdir(`${root}.upgrades`))[0]);
+    return {
+      root,
+      docker,
+      calls,
+      sql,
+      count,
+      attempt,
+      apply: () =>
+        runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
+          run,
+        }),
+      recover: (verb = "recover") => runUpgradeCli([verb, root], { run }),
+      marker: async () => saved(join(await attempt(), "attempt.json")),
+      attempts: () => readdir(`${root}.upgrades`),
+      result: async () => (await saved(`${root}.upgrade-result.json`)).status,
+    };
+  }
+  const crashes = (container) => (container.running = false);
+  const hangs = (container) => (container.health = "starting");
+  const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
+  const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
+
+  /** The box as it is after a power cut while the new version was opening. */
+  async function cutWhileOpening() {
+    const box = await night();
+    box.docker.opening = () => (box.docker.down = () => true);
+    await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+    box.docker.down = () => false;
+    for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+    return box;
+  }
+
+  it.each([
+    ["crashes", crashes, () => {}],
+    ["hangs", hangs, () => {}],
+    ["its print agent stops", () => {}, crashes],
+  ])("goes back when nothing was written (%s)", async (_, opening, agentOpening) => {
+    const box = await night();
+    box.docker.agentOpening = agentOpening;
+    box.docker.opening = (container) => {
+      opening(container);
+      box.sql("create table if not exists extra (id)");
+    };
+    expect(await box.apply()).toMatchObject({
+      status: "rolled-back",
+      reason: expect.stringContaining("did not open"),
+    });
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(box.count("sales")).toBe(1);
+    expect(() => box.count("extra")).toThrow("no such table");
+    expect(await box.result()).toBe("rolled-back");
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("a version that crashes after opening is started once", async () => {
+    const box = await night();
+    let starts;
+    box.docker.opening = (container) => {
+      expect(container.rule).toBe("no");
+      crashes(container);
+    };
+    box.docker.stopping = () => (starts = box.docker.app.starts);
+    expect((await box.apply()).status).toBe("rolled-back");
+    expect(starts).toBe(1);
+  });
+
+  it.each([
+    ["opens", () => {}, { status: "upgraded" }],
+    ["stays", crashes, { status: "not-opened", reason: "table sales in venue.db" }],
+  ])("puts the restart rules back when it %s", async (_, opening, outcome) => {
+    const box = await night();
+    box.docker.opening = (container) => {
+      if (container.starts > 1) return;
+      expect(container.rule).toBe("no");
+      opening(container);
+      box.sql(SALE);
+    };
+    expect(await box.apply()).toEqual(outcome);
+    expect(box.docker.app).toMatchObject(opensAgain);
+    expect(box.docker["print-agent"].rule).toBe("unless-stopped");
+    expect(box.count("sales")).toBe(2);
+  });
+
+  it("stays when something was written, without stopping it, and leaves no attempt", async () => {
+    const box = await night();
+    box.docker.opening = (container) => {
+      hangs(container);
+      box.sql(SALE);
+      box.docker.stopping = () => expect.unreachable("a selling box was stopped");
+    };
+    expect(await box.apply()).toEqual({
+      status: "not-opened",
+      reason: "table sales in venue.db",
+    });
+    expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 1 });
+    expect(box.count("sales")).toBe(2);
+    expect(await box.result()).toBe("upgraded");
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("stays when the data cannot be compared", async () => {
+    const box = await night();
+    box.docker.opening = (container) => {
+      hangs(container);
+      rmSync(join(box.root, "state/venue/node.db"));
+    };
+    expect(await box.apply()).toMatchObject({ status: "not-opened" });
+    expect(box.docker.app).toMatchObject(opensAgain);
+  });
+
+  it("something written while it stops: starts it again and stays", async () => {
+    const box = await night();
+    box.docker.opening = (container) => {
+      if (container.starts > 1) return;
+      hangs(container);
+      box.docker.stopping = () => box.sql(SALE);
+    };
+    expect(await box.apply()).toEqual({
+      status: "not-opened",
+      reason: "table sales in venue.db",
+    });
+    expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 2 });
+    expect(box.count("sales")).toBe(2);
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("puts nothing back while a part still runs after the stop", async () => {
+    const box = await night();
+    Object.assign(box.docker, { opening: hangs, stuck: "print-agent" });
+    await expect(box.apply()).rejects.toThrow("still running");
+    expect(await box.marker()).toMatchObject({ phase: "committed", target: "candidate" });
+    expect(box.docker.app.image).toBe("sha256:app:new");
+  });
+
+  it.each([
+    ["hangs", hangs, "not-opened"],
+    ["stopped", crashes, "rolled-back"],
+  ])("a box not healthy before goes back only if the server stopped (%s)", async (...args) => {
+    const [, opening, status] = args;
+    const box = await night();
+    box.docker.app.health = "unhealthy";
+    box.docker.opening = opening;
+    expect((await box.apply()).status).toBe(status);
+  });
+
+  it("gives a part that is unhealthy early the rest of the three minutes", async () => {
+    const box = await night();
+    let asked = 0;
+    box.docker.agentOpening = (agent) => {
+      agent.health = "unhealthy";
+      box.docker.down = (args) => {
+        if (args[0] === "inspect" && args[1] === "print-agent-id" && ++asked === 2)
+          agent.health = "healthy";
+        return false;
+      };
+    };
+    expect(await box.apply()).toEqual({ status: "upgraded" });
+  });
+
+  it("never goes back once opened, even if cleaning up failed", async () => {
+    const box = await night();
+    box.docker.opening = () => (box.docker.down = (args) => args.includes("rm"));
+    await expect(box.apply()).rejects.toThrow("Docker daemon");
+    expect(await box.marker()).toHaveProperty("finishedAt");
+    box.docker.down = () => false;
+    box.docker.app.running = false;
+    box.docker.opening = crashes;
+    await box.recover("offline-recovery");
+    await box.recover();
+    expect(box.docker.app.image).toBe("sha256:app:new");
+    expect(await box.result()).toBe("upgraded");
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("keeps the copy and the restart rules when saving that it opened fails", async () => {
+    const box = await night();
+    let blocked;
+    box.docker.opening = () => {
+      const attempts = `${box.root}.upgrades`;
+      blocked = join(attempts, readdirSync(attempts)[0], "attempt.json.tmp");
+      mkdirSync(blocked);
+    };
+    await expect(box.apply()).rejects.toMatchObject({ code: "EISDIR" });
+    expect(box.docker.app).toMatchObject(opensAgain);
+    expect(await readdir(await box.attempt())).toContain("copies");
+    rmSync(blocked, { recursive: true });
+    await box.recover();
+    expect(await box.result()).toBe("upgraded");
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it.each([
+    ["it opens", () => {}, "sha256:app:new", "upgraded"],
+    ["it does not", crashes, "sha256:app:old", "rolled-back"],
+  ])("decides after a power cut while opening (%s)", async (_, opening, image, result) => {
+    const box = await cutWhileOpening();
+    const asked = box.calls.length;
+    await box.recover("offline-recovery");
+    expect(box.calls).toHaveLength(asked);
+    expect(await box.marker()).not.toHaveProperty("finishedAt");
+    expect(await readdir(await box.attempt())).toContain("copies");
+    box.docker.opening = (container) => {
+      expect(container.rule).toBe("no");
+      opening(container);
+    };
+    await box.recover();
+    expect(box.docker.app).toMatchObject({ image, running: true, rule: "unless-stopped" });
+    expect(await box.result()).toBe(result);
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("starts an interrupted return again", async () => {
+    const box = await cutWhileOpening();
+    const env = join(box.root, ".env");
+    box.docker.opening = (container) => {
+      crashes(container);
+      // The settings file is put back after the databases; a folder there stops that.
+      rmSync(env);
+      mkdirSync(join(env, "blocker"), { recursive: true });
+    };
+    await expect(box.recover()).rejects.toThrow();
+    expect(await box.marker()).toMatchObject({ phase: "restoring" });
+    rmSync(env, { recursive: true });
+    box.sql("delete from sales");
+    await box.recover("offline-recovery");
+    expect(box.count("sales")).toBe(1);
+    expect(box.docker.app.running).toBe(false);
+    await box.recover();
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(await box.result()).toBe("rolled-back");
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it.each(["opening", "stopping"])(
+    "decides nothing while Docker does not answer (%s)",
+    async (moment) => {
+      const box = await night();
+      box.docker.opening = (container) => {
+        const silent = () => (box.docker.down = () => true);
+        if (moment === "opening") return silent();
+        crashes(container);
+        box.docker.stopping = silent;
+      };
+      await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+      expect(await box.marker()).toMatchObject({ phase: "committed", target: "candidate" });
+      expect(await box.marker()).not.toHaveProperty("finishedAt");
+      expect(await readdir(await box.attempt())).toContain("copies");
+      await expect(readFile(`${box.root}.upgrade-result.json`)).rejects.toThrow("ENOENT");
+      Object.assign(box.docker, { down: () => false, stopping: () => {}, opening: () => {} });
+      await box.recover();
+      expect(await box.result()).toBe("upgraded");
+    },
+  );
+
+  it("finishes when the old version does not open either", async () => {
+    const box = await night();
+    Object.assign(box.docker, { opening: crashes, returning: crashes });
+    expect((await box.apply()).status).toBe("rolled-back");
+    expect(box.docker.app).toMatchObject({ image: "sha256:app:old", rule: "unless-stopped" });
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it("an attempt an older script finished is never put back", async () => {
+    const box = await cutWhileOpening();
+    const { healthyBefore, ...older } = await box.marker();
+    expect(healthyBefore).toBe(true);
+    await writeFile(join(await box.attempt(), "attempt.json"), JSON.stringify(older));
+    box.docker.opening = crashes;
+    await expect(box.recover()).rejects.toThrow("not healthy");
+    expect(box.docker.app.image).toBe("sha256:app:new");
+    expect(await box.marker()).toEqual(older);
   });
 });
