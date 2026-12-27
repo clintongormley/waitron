@@ -39,6 +39,7 @@ import {
 import { decodeTicket } from "./testing/decode-ticket.js";
 import {
   expectClosedByButton,
+  pressClose,
   sentCounterOrder,
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
@@ -712,6 +713,7 @@ describe("the day close on a reopened bill below its advances", () => {
     const billId = await advances.seated("Salad bowl", "Small plate", "Snack");
     await advances.advance(billId, "25.00");
     await onAdvance.cancel(billId, "Snack");
+    ok(await pressClose(venue(), venue().cookie, billId));
     expect(ownReceipts(billId)).toEqual([{ total: 0, source: "device" }]);
     await reopen(billId);
     await onAdvance.discount(billId, "Salad bowl", discount);
