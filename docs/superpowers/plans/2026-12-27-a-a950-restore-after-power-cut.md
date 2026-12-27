@@ -2,13 +2,13 @@
 
 **Cleared:** the watcher, 27 December 2026, 11:49: "Keep it to that phase only: at every other start the check still reads the live folder, with a test that a box with a partner is still refused in both phases."
 
-**Outcome:** if the power goes while a box puts its old version and data back, the next start finishes the job.
+**Outcome:** if the power goes while a box puts its old version and data back, the next start no longer refuses, and puts them back. Waitron opening again after that is tested only with a stand-in for Docker; see "Not covered".
 
 ## Reuse search
 
 | Found | Verdict |
 | --- | --- |
-| `restore()` in `transaction.mjs`: starts again from the saved copy, which it never changes | **Used as it is** |
+| `restore()` in `transaction.mjs`: starts again from the saved copy, and never changes the files saved in it | **Used as it is** |
 | `assertSingleBox()` in `host.mjs`: refuses a box with a partner | **Used as it is**, pointed at another folder |
 | `night()` in `host.test.mjs`: a box with real databases and a stand-in for Docker | **Used** for the new tests |
 
@@ -22,7 +22,7 @@ The check has read the live folder since recovery was written (`31b6b59c32`, 12 
 
 ## Cure
 
-While an attempt is recorded as `restoring` and has a copy, the check reads the copy (`copies/0`). The locks stay on the live folder. A copy that names a partner is still refused. In every other phase the check reads the live folder as before: it was the live folder that passed the check before `restoring` was recorded.
+While an attempt is recorded as `restoring` and has a copy, the check reads the copy (`copies/0`). The locks stay on the live folder. A copy that names a partner is still refused. In every other phase, when the check runs, it reads the live folder as before: it was the live folder that passed the check before `restoring` was recorded.
 
 ## Tests
 
@@ -34,9 +34,12 @@ The test is about 120 lines, over the 60 asked for, because it has to observe ev
 
 ## Not covered
 
-- Nothing here ran on a box or in the emulator. Docker is a stand-in, and the copying program is the Mac's `cp`.
+- These tests ran on a Mac: Docker is a stand-in, and the copying program is the Mac's `cp`.
+- The cured `host.mjs` was also tried once in the emulated box, on a saved copy of the disk that had stopped this way. The recovery no longer stopped Docker from starting, but starting Waitron after it (`waitron-app.service`) ended in an error. The cause is not known yet, and this branch holds no check of the data that was put back there. The emulator's own case, `upgrade-power-cut`, still has to pass with the cure.
+- The check opens the copy's databases, so SQLite may leave `-shm` and empty `-wal` files beside them, and these are put back with the rest. The review tried this on Linux: the server's user could still read and write the databases that were put back. The new test does not look at these files.
+- A copy that has lost its `venue.db` is not noticed: the live one is removed and the return is reported as done. The code before the cure did that too when its check passed, but it refused when the live `trading.env` was missing. The copy is recorded as made only after every file is saved to disk, so this takes damage from outside.
 - A file is tried half written at one point only, and files in two orders, not in every order.
-- If the recovery program is killed without a restart of the machine, just while `compose.yml` is being replaced, Docker cannot read that file. The next machine start puts it back before Docker runs (read in the code, not tried).
+- If the recovery program is killed without a restart of the machine, just while `compose.yml` or `.env` is being replaced, Docker may not be able to read that file. The next machine start puts it back before Docker runs (the review ran the start-up recovery with a cut `.env` and with a cut `compose.yml`, not a real machine start).
 
 ```
 Land-check:
@@ -46,4 +49,5 @@ files:
 - scripts/box/upgrades/host.mjs
 - scripts/box/upgrades/host.test.mjs
 - docs/superpowers/plans/2026-12-27-a-a950-*.md
+- docs/superpowers/plans/2026-11-09-a950-shorter-upgrades.md
 ```

@@ -2873,21 +2873,25 @@ describe("a chosen version that does not open", () => {
         cut(path, bytes);
       }
     };
-    for (const step of "lstat open rm mkdir rename chmod chown utimes".split(" ")) {
+    const spies = "lstat open rm mkdir rename chmod chown utimes".split(" ").map((step) => {
       const real = fsPromises[step];
-      vi.spyOn(fsPromises, step).mockImplementation(async (...args) => {
+      return vi.spyOn(fsPromises, step).mockImplementation(async (...args) => {
         look();
         return real(...args).finally(look);
       });
-    }
-    const unwatch = () => (vi.restoreAllMocks(), syncBuiltinESMExports());
+    });
+    const unwatch = () => {
+      for (const spy of spies) spy.mockRestore();
+      syncBuiltinESMExports();
+    };
     onTestFinished(unwatch);
     syncBuiltinESMExports();
     expect((await box.apply()).status).toBe("rolled-back");
     unwatch();
     // Hundreds of flushes to a real disk would take most of the test's time.
     const handle = await fsPromises.open(venue);
-    vi.spyOn(Object.getPrototypeOf(handle), "sync").mockResolvedValue();
+    const sync = vi.spyOn(Object.getPrototypeOf(handle), "sync").mockResolvedValue();
+    onTestFinished(() => sync.mockRestore());
     await handle.close();
     return { ...box, state, place, data, old, cuts };
   }

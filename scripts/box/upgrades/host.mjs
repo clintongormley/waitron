@@ -512,7 +512,7 @@ export async function recoverInstalledUpgrade({
     releaseState?.();
     releaseState = undefined;
   };
-  // A restore cut part way leaves live files that say nothing true; the copy still names the boxes.
+  // A restore cut part way can leave the live files incomplete; the copy still names the boxes.
   const hold = async () =>
     (releaseState ??= await holdUpgradeState(
       recorded.paths[0],
