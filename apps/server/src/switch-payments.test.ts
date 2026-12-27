@@ -1,4 +1,5 @@
 import { collectionSchedule, incidents, ticketItems } from "@waitron/db";
+import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { failBillPayment } from "./bill-payment-settlement.js";
 import { addDish } from "./testing/added-dish.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
@@ -506,8 +507,9 @@ describe("Not paid on a bill whose card is on the old box's receipt", () => {
     expect(await dueOn(copy, party.tabId)).toBe("10.00");
     await back(old, copy);
     expect(await dueOn(copy, party.tabId)).toBe("20.00");
+    await raiseCorrectedTwice(copy.venue.db, new Date());
     expect(copy.venue.db.all(sql`select code from incidents`)).toEqual([
-      { code: "handover.payment_difference" },
+      { code: "bill.corrected_twice" },
     ]);
   });
 
