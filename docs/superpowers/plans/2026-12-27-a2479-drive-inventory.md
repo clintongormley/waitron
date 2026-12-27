@@ -37,9 +37,9 @@ commands. Use only regular files and links under `mktemp -d`.
   Test occupied on unsupported return targets. Reject wrong nodes before either read-only
   `luksDump`. Retain `findNameTag` → `decodeNameTag`, absent-tag fallback and damaged-header refusal.
 - [ ] **inventory — Boot stick among two USB drives.** First fail on the missing reader.
-  Add `readInstallerInventory({sourceRoot, byId, sysBlock, run} = {})` in `installer-inventory.mjs` for K, called before stick removal.
+  Add `readInstallerInventory({sourceRoot, byId, sysBlock, run, compare} = {})` in `installer-inventory.mjs` for K, called before stick removal.
   Default to /dev/disk/by-id, /sys/class/block and storageCommand (12 seconds for listing,
-  then a fresh budget per drive). Resolve sourceRoot (default `/run/systemd/volatile-root`) to one partition and its unique `lsblk` parent.
+  then a fresh budget per drive). The separate compare function defaults to unbounded cmp. Resolve sourceRoot (default `/run/systemd/volatile-root`) to one partition and its unique `lsblk` parent.
   Only that disk is `installer`. Reject missing or ambiguous ancestry. Return one
   `{path, partitionPaths, maker, model, sizeBytes, contents, observation}` per whole drive.
   Key actual children by partition number, checking `partitionPath` and preserving gaps.
@@ -52,7 +52,8 @@ commands. Use only regular files and links under `mktemp -d`.
   for eMMC. Use `lsblk` transport and USB ancestry to detect external drives.
   Check lsblk RM and HOTPLUG and sysfs ancestry. Test SD as external and hot-plug
   NVMe or external PCI ancestry as never internal. Keep conflicting or unclear evidence
-  unknown. Skip devices without a sysfs device link and eMMC boot and RPMB areas.
+  unknown. Skip devices without a sysfs device link and firmware flash and eMMC auxiliary areas.
+  Keep virtual NVMe subsystems unknown when they hide the physical connection.
   Two sticks sharing a single id stop the survey. Only internal drives get the full comparison,
   outside the small probe deadline (installer-drive.test.mjs). Row 13 runs it separately.
   Check all four attachments in installer-policy.test.mjs (watcher 01:02 on 27 December).

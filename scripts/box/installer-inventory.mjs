@@ -23,13 +23,11 @@ function attachment(row, device) {
   const mmc = /^mmcblk\d+$/.test(kname);
   const type = mmc ? attribute(join(device, "type")) : null;
   if (type === "SD") return "external";
+  // A virtual NVMe subsystem hides the controller’s physical connection.
+  if (device.includes("/virtual/nvme-subsystem/")) return "unknown";
   if (rm !== false || hotplug !== false) return "unknown";
   for (let dir = device; dir !== dirname(dir); dir = dirname(dir)) {
-    if (
-      ["1", "removable"].includes(attribute(join(dir, "removable"))) ||
-      attribute(join(dir, "external_facing")) === "1"
-    )
-      return "unknown";
+    if (attribute(join(dir, "removable")) === "removable") return "unknown";
   }
   if (tran === "nvme" && /^nvme\d+n\d+$/.test(kname)) return "internal";
   if (tran === "sata" && /^sd[a-z]+$/.test(kname)) return "internal";
@@ -71,7 +69,7 @@ export function readInstallerInventory({
   const drives = rows.filter(
     (row) =>
       row.type === "disk" &&
-      !/^mmcblk\d+(boot\d+|rpmb)$/.test(row.kname) &&
+      !/^(?:mmcblk\d+(?:boot\d+|gp\d+|rpmb)|mtdblock\d+)$/.test(row.kname) &&
       existsSync(join(sysBlock, row.kname, "device")),
   );
   requireClear(drives.filter((row) => row.kname === boot[0].pkname).length === 1);

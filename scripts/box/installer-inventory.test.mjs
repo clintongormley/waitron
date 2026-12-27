@@ -10,8 +10,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Buffer } from "node:buffer";
-import { it, expect, onTestFinished } from "vitest";
+import { execFileSync } from "node:child_process";
+import { performance } from "node:perf_hooks";
+import { vi, it, expect, onTestFinished } from "vitest";
 import { readInstallerInventory } from "./installer-inventory.mjs";
+
+vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
 
 function setup() {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "inventory-")));
@@ -71,7 +75,7 @@ it("lists the boot stick, fixed USB, SATA, NVMe and eMMC with actual partition n
   disk("sdb", "usb");
   const sata = disk("sdc", "sata");
   const nvme = disk("nvme0n1", "nvme");
-  const mmc = disk("mmcblk0", null);
+  const mmc = disk("mmcblk0", "mmc");
   writeFileSync(join(sysBlock, "mmcblk0/device/type"), "MMC\n");
   part(nvme, "p3");
   part(nvme, "p1");
@@ -80,6 +84,8 @@ it("lists the boot stick, fixed USB, SATA, NVMe and eMMC with actual partition n
   for (const kname of ["zram0", "nbd0"]) rows.push({ type: "disk", kname });
   disk("mmcblk0boot0", null);
   disk("mmcblk0rpmb", null);
+  disk("mmcblk0gp0", "mmc");
+  disk("mtdblock0", null);
   const list = read();
   expect(list.map((d) => [d.observation.attachment, d.contents])).toEqual([
     ["installer", "unknown"],
@@ -106,14 +112,15 @@ it("keeps unclear and hot-pluggable media out of unattended comparisons", () => 
   disk("nvme0n1", "nvme").hotplug = true;
   disk("nvme1n1", "nvme", "bridge");
   writeFileSync(join(realpathSync(join(sysBlock, "nvme1n1")), "../removable"), "removable");
-  disk("mmcblk1", null);
+  disk("mmcblk1", "mmc");
   writeFileSync(join(sysBlock, "mmcblk1/device/type"), "SD");
+  disk("mmcblk2", "mmc");
   disk("sdc", "sata").rm = true;
   expect(
     read()
       .slice(1)
       .map((d) => d.observation.attachment),
-  ).toEqual(["unknown", "external", "unknown", "unknown", "external", "unknown"]);
+  ).toEqual(["unknown", "external", "unknown", "unknown", "external", "unknown", "unknown"]);
   expect(compared).toEqual([]);
 });
 it("refuses missing or ambiguous boot ancestry and wrong partition nodes", () => {
@@ -122,6 +129,14 @@ it("refuses missing or ambiguous boot ancestry and wrong partition nodes", () =>
   rows.push({ ...rows[1], pkname: "sdb", path: sourceRoot });
   expect(() => read()).toThrow();
   rows.pop();
+  const second = disk("sdb", "usb");
+  part(second, "2");
+  rows.push({ ...rows.at(-1) });
+  expect(() => read()).toThrow();
+  rows.pop();
+  const stick = rows.shift();
+  expect(() => read()).toThrow();
+  rows.unshift(stick);
   part(disk("nvme0n1", "nvme"), "3");
   expect(() => read()).toThrow();
 });
@@ -146,4 +161,35 @@ it("rechecks the first drive's identity after probing the last", () => {
       },
     }),
   ).toThrow();
+});
+
+it("leaves a virtual NVMe subsystem with no physical ancestry unclear", () => {
+  const { disk, read, compared } = setup();
+  disk("nvme0n1", "nvme", "virtual/nvme-subsystem");
+  expect(read()[1].observation.attachment).toBe("unknown");
+  expect(compared).toEqual([]);
+});
+
+it("gives the next drive fresh probe time after a long comparison", () => {
+  const { disk, read, run } = setup();
+  disk("sdb", "sata");
+  disk("sdc", "sata");
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+  onTestFinished(() => {
+    clock.mockRestore();
+    execFileSync.mockReset();
+  });
+  execFileSync.mockImplementation((cmd, args, options) => {
+    if (cmd === "cmp") {
+      now += 14000;
+      if (options?.timeout) throw new Error("comparison timed out");
+    }
+    return run(cmd, args);
+  });
+  expect(read({ run: undefined, compare: undefined }).map((d) => d.contents)).toEqual([
+    "unknown",
+    "blank",
+    "blank",
+  ]);
 });
