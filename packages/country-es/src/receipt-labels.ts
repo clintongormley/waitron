@@ -1,4 +1,4 @@
-import { DOCUMENT_LABELS } from "@waitron/shared/src/i18n/document-labels.js";
+import { DOCUMENT_LABELS } from "@waitron/shared";
 import type { ReceiptLabels } from "@waitron/country";
 
 /**

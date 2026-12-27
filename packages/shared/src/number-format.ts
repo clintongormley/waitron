@@ -16,6 +16,12 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions):
   return formatter;
 }
 
+export function moneySpacing(value: string, locale: string): string {
+  return /^gl(?:-|$)/i.test(locale)
+    ? value.replace(/[\u{a0}\u{202f}](?=€)/gu, " ")
+    : value.replace(/[\u{a0}\u{202f}]/gu, " ");
+}
+
 export function formatDecimalNumber(
   value: number,
   locale: string,

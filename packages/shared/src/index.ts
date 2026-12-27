@@ -63,7 +63,6 @@ export { centsToDecimal, decimalToCents, rawCentsToDecimal, stringToCents } from
 export {
   currencySymbol,
   formatMoney,
-  moneySpacing,
   formatWholeEuros,
   type CurrencySymbol,
 } from "./money-format.js";
@@ -79,7 +78,7 @@ export {
   normalizeIban,
   type IbanProblem,
 } from "./iban.js";
-export { formatDecimalNumber, numberFormat } from "./number-format.js";
+export { formatDecimalNumber, moneySpacing, numberFormat } from "./number-format.js";
 export { formatRelativeTime } from "./i18n/relative-time-format.js";
 export { formatPercent } from "./percent-format.js";
 export { guestTipAmount, guestTipOptions, type GuestTipOption } from "./guest-tip.js";
@@ -696,6 +695,7 @@ export {
 export { guestMenuWords, reportContentUrl } from "./i18n/guest-menu.js";
 export { RESET_BOX, RECOVERY_RESET } from "./i18n/reset-box.js";
 export { DASHBOARD_NAMES } from "./i18n/app-names.js";
+export { DOCUMENT_LABELS } from "./i18n/document-labels.js";
 export { NEW_TAB_LINK_LABELS } from "./i18n/link-labels.js";
 export { allergenKindName, allergenLabel, allergenName, dietName } from "./i18n/nutrition-names.js";
 
