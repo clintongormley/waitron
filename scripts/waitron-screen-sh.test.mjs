@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-vi.setConfig({ testTimeout: 15_000 });
+vi.setConfig({ testTimeout: 90_000 });
 
 let home;
 beforeEach(() => {
@@ -27,8 +27,33 @@ beforeEach(() => {
         *) echo '{"available":true}' ;;
       esac
       echo 200 ;;
-    *http://127.0.0.1/ca.crt) [ "$FAIL" != fetch ] || exit 22; echo "$CERT" ;;
+    *http://127.0.0.1/ca.crt)
+      if [ -f "$HOME/poll" ]; then
+        case "$(cat "$HOME/poll")" in
+          1) echo "$CERT" ;;
+          2) exit 22 ;;
+          3) echo malformed ;;
+          4) echo mismatch ;;
+          5) echo replacement ;;
+        esac
+        exit
+      fi
+      [ "$FAIL" != fetch ] || exit 22; echo "$CERT" ;;
     *https://waitron.local/box-screen)
+      if [ -f "$HOME/poll" ]; then
+        for opt do
+          if [ "$opt" = --cacert ]; then
+            case "$(cat "$2")" in
+              malformed) exit 77 ;;
+              mismatch) exit 60 ;;
+              replacement) echo 503; exit 0 ;;
+              *) exit 99 ;;
+            esac
+          fi
+          shift
+        done
+        exit 99
+      fi
       [ "$FAIL" != verify ] || exit 60
       if [ "$FAIL" = waiting ]; then
         for opt do
@@ -61,9 +86,39 @@ if [ "$FAIL" = touched ]; then sh -c "$5"; fi
 case "$FAIL" in touched|untouched) sh -c "$8" ;; esac`,
     { mode: 0o755 },
   );
-  stub("sleep", "exit 0");
+  writeFileSync(
+    join(home, "sleep"),
+    `#!/bin/sh
+if [ "$1" = 1 ]; then echo "sleep 1" >> "$HOME/events"; exit 0; fi
+[ "$1" = 10 ] && [ "$FAIL" = rotate ] || exit 1
+for i in $(seq 1 500); do
+  [ ! -f "$HOME/running" ] || break
+  /bin/sleep 0.02
+done
+[ -f "$HOME/running" ] || exit 1
+n=0
+[ ! -f "$HOME/poll" ] || n=$(cat "$HOME/poll")
+[ "$n" -lt 5 ] || exit 1
+echo "$((n+1))" > "$HOME/poll"`,
+    { mode: 0o755 },
+  );
   stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
-  stub("chromium", 'cat "$HOME/.pki/nssdb/cert9.db"; [ "$FAIL" != crash ]');
+  stub(
+    "chromium",
+    `cat "$HOME/.pki/nssdb/cert9.db"
+if [ "$FAIL" = rotate ]; then
+  touch "$HOME/running"
+  for i in $(seq 1 500); do
+    if grep -q 'labwc --exit' "$HOME/events"; then
+      echo released >> "$HOME/events"
+      exit 0
+    fi
+    /bin/sleep 0.02
+  done
+  exit 1
+fi
+[ "$FAIL" != crash ]`,
+  );
 });
 afterEach(() => rmSync(home, { recursive: true }));
 
@@ -78,7 +133,7 @@ function launch(fail = "", certificate = "current", address = "", action = "") {
       CERT: certificate,
     },
     encoding: "utf8",
-    timeout: 5000,
+    timeout: 30_000,
   });
   return { ...result, events: readFileSync(join(home, "events"), "utf8") };
 }
@@ -137,6 +192,17 @@ it.each(["", "setup", "offline", "malformed", "redirect"])(
     expect(calls.includes("labwc --exit")).toBe(fail === "");
   },
 );
+
+it("a verified replacement ends the untouched session", () => {
+  const result = launch("rotate");
+  expect(result.events).toContain("released");
+  expect(result.status, result.stderr).toBe(0);
+  expect(readFileSync(join(home, "box-ca.pem"), "utf8").trim()).toBe("current");
+  expect(result.events).toMatch(/labwc --exit\nreleased\n.*labwc --exit\n$/);
+  const beforeExit = result.events.split("labwc --exit")[0];
+  expect(beforeExit.match(/ca\.crt/g)).toHaveLength(6);
+  expect(beforeExit.match(/curl .*https:\/\/waitron\.local\/box-screen/g)).toHaveLength(4);
+});
 
 it("opens the restore clock page when verified HTTPS answers 503", () => {
   const result = launch("waiting");

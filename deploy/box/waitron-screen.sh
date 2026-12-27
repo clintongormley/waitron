@@ -11,6 +11,31 @@ if [ "${1-}" = idle ]; then
   exit
 fi
 
+ca="$HOME/box-ca.pem"
+fetch_authority() {
+  curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt
+}
+
+verify() {
+  code=$(curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
+    --header 'Accept: text/html' --cacert "$1" -o /dev/null -w '%{http_code}' https://waitron.local/box-screen) || return $?
+  # A restored box serves its clock confirmation page with HTTP 503.
+  case "$code" in 2??|3??|503) ;; *) return 22 ;; esac
+}
+
+watch_authority() {
+  candidate="$profile/candidate.pem"
+  # The local file can change before the server starts using its new certificate.
+  while sleep 10 && kill -0 "$$" 2>/dev/null; do
+    fetch_authority > "$candidate" || continue
+    cmp -s "$ca" "$candidate" && continue
+    verify "$candidate" || continue
+    kill -0 "$$" 2>/dev/null || return 0
+    labwc --exit
+    return
+  done
+}
+
 if [ "${1-}" = browser ]; then
   # The service restarts the entire session, including after a browser crash.
   trap 'labwc --exit' EXIT
@@ -23,6 +48,7 @@ if [ "${1-}" = browser ]; then
       timeout 600 '[ -f "$used" ] && '"$0 idle" &
     # Let the short timer arm before Chromium can accept input.
     sleep 1
+    watch_authority &
   fi
   chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
     --no-first-run --no-default-browser-check --no-proxy-server "$@" \
@@ -36,12 +62,8 @@ if [ -n "${SCREEN_URL:-}" ]; then
 fi
 
 # Leave the startup display in place until the box answers over verified HTTPS.
-ca="$HOME/box-ca.pem"
-curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt > "$ca"
-code=$(curl -q --noproxy '*' -sS --max-time 10 --resolve waitron.local:443:127.0.0.1 \
-  --header 'Accept: text/html' --cacert "$ca" -o /dev/null -w '%{http_code}' https://waitron.local/box-screen)
-# A restored box serves its clock confirmation page with HTTP 503.
-case "$code" in 2??|3??|503) ;; *) exit 22 ;; esac
+fetch_authority > "$ca"
+verify "$ca"
 
 db="$HOME/.pki/nssdb"
 mkdir -p "$db"

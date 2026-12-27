@@ -15,7 +15,10 @@ can keep the screen on “This box is being set up” after the phone closes the
 The image still needs the service installed and enabled and the choice of Dashboard
 or till. Till mode needs to keep the device proof across restarts. An empty profile
 would lose the pairing. Include `swayidle` when installing the service. The browser starts with an
-empty profile. An untouched screen stays open. After you use the screen, ten minutes
+empty profile. When the box’s certificate authority changes, the launcher checks
+that the new authority verifies the local HTTPS page before restarting the browser.
+This also works without input. Otherwise an untouched screen stays open.
+After you use the screen, ten minutes
 without input restart the browser if the box confirms it is serving. If the box does
 not answer, the screen stays open until another period of inactivity after input
 or a restart. On an old box showing the new Dashboard after
