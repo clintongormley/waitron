@@ -302,7 +302,7 @@ export class TillPayViews {
           this.#takeOffSent = undefined;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
           if (keep?.refundDifference)
-            await bookingDifferenceRefunded(refunds().app, bill, open, taken, keep);
+            await bookingDifferenceRefunded(refunds().app, open, taken, keep);
         }}
         .zeroClose=${counterZeroPay(
           open,

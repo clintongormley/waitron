@@ -6,6 +6,7 @@ import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { readRefundDrawer } from "@waitron/ui";
 import { TillApp } from "./till-app.js";
 import { setLocale } from "./i18n/t.js";
+import type { TillApi } from "./api/client.js";
 import type { BillPaymentView, WaitingBookingPayment } from "./api/payments-api.js";
 import {
   balanceOf,
@@ -391,12 +392,19 @@ it.each([
   "Take off",
   "Keep",
   "Keep cancel",
+  "Refund",
   "Cancel",
   "save refused",
   "Pay closed",
   "staff changed",
 ])("%s when applying an advance asks about allergies", async (mode) => {
-  const keep = mode.startsWith("Keep");
+  const refund = mode === "Refund";
+  const keep = refund || mode.startsWith("Keep");
+  const button = `[data-take-off-${refund ? "refund" : "keep"}]`;
+  const asked = {
+    expectedKept: "200.00",
+    ...(refund && { refundDifference: "outside_waitron" as const }),
+  };
   const cancel = mode === "Cancel" || mode === "Keep cancel";
   const total = keep ? "800.00" : "1000.00";
   let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
@@ -444,8 +452,8 @@ it.each([
   await click("[data-take-off-confirm]");
   const override = { personId: "boss", pin: "1234" };
   if (keep) {
-    await click("[data-take-off-keep]");
-    await click("[data-take-off-keep]");
+    await click(button);
+    await click(button);
   }
   const question = () => el.shadowRoot!.querySelector("till-party-allergy-dialog");
   await expect.poll(question).not.toBeNull();
@@ -485,7 +493,7 @@ it.each([
     "wo-4",
     expect.any(String),
     acme.saleId,
-    keep ? { expectedKept: "200.00" } : undefined,
+    keep ? asked : undefined,
   ]);
   expect(takeOffBookingPayment.mock.calls[first + 1]).toEqual(
     takeOffBookingPayment.mock.calls[first],
@@ -496,8 +504,9 @@ it.each([
       new CustomEvent("override-confirm", { detail: override }),
     );
     await vi.waitFor(() => expect(takeOffBookingPayment).toHaveBeenCalledTimes(4));
-    expect(takeOffBookingPayment.mock.calls[3]![3]).toEqual({ override, expectedKept: "200.00" });
+    expect(takeOffBookingPayment.mock.calls[3]![3]).toEqual({ override, ...asked });
   }
+  if (refund) return;
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("0.00");
 });
 
@@ -542,7 +551,7 @@ it("updates the table when Take off succeeds after Pay closes", async () => {
 });
 
 const orderSays = (el: TillApp) =>
-  text(tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]"));
+  tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
 
 /** Refund the difference open on a bill of 500.00, `lost` when its first answer never arrives. */
 async function openRefundDifference(
@@ -553,12 +562,19 @@ async function openRefundDifference(
 ) {
   let owed = balanceOf({ total: "500.00", outstanding: "500.00", bookingPaymentsWaiting: [acme] });
   const nothing = { total: "500.00", received: "500.00", outstanding: "0.00", status };
+  const takeOff = async (...[, , , keep]: Parameters<TillApi["takeOffBookingPayment"]>) => {
+    const at = { createdAt: takenOff.createdAt, completedAt: takenOff.createdAt };
+    const back = { appliedAmount: "500.00", tipAmount: "0.00", reason: "Overpaid", ...at };
+    const ids = { id: "r-1", paymentId: takenOff.id, submissionId: "s-2" };
+    const refund = { ...ids, ...back, state: "completed", method: keep?.refundDifference } as const;
+    return (owed = balanceOf({ ...nothing, payments: [{ ...takenOff, refunds: [refund] }] }));
+  };
   const takeOffBookingPayment = vi
-    .fn(async () => (owed = balanceOf(nothing)))
+    .fn(takeOff)
     .mockRejectedValueOnce({ code: "bill.overpaid", status: 409 });
   if (lost)
-    takeOffBookingPayment.mockImplementationOnce(async () => {
-      owed = balanceOf(nothing);
+    takeOffBookingPayment.mockImplementationOnce(async (...sent) => {
+      await takeOff(...sent);
       throw new TypeError("Failed to fetch");
     });
   const printReceipt = vi.fn().mockResolvedValue(undefined);
@@ -589,12 +605,12 @@ async function openRefundDifference(
 }
 
 it.each([
-  ["cash", "settled", undefined, undefined, `Refunded ${money("500.00")} in cash.`],
-  ["outside_waitron", "open", "cash", undefined, `Refunded ${money("500.00")} outside Waitron.`],
-  ["cash", "settled", "cash", undefined, `Refunded ${money("500.00")} in cash.`],
-  ["cash", "settled", "cash", "bar", `Refunded ${money("500.00")} in cash.`],
+  ["cash", "settled", undefined, undefined, "Refunded in cash"],
+  ["outside_waitron", "open", "cash", undefined, "Refunded outside Waitron"],
+  ["cash", "settled", "cash", undefined, "Refunded in cash"],
+  ["cash", "settled", "cash", "bar", "Refunded in cash"],
 ] as const)(
-  "Refund the difference by %s with the bill then %s, after no answer to %s, from the drawer %s, closes Pay, says so under Paid and prints a closed bill's receipt",
+  "Refund the difference by %s with the bill then %s, after no answer to %s, from the drawer %s, closes Pay, says so in View payments alone and prints a closed bill's receipt",
   async (way, status, lost, drawer, message) => {
     localStorage.clear();
     const opened = await openRefundDifference(lost ?? way, status, lost !== undefined, drawer);
@@ -611,10 +627,20 @@ it.each([
       expect(ids()[1] === ids()[0]).toBe(lost === way);
     }
 
-    await vi.waitFor(() => expect(orderSays(el)).toBe(message));
+    await vi.waitFor(() => expect(tableOrder(el).billBalance?.outstanding).toBe("0.00"));
+    await flush(el);
+    expect(orderSays(el)).toBeNull();
     expect(readRefundDrawer([{ id: "bar", name: "Bar" }])).toBe(drawer ?? null);
     expect(el.shadowRoot!.querySelector("[data-nfc-notice]")).toHaveProperty("open", false);
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(printReceipt).toHaveBeenCalledTimes(status === "settled" ? 1 : 0);
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-view-payments]")!.click();
+    const rows = () => [...(dialog(el)?.shadowRoot!.querySelectorAll("[data-history]") ?? [])];
+    await vi.waitFor(() =>
+      expect(rows()).toContainEqual(
+        expect.objectContaining({ label: message, value: `−${money("500.00")}` }),
+      ),
+    );
+    expect(orderSays(el)).toBeNull();
   },
 );

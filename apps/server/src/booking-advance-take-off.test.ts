@@ -742,11 +742,12 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("booked");
   });
 
-  it.each(["10.00", "12.00", "5.00", "cancel", "discard"])(
+  it.each(["10.00", "12.00", "refund", "5.00", "cancel", "discard"])(
     "checks allergies before applying a booking advance at a pay-first table (%s)",
     (mode) =>
       withTablePayFirst(venue, async () => {
-        const amount = mode === "cancel" || mode === "discard" ? "10.00" : mode;
+        const refund = mode === "refund";
+        const amount = refund ? "12.00" : mode === "cancel" || mode === "discard" ? "10.00" : mode;
         const day = venueToday();
         const tableId = (
           await inTx(venue, (tx) =>
@@ -824,7 +825,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             advanceSaleId: advance,
             ...(keep
               ? {
-                  keepDifference: true,
+                  ...(refund ? { refundDifference: "cash" } : { keepDifference: true }),
                   expectedKept: "2.00",
                   ...(approved ? { override: { personId: venue.adminId, pin: "1234" } } : {}),
                 }
@@ -907,13 +908,13 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
               status: 200,
               json: {
                 status: "settled",
-                payments: [{ applied: "10.00" }],
+                payments: [{ applied: refund ? "12.00" : "10.00" }],
                 bookingPaymentsWaiting: expect.not.arrayContaining([
                   expect.objectContaining({ saleId: advance }),
                 ]),
               },
             });
-        expect(await kept()).toHaveLength(keep ? 1 : 0);
+        expect(await kept()).toHaveLength(keep && !refund ? 1 : 0);
         expect(read()).toEqual([
           { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 },
         ]);
