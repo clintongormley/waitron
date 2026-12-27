@@ -1221,3 +1221,80 @@ it.each([
     }
   },
 );
+
+describe("the approved Cloud download", () => {
+  async function reviewed() {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    const file = await client.preview(async (request) => request.artifactPath, point.id);
+    return { f, client, file };
+  }
+
+  it("downloads once through Review and restore but uses fresh authority each time", async () => {
+    const { f, client, file } = await reviewed();
+    await client.preview(async (request) => {
+      expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+    }, point.id);
+    f.rewrite = (action, result) =>
+      action === "read" ? { ...result, recoveryKey: "fresh" } : result;
+    await client.restore(async (request) => {
+      expect(request.recoveryKey).toBe("fresh");
+      expect(await readFile(request.artifactPath, "utf8")).toBe("archive");
+    }, point.id);
+    expect(f.options.download).toHaveBeenCalledOnce();
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it.each(["revoked", "changed", "cancelled", "damaged", "checker"])(
+    "discards the reviewed download when %s and obtains a new grant on retry",
+    async (fault) => {
+      const { f, client, file } = await reviewed();
+      await expect(readFile(file, "utf8")).resolves.toBe("archive");
+      const stop = new AbortController();
+      if (fault === "revoked") f.expired = true;
+      if (fault === "changed")
+        f.rewrite = (action, result) =>
+          action === "info"
+            ? { ...result, point: older, verification: verification(older) }
+            : result;
+      if (fault === "checker")
+        f.rewrite = (action, result) =>
+          action === "info" ? { ...result, verification: null } : result;
+      if (fault === "cancelled") stop.abort();
+      if (fault === "damaged") await writeFile(file, "invalid");
+      const use = vi.fn(async () => {});
+      await expect(client.preview(use, point.id, stop.signal)).rejects.toThrow();
+      expect(use).not.toHaveBeenCalled();
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      f.expired = false;
+      f.rewrite = (action, result) =>
+        action === "read" ? { ...result, recoveryKey: "retry" } : result;
+      await client.restore(async (request) => {
+        expect(request.recoveryKey).toBe("retry");
+      }, point.id);
+      expect(f.options.download).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("drops the reviewed archive when reopening setup shows approval is pending", async () => {
+    const { client, file } = await reviewed();
+    expect((await client.start()).state).toBe("awaiting_owner");
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("removes an idle download at the Cloud operation deadline", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const { file } = await reviewed();
+      expect(await readFile(file, "utf8")).toBe("archive");
+      await vi.advanceTimersByTimeAsync(60 * 60_000 + 1);
+      await vi.waitFor(async () => {
+        await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

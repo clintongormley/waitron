@@ -576,12 +576,14 @@ export function createSetupRecoveryPreparation(
   };
   const fromCloud = <T>(
     source: { pointId: string; masterKey: string },
+    signal: AbortSignal | undefined,
     use: (copy: ValidatedArtifact) => Promise<T>,
   ): Promise<T> => {
     if (options.cloudRecovery === undefined) throw new AppError("setup.not_ready", {});
     return options.cloudRecovery.preview(
       (input) => fromArchive({ ...input, masterKey: source.masterKey }, use),
       source.pointId,
+      signal,
     );
   };
   const prepare: PrepareRecovery = async (source, request, hold, client, signal) => {
@@ -598,7 +600,7 @@ export function createSetupRecoveryPreparation(
       );
     }
     if (source.kind === "cloud") {
-      return fromCloud(source, (copy) =>
+      return fromCloud(source, signal, (copy) =>
         interactive.prepare(copy, copy.sourceId!, request, hold, client),
       );
     }
@@ -676,7 +678,7 @@ export function createSetupRecoveryPreparation(
       return useStaged(source.stagedId, undefined, (entry) =>
         checkLive({ ...entry.copy, databasePath: entry.working }),
       );
-    return fromCloud(source, checkLive);
+    return fromCloud(source, signal, checkLive);
   };
   const clearStaged = async () => {
     const entry = staged;

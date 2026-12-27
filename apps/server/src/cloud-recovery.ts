@@ -227,12 +227,33 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   if (options.environment === "production" && options.snapshotProtocol !== 2) refuseLocally();
   const path = join(options.stateDir, CLOUD_RECOVERY_FILE);
   const fetchImpl = options.fetch ?? fetch;
+  // Only encrypted bytes survive Review. Every use needs a fresh grant and verification.
+  let held:
+    | {
+        scratch: string;
+        requestId: string;
+        point: CloudRecoveryPoint;
+        verification: SnapshotRecoveryVerification;
+        until: number;
+        timer: NodeJS.Timeout;
+      }
+    | undefined;
+  async function discard() {
+    const entry = held;
+    if (!entry) return;
+    held = undefined;
+    clearTimeout(entry.timer);
+    await rm(entry.scratch, { recursive: true, force: true });
+  }
   let active = false;
   async function locked<T>(fn: () => Promise<T>): Promise<T> {
     if (active) refuseLocally();
     active = true;
     try {
       return await fn();
+    } catch (error) {
+      await discard();
+      throw error;
     } finally {
       active = false;
     }
@@ -547,8 +568,10 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   async function withSelectedArchive<T>(
     expectedPointId: string,
     use: (request: ArchiveFileRestoreRequest, state: SavedState) => Promise<T>,
+    keep = false,
     stop?: AbortSignal,
   ): Promise<T> {
+    stop?.throwIfAborted();
     const state = await readForSetup();
     if (!state || state.phase) refuseLocally();
     const current = await statusOf(state, "status");
@@ -584,22 +607,38 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     checkedVerification(state, result, granted);
     const grant = result as unknown as Grant;
     const stagingDir = join(options.stateDir, RESTORE_STAGING_DIR);
-    let scratch: string | undefined;
+    if (
+      held &&
+      (held.requestId !== state.requestId ||
+        !isDeepStrictEqual(held.point, p) ||
+        !verification ||
+        !sameSnapshotRecoveryVerification(held.verification, verification) ||
+        held.until <= Date.now())
+    )
+      await discard();
+    const previous = held;
+    held = undefined;
+    clearTimeout(previous?.timer);
+    let scratch = previous?.scratch;
     try {
-      try {
-        await mkdir(stagingDir, { recursive: true, mode: 0o700 });
-        const free = await freeBytes(stagingDir);
-        if (free === null || free - START_FREE_SPACE_FLOOR < p.size)
-          throw new AppError("restore.archive_resource_limit", {});
-        scratch = await mkdtemp(join(stagingDir, ARCHIVE_DOWNLOAD_PREFIX));
-      } catch (error) {
-        if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? ""))
-          throw new AppError("restore.archive_resource_limit", {});
-        throw error;
+      if (!scratch) {
+        try {
+          await mkdir(stagingDir, { recursive: true, mode: 0o700 });
+          const free = await freeBytes(stagingDir);
+          if (free === null || free - START_FREE_SPACE_FLOOR < p.size)
+            throw new AppError("restore.archive_resource_limit", {});
+          scratch = await mkdtemp(join(stagingDir, ARCHIVE_DOWNLOAD_PREFIX));
+        } catch (error) {
+          if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? ""))
+            throw new AppError("restore.archive_resource_limit", {});
+          throw error;
+        }
+        const destination = join(scratch, "archive");
+        if (options.download) await options.download(grant, destination);
+        else await downloadArchive(grant, destination, options.storageCa, stop);
       }
+      stop?.throwIfAborted();
       const artifactPath = join(scratch, "archive");
-      if (options.download) await options.download(grant, artifactPath);
-      else await downloadArchive(grant, artifactPath, options.storageCa, stop);
       if (
         (await stat(artifactPath)).size !== p.size ||
         (await recoveryArchiveFileSourceId(artifactPath)) !== p.digest
@@ -615,7 +654,8 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         unavailable();
       checkedVerification(state, after, p);
       assertCurrent(state);
-      return await use(
+      stop?.throwIfAborted();
+      const value = await use(
         {
           kind: "archive-file",
           artifactPath,
@@ -626,6 +666,18 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         },
         state,
       );
+      if (keep && verification) {
+        stop?.throwIfAborted();
+        const until = Math.min(Date.parse(after.operationExpiresAt), Date.now() + 60 * 60_000);
+        if (until > Date.now()) {
+          const timer = setTimeout(() => {
+            if (held?.timer === timer) void discard().catch(() => {});
+          }, until - Date.now()).unref();
+          held = { scratch, requestId: state.requestId, point: p, verification, until, timer };
+          scratch = undefined;
+        }
+      }
+      return value;
     } finally {
       if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
     }
@@ -682,14 +734,18 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
           await save(state);
         }
         if (state.phase) refuseLocally();
-        return statusOf(state, "start");
+        const current = await statusOf(state, "start");
+        if (!current.point || current.point.id !== held?.point.id) await discard();
+        return current;
       });
     },
     async status(): Promise<CloudRecoveryView> {
       return locked(async () => {
         const state = await readForSetup();
         if (!state) refuseLocally();
-        return statusOf(state, "status");
+        const current = await statusOf(state, "status");
+        if (!current.point || current.point.id !== held?.point.id) await discard();
+        return current;
       });
     },
     async points(): Promise<CloudRecoveryView> {
@@ -697,6 +753,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     },
     async select(pointId: string, venueId: string): Promise<CloudRecoveryView> {
       return locked(async () => {
+        await discard();
         const state = await choiceState();
         let result: unknown;
         try {
@@ -722,6 +779,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     },
     async startAgain(): Promise<CloudRecoveryView> {
       return locked(async () => {
+        await discard();
         const old = await readForSetup();
         if (old) {
           if (old.phase) refuseLocally();
@@ -738,7 +796,9 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       expectedPointId: string,
       stop?: AbortSignal,
     ): Promise<T> {
-      return locked(() => withSelectedArchive(expectedPointId, (request) => review(request), stop));
+      return locked(() =>
+        withSelectedArchive(expectedPointId, (request) => review(request), true, stop),
+      );
     },
     async restore(
       stage: (request: ArchiveFileRestoreRequest) => Promise<void>,
