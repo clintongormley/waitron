@@ -1187,7 +1187,7 @@ export function drawerCloseAlertSource(): AlertSource {
     permission: "report.view",
     async read({ tx, now }): Promise<readonly OngoingAlert[]> {
       const drawers = await readDrawerCloseReminders(tx, await readVenueClock(tx), now);
-      return drawers.map(({ id, name, since, needsTill }) => {
+      return drawers.map(({ id, name, since, needsTill, businessDay }) => {
         const alert = {
           key: `drawer.close_overdue:${id}:${since}`,
           params: { drawer: name },
@@ -1196,7 +1196,12 @@ export function drawerCloseAlertSource(): AlertSource {
         } as const;
         return needsTill
           ? { ...alert, code: "drawer.close_overdue_unassigned", screen: "devices" }
-          : { ...alert, code: "drawer.close_overdue", screen: "sales" };
+          : {
+              ...alert,
+              code: "drawer.close_overdue",
+              screen: "sales",
+              params: { drawer: name, businessDay },
+            };
       });
     },
   };

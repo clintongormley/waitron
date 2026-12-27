@@ -8,6 +8,7 @@ export const galicianPay = {
     "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",
   "copied_bill.close": "Pecha como pagada no servidor anterior",
   "copied_bill.heading": "Pagou esta mesa?",
+  "copied_bill.counter": "Pagouse este pedido?",
   "copied_bill.guest": "Pagou o cliente no servidor anterior?",
   "copied_bill.sumup": "Se o cliente pagou en liña, o pagamento está en SumUp.",
   "copied_bill.answer_late": "O pedido cambiou. A túa resposta chegou demasiado tarde.",

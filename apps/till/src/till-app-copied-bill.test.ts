@@ -541,6 +541,9 @@ it("asks before Pay on a Counter order from the copy, naming an unnamed one Coun
   const el = await payHeldCounterOrder(true);
   await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
   expect(sheet(el)!.bill.label).toBe(t("station.counter"));
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(
+    "Has this order been paid?",
+  );
   expect(dialog(el)).toBeNull();
   expect(api.previewBillPayment).not.toHaveBeenCalled();
   const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;

@@ -61,6 +61,9 @@ export class CopiedBillsList extends LitElement {
         white-space: normal;
         overflow-wrap: anywhere;
       }
+      wt-data-table::part(answer) {
+        max-inline-size: var(--wt-cell-name-max-width);
+      }
       wt-data-table::part(mark) {
         color: var(--wt-color-text-muted);
       }
@@ -152,7 +155,7 @@ export class CopiedBillsList extends LitElement {
     const time = this.#time(answer.at);
     const who = answer.by === null ? time : `${answer.by}, ${time}`;
     return html`<span part="value">${ending}</span
-      ><span part="mark"
+      ><span part="mark answer"
         >${answer.kind === "normal" ? fill("copied_bills.normal_answer", { answer: who }) : who}</span
       >`;
   }

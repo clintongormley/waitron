@@ -275,6 +275,7 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
+    if (surface === "counter") target.counter = true;
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
     const readInsets =

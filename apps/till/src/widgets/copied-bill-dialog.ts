@@ -21,6 +21,7 @@ export interface CopiedBill {
     timeZone: string;
   };
   label: string;
+  counter?: true;
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
   reopened?: true;
@@ -294,7 +295,13 @@ export class TillCopiedBillDialog extends LitElement {
   override render() {
     const heading = this.bill.collection
       ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
-      : t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
+      : t(
+          this.step === "number"
+            ? "copied_bill.paid"
+            : this.bill.counter
+              ? "copied_bill.counter"
+              : "copied_bill.heading",
+        );
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
     return html`<wt-step-sheet
       ${trackDialog()}

@@ -7,6 +7,7 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed_full":
     "Es corregeix la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
+  "copied_bill.counter": "Ja s’ha pagat aquesta comanda?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
   "copied_bill.sumup": "Si el client ha pagat en línia, el pagament és a SumUp.",
   "copied_bill.answer_late": "La comanda ha canviat. La teva resposta ha arribat massa tard.",
@@ -383,6 +384,7 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.counter": "Ja s’ha pagat esta comanda?",
   "floor.job_receipt_to_correct": "Corregix el tiquet",
   "floor.job_invoice_to_correct": "Corregix la factura",
   "floor.job_to_correct_short": "Corregix",

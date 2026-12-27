@@ -1361,7 +1361,7 @@ des de la franja de comptes a dalt de **Cerca un compte** i cobra-hi la resta. L
 o plats pagats pendents de servir. Serveix els plats que queden i tria **Tanca la taula** quan
 tothom hagi acabat.
 
-Si els clients tornen per repartir el compte, o si el vas registrar per error, torna’l a obrir. Mentre la taula
+Si vas tancar un compte sense cobrar-lo, torna’l a obrir si els clients tornen per repartir-lo o si el vas tancar per error. Mentre la taula
 continuï oberta, obre **⋮** i tria **Reobre el compte** sota aquell compte. Si la taula ja està tancada, obre
 el compte a **Cerca un compte**, tria **Reobre el compte** i selecciona **El taulell** o una taula lliure o ocupada
 a **Reobre a**. El compte es torna a obrir allà. Al taulell s’obre com una comanda de Taulell i
@@ -1457,7 +1457,7 @@ Cobra amb **Cobra** com sempre, tot de cop o per parts.
 Després d’un canvi d’emergència o d’una restauració, aquest servidor comença a partir d’una còpia de les dades de l’antic servidor. Un compte
 obert en aquella còpia pot haver-se pagat més tard a l’antic servidor. Per això, abans de cobrar, imprimir,
 reobrir o tancar un d’aquests comptes, o de moure-hi o treure’n plats, la caixa et pregunta **La taula ja
-ha pagat?** Pregunta-ho als clients i tria una resposta. **Torna al compte**, lliscar cap avall des del tirador o tocar fora de la finestra deixa la pregunta
+ha pagat?** Per a una comanda de Taulell et pregunta **Ja s’ha pagat aquesta comanda?** Pregunta-ho als clients i tria una resposta. **Torna al compte**, lliscar cap avall des del tirador o tocar fora de la finestra deixa la pregunta
 sense respondre. La caixa la torna a fer la pròxima vegada que obris el compte.
 
 - **No ha pagat: compte normal** el torna a deixar com un compte ordinari. Cobra amb **Cobra** com

@@ -215,6 +215,29 @@ it.each([
   },
 );
 
+it("wraps the answer and its time inside How it ended", async () => {
+  const el = await mount(
+    stubApi({
+      listCopiedBills: vi.fn().mockResolvedValue({
+        rows: [
+          row("long", {
+            answer: { ...marta, kind: "normal", by: "Alexandra Garcia Fernandez Rodriguez" },
+          }),
+        ],
+        timeZone: "Europe/Madrid",
+      }),
+    }),
+  );
+  el.style.width = "800px";
+  const mark = rowOf(el, "long").querySelector<HTMLElement>('[part~="mark"]')!;
+  expect(mark.getBoundingClientRect().right).toBeLessThanOrEqual(
+    table(el).getBoundingClientRect().right,
+  );
+  el.style.width = "390px";
+  expect(mark.clientWidth).toBeGreaterThanOrEqual(120);
+  expect(mark.scrollWidth).toBeLessThanOrEqual(mark.clientWidth + 1);
+});
+
 it("marks a bill with two invoices and the old box's VAT, and not one the old box was not paid for", async () => {
   setLocale("en-GB");
   localStorage.setItem("waitron.copied-bills.table:columns", JSON.stringify({ oldInvoice: false }));

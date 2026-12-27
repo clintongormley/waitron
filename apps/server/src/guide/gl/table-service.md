@@ -1478,7 +1478,7 @@ pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea des
 Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
 
-Se volven para repartir a conta ou a rexistraches por erro, reábrea. Se a mesa segue aberta,
+Se pechaches unha conta sen cobrala, reábrea se os clientes volven para repartila ou se a pechaches por erro. Se a mesa segue aberta,
 abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, abre a conta en
 **Busca unha conta**, escolle **Reabre a conta** e en **Reabre en** escolle **O mostrador**
 ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
@@ -1578,7 +1578,7 @@ Cobra con **Cobra** como de costume, dunha vez ou por partes.
 Tras un cambio de emerxencia ou unha restauración, este servidor arranca cunha copia dos datos
 do anterior. Pode que no servidor anterior cobrasen despois unha conta que na copia seguía
 aberta. Por iso, antes de cobrar, imprimir, reabrir ou pechar unha desas contas ou de mover
-pratos a ela ou desde ela, o punto de venda pregúntache **Pagou esta mesa?** Pregúntalles aos
+pratos a ela ou desde ela, o punto de venda pregúntache **Pagou esta mesa?** Para un pedido de Mostrador pregunta **Pagouse este pedido?** Pregúntalles aos
 comensais e escolle unha resposta. Se tocas **Volve á conta**, arrastras a asa cara abaixo ou
 tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima vez que traballes
 con esa conta.

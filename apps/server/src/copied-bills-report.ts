@@ -93,6 +93,7 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
       limit: listed.length,
       orderIn: (id) => sql`${id} in (select value from json_each(${ids}))`,
       includeEmptyBills: true,
+      displayOrderTotal: true,
     },
     await readPendingOff(tx, { bills: listed.map(({ id }) => id) }),
   );

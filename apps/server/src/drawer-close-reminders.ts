@@ -1,4 +1,4 @@
-import { type SQL, and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   deviceNotDeleted,
@@ -75,23 +75,20 @@ async function assignedDrawers(tx: Transaction) {
   return new Set(assignments.values());
 }
 
-function readDrawers(tx: Transaction, condition?: SQL) {
-  return tx
-    .select({ id: printers.id, name: printers.name })
-    .from(printers)
-    .where(
-      and(
-        isReceiptPrinter(),
-        isNull(printers.deletedAt),
-        eq(printers.hasCashDrawer, true),
-        condition,
-      ),
-    )
-    .orderBy(asc(printers.name), asc(printers.id));
-}
+const drawer = and(
+  isReceiptPrinter(),
+  isNull(printers.deletedAt),
+  eq(printers.hasCashDrawer, true),
+);
+const drawerFields = { id: printers.id, name: printers.name };
+const byName = [asc(printers.name), asc(printers.id)];
 
 export async function readRefundDrawers(tx: Transaction) {
-  const drawers = await readDrawers(tx);
+  const drawers = await tx
+    .select(drawerFields)
+    .from(printers)
+    .where(drawer)
+    .orderBy(...byName);
   if (!drawers.length) return [];
   const assigned = await assignedDrawers(tx);
   return drawers.filter(({ id }) => assigned.has(id));
@@ -112,7 +109,7 @@ export async function readDrawerCloseReminders(
     .orderBy(desc(finish.sequence))
     .limit(1);
   const outstanding = tx
-    .select({ id: drawerEntries.id })
+    .select({ at: drawerEntries.recordedAt })
     .from(drawerEntries)
     .where(
       and(
@@ -127,9 +124,21 @@ export async function readDrawerCloseReminders(
           "count",
         ]),
       ),
-    );
-  const drawers = await readDrawers(tx, exists(outstanding));
+    )
+    .orderBy(asc(drawerEntries.sequence))
+    .limit(1);
+  const drawers = await tx
+    .select({ ...drawerFields, started: sql<string>`(${outstanding})` })
+    .from(printers)
+    .where(and(drawer, exists(outstanding)))
+    .orderBy(...byName);
   if (drawers.length === 0) return [];
   const assigned = await assignedDrawers(tx);
-  return drawers.map(({ id, name }) => ({ id, name, since: due, needsTill: !assigned.has(id) }));
+  return drawers.map(({ id, name, started }) => ({
+    id,
+    name,
+    businessDay: businessDayAt(clock, new Date(started)),
+    since: due,
+    needsTill: !assigned.has(id),
+  }));
 }

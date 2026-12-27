@@ -95,6 +95,14 @@ async function openingHours(openingWeekday: number, departments: [string, string
   });
 }
 
+it("links to the first outstanding movement's business day even after another night", async () => {
+  await cash(1000, "2026-11-21T01:00:00.000Z");
+  await cash(500, "2026-11-21T10:00:00.000Z");
+  expect(await warnings("2026-11-22T06:00:00.000Z")).toMatchObject([
+    { screen: "sales", params: { businessDay: "2026-11-20" } },
+  ]);
+});
+
 it("waits one hour after the last department closes, including an overnight close", async () => {
   await openingHours(5, [
     ["Restaurant", "22:00"],

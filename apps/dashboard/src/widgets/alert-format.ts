@@ -1,5 +1,5 @@
 import { encodePathSegment, leftToBrowser } from "@waitron/ui";
-import { formatRecentMinute, type IncidentSource } from "@waitron/shared";
+import { formatRecentMinute, isCalendarDate, type IncidentSource } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
 import {
@@ -138,9 +138,17 @@ export function alertButtons(alert: AlertView, canOpen: (screen: string) => bool
   };
 }
 
-export type AlertDestination = { screen: string; orderId?: string };
+export type AlertDestination = { screen: string; orderId?: string; reportDay?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
+  const day = alert.params.businessDay;
+  if (
+    screen === "sales" &&
+    alert.code === "drawer.close_overdue" &&
+    typeof day === "string" &&
+    isCalendarDate(day)
+  )
+    return { screen, reportDay: day };
   const orderId = alert.params.orderId;
   return screen === "orders" &&
     (alert.area === "invoice_delivery" ||
@@ -173,7 +181,9 @@ export function alertButtonTemplates(
   const destination = screen === null ? null : alertDestination(alert, screen);
   const href = destination?.orderId
     ? `/orders/order/${encodePathSegment(destination.orderId)}`
-    : undefined;
+    : destination?.reportDay
+      ? `/sales/daily-report/${destination.reportDay}`
+      : undefined;
   return html`${
     incidentId === null
       ? nothing

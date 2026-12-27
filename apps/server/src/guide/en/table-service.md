@@ -1359,7 +1359,7 @@ from the bills strip at the top of **Find a bill** and take the rest there. The 
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 
-If the guests come back to split the bill, or it was recorded by mistake, reopen it. While the table
+If you closed a bill without payment, reopen it if the guests return to split it or you closed it by mistake. While the table
 is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
 the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** or a free or seated
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
@@ -1455,7 +1455,7 @@ Take payment with **Pay** as usual, in one go or in parts.
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
 that was open in that copy may have been paid on the old box afterwards, so before you take payment,
 print, reopen or close one of those bills, or move dishes onto or off it, the till asks **Has this
-table paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
+table paid?** For a Counter order it asks **Has this order been paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
 unanswered. The till asks again the next time you work on the bill.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as

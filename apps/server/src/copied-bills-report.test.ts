@@ -11,9 +11,12 @@ import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { closeBillsSoldOnOldBox } from "./copied-bill-return.js";
+import { worksheetText } from "./testing/xlsx-rows.js";
+import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
 import { readCopiedBills } from "./copied-bills-report.js";
 import {
   cashPayment,
+  takeCashContribution,
   inTx,
   provisionBillVenue,
   send,
@@ -251,6 +254,18 @@ it("a bill closed by itself", async () => {
     paid: false,
     correctives: [corrective, rest],
   });
+});
+
+it("includes the separately receipted advance in the copied bill total", async () => {
+  const billId = await sentBill();
+  await takeCashContribution(venue, billId, "7.00", true);
+  await mark();
+  await answer(billId, { answer: "normal" });
+  expect((await cashPayment(venue, venue.cookie, billId, "28.00")).status).toBe(200);
+  const row = await rowOf(billId);
+  expect(row.total).toBe("35.00");
+  const workbook = await renderCopiedBillsWorkbook([row], "en", "Europe/Madrid");
+  expect(worksheetText(workbook)).toMatch(/<c r="E2" t="n"[^>]*><v>35\.00<\/v>/);
 });
 
 it("a bill treated as normal and paid here, then the old box's receipt arrives, then is paid", async () => {

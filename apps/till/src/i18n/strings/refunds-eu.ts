@@ -307,6 +307,7 @@ export const basqueRefunds = {
   "find_page.joined_other": "beste bat",
   "find_page.joined_card_digits": "txartela ··{last4}",
   "copied_bill.heading": "Mahai honek ordaindu du?",
+  "copied_bill.counter": "Eskaera hau ordaindu da?",
   "copied_bill.body":
     "Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator kontu hau. Baliteke gero aurreko Waitron zerbitzarian ordaindu izana.",
   "copied_bill.normal": "Ordaindu gabe: tratatu ohiko kontu gisa",

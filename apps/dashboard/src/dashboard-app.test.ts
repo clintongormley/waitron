@@ -9886,6 +9886,39 @@ describe("alerts in the shell", () => {
     expect(location.pathname).toBe("/printers");
   });
 
+  it("opens the drawer shift's business day from the bell", async () => {
+    const api = alertsApi({
+      getMe: vi.fn().mockResolvedValue(venueViewer(["report.view"])),
+      listAlerts: vi.fn().mockResolvedValue({
+        visible: true,
+        alerts: [
+          {
+            key: "drawer.close_overdue:bar",
+            kind: "ongoing",
+            code: "drawer.close_overdue",
+            params: { drawer: "Bar", businessDay: "2026-11-20" },
+            severity: "warning",
+            since: "2026-11-21T05:00:00Z",
+            area: "drawers",
+            screen: "sales",
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    (bell(el) as AlertsBell).open();
+    await flush(el);
+    const button = firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!;
+    expect(button.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
+      "/sales/daily-report/2026-11-20",
+    );
+    button.click();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("dashboard-sales-screen")?.reportDay)
+      .toBe("2026-11-20");
+  });
+
   it.each([
     ["invoice_delivery", "invoice_delivery.uncertain"],
     ["bills", "bill.excess_refund"],

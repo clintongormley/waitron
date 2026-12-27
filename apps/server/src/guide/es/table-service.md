@@ -1419,7 +1419,7 @@ el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en 
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
-Si los clientes vuelven para dividir la cuenta, o se registró sin pagar por error, reábrela. Mientras
+Si cerraste una cuenta sin cobrarla, reábrela si los clientes vuelven para dividirla o si la cerraste por error. Mientras
 la mesa siga abierta, abre **⋮** y elige **Reabrir cuenta** bajo esa cuenta. Cuando la mesa ya se ha
 cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y después **El mostrador** o
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
@@ -1517,7 +1517,7 @@ Cobra con **Cobrar** como siempre, de una vez o por partes.
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
 del servidor anterior. Una cuenta que estaba abierta en esa copia puede haberse pagado después en el
 servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de esas cuentas, o de
-pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Pregunta a los clientes y elige una respuesta. Para volver sin responder, elige **Volver a la cuenta**, desliza el tirador hacia abajo o toca
+pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Para un pedido de Mostrador pregunta **¿Se ha pagado este pedido?** Pregunta a los clientes y elige una respuesta. Para volver sin responder, elige **Volver a la cuenta**, desliza el tirador hacia abajo o toca
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
 - **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
