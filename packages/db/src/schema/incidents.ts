@@ -53,9 +53,12 @@ export const incidents = table(
     index("incidents_handled_idx").on(t.acknowledgedAt),
     // Box status's wrongly dated sales reads (`apps/server/src/box-health.ts`): one code, by detection.
     index("incidents_code_detected_idx").on(t.code, t.detectedAt),
-    // At most one OPEN incident per (source, device, code, sale, bill), so a repeat of the same
+    // At most one OPEN incident per (source, device, code, sale, bill, found refund), so a repeat of the same
     // problem collides rather than stacking a second alert on the dashboard. Partial on
     // `acknowledged_at is null`, so handled rows accumulate freely.
+    //
+    // `foundRefundId` is the refund an alert of a refund found at the provider names, so each such
+    // refund has its own. The older alerts name theirs `refundId`, which this index does not read.
     //
     // A NULL `device_id`, `sale_id` or `working_order_id` is indexed as the empty string. SQLite has
     // no `NULLS NOT DISTINCT`, and in a SQLite unique index every NULL differs from every other NULL,
@@ -75,6 +78,7 @@ export const incidents = table(
         t.code,
         sql`case when ${t.saleId} is null then '' else ${t.saleId} end`,
         sql`case when ${t.workingOrderId} is null then '' else ${t.workingOrderId} end`,
+        sql`case when ${t.params} ->> 'foundRefundId' is null then '' else ${t.params} ->> 'foundRefundId' end`,
       )
       .where(sql`${t.acknowledgedAt} is null`),
     check("incidents_severity_ck", sql`${t.severity} in ('warning', 'error')`),

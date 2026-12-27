@@ -41,5 +41,6 @@
     "packages/core/src/record-reissue.ts",
     "packages/fiscal-verifactu/src/handover-return.ts"
   ],
-  "returned_sale_bills": ["packages/fiscal-verifactu/src/handover-return.ts"]
+  "returned_sale_bills": ["packages/fiscal-verifactu/src/handover-return.ts"],
+  "returned_refund_matches": ["packages/fiscal-verifactu/src/handover-return-found.ts"]
 }

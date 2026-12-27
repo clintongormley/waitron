@@ -135,6 +135,11 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "the bill held here that each sale the old box handed back was sold on; never corrected",
   ),
   appendOnly(
+    "returned_refund_matches",
+    "ledger",
+    "the refund found at the card provider that each refund the old box handed back is; never corrected",
+  ),
+  appendOnly(
     "sale_line_dishes",
     "ledger",
     "which dish lines each filed sale row stands for; written with the sale, never corrected",

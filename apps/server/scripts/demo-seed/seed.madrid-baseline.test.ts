@@ -504,6 +504,7 @@ const ADDED_TABLES = [
   "takeaway_vat_corrections",
   "copied_bill_answers",
   "returned_sale_bills",
+  "returned_refund_matches",
   "bill_reopenings",
   "booking_advances",
   "password_reset_attempts",

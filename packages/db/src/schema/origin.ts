@@ -8,6 +8,7 @@ export const sourceColumn = enumType(SOURCES);
 export const saleSourceColumn = enumType(SALE_SOURCES);
 export const orderSourceColumn = enumType([...SOURCES, "customer"] as const);
 export const customerSaleSourceColumn = enumType([...SALE_SOURCES, "customer"] as const);
+export const refundSourceColumn = enumType([...SALE_SOURCES, "customer", "payment_check"] as const);
 export const incidentSourceColumn = enumType(INCIDENT_SOURCES);
 
 /**
