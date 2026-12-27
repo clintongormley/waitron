@@ -1330,17 +1330,16 @@ describe("the month's CSV and README", () => {
     expect(TAX_OFFICE_EXPORT_WORDS.en.readme(args)).toMatch(/^Invoices issued in 2026-01,/);
   });
 
-  it.each([
-    ["en", /reissued.*customer.*repeats the amount.*workbook/],
-    ["es", /cambio de cliente.*repite el importe.*hoja de cálculo/],
-    ["ca-ES", /canvi de client.*repeteix l’import.*full de càlcul/],
-    ["ca-ES-valencia", /canvi de client.*repetix l’import.*full de càlcul/],
-    ["gl-ES", /cambio de cliente.*repite o importe.*folla de cálculo/],
-  ] as const)(
-    "explains in the %s README how to avoid counting a reissue twice",
-    (language, note) => {
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
+    "points to the separate accountant download in the %s README",
+    (language) => {
       const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
-      expect(TAX_OFFICE_EXPORT_WORDS[language].readme(args)).toMatch(note);
+      const readme = TAX_OFFICE_EXPORT_WORDS[language].readme(args);
+      expect(readme).toContain("(XLSX)");
+      if (language === "en") {
+        expect(readme).toContain("correct the customer’s details repeats the amount");
+        expect(readme).toContain("Download for accountant (XLSX)");
+      }
     },
   );
 
