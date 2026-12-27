@@ -21,6 +21,7 @@ import {
   unreadableSetupReply,
   type FirstSetupNoReply,
 } from "./first-setup-reply-words.js";
+import { takeRecoveryDestination } from "./screens/setup-recovery.js";
 import { readWipeSummary, sendWipe, wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
 import type {
   FirstSetupInspection,
@@ -1142,12 +1143,15 @@ export class SetupApp extends LitElement {
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.connectionFailure = undefined;
+      const destination = takeRecoveryDestination(first);
       if (first.claimed || first.conflict) {
         await this.#resumeFirstSession(
           () => this.isConnected && generation === this.#connectionGeneration,
         );
       } else if (status.interruptedAdopt !== undefined) {
         this.#offerReset(status.interruptedAdopt.contactUrl);
+      } else if (destination) {
+        this.screen = destination;
       } else if (
         !this.#resumeCloudSignIn() &&
         this.screen === "connection" &&
@@ -1522,7 +1526,6 @@ export class SetupApp extends LitElement {
   @state() private firstStopped = false;
   /** What Start again's confirmation shows; the send stops if the box's summary differs from it. */
   @state() private firstWipeSummary?: StartAgainSummary;
-  /** Which button the person last pressed: it picks the words drawn; both send the same request. */
   @state() private firstWipeKind: "start-again" | "recover" = "start-again";
   /** Which wipe the box restarted for, so Reconnect opens that choice's first screen; a reload forgets it. */
   #afterWipe?: "start-again" | "recover";
