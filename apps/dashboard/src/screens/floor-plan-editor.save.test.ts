@@ -266,8 +266,11 @@ it("a save marks the sent draft saved at once and reads the plan again", async (
   const api = stubApi({ getFloorPlan });
   const el = await open(api);
   await move(el, "m1", 5);
+  const exit = () => el.shadowRoot!.querySelector("[data-action=close]")!.textContent!.trim();
+  expect(exit()).toBe("Cancel");
   await press(el, "save");
   expectSave(el, "quiet");
+  expect(exit()).toBe("Close");
   expect(button(el, "undo")!.disabled).toBe(true);
   reread.resolve(plan(5));
   await flush(el);

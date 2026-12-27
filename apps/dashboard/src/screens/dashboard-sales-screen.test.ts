@@ -809,6 +809,7 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
     const sellers = reportRoot(root, "top-sellers");
     expect(sellers.querySelector("thead th")!.textContent!.trim()).toBe("Producto");
+    expect(sellers.querySelector("thead")!.textContent).toContain(t("sales.net"));
     expect(sellers.querySelector("[data-test=seller-name]")!.textContent).toContain("Coffee");
     // Its variants follow as their own rows, each under its own name and figures.
     const variant0 = sellers.querySelector('[data-row-key="seller-row-0-variant-0"]')!;

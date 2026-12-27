@@ -153,6 +153,25 @@ async function pick(el: TillGuestBill, code: string) {
 }
 
 describe("till-guest-bill", () => {
+  it("shows grouped extras below the dish at their own price before tipping", async () => {
+    const lines = [1, 2].flatMap((lineNo) => [
+      { ...burger, id: "b" + lineNo, lineNo },
+      {
+        ...burger,
+        id: "x" + lineNo,
+        lineNo: 10 + lineNo,
+        parentLineNo: lineNo,
+        customerName: "Bread",
+        name: "Staff bread",
+        unitPriceGross: "2.00",
+      },
+    ]);
+    const el = await mount(view({ lines, discounts: [], total: "33.00" }), true);
+    expect(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a02 €29.00");
+    expect(cells(el, "[data-guest-row] + [data-guest-extra]")).toBe("Bread\u00a0×\u00a02 €4.00");
+    expect(cells(el, "[data-guest-total]")).toBe("Total €33.00");
+  });
+
   it("draws each dish under its customer-facing name, never the staff name", async () => {
     const el = await mount();
     expect(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a03 €43.50");

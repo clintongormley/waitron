@@ -61,6 +61,8 @@ export interface GuestTable {
         cancelledQuantity: number;
         name: string;
         choices: string[];
+        /** Extra prices correspond to the trailing choices. Payment uses the whole row price. */
+        breakdown?: { dish: string; extras: string[] };
         price: string;
         /** A discount of its own, its set's or the bill's lowers its price. */
         discounted?: true;
@@ -463,22 +465,26 @@ export function billRows(
       (course) => html`
         ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
         <ul role="list">
-          ${course.dishes.map(
-            (dish) =>
-              html`<li class="order-line">
-                <div>
-                  <span>${dishText(dish, language)}</span
-                  >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-                  ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                  ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
-                </div>
-                <div class="dish-state">
-                  ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
-                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-                </div>
-              </li>`,
-          )}
+          ${course.dishes.map((dish) => {
+            const price = dish.breakdown?.dish ?? dish.price;
+            const extraPrices = dish.breakdown?.extras ?? [];
+            const split = dish.choices.length - extraPrices.length;
+            const options = dish.choices.slice(0, split);
+            return html`<li class="order-line">
+              <div>
+                <span>${dishText(dish, language)}</span
+                >${options.length ? html`<span class="description">${options.join(", ")}</span>` : nothing}
+                ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
+              </div>
+              <div class="dish-state">
+                ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
+                ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+              </div>
+              ${extraPrices.map((amount, i) => html`<span class="description extra-name">${dish.choices[split + i]}</span><span class="extra-price">${money(amount)}</span>`)}
+            </li>`;
+          })}
         </ul>
       `,
     )}

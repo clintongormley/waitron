@@ -11077,6 +11077,13 @@ describe("the nav search", () => {
     expect(layout(el).classList.contains("drawer-open")).toBe(true);
   }
 
+  it("finds the invitation's Email inbox in Preparation", async () => {
+    const el = await mountSession(sessionIn("en-GB", { onboardingIntent: "prepare" }));
+    await search(el, "Email inbox");
+    expect(shownItems(el)).toEqual(["nav-email"]);
+    expect(navItem(el, "email")!.textContent!.trim()).toBe("Email inbox");
+  });
+
   it.each(["Extras", "Options"])("opens %s from search as a page", async (label) => {
     const el = await mountSession(sessionIn("en-GB"));
     await search(el, label);

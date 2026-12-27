@@ -2840,7 +2840,7 @@ must wrap with the other choices as one row (the till's time window, the merge w
 choices), put it unslotted first and add `choicesBesideClose`; see `wt-form-actions` above. Use the `above`
 slot for a full-width bar inside the sticky footer, above the message and buttons. An empty
 `above` slot takes no space. The floor plan editor's header is the owner's exception: Undo, Redo,
-then Cancel beside Save (A502). **A destructive action in the row — Delete, Clear setting — goes in
+then Cancel beside Save (A502). When you have no unsaved changes, Cancel reads Close (A2527). **A destructive action in the row — Delete, Clear setting — goes in
 the `cancel` slot after Cancel, keeping its danger look. Give both controls directly to the slot;
 `wt-form-actions` owns their wrapping group and `--wt-space-2` gap, so Save
 stands alone on the right: `[Cancel] [Delete] … [Save]`** (owner, 2026-10-16). A painter's top bar

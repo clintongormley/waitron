@@ -146,6 +146,9 @@ export class TillGuestBill extends LitElement {
       .discount > :first-child {
         overflow-wrap: anywhere;
       }
+      [data-guest-extra] {
+        padding-inline-start: var(--wt-space-6);
+      }
       .row-qty {
         white-space: nowrap;
       }
@@ -413,17 +416,23 @@ export class TillGuestBill extends LitElement {
         view.rows,
         (row) => row.id,
         (row) =>
-          html`<div
-              class="row"
-              data-guest-row
-              ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
-            >
-              <span
-                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-                >${rowAmount(row.name, dishQuantityText(row.name, row.quantity, row, language))}</span
-              ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
-            </div>
-            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+          html`${[row, ...row.extras].map(
+            (part, index) =>
+              html`<div
+                class="row"
+                ?data-guest-row=${index === 0}
+                ?data-guest-extra=${index !== 0}
+                ?data-venue-unit=${part.unitName != null && part.hardwareUnit == null}
+              >
+                <span
+                  ><span lang=${namesLanguage} data-guest-name>${part.name}</span
+                  >${rowAmount(part.name, dishQuantityText(part.name, part.quantity, part, language))}</span
+                ><span
+                  >${index === 0 && row.surcharge ? "+" : ""}${formatMoney(index === 0 ? row.dishPrice : part.price, language)}</span
+                >
+              </div>`,
+          )}
+          ${row.discounts.map((discount) => this.#discount(discount, language))}`,
       )}
       ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
       ${this.#failed(language)}

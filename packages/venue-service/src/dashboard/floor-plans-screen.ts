@@ -635,7 +635,7 @@ export class FloorPlansScreen extends LitElement {
                 this.readOnly
                   ? nothing
                   : html`<a
-                      href=${`/venue-operations/department/${encodeURIComponent(department.id)}`}
+                      href=${`/venue-operations/department/${encodeURIComponent(department.id)}/view/service`}
                       >${t("floor_plans.change_order_start")}</a
                     >`
               }

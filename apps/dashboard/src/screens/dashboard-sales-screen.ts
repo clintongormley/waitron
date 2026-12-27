@@ -973,13 +973,11 @@ export class SalesScreen extends LitElement {
     `;
   }
 
-  /** This screen's `sales.*` labels for the shared top-sellers table (the namespace is deliberately
-   * not shared with the overview's `overview.*` keys). */
   #topSellerLabels(): TopSellersLabels {
     return {
       product: t("sales.top_sellers_product"),
       quantity: t("sales.quantity"),
-      total: t("sales.total"),
+      total: t("sales.net"),
       empty: t("sales.empty_sellers"),
       heading: t("sales.top_sellers_title"),
       viewKey: "waitron.sales.top-sellers",

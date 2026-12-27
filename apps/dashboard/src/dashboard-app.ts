@@ -2982,7 +2982,11 @@ export class DashboardApp extends LitElement {
         .filter((item) => this.#mayOpen(item))
         .map((item) => ({
           screen: item.screen,
-          label: t(item.labelKey),
+          label: t(
+            item.screen === "email" && this.onboardingIntent === "prepare"
+              ? "nav.email_inbox"
+              : item.labelKey,
+          ),
           order: item.order,
           icon: item.icon,
         }));

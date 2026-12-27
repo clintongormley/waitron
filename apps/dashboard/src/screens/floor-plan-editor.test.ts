@@ -299,11 +299,11 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each([
-  ["en-GB", "Undo", "Redo", "Cancel"],
-  ["es-ES", "Deshacer", "Rehacer", "Cancelar"],
+  ["en-GB", "Undo", "Redo", "Close"],
+  ["es-ES", "Deshacer", "Rehacer", "Cerrar"],
 ])(
-  "draws Undo and Redo as round icon buttons named by their labels, and Cancel as a link (%s)",
-  async (locale, undo, redo, cancel) => {
+  "draws Undo and Redo as round icon buttons named by their labels, and Close as a link on an unchanged plan (%s)",
+  async (locale, undo, redo, close) => {
     setLocale(locale);
     const el = await open();
     for (const [action, name] of [
@@ -318,7 +318,7 @@ it.each([
       expect(b.querySelector(`wt-icon[name=${action}]`)).not.toBeNull();
       expect(DASHBOARD_ICONS[action]).toMatch(/^M/);
     }
-    expect(el.shadowRoot!.querySelector("a[data-action=close]")!.textContent!.trim()).toBe(cancel);
+    expect(el.shadowRoot!.querySelector("a[data-action=close]")!.textContent!.trim()).toBe(close);
   },
 );
 

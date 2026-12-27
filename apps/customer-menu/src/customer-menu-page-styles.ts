@@ -441,6 +441,13 @@ export const customerMenuPageStyles = [
     section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
     }
+    .order-line .extra-name {
+      padding-inline-start: var(--wt-space-4);
+      overflow-wrap: anywhere;
+    }
+    .order-line .extra-price {
+      justify-self: end;
+    }
     .order-line.waiting-dish {
       grid-auto-rows: auto;
       align-items: baseline;

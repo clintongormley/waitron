@@ -1441,7 +1441,7 @@ export class FloorPlanEditor extends LitElement {
                 data-own-click
                 href=${closeHref(this.back)}
                 @click=${(event: MouseEvent) => void this.#cancel(event)}
-                >${t("action.cancel")}</a
+                >${t(save.unchanged ? "action.close" : "action.cancel")}</a
               >
               <wt-button
                 data-action="save"
