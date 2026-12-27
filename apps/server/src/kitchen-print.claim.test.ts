@@ -18,6 +18,7 @@ import {
   enqueueCorrectionSlips,
 } from "./kitchen-ticket-corrections.js";
 import {
+  endMovedPrintJob,
   resendPrintJob,
   canResendPrintJob,
   reportPrintJob,
@@ -445,5 +446,32 @@ it.each(["waiting", "claimed", "removed"])(
     expect((await deliver(printerId)).map((j) => j.id)).toEqual(
       state === "removed" ? [] : [original.id],
     );
+  },
+);
+
+it.each(["Reprint", "move", "printed"])(
+  "after service, only a deliberate copy of printed paper survives a failed connection (%s)",
+  async (kind) => {
+    const { order, cfg, pull, agent, deliver } = await kitchen();
+    const bill = await order();
+    if (kind === "printed") await deliver();
+    await asApp(async (tx) => {
+      if (kind === "Reprint") return reprintOrderTickets(tx, cfg, bill);
+      const [original] = await printJobsFor(tx);
+      if (kind === "move") await endMovedPrintJob(tx, original!.id);
+      await resendPrintJob(tx, original!.id);
+    });
+    const [, copy] = await asApp(printJobsFor);
+    expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
+    await asApp(async (tx) => {
+      await reportPrintJob(tx, {
+        jobId: copy!.id,
+        agentId: agent,
+        outcome: { status: "failed", error: "print_job.connection_refused" },
+      });
+      await serveLine(tx, cfg, bill, 1);
+      await tx.update(printJobs).set({ nextAttemptAt: null }).where(eq(printJobs.id, copy!.id));
+    });
+    expect((await pull()).map((j) => j.id)).toEqual(kind === "printed" ? [copy!.id] : []);
   },
 );

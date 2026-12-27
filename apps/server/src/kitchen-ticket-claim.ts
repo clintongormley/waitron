@@ -8,18 +8,22 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
   // A bill transfer can replace the reprint link. The saved paper keeps its timestamp.
   const skipped = tx.execute<{ id: string }>(sql`
     with papers as materialized (
-      select id, reprint_document as doc from print_jobs
-      where ${inIds(printJobs.id, ids)} and resend_of is null
+      select id, reprint_document as doc, resend_of, status = 'queued' and attempts > 0 as retry
+      from print_jobs
+      where ${inIds(printJobs.id, ids)}
     ), finished as materialized (
       select id from papers p
       where json_extract(doc, '$.builder') = 'kitchen_ticket'
-        and json_extract(doc, '$.parts[0].reprintedAt') is null
+        and ((resend_of is null and json_extract(doc, '$.parts[0].reprintedAt') is null)
+          or (retry and not exists (
+            select 1 from print_jobs original where original.id = p.resend_of and original.status = 'done'
+          )))
         and not exists (
           select 1 from kitchen_print_job_lines l
           join working_order_lines on working_order_lines.id = l.working_order_line_id
           join working_orders on working_orders.id = working_order_lines.working_order_id
           join ticket_items on ticket_items.working_order_line_id = l.working_order_line_id
-          where l.print_job_id = p.id and ${kitchenWork()}
+          where l.print_job_id = coalesce(p.resend_of, p.id) and ${kitchenWork()}
         )
     )
     update print_jobs set status = 'skipped', next_attempt_at = null
@@ -37,7 +41,7 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
       union all
       select id from finished
       union all
-      select id from papers p where json_extract(doc, '$.builder') = 'correction_slip'
+      select id from papers p where resend_of is null and json_extract(doc, '$.builder') = 'correction_slip'
         and json_array_length(doc, '$.sourceIds') > 0
         and not exists (
           select 1 from json_each(p.doc, '$.changedLines') line
