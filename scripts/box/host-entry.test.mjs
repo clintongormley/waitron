@@ -1,9 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { bundle } from "../bundle-node.mjs";
 
 const BOX = dirname(fileURLToPath(import.meta.url));
 const SPAWN_TIMEOUT_MS = 20_000;
@@ -38,6 +39,21 @@ describe("a host module run through a linked folder", () => {
       expect(JSON.parse(child.stdout)).toEqual({ ok: false, reason: "request_invalid" });
     },
   );
+
+  it("bundling the disk reader into the installer does not run box startup", () => {
+    const outfile = join(scratch, "installer-disk-inspection.mjs");
+    bundle([{ entry: join(BOX, "disk-start.mjs"), outfile }], {
+      run: (tool, args) =>
+        execFileSync(join(BOX, "../../apps/server/node_modules/.bin", tool), args),
+    });
+    const child = spawnSync(process.execPath, [outfile], {
+      encoding: "utf8",
+      timeout: SPAWN_TIMEOUT_MS,
+    });
+    expect(child.status, child.stderr).toBe(0);
+    expect(child.stdout).toBe("");
+    expect(child.stderr).toBe("");
+  });
 
   it("disk-start.mjs refuses to start without root and a mode", () => {
     const child = run("disk-start.mjs");
