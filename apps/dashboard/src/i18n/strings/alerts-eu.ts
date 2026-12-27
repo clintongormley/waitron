@@ -8,6 +8,7 @@ export const basqueAlerts = {
   "alerts.none": "Ez dago arreta behar duen ezer.",
   "alerts.see_all": "Ikusi abisu guztiak",
   "alerts.mark_handled": "Markatu artatutzat",
+  "alerts.see_bills": "Ikusi kontuak",
   "alerts.tab_open": "Irekita",
   "alerts.tab_handled": "Artatuta",
   "alerts.col_alert": "Abisua",

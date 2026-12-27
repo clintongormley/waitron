@@ -64,7 +64,7 @@ import { titleRowStyles } from "../widgets/title-row.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const canPrintFromRow = (row: OrderRowDto) => mayReprint(row) || mayPrintInvoice(row);
-const PANEL_FIELDS = ["status", "credited", "staff", "table"] as const;
+const PANEL_FIELDS = ["status", "credited", "closedByBox", "staff", "table"] as const;
 const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
   status: { control: "status", message: "orders.refused.status" },
   from: { control: "from", message: "tax_office.refused.date" },
@@ -491,12 +491,12 @@ export class OrdersScreen extends LitElement {
   }
 
   #renderDateFilter() {
-    const { anyDate } = this.filter;
+    const { anyDate, closedByBox } = this.filter;
     const custom =
       this.customDates || this.refusal?.field === "from" || this.refusal?.field === "to";
     const field = (name: "from" | "to") => ({
       name,
-      label: t(name === "from" ? "orders.opened_from" : "orders.opened_to"),
+      label: t(closedByBox ? `sales.${name}` : `orders.opened_${name}`),
       value: this.#dateValue(name),
       required: true,
       error: this.refusal?.field === name ? this.refusal.message : "",
@@ -504,17 +504,21 @@ export class OrdersScreen extends LitElement {
     const businessDay =
       this.#shownQuery &&
       !this.#shownQuery.anyDate &&
+      this.#shownQuery.closedByBox === closedByBox &&
       this.#shownQuery.from === undefined &&
       this.page?.from === this.page?.to
         ? this.page?.from
         : undefined;
     return html`<wt-date-range-filter
       slot="toolbar-date"
-      heading=${t("orders.opened")}
+      heading=${t(closedByBox ? "orders.closed" : "orders.opened")}
       locale=${currentLocale()}
       chosen=${custom ? "custom" : anyDate ? "any" : "business-day"}
       .choices=${[
-        { key: "business-day", label: t("reports.this_business_day") },
+        {
+          key: "business-day",
+          label: t(closedByBox ? "orders.previous_business_day" : "reports.this_business_day"),
+        },
         { key: "custom", label: t("reports.custom_dates") },
         { key: "any", label: t("orders.any_date") },
       ]}
@@ -538,13 +542,14 @@ export class OrdersScreen extends LitElement {
       ...this.filter,
       status: "all",
       credited: false,
+      closedByBox: undefined,
       staff: undefined,
       table: undefined,
     });
   }
 
   #panelTags(): TableFilterTag[] {
-    const { status, credited, staff } = this.filter;
+    const { status, credited, closedByBox, staff } = this.filter;
     const table = this.appliedTable;
     const tags: TableFilterTag[] = [];
     const add = <Key extends (typeof PANEL_FIELDS)[number]>(
@@ -555,13 +560,14 @@ export class OrdersScreen extends LitElement {
     ) =>
       tags.push({
         key,
-        columnKey: key === "credited" ? "status" : key,
+        columnKey: key === "credited" || key === "closedByBox" ? "status" : key,
         label: t(label),
         choice,
         remove: () => void this.#applyKeepingDateDraft({ ...this.filter, [key]: clear }),
       });
     if (status !== "all") add("status", "orders.status", t(`orders.status.${status}`), "all");
     if (credited) add("credited", "orders.status", t("orders.credited_only"), false);
+    if (closedByBox) add("closedByBox", "orders.status", t("orders.closed_by_box"), undefined);
     if (staff)
       add(
         "staff",
@@ -596,6 +602,14 @@ export class OrdersScreen extends LitElement {
           .checked=${this.filter.credited}
           @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#apply({ ...this.filter, credited: event.detail.checked })}
         ></wt-switch>
+        <div>
+          <wt-switch
+            name="closedByBox"
+            label=${t("orders.closed_by_box")}
+            .checked=${this.filter.closedByBox === true}
+            @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#apply({ ...this.filter, closedByBox: event.detail.checked || undefined })}
+          ></wt-switch>
+        </div>
       </div>
       <div class="filter-section">
         <h3>${t("orders.staff")}</h3>

@@ -261,6 +261,7 @@ export const QUERY_DEPENDENCIES = {
   ],
   listOrdersPage: [
     "working_orders",
+    "order_events",
     "working_order_lines",
     "order_amendments",
     "sales",
@@ -290,6 +291,7 @@ export const QUERY_DEPENDENCIES = {
   ],
   getOrder: [
     "working_orders",
+    "order_events",
     "working_order_lines",
     "order_amendments",
     "sales",

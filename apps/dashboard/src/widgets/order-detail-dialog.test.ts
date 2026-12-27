@@ -120,6 +120,7 @@ const detail: OrderDetailDto = {
   invoicePdfDownloads: [],
   reissue: null,
   discounts: [],
+  takenOffByBox: [],
 };
 
 afterEach(() => {
@@ -247,12 +248,12 @@ it("names the box on a bill the day close left unpaid", async () => {
     api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
     orderId: "bill-1",
   });
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Forgot wallet"));
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Copies"));
   const departure = [...el.shadowRoot!.querySelectorAll("h3")].find(
     (h) => h.textContent === t("orders.detail.departure"),
   )!.parentElement!;
-  expect(departure.textContent).toContain(
-    "Recorded by The box, at the day close, authorised by The box, at the day close.",
+  expect(departure.querySelector("p")!.textContent!.trim()).toBe(
+    "30 Sep 13:00 · €30.00 · The box, at the day close",
   );
 });
 

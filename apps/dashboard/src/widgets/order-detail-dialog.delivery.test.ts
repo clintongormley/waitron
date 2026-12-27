@@ -84,6 +84,7 @@ const f1 = (
   timeZone: "Europe/Madrid",
   guest: {},
   discounts: [],
+  takenOffByBox: [],
   reissue: null,
   ...over,
 });

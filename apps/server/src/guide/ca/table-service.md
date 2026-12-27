@@ -1398,8 +1398,9 @@ El que passa després depèn del compte:
 - **Els clients han pagat més del que ara suma:** l’import sobrant és a **Cerca un compte**, a **Pagat de més**.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emès, Waitron el corregeix a 0,00 €.
 
-**Avisos** mostra una fila per cada compte que ha perdut algun plat d’aquesta manera o ha quedat sense pagar. La fila indica
-els plats trets, l’import que falta i, en una taula, els plats sense marcar com a servits.
+**Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per veure’ls a
+**Comandes**. Per veure’ls un altre dia, activa **Tancats pel servidor** a **Filtres**, a **Comandes**, i
+tria les dates. En un compte, **Mostra els detalls** indica els plats trets.
 
 Waitron també cancel·la els plats que queden a la cistella d’un compte. Una comanda en línia per a un altre dia continua
 oberta. També continua obert un compte amb un cobrament o una devolució en curs, fins que s’acaba.

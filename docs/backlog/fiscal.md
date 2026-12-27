@@ -1312,8 +1312,12 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   with none served it is cancelled whole, and with any served it is charged for all of them.
 - A bill staff cancelled while it held the guest's money closes, and the money is listed.
 - The table is freed once all its bills are done with.
-- Dishes not marked served raise no alert by themselves. The alert names them when a dish came off the bill or it was
-  left unpaid (the watcher, 25 December, 23:32).
+- One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
+  the owner, 27 December, 00:52). A bill's details list the dishes taken off, on a cancelled bill too, and the filter
+  **Closed by the box** finds the bills on any date (the watcher, 27 December, 00:52).
+  No alert names the dishes charged but not marked served. This replaces an alert for each bill, of 25 December.
+- When one bill is the first closed on two nights and neither alert is handled, the second night has no alert.
+  The filter still finds its bills.
 - A bill from an earlier day takes no more dishes: the table's Send, a held dish, the Counter's send and the guest's phone
   answer `bill.reopened_away`. An online order counts on the day it is wanted. While the box's time is not confirmed the
   dish is still sent, so that orders reach the kitchen.
@@ -1321,7 +1325,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
 - A paid bill reopened after the day began, given a sent dish, and closed first because an older reopened bill holds one
-  of its dishes, stays settled and owing with no left-unpaid record and no alert when its table was already finished.
+  of its dishes, stays settled and owing with no left-unpaid record when its table was already finished. The night's
+  alert counts it.
 - A bill from an earlier day answered **Not paid** can be cancelled by the box before staff take the payment, within a
   minute when another bill waits on money, if it was not printed, holds no money and none of its dishes was marked served.
 - A table that cannot be freed once its bills are closed, because of an error or a refund under way on a paid bill, is

@@ -234,6 +234,21 @@ describe("dashboard-alert-row", () => {
     expect(q(el, "[data-test=alert-go-to]")!.textContent).toBe("Go to Backups");
   });
 
+  it("leaves out See the bills for a person who may not open Orders", async () => {
+    const closed: AlertView = {
+      ...event,
+      code: "bill.closed_at_day_end",
+      params: { businessDay: "2026-12-25", count: 4 },
+      screen: "orders",
+    };
+    const { el } = await mountRow({ alert: closed, canOpen: () => false });
+    const words = () => qa(el, "wt-button").map((button) => button.textContent);
+    expect(words()).toEqual(["Mark handled"]);
+    el.canOpen = () => true;
+    await el.updateComplete;
+    expect(words()).toEqual(["Mark handled", "See the bills"]);
+  });
+
   it("offers no buttons where the list says the alert is already dealt with", async () => {
     const { el } = await mountRow({
       alert: { ...event, screen: "payments" },

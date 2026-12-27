@@ -14,17 +14,13 @@ import {
 } from "@waitron/country-packs";
 import {
   subscribeLocalDay,
-  staffPresentationName,
   compareDecimal,
   decimal,
   expandDietaryDeclarations,
   formatMoney,
-  formatNameWithQuantity,
   formatRecentMinute,
   multiplyDecimal,
   negateDecimal,
-  readableQuantity,
-  resolveSnapshotText,
   toScale,
   type DietaryLabel,
 } from "@waitron/shared";
@@ -41,7 +37,6 @@ import {
   saveFile,
   detailListStyles,
   baseStyles,
-  currentContentLanguages,
   TickingClock,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -62,12 +57,11 @@ import type {
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
 import { deliveryWords, attemptLine } from "./order-detail-dialog-delivery.js";
+import { itemLabel, takenOffSections } from "./order-detail-dialog-taken-off.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { invoicePreviewAddress } from "../navigation.js";
-
-import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 
@@ -86,18 +80,6 @@ const senderLabel = (line: OrderDetailDto["lines"][number]) => {
   return html` · ${fill("orders.detail.served_by", { name })}`;
 };
 
-const itemLabel = (line: OrderDetailDto["lines"][number]) => {
-  const name = staffPresentationName(line);
-  const read = readableQuantity(line.quantity, line.hardwareUnit);
-  const unit =
-    read.unit ??
-    resolveSnapshotText(
-      line.unitName ?? {},
-      currentLocale(),
-      currentContentLanguages().defaultLanguage,
-    );
-  return formatNameWithQuantity(quantity(read.quantity), name, unit);
-};
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&
   compareDecimal(
@@ -848,6 +830,7 @@ export class OrderDetailDialog extends LitElement {
     const detail = this.detail;
     const notice = this.#notice();
     const date = this.#date;
+    const tookOff = !!detail?.takenOffByBox.length;
     return html`<wt-dialog
         class="details"
         description-subtitle
@@ -871,14 +854,15 @@ export class OrderDetailDialog extends LitElement {
                       </section>`
                     : orderMoney.corrections(detail, null)
                 }
-                <section>
+                <section ?hidden=${tookOff && detail.lines.length + detail.discounts.length === 0}>
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
                     ${detail.lines.map((line) => html`<li>${itemLabel(line)} — ${money(line.total)}${differsFromListPrice(line) ? html` (${fill("orders.detail.was", { price: money(line.listUnitPrice!) })})` : nothing}${senderLabel(line)}${line.sent ? this.#nutrition(line.sentNutrition) : nothing}</li>`)}
                     ${detail.discounts.map((discount) => html`<li data-pending-discount>${fill("orders.detail.pending_discount", { name: discount.reasonName, amount: money(negateDecimal(decimal(discount.takes))) })}</li>`)}
                   </ul>
                 </section>
-                <section>
+                ${takenOffSections(detail.takenOffByBox, date)}
+                <section ?hidden=${tookOff && detail.invoices.length === 0}>
                   <h3>${t("orders.detail.invoices")}</h3>
                   <ul>
                     ${detail.invoices.map(
@@ -918,7 +902,7 @@ export class OrderDetailDialog extends LitElement {
                     }
                   </ul>
                 </section>
-                ${this.balance ? nothing : orderMoney.orderPayments(detail, date)}
+                ${this.balance || (tookOff && detail.tenders.length + detail.payments.length === 0) ? nothing : orderMoney.orderPayments(detail, date)}
                 ${
                   detail.party
                     ? html`<section>
@@ -937,7 +921,7 @@ export class OrderDetailDialog extends LitElement {
                     ? html`<section>
                         <h3>${t("orders.detail.departure")}</h3>
                         <p>
-                          ${fill("orders.detail.departure_line", { date: date(detail.departure.recordedAt), reason: detail.departure.reason, recorder: detail.departure.recordedBy ?? t(detail.departure.closedByBox ? "orders.detail.closed_by_box" : "orders.staff_unknown"), approver: detail.departure.authorizedBy ?? t(detail.departure.closedByBox ? "orders.detail.closed_by_box" : "orders.staff_unknown"), amount: money(detail.departure.amount) })}
+                          ${detail.departure.closedByBox ? [date(detail.departure.recordedAt), money(detail.departure.amount), t("orders.detail.closed_by_box")].join(" · ") : fill("orders.detail.departure_line", { date: date(detail.departure.recordedAt), reason: detail.departure.reason, recorder: detail.departure.recordedBy ?? t("orders.staff_unknown"), approver: detail.departure.authorizedBy ?? t("orders.staff_unknown"), amount: money(detail.departure.amount) })}
                         </p>
                       </section>`
                     : nothing

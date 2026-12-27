@@ -218,6 +218,26 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
+  it("asks for the bills the box closed", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ rows: [] }));
+    await new DashboardApi("", fetchImpl).listOrdersPage({
+      status: "all",
+      anyDate: false,
+      credited: false,
+      closedByBox: true,
+      page: 0,
+      sortKey: "",
+      sortDirection: "descending",
+    });
+    expect(callsOf(fetchImpl)).toEqual([
+      [
+        "/management-api/orders?closedByBox=true&page=0&sortKey=&sortDirection=descending",
+        "GET",
+        undefined,
+      ],
+    ]);
+  });
+
   it("sends what is typed for a customer in the request, never in its address", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ state: "preparing" }));
     await new DashboardApi("", fetchImpl).findCustomers("bo li", 1);

@@ -9,6 +9,7 @@ export function paidOrder(entry = "reader") {
     invoices: [],
     reprints: [],
     discounts: [],
+    takenOffByBox: [],
     party: null,
     departure: null,
     tenders: [],

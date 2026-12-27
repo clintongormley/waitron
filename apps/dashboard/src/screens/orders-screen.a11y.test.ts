@@ -35,6 +35,7 @@ const detail = {
   timeZone: "UTC",
   guest: {},
   discounts: [],
+  takenOffByBox: [],
   invoices: [],
   tenders: [],
   payments: [],

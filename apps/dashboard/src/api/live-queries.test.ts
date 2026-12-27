@@ -179,6 +179,21 @@ it.each([
     ],
     "sale_reissues",
   ],
+  [
+    "listOrdersPage",
+    [
+      {
+        status: "all",
+        anyDate: false,
+        credited: false,
+        page: 0,
+        sortKey: "",
+        sortDirection: "descending",
+      },
+    ],
+    "order_events",
+  ],
+  ["getOrder", ["bill-1"], "order_events"],
   ["getOrder", ["bill-1"], "receipt_reprints"],
   ["getOrder", ["bill-1"], "invoice_deliveries"],
   ["getOrder", ["bill-1"], "invoice_pdf_downloads"],
