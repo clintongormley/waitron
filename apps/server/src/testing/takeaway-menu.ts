@@ -1,4 +1,6 @@
-import type { Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import type { Dining } from "@waitron/shared";
+import { workingOrders, type Transaction } from "@waitron/db";
 import { createExtraList, createProduct, writeProductModifiers } from "@waitron/menu";
 
 /**
@@ -44,4 +46,8 @@ export async function seedTakeawayProducts(tx: Transaction): Promise<{
   );
   await writeProductModifiers(tx, burger, [{ kind: "extras", id: extras.id }]);
   return { cola, cheese, cheeseBoard, burger, lemonSoda, burgerExtras: extras.id };
+}
+
+export async function setDining(tx: Transaction, orderId: string, dining: Dining): Promise<void> {
+  await tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, orderId));
 }

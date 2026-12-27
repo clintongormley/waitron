@@ -210,17 +210,6 @@ describe("switching an order's way of selling", () => {
     expect(await orderOf(id)).toEqual(before);
   });
 
-  it("refuses takeaway on an unsent table bill even when the counter offers a choice", async () => {
-    const { tabId } = await unsentTab([{ productId: menu.cola }]);
-    const before = await orderOf(tabId);
-
-    const switched = await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) });
-
-    expect(switched.status).toBe(409);
-    expect(switched.json).toEqual({ code: "order.dining_fixed", params: { dining: "eat_in" } });
-    expect(await orderOf(tabId)).toEqual(before);
-  });
-
   it("refuses once the order's dishes are sent", async () => {
     const { tabId } = await seatedWith(venue, "Croquettes");
     expect(

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
-import { floorZones, sales, withTransaction, workingOrders } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { sales, withTransaction } from "@waitron/db";
+import { departmentOf } from "./testing/party-venue.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct, setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -19,7 +19,7 @@ import { issueOrderInvoice } from "./testing/issue-order.js";
 import { createTable } from "./testing/live-table.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { openPartyTab } from "./testing/serve-line.js";
-import { seedTakeawayProducts } from "./testing/takeaway-menu.js";
+import { seedTakeawayProducts, setDining } from "./testing/takeaway-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -61,9 +61,6 @@ beforeAll(() =>
   }),
 );
 
-const setDining = (tx: Transaction, orderId: string, dining: Dining) =>
-  tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, orderId));
-
 /** A counter order parked with these products, then set to `dining` before anything is sent. */
 async function parked(dining: Dining, productIds: string[]): Promise<string> {
   const id = randomUUID();
@@ -80,15 +77,14 @@ async function parked(dining: Dining, productIds: string[]): Promise<string> {
   return id;
 }
 
-/** A table's bill set to `dining` while empty, then given a round of these products. */
-async function tab(dining: Dining, productIds: string[]): Promise<string> {
+async function tab(dining: Dining | undefined, productIds: string[]): Promise<string> {
   return inTx(venue, async (tx) => {
     const table = await createTable(tx, {
       label: `T-${randomUUID().slice(0, 8)}`,
       zoneId: tables.zoneId,
     });
     const { tabId } = await openPartyTab(tx, venue.cfg, { tableId: table.id });
-    await setDining(tx, tabId, dining);
+    if (dining !== undefined) await setDining(tx, tabId, dining);
     await addTabRound(
       tx,
       venue.cfg,
@@ -134,25 +130,14 @@ const ICED_TEA_AT_ZERO = [{ rate: "0.00", base: "1.80", tax: "0.00" }];
 const EXPECTED_RATES: Record<Dining, number[]> = { takeaway: [2100, 400], eat_in: [1000, 1000] };
 
 it("files a new table bill at eat-in rates in a takeaway department", async () => {
-  const tabId = await inTx(venue, async (tx) => {
-    const [zone] = await tx
-      .select({ departmentId: floorZones.departmentId })
-      .from(floorZones)
-      .where(eq(floorZones.id, tables.zoneId));
-    const departmentId = zone!.departmentId;
-    await setDepartmentSalePolicyField(tx, departmentId, "dining", "takeaway");
-    const table = await createTable(tx, {
-      label: `T-${randomUUID().slice(0, 8)}`,
-      zoneId: tables.zoneId,
-    });
-    const bill = await openPartyTab(tx, venue.cfg, { tableId: table.id });
-    await addTabRound(tx, venue.cfg, bill.tabId, [
-      { menuItemId: tables.offerFor(menu.cola), quantity: "1" },
-      { menuItemId: tables.offerFor(menu.cheeseBoard), quantity: "1" },
-    ]);
-    await setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice");
-    return bill.tabId;
+  const departmentId = await departmentOf(venue, tables.zoneId);
+  await inTx(venue, (tx) => setDepartmentSalePolicyField(tx, departmentId, "dining", "takeaway"));
+  onTestFinished(async () => {
+    await inTx(venue, (tx) =>
+      setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice"),
+    );
   });
+  const tabId = await tab(undefined, [menu.cola, menu.cheeseBoard]);
   await issueOrderInvoice(
     {
       db: venue.db,
@@ -232,8 +217,13 @@ describe("a takeaway bill paid in two amounts", () => {
 });
 
 describe("a takeaway tab closed by issuing its invoice unpaid", () => {
-  it("files each line at its takeaway rate", async () => {
-    const tabId = await tab("takeaway", [menu.cola, menu.cheeseBoard]);
+  it("keeps takeaway rates for an open table bill including a later round", async () => {
+    const tabId = await tab("takeaway", [menu.cola]);
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, tabId, [
+        { menuItemId: tables.offerFor(menu.cheeseBoard), quantity: "1" },
+      ]),
+    );
     await issueOrderInvoice(
       {
         db: venue.db,

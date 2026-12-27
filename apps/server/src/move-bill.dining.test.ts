@@ -30,6 +30,7 @@ import { readKitchenLanguage } from "./kitchen-language.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { cancelLine } from "./testing/cancel-line.js";
+import { sentTakeawayBill } from "./testing/added-dish.js";
 import { takeawayRates } from "./testing/adjustment-venue.js";
 
 // A bill keeps its way of selling wherever it moves (the owner, 2026-11-24).
@@ -352,8 +353,7 @@ describe("the paper a move sends", () => {
   // line.
   it("says take away on the MOVED slip of a sent takeaway bill moved to another table", async () => {
     const printerIds = await kitchenPrinters();
-    await departmentsSell("takeaway");
-    const seated = await seatedWith(venue, "Croquettes");
+    const seated = await sentTakeawayBill(venue, "Croquettes");
     expect(diningOf(seated.tabId)).toBe("takeaway");
     const table = await inTx(venue, (tx) =>
       createTable(tx, {
@@ -375,8 +375,7 @@ describe("the paper a move sends", () => {
   // takeaway line.
   it("says take away on the note-change slip of a sent takeaway bill", async () => {
     const printerIds = await kitchenPrinters();
-    await departmentsSell("takeaway");
-    const seated = await seatedWith(venue, "Croquettes");
+    const seated = await sentTakeawayBill(venue, "Croquettes");
     const seen = await allJobIds();
     const note = await send(
       venue.app,

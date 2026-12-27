@@ -9,6 +9,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { AppError, type Dining, type DiningPolicy, type DiningStart } from "@waitron/shared";
+import { effectiveOrderStart } from "./zone-order-start.js";
 import "./errors.js";
 
 /** Whether the venue's region charges a different VAT rate on food taken away. */
@@ -60,24 +61,13 @@ export interface ZoneDiningPolicy {
   diningStartsAs: Dining;
 }
 
-/**
- * How a zone's department sells and the way a new order there starts, from its sale policy and
- * whether the region charges takeaway VAT; null where it does not, so every order is eaten here.
- */
 export function diningStartOf(zone: ZoneDiningPolicy, takeawayVat: boolean): DiningStart | null {
   if (!takeawayVat) return null;
+  if (zone.orderStart === "table") return { policy: "eat_in", startsAs: "eat_in" };
   if (zone.dining !== "till_choice") return { policy: zone.dining, startsAs: zone.dining };
-  return {
-    policy: "till_choice",
-    startsAs: zone.orderStart === "table" ? "eat_in" : zone.diningStartsAs,
-  };
+  return { policy: "till_choice", startsAs: zone.diningStartsAs };
 }
 
-/**
- * The way a new order in `zoneId` sells. A department fixed one way, or a region without takeaway
- * VAT (always eaten here), refuses a request for the other way; a till-choice department takes the
- * request, else starts a table order eaten here and a counter order as the department says.
- */
 export async function resolveOrderDining(
   tx: Transaction,
   zoneId: string,
@@ -99,7 +89,10 @@ export async function resolveOrderDining(
     zone.dining === "eat_in"
       ? { policy: "eat_in", startsAs: "eat_in" }
       : diningStartOf(
-          { ...zone, orderStart: zone.zoneOrderStart ?? zone.departmentOrderStart },
+          {
+            ...zone,
+            orderStart: effectiveOrderStart(zone.zoneOrderStart, zone.departmentOrderStart),
+          },
           await venueChargesTakeawayVat(tx),
         );
   const fixed: Dining | null =

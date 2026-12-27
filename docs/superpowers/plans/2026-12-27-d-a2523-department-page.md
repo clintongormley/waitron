@@ -68,6 +68,12 @@ files:
 
 ## Slice VAT · Table sales
 
+27 December, 23:37 · Following lane L’s read, the watcher cleared new table orders.
+Use the effective service that sets `service_mode` (`table_tab` for tables). Keep the
+stored choice on open bills, including dishes added later. Leave the switch and its guide
+passage in place pending the owner’s decision on a second bill for food taken home.
+Keep the existing checks for split invoices, payments and kitchen slips.
+
 **PR first line — New table orders in Take-away departments now charge eat-in VAT.** Lane L reads this section before work. Owner lands. Independent of #7529, no rebuild.
 
 - [ ] In `dining.ts` always start table orders eat-in and refuse switching them. Show How it sells only with a counter. Test every service, dining and starting choice in `dining.test.ts`, the filed rate once with distinct rates in `order-dining.filing` and only the missing table switch in `till-app-dining`. Preserve recorded sales. Whole transferred takeaway bills stay takeaway (`move-bill.dining`, `docs/backlog/till.md:1623–24`). Mixed line moves and merges retain `order.dining_differs`.
@@ -81,6 +87,18 @@ files:
 - packages/venue-service/src/dining*
 - packages/venue-service/src/dashboard/department*
 - apps/server/src/order-dining*
+- apps/server/src/split-bill.fiscal.test.ts
+- apps/server/src/pay-for-items.converted.test.ts
+- apps/server/src/move-bill.dining.test.ts
+- apps/server/src/custom-item-dining.test.ts
+- apps/server/src/set-menu-dining-switch.test.ts
+- apps/server/src/attendance-order-command-routes.test.ts
+- apps/server/src/testing/added-dish.ts
+- apps/server/src/testing/takeaway-menu.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/screens/till-dining-switch.ts
+- docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
+- docs/backlog.md
 - apps/till/src/*dining*
 - apps/till/src/*order*
 - docs/developers/*.md

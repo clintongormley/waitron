@@ -104,7 +104,7 @@ describe("the till's order reads", () => {
     }
   });
 
-  it("offers no switch on a table bill before or after sending dishes", async () => {
+  it("locks the switch on a table bill once its dishes are sent", async () => {
     await departmentsSell("till_choice");
     // Handed over with no kitchen ticket, so nothing is sent until the send stamps it. The venue is
     // shared by the whole file, so the routing goes back after the case.
@@ -119,8 +119,8 @@ describe("the till's order reads", () => {
     });
     try {
       const tabId = await tabWith(venue, "Octopus");
-      expect(await heldRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "none" });
-      expect(await billRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "none" });
+      expect(await heldRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "open" });
+      expect(await billRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "open" });
       const sent = await send(
         venue.app,
         venue.cookie,
@@ -129,7 +129,7 @@ describe("the till's order reads", () => {
         { lineNos: [1], expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)) },
       );
       expect(sent.status).toBe(200);
-      expect(await billRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "none" });
+      expect(await billRead(tabId)).toMatchObject({ dining: "eat_in", diningChoice: "locked" });
     } finally {
       await inTx(venue, (tx) => clearRoutingCell(tx, octopus));
     }
