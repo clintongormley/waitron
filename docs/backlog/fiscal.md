@@ -1231,7 +1231,8 @@ lane L's trials against the stand-in agency and the plan's reader:
 - **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
 - **Silent:** one box cancels a receipt and the other corrects it; both cancel it (A2485); only part of a bill was
   split off and sold there, and the whole bill here; an advance was taken on both and the bill is still open; the old
-  box gave 12.00 back and filed no correction.
+  box gave 12.00 back and filed no correction; both swapped a dish for one of the same price at the same VAT rate, where
+  the agency's total is right.
 - **The order shows this box's receipt, not the old box's.** The alert names both, and Copied bills lists the old one.
 
 **A reopened bill the old box had already corrected closes only if nobody here changed its dishes or

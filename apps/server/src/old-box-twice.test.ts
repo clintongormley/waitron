@@ -213,6 +213,19 @@ const offAndPrint = async (b: AdvanceVenue, id: string) => {
   await off(b, id);
   return print(b, id);
 };
+const tenOff = (instead?: string) => async (b: AdvanceVenue, id: string) => {
+  for (const { name, lineTotal } of await dishesOf(b.venue, id))
+    if (lineTotal <= 1000) await off(b, id, name);
+  if (instead) await add(b, id, instead);
+  return print(b, id);
+};
+const wineThere = { setUp: closed30, there: tenOff("Wine"), here: tenOff(), held: "20.00" };
+/** Its wine would be at 21%, its dishes are at 10%. */
+const takeaway30 = async (old: AdvanceVenue) => {
+  const id = await on(old).advances.seatedTakeaway("Salad bowl", "Side", "Snack");
+  must(await cash(old, id, "30.00"));
+  return id;
+};
 const reopenBill = async (b: AdvanceVenue, id: string) =>
   code(
     await split(b.venue, id, b.venue.cookie, b.venue.app, {
@@ -495,6 +508,9 @@ const cases: Record<string, Case> = {
     here: (b, id) => cashGoodwill(b, id),
     held: "20.00",
   },
+  "10.00 off here; there also a 10.00 wine instead (30.00 is right)": wineThere,
+  "the same, the wine at another VAT rate": { ...wineThere, setUp: takeaway30 },
+  "both swapped for it": { ...wineThere, setUp: takeaway30, here: tenOff("Wine"), held: "30.00" },
   "only the old box took it off": {
     setUp: closed30,
     there: dishOffAndBack,

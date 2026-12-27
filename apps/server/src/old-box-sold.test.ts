@@ -218,13 +218,20 @@ const printThenDishOff: Step = async (box, id) => {
   expect((await on(box).onAdvance.close(id)).status).toBe(200);
 };
 
-it.each<[string, Step, Step, string]>([
+const declined: Step = ({ venue }, id) => {
+  venue.card.failNextCollect();
+  return takeContribution(venue, id, "30.00", { method: "card" });
+};
+
+it.each<[string, Step, Step, string, Step?]>([
+  ["nothing, a card declined before the switch", print, pay("30.00"), "0.00", declined],
   ["33.00 paid here, 30.00 printed there", print, paidWithBeer, "3.00"],
   ["30.00 paid here, 20.00 left there", printThenDishOff, pay("30.00"), "10.00"],
 ])("offers back what the other box's receipt does not cover: %s", async (...row) => {
-  const [, there, here, offered] = row;
+  const [, there, here, offered, before] = row;
   const old = await provisionOldBox(main.db);
   const id = await table(old);
+  await before?.(old, id);
   const now = await takeOverOnCopy(old);
   await there(old, id);
   await answerNotPaid(now, id);
@@ -263,17 +270,4 @@ it.each<[string, Step, Step, string]>([
   await here(third, id);
   for (const box of [first, second]) await returnedTo(third, box);
   expect(await cancelled(third, id)).toBe(offered);
-});
-
-it("offers nothing back where a card was declined before the one payment", async () => {
-  const old = await provisionOldBox(main.db);
-  const id = await table(old);
-  old.venue.card.failNextCollect();
-  await takeContribution(old.venue, id, "30.00", { method: "card" });
-  const now = await takeOverOnCopy(old);
-  await print(old, id);
-  await answerNotPaid(now, id);
-  await pay("30.00")(now, id);
-  await returnedTo(now, old);
-  expect(await cancelled(now, id)).toBe("0.00");
 });
