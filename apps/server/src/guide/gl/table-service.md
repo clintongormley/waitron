@@ -1533,8 +1533,7 @@ O que pasa despois depende da conta:
   quedou así sen pagar non se pode reabrir.
 - **Os clientes pagaron máis do que agora suma:** o importe de máis está en **Contas**, en
   **Pago de máis**.
-  Se alguén cancelou a conta, a súa propina con tarxeta forma parte do importe de máis: devólvese todo xunto, e
-  **Vendas e cobramentos** xa non a conta como propina. O importe pagado de máis que xa deixaches como propina segue sendo propina.
+  Se alguén cancelou a conta, a súa propina con tarxeta forma parte do importe de máis: devólvese todo xunto. O importe pagado de máis que xa deixaches como propina segue sendo propina.
 - **Non queda ningún prato:** péchase sen tícket. Se o tícket xa se emitira, Waitron corríxeo a 0,00 €.
 
 **Avisos** di cantas contas pechou o servidor esa noite. Escolle alí **Ve as contas** para velas en

@@ -314,7 +314,8 @@ remain open.
   an original whose customer's details were corrected says the payment was deferred, with no bank
   details.
   Since A1972, a deferred bill that already held part payments lists them, then **Remaining** with
-  the deferred line's own amount, before the transfer request. A cancelled or restated original of
+  what is still owed of the deferred amount, before the transfer request; a corrected receipt that owes
+  nothing prints neither (A2397). A cancelled or restated original of
   one lists its payments, then «Pago aplazado», with no amount owed (P21 as read by the watcher,
   2026-12-09 20:21).
 

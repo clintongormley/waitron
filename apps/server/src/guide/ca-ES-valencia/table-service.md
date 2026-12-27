@@ -1482,8 +1482,7 @@ El que passa després depén del compte:
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Comptes**, en **Pagat de més**.
-  Si algú ha cancel·lat el compte, la propina amb targeta forma part de l’import sobrant: es torna tot junt, i
-  **Vendes i cobraments** ja no la compta com a propina. L’import pagat de més que ja has deixat com a propina continua sent propina.
+  Si algú ha cancel·lat el compte, la propina amb targeta forma part de l’import sobrant: es torna tot junt. L’import pagat de més que ja has deixat com a propina continua sent propina.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 
 **Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per a vore’ls en

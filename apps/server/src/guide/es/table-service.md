@@ -1476,8 +1476,7 @@ Lo que pasa después depende de la cuenta:
   quedó así sin pagar no se puede reabrir.
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Cuentas**, en
   **Pagado de más**.
-  Si alguien canceló la cuenta, su propina con tarjeta forma parte del importe extra: se devuelve todo junto, y
-  **Ventas y recaudación** ya no la cuenta como propina. Lo pagado de más que ya dejaste como propina sigue siendo propina.
+  Si alguien canceló la cuenta, su propina con tarjeta forma parte del importe extra: se devuelve todo junto. Lo pagado de más que ya dejaste como propina sigue siendo propina.
 - **No queda ningún plato:** se cierra sin ticket. Si el ticket ya se había emitido, Waitron lo corrige a 0,00 €.
 
 **Avisos** dice cuántas cuentas cerró el servidor esa noche. Elige **Ver las cuentas** ahí para verlas en
