@@ -63,7 +63,7 @@ it("uses the saved venue zone for every new paper and keeps already queued bytes
     });
     const original = await jobs();
     expect(original).toHaveLength(2);
-    for (const job of original) expect(printedLines(job.payload)).toContain("00:30");
+    for (const job of original) expect(printedLines(job.payload)[0]).toMatch(/ 00:30$/);
     const [fired] = await ticketItemsWithBill(suite.db).where(
       eq(workingOrderLines.workingOrderId, id),
     );
@@ -102,7 +102,7 @@ it("uses the saved venue zone for every new paper and keeps already queued bytes
     expect(papers).toHaveLength(8);
     for (const heading of ["*** CANCELLED ***", "*** STATION NOTE REMOVED ***", "*** MOVED ***"])
       expect(papers.filter((paper) => paper[0] === heading)).toHaveLength(2);
-    for (const paper of papers) expect(paper).toContain("08:30");
+    for (const paper of papers) expect(paper[1]).toMatch(/ 08:30$/);
     expect(papers.filter((paper) => paper[0] === "*** REPRINT 08:30 ***")).toHaveLength(2);
     for (const old of original)
       expect(all.find((job) => job.id === old.id)?.payload).toEqual(old.payload);
@@ -167,7 +167,7 @@ describe("A964 venue language", () => {
       const w = kitchenTicketWords(language);
       const papers = (await jobs()).map((j) => printedLines(j.payload));
       expect(papers).toHaveLength(3);
-      const grill = papers.find((p) => p[0] === "Grill")!;
+      const grill = papers.find((p) => p[0]?.includes(" · Grill "))!;
       expect(grill).toContain(`-- ${w.alsoOnOrder} --`);
       expect(grill.some((line) => line.startsWith(`  > ${w.withRef.split("{name}")[0]}`))).toBe(
         true,
@@ -251,8 +251,7 @@ describe("A964 venue language", () => {
         expect(paper).toContain(`${w.forKitchen}Recorded order note`);
       }
       const moved = papers.find((p) => p[0] === `*** ${w.moved} ***`)!;
-      expect(moved).toContain(`${w.fromPlace}${w.counter}`);
-      expect(moved).toContain(`${w.toPlace}${w.counter}`);
+      expect(moved).toContain(`${w.fromPlace}${w.counter} · ${w.toPlace.trim()} ${w.counter}`);
     }
     const after = await jobs();
     for (const j of original) expect(after.find((p) => p.id === j.id)?.payload).toEqual(j.payload);
@@ -418,13 +417,17 @@ it.each(["en", "es"] as const)(
     const papers = (await jobs()).map((j) => printedLines(j.payload));
     expect(papers).toHaveLength(4);
     expect(
-      papers.filter((p) => p.includes(`${kitchenTicketWords(language).order} ${ids.named} · Alex`)),
+      papers.filter((p) =>
+        p[0]?.includes(`${kitchenTicketWords(language).order} ${ids.named} · Alex`),
+      ),
     ).toHaveLength(2);
     expect(
-      papers.filter((p) => p.includes(`${kitchenTicketWords(language).order} ${ids.delivered}`)),
+      papers.filter((p) =>
+        p[0]?.includes(`${kitchenTicketWords(language).order} ${ids.delivered}`),
+      ),
     ).toHaveLength(2);
     for (const paper of papers) {
-      expect(paper).toContain("Split extras");
+      expect(paper[0]).toMatch(/^Split extras · /);
       expect(paper).toContain("BURG × 1");
     }
   },

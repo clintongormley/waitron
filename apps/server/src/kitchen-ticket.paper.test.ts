@@ -38,8 +38,8 @@ describe("A1378 station FIRE and party identity", () => {
     const lines = printedLines(
       formatKitchenTicket({ ...ticket, scope: "stations", stations: [cold, grill] }, layout, "UTC"),
     );
-    expect(lines[0]).toBe("Cold · Grill");
-    expect(lines.slice(4)).toEqual(
+    expect(lines[0]).toBe("Table 4 · Order 17".padEnd(37) + "23:30");
+    expect(lines.slice(1)).toEqual(
       last
         ? ["Cold", "Salad × 1", "Grill", "*** FIRE ***", "Steak × 1", ""]
         : ["Cold", "*** FIRE ***", "Salad × 1", "Grill", "Steak × 1", ""],
@@ -63,7 +63,9 @@ describe("A1378 station FIRE and party identity", () => {
         "UTC",
       ),
     );
-    expect(lines[3]).toBe(`${kitchenTicketWords(locale).order} 17 · Ann`);
+    expect(lines[1]).toBe(
+      `Table 4 · ${kitchenTicketWords(locale).order} 17 · Ann · Grill`.padEnd(37) + "23:30",
+    );
   });
 });
 
@@ -79,7 +81,7 @@ describe("kitchen paper in the venue's time zone", () => {
     const lines = printedLines(
       formatKitchenTicket({ ...ticket, firedAt: new Date(instant) }, layout, timeZone),
     );
-    expect(lines[3]).toBe(expected);
+    expect(lines[0]).toBe("Table 4 · Order 17 · Grill".padEnd(37) + expected);
   });
 
   it("converts the send and reprint instants separately across the summer-time change", () => {
@@ -94,8 +96,8 @@ describe("kitchen paper in the venue's time zone", () => {
           layout,
           "Europe/Madrid",
         ),
-      ).slice(0, 5),
-    ).toEqual(["*** REPRINT 03:40 ***", "Grill", "Table 4", "Order 17", "01:30"]);
+      ).slice(0, 2),
+    ).toEqual(["*** REPRINT 03:40 ***", "Table 4 · Order 17 · Grill".padEnd(37) + "01:30"]);
   });
 
   it("dates correction, note-change and MOVED slips in the same venue zone", () => {
@@ -132,9 +134,9 @@ describe("kitchen paper in the venue's time zone", () => {
       layout,
       "Atlantic/Canary",
     );
-    expect(printedLines(correction)[4]).toBe("00:30");
-    expect(printedLines(note)[4]).toBe("00:30");
-    expect(printedLines(moved)[5]).toBe("00:30");
+    expect(printedLines(correction)[1]).toMatch(/ 00:30$/);
+    expect(printedLines(note)[1]).toMatch(/ 00:30$/);
+    expect(printedLines(moved)[1]).toMatch(/ 00:30$/);
   });
 });
 
@@ -147,7 +149,7 @@ describe("whole quantities on kitchen paper", () => {
           { ...layout, paperWidth: "58mm" },
           "UTC",
         ),
-      ).slice(4),
+      ).slice(2),
     ).toEqual(["Roast beef with peppercorn", "    sauce × 2", ""]);
   });
   it.each([
@@ -171,7 +173,7 @@ describe("whole quantities on kitchen paper", () => {
           { ...layout, paperWidth },
           "UTC",
         ),
-      ).slice(4),
+      ).slice(paperWidth === "58mm" ? 2 : 1),
     ).toEqual(expected);
   });
   it("shortens whole quantities and keeps fractional amounts and units", () => {
@@ -196,7 +198,7 @@ describe("whole quantities on kitchen paper", () => {
         "UTC",
       ),
     );
-    expect(lines.slice(4)).toEqual([
+    expect(lines.slice(1)).toEqual([
       "Steak × 2",
       "Fish 0.35 kg",
       "Chips 350 g",
@@ -288,7 +290,7 @@ it.each(["en", "es", "ca", "ca-ES-valencia", "gl", "eu"] as const)(
         "UTC",
       ),
     );
-    const heading = lines.slice(4, lines.indexOf("Steak × 2"));
+    const heading = lines.slice(2, lines.indexOf("Steak × 2"));
     if (locale === "en") expect(heading[0]).toBe("** AFTER LAST ORDERS **");
     expect(heading[0]).toMatch(/^\*\* \S/);
     expect(heading.at(-1)).toMatch(/\S \*\*$/);
@@ -367,7 +369,7 @@ describe("the end of a late-send run", () => {
           "UTC",
         ),
       );
-      expect(lines.slice(4)).toEqual([
+      expect(lines.slice(paperWidth === "58mm" ? 2 : 1)).toEqual([
         ...(paperWidth === "58mm"
           ? ["** AFTER LAST ORDERS —", "AGREED **"]
           : ["** AFTER LAST ORDERS — AGREED **"]),
@@ -396,7 +398,7 @@ describe("the end of a late-send run", () => {
         "UTC",
       ),
     );
-    expect(groups.slice(4)).toEqual([
+    expect(groups.slice(1)).toEqual([
       "GROUP 1",
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 1",
@@ -418,7 +420,7 @@ describe("the end of a late-send run", () => {
         "UTC",
       ),
     );
-    expect(stations.slice(4)).toEqual([
+    expect(stations.slice(1)).toEqual([
       "Grill",
       "** AFTER LAST ORDERS — AGREED **",
       "Steak × 2",

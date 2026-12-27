@@ -559,7 +559,7 @@ describe("the party's name on a kitchen ticket", () => {
     await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 1));
     const corrections = await ticketsSince(printer, before);
     expect(corrections).toHaveLength(1);
-    expect(corrections[0]![3]).toBe(
+    expect(corrections[0]![1]).toContain(
       `${kitchenTicketWords("es").order} ${(await billRow(v, p.tabId)).orderNumber} · Ann`,
     );
     expect(corrections[0]).toContain("BURG × 1");
@@ -599,7 +599,9 @@ describe("the party's name on a kitchen ticket", () => {
     const { orderNumber } = await billRow(v, tabId);
     const tickets = await ticketsSince(printer);
     expect(tickets).toHaveLength(1);
-    expect(tickets[0]!.slice(0, 3)).toEqual(["Cocina", "Table 71", `Pedido ${orderNumber} · Ann`]);
+    expect(tickets[0]![0]).toBe(
+      `Table 71 · Pedido ${orderNumber} · Ann · Cocina`.padEnd(37) + "13:00",
+    );
   });
 
   it("prints the name of the party a bill's party was merged into", async () => {
@@ -630,16 +632,14 @@ describe("the party's name on a kitchen ticket", () => {
 
     const { orderNumber } = await billRow(v, anna.tabId);
     const tickets = await ticketsSince(printer, before);
-    expect(tickets.map((lines) => lines.slice(0, 4))).toEqual([
+    expect(tickets.map((lines) => lines.slice(0, 2))).toEqual([
       [
         expect.stringMatching(
           new RegExp(
             `^\\*\\*\\* ${kitchenTicketWords("es").reprint.replace("{time}", "\\d\\d:\\d\\d")} \\*\\*\\*$`,
           ),
         ),
-        "Cocina",
-        "Table 72",
-        `Pedido ${orderNumber} · Luke`,
+        `Table 72 · Pedido ${orderNumber} · Luke · Cocina`.padEnd(37) + "13:00",
       ],
     ]);
   });
@@ -669,19 +669,9 @@ describe("the party's name on a kitchen ticket", () => {
       ),
     );
     const tickets = await ticketsSince(printer);
-    expect(tickets.map((lines) => lines.slice(0, 4))).toEqual([
-      [
-        "Cocina",
-        "Table 74",
-        `Pedido ${(await billRow(v, tabId)).orderNumber}`,
-        expect.stringMatching(/^\d\d:\d\d$/),
-      ],
-      [
-        "Cocina",
-        "",
-        `Pedido ${(await billRow(v, counter)).orderNumber}`,
-        expect.stringMatching(/^\d\d:\d\d$/),
-      ],
+    expect(tickets.map((lines) => lines[0])).toEqual([
+      `Table 74 · Pedido ${(await billRow(v, tabId)).orderNumber} · Cocina`.padEnd(37) + "13:00",
+      `Pedido ${(await billRow(v, counter)).orderNumber} · Cocina`.padEnd(37) + "13:00",
     ]);
   });
 });

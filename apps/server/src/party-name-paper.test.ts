@@ -100,17 +100,21 @@ it.each(["en", "es"] as const)(
     const out = await rename(p.partyId, "Ann");
     expect(out.map((job) => job.printerId).sort()).toEqual([narrow, wide].sort());
     const words = kitchenTicketWords(language);
+    const title = `Table 4 · ${words.orders} ${await numbers([p.tabId, second])}`;
+    const station = (await v.db.select().from(kitchenStations))[0]!.name;
+    const before = `${words.was}: ${words.unnamed}`;
+    const after = `${words.now}: Ann`;
     for (const job of out) {
       expect(job.printoutKind).toBe("kitchen_notice");
       const lines = printedLines(job.payload);
       expect(lines).toEqual([
         `*** ${words.nameChanged} ***`,
-        (await v.db.select().from(kitchenStations))[0]!.name,
-        "Table 4",
-        `${words.orders} ${await numbers([p.tabId, second])}`,
-        "14:30",
-        `${words.was}: ${words.unnamed}`,
-        `${words.now}: Ann`,
+        ...(job.printerId === narrow
+          ? [title.padEnd(25) + "14:30", station]
+          : [`${title} · ${station}`.padEnd(37) + "14:30"]),
+        ...(job.printerId === narrow && language === "es"
+          ? [before, after]
+          : [`${before} · ${after}`]),
         "",
       ]);
     }
@@ -128,12 +132,10 @@ it.each(["Bea", ""])("renames Ann to '%s' without repeating cooking work", async
   const words = kitchenTicketWords("es");
   expect(printedLines(out[0]!.payload)).toEqual([
     `*** ${words.nameChanged} ***`,
-    (await v.db.select().from(kitchenStations))[0]!.name,
-    "Table 4",
-    `${words.order} ${await numbers([p.tabId])}`,
-    "14:30",
-    `${words.was}: Ann`,
-    `${words.now}: ${name || words.unnamed}`,
+    `Table 4 · ${words.order} ${await numbers([p.tabId])} · ${(await v.db.select().from(kitchenStations))[0]!.name}`.padEnd(
+      37,
+    ) + "14:30",
+    `${words.was}: Ann · ${words.now}: ${name || words.unnamed}`,
     "",
   ]);
   expect(await v.db.select().from(ticketItems)).toEqual(before);
@@ -212,7 +214,7 @@ it("names paid but unserved work in the current saved venue zone", async () => {
   );
   const out = await rename(p.partyId, "Ann");
   expect(out).toHaveLength(1);
-  expect(printedLines(out[0]!.payload)).toContain("21:30");
+  expect(printedLines(out[0]!.payload)[1]).toMatch(/ 21:30$/);
   expect(out[0]!.reprintDocument).toMatchObject({
     version: 1,
     builder: "party_name",
@@ -240,10 +242,10 @@ it("lists only the bills represented at each printer and excludes an inactive pr
   const out = await rename(p.partyId, "Ann");
   expect(out).toHaveLength(2);
   const words = kitchenTicketWords("es");
-  expect(printedLines(out.find((job) => job.printerId === shared)!.payload)).toContain(
+  expect(printedLines(out.find((job) => job.printerId === shared)!.payload)[1]).toContain(
     `${words.orders} ${await numbers([p.tabId, second])}`,
   );
-  expect(printedLines(out.find((job) => job.printerId === barOnly)!.payload)).toContain(
+  expect(printedLines(out.find((job) => job.printerId === barOnly)!.payload)[1]).toContain(
     `${words.order} ${await numbers([second])}`,
   );
 });
@@ -268,11 +270,10 @@ it("renames retained paid work under the surviving party after a merge", async (
   const out = await rename(target.partyId, "Bea");
   expect(out).toHaveLength(1);
   const words = kitchenTicketWords("es");
-  expect(printedLines(out[0]!.payload)).toContain(
+  expect(printedLines(out[0]!.payload)[1]).toContain(
     `${words.order} ${await numbers([source.tabId])}`,
   );
-  expect(printedLines(out[0]!.payload)).toContain(`${words.was}: Ann`);
-  expect(printedLines(out[0]!.payload)).toContain(`${words.now}: Bea`);
+  expect(printedLines(out[0]!.payload)).toContain(`${words.was}: Ann · ${words.now}: Bea`);
 });
 
 it("rolls back the name and revision when the paper cannot be queued", async () => {
@@ -335,6 +336,8 @@ it.each([true, false])(
     const out = await rename(p.partyId, "Ann");
     expect(out).toHaveLength(recorded ? 1 : 0);
     if (recorded)
-      expect(printedLines(out[0]!.payload)).toContain(`${kitchenTicketWords("es").now}: Ann`);
+      expect(printedLines(out[0]!.payload).at(-2)).toContain(
+        `${kitchenTicketWords("es").now}: Ann`,
+      );
   },
 );
