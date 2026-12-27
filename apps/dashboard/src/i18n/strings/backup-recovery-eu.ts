@@ -31,7 +31,7 @@ export const basqueBackupRecovery = {
   "backup_check.secrets": "Ezin izan dira segurtasun-kopiaren datu sekretuak ireki.",
   "backup_check.wrong_key": "Gako nagusi honek ez du segurtasun-kopia ireki.",
   "backup_check.keys": "Gakoak",
-  "backup_check.last": "Azken segurtasun-kopiaren egiaztapena",
+  "backup_check.last": "Segurtasun-kopiaren azken egiaztapena",
   "backup_key_dialog.text":
     "Segurtasun-kopia berriek {number}. gakoa erabiliko dute, Waitron Clouden izan ezik. Kendu dituzun Waitron zerbitzariek ezin izango dituzte irakurri. Kopia zaharrak zure gako nagusiarekin irekiko dira aurrerantzean ere.",
   "backup_key_dialog.done":

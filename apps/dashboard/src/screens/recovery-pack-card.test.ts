@@ -1449,3 +1449,21 @@ describe("one section on its own page", () => {
     for (const sentence of sentences) expect(line).not.toContain(sentence);
   });
 });
+
+it.each(["gl-ES", "ca-ES", "ca-ES-valencia"])(
+  "ends the earlier packs date with one stop (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mount(stubApi(status({ latest: latest(), keep: { replacedAt: MADE_AT } })));
+    const sentence = words(el.shadowRoot!.querySelector("[data-test=pack-keep]"));
+    expect(sentence).toMatch(/[^.][.]$/);
+  },
+);
+it("aligns pack values with Print", async () => {
+  const el = await mount(stubApi(STATES["up to date"]));
+  el.section = "pack";
+  await settle(el);
+  const value = el.shadowRoot!.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".value")!;
+  const print = el.shadowRoot!.querySelector("[data-test=make-recovery-pack]")!;
+  expect(value.getBoundingClientRect().right).toBe(print.getBoundingClientRect().right);
+});

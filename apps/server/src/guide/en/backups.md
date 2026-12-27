@@ -14,11 +14,11 @@ The pack from first setup can't name any copies, because you set up backups afte
 
 If the master key is lost, or someone who should not have it may have seen it, open **More** in **Backups**, then **Keys and backup check**, and choose **Make a new master key**. Download the new pack or print it twice, then choose **Continue**. Put one in each place: older packs do not open backups made with the new key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys.
 
-Check **Recovery pack** in **Backups** after you change where your copies are kept, open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
+Check **Recovery pack** in **Backups** after you change where your copies are kept, open emergency start in Cloud or make a new master key. Print a new pack if yours is out of date. Keep the packs that open your older backups. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
 ## Check a backup {#check-a-backup}
 
-Check that you have the key you need before the box fails. In **Backups**, open **More**, then **Keys and backup check**. Choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The page shows the date of the last successful check.
+Check that you have the key you need before the box fails. In **Backups**, open **More**, then **Keys and backup check**. Choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The page shows the date of the last successful check if it was in the past 30 days.
 
 If the backup needs an older key, use the pack with the key shown in the message. If the backup's secrets did not open, choose **Make a new master key**, then check again after the next backup, or choose **Report a problem**.
 
