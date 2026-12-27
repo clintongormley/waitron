@@ -17,6 +17,7 @@ import {
   deliversAsFullInvoice,
   originalEmailEnded,
   originalMayHaveArrived,
+  unsentDelivery,
 } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
@@ -370,6 +371,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
+    if (this.deliveries && this.undelivered?.correction && this.emailedTo === undefined)
+      this.deliveries = unsentDelivery(this.deliveries);
     super.willUpdate(changed);
     if (changed.has("receiptEquipment") || this.choice !== "receipt") {
       const dialog = this.renderRoot.querySelector<WtDialog>(

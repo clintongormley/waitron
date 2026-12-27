@@ -30,6 +30,16 @@ export const originalMayHaveArrived = (status: InvoiceDeliveryStatus | null | un
     ({ designation, status: ended }) => designation === "original" && ended !== "failed",
   ) === true;
 
+/** How a correction not yet sent stands: `status` can be the earlier receipt's, so only whether the
+ * box can email is kept. */
+export const unsentDelivery = (status: InvoiceDeliveryStatus): InvoiceDeliveryStatus => {
+  const email = status.actions.email && { designation: "original" as const };
+  return {
+    ...{ current: null, originalCompleted: false, originalPrinterId: null, history: [] },
+    actions: { print: null, retryOriginal: null, receiptInstead: null, email },
+  };
+};
+
 export function invoiceDeliveryRefusalOf(error: unknown) {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
   return typeof code !== "string" ? {} : typeof field === "string" ? { code, field } : { code };
