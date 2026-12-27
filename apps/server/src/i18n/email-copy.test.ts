@@ -1,8 +1,8 @@
+import { SERVER_THEME_DEFAULTS } from "../theme-defaults.js";
+import { shownRoleName } from "@waitron/shared";
 import * as email from "@waitron/ui-core/email";
 import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
-import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
-import { ATTENDANCE_EMAIL_WORDS } from "@waitron/ui-core/email";
 import { boxEmailMessage } from "../box-alert-email.js";
 import { mailWords } from "./mail-words.js";
 
@@ -12,7 +12,7 @@ it.each([
   ["en", "Enter this code", "Open Account settings"],
   ["es", "Introduce este código", "Abre Configuración de la cuenta"],
 ] as const)("names Account settings for the address code in %s", (locale, enter, link) => {
-  const words = mailWords(ACCOUNT_EMAIL_WORDS, locale);
+  const words = mailWords(email.ACCOUNT_EMAIL_WORDS, locale);
   expect(words.emailChangeCode).toContain(enter);
   expect(words.emailChangeLink).toBe(link);
   expect(words.codeExpiry("13:00")).toContain("13:00");
@@ -39,7 +39,7 @@ describe("attendance email wording", () => {
   ] as const)(
     "keeps the %s missing-clock instructions",
     (language, clockIn, clockOut, both, subject, text) => {
-      const words = ATTENDANCE_EMAIL_WORDS[language];
+      const words = email.ATTENDANCE_EMAIL_WORDS[language];
       expect(words.missingIn).toBe(clockIn);
       expect(words.missingOut).toBe(clockOut);
       expect(words.missingBoth).toBe(both);
@@ -114,3 +114,49 @@ it("keeps Valencian in the Ready subject and heading", () => {
     highlight: { label: "El teu número", value: "42" },
   });
 });
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "shares staff codes and account notices in %s",
+  (locale) => {
+    const lang = email.mailLanguage(locale);
+    const copy = mailWords(email.ACCOUNT_EMAIL_WORDS, lang);
+    const at = "2026-09-09T12:00:00.000Z";
+    const venue = "Harbour";
+    const editorName = "Ann";
+    const timeZone = "Europe/Madrid";
+    const invitation = email.accountEmail(
+      SERVER_THEME_DEFAULTS,
+      {
+        locale,
+        purpose: "invitation",
+        displayName: "A<&",
+        code: "012345",
+        actionUrl: "https://example.test/",
+        codeExpiresAt: at,
+        roles: [{ builtInKey: "staff", name: null }],
+      },
+      { timeZone },
+    );
+    expect(invitation.subject).toBe(copy.invitationSubject);
+    expect(invitation.html).toContain("A&lt;&amp;");
+    expect(invitation.text).toContain(
+      copy.yourRoles(shownRoleName({ builtInKey: "staff", name: null }, [], locale).label),
+    );
+    const event = { locale, venue, editorName, at };
+    const when = email.mailTime(at, locale, timeZone);
+    expect(email.emailChanged(event, timeZone).text).toBe(
+      mailWords(email.EMAIL_CHANGED_WORDS, lang).text(editorName, venue, when),
+    );
+    expect(email.roleMembershipEmail({ ...event, change: "removed" }, "Bar", timeZone).text).toBe(
+      mailWords(email.ROLE_MEMBERSHIP_EMAIL_WORDS, lang).removed.text(editorName, "Bar", when),
+    );
+    expect(
+      email.securityChangeEmail(locale, venue, at, timeZone, {
+        change: "pin_changed_by_manager",
+        editorName,
+      }).text,
+    ).toBe(
+      mailWords(email.SECURITY_CHANGE_EMAIL_WORDS, lang).managerPin.text(editorName, venue, when),
+    );
+  },
+);

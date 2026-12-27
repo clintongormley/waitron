@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { shownRoleName } from "@waitron/shared";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./role-membership-email.js";
+import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "@waitron/ui-core/email";
 
 function names(locale: string) {
   return Object.fromEntries(

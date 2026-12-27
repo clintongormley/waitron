@@ -1,13 +1,11 @@
-import { mailTime } from "./mail-time.js";
+import { emailChanged } from "@waitron/ui-core/email";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
-import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
-import { EMAIL_CHANGED_WORDS } from "./i18n/email-changed-email.js";
 
 interface EmailChangedWords {
   locale: string;
@@ -43,13 +41,11 @@ export function emailChangedMail(deps: {
     },
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
-      const copy = mailWords(EMAIL_CHANGED_WORDS, mailLanguage(words.locale));
-      const when = mailTime(words.at, words.locale, timeZone);
       return {
         ...(await noticeEmail(
           words.venue,
           words.locale,
-          { subject: copy.subject, text: copy.text(words.editorName, words.venue, when) },
+          emailChanged(words, timeZone),
           words.logo,
         )),
         staffNotice: {

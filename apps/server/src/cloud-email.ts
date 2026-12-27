@@ -5,7 +5,7 @@ import type { DailyReportFacts } from "./daily-report-mail.js";
 import type { InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
 import type { BuiltInRoleKey } from "@waitron/identity";
-import type { SECURITY_CHANGE_EMAIL_WORDS } from "./i18n/security-change-email.js";
+import type { SECURITY_CHANGE_EMAIL_WORDS } from "@waitron/ui-core/email";
 import type { OnRefusal } from "./cloud-translation.js";
 import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-client-types.js";
 import { machinePayload, readCloudInstallationView } from "./cloud-installation.js";

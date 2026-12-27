@@ -21,7 +21,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { roleMembershipMail } from "./role-membership-mail.js";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
+import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "@waitron/ui-core/email";
 import { runMailPass } from "./mail-sender.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
