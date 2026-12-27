@@ -281,11 +281,6 @@ export function createFirstSetupResolutionActions(
       unavailable("too-large");
     return marker;
   };
-  /**
-   * Start again's checks, in its order, except those on what the page sends back and the deletion
-   * marker's size (Start again builds the marker, which hashes every file it lists). No password:
-   * the repair page's wipe is offered to whoever can open it.
-   */
   const assessStartAgain = async (
     request: StartAgainFirstSetupRequest,
     kind: "summary" | "start-again",
@@ -550,13 +545,6 @@ export function createFirstSetupResolutionActions(
         }),
       );
     },
-    /**
-     * Stops an unfinished setup so the box restarts into Start again, refusing what the repair
-     * page's summary would refuse. A claimed or consumption-intent setup is marked abandoned; any
-     * later step is left as it is, and the restart's own admission sends it to the repair page.
-     * For such a step, a database the summary's read cannot copy or read is left to the repair
-     * page, which reads it again after the restart.
-     */
     stopForStartAgain(request: StartAgainSummaryRequest): Promise<void> {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async (hold) => {

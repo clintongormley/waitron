@@ -71,7 +71,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-it("a refused Live activation restarts on its original host and clears through Start again", async () => {
+it("a refused Live activation restarts on its original host and is set aside through recovery", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "first-setup-stamp-")));
   dirs.push(root);
   const roots = { stateDir: join(root, "state"), venueDir: join(root, "venue") };

@@ -128,8 +128,8 @@ async function attemptReference(c: Context) {
   assertAttemptCounts(body);
   return {
     inspectionId: text(body.inspectionId),
-    revision: body.revision as number | null,
-    ownerGeneration: body.ownerGeneration as number | null,
+    revision: body.revision as number,
+    ownerGeneration: body.ownerGeneration as number,
   };
 }
 export async function readFirstFiscalBody(c: Context, limit = 131072): Promise<unknown> {

@@ -244,7 +244,7 @@ it("the loopback resolution listener keeps certificate guidance on the local add
   }
 });
 
-it("HTTP refuses start-again before reading secrets even with forwarded HTTPS", async () => {
+it("HTTP refuses recovery before reading secrets even with forwarded HTTPS", async () => {
   const f = await firstFiscalFixture();
   let server: { close(): Promise<void> } | undefined;
   try {
@@ -257,7 +257,7 @@ it("HTTP refuses start-again before reading secrets even with forwarded HTTPS", 
       WAITRON_HTTP_LANDING_PORT: "0",
     });
     const before = await readFile(join(f.stateDir, "flows/setup/record.json"));
-    const route = `http://127.0.0.1:${httpPort()}/setup-api/first-setup/resolution/start-again`;
+    const route = `http://127.0.0.1:${httpPort()}/setup-api/first-setup/resolution/recover`;
     const headers = { "Content-Type": "application/json", "X-Forwarded-Proto": "https" };
     const response = await fetch(route, { method: "POST", headers, body: "not even JSON" });
     expect(response.status).toBe(404);
@@ -282,7 +282,8 @@ it("HTTP refuses start-again before reading secrets even with forwarded HTTPS", 
         inspectionId: inspection.inspectionId,
         revision: inspection.revision,
         ownerGeneration: inspection.ownerGeneration,
-        register: { kind: "no-current-master", confirmed: true },
+        mayHaveSales: false,
+        confirmed: true,
       }),
     });
     expect(valid.status).toBe(404);

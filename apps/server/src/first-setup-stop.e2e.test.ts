@@ -131,11 +131,12 @@ async function startAgain(s: Server) {
   return recover(s);
 }
 
-it("Start again removes the backup key Live setup wrote from the staged master key it throws away", async () => {
+it("Start again sets aside the backup key written during live setup", async () => {
   const s = await ordinaryServer({ until: "node-key" });
-  const held = parseEnvFile(await readFile(join(s.stateDir, BACKUP_ENV_FILE), "utf8"));
-  expect(held.WAITRON_BACKUP_KEY_NUMBER).toBe("1");
-  await startAgain(s);
+  const held = await readFile(join(s.stateDir, BACKUP_ENV_FILE), "utf8");
+  expect(parseEnvFile(held).WAITRON_BACKUP_KEY_NUMBER).toBe("1");
+  const saved = await startAgain(s);
+  expect(await readFile(join(saved, BACKUP_ENV_FILE), "utf8")).toBe(held);
   await expect(readFile(join(s.stateDir, BACKUP_ENV_FILE))).rejects.toMatchObject({
     code: "ENOENT",
   });

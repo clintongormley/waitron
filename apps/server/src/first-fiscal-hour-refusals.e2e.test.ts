@@ -188,7 +188,7 @@ it.each([
         await response.body?.cancel();
       }
       const refused = await globalThis.fetch(
-        `http://127.0.0.1:${child.landingPort}/setup-api/first-setup/resolution/start-again`,
+        `http://127.0.0.1:${child.landingPort}/setup-api/first-setup/resolution/recover`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -196,7 +196,8 @@ it.each([
             inspectionId: inspected.inspectionId,
             revision: inspected.revision,
             ownerGeneration: inspected.ownerGeneration,
-            register: { kind: "no-current-master", confirmed: true },
+            mayHaveSales: false,
+            confirmed: true,
           }),
         },
       );

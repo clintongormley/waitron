@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
+  SETUP_CLOCK_STEP_FILE,
   MODULE_RECORDS_DIR,
   HANDOVER_DIR,
   PROBLEM_REPORTS_DIR,
@@ -299,7 +300,9 @@ async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | 
   const pieces = (await environmentMoveInventory(roots)).filter(
     (piece) =>
       piece.root !== "state" ||
-      (piece.path !== DISK_ROOT_DIR && (purpose !== "setup" || !historyFolders.has(piece.path))),
+      (piece.path !== DISK_ROOT_DIR &&
+        (purpose !== "setup" ||
+          (piece.path !== SETUP_CLOCK_STEP_FILE && !historyFolders.has(piece.path)))),
   );
   pieces.push(...(await interruptedVenueFiles(roots)));
   await workingSecrets(roots.stateDir, pieces);

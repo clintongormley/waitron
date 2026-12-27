@@ -546,10 +546,8 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-const startAgainRequests = <R extends { path: string }>(requests: R[]) =>
-  requests.filter((r) => r.path.endsWith("/resolution/start-again"));
-const summaryRequests = <R extends { path: string }>(requests: R[]) =>
-  requests.filter((r) => r.path.endsWith("/start-again/summary"));
+const recoveryRequests = <R extends { path: string }>(requests: R[]) =>
+  requests.filter((r) => r.path.endsWith("/resolution/recover"));
 const readErrors = (app: SetupApp) =>
   [...app.shadowRoot!.querySelectorAll("[data-first-read-failed] [role=alert]")].map(
     (el) => el.textContent,
@@ -613,8 +611,6 @@ it("a readable JSON record with an invalid setup envelope offers neither, and sa
   q(app, "start-again")?.dispatchEvent(new MouseEvent("click"));
   q(app, "recover-backup")?.dispatchEvent(new MouseEvent("click"));
   await new Promise((resolve) => setTimeout(resolve, 100));
-  expect(summaryRequests(requests)).toEqual([]);
-  expect(startAgainRequests(requests)).toEqual([]);
   expect(requests.some((r) => r.path.endsWith("/recover"))).toBe(false);
 });
 
@@ -792,7 +788,7 @@ for (const [name, before] of [
     await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
     expect(q(app, "stop-asks").textContent).toContain(t.stopAsk);
     expect(q(app, "confirm-start-again")).toBeNull();
-    expect(summaryRequests(requests)).toEqual([]);
+    expect(recoveryRequests(requests)).toEqual([]);
     expect(stopRequests(requests)).toEqual([]);
     await click(app, "confirm-stop");
     await expect.poll(() => stopRequests(requests)).toHaveLength(1);
@@ -804,7 +800,7 @@ for (const [name, before] of [
     await expect.poll(() => app.shadowRoot!.textContent).toContain(t.stopped);
     expect(q<WtButton>(app, "reconnect-first").disabled).toBe(false);
     expect(q(app, "confirm-stop")).toBeNull();
-    expect(startAgainRequests(requests)).toEqual([]);
+    expect(recoveryRequests(requests)).toEqual([]);
   });
 
 it("Recover from backup on the ordinary server asks to stop the setup first", async () => {
@@ -812,7 +808,7 @@ it("Recover from backup on the ordinary server asks to stop the setup first", as
   await click(app, "recover-backup");
   await expect.poll(() => q(app, "confirm-stop")).not.toBeNull();
   expect(q(app, "confirm-recover")).toBeNull();
-  expect(summaryRequests(requests)).toEqual([]);
+  expect(recoveryRequests(requests)).toEqual([]);
 });
 
 it("Cancel on the stop confirmation closes it and sends nothing", async () => {
@@ -998,7 +994,7 @@ it("a tab holding its key past activation, on the ordinary server, takes the sto
   await expect.poll(() => app.shadowRoot!.textContent).toContain(t.stopped);
   expect(stopRequests(requests)).toHaveLength(1);
   expect(stopRequests(requests)[0]!.headers.has("X-Waitron-Setup-Owner")).toBe(false);
-  expect(summaryRequests(requests)).toEqual([]);
+  expect(recoveryRequests(requests)).toEqual([]);
 });
 
 it("the stop confirmation says it cannot be undone and ends the setup for whoever is doing it", () => {

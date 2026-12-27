@@ -228,7 +228,7 @@ it.each([".venue.db-replaced-x/../notes.txt", ".venue.db-replaced-x\\notes.txt"]
 
 it("keeps local history live through a setup Move and its restart, setting staged secrets aside", async () => {
   const roots = await fixture();
-  const live = ["handover/source", "problem-reports/one"];
+  const live = ["handover/source", "problem-reports/one", "setup-clock-step.json"];
   const record = join(roots.stateDir, "module-records/local.json");
   const history = JSON.stringify({ version: 1, prepared: [], retained: { local: "kept" } });
   await put(record, history);

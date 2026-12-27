@@ -1181,7 +1181,7 @@ it("after a cut during deletion the next start finishes it", async () => {
   expect(await readStartAgainMarker(f.venueDir)).toBeNull();
 });
 
-it("the start-again route is not served by ordinary setup", async () => {
+it("the recovery route is not served by ordinary setup", async () => {
   const { f, startRequest } = await abandonedAttempt();
   const app = new Hono();
   mountSetupFirstFiscalApi(
@@ -1196,11 +1196,17 @@ it("the start-again route is not served by ordinary setup", async () => {
   );
   const before = await folderTrees(f);
   const response = await app.request(
-    "https://box.test/setup-api/first-setup/resolution/start-again",
+    "https://box.test/setup-api/first-setup/resolution/recover",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(startRequest),
+      body: JSON.stringify({
+        inspectionId: startRequest.inspectionId,
+        revision: startRequest.revision,
+        ownerGeneration: startRequest.ownerGeneration,
+        mayHaveSales: false,
+        confirmed: true,
+      }),
     },
     tls(),
   );
