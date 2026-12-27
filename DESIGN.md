@@ -446,12 +446,17 @@ be found is solid teal from the start.
   changed before its balance has been read, until it has. A discounted Counter order then leaves its
   sum out of the Total line, the ⋮ menu's heading, the phone menu's button, the check before Pay and
   "Where does it go?" too; a part-paid one with no discount, only out of the ⋮ menu's heading. A
-  part-paid Counter order's totals and View payments show once its balance has been read. At the
-  Counter and at a table, the row of a percentage discount, or of a fixed amount cut down to what it
-  is on, keeps its words and its × with no amount while the box's sum is awaited; a fixed amount
-  that still holds, and Free, keep theirs (lane P's reading, A2151 reads 1 and 2, built in #6592; a
-  sum only from the box at a table, the watcher, 25 Dec 2026 21:12, and at the Counter, the watcher,
-  26 Dec 2026 03:17; the discount's row and the part-paid order, lane P, A2369, #7470; not an owner
+  part-paid Counter order's totals show once its balance has been read, with View payments on an
+  order not yet sent. On an order not yet sent, while that balance is read again after this till
+  saves a change to the dishes, Paid and View payments stay, with no Total, Overpaid or Still to
+  pay; if the read fails, or the order is loaded again first, they go. A sent order shows no Paid
+  while its balance is read. After a payment or a refund, once the till reads the balance again, the
+  old Paid is not kept. At the Counter and at a table, the row of a percentage discount, or of a
+  fixed amount cut down to what it is on, keeps its words and its × with no amount while the box's
+  sum is awaited; a fixed amount that still holds, and Free, keep theirs (lane P's reading, A2151
+  reads 1 and 2, built in #6592; a sum only from the box at a table, the watcher, 25 Dec 2026 21:12,
+  and at the Counter, the watcher, 26 Dec 2026 03:17; the discount's row and the part-paid order,
+  lane P, A2369, #7470; Paid and View payments staying, lane P, A2498, #7477; not an owner
   decision).
 - **Narrow side padding:** on a screen up to 440 px wide, the Fire button («Marchar») in a sent
   held course's heading keeps 8 px at each side, so the course title and Fire share one line at
@@ -1935,7 +1940,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 
 ### Top bar and title row
 
-- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: the title, centred, and ⋮ (the bill's menu) at the right, with nothing at the left, because Tables is in the till's bar; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Menu Add and a dish's Options, sent or unsent, draw Back as the arrow alone, its name spoken and not shown, in place of × (watcher, 15 Dec 2026 06:05). An unsent dish's Options has nothing else in that bar. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action, or a ⋮ with its rare ones, at the right.
+- **Use:** till: `wt-top-bar` (back as ‹ and a word, title in the centre, one outlined icon button at the right). The order screen's top is one line and nothing else: the title, centred, and ⋮ (the bill's menu, or the table's menu at a table with no bill, in the same outlined box with the same large dots) at the right, with nothing at the left, because Tables is in the till's bar; with two or more bills the title ends in ⌄, which only picks a bill. On a Counter order the title has no ⌄. A till Back that returns to the Counter shows the Counter's name (Counter, «Mostrador», «Taulell») and speaks the full phrase ("Back to counter", «Volver al mostrador», «Torna al taulell»), on Station, Pass and My schedule, in every language. Menu Add and a dish's Options, sent or unsent, draw Back as the arrow alone, its name spoken and not shown, in place of × (watcher, 15 Dec 2026 06:05). An unsent dish's Options has nothing else in that bar. Dashboard: `titleRowStyles` (`apps/dashboard/src/widgets/title-row.ts`): the page's h1 at the left, its main action, or a ⋮ with its rare ones, at the right.
 - **Owner decision:** till, 26 Nov 2026, the till spec §14.2; the order screen, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §1); the Counter's, 9 Dec 2026, A1988 §4.1, and 13 Dec 2026, A2043; Back named after the Counter, as Station and Pass were built (#4934) and the watcher extended to My schedule, 14 Dec 2026 (#6012); dashboard, approved page by page (Card readers, 4 Dec 2026; Printers, `2026-12-01-printers-page-design.md`); no general rule recorded ([receipts](docs/developers/design-decisions.md#top-bar-and-title-row)).
 
 - **A title that may wrap** (the seat dialog, Name this bill, the refund panel, Station, Pass, Close without paying; `wt-top-bar`'s `wrap-heading`): the title stays centred and wraps, balanced across its lines, rather than crowd the back button. Each side keeps room for the ‹ and about 64 px of label, so a short one such as "Cuenta 1" or "Compte 1" is whole; a longer one is cut with "…", except on the refund panel (`keep-back`), where each side widens to the Back label, up to about a third of the bar, the title wraps to make room and stays centred, and a label of several words may wrap; only a label too long for that is cut (lane P's read of A2118, #6488; not an owner decision). The bar grows to fit, with a small space (`space-1`) above and below.
@@ -5327,17 +5332,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   them too. Otherwise the backups' block names the key: amber while they still run, red once it has
   stopped them. Download is left out when the box has no key it can use. An old or missing pack, or
   no master key, is an amber badge in the pack's block, with Print or Make a new master key there.
-  Demo, and a box that is not the main one, have no block for the copy; in Demo its faults are said
-  in the backups' block. A refusal shows in the block whose button was pressed. Each row's › opens
-  its page; a spare box's row opens nothing. The Continuous copy, Recovery pack, and Keys and backup
-  check pages keep their earlier look until A2372's part 4. Opening a page puts the keyboard on its
-  title; returning puts it on that page's row, or, with no such row, on the button that opens the
-  page, or on the title. The copy in its own block: owner, 26 Dec 2026 10:08, "continuous copy
-  should be in a block above backups"; the drawings: owner, 26 Dec 2026 13:22, "Yes, build it
-  (Recommended)". The rest of the layout: owner, 25 Dec 2026 11:15, "Layout 1 (Recommended)". The
-  warning for copies only on this box, on this page alone: owner, 24 Dec 2026 21:13, "Yes, warn on
-  page (Recommended)". "Last backup": the watcher, 26 Dec 2026 13:29. The exact words, and the
-  states not drawn: lane P's reads, not an owner decision (A2372, #7241; A2450, #7416).
+  The pack's date, and the date in "Older backups open only with the packs from before", carry the
+  year, which the drawings leave out (the watcher, 27 Dec 2026 07:20). Demo, and a box that is not
+  the main one, have no block for the copy; in Demo its faults are said in the backups' block. A
+  refusal shows in the block whose button was pressed. Each row's › opens its page; a spare box's
+  row opens nothing. The Continuous copy page keeps its earlier look until A2372's part 4a. Opening
+  a page puts the keyboard on its title; returning puts it on that page's row, or, with no such row,
+  on the button that opens the page, or on the title. The copy in its own block: owner, 26 Dec 2026
+  10:08, "continuous copy should be in a block above backups"; the drawings: owner, 26 Dec 2026
+  13:22, "Yes, build it (Recommended)". The rest of the layout: owner, 25 Dec 2026 11:15, "Layout 1
+  (Recommended)". The warning for copies only on this box, on this page alone: owner, 24 Dec 2026
+  21:13, "Yes, warn on page (Recommended)". "Last backup": the watcher, 26 Dec 2026 13:29. The exact
+  words, and the states not drawn: lane P's reads, not an owner decision (A2372, #7241; A2450,
+  #7416).
 - **Backups: the Scheduled backup page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
   `scheduled-page-*`; the states not drawn, `~/waitron-campaign-o/receipts/a2372/built-part3/`. The
   top card has one row for each place that holds backups, off-box storage first, then Waitron Cloud,
@@ -5361,20 +5368,46 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   25 Dec 2026 19:24, "Yes, build it (Recommended)". The empty limits: the watcher, 25 Dec 2026
   21:12. No line about the limits after a restore: the watcher, 25 Dec 2026 17:32. The states not
   drawn, "Backup not made" and the missing key: lane P's read, not an owner decision (A2372, #7275).
-- **The Recovery pack page's line about the copies:**
-  `~/waitron-campaign-c/receipts/a2309/built-3/`, `card-*`, and `built-3b/`, `card-unreadable-*`;
-  built in #6987. It is the page's own status line, with the warning edge. When copies are set up
-  and the last pack does not say where they are now, it says in bold that the pack is out of date
-  and why, then "Print the recovery pack." in ordinary weight; when the Waitron Cloud code is
-  missing too, one sentence gives both reasons. When the box cannot read its backup settings, it
-  says in ordinary weight "Recovery pack 1, made on 23 Dec: the box cannot read where your copies
-  are now." and asks for no print; when the Cloud code is missing too, only the Cloud sentence
-  shows. With no copies set up now, the copies are never a reason for "out of date". The out-of-date
-  line: owner, 24 Dec 2026 13:26, "Yes, land it (Recommended)"; the rest: lane P's reads, not an
-  owner decision (A2309). Once a pack has been made, the line above Download PDF and Open to print
-  says to print it twice and keep each one locked away in a different place. No standing sentence on
-  the page mentions a second pack. That the box suggests one: owner, 24 Dec 2026 18:01, "No spare
-  (Recommended)"; where and in which words: lane P's read, not an owner decision (A2380).
+- **Backups: the Recovery pack page:** `~/waitron-campaign-o/receipts/a2372/round-3/drawings/`,
+  `pack-page-*`; the dates carry the year, and after Print only the second sentence drawn is used.
+  One card has the rows Made, Made by and Pack number; Made by is left out when the box does not
+  know the name. A pack that is out of date has the amber badge Out of date under Made, with the
+  front's reason: it does not say where the copies are now, it has no Waitron Cloud QR code, or
+  both. When the box cannot read its backup settings, "The box cannot read where your copies are
+  now." stands there with no badge; when the Cloud code is missing too, only the Cloud reason shows,
+  with the badge. With no copies set up now, the copies are never a reason. Once somebody has
+  changed the master key in the Dashboard, "Older backups open only with the packs from before" the
+  day of the last change stands under the rows. With no pack yet the card says "Not made yet". With
+  no master key, an amber dot and "No master key" come first, and Make a new master key is the only
+  button. Otherwise Print is the only button, filled when no pack has been made or the pack is out
+  of date, and outlined in every other case, also when the box cannot read where the copies are.
+  After either button has made a pack, the card shows that pack's rows, "Print it twice and keep
+  each one locked away in a different place, off the box.", then the sentence about older backups
+  when there is one, and Download PDF and Open to print, both outlined, in the button's place. Print
+  comes back when a newer pack replaces that one, when it goes out of date, or when the person
+  leaves the page. The first load shows the shared loading shapes and no button; a failed read shows
+  the red panel alone, or above a pack just made. No standing sentence mentions a second pack.
+  Drawings: owner, 25 Dec 2026 19:24, "Yes, build it (Recommended)". Why a pack is out of date:
+  owner, 24 Dec 2026 13:26, "Yes, land it (Recommended)" (A2309). That the box suggests printing it
+  twice: owner, 24 Dec 2026 18:01, "No spare (Recommended)" (A2380). The year and the return to
+  Print: the watcher, 27 Dec 2026 07:13 and 07:20. The words and the states not drawn: lane P's
+  reads, not an owner decision (A2372, #7474).
+- **Backups: the Keys and backup check page:** `keys-page-*` in the same folder; the dates carry the
+  year. The first card has Last backup check with its date, and an outlined Check a backup. The date
+  is that of the last check that worked, and shows only when that check used the current master key
+  and was in the past 30 days; otherwise the row is left out and the button stays. With no scheduled
+  backup place set up, the button is left out, and with no date either, so is the card. The second
+  card, Keys, has the master key's name with the pack that holds it, and the backup key's number and
+  fingerprint, each with its name above it at every width. Under them, when it is so, the shared
+  amber notice says that backups still use an older backup key. Make a new master key and Change the
+  backup key come last, both outlined, one to a line on a phone. With no master key, Make a new
+  master key is filled and Change the backup key is left out. After Make a new master key, the
+  Recovery pack page's card stands above the others, with the heading Recovery pack, the new pack's
+  rows and its two buttons. The first load and a failed read are as on the Recovery pack page, but
+  the red panel says "The backup status could not be loaded." Drawing: owner, 25 Dec 2026 19:24,
+  "Yes, build it (Recommended)". The missing date row and the new pack's card: the watcher, 27 Dec
+  2026 07:13; only the current master key's check: the watcher, 27 Dec 2026 07:45. The states not
+  drawn: lane P's reads, not an owner decision (A2372, #7474).
 - **Backups: Download:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, without the `month-*`
   pictures, which are the next entry's.
   Download is the outlined second button beside Back up now, for administrators on the main box. It
