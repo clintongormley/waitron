@@ -4,7 +4,7 @@ import { sheetRefusal } from "./widgets/test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { pressBack } from "../test/window-back.js";
+import { pressBack, reopenSentOrder } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -1776,13 +1776,20 @@ describe("till-app: comping a stored counter order", () => {
   });
 
   it("offers none once the order is placed", async () => {
-    const el = await retrieved({ placeOrder: vi.fn().mockResolvedValue(undefined) });
+    const el = await retrieved({
+      placeOrder: vi.fn().mockResolvedValue(undefined),
+      retrievePlacedOrder: vi
+        .fn()
+        .mockResolvedValue({ ...heldOrder(4), serviceMode: "ticket_then_pay" }),
+    });
     expect(offered(el)).toBeGreaterThan(0);
 
     emit(counter(el), "place-order");
     await flush(el);
 
     expect(api.placeOrder).toHaveBeenCalledWith("wo-9", null);
+    await reopenSentOrder(el, "wo-9");
+    expect(counter(el).stage).toBe("collect");
     expect(offered(el)).toBe(0);
   });
 
@@ -1883,7 +1890,7 @@ describe("till-app: comping a stored counter order", () => {
       ["wo-9", null],
       ["wo-9", null],
     ]);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
     expect(counter(el).store.editsLocked).toBe(false);
   });
@@ -2027,7 +2034,7 @@ describe("till-app: comping a stored counter order", () => {
       ["wo-9", null],
       ["wo-9", null],
     ]);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
   });
 
@@ -2053,7 +2060,7 @@ describe("till-app: comping a stored counter order", () => {
 
     expect(updateWorkingOrder).not.toHaveBeenCalled();
     expect(placeOrder).toHaveBeenCalledTimes(2);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
   });
 
@@ -2074,7 +2081,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(button.disabled).toBe(true);
     emit(counter(el), "place-order");
     await flush(el);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
   });
 
@@ -2132,7 +2139,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(store.lines[0]!.quantity).toBe("1");
     emit(counter(el), "place-order");
     await flush(el);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(store.editsLocked).toBe(false);
   });
 
@@ -2168,7 +2175,7 @@ describe("till-app: comping a stored counter order", () => {
       expect(store.editsLocked).toBe(true);
       emit(counter(el), "place-order");
       await flush(el);
-      expect(counter(el).stage).toBe("collect");
+      expect(counter(el).store.lines).toHaveLength(0);
       expect(store.editsLocked).toBe(false);
     },
   );
@@ -2236,7 +2243,7 @@ describe("till-app: comping a stored counter order", () => {
           .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
         expect(send.disabled).toBe(false);
         await userEvent.click(send);
-        await vi.waitFor(() => expect(counter(el).stage).toBe("collect"));
+        await vi.waitFor(() => expect(counter(el).store.lines).toHaveLength(0));
         expect(banner(el)).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -2297,7 +2304,7 @@ describe("till-app: comping a stored counter order", () => {
       if (change === "same values") {
         expect(setOrderInvoiceChoice).toHaveBeenCalledOnce();
         expect(placeOrder).toHaveBeenCalledTimes(2);
-        expect(counter(el).stage).toBe("collect");
+        expect(counter(el).store.lines).toHaveLength(0);
         expect(banner(el)).toBeNull();
       } else {
         expect(setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
@@ -2341,7 +2348,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
     expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledTimes(3);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
   });
 
   it("saves a new receipt language before retrying an uncertain placement", async () => {
@@ -2383,7 +2390,7 @@ describe("till-app: comping a stored counter order", () => {
 
     expect(setOrderReceiptLanguage).toHaveBeenCalledOnce();
     expect(placeOrder).toHaveBeenCalledTimes(2);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
   });
 
   it("prepares the unchanged lost-Send basket afresh on a replacement server", async () => {
@@ -2401,17 +2408,17 @@ describe("till-app: comping a stored counter order", () => {
     el.api = replacement as unknown as TillApi;
     const store = counter(el).store;
     store.addProduct(store.lines[1]!.product, "1");
+    expect(store.lines).toHaveLength(2);
     await flush(el);
 
     emit(counter(el), "place-order");
     await flush(el);
 
-    expect(store.lines).toHaveLength(2);
     expect(replacement.updateWorkingOrder).not.toHaveBeenCalled();
     expect(replacement.askSaleDeadEnds).toHaveBeenCalledOnce();
     expect(replacement.placeOrder).toHaveBeenCalledWith("wo-9", null);
     expect(placeOrder).toHaveBeenCalledOnce();
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
   });
 
   it("places edited lines after their save succeeds", async () => {
@@ -2426,7 +2433,7 @@ describe("till-app: comping a stored counter order", () => {
 
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
     expect(placeOrder).toHaveBeenCalledWith("wo-9", null);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
     expect(banner(el)).toBeNull();
   });
 
@@ -2477,7 +2484,7 @@ describe("till-app: comping a stored counter order", () => {
             });
 
             await userEvent.click(send());
-            await vi.waitFor(() => expect(counter(el).stage).toBe("collect"));
+            await vi.waitFor(() => expect(counter(el).store.lines).toHaveLength(0));
             await flush(el);
             expect(banner(el)).toBeNull();
             expect(appText(el)).not.toContain(t("place.error", language));

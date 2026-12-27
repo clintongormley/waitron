@@ -48,6 +48,8 @@ interface CounterListRefreshCallbacks {
 
 export class CounterListRefresh {
   #refreshRetries: Partial<Record<RefreshList, RefreshRetry>> = NO_REFRESH_RETRIES;
+  // Returning to the Counter can start a second read before the first one answers.
+  #waitingWrite?: { messageKey: StringKey };
   #refreshTimers = new Map<RefreshList, ReturnType<typeof setTimeout>>();
   readonly #counterListsAnswered = new Set<RefreshList>();
   #refreshGeneration: Record<RefreshList, number> = {
@@ -106,6 +108,7 @@ export class CounterListRefresh {
 
   /** Never throws: a failure is said in the list's own retry notice. */
   refreshAfterWrite(list: RefreshList, messageKey: StringKey): Promise<void> {
+    if (list === "waiting" && messageKey !== "refresh.waiting") this.#waitingWrite = { messageKey };
     return this.refreshList(list, messageKey, TABLE_REQUEST_LIMIT_MS);
   }
 
@@ -149,6 +152,8 @@ export class CounterListRefresh {
     limitMs?: number,
     replaced: () => boolean = () => false,
   ): Promise<void> {
+    const write = list === "waiting" ? this.#waitingWrite : undefined;
+    if (messageKey === "refresh.waiting" && write) messageKey = write.messageKey;
     const request = ++this.#refreshGeneration[list];
     const limit = limitMs === undefined ? undefined : limited(limitMs);
     const options: [] | [ReadOptions] = limit === undefined ? [] : [{ signal: limit.signal }];
@@ -157,13 +162,22 @@ export class CounterListRefresh {
       install = await this.#loadList(list, ...options);
     } catch (error) {
       if (replaced()) return;
-      if (request === this.#refreshGeneration[list]) this.#onRefreshFailed(list, messageKey);
+      // Polls can overtake every timeout while the box is silent. The first timeout
+      // still belongs to this write until a newer write, a successful read or sign-out.
+      const unansweredWrite =
+        write &&
+        write === this.#waitingWrite &&
+        limit?.signal.aborted &&
+        !this.#refreshRetries.waiting;
+      if (request === this.#refreshGeneration[list] || unansweredWrite)
+        this.#onRefreshFailed(list, messageKey);
       if (messageKey === undefined) throw error;
       return;
     } finally {
       limit?.done();
     }
     if (request !== this.#refreshGeneration[list] || replaced()) return;
+    if (list === "waiting") this.#waitingWrite = undefined;
     this.#counterListsAnswered.add(list);
     install();
     this.#endRefreshRetry(list);
@@ -242,7 +256,11 @@ export class CounterListRefresh {
     if (retry === undefined || retry.inFlight) return;
     clearTimeout(this.#refreshTimers.get(list));
     this.#setRefreshRetry(list, { ...retry, inFlight: true });
-    await this.refreshAfterWrite(list, retry.messageKey);
+    await this.refreshList(
+      list,
+      list === "waiting" ? "refresh.waiting" : retry.messageKey,
+      TABLE_REQUEST_LIMIT_MS,
+    );
   }
 
   #endRefreshRetry(list: RefreshList): void {
@@ -254,6 +272,7 @@ export class CounterListRefresh {
   abandonListRefreshes(): void {
     this.#refreshGeneration.held++;
     this.#refreshGeneration.waiting++;
+    this.#waitingWrite = undefined;
     this.#counterListsAnswered.clear();
     for (const timer of this.#refreshTimers.values()) clearTimeout(timer);
     this.#refreshTimers.clear();

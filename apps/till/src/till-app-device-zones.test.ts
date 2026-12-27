@@ -305,6 +305,15 @@ async function browserBack(el: TillApp) {
   await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
   await el.updateComplete;
 }
+async function reopenSam(el: TillApp) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeVisible());
+  const overview = await allZones(el);
+  await userEvent.click(
+    overview.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!,
+  );
+  await page.getByRole("button", { name: /Sam/ }).click({ timeout: 2000 });
+}
+
 describe("live device zones", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
   afterEach(() => vi.useRealTimers());
@@ -1611,6 +1620,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         id: "sam",
         label: "Sam",
         status: "placed",
+        orderNumber: 52,
+        movableDishes: [],
         serviceMode: "ticket_then_pay",
         zoneId: "shop",
         collectedAt: null,
@@ -1767,6 +1778,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       expect(screen.store.total).toBe("2.00");
       await send.click();
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledTimes(2));
+      await reopenSam(el);
       await vi.waitFor(() => expect(getTabLines).toHaveBeenCalled());
       const locked = screen.store.editsLocked;
       read.resolve();
@@ -3409,7 +3421,10 @@ describe("a handheld's zones", () => {
       held = holdNext(calls[method]);
       void held.asked.then(asked.resolve);
       if (name === "A name") return { partyId: null, billId: id };
-      if (name === "Sam") return { partyId: null, billId: "sam" };
+      if (name === "Sam") {
+        calls.retrieveWorkingOrder!.mockRejectedValue({ code: "working_order.not_found" });
+        throw new TypeError("Failed to fetch");
+      }
       const lines = [{ ...placement.lines[0], noMerge: true }];
       drafts.save(party.id, { billId: "second", draftId: null, revision: 0, lines });
       return { partyId: party.id, billId: "second" };
@@ -3537,8 +3552,8 @@ describe("a handheld's zones", () => {
     expect(screen.store.lines).toHaveLength(1);
   });
 
-  it("a sent named order read late leaves the next person's own Send busy", async () => {
-    const { el, api, screen, pick } = await readyForOpenBill("Sam");
+  it("a recovered named order read late leaves the next person's own Send busy", async () => {
+    const { el, api, screen, pick } = await readyForOpenBill("Sam", { moveBill: offline() });
     const calls = api as unknown as Record<string, Mock>;
     const read = calls.retrievePlacedOrder!;
     read.mockImplementationOnce(read.getMockImplementation()!);
@@ -3915,6 +3930,7 @@ describe("a handheld's zones", () => {
 
   it("says a named order could not be read again once its round is sent", async () => {
     const { el, api, screen, pick } = await readyForOpenBill("Sam", {
+      moveBill: offline(),
       retrievePlacedOrder: offline().mockResolvedValueOnce({
         zoneId: "shop",
         revision: 7,
@@ -3945,10 +3961,12 @@ describe("a handheld's zones", () => {
 
   /** Sends a second round of one coffee for Sam, once the first is in; `sent` waits for it to end. */
   async function secondRound(sendCounterRound: Mock, retrievePlacedOrder: Mock) {
-    const { el, api, screen, pick } = await readyForOpenBill("Sam", {
+    const { el, api, pick } = await readyForOpenBill("Sam", {
       getTabLines: vi.fn().mockResolvedValue({ revision: 7, lines: [] }),
     });
     await pick();
+    await reopenSam(el);
+    const screen = counter(el)!;
     await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
     screen.store.addProduct(screen.products[0]!, "1");
     Object.assign(api, { sendCounterRound, retrievePlacedOrder });

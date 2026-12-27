@@ -1,3 +1,4 @@
+import { pressBack } from "../test/window-back.js";
 import { appRefusal, appText, receiptLine } from "../test/order-refusal.js";
 import {
   spanishCatalanTicketLabel,
@@ -35,6 +36,7 @@ import {
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   counterTicketMenu,
+  startCounterBasket,
   counterInvoiceAction,
   mountWidget,
   segmentedButton,
@@ -51,6 +53,7 @@ import {
   coffee,
   counter,
   currentApi,
+  placedResult,
   emit,
   flush,
   lock,
@@ -64,6 +67,7 @@ import {
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 import {
   alertShown,
+  sendCounterAndReopen,
   heldSummary,
   floorZone,
   openTable,
@@ -392,7 +396,7 @@ describe("till-app", () => {
       const id = c.store.id;
 
       await choose(el, "es-ES");
-      emit(c, "place-order");
+      await sendCounterAndReopen(el, { receiptLanguage: "es-ES" });
       await flush(el);
 
       expect(currentApi.setOrderReceiptLanguage).toHaveBeenCalledWith(id, {
@@ -633,7 +637,13 @@ describe("till-app", () => {
       // The changed dish is saved and read back at the box's figure, then the language is saved.
       c.store.setLineQuantity(0, "2");
       await flush(el);
-      emit(c, "place-order");
+      let atSend;
+      vi.mocked(currentApi.placeOrder).mockImplementationOnce(async () => {
+        atSend = { revision: c.store.revision, total: c.store.total };
+        return placedResult;
+      });
+      await sendCounterAndReopen(el, { receiptLanguage: "es-ES", revision: 5, total: "2.70" });
+      expect(atSend).toEqual({ revision: 5, total: "2.70" });
       await flush(el);
 
       expect(currentApi.updateWorkingOrder).toHaveBeenCalledOnce();
@@ -1049,8 +1059,8 @@ describe("till-app", () => {
       } else c.store.addProduct(coffee, "2");
       emit(c, "confirm-payment", { method: "cash", amount: "5" });
       await flush(el);
-      closeTicket(el);
-      await flush(el);
+      await pressBack(el, () => closeTicket(el));
+      await startCounterBasket(el);
       c = counter(el)!;
       if (order === "same") {
         emit(c, "retrieve-order", { id: "wo-1" });
@@ -3126,6 +3136,7 @@ describe("till-app", () => {
       });
       await toCounter(el);
       for (const words of previews) {
+        await startCounterBasket(el);
         const c = counter(el)!;
         c.store.addProduct(coffee, "2");
         await flush(el);

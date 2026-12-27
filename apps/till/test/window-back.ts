@@ -2,7 +2,7 @@ import { expect, onTestFinished, vi, type MockInstance } from "vitest";
 import { navigationGuardFor } from "@waitron/ui";
 import { layerLeaving } from "@waitron/ui/src/leaving-layer.js";
 import type { TillApp } from "../src/till-app.js";
-import { flush } from "./allergy-app-fixture.js";
+import { emit, flush } from "./allergy-app-fixture.js";
 import { drawn } from "./drawn.js";
 
 export { drawn };
@@ -32,6 +32,16 @@ export async function pageEntry(ending: RegExp): Promise<Entry> {
   const guard = navigationGuardFor(window)!;
   await expect.poll(() => !guard.hasPendingNavigation && location.pathname).toMatch(ending);
   return { index: guard.position.index, pathname: location.pathname };
+}
+
+/** A pending Back from the basket would close the order we just reopened. */
+export async function reopenSentOrder(el: TillApp, id: string) {
+  await pageEntry(/\/tabs\/counter$/);
+  emit(el.shadowRoot!.querySelector("till-counter-screen")!, "pay-waiting-order", {
+    id,
+    openOnly: true,
+  });
+  await flush(el, 6);
 }
 
 /** Spies on the entries the till adds, rewrites or moves over from now on, until the test ends. */

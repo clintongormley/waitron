@@ -1,3 +1,4 @@
+import { reopenSentOrder } from "../test/window-back.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -2433,6 +2434,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
+          retrievePlacedOrder: vi.fn().mockResolvedValue(parked([storedCustom("cake")])),
           askSaleDeadEnds: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
@@ -2445,6 +2447,7 @@ describe("a custom item's approval at Pay", () => {
       });
       emit(counter(), "place-order");
       await flush(el, 8);
+      await reopenSentOrder(el, "wo-1");
       expect((el as unknown as { stage: string }).stage).toBe("collect");
       counter().store.holdEditsUntilLoad();
       counter().store.adoptLines(new Map());
@@ -2460,6 +2463,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
+          retrievePlacedOrder: vi.fn().mockResolvedValue(parked([storedCustom("cake")])),
           askSaleDeadEnds: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
@@ -2473,6 +2477,7 @@ describe("a custom item's approval at Pay", () => {
       });
       emit(counter(), "place-order");
       await flush(el, 8);
+      await reopenSentOrder(el, "wo-1");
       expect((el as unknown as { stage: string }).stage).toBe("collect");
       counter().store.holdEditsUntilLoad();
       counter().store.adoptLines(new Map());

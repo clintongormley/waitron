@@ -4593,11 +4593,11 @@ describe("the Overview column", () => {
     }
   });
 
-  it("with nothing to make or held, Overview shows 0 and no rows", async () => {
+  it("with nothing to make or held, Overview shows 0 and no empty card", async () => {
     const { el } = await mountBoard([ageBill(11, [named("Croquettes", 8, { state: "ready" })])]);
     expect(overview(el).querySelector("[data-column-count]")!.textContent!.trim()).toBe("0");
     const empty = overview(el).querySelector("[data-overview]")!;
-    expect(empty.getBoundingClientRect().height).toBeGreaterThan(2);
+    expect(empty.getBoundingClientRect().height).toBe(0);
     expect(overviewRows(el)).toHaveLength(0);
   });
 
@@ -5068,6 +5068,13 @@ describe("the board's narrow tabs", () => {
     } finally {
       setLocale(previousLocale);
     }
+  });
+
+  it("keeps the empty Overview tab without an empty card", async () => {
+    await pageAt(390, 844);
+    const { el } = await mountBoard(layout(), [board()[3]!]);
+    expectNameOverCount(tab(el, "overview"), t("station.overview"), "0");
+    expect(shadow(el).querySelector("[data-overview]")!.getBoundingClientRect().height).toBe(0);
   });
 
   const overviewSpan = (el: TillStationQueue) => {

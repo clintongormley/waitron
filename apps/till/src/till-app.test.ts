@@ -78,6 +78,7 @@ import {
   stationScreen,
   kdsFormFactor,
   counterOrderAfterCard,
+  sendCounterAndReopen,
   ticket,
   closeTicket,
   openFiledReceipt,
@@ -820,7 +821,7 @@ describe("till-app", () => {
             : updateWorkingOrder.mock.calls[1]?.[1].lines;
       expect(sent?.map((line) => line.makeAt)).toEqual([null, "kitchen"]);
       expect(c.store.lines.map((line) => line.makeAt ?? null)).toEqual(
-        action === "Hold" ? [] : [null, "kitchen"],
+        payment ? [null, "kitchen"] : [],
       );
       if (action === "cash") expect(recordSale).toHaveBeenCalledTimes(2);
       else if (action === "integrated card") expect(pay).toHaveBeenCalledTimes(2);
@@ -3330,7 +3331,7 @@ describe("till-app", () => {
 
     expect(invoiceScreen(el)).toBeNull();
     expect(currentApi.placeOrder).toHaveBeenCalledWith("large-bill", null);
-    expect(tenderPay(el).stage).toBe("collect");
+    expect(c.store.lines).toHaveLength(0);
     expect(ticket(el)).toBeNull();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
     expect(currentApi.pay).not.toHaveBeenCalled();
@@ -3363,7 +3364,7 @@ describe("till-app", () => {
       recipient,
     });
     await flush(el);
-    emit(c, "place-order");
+    await sendCounterAndReopen(el, { invoiceType: "F1", recipient });
     await flush(el);
 
     expect(currentApi.setOrderInvoiceChoice).toHaveBeenCalledWith(id, {
@@ -3423,7 +3424,13 @@ describe("till-app", () => {
       },
     });
     await flush(el);
-    emit(c, "place-order");
+    let atSend;
+    vi.mocked(currentApi.placeOrder).mockImplementationOnce(async () => {
+      atSend = { revision: c.store.revision, total: c.store.total };
+      return placedResult;
+    });
+    await sendCounterAndReopen(el, { revision: 4, total: "2.70" });
+    expect(atSend).toEqual({ revision: 4, total: "2.70" });
     await flush(el);
 
     expect(setOrderInvoiceChoice).toHaveBeenCalledWith(
@@ -3442,7 +3449,10 @@ describe("till-app", () => {
     const c = await toCounter(el);
     c.store.loadFrom("large-bill", [{ product: coffee, quantity: "2001" }]);
     await flush(el);
-    emit(c, "place-order");
+    await sendCounterAndReopen(el, {
+      total: "3001.50",
+      lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2001.000" }],
+    });
     await flush(el);
     expect(tenderPay(el).stage).toBe("collect");
 
@@ -4391,6 +4401,7 @@ describe("remembered dietary filters", () => {
     await flush(el);
     closeTicket(el);
     await flush(el);
+    await startCounterBasket(el);
     expect(pressed(counter(el)!, "vegan")).toBe("true");
     counter(el)!.store.addProduct(salad, "1");
     emit(counter(el)!, "park-order", { label: "Next" });
@@ -4399,6 +4410,7 @@ describe("remembered dietary filters", () => {
     await flush(el);
     selectTab(el, "counter");
     await flush(el);
+    await startCounterBasket(el);
     expect(pressed(counter(el)!, "vegan")).toBe("true");
     expect(names(el)).toEqual(["Salad"]);
   });

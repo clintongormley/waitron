@@ -1,3 +1,4 @@
+import { reopenSentOrder } from "../test/window-back.js";
 import { appRefusals } from "../test/order-refusal.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -885,6 +886,7 @@ describe("fresh persisted counter notes", () => {
       {
         getKitchenNote,
         retrieveWorkingOrder,
+        retrievePlacedOrder: retrieveWorkingOrder,
         pay: vi.fn().mockResolvedValue({ outcome: "declined" }),
         setKitchenNote: vi.fn(async () => ({
           scope: { workingOrderId: id },
@@ -902,7 +904,10 @@ describe("fresh persisted counter notes", () => {
     emit(counter(el), action === "card" ? "collect-card" : "place-order", {});
     await flush(el);
     if (action === "card") expect(retrieveWorkingOrder).toHaveBeenCalledExactlyOnceWith(id);
-    else expect(getKitchenNote).toHaveBeenCalledWith({ workingOrderId: id });
+    else {
+      expect(getKitchenNote).toHaveBeenCalledWith({ workingOrderId: id });
+      await reopenSentOrder(el, id);
+    }
     expect(store.persisted).toBe(true);
     expect(store.kitchenNoteRevision).toBe(1);
     expect(store.kitchenNoteDirty).toBe(false);

@@ -578,6 +578,7 @@ describe("device and zone period memory", () => {
     emit(counter(el), "new-sale");
     await flush(el);
     expect(store.lineCount).toBe(0);
+    await startCounterBasket(el);
     expect(selected(el)).toBe("dinner");
     expect(names(el)).toEqual(["Croquettes"]);
     expect(pay).toHaveBeenCalledOnce();
@@ -1016,9 +1017,7 @@ describe("period service at the counter", () => {
       await flush(el);
       expect(screen.menus.some((m) => m.orderable)).toBe(false);
       add(el, BREAKFAST);
-      if (end === "place")
-        expect(screen.store.lines.map((line) => line.product.productId)).toEqual(["Toast"]);
-      else expect(screen.store.lines).toHaveLength(0);
+      expect(screen.store.lines).toHaveLength(0);
     },
   );
 

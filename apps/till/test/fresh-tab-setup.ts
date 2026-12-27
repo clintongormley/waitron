@@ -6,7 +6,7 @@ beforeEach(() => pageSignIn.clear());
 
 // These fixtures sign in to Tables and choose an order from there.
 beforeEach(() => {
-  for (const id of ["device", "till-dev", "d1"]) {
+  for (const id of ["device", "till-dev", "d1", "h1", "till-1"]) {
     localStorage.setItem(
       "waitron.orderStart." + JSON.stringify([location.origin, id]),
       JSON.stringify({ start: "floor" }),
