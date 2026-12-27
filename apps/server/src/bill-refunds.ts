@@ -809,7 +809,7 @@ export async function refundPayment(
               ? {
                   submissionId: randomUUID(),
                   skipOpening: true,
-                  cashInstead: payment.method === "card",
+                  cashInstead: !req.outside && payment.method === "card",
                 }
               : { splitTotal: total }),
             appliedAmount: centsToDecimal(req.keptTip ? 0 : amount),

@@ -58,6 +58,10 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
     : request.overpaid !== ui.overpaidOf(balance);
 }
 
+/** The Dashboard's refund route refuses Outside Waitron. */
+const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
+  (balance.refundDestinations?.[kind] ?? []).filter((o) => o.method !== "outside_waitron");
+
 export function refundFields(
   balance: OrderMoney,
   draft: CardDraft | null,
@@ -69,7 +73,7 @@ export function refundFields(
   const tip = selected.kind === "keptTip";
   const reason = tip ? billMoneyWords(currentLocale())["bill_pay.tip"] : t("sales.overpaid");
   const fields = cardFields(
-    balance.refundDestinations?.[selected.kind] ?? [],
+    offersFor(balance, selected.kind),
     balance.payments,
     selected.amount,
     draft,
@@ -292,7 +296,7 @@ export function settlementButtons(
   keep: () => void,
 ) {
   const selected = target(balance);
-  const available = balance.refundDestinations?.[selected.kind]?.some(
+  const available = offersFor(balance, selected.kind).some(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());

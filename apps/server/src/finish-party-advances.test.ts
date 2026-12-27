@@ -1078,6 +1078,26 @@ describe("a refund of a booking's payment", () => {
     ]);
   });
 
+  it.each([
+    { off: "a free dish", cash: "16.70", refunds: undefined },
+    { off: "a dish, its payment already given back,", cash: "18.90", refunds: "2.20" },
+  ])("lets the table close as Finish takes off $off", async ({ cash, refunds }) => {
+    const { billId, partyId, advances } = await booked(DISHES, ["10.00"]);
+    await takeOff(billId, advances[0]!);
+    if (refunds === undefined) ok(await steps.discountDish(billId, BREAD, "2.20"));
+    await pay(billId, [`cash ${cash}`]);
+    if (refunds !== undefined) {
+      ok(await reopenInPlace(venue(), billId));
+      ok(await steps.discountDish(billId, PAELLA, "10.00"));
+      await press(billId, ["booking", "cash"], "outside_waitron: 10.00 of booking");
+    }
+    ok(await serve(venue(), { partyId }, billId, CROQUETTES, PAELLA));
+    expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
+      state: "closed",
+      ...(refunds && { refunds: [{ billId, overpaid: refunds }] }),
+    });
+  });
+
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {
     const { billId, advances } = await booked(DISHES, ["10.00"]);
     await takeOff(billId, advances[0]!);
@@ -1087,7 +1107,10 @@ describe("a refund of a booking's payment", () => {
     await steps.closeReopenedByPrint(billId);
     const { status, payments } = await balanceOf(billId);
     expect(status).toBe("settled");
-    expect(await waysOn(billId, ["booking", "cash"])).toEqual(["cash: 8.00 of cash"]);
+    expect(await waysOn(billId, ["booking", "cash"])).toEqual([
+      "cash: 8.00 of cash",
+      "outside_waitron: 8.00 of cash",
+    ]);
     expect(await refund(billId, payments[0]!.id, "8.00", { outside: true })).toMatchObject({
       json: { code: "advance.taken_off_final_invoice" },
     });
@@ -1199,6 +1222,81 @@ describe("a refund of a booking's payment", () => {
         );
       }
       expect(documents[1]).toEqual(documents[0]);
+    },
+  );
+
+  it("records the guests' 8.00 outside Waitron beside their payment, and spreads 15.00 over the booking's payment first", async () => {
+    const pays = ["booking", "cash 18.90"];
+    const over = async (amount: string) => {
+      const { billId, advances } = await booked(DISHES, ["10.00"], { invoice: "full" });
+      await takeOff(billId, advances[0]!);
+      await pay(billId, ["cash 18.90"]);
+      ok(await reopenInPlace(venue(), billId));
+      ok(await steps.billDiscount(billId, amount));
+      return billId;
+    };
+    const beside = await over("8.00");
+    const guests = (await balanceOf(beside)).payments[1]!.id;
+    ok(await refund(beside, guests, "8.00", { outside: true }));
+    await closedHolding(beside, 2090);
+    expect(await corrections(beside)).toEqual(["R5 S 10.90", ""]);
+
+    const both = await over("15.00");
+    const outside = { outside: true } as const;
+    await press(both, pays, "outside_waitron: 10.00 of booking", outside);
+    await press(both, pays, "outside_waitron: 5.00 of cash 18.90", outside);
+    await closedHolding(both, 1390);
+    expect(await corrections(both)).toEqual(["R5 S 13.90", "R1 I -10.00"]);
+  });
+
+  it.each(["overpaid", "keptTip"] as const)(
+    "gives 35.00 of a cash 30.00 and a card 20.00 back outside Waitron in one press, or not at all (%s)",
+    async (what) => {
+      const pays = ["cash 30.00", "reader 20.00"];
+      const billId = await bills.seated("Salad bowl", "Wine", "Wine", "Wine");
+      await pay(billId, pays);
+      ok(await reopenInPlace(venue(), billId));
+      ok(await steps.billDiscount(billId, "35.00"));
+      if (what === "keptTip") {
+        const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+        const ask = { submissionId: randomUUID(), overpaid: "35.00" };
+        ok(await send(venue().app, venue().cookie, "POST", keep, ask));
+      }
+      const offers = async () => (await balanceOf(billId)).refundDestinations?.[what];
+      const offered = (await offers())!;
+      const { shares, ...way } = offered.at(-1)!;
+      expect(way).toMatchObject({ method: "outside_waitron", maximum: "35.00" });
+      expect(shares!.map(({ amount }) => amount)).toEqual(["30.00", "5.00"]);
+      const submissionId = randomUUID();
+      const press = () =>
+        steps.refund(billId, shares![0]!.paymentId, what === "overpaid" ? "35.00" : "0.00", {
+          ...(what === "overpaid" ? { overpaid: true } : { tip: "35.00", keptTip: true }),
+          outside: true,
+          split: true,
+          submissionId,
+        });
+      const stored = async () =>
+        (await balanceOf(billId)).payments.map(({ refunds }) =>
+          refunds.map(({ method, appliedAmount, tipAmount }) => [method, appliedAmount, tipAmount]),
+        );
+      venue().db.run(sql`create trigger refuse_second before insert on refunds
+        when new.applied_amount + new.tip_amount = 500
+        begin select raise(abort, 'second part refused'); end`);
+      try {
+        expect((await press()).status).toBe(500);
+      } finally {
+        venue().db.run(sql`drop trigger refuse_second`);
+      }
+      expect(await stored()).toEqual([[], []]);
+      expect(await offers()).toEqual(offered);
+      const row = (amount: string) => [
+        "outside_waitron",
+        ...(what === "overpaid" ? [amount, "0.00"] : ["0.00", amount]),
+      ];
+      for (let sent = 0; sent < 2; sent++) {
+        ok(await press());
+        expect(await stored()).toEqual([[row("30.00")], [row("5.00")]]);
+      }
     },
   );
 
@@ -1331,7 +1429,10 @@ describe("Finish on a bill an earlier reopening closed again", () => {
         refunds: expectedRefunds,
       });
       const back = `cash: ${overpaid} of cash ${paid}`;
-      expect(await waysOn(billId, [`cash ${paid}`])).toEqual([back]);
+      expect(await waysOn(billId, [`cash ${paid}`])).toEqual([
+        back,
+        `outside_waitron: ${overpaid} of cash ${paid}`,
+      ]);
       await press(billId, [`cash ${paid}`], back);
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 0, declared: 0 });
     },
@@ -1366,7 +1467,10 @@ describe("the ways offered to give an excess back", () => {
     const pays = ["own cash 19.00", "cash 5.00", "cash 4.90"];
     expect(await offered(pays, "7.80", PAELLA)).toMatchObject({
       overpaid: "7.80",
-      offers: ["cash: 5.00 of cash 5.00 + 2.80 of cash 4.90"],
+      offers: [
+        "cash: 5.00 of cash 5.00 + 2.80 of cash 4.90",
+        "outside_waitron: 5.00 of cash 5.00 + 2.80 of cash 4.90",
+      ],
     });
   });
 
@@ -1379,7 +1483,10 @@ describe("the ways offered to give an excess back", () => {
     await bills.sweep();
     ok(await reopenInPlace(venue(), billId));
     ok(await steps.discountDish(billId, PAELLA, "3.00"));
-    expect(await waysOn(billId, pays)).toEqual(["cash: 3.00 of own cash 20.00"]);
+    expect(await waysOn(billId, pays)).toEqual([
+      "cash: 3.00 of own cash 20.00",
+      "outside_waitron: 3.00 of own cash 20.00",
+    ]);
     await steps.closeReopenedByPrint(billId);
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "3.00" });
     expect(await waysOn(billId, pays)).toEqual([]);

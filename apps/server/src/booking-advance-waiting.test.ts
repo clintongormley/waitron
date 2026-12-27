@@ -352,6 +352,30 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(listed).toMatchObject({ left: "30.00" });
   });
 
+  it.each([
+    ["full", "Acme SL"],
+    ["ticket", "Bo Li"],
+  ] as const)(
+    "names who a booking's payment (%s) goes back to, once its bill is reopened: %s",
+    async (invoice, payer) => {
+      const opts = { quantity: "2", amount: "30.00", contactName: "Bo Li", invoice } as const;
+      const { billId, advanceSaleId } = await bookedParty(at, "Group menu", opts);
+      expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+      expect((await payByCard(billId, "20.00")).status).toBe(200);
+      expect((await fixture.reopenInPlace(venue(), billId)).status).toBe(200);
+      const read = await send(
+        venue().app,
+        venue().cookie,
+        "GET",
+        `/api/working-orders/${billId}/payments`,
+      );
+      const [booking, guest] = read.json.payments as object[];
+      expect(booking).toMatchObject({ method: "booking_advance", payer });
+      expect(guest).not.toHaveProperty("payer");
+      expect(booking).not.toHaveProperty("uncountedCash");
+    },
+  );
+
   it("reopening its printed bill carries the payment, and the reopened bill's invoice takes it off", async () => {
     const party = await bookedParty(at, "Set dinner");
     expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);

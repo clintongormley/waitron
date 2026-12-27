@@ -395,7 +395,7 @@ export function mountBillPaymentsApi(
       return c.json(
         await getBillBalance(deps, id, {
           showTimeZone: true,
-          waiting: { seats: deps.bookingPayments ?? [], now },
+          waiting: { seats: deps.bookingPayments ?? [], now, customers: deps.customerBookings },
           now,
         }),
       );

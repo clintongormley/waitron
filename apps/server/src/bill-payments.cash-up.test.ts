@@ -2,8 +2,8 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { and, eq, inArray } from "drizzle-orm";
-import { billPayments, drawerEntries, withTransaction } from "@waitron/db";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { billPayments, devices, drawerEntries, drawerOpens, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { computeDailyClose } from "@waitron/reporting";
@@ -17,12 +17,16 @@ import {
   strandedPending,
   paymentRows,
   provisionBillVenue,
+  seatedWith,
   send,
   tabWith,
   tendersOfBill,
   type Answer,
+  withoutDrawerRight,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { tillWithout } from "./testing/till-without.js";
 import { insertCapturedPayment, recordRefund } from "@waitron/payments";
 import { systemClock } from "./till-backend.js";
 import "./errors.js";
@@ -83,6 +87,7 @@ function cashRefund(
   billId: string,
   paymentId: string,
   amount: string,
+  more: object = {},
 ) {
   return post(day, cookie, `/api/working-orders/${billId}/payments/${paymentId}/refunds`, {
     submissionId: randomUUID(),
@@ -90,6 +95,7 @@ function cashRefund(
     tipAmount: "0.00",
     reason: "Overcharged",
     override: { personId: venue.adminId, pin: "1234" },
+    ...more,
   });
 }
 
@@ -325,6 +331,91 @@ describe("the cash-up counts money on the day it is reported and the device it m
       tipTotal: "0.00",
     });
   });
+
+  // 50.00 paid in cash for 40.00, and 10.00 of it back. `back` names where the 10.00 comes from.
+  it.each`
+    day             | into                | back         | cash       | outside      | bar      | uncounted
+    ${"2026-04-10"} | ${"the Bar drawer"} | ${"Bar"}     | ${"40.00"} | ${undefined} | ${4000}  | ${undefined}
+    ${"2026-04-11"} | ${"a float"}        | ${"Bar"}     | ${"40.00"} | ${undefined} | ${-1000} | ${undefined}
+    ${"2026-04-12"} | ${"a float"}        | ${"outside"} | ${"50.00"} | ${"-10.00"}  | ${0}     | ${undefined}
+    ${"2026-04-13"} | ${"neither"}        | ${"none"}    | ${"40.00"} | ${undefined} | ${0}     | ${true}
+    ${"2026-04-14"} | ${"the Bar drawer"} | ${"a phone"} | ${"40.00"} | ${undefined} | ${5000}  | ${undefined}
+  `(
+    "counts cash $cash once 10.00 of the 50.00 paid into $into goes back from $back",
+    async ({ day, into, back, cash, outside, bar, uncounted }) => {
+      const [till] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+      const printerId = till!.cashDrawerPrinterId!;
+      if (into === "a float")
+        expect(
+          await send(venue.app, venue.cookie, "POST", "/api/waiter-float/take", {
+            printerId,
+            submissionId: randomUUID(),
+            floatId: null,
+            amount: "30.00",
+          }),
+        ).toMatchObject({ status: 200 });
+      try {
+        const { tabId: billId } = await seatedWith(venue, "Octopus", "Octopus", "Octopus");
+        let paid!: Answer;
+        const take = async () => {
+          paid = await cashContribution(day, venue.cookie, billId, "50.00");
+          expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        };
+        await (into === "neither" ? tillWithout(venue, "drawer", take) : take());
+        const paymentId = paymentIdOf(paid);
+        expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(
+          200,
+        );
+        const read = await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          `/api/working-orders/${billId}/payments`,
+        );
+        const [payment] = read.json.payments as { uncountedCash?: true }[];
+        expect(payment!.uncountedCash).toBe(uncounted);
+        expect(read.json.refundDestinations).toMatchObject({
+          overpaid: [
+            { method: "cash", maximum: "10.00" },
+            { method: "outside_waitron", maximum: "10.00" },
+          ],
+        });
+        const before = await venue.db.$count(drawerOpens);
+        const giveBack = async () => {
+          const from = {
+            Bar: { drawer: printerId },
+            none: { drawer: "none" },
+            outside: { outside: true },
+            "a phone": {},
+          }[back as string]!;
+          const more = { overpaid: true, ...from };
+          const refunded = await cashRefund(day, venue.cookie, billId, paymentId, "10.00", more);
+          expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+        };
+        await (back === "a phone"
+          ? withoutDrawerRight(venue, till!.deviceProfileId!, giveBack)
+          : tillWithout(venue, "drawer", giveBack));
+
+        const [origin] = (await dailyClose(day)).cash.byOrigin;
+        const takings = origin!.byMethod.map((row) => [row.method, row.amount]);
+        expect(Object.fromEntries(takings)).toEqual({ cash, outside_waitron: outside });
+        expect(await venue.db.$count(drawerOpens)).toBe(before + Number(back === "Bar"));
+        expect(
+          venue.db.get(sql`select coalesce(sum(d.amount), 0) as bar from drawer_entries d
+            left join refunds r on r.id = d.refund_id left join tenders t on t.id = r.tender_id
+            where ${paymentId} in (d.bill_payment_id, r.bill_payment_id, t.bill_payment_id)`),
+        ).toEqual({ bar });
+        if (into === "a float")
+          expect(await send(venue.app, venue.cookie, "GET", "/api/waiter-float")).toMatchObject({
+            json: { float: { expected: "80.00", guestCash: "50.00" } },
+          });
+      } finally {
+        venue.db.run(sql`update waiter_floats set settled_at = '2026-04-20T11:00:00.000Z',
+          settlement_drawer_id = ${printerId}, first_count = 0, expected_at_settlement = 0
+          where settled_at is null`);
+      }
+    },
+  );
 
   it("counts a walk-up cash sale's tender exactly once, as before (test 26)", async () => {
     const res = await venue

@@ -607,7 +607,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
   }
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const offer = (
-    method: "cash" | "card",
+    method: "cash" | "card" | "outside_waitron",
     maximum: string,
     source: { paymentId: string } | { shares: { paymentId: string; amount: string }[] },
   ) => ({ method, ...source, maximum, available: true, reason: null });
@@ -635,12 +635,20 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
       { paymentId: b, amount: "1.00" },
     ];
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "9.00", { shares }), ...cards],
+      overpaid: [
+        offer("cash", "9.00", { shares }),
+        ...cards,
+        offer("outside_waitron", "9.00", { shares }),
+      ],
       keptTip: [],
     });
     await seeReturned(billId, a, "8.00", { ...till, applied: "8.00" });
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "1.00", { paymentId: b }), ...cards],
+      overpaid: [
+        offer("cash", "1.00", { paymentId: b }),
+        ...cards,
+        offer("outside_waitron", "1.00", { paymentId: b }),
+      ],
       keptTip: [],
     });
 
@@ -657,7 +665,11 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
     expect(await drawers()).toBe(before + 1);
 
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "8.00", { paymentId: a }), cards[0]],
+      overpaid: [
+        offer("cash", "8.00", { paymentId: a }),
+        cards[0],
+        offer("outside_waitron", "8.00", { paymentId: a }),
+      ],
       keptTip: [],
     });
     expect(
@@ -681,6 +693,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
         offer("cash", "8.00", { paymentId: a }),
         offer("card", "8.00", { paymentId: a }),
         offer("card", "1.00", { paymentId: b }),
+        offer("outside_waitron", "8.00", { paymentId: a }),
       ],
       keptTip: [],
     });
@@ -763,6 +776,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
         offer("cash", "1.00", { paymentId: b }),
         offer("card", "8.00", { paymentId: a }),
         offer("card", "1.00", { paymentId: b }),
+        offer("outside_waitron", "1.00", { paymentId: b }),
       ],
     });
     const before = await drawers();
