@@ -56,6 +56,9 @@ export interface IssueBookingAdvanceRequest {
 export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "none";
 
 export interface DescribedAdvance {
+  place:
+    | "outside_waitron"
+    | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
   documentSaleId: string;
   /** The current document's number: a ticket made a full invoice reads as that invoice. */

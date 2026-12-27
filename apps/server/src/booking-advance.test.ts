@@ -411,6 +411,7 @@ describe("a booking payment (E1)", () => {
     );
     expect(row!.payments).toEqual([
       {
+        place: "outside_waitron",
         saleId,
         documentSaleId: saleId,
         invoiceNumber: filedInvoiceOf(venue.db, saleId).number,
@@ -508,6 +509,7 @@ describe("emailing a booking's receipt made a full invoice", () => {
     );
     expect(row!.payments).toEqual([
       {
+        place: "outside_waitron",
         saleId,
         documentSaleId: invoiceSaleId,
         invoiceNumber: filedInvoiceOf(venue.db, invoiceSaleId).number,
@@ -701,7 +703,7 @@ describe("where booking money went", () => {
       ).toEqual([{ advanceSaleId: saleId, printerId: place === "outside_waitron" ? null : place }]);
       return { body, res, saleId };
     }
-    await receive("2026-12-05");
+    const earlier = await receive("2026-12-05");
     const finished = await inTx(venue, (tx) =>
       finishDrawerClose(tx, actor, {
         firstCountId: counted.first.id,
@@ -730,5 +732,17 @@ describe("where booking money went", () => {
       ),
     );
     expect(next.first.expected).toBe("200.00");
+    async function placeOf(saleId: string) {
+      const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
+      const rows = listed.json as { payments: { saleId: string; place: unknown }[] }[];
+      return rows.flatMap((row) => row.payments).find((p) => p.saleId === saleId)!.place;
+    }
+    const source = { id: printerId, name: drawer!.name };
+    expect(await placeOf(earlier.saleId)).toEqual({ ...source, opening: "unknown" });
+    expect(await placeOf(today.saleId)).toEqual({ ...source, opening: "waiting" });
+    venue.db
+      .run(sql`update print_jobs set status = 'failed', last_error = 'print_job.drawer_expired'
+      where id = ${today.saleId}`);
+    expect(await placeOf(today.saleId)).toEqual({ ...source, opening: "failed" });
   });
 });

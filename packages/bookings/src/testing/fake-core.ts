@@ -80,6 +80,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
       const total = centsToDecimal(row.total);
       return {
         saleId,
+        place: "outside_waitron" as const,
         documentSaleId: saleId,
         invoiceNumber: `F/${row.number}`,
         issuedOn: "2026-12-07",

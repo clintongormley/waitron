@@ -1,7 +1,7 @@
 import "./errors.js";
 import { recordBookingCash } from "./booking-drawer.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
-import { refundDrawers } from "./refund-drawers.js";
+import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
 import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
@@ -303,6 +303,7 @@ export async function describeAdvances(
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
   const waiting = await advancesLeftWaiting(tx, saleIds);
+  const places = await advancePlacesOf(tx, saleIds, Date.now());
   const outcomes = await outcomesOf(tx, saleIds);
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
@@ -319,6 +320,7 @@ export async function describeAdvances(
     const used = billTables.has(saleId);
     described.push({
       saleId,
+      place: places.get(saleId)!,
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),
