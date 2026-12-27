@@ -70,7 +70,7 @@ export async function preparePaidGuestOrder(
   const version = offers.menus.find((m) => m.id === menu.running);
   const routing = routingOnce(tx, at);
   const { portions } = checkout.pending as typeof checkout.pending & { portions: string[][] };
-  const available = async (lines: typeof basket.lines) => {
+  const available = async (lines: typeof basket.lines, split = false) => {
     if (!version || menu.state !== "open") return false;
     const { quote } = await quoteGuestBasket(
       tx,
@@ -81,7 +81,7 @@ export async function preparePaidGuestOrder(
       offers,
       routing,
       {},
-      "paid",
+      split ? "split" : "paid",
     );
     return quote.differences.every((d) => d.what === "price");
   };
@@ -91,11 +91,15 @@ export async function preparePaidGuestOrder(
   const rejected: string[] = [];
   const dishes: { ids: string[]; set: boolean }[] = [];
   for (const line of basket.lines) {
-    const ids = portions.slice(index, index + line.picks.length).flat();
-    index += line.picks.length;
-    const present = ids.filter((id) => lines.has(id));
-    dishes.push({ ids: present, set: line.setMenuId !== null });
-    if (present.length && !(await available([line]))) rejected.push(...present);
+    const parts = line.picks.map(() => portions[index++]!.filter((id) => lines.has(id)));
+    const split = parts.some((ids) => !ids.length);
+    const groups = split ? parts : [parts.flat()];
+    for (const [i, ids] of groups.entries()) {
+      if (!ids.length) continue;
+      dishes.push({ ids, set: !split && line.setMenuId !== null });
+      const pick = split ? { ...line, picks: [line.picks[i]!] } : line;
+      if (!(await available([pick], split))) rejected.push(...ids);
+    }
   }
   if (!rejected.length) return {};
   const guest = await readGuestLanguage(tx, undefined);
@@ -109,7 +113,6 @@ export async function preparePaidGuestOrder(
   const kept: DishCount[] = [],
     unavailable: DishCount[] = [];
   for (const { ids, set } of dishes) {
-    if (!ids.length) continue;
     const list = rejected.includes(ids[0]!) ? unavailable : kept;
     const parent = set && parents.get(ids[0]!);
     for (const id of parent ? [parent] : ids) {

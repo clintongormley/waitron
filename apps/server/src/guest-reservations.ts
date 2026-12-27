@@ -1,3 +1,5 @@
+import { bodyId, object } from "./menu-request-fields.js";
+import { survivingParty } from "./party-allergy.js";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { bumpPartyRevision } from "./party-revision.js";
 import {
@@ -38,14 +40,10 @@ export async function releaseGuestReservations(
     );
   for (const row of due) {
     const staff = row.reason === "staff";
-    if (
-      staff &&
-      (typeof cause === "string" ||
-        !row.acceptedBillId ||
-        (await holdsPayment(tx, row.acceptedBillId)) ||
-        !(await cause.staffBillEmpty()))
-    )
-      continue;
+    if (staff) {
+      if (typeof cause === "string" || (await holdsPayment(tx, cause.cancelledBill))) continue;
+      if (!(await cause.staffBillEmpty())) continue;
+    }
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx
@@ -99,19 +97,30 @@ export async function abandonUnusedSeat(
   tx: Transaction,
   pending: typeof guestTableOrders.$inferSelect.pending,
 ) {
-  const partyId = pending?.partyId;
-  if (!partyId || pending.visit.partyId) return;
+  if (!pending?.partyId || pending.visit.partyId) return;
+  const partyId = await survivingParty(tx, pending.partyId);
   const bill = workingOrders;
   const abandoned = await tx
     .update(bill)
     .set({ status: "abandoned" })
-    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId)))
+    .where(and(eq(bill.source, "customer"), unusedSeat(tx, partyId, pending)))
     .returning({ id: bill.id })
     .get();
   if (abandoned) await bumpPartyRevision(tx, partyId);
 }
 
-export function unusedSeat(tx: Transaction, partyId: string, joinedBill?: string) {
+export function unusedSeat(
+  tx: Transaction,
+  partyId: string,
+  pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  // Joining renumbers the scanned party’s empty bill.
+  const selected = object(object(pending.body.table, "table").bill, "table.bill");
+  const joinedBill =
+    partyId !== pending.partyId && "billId" in selected
+      ? bodyId(selected.billId, "billId")
+      : undefined;
+
   const bill = workingOrders;
   return and(
     eq(bill.partyId, partyId),

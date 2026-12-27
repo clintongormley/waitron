@@ -39,12 +39,7 @@ import {
   isUuid,
 } from "@waitron/shared";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
-import {
-  canonicalJson,
-  insertPartyBill,
-  requireBillOfParty,
-  runServiceCommand,
-} from "./parties.js";
+import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
 import { currentGuestMenu, tableServiceHeader } from "./guest-table.js";
@@ -295,13 +290,7 @@ export async function quoteTableOrder(
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
-      ? {
-          quote: refused("time_closed"),
-          requested: [],
-          staffLines: [],
-          dishCount: 0,
-          courses: [],
-        }
+      ? { quote: refused("time_closed"), requested: [], staffLines: [], dishCount: 0, courses: [] }
       : await quoteGuestBasket(
           tx,
           deps.cfg,
@@ -624,15 +613,10 @@ export function payGuestOrder(
         const { input: basket, quote } = first;
         const { menuVersionId } = basket;
         const unavailable: NonNullable<typeof details.unavailable> = [];
-        const removed = new Set(
-          quote.differences.filter((d) => d.what !== "price").map((d) => d.key),
-        );
-        if (
-          quote.differences.some(
-            (d) => d.key === null && d.what !== "time_closed" && d.what !== "price",
-          )
-        )
+        const changes = quote.differences.filter((d) => d.what !== "price");
+        if (changes.some((d) => d.key === null && d.what !== "time_closed"))
           refuse(409, "order.changed", quote);
+        const removed = new Set(changes.map((d) => d.key));
         let index = 0;
         const dishes = (body.dishes as unknown[]).filter((_, i) => {
           const line = basket.lines[i]!;
@@ -671,10 +655,12 @@ export function payGuestOrder(
           await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
           return { billId: null, allergy };
         }
-        const terms = (lines: typeof details.lines) =>
-          canonicalJson(lines.map((l) => [l.price, l.quantity, l.options, l.extras]));
         const priceChanged = body.expectedTotal !== quote.total;
-        if (removed.size || priceChanged || terms(order.staffLines) !== terms(details.lines)) {
+        if (
+          removed.size ||
+          priceChanged ||
+          order.staffLines.some((line, i) => line.price !== details.lines[i]?.price)
+        ) {
           const pending = {
             visit: row.pending.visit,
             partyId: row.pending.partyId,
@@ -689,10 +675,8 @@ export function payGuestOrder(
               unavailable,
             },
           };
-          await tx
-            .update(guestTableOrders)
-            .set({ pending, ...orderAmounts(order) })
-            .where(key);
+          const values = { pending, ...orderAmounts(order) };
+          await tx.update(guestTableOrders).set(values).where(key);
           return { billId: null, review: true, unavailable };
         }
         if (body.menuVersionId !== menuVersionId)
@@ -724,16 +708,10 @@ export async function reserveApprovedOrder(
   const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
-  // Joining renumbers the scanned party’s empty bill.
-  const selected = object(object(body.table, "table").bill, "table.bill");
-  const joinedBill =
-    partyId !== row.pending.partyId && "billId" in selected
-      ? bodyId(selected.billId, "billId")
-      : undefined;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(unusedSeat(tx, partyId, joinedBill))
+    .where(unusedSeat(tx, partyId, row.pending))
     .get();
   const billId =
     seat?.id ??

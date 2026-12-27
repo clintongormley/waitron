@@ -108,7 +108,7 @@ export async function quoteGuestBasket(
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: PricingRouting,
   order: true | AllergenMap,
-  stage: "ordering" | "paid" = "ordering",
+  stage: "ordering" | "paid" | "split" = "ordering",
 ) {
   const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
@@ -226,7 +226,7 @@ export async function quoteGuestBasket(
         const allergens = Object.keys(allergyClashes(canonicalAllergens(declarations), order));
         if (allergens.length) warnings.push({ key, allergens });
       }
-      if (copy) {
+      if (copy && stage !== "split") {
         const offer = setMenuOfferOf(copy);
         if (offer.lines.reduce((n, line) => n + line.count, 0) !== picks.length)
           return refused("choice", key);
@@ -283,10 +283,9 @@ export async function quoteGuestBasket(
       for (const row of priced.lineRows) {
         if (row.parentLineId === null) {
           parent++;
-          if (requested === basketLines) {
-            courses.push({ courseId: row.courseId ?? null });
+          if (requested === basketLines) courses.push({ courseId: row.courseId ?? null });
+          if (requested === basketLines && !collection)
             Object.assign(staffLines[parent]!, pricedDishUnit(row));
-          }
         }
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)

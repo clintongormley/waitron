@@ -54,6 +54,8 @@ When staff cancel a phone checkout before taking money, check availability on th
 
 **27 December, watcher 21:10–21:27.** Restart the review clock while keeping the original time for the ten-minute limit. A new name or an allergen that touches nobody does not require another acceptance. Withdraw an order with a new allergy warning and name the dish and allergen on the till. Show the new total in bold when only the price changes. Keep units on weighed dishes. After Accept, refresh the open table. Release an unused seat when review ends without acceptance.
 
+**27 December, watcher 21:50.** If staff have already split a set, check each dish still on the bill when a phone payment completes or staff cancel it. Otherwise remove the whole set when a dish is unavailable. Check both outcomes in guest-send.test.ts. Show the names even when the last bill disappears before the payment check.
+
 Use the open Pay window’s lines and the refreshed bill to name the dishes removed after cancellation. Reuse the bill notice and portion grouping. The guest phone’s review and allergy screens follow in their own pull request before rooms open.
 
 Check regrouping into a €25 Lunch, the €8 starter, price changes, unchanged and empty orders, manual removal and both partly paid bills in guest-send.test.ts and guest-payment.test.ts. Check the review and closed order in till-app-current-bill-pay.test.ts. Lane P reads the revised pictures.
@@ -71,6 +73,7 @@ files:
 - apps/till/src/screens/till-table-order-screen.ts
 - apps/till/src/screens/till-table-order-pay-summary.ts
 - apps/till/src/screens/till-table-order-sent-view.ts
+- apps/till/src/state/till-table-reads.ts
 - apps/till/src/state/bill-payment-results.ts
 - apps/till/src/state/pending-card-watch.ts
 - apps/till/src/state/table-pay-quote.ts

@@ -124,7 +124,16 @@ async function readyToPay(withCroquettes = false) {
     withCroquettes ? "30.00" : "20.00",
     "1.00",
   );
+  const pay = () =>
+    send(
+      venue.appWith({ guestRing: ring }),
+      venue.cookie,
+      "POST",
+      `/api/tables/${tableId}/guest-job/pay`,
+      { submissionId: orderId },
+    );
   return {
+    pay,
     db,
     venue,
     deps,
@@ -203,7 +212,7 @@ it("clears the floor label when the scanned table splits off", async () => {
 it.each([true, false])(
   "requires review for a price rise at staff Pay (another dish gone %s)",
   async (gone) => {
-    const { venue, deps, orderId, tableId } = await readyToPay(true);
+    const { venue, deps, pay } = await readyToPay(true);
     await inTx(venue, async (tx) => {
       if (gone)
         await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
@@ -213,13 +222,7 @@ it.each([true, false])(
         .where(eq(menuItems.id, venue.offerFor("Croquettes")));
       await republishMenus(tx);
     });
-    const result = await send(
-      venue.appWith({ guestRing: deps.ring }),
-      venue.cookie,
-      "POST",
-      `/api/tables/${tableId}/guest-job/pay`,
-      { submissionId: orderId },
-    );
+    const result = await pay();
     expect(result).toMatchObject({ status: 200, json: { billId: null, review: true } });
     expect(await inTx(venue, (tx) => tableGuestOrders(tx, deps.now()))).toMatchObject([
       {
@@ -355,7 +358,7 @@ it.each([true, false])(
 );
 
 it("opens the same staff bill twice after another dish changes price", async () => {
-  const { venue, deps, orderId, billId, tableId } = await readyToPay();
+  const { venue, billId, pay } = await readyToPay();
   await inTx(venue, async (tx) => {
     await tx
       .update(menuItems)
@@ -363,18 +366,13 @@ it("opens the same staff bill twice after another dish changes price", async () 
       .where(eq(menuItems.id, venue.offerFor("Croquettes")));
     await republishMenus(tx);
   });
-  const app = venue.appWith({ guestRing: deps.ring });
-  const pay = () =>
-    send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
-      submissionId: orderId,
-    });
   expect(await pay()).toEqual({ status: 200, json: { billId } });
   expect(await pay()).toEqual({ status: 200, json: { billId } });
   expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
 });
 
 it("withdraws the whole waiting order when only free food remains at staff Pay", async () => {
-  const { db, venue, deps, orderId, pass, tableId } = await readyToPay(true);
+  const { db, venue, deps, orderId, pass, pay } = await readyToPay(true);
   await inTx(venue, async (tx) => {
     await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
     await tx
@@ -383,13 +381,7 @@ it("withdraws the whole waiting order when only free food remains at staff Pay",
       .where(eq(menuItems.id, venue.offerFor("Croquettes")));
     await republishMenus(tx);
   });
-  const result = await send(
-    venue.appWith({ guestRing: deps.ring }),
-    venue.cookie,
-    "POST",
-    `/api/tables/${tableId}/guest-job/pay`,
-    { submissionId: orderId },
-  );
+  const result = await pay();
   expect(result).toEqual({
     status: 200,
     json: {
@@ -407,13 +399,8 @@ it("withdraws the whole waiting order when only free food remains at staff Pay",
 it.each([true, false])(
   "staff Pay returns changed food for review or closes (other dish %s)",
   async (other) => {
-    const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay(other);
+    const { db, venue, deps, orderId, billId, pass, tableId, pay } = await readyToPay(other);
     await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
-    const app = venue.appWith({ guestRing: deps.ring });
-    const pay = () =>
-      send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
-        submissionId: orderId,
-      });
     const result = await pay();
     expect(result).toEqual({
       status: 200,

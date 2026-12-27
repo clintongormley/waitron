@@ -214,18 +214,9 @@ export function followEarlierCards(host: ReactiveControllerHost & { earlierCards
   return state;
 }
 
-export async function removedDishes(
-  api: TillApi,
-  balance: BillBalance,
-  before: BillPaying["lines"],
-) {
-  const tab =
-    balance.status === "abandoned"
-      ? { lines: [] }
-      : await api.getTabLines(balance.workingOrderId).catch(() => undefined);
-  if (!tab) return [];
-  const gone = before.filter((line) => !tab.lines.some((row) => row.id === line.lineId));
-  return payPortionGroups(gone).map((group) => {
+export function removedNotice(before: BillPaying["lines"], remaining: { id: string }[] = []) {
+  const gone = before.filter((line) => !remaining.some((row) => row.id === line.lineId));
+  const dishes = payPortionGroups(gone).map((group) => {
     const { name, quantity, unitName, hardwareUnit } = group[0]!;
     return {
       name,
@@ -234,4 +225,5 @@ export async function removedDishes(
       hardwareUnit,
     };
   });
+  return dishes.length ? { kind: "unavailable" as const, dishes } : undefined;
 }

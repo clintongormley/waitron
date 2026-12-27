@@ -249,21 +249,17 @@ export class BillPaymentResults {
       now?.cancellingOnline &&
       !balance.payments.some((p) => p.entry === "online" && p.state === "pending")
     ) {
-      const current = this.app.billPayingNow(id);
-      if (current) this.app.billPaying = { ...current, cancellingOnline: undefined };
-      if (current && !balance.payments.some((p) => p.state === "received")) {
-        const closed = balance.status === "abandoned";
-        const dishes = await pending.removedDishes(this.app.api(), balance, now.cancellingOnline);
+      if (balance.status === "abandoned") await this.app.rereadPayingOrder(now, balance);
+      else if (!balance.payments.some((p) => p.state === "received")) {
+        const tab = await this.app
+          .api()
+          .getTabLines(billId)
+          .catch(() => undefined);
         const open = this.app.billPayingNow(id);
-        if (open && dishes.length) {
-          const removed = { kind: "unavailable" as const, dishes };
-          if (closed) {
-            this.app.closeBillPaying();
-            this.app.setBillGone(removed);
-          } else {
-            this.app.billPaying = { ...open, removed };
-            await this.app.rereadPayingOrder(open, balance);
-          }
+        if (open && tab) {
+          const removed = pending.removedNotice(now.cancellingOnline, tab.lines);
+          this.app.billPaying = { ...open, removed, cancellingOnline: undefined };
+          if (removed) await this.app.rereadPayingOrder(open, balance);
         }
       }
     }

@@ -792,6 +792,10 @@ it("shows approved phone dishes only until Current orders replaces them with bil
 });
 
 it.each(["same", "less", "none"])("cancels the phone hold (%s)", async (food) => {
+  const reads = vi.spyOn(TillTableReads.prototype, "loadPartyBills");
+  onTestFinished(() => {
+    reads.mockRestore();
+  });
   const guest = { workingOrderId: "wo-9", total: "34.50", outstanding: "34.50" };
   const withdrawn = deferred<never>();
   const payGuestOrder = vi
@@ -830,16 +834,12 @@ it.each(["same", "less", "none"])("cancels the phone hold (%s)", async (food) =>
     }),
     getPartyBills: async () =>
       payGuestOrder.mock.calls.length > 1
-        ? [billOf(), billOf({ ...guest, billNumber: 2 })]
+        ? removed && food === "none"
+          ? [billOf({ ...guest, status: "abandoned", billNumber: null })]
+          : [billOf(), billOf({ ...guest, billNumber: 2 })]
         : [billOf()],
     readCurrentOrders: async () => ({
-      revision: 3,
-      hasGroups: false,
-      nextDisplayNumber: 1,
-      retainedCourses: [],
-      reminder: null,
-      groups: [],
-      ungrouped: [],
+      ...(await waitingApi().readCurrentOrders("wo-4")),
       waitingForPayment:
         payGuestOrder.mock.calls.length > 1
           ? []
@@ -889,15 +889,10 @@ it.each(["same", "less", "none"])("cancels the phone hold (%s)", async (food) =>
   expect(cash()?.unavailable).toBe(true);
   expect(dialog(el)?.balance?.reserved).toBe("34.50");
   removed = food !== "same";
+  if (food === "none") await (reads.mock.contexts.at(-1) as TillTableReads).loadPartyBills();
   const total = food === "less" ? "10.00" : food === "none" ? "0.00" : "34.50";
-  getBillBalance.mockResolvedValue(
-    balanceOf({
-      ...guest,
-      total,
-      outstanding: total,
-      status: food === "none" ? "abandoned" : "open",
-    }),
-  );
+  const status = food === "none" ? "abandoned" : "open";
+  getBillBalance.mockResolvedValue(balanceOf({ ...guest, total, outstanding: total, status }));
   await vi.advanceTimersByTimeAsync(10_000);
   await flush(el);
   if (food === "none") {
