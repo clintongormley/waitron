@@ -189,6 +189,7 @@ import { unrefTimer, type Timer } from "./unref-timer.js";
 import { createOriginAllowlist } from "./allowed-origins.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { corsForVenue } from "./cors.js";
+import { venueModeGate } from "./venue-mode-gate.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { mountAlertsApi } from "./alerts-api.js";
 import { jobAndBillAlertSources, venueAlertRegistry } from "./boot-alerts.js";
@@ -2250,6 +2251,7 @@ async function bootServer(
 
   // Registered before the API mounts so it wraps them.
   app.use("/api/*", corsForVenue(allowOrigin));
+  app.use("/api/*", venueModeGate(config.onboardingIntent));
   // A rerouted till fetches menu photos cross-origin.
   app.use("/media/*", corsForVenue(allowOrigin));
 

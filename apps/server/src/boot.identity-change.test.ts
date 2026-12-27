@@ -21,7 +21,7 @@ import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setSingletonRole } from "@waitron/node-db";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { isAppError } from "@waitron/shared";
+import { isAppError, VENUE_MODE_HEADER } from "@waitron/shared";
 import { installBenchClock, type BenchClock } from "../scripts/bench/bench-clock.js";
 import type { BoxHostClient } from "./box-host-client.js";
 import type { ClockWatch, createClockWatch } from "./clock-watch.js";
@@ -258,13 +258,19 @@ function productIdOf(name: string): string {
   return venue.db.all<{ id: string }>(sql`select id from products where name = ${name}`)[0]!.id;
 }
 
+const tillHeaders = () => ({
+  "content-type": "application/json",
+  cookie: venue.cookie,
+  [VENUE_MODE_HEADER]: "live",
+});
+
 async function sell() {
   const workingOrderId = randomUUID();
   const answer = await fetch(
     `http://127.0.0.1:${httpPort()}/api/working-orders/${workingOrderId}/payments`,
     {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: venue.cookie },
+      headers: tillHeaders(),
       body: JSON.stringify({
         submissionId: randomUUID(),
         kind: "share",
@@ -532,7 +538,7 @@ describe("an opening refused at the start", () => {
       await built.watch!.check();
       const challenge = await fetch(`http://127.0.0.1:${httpPort()}/api/box-clock/challenge`, {
         method: "POST",
-        headers: { "content-type": "application/json", cookie: venue.cookie },
+        headers: tillHeaders(),
         body: "{}",
       });
       const waiting = {
@@ -700,6 +706,7 @@ async function post(path: string, cookie: string, body: unknown) {
     headers: {
       "content-type": "application/json",
       cookie,
+      [VENUE_MODE_HEADER]: "live",
       origin: "https://dashboard.example.com",
     },
     body: JSON.stringify(body),

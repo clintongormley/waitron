@@ -372,7 +372,11 @@ describe("a promotion through the signed-in runner", () => {
       const billId = randomUUID();
       const saleRes = await fetch(`${primaryBase}/api/working-orders/${billId}/payments`, {
         method: "POST",
-        headers: { "content-type": "application/json", cookie: bothCookies },
+        headers: {
+          "content-type": "application/json",
+          cookie: bothCookies,
+          "x-waitron-venue-mode": "live",
+        },
         body: JSON.stringify({
           dining: "eat_in",
           submissionId: billId,

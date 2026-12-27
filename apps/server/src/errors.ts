@@ -600,6 +600,11 @@ declare module "@waitron/shared" {
      * `personId` is the person named, or `null` when there was no id.
      */
     "session.person_not_signed_in": { personId: string | null };
+    /**
+     * A till request came from a page opened for another kind of venue, such as practice, than this
+     * box now is, or, on a live box, named no kind. Nothing was read or written.
+     */
+    "session.venue_changed": Record<string, never>;
     // `working_order.not_found` is declared in @waitron/db's errors.ts.
     /**
      * A request was made from a copy of an order that another write has since changed: the

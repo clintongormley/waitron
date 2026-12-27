@@ -271,6 +271,7 @@ export { DISK_FULL_RESULT_CODE, diskFullIn, sqliteFailureOf } from "./engine-fai
 export { BUILD_HEADER } from "./build-header.js";
 export {
   PERSON_HEADER,
+  VENUE_MODE_HEADER,
   REQUEST_ID_HEADER,
   LIVE_HEADER,
   DEV_DEVICE_HEADER,

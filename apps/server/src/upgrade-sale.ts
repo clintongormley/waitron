@@ -41,6 +41,7 @@ import {
   writeDepartmentReceipt,
 } from "@waitron/venue-service";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { VENUE_MODE_HEADER } from "@waitron/shared";
 import { enabledModules } from "@waitron/module";
 import { venueFiscalSelection } from "@waitron/provisioning";
 import { ALL_MODULES } from "./modules.js";
@@ -182,6 +183,7 @@ export async function checkUpgradeSale(
             "sec-fetch-site": "same-origin",
             cookie: manager ? fixture.manager : [...cookies.values()].join("; "),
             "x-waitron-person": fixture.personId,
+            ...(config.onboardingIntent && { [VENUE_MODE_HEADER]: config.onboardingIntent }),
           },
         },
         (res) => {
