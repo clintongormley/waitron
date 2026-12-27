@@ -17,11 +17,16 @@
 
 **Feasibility gaps** · Bound the signed request to 512 KiB (`return-records-api.ts:52`). Cut details first, retaining IDs to count missing lines here. If even IDs overflow, an exact count is unknown. Flag this and any growth beyond the estimates below (translations excluded) before building. #7480’s `SOLD_BY_BOTH` matches by order ID. Verify the €25 Counter pair and cite it in the PR or tell L and the watcher. One Claude run-it review, then L, then the owner.
 
+**Watcher update, 27 Dec 12:09** · Include held amounts and ended bills outside the invoice return. Skip and log unreadable entries individually. Reserve space for details. Name advances by receipt and leave them out of Pay. The pop-up shows only the heading. Append entries only until handled. Test copied payments, a planned switch and overflow. The watcher cleared 220 product lines apart from translations and 230 test lines.
+
 ```text
 Land-check:
-product: 110-130
-tests: 140-170
+product: 110-220
+tests: 140-230
 files:
+- apps/dashboard/src/widgets/alert-toast.ts
+- packages/db/src/schema/incidents.ts
+- scripts/alert-codes.test.ts
 - apps/server/src/return-records.ts
 - apps/server/src/return-records-api.ts
 - apps/server/src/return-money-alert.ts
