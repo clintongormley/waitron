@@ -5100,7 +5100,8 @@ otherwise a line within the shell's existing limit answers `unknown_request`.
 
 _2026-12-27, A2511:_ the shell forwards `disk.status` to `name-tag-host.mjs` without taking
 the write lock. Box status shows **Disk not locked** when the installed disk header contains
-the `waitron-disk-not-locked` token. The request takes no device name.
+the `waitron-disk-not-locked` token. The request takes no device name. On failure the server keeps the last
+confirmed answer until another successful read or a restart. It logs the first failure in a row.
 
 **The host service** (`deploy/box/`). `waitron-box.socket` listens on `/run/waitron-box/box.sock`
 (`Accept=yes`, owner `root`, group `waitron-box`, mode `0660`, at most four connections at once) and

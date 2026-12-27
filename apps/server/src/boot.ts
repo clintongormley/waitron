@@ -790,7 +790,7 @@ async function bootServer(
   // `recovery-surface.test.ts` → "the caught error's own words on the page". That is `redactSecrets`
   // alone: the personal-data mask runs in `createLogger`, before the split, so it applies to both.
   const log = createLogger(tee(stdoutSink, fileSink), now, () => verbosity.current());
-  const hostClient = seams.boxHost ?? boxHostClient();
+  const hostClient = seams.boxHost ?? boxHostClient({ log });
   const localHost = localBoxHost(config, seams.boxHostRequests);
   const drives: DriveHost = {
     requests: localHost.requests,

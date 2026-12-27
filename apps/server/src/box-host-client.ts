@@ -7,15 +7,15 @@ import {
 } from "../../../scripts/box/host-protocol.mjs";
 import { isUnset } from "./env-value.js";
 import "./errors.js";
+import type { Logger } from "./logger.js";
 import { isIsoTime } from "./mirror-bundle-fetch.js";
 
 /**
  * The server's side of the box's host service: one request line to the host's socket, one JSON
  * line back. `boxHostClient()` sends the fixed requests (`deploy/box/waitron-box.sh`);
  * `boxHostRequests()` asks the host's other requests, writing and reading each line by the rules
- * of `scripts/box/host-protocol.mjs`. Every failure answers `available: false`, never a throw: a
- * box without the service (a laptop, Docker Desktop, a host without systemd) answers every request
- * so, which the start's clock check reads as not synchronised.
+ * of `scripts/box/host-protocol.mjs`. Disk status keeps the last confirmed answer
+ * through a host failure so a missed read cannot hide a theft warning.
  *
  * `missing`: no connection was made (`detail` is the error's code; EACCES is a socket whose group
  * the app is not in). `lost`: the connection broke, or closed with no answer, after the request was
@@ -235,9 +235,17 @@ function requesterJson(requester: Record<string, string | null>): string {
 }
 
 export function boxHostClient(
-  deps: { socketPath?: string; statusMs?: number; setMs?: number; retryMs?: number } = {},
+  deps: {
+    log?: Logger;
+    socketPath?: string;
+    statusMs?: number;
+    setMs?: number;
+    retryMs?: number;
+  } = {},
 ): Required<BoxHostClient> {
   const socketPath = isUnset(deps.socketPath) ? DEFAULT_SOCKET_PATH : deps.socketPath;
+  let diskWarning = false;
+  let diskReadFailed = false;
   async function askUpgradeSettings(line: string, limitMs: number): Promise<UpgradeSettingsAnswer> {
     const response = await exchange(socketPath, line, limitMs);
     if (!response.ok) {
@@ -273,7 +281,16 @@ export function boxHostClient(
       ),
     async diskNotLocked() {
       const result = await exchange(socketPath, "disk.status", deps.statusMs ?? DEFAULT_STATUS_MS);
-      return result.ok && result.reply.notLocked === true;
+      if (result.ok && (result.reply.notLocked === true || result.reply.notLocked === undefined)) {
+        diskWarning = result.reply.notLocked === true;
+        diskReadFailed = false;
+      } else if (!diskReadFailed) {
+        diskReadFailed = true;
+        deps.log?.("warn", "disk.status_unavailable", {
+          reason: result.ok ? "malformed" : result.reason,
+        });
+      }
+      return diskWarning;
     },
     async clockStatus() {
       const result = await exchange(socketPath, "clock.status", deps.statusMs ?? DEFAULT_STATUS_MS);
