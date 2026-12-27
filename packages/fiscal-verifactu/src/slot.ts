@@ -118,6 +118,7 @@ export const FISCAL_SLOT: FiscalContribution = {
       log,
       observeAuthorityTime,
       observeTestReply,
+      reportUnreadableReply,
       setupSample,
       signal,
     },
@@ -130,6 +131,7 @@ export const FISCAL_SLOT: FiscalContribution = {
         endpointFor: aeatEndpointFor(environment),
         fetchFor: mtlsFetch,
         observeAuthorityTime,
+        reportUnreadableReply,
         observeTestReply:
           environment === "preproduction" && setupSample ? observeTestReply : undefined,
       },

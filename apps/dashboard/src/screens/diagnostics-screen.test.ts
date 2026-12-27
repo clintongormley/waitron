@@ -1022,6 +1022,36 @@ describe("saved till reports", () => {
     expect(await (blob.mock.calls[0]![0] as Blob).text()).toBe("file for r1");
   });
 
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "says in %s what the box could not read, in its row and its window",
+    async (locale) => {
+      const before = currentLocale();
+      onTestFinished(() => setLocale(before));
+      setLocale("en");
+      const english = t("problem_report.by_box");
+      setLocale(locale);
+      const [sentence, box] = [t("problem_report.by_box"), t("printers.agent_this_box")];
+      expect(sentence === english).toBe(locale === "en");
+      visit("/diagnostics/report/r2");
+      const own = { ...report, reportId: "r2", description: "", deviceName: "", fromBox: true };
+      const api = stubApi({
+        getSavedReports: async () => [own as typeof report, report],
+        getSavedReport: async () => ({ text: "Reason: HTML page" }),
+      });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+      await flush(el);
+      const table = q(el, "wt-data-table")!.shadowRoot!;
+      const rows = [...table.querySelectorAll("tbody tr")].map((row) => row.textContent);
+      expect(rows[0]).toContain(sentence);
+      expect(rows[0]).toContain(box);
+      expect(rows[1]).toContain("Printer jam");
+      expect(rows[1]).toContain("Bar");
+      await expect.poll(() => q(el, ".report-body")?.textContent).toContain(sentence);
+      expect(q(el, ".report-body")!.classList.contains("empty")).toBe(false);
+      expect(q(el, ".report-info")?.textContent).toContain(box);
+    },
+  );
+
   it("shows shapes while the saved file loads, then its details", async () => {
     visit("/diagnostics/report/r1");
     const file = deferredRead<{ text: string }>();

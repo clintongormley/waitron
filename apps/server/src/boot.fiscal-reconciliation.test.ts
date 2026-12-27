@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { stampDeployment } from "@waitron/db";
 import { setSingletonRole } from "@waitron/node-db";
+import { createProblemReportStore } from "./problem-report-store.js";
 import { cardFollowUpJob } from "./card-follow-up.js";
 import { emptyDrainResult } from "@waitron/fiscal";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu/src/slot.js";
@@ -81,6 +82,15 @@ describe("boot's fiscal reconciliation duty", () => {
         nodeId: KEY_ENV.WAITRON_NODE_ID,
         environment: "preproduction",
       });
+      // Both duties get the one reporter, and what it is told reaches the saved reports.
+      const sending = drain.mock.calls[0]![0].reportUnreadableReply;
+      expect(sending).toBeTypeOf("function");
+      expect(create.mock.calls[0]![0].reportUnreadableReply).toBe(sending);
+      void sending!({ code: "fiscal.unreadable_reply.list.html_page", lines: () => ["Reason: x"] });
+      const saved = createProblemReportStore(TRADING_STATE_DIR, vi.fn(), () => new Date());
+      await vi.waitFor(async () => expect(await saved.list()).toMatchObject([{ fromBox: true }]));
+      const [report] = await saved.list();
+      expect(await saved.read(report!.reportId)).toBe("Waitron version: unreleased\nReason: x");
       let stopped = false;
       const close = server.close().then(() => {
         stopped = true;

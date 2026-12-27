@@ -65,6 +65,7 @@ export const createRuntimeReconciliation: NonNullable<
                 db: deps.db,
                 ring: deps.ring,
                 endpointFor: aeatEndpointFor(deps.environment),
+                reportUnreadableReply: deps.reportUnreadableReply,
                 fetchFor: (material) => {
                   const transport = mtlsFetch(material);
                   const stop = activeSignal;

@@ -10,8 +10,9 @@ import {
   VerifactuTransportError,
   createClient,
 } from "@waitron/verifactu";
-import type { VerifactuClient } from "@waitron/verifactu";
+import type { ClientOptions, VerifactuClient } from "@waitron/verifactu";
 import type { FiscalDutyDeps, FiscalDutyLog } from "@waitron/fiscal";
+import { watchedClient } from "./unreadable-reply.js";
 import { openCertificate } from "./certificate-open.js";
 import type { Identity } from "./certificate-open-answer.js";
 import { createSecureContext, getCACertificates, type SecureContext } from "node:tls";
@@ -219,6 +220,7 @@ export interface TransportDeps {
   fetchFor: (material: CertMaterial) => AeatTransport;
   observeTestReply?: FiscalDutyDeps["observeTestReply"];
   observeAuthorityTime?: FiscalDutyDeps["observeAuthorityTime"];
+  reportUnreadableReply?: FiscalDutyDeps["reportUnreadableReply"];
 }
 
 export interface ClientResolver {
@@ -241,7 +243,7 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       const material = await readCertMaterial(deps.db, deps.ring);
       const transport = deps.fetchFor(material);
       open.push(transport);
-      const client = createClient({
+      const options: ClientOptions = {
         endpoint: deps.endpointFor(material.certKind),
         fetch:
           deps.observeTestReply === undefined
@@ -257,7 +259,9 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
                 }
                 return response;
               },
-      });
+      };
+      const report = deps.reportUnreadableReply;
+      const client = report ? watchedClient(options, report) : createClient(options);
       const certificateFingerprint = () => connections.get(material)?.fingerprint ?? null;
       if (deps.observeAuthorityTime === undefined) return { ...client, certificateFingerprint };
       return {

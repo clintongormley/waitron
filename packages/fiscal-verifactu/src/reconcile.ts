@@ -25,6 +25,7 @@ import {
   retainUnheldSeriesConflicts,
 } from "./reconcile-series.js";
 import type { LookupConflictEvidence } from "./conflict-types.js";
+import { comparable, givesNoRecord } from "./unreadable-reply.js";
 
 export interface ReconcileDeps {
   db: Database;
@@ -452,11 +453,7 @@ async function fetchAuthority(
       else notChecked.push(number);
       unreadReasons.push(r.motivo);
     }
-    // Says it holds data and gives no record: a list we cannot read, not an empty one.
-    if (
-      resp.ResultadoConsulta === "ConDatos" &&
-      resp.registros.length + resp.registrosNoLeidos.length === 0
-    ) {
+    if (givesNoRecord(resp)) {
       unplaced += 1;
       unreadPages += 1;
       unreadReasons.push("ConDatos without a record");
@@ -535,8 +532,6 @@ async function fetchAuthority(
         }
       }
     }
-    // AEAT's schema makes the fingerprint and the software block optional, so one record without
-    // them is no fault in the list.
     if (observed.some(comparable)) uncompared.clear();
     if (uncompared.size > 0) unreadReasons.push("no record holds what the comparison needs");
   }
@@ -551,16 +546,6 @@ async function fetchAuthority(
     unreadPages,
     unreadReasons,
   };
-}
-
-function comparable({ DatosRegistroFacturacion: data }: RegistroConsultado): boolean {
-  const system = lookupSystem(data.SistemaInformatico);
-  return (
-    typeof data.Huella === "string" &&
-    data.Huella.length > 0 &&
-    system !== null &&
-    Object.values(system).every((value) => value !== null)
-  );
 }
 
 function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): ReconcileMismatch {

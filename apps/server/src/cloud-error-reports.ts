@@ -45,10 +45,11 @@ export const CLOUD_ERROR_REPORTS = defineSettingsDocument<{ enabled: boolean }>(
 
 type Cursor = { row: string; id: string };
 type Occurrence = Cursor & { code: string; source: string; version: string; time: string };
-type Pending = { end: Cursor; operationId: string; body: string };
+type Pending = { end: Cursor | null; operationId: string; body: string };
 type State = CloudReportBinding & {
   cursor: Cursor | null;
   pending?: Pending;
+  unreadableReplies?: Pick<ReportedOccurrence, "code" | "version" | "time">[];
 };
 
 // A bounded read lets the next pass take the rest of a large run of the same error.
@@ -143,7 +144,7 @@ export function createCloudErrorReports({
     `)?.id === cursor.id
     );
   }
-  async function prepare(): Promise<{ pending: Pending; registration: string } | undefined> {
+  async function bound(): Promise<{ state: State; registration?: string } | undefined> {
     if (!connection) return undefined;
     let state = await read();
     const saved = await readSettings(db, CLOUD_ERROR_REPORTS);
@@ -161,10 +162,23 @@ export function createCloudErrorReports({
       if (state.registration !== undefined || registration !== undefined)
         state.registration = registration ?? null;
       delete state.pending;
+      delete state.unreadableReplies;
       await save(state);
     }
-    if (!registration) return undefined;
+    return { state, registration };
+  }
+  async function prepare(): Promise<{ pending: Pending; registration: string } | undefined> {
+    const { state, registration } = (await bound()) ?? {};
+    if (!state || !registration) return undefined;
     if (state.pending) return { pending: state.pending, registration };
+    const waiting = state.unreadableReplies?.shift();
+    if (waiting) {
+      const body = errorReportBody({ ...waiting, source: "fiscal_filing", count: 1 });
+      state.registration = registration;
+      state.pending = { end: state.cursor, operationId: randomUUID(), body };
+      await save(state);
+      return { pending: state.pending, registration };
+    }
 
     const rows = db.all<Occurrence>(sql`
       select cast(rowid as text) as row, id, code, source, release_version as version, detected_at as time
@@ -231,6 +245,18 @@ export function createCloudErrorReports({
           await save(state);
         }
         return enabled;
+      }),
+    queue: (code: string) =>
+      turn(async () => {
+        const { state, registration } = (await bound()) ?? {};
+        const version = incidentRelease();
+        if (!state || version === null) return;
+        if (registration) state.registration = registration;
+        const waiting = (state.unreadableReplies ??= []);
+        // A save can fail with the file already in place, so the caller queues the code again.
+        if (!waiting.some((reply) => reply.code === code && reply.version === version))
+          waiting.push({ code, version, time: Date.now() });
+        await save(state);
       }),
     async run(signal: AbortSignal): Promise<boolean> {
       const attempt = await turn(async () => {

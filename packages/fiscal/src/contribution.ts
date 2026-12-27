@@ -19,6 +19,14 @@ export type FiscalDutyLog = (
   fields?: Record<string, unknown>,
 ) => void;
 
+/** An answer the regime could not read. Neither field holds any of the authority's own text. */
+export interface UnreadableReply {
+  /** `fiscal.unreadable_reply.<request>.<reason>`: the same for every answer of the same form. */
+  readonly code: string;
+  /** Searches the whole answer, and keeps it in memory: call it at once, for a new `code` only. */
+  readonly lines: () => readonly string[];
+}
+
 /** What a host injects to run one runtime submission pass. The module owns its transport; the host
  * owns the vault ring, the deployment identity, and the retry cadence. */
 export interface FiscalDutyDeps {
@@ -38,6 +46,9 @@ export interface FiscalDutyDeps {
     sentAt: Date;
     receivedAt: Date;
   }) => void;
+  /** Told each reason an answer could not be read, before the answer is handed on. A promise it
+   * returns is not awaited, and its failures are swallowed: it logs its own. */
+  readonly reportUnreadableReply?: (reply: UnreadableReply) => void | Promise<void>;
   /** Once aborted, a running drain claims no further batch. */
   readonly signal?: AbortSignal;
 }

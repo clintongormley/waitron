@@ -49,6 +49,11 @@ const LINE_LIMIT = 200;
 /** The node auto-reverts after this window, so a raise always expires. */
 const WINDOW_MINUTES = 15;
 
+const worded = (row: SavedReport): SavedReport =>
+  row.fromBox
+    ? { ...row, description: t("problem_report.by_box"), deviceName: t("printers.agent_this_box") }
+    : row;
+
 function sameReadFailure(a: unknown, b: unknown): boolean {
   const [was, is] = [dashboardReadError(a), dashboardReadError(b)];
   return was.message === is.message && was.unreachable === is.unreachable;
@@ -565,7 +570,7 @@ export class DiagnosticsScreen extends LitElement {
               columnPositionLabel=${t("table.column_position")}
               wrap-to-fit
               aria-label=${t("problem_report.list")}
-              .rows=${this.reports}
+              .rows=${this.reports.map(worded)}
               .columns=${columns}
               .emptyMessage=${t("problem_report.empty")}
               .phoneRow=${(row: SavedReport) => ({ title: title(row), detail: `${row.deviceName} · ${this.#savedTime(row)}` })}
@@ -579,7 +584,7 @@ export class DiagnosticsScreen extends LitElement {
             ? nothing
             : this.#listRead.render("reports-loading")
       }
-      ${this.selected ? this.#renderReport(this.selected) : nothing}
+      ${this.selected ? this.#renderReport(worded(this.selected)) : nothing}
     </section>`;
   }
 

@@ -53,6 +53,8 @@ export const catalanDiagnostics = {
   "problem_report.details": "Detalls tècnics",
   "problem_report.delete": "Vols eliminar aquest informe?",
   "problem_report.no_description": "Sense descripció",
+  "problem_report.by_box":
+    "Waitron no ha pogut llegir del tot una resposta de l’Agència Tributària (AEAT).",
   "problem_report.heading": "Descripció",
   "problem_report.review_title": "Descripcions de problemes pendents de revisió",
   "problem_report.review_empty": "No hi ha cap descripció pendent de revisió.",
