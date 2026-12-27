@@ -447,7 +447,9 @@ function otherAlert({ code, params, severity }: Told): Fault {
       ? (`old_copies_kept${spareOf(params)}` as const)
       : OTHER_ALERTS[code];
   const line = name ? first(name) : withoutStop(alertMessage(code, params, currentLocale()));
-  const fault = (severity === "error" ? red : amber)(line, "open_alerts");
+  // The alerts screen only leads back here.
+  const action = code === "backup.recovery_pack_not_received" ? "make_master_key" : "open_alerts";
+  const fault = (severity === "error" ? red : amber)(line, action);
   return name ? ofCopy(fault) : fault;
 }
 

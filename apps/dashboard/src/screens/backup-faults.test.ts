@@ -241,6 +241,13 @@ describe("each block's first line and its button", () => {
     expect(copy!.button?.filled ?? false).toBe(false);
   });
 
+  it("offers a new master key while nobody was given the recovery pack", () => {
+    const found = front({ alerts: [alert("backup.recovery_pack_not_received")] });
+    const says = "No recovery pack was handed out for this restaurant";
+    expect(line(found)).toEqual(["danger", says, "make_master_key"]);
+    expect(filled(found)).toEqual(["make_master_key"]);
+  });
+
   it("each block says its own fault", () => {
     const found = front({ ...stopped(), ...bad(LATE), ...STATES["pack-old"] });
     expect(line(found.copy!)).toEqual(["danger", "The continuous copy is stopped", "restart_copy"]);
