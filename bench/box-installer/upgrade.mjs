@@ -86,6 +86,9 @@ systemctl disable --now waitron-upgrade.timer
 ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db'); try { if(db.prepare("update working_orders set status='abandoned' where status='open'").run().changes!==1) throw Error('expected one open order'); } finally {db.close()}`)}
 chown -R 10001:10001 "$state"
 copy=$(docker create "$(jq -r .services.app.image compose.yml)")
+# What a release build changes in the app: its bundles, stamped with the version, and its declaration.
+docker cp - "$copy":/app </opt/waitron/a950-release.tar
+rm /opt/waitron/a950-release.tar
 docker commit --change 'LABEL a950=next' "$copy" a950-next
 docker rm -v "$copy"
 printf '%s' ${quote(`#!/bin/bash
@@ -116,6 +119,12 @@ healthy
 `;
 const runningImages = `docker inspect $(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q) | jq -S 'map({(.Config.Labels["com.docker.compose.service"]):.Image})|add'`;
 const noAttempt = `test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"`;
+/** Counts the new release's declaration, which its first start keeps in `venue.db` before it listens. */
+const declared = `declared() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select count(*) as n from declaraciones_responsables where version='0.0.2'").get().n); } finally {db.close()}`)}; }
+`;
+const killOnceDeclared = `until [ "$(declared)" = 1 ]; do sleep 1; done
+   echo A950_DECLARED
+   kill -9 "$pid"`;
 /** Runs `action` once the new server says it listens; the check containers carry no service label. */
 const onceListening = (action) => `(
  set +x
@@ -175,7 +184,7 @@ test -n "$before"
 const killOnceCopied = `base=$(counter)
    until [ "$(copied)" != "$before" ] && now=$(counter) && [ "$now" != "$base" ]; do sleep 1; done
    echo "A950_COPIED: counter $base to $now, folders $(copied | tr '\\n' ' ')"
-   kill -9 "$pid"`;
+   ${killOnceDeclared}`;
 
 export function upgradeStage({ offered = false, bucket = false } = {}) {
   const prepare = run(
@@ -189,7 +198,7 @@ state=$(docker volume inspect --format '{{.Mountpoint}}' "$state")
 tar -xf /run/a950-inputs/source-state.tar -C "$state"
 chown -R 10001:10001 "$state"
 cp /run/a950-inputs/fixture-env.json /opt/waitron/fixture-env.json
-umount /run/a950-inputs
+${offered ? "cp /run/a950-inputs/a950-release.tar /opt/waitron/a950-release.tar\n" : ""}umount /run/a950-inputs
 cd /opt/waitron
 COMPOSE_PROFILES=practice-inbox docker compose config --format json >/run/a950-compose.json
 ${run(`import fs from 'node:fs'; import {execFileSync} from 'node:child_process'; const c=JSON.parse(fs.readFileSync('/run/a950-compose.json','utf8')); Object.assign(c.services.app.environment,JSON.parse(fs.readFileSync('/opt/waitron/fixture-env.json','utf8'))); for(const s of Object.values(c.services)){s.image=execFileSync('docker',['image','inspect',s.image,'--format','{{.Id}}'],{encoding:'utf8'}).trim();} fs.writeFileSync('/opt/waitron/compose.yml',JSON.stringify(c));`)}
@@ -266,10 +275,11 @@ echo A950_RESTORED_OK
     return `set -euxo pipefail
 ${start}
 ${opened}
+${declared}test "$(declared)" = 0
 ${bucket ? bucketBefore : ""}${runningImages} >/opt/waitron/a950-old-images.json
 docker events --filter type=container --format '{{json .}}' >/opt/waitron/a950-events.json &
 events=$!
-${onceListening(bucket ? killOnceCopied : 'kill -9 "$pid"')}
+${onceListening(bucket ? killOnceCopied : killOnceDeclared)}
 ${applyOffered("0.0.2")}
 # "(running)" here would mean a server too slow for the three minutes, not the one killed below.
 jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json
@@ -278,6 +288,7 @@ jq '.[0].State' /opt/waitron/a950-stopped.json
 jq -e '.[0].State | .ExitCode==137 and all(.Health.Log[]?; .ExitCode!=0)' /opt/waitron/a950-stopped.json
 ${opened}
 ${compare}
+test "$(declared)" = 0
 kill "$events"
 # The old server's own "healthy" shows that this log would have held the new server's.
 jq -se 'map(.Actor.Attributes as $of|select($of["com.docker.compose.service"]=="app")|{next:($of.a950=="next"),Action}) | (map(select(.next and .Action=="start"))|length)==1 and (any(.[]; .next and .Action=="health_status: healthy")|not) and any(.[]; (.next|not) and .Action=="health_status: healthy")' /opt/waitron/a950-events.json

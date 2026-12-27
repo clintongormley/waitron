@@ -245,10 +245,21 @@ the initial copy and during restore, then checks the held boot and repeated rest
 The guest needs real internet time synchronisation.
 
 `upgrade-goes-back` takes the same inputs and installs an offered version as the box does at
-night, with throw-away signing keys and a copy of the installed app as the new version. It kills
-the new server as soon as that listens and requires the old version, with the same sales and
-orders. It then offers another version, cuts the power while that opens, and requires Waitron to
+night, with throw-away signing keys. The new version is the installed app with the files that a
+release build changes, which `B3_UPGRADE_RELEASE` names. It kills the new server once that listens and
+has kept its declaration, and requires the old version, with the same sales and orders and without
+that declaration. It then offers another version, cuts the power while that opens, and requires Waitron to
 open on it by itself at the next start.
+
+Make those files from a throw-away copy of the source, not a git checkout, because the script adds a
+declaration that must never be committed. Pass the same producer as the state archive's `.json`:
+
+```sh
+WAITRON_PRODUCER_NAME='PRODUCER PERSON' WAITRON_PRODUCER_TAX_ID=00000000T \
+  WAITRON_PRODUCER_ADDRESS='1 Example Street, 00000 Nowhere (Province), Spain' \
+  bash bench/box-installer/release-files.sh "$source_copy" "$inputs"
+export B3_UPGRADE_RELEASE=/inputs/release-0.0.2.tar # inside the tool container
+```
 
 Set `B3_UPGRADE_BUCKET=1` to run the first half of `upgrade-goes-back` with a bucket. The state
 archive must then name the bucket `rehearsal` at `http://127.0.0.1:7070`, region `us-east-1`, with

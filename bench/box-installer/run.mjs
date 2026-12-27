@@ -40,6 +40,8 @@ const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
 const notLockedCase = caseName === "installed-not-locked";
 const upgradeCase = ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
+const release = process.env.B3_UPGRADE_RELEASE;
+if (caseName === "upgrade-goes-back" && !release) throw new Error("B3_UPGRADE_RELEASE must be set");
 const bucket = process.env.B3_UPGRADE_BUCKET === "1";
 if (bucket && caseName !== "upgrade-goes-back")
   throw new Error("B3_UPGRADE_BUCKET is for upgrade-goes-back only");
@@ -518,7 +520,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   }
   const proof = join(tpmRoot, "proof.img");
   await writeFile(proof, "", { mode: 0o600 });
-  await truncate(proof, 32 * 1024 ** 2);
+  await truncate(proof, (release ? 512 : 32) * 1024 ** 2);
   execFileSync("mkfs.ext4", ["-q", "-F", proof]);
   if (upgradeCase) {
     execFileSync("debugfs", [
@@ -533,6 +535,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       `write ${process.env.B3_UPGRADE_STATE}.json fixture-env.json`,
       proof,
     ]);
+    if (release) execFileSync("debugfs", ["-w", "-R", `write ${release} a950-release.tar`, proof]);
   }
   let usbDrive;
   const measuredFiles =
