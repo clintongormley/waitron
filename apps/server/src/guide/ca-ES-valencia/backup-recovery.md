@@ -21,7 +21,7 @@ els toca.
 ## Desbloqueja el servidor principal {#disk-unlock}
 
 Si a la pantalla del servidor hi diu **Waitron necesita la clave maestra para arrancar**, escriu la clau mestra del paquet de recuperació amb el teclat
-connectat al servidor. Pots separar els grups amb espais. Per defecte, els caràcters es veuen a mesura que els escrius. Si la clau és incorrecta, pots tornar-ho a provar de seguida.
+connectat al servidor. Pots separar els grups amb espais. Els caràcters es veuen a mesura que els escrius. Si la clau és incorrecta, pots tornar-ho a provar de seguida.
 
 Si veus **Waitron no puede abrir el disco** i no hi ha cap camp per a la clau, recupera una còpia de seguretat.
 
