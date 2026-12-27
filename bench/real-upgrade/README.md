@@ -341,7 +341,7 @@ A950's host adapter is `scripts/box/upgrades/host.mjs`. Its caller holds `${box_
 
 Run its focused checks with `pnpm exec vitest run scripts/box/upgrades/{host,bootstrap,transaction}.test.mjs`. The bootstrap tests use executable stand-ins. Use the box-installer rig for Linux readiness, copy-sale and power-loss checks; unit results do not qualify those operations.
 
-The adapter accepts the shipped single-file Compose layout; it refuses a running project launched with additional override files. Construction leaves the installed file unchanged. Installation pins image IDs while retaining other `.env` interpolation: choosing images belongs to the upgrade command, rather than later edits to `WAITRON_IMAGE`. Online reopening waits for Compose health checks before copies are deleted; Docker may require the selected image’s last temporary tag to stay while its container uses it.
+The adapter accepts the shipped single-file Compose layout; it refuses a running project launched with additional override files. Construction leaves the installed file unchanged. Installation pins image IDs while retaining other `.env` interpolation: choosing images belongs to the upgrade command, rather than later edits to `WAITRON_IMAGE`. After an upgrade by hand, online reopening waits for Compose health checks before copies are deleted; an automatic one deletes them once it has opened or the box has decided which version to keep. Docker may require the selected image’s last temporary tag to stay while its container uses it.
 
 Image preparation resolves the candidate’s Linux host-platform manifest and pulls by digest, leaving installed mutable tags alone. It checks the old image-line layout before stopping and allows the installer’s180-second startup interval on reopen.
 

@@ -255,6 +255,13 @@ are relative to this file.
   which run while no backup supervisor is running in this process**. Guard:
   `scripts/backup-staging-touchers.test.ts`, weaker than its name. Receipt:
   [conventions-data.md](../../docs/developers/conventions-data.md#backup-staging-is-touched-only-inside-the-staging-turn).
+- **Work that a start does by itself writes no venue row while an overnight upgrade may still go back
+  (three minutes to open, then the comparison), unless `scripts/box/upgrades/copy.mjs` already lets
+  that column or table differ: the box goes back only when nothing else changed.** Never add to those
+  lists to make room for a write. Cost: housekeeping ran one second after every start, so a venue with
+  old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`, weaker than the
+  rule: one venue, watched for a few seconds. Why:
+  [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
   snapshots use `<state>/scratch/`, made only while the process holds the venue folder; every start
   empties `scratch/` once it holds the venue folder (`emptyScratch`).** Nothing guards the first half; `scripts/no-tmpdir-scratch.test.ts`
