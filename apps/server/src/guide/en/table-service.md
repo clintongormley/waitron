@@ -2304,7 +2304,7 @@ table into another, or move its guests to another zone.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
 before sending, where they also send the dishes. Nor do you see them while a card payment or refund is
-under way, on a reopened bill at the Counter, or on a €0.00 bill that holds only a tip.
+under way, or on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

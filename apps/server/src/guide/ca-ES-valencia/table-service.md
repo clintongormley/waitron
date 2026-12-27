@@ -2474,7 +2474,7 @@ la seua taula a una altra, ni moure els seus comensals a una altra zona.
 
 Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
 d’enviar, on també envien els plats. Tampoc apareixen mentre hi ha un pagament amb targeta o una
-devolució en curs, en un compte reobert del Taulell ni en un compte de 0,00 € que només té una propina.
+devolució en curs ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

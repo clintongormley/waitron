@@ -2504,7 +2504,7 @@ a súa mesa a outra nin mover os seus comensais a outra zona.
 
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
 enviar, onde tamén envían os pratos. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha
-devolución en curso, nunha conta reaberta de Mostrador nin nunha conta de 0,00 € que só ten unha propina.
+devolución en curso nin nunha conta de 0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

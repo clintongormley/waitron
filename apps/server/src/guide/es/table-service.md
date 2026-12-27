@@ -2420,7 +2420,7 @@ unir su mesa a otra ni mover a sus clientes a otra zona.
 
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
 antes de enviar, donde también envían los platos. Tampoco aparecen mientras hay un pago con tarjeta o
-una devolución en curso, en una cuenta reabierta del mostrador ni en una cuenta de 0,00 € que solo tiene una propina.
+una devolución en curso ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

@@ -133,6 +133,10 @@ built from anything but the drawings below.
 _2026-12-26 (A2369): this section still holds for reopened bills. The owner has decided that a change
 by staff will stop closing them too ([plan](../plans/2026-12-24-n-a2369-close-button.md), PR 2)._
 
+_2026-12-27 (A2369): a change by staff no longer closes a reopened bill. It closes by a payment, Refund,
+Keep as tip or a changed customer; by **Print corrected receipt**, **Email corrected receipt** or
+**Close, no changes**; at Finish table; or at the day close._
+
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
 total as it stands now. Money given back with its own correction before the bill was reopened stays

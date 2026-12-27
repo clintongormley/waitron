@@ -57,8 +57,8 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once it is
-// settled after anything is done to it.
+// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once money
+// settles it; after a change by staff, the button closes it.
 let v: ReopenedSettleVenue;
 
 useVenueDb({
@@ -179,7 +179,7 @@ function refusingCorrections(refusal: () => Error): FiscalBackend {
   });
 }
 
-describe("a reopened bill closes by itself once it is settled", () => {
+describe("a reopened bill closes once it is settled", () => {
   it("closes by the refund of a discount, filing one substitution, printing it at the refunding till, settled again", async () => {
     const { tabId, cardId, saleId } = await reopenedCardBill();
     ok(await discountDish(tabId, "Octopus", "9.50"));

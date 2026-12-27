@@ -62,7 +62,7 @@ export async function readyForDayClose(
   return [...takenOff, ...(await discardDayCloseDraft(tx, billId))];
 }
 
-/** Whether the reopened bill `billId` owes nothing, yet is not as it was last closed. Writes nothing. */
+/** Whether the reopened bill `billId` owes nothing, yet is not known to be as it was last closed. Writes nothing. */
 export async function paidUncorrected(deps: TillSaleDeps, cfg: SaleOriginConfig, billId: string) {
   const money = (await reopenedBillMoney(deps.db, [billId])).get(billId);
   return money?.owed === 0 && !(await readCorrectionDue(deps, cfg, billId, false)).nothingToCorrect;
