@@ -681,7 +681,7 @@ Tria **Tanca la taula** per veure els plats sense servir dels comptes pagats, ag
 Si ja has servit tots els plats de la llista enviats a cuina, tria **Marca com a servits els plats enviats**.
 S’aplica a tots els comptes i no afecta els plats sense enviar. Torna a triar **Tanca la taula**.
 
-Per cancel·lar-los, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
+Per cancel·lar els plats sense servir, respon les preguntes de cuina i toca **Motiu** si vols canviar el motiu de tots els plats.
 El justificant de cancel·lació de la cuina segueix la
 [configuració d’agrupació del punt de preparació](kitchen-service.md#identical-dishes).
 

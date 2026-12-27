@@ -42,7 +42,7 @@ Tables (888). The probe looked for Open Bill 2 after leaving the table. Disregar
    six languages. Follow `screens/cancel-credit.ts` for the party request and refusal. On success
    dismiss, refresh and offer the usual Served bar with Undo. Keep Bill 1 selected. Leave prices, invoices and splitting alone.
 4. In `widgets/finish-table-dialog.ts` and its tests, preserve the leave check for edited answers.
-   No action during approval, busy or unanswered Finish, or without current eligible dishes.
+   Disable Serve while busy, loading reasons or awaiting confirmation. Hide it during approval or without eligible dishes.
    Update all five guides. Repeat the run expecting **Mark sent dishes served → Finish table**.
    Get lane P’s pass before requesting landing.
 
@@ -50,13 +50,21 @@ Lane P drew the action and the existing served notice on 27 December. The watche
 sharing the success handling in `table-service-actions.ts` at 05:16 that day. Verify Undo
 reverses only the portions just served from the sheet.
 
+The watcher cleared Lane P’s first read on 27 December at 05:26. Identify held dishes in
+all six languages, put the spinner on Serve, and keep ticketless sent dishes distinct from
+unsent ones. Cover these and rereading after a lost reply or changed table in the till tests.
+
 Land-check:
-product: 45-125
-tests: 55-145
+product: 45-155
+tests: 55-185
 files:
 - apps/till/src/widgets/finish-table-dialog*.ts
 - apps/till/src/screens/finish-table.ts
 - apps/till/src/screens/serve-at-finish.ts
+- apps/till/src/state/bill-windows.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/corrections*.ts
+- apps/till/src/i18n/strings/settlement-eu.ts
 - apps/till/src/screens/table-service-actions.ts
 - apps/till/src/till-app.ts
 - apps/till/src/till-app-parties-closing.test.ts

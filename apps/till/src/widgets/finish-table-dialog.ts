@@ -172,6 +172,8 @@ export class TillFinishTableDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) approval: FinishingTable["approval"];
+  @property({ attribute: false }) service?: ReadonlyMap<string, boolean>;
+  @property({ type: Boolean }) serving = false;
   @property({ attribute: false }) serveSent?: () => Promise<void>;
   @property() table = "";
   @state() private picking: "reason" | "note" | null = null;
@@ -503,6 +505,8 @@ export class TillFinishTableDialog extends LitElement {
           this.#unavailable.has(dish.lineId) ||
           this.#tapped.has(dish.lineId) ||
           stillCharged));
+    const released = this.service?.get(dish.lineId);
+    const sent = dish.context.components.some((row) => row.id !== null);
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>
@@ -510,7 +514,7 @@ export class TillFinishTableDialog extends LitElement {
         plain
           ? html`<p data-removal>
               <span class="amount">${loading ?? answerAmount(amount, "remove_charge")}</span
-              >${t(dish.context.components.some((row) => row.id !== null) ? "cancel.off_bill" : "finish_table.unsent")}
+              >${t(released === false ? "finish_table.held" : released || sent ? "cancel.off_bill" : "finish_table.unsent")}
             </p>`
           : html`
               ${started || fired ? html`<p data-preparation ?data-started=${started}>${started ? t("table.sent_started") : nothing}${started && fired ? " · " : nothing}${fired ? html`<till-fired-ago .firedAt=${fired}></till-fired-ago>` : nothing}</p>` : nothing}
@@ -640,7 +644,7 @@ export class TillFinishTableDialog extends LitElement {
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
     const disabled = this.#busy() || this.reasonsLoading || !this.#valid();
-    const cancelling = this.#busy();
+    const cancelling = this.#busy() && !this.serving;
     const title = heading(this.dishes);
     const finishTitle = this.table
       ? fill(t("table.finish_title"), { table: this.table })
@@ -709,7 +713,8 @@ export class TillFinishTableDialog extends LitElement {
                   this.serveSent
                     ? html`<wt-button
                         data-mark-served
-                        .disabled=${locked}
+                        .loading=${this.serving}
+                        .disabled=${locked || this.reasonsLoading}
                         @click=${() => void this.#serve()}
                         >${t("meal_end.mark_served")}</wt-button
                       >`

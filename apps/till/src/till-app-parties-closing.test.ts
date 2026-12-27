@@ -780,6 +780,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ),
       ],
     );
+    const rows = ["line-2", "line-3", "held"].map((id) => dish(id, "wo-check"));
+    rows[0]!.context.components[0]!.id = null;
+    rows[2]!.context.components[0]!.id = null;
     const { el } = await mountFinish({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -790,9 +793,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ],
       }),
       readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, revision }),
-      finishTable: vi
-        .fn()
-        .mockRejectedValue(refusal(["line-2", "line-3", "held"].map((id) => dish(id, "wo-check")))),
+      getCancellation: vi.fn(async (_party: string, id: string) =>
+        consent(rows.find((row) => row.lineId === id)!),
+      ),
+      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
       markServed: vi.fn().mockResolvedValue({ revision: 4 }),
     });
     const dialog = await openFinish(el);
@@ -808,6 +812,56 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     async (revision, handsOver, released) => {
       const { dialog } = await serveFromFinish(revision, handsOver, released);
       expect(dialog.serveSent).toBeUndefined();
+    },
+  );
+
+  it("distinguishes sent water without a ticket from a held dish", async () => {
+    const { dialog } = await serveFromFinish();
+    const text = (id: string) =>
+      dialog.shadowRoot!.querySelector(`[data-dish="${id}"] [data-removal]`)!.textContent;
+    expect(text("line-2")).toContain("Take it off the bill");
+    expect(text("held")).toContain("Still on hold · take it off the bill");
+  });
+
+  it("keeps the serving spinner on Serve, leaving cancellation grey", async () => {
+    const { el, dialog } = await serveFromFinish();
+    const pending = held();
+    vi.mocked(api.markServed).mockImplementationOnce(pending.call);
+    const root = dialog.shadowRoot!;
+    const serve = root.querySelector<HTMLElement>("[data-mark-served]")!;
+    dialog.reasonsLoading = true;
+    await dialog.updateComplete;
+    expect(serve).toHaveProperty("disabled", true);
+    dialog.reasonsLoading = false;
+    await dialog.updateComplete;
+    serve.click();
+    await flush(el, 8);
+    try {
+      expect(root.querySelector("[data-confirm]")).toMatchObject({
+        loading: false,
+        disabled: true,
+        variant: "secondary",
+      });
+      expect(root.querySelector("[data-mark-served]")).toMatchObject({
+        loading: true,
+        disabled: true,
+      });
+    } finally {
+      pending.answer.settle({ revision: 4 });
+      await flush(el, 8);
+    }
+  });
+
+  it.each([new TypeError(), { code: "party.out_of_date", partyId: "v1", revision: 4 }])(
+    "rereads after a lost or stale Serve Bill 2 answer %o",
+    async (error) => {
+      const { el, dialog } = await serveFromFinish();
+      vi.mocked(api.markServed).mockRejectedValueOnce(error);
+      vi.mocked(api.readCurrentOrders).mockClear();
+      await dialog.serveSent!();
+      await flush(el, 8);
+      expect(finishDialog(el)).toBeNull();
+      expect(api.readCurrentOrders).toHaveBeenCalled();
     },
   );
 

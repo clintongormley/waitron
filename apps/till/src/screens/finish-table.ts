@@ -175,6 +175,8 @@ export class FinishTable {
     );
     this.#undelivered.push(...undelivered);
     this.host.update();
+    if (this.host.finishCurrent(asked) && isNetworkFailure(error))
+      await this.#readAfterFinishRefused(asked.visit, true);
     if (this.host.finishCurrent(asked)) await this.host.refreshBillDraft();
   }
 
@@ -939,11 +941,16 @@ export class FinishTable {
   render(): TemplateResult | typeof nothing {
     const open = this.host.finishingTable;
     const handoff = this.host.finishRefunds;
+    const serving =
+      open &&
+      serveAtFinish(this.host, open, (error) => this.#changedTable(open.composition, error));
     return html`${leavingSheet(this.#renderOverpaid())}${
       open === null
         ? nothing
         : html`<till-finish-table-dialog
-            .serveSent=${serveAtFinish(this.host, open)}
+            .serveSent=${serving?.serveSent}
+            .service=${serving?.service}
+            .serving=${open.serving === true}
             .table=${this.host.tableTitle()}
             .dishes=${open.dishes}
             .refunds=${open.refunds}
