@@ -310,6 +310,10 @@ export class TableServiceActions {
     const items = (event as CustomEvent<ServeLinesDetail>).detail.items.map((item) => ({
       ...item,
     }));
+    await this.#onServiceRequest(this.serveRequest(items));
+  }
+
+  serveRequest(items: ServeLinesDetail["items"]) {
     const api = this.host.api;
     const billId = this.host.activeTabId;
     const visit = this.host.orderVisit;
@@ -326,7 +330,7 @@ export class TableServiceActions {
         }),
       ),
     ];
-    await this.#onServiceRequest(async (party, command) => {
+    return async (party: TableParty, command: GroupCommand) => {
       const answer = await api.markServed(party.id, items, command);
       this.host.takeServedFromMealEnd(
         party.id,
@@ -361,7 +365,7 @@ export class TableServiceActions {
         }, 5_000);
       }
       return answer;
-    });
+    };
   }
 
   currentServedCommand(): ServedCommand | null {

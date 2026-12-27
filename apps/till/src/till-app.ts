@@ -4853,6 +4853,7 @@ export class TillApp extends TillStartup {
 
   #createFinishActions(app: TillApp) {
     const host: FinishTableHost = {
+      serveRequest: (items) => app.#tableServiceActions.serveRequest(items),
       ordersToServe: () =>
         app.capabilities.includes("hand-over-orders") && !app.currentOrdersUnread
           ? app.currentOrders

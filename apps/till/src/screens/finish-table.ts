@@ -1,3 +1,4 @@
+import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
 import { serveAtFinish } from "./serve-at-finish.js";
@@ -55,6 +56,7 @@ import {
 import type { TillApp } from "../till-app.js";
 
 export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> {
+  serveRequest: TableServiceActions["serveRequest"];
   ordersToServe(): CurrentOrders | null;
   readonly viewOptions: TillApp["viewOptions"];
   readonly api: TillApi;

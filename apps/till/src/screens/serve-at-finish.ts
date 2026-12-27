@@ -26,9 +26,8 @@ export function serveAtFinish(host: FinishTableHost, open: FinishingTable) {
     if (!current() || host.finishingTable !== open || host.ordersToServe() !== orders) return;
     host.finishingTable = { ...open, busy: true, refusal: "" };
     try {
-      await host.partyRequest(party, open.partyRevision, (command) =>
-        host.api.markServed(party.id, items, command),
-      );
+      const serve = host.serveRequest(items);
+      await host.partyRequest(party, open.partyRevision, (command) => serve(party, command));
     } catch (error) {
       if (current()) host.finishingTable = { ...open, refusal: codeMessage(refusalOf(error).code) };
       return;

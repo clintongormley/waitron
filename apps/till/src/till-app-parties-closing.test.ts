@@ -781,16 +781,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ],
     );
     const { el } = await mountFinish({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
-          ...till,
-          capabilities: [
-            ...till.capabilities,
-            "take-cash",
-            ...(handsOver ? ["hand-over-orders"] : []),
-          ],
-        }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [
+          ...till.capabilities,
+          "take-cash",
+          ...(handsOver ? ["hand-over-orders"] : []),
+        ],
+      }),
       readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, revision }),
       finishTable: vi
         .fn()
@@ -840,6 +838,20 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)!.orderId).toBe("wo-4");
     expect(api.finishTable).toHaveBeenCalledOnce();
     expect(api.refundBillPayment).not.toHaveBeenCalled();
+    const undo = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-served-toast] [data-undo-served]",
+    );
+    expect(undo).not.toBeNull();
+    undo!.click();
+    await flush(el, 8);
+    expect(api.unmarkServed).toHaveBeenCalledExactlyOnceWith(
+      "v1",
+      [
+        { lineId: "line-2", quantity: "1" },
+        { lineId: "line-3", quantity: "1" },
+      ],
+      expect.any(Object),
+    );
   });
 
   async function choose(el: TillApp, refund = false) {

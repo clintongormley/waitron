@@ -40,18 +40,25 @@ Tables (888). The probe looked for Open Bill 2 after leaving the table. Disregar
 3. In `screens/finish-table.ts`, match listed lines to grouped and ungrouped Current orders by ID.
    Reuse `servableDishes`, `serveListed`, the existing permission and `meal_end.mark_served` in all
    six languages. Follow `screens/cancel-credit.ts` for the party request and refusal. On success
-   dismiss and refresh only. Keep Bill 1 selected. Leave prices, invoices and splitting alone.
+   dismiss, refresh and offer the usual Served bar with Undo. Keep Bill 1 selected. Leave prices, invoices and splitting alone.
 4. In `widgets/finish-table-dialog.ts` and its tests, preserve the leave check for edited answers.
    No action during approval, busy or unanswered Finish, or without current eligible dishes.
    Update all five guides. Repeat the run expecting **Mark sent dishes served → Finish table**.
    Get lane P’s pass before requesting landing.
 
+Lane P drew the action and the existing served notice on 27 December. The watcher cleared
+sharing the success handling in `table-service-actions.ts` at 05:16 that day. Verify Undo
+reverses only the portions just served from the sheet.
+
 Land-check:
-product: 45-95
-tests: 55-115
+product: 45-125
+tests: 55-145
 files:
 - apps/till/src/widgets/finish-table-dialog*.ts
 - apps/till/src/screens/finish-table.ts
+- apps/till/src/screens/serve-at-finish.ts
+- apps/till/src/screens/table-service-actions.ts
+- apps/till/src/till-app.ts
 - apps/till/src/till-app-parties-closing.test.ts
 - apps/server/src/guide/*/table-service.md
 - docs/superpowers/plans/2026-12-27-i-a2492-finish-table.md
