@@ -3,8 +3,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sql } from "drizzle-orm";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, statusOf } from "./testing/bill-venue.js";
+import { inTx, send, statusOf } from "./testing/bill-venue.js";
 import { replaceRefused } from "./testing/customer-fix.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { reopenedAdvanceSteps } from "./testing/reopened-advance-steps.js";
 import "./errors.js";
@@ -248,4 +250,32 @@ it("files one of two advances given back whole and keeps taking the other off", 
     leaves: 3000,
   });
   expect(steps.filedByRate(billId)).toEqual({ "10.00": 4000 });
+});
+
+it("says a correction is due, and files it, when an advance's own correction waits", async () => {
+  // 25.00: a 20.00 advance and 5.00 in cash. 9.00 comes off, 4.00 goes back, 5.00 is added.
+  const { venue, offerFor } = current;
+  const billId = await bills.seated("Soup bowl", "Salad", "Small plate");
+  const advanceId = await bills.advance(billId, "20.00");
+  steps.ok(await bills.cash(billId, "5.00"));
+  const receiptId = await bills.restId(billId);
+  await steps.reopen(billId);
+  await steps.cancel(billId, "Soup bowl");
+  steps.ok(await steps.refundAdvance(billId, advanceId, "4.00"));
+  // A box whose time is unconfirmed closes no bill after a change.
+  const holding = { ...venue, app: venue.appWith({ clockUnconfirmed: () => true }) };
+  const { receipts, partyOf } = dayCloseReopenedSteps(() => ({ ...current, venue: holding }));
+  await receipts.sendDish(partyOf(billId), billId, offerFor("Small plate"));
+
+  const url = `/api/invoice-delivery-options?orderId=${billId}`;
+  const due = (await send(venue.app, venue.cookie, "GET", url)).json;
+  expect(due.correctionDue).toEqual({ fullInvoice: false });
+  expect(due).not.toHaveProperty("nothingToCorrect");
+
+  for (let press = 1; press <= 2; press++) {
+    steps.ok(await pressClose(venue, venue.cookie, billId));
+    expect(steps.correctionsAgainst(advanceId).map(({ change }) => change)).toEqual([-400]);
+    expect(steps.correctionsAgainst(receiptId)).toEqual([{ change: 0, leaves: 500 }]);
+  }
+  expect(await bills.integrityIssues()).toEqual([]);
 });

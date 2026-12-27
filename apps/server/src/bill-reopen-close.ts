@@ -437,8 +437,8 @@ export interface CorrectionDue {
 /**
  * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
  * the reopened bill is as it was last closed. Neither for a bill not reopened, nor for one whose
- * change is refused, which a close would refuse too. A discount that no
- * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
+ * change cannot be worked out. A discount that no longer holds is not refused: the refund this is
+ * read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
 export async function readCorrectionDue(
@@ -452,7 +452,9 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return {};
+      // The close files an advance's waiting correction before it compares the bill.
       if (
+        (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )

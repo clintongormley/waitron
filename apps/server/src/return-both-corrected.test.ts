@@ -1938,6 +1938,22 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
     });
 
+    it("answers a repeat press as the first, filing nothing, though the old box then sold a beer", async () => {
+      const bill = await paid37();
+      await takeOff(bill.venue, bill.billId);
+      const [last, old] = AFTER["gave it back, then sold a beer"]!;
+      const spare = await switched(bill, async () => void (await last(bill)));
+      await comesBack(bill.venue, spare);
+      await answerNotPaid(spare, bill.billId);
+
+      for (let press = 1; press <= 2; press++) {
+        const { status, json } = await pressClose(spare, spare.cookie, bill.billId);
+        expect({ status, outcome: json.outcome }).toEqual({ status: 200, outcome: "settled" });
+        expect(corrections(spare)).toEqual(old.map((amount) => `old ${amount}`));
+        expect(await money(spare, bill.billId)).toBe("settled 28.00 25.00 3.00 0.00");
+      }
+    });
+
     it.each(Object.keys(AFTER))("closes and files nothing: the old box %s", async (what) => {
       const [last, old, total] = AFTER[what]!;
       const bill = await paid37();

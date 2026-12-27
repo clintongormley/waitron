@@ -223,13 +223,12 @@ describe("the button on a reopened bill that owes nothing", () => {
 
     const [correction] = correctivesOf(await ownSale(tabId));
     const [first, last] = [await ownSale(tabId), correction!.id].map(
-      (id) =>
-        venue().db.get<{ on: string }>(
-          sql`select fecha_expedicion_factura as "on" from verifactu_records where sale_id = ${id}`,
-        )!.on,
+      (id) => filedInvoiceOf(venue().db, id).issuedOn,
     );
-    const day = (at: number) =>
-      new Date(at).toLocaleDateString("sv", { timeZone: "Europe/Madrid" });
+    const day = (at: number) => {
+      const isoDay = new Date(at).toLocaleDateString("sv", { timeZone: "Europe/Madrid" });
+      return isoDay.split("-").reverse().join("-");
+    };
     expect([first, last]).toEqual([day(Date.now() - DAY), day(Date.now())]);
   });
 

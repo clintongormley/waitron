@@ -71,9 +71,9 @@ export function requireSeenRevision(
     throw new AppError("working_order.out_of_date", { workingOrderId, revision: order.revision });
 }
 
-/** Refuses a close at 0.00 of a bill whose total is not 0.00 with something left to pay or to give
- * back, or of one with a card or refund under way; and of a request that applies money or adds a
- * tip. */
+/** Refuses a close at 0.00 of a bill not yet settled whose total is not 0.00 with something left to
+ * pay or to give back, or of one with a card or refund under way; and of a request that applies
+ * money or adds a tip. */
 export async function requireNothingToPay(
   tx: Transaction,
   workingOrderId: string,
@@ -82,7 +82,11 @@ export async function requireNothingToPay(
 ): Promise<void> {
   if (balance.status === "open" || balance.status === "placed")
     await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
-  if (compareDecimal(balance.total, ZERO) !== 0 && compareDecimal(balance.outstanding, ZERO) !== 0)
+  if (
+    balance.status !== "settled" &&
+    compareDecimal(balance.total, ZERO) !== 0 &&
+    compareDecimal(balance.outstanding, ZERO) !== 0
+  )
     throw invalid("amount");
   if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
   if (
