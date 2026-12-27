@@ -10,6 +10,7 @@ import { readOrderDetail } from "./orders-detail.js";
 import { keptClosedByBox } from "./closed-by-box.js";
 import { listOrdersTablePage, type OrderListFilter } from "./orders-list.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import {
@@ -26,6 +27,7 @@ import {
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { storeCash } from "./testing/exactly-paid-fixture.js";
+import { addFixtureExtra } from "./testing/portion-bill.js";
 import { serveSent } from "./testing/serve-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
@@ -142,15 +144,18 @@ describe("the bills the day close closed", () => {
       [off(TORTE, "1", null)],
     ],
     [
-      "cancelled, its like dishes in one line, another discounted and then the whole bill",
+      "cancelled, its like dishes in one line, one with an extra discounted, then the whole bill",
       async () => {
         const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Croquettes");
+        const torte = await lineIdOf(venue(), tabId, 2);
+        const extra = venue().offerFor("Octopus");
+        await inTx(venue(), (tx) => addFixtureExtra(tx, venue().cfg, tabId, torte, extra));
         ok(await settled.discountDish(tabId, TORTE, "4.00"));
         ok(await settled.billDiscount(tabId, "3.00"));
         return tabId;
       },
       "cancelled",
-      [off("Croquettes", "2", "20.00"), off(TORTE, "1", "14.00")],
+      [off("Croquettes", "2", "20.00"), off(TORTE, "1", "34.00")],
     ],
     [
       "cancelled, a size sold by weight",
@@ -266,6 +271,16 @@ describe("the bills the day close closed", () => {
     expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
     expect(await listed(night)).toMatchObject([{ id: party.tabId, status: "paid" }]);
     expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 1 }]);
+  });
+
+  it("show a dish moved onto another bill without its share of its old bill's discount", async () => {
+    const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Octopus");
+    const other = await steps.moveToNewBill(tabId);
+    ok(await settled.billDiscount(tabId, "3.00"));
+    await steps.moveDish(tabId, other, 3);
+    await closeDay();
+    const dishes = [{ total: "18.00" }, { name: "Octopus", total: "20.00" }];
+    expect(await takenOff(other)).toMatchObject([{ dishes }]);
   });
 
   it("have one alert for the night, whose number a later close raises, and a new one once that is handled", async () => {

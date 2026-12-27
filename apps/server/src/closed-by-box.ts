@@ -15,7 +15,7 @@ export interface TakenOffDish extends Partial<StaffUnit> {
   variantName: string | null;
   quantity: Decimal;
   /** What they stood at on the bill, paid extras included, before any discount on the whole bill;
-   * null inside a set menu or never sent. */
+   * null inside a set menu, or when only typed in. */
   total: Decimal | null;
 }
 
