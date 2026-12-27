@@ -218,10 +218,8 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    While a reset is wiping, any environment Move belongs to that reset.
  * 5. After the staged restore, the start holds the venue folder from clearing set-aside folders
  *    until `startServer` settles or an earlier step throws, so another process's placement cannot
- *    run in between: one that failed with the old database set aside would leave no `venue.db`,
- *    this start's opens would create an empty one, and the next start would delete the folder
- *    holding the only copy. The clearing runs before the ahead check because that check's open
- *    creates a missing `venue.db`.
+ *    run in between. Check for a missing or empty database before the ahead check
+ *    opens it and can leave a valid but empty SQLite database beside the only copy.
  * 6. Below the floor, the start deletes the files it no longer needs before first-setup resolution, whose
  *    inspection opens the database.
  * 7. Still below it, or below it in the folders the start was admitted to, the start

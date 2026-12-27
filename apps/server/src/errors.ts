@@ -2122,10 +2122,8 @@ declare module "@waitron/shared" {
      * `folder`, a folder inside the venue folder, which must be moved back before the server starts.
      * Carries no filesystem error text, which can name paths. */
     "restore.placement_failed": { kept: "previous" } | { kept: "set_aside"; folder: string };
-    /** A start found no `venue.db` but a folder inside the venue folder, `folder`, into which a
-     * restore moved the old database and which still holds files (`clearReplacedDatabases`,
-     * restore-file-placement.ts). They may be the venue's only copy, so the folder is kept and the
-     * start refused until they are moved back or a restore is run again. */
+    /** A restore folder may hold the only copy when the current database is missing,
+     * irregular, zero bytes long or has no tables. Keep it until recovery or a new restore. */
     "restore.database_set_aside": { folder: string };
     /** The owner's bucket holds no current pointer to rebuild from. */
     "restore.stream_pointer_missing": Record<string, never>;

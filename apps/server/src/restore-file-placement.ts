@@ -1,7 +1,9 @@
+import { DatabaseSync } from "node:sqlite";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import {
   VENUE_FILE,
+  SQLITE_HEADER_BYTES,
   INCOMING_SUFFIX,
   NODE_FILE,
   SIDE_FILE_SUFFIXES,
@@ -26,6 +28,7 @@ import {
 } from "node:fs/promises";
 import { join, dirname, basename, sep } from "node:path";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
+import { checkCopyIntegrity } from "./handover-integrity.js";
 import { errnoOf } from "./errno.js";
 import { syncFolderHolding } from "./fs-atomic.js";
 import type { Logger } from "./logger.js";
@@ -225,7 +228,7 @@ async function putBackMoved(
   try {
     await fs.rmdir(aside);
   } catch {
-    // An empty folder left behind costs nothing; the old database is back either way.
+    // The old database is already back in place.
   }
   return "all";
 }
@@ -240,21 +243,8 @@ async function removeIncoming(fs: PlacementFs, incoming: string, log: Logger): P
     log("warn", "restore.db.incoming_kept", { file: basename(incoming), errno: errnoOf(error) });
   }
 }
-/**
- * Removes the folders {@link restoreDatabase} set an old database aside into and did not remove.
- *
- * Safe only while the caller holds the venue folder: every placement holds it for its whole run
- * ({@link writeValidated}), so no placement that could still put its folder's contents back is in
- * progress. With a `venue.db` beside it, a folder's contents are a database a placement replaced:
- * {@link putBackMoved} moves the main file back last, so a folder still holding anything beside a
- * main file is one whose placement put the new file in. With no `venue.db`, a folder holding
- * anything may be the only copy of the venue's database, so it is kept and the start refused with
- * `restore.database_set_aside`; an empty one is removed.
- *
- * Only the box's entry (`node-entry.ts`) calls it, before the server opens `venue.db`; a server
- * started from `bin.ts` (the dev stack) does not. Boot cannot call it instead: boot's first open
- * creates `venue.db`, which would hide the missing-database case above.
- */
+// Hold the venue lock until cleanup finishes. A placement may still need its folder
+// to put the old database back, and opening a missing database can hide its absence.
 export async function clearReplacedDatabases(
   venueDir: string,
   log: Logger,
@@ -262,12 +252,45 @@ export async function clearReplacedDatabases(
   fs: Pick<PlacementFs, "rm"> = { rm },
 ): Promise<void> {
   const folders = await replacedDatabaseFolders(venueDir);
-  const main = lstatSync(join(venueDir, VENUE_FILE), { throwIfNoEntry: false });
-  if (main === undefined || !main.isFile()) {
-    for (const folder of folders) {
-      if ((await readdir(join(venueDir, folder))).length > 0) {
-        throw new AppError("restore.database_set_aside", { folder });
+  if (folders.length === 0) return;
+  let saved: string | undefined;
+  for (const folder of folders) {
+    // Only a successful read can rule out a saved database.
+    const files = await readdir(join(venueDir, folder)).catch(() => undefined);
+    if (files?.length !== 0) {
+      saved = folder;
+      break;
+    }
+  }
+  if (saved) {
+    const database = join(venueDir, VENUE_FILE);
+    const main = lstatSync(database, { throwIfNoEntry: false });
+    if (!main?.isFile() || main.size === 0)
+      throw new AppError("restore.database_set_aside", { folder: saved });
+    let intact = false;
+    try {
+      if (main.size >= SQLITE_HEADER_BYTES) {
+        using db = new DatabaseSync(database, { readOnly: true, allowExtension: false });
+        if (!db.prepare("select 1 from sqlite_schema where type = 'table' limit 1").get())
+          throw new AppError("restore.database_set_aside", { folder: saved });
+        // A timed-out reader may still hold a lock when startup needs to write.
+        if (db.prepare("pragma journal_mode").get()?.journal_mode === "wal")
+          intact = await checkCopyIntegrity(database, { limitMs: 120_000 });
       }
+    } catch (error) {
+      if (codeOf(error) === "restore.database_set_aside") throw error;
+      for (const folder of folders)
+        log("warn", "restore.db.aside_kept", {
+          folder,
+          reason: "check_failed",
+          errorCode: errnoOf(error) ?? codeOf(error),
+        });
+      return;
+    }
+    if (!intact) {
+      for (const folder of folders)
+        log("warn", "restore.db.aside_kept", { folder, reason: "check_not_passed" });
+      return;
     }
   }
   for (const folder of folders) {

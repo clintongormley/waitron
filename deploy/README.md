@@ -1064,13 +1064,19 @@ command against it treat that entrypoint differently:
   reports `restore.placement_failed` and says the previous database could not all be put back,
   move everything in the folder it names back into the venue folder before
   `docker compose start app`. If the restore succeeded but its output shows
-  `restore.db.aside_kept`, the folder that line names (`folder`) holds only the replaced
-  `venue.db` and the replaced `node.db`;
-  the next server start tries to delete it, logging `restore.db.aside_removed` when it does and
-  `restore.db.aside_kept` when it cannot. A server start that finds
-  such a folder holding files and no `venue.db` beside it deletes nothing and refuses to start with
-  `restore.database_set_aside`, naming the folder in its output: move everything in it back into
-  the venue folder, or run the restore again. After a restore, the box also refuses to start with
+  `restore.db.aside_kept`, the named folder may still contain the old `venue.db` and
+  `node.db`. The next start checks the current `venue.db` before trying to delete the
+  folder. This check covers only `venue.db`. The box skips the full check and keeps
+  the folder if SQLite is outside write-ahead mode. If the check fails, reaches its
+  two-minute limit or the deletion fails, the box logs `restore.db.aside_kept` and tries again on
+  the next start. A damaged database can still stop startup later. Keep the folder
+  because it may hold your only readable copy. A successful deletion logs
+  `restore.db.aside_removed`.
+  If the folder holds files and the current `venue.db` is missing, empty or has no tables,
+  the box keeps the folder and refuses to start with
+  `restore.database_set_aside`, naming the folder in its output. Run the restore again,
+  or move the current `venue.db` and any accompanying `-wal`, `-shm` and `-journal` files
+  together to a separate folder before moving the saved files back into the venue folder. After a restore, the box also refuses to start with
   `restore.membership_invalid` when the restored copy's list of machines is damaged (cannot be
   read, or is not shaped as a list of machines), or does not pass its signature check against the
   node keys in that same copy. A box that comes up fenced or as a mirror runs only the first of
