@@ -512,3 +512,14 @@ it("adding a zone from Details refreshes the zones and returns to Add without le
   expect(location.pathname).toBe("/venue-operations/department/d1");
   expect(list.shadowRoot!.activeElement).toBe(add);
 });
+
+it("Details keeps Add zone without an empty table for a department with no zones", async () => {
+  const shell = await mount("/venue-operations/department/d1", undefined, {
+    ...zonesModel,
+    zones: [],
+  });
+  const form = await departmentSettings(shell);
+  const list = form.shadowRoot!.querySelector("departments-list")!;
+  expect(list.shadowRoot!.querySelector("[data-test=add-zone-d1]")).not.toBeNull();
+  expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+});

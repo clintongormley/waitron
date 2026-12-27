@@ -248,3 +248,12 @@ it("has no Also edit column in Spanish either", async () => {
   ]);
   expect(table.shadowRoot!.querySelector('thead th[part="column-also"]')).toBeNull();
 });
+
+it("names an empty zone list when the last floor zone is disabled", async () => {
+  const { el, table } = await wideSetup();
+  el.model = { ...zonesModel, floorZones: [{ id: "z4", name: "Other", active: false }] };
+  await el.updateComplete;
+  await table.updateComplete;
+  const row = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  expect(row.querySelectorAll("td")[1]!.textContent!.trim()).toBe("No zones yet.");
+});

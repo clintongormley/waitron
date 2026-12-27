@@ -239,7 +239,7 @@ describe("department list", () => {
       ),
     ).toEqual([
       ["Restaurant and bar", "Bar, Dining room", ""],
-      ["Deli", "", ""],
+      ["Deli", "No zones yet.", ""],
     ]);
   });
   it.each([1280, 390])("aligns a zone's row controls with the name (%i px)", async (width) => {
@@ -527,7 +527,7 @@ describe("department list", () => {
     const details = rows(el).map((row) =>
       row.querySelector('[part="phone-row-detail"]')?.textContent?.trim(),
     );
-    expect(details).toEqual(["Bar, Dining room", undefined]);
+    expect(details).toEqual(["Bar, Dining room", "No zones yet."]);
   });
   it.each([1280, 390])(
     "draws the tax-agency note as a link level with its dot, like its neighbours (%i px)",

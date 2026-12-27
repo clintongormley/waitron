@@ -355,7 +355,9 @@ export class DepartmentsList extends LitElement {
               {
                 ...department,
                 kind: "department" as const,
-                zoneNames: zones.map((zone) => zone.name).join(", "),
+                zoneNames: zones.length
+                  ? zones.map((zone) => zone.name).join(", ")
+                  : t("venue.no_department_zones"),
               },
               ...zones,
             ];
@@ -400,7 +402,7 @@ export class DepartmentsList extends LitElement {
       .rowHref=${rowHref}
       .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}
       .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
-      .emptyMessage=${t(this.zonesFor ? "venue.no_department_zones" : "venue.no_departments")}
+      .emptyMessage=${t("venue.no_departments")}
       .noMatchesMessage=${tableNoMatches()}
       ><slot name="row-refusal" slot="row-refusal"></slot
     ></wt-data-table>`;
@@ -415,7 +417,7 @@ export class DepartmentsList extends LitElement {
             >${t("venue.add_department_zone")}</wt-button
           >
         </div>
-        ${table}`;
+        ${rows.length ? table : nothing}`;
     const unassigned = model.readiness
       .filter((issue) => issue.code === "zone.department_missing")
       .sort((a, b) => compare(a.zoneName, b.zoneName));
