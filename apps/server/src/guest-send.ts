@@ -21,6 +21,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  staffPresentationName,
   addDecimal,
   decimal,
   decimalToCents,
@@ -586,9 +587,79 @@ export function payGuestOrder(
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
       const pass = await visitPass(tx, deps.ring, row.pending.visit);
+      const unavailable: { name: string; quantity: number }[] = [];
+      if (!row.acceptedBillId) {
+        const at = deps.now();
+        const target = await tableOrderTarget(
+          tx,
+          deps.ring,
+          pass,
+          at,
+          undefined,
+          false,
+          { ...deps, paying: true },
+          true,
+        );
+        if (
+          target.tableId !== tableId ||
+          !row.pending.partyId ||
+          target.partyId !== (await survivingParty(tx, row.pending.partyId))
+        )
+          refuse(410, "visit.ended", {});
+        if (!target.header.payFirst) refuse(409, "table.not_open", target.header.ordering);
+        const zone = target.header.place;
+        const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
+        const menu = offers.menus.find((m) => m.id === target.menu);
+        if (!menu) refuse(409, "order.changed", refused("time_closed"));
+        const { body, details } = row.pending;
+        const basket = guestBasket({
+          dishes: body.dishes,
+          expectedTotal: body.expectedTotal,
+          menuVersionId: menu.versionId,
+        });
+        const { quote } = await quoteGuestBasket(
+          tx,
+          deps.cfg,
+          zone,
+          basket,
+          menu.id,
+          offers,
+          routingOnce(tx, at),
+          {},
+        );
+        const removed = new Set(
+          quote.differences.filter((d) => d.what !== "price").map((d) => d.key),
+        );
+        if (removed.has(null)) refuse(409, "order.changed", quote);
+        let index = 0;
+        const dishes = (body.dishes as unknown[]).filter((_, i) => {
+          const line = basket.lines[i]!;
+          const entries = details.lines.slice(index, index + line.picks.length);
+          index += line.picks.length;
+          if (!removed.has(line.key)) return true;
+          for (const { name, variant, quantity } of entries)
+            unavailable.push({
+              name: staffPresentationName({ name, variantName: variant }),
+              quantity,
+            });
+          return false;
+        });
+        if (!dishes.length) {
+          await abandonUnusedSeat(tx, row.pending);
+          await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+          return { billId: null, unavailable };
+        }
+        if (removed.size) {
+          const pending = {
+            ...row.pending,
+            body: { ...body, dishes, menuVersionId: menu.versionId, expectedTotal: quote.total },
+          };
+          await tx.update(guestTableOrders).set({ pending }).where(key);
+        }
+      }
       const billId = await reserveApprovedOrder(tx, deps, pass, submissionId, tableId);
       await tx.update(guestTableOrders).set({ reason: "staff" }).where(key);
-      return { billId };
+      return unavailable.length ? { billId, unavailable } : { billId };
     }),
   );
 }

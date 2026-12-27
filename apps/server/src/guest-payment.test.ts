@@ -76,7 +76,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-async function readyToPay() {
+async function readyToPay(withCroquettes = false) {
   const db = suite.db;
   const venue = await provisionBillVenue(db, { printReceipts: true });
   await db.update(floorZones).set({ tableOrdering: "once_seated", tablePayFirst: true });
@@ -102,18 +102,16 @@ async function readyToPay() {
       submissionId: orderId,
       table: { bill: { billId }, party: null },
       menuVersionId: menus[0]!.versionId,
-      expectedTotal: "20.00",
-      dishes: [
-        {
-          key: "a",
-          kind: "dish",
-          menuItemId: venue.offerFor("Octopus"),
-          quantity: 1,
-          variantId: null,
-          options: [],
-          extras: [],
-        },
-      ],
+      expectedTotal: withCroquettes ? "30.00" : "20.00",
+      dishes: (withCroquettes ? ["Octopus", "Croquettes"] : ["Octopus"]).map((name, i) => ({
+        key: i ? "b" : "a",
+        kind: "dish",
+        menuItemId: venue.offerFor(name),
+        quantity: 1,
+        variantId: null,
+        options: [],
+        extras: [],
+      })),
     }),
   ).toEqual({ state: "pay", submissionId: orderId });
   const { write, provider, origin, press } = phoneCheckout(
@@ -198,6 +196,33 @@ it("clears the floor label when the scanned table splits off", async () => {
     expect(row).not.toHaveProperty("guestPayment");
   }
 });
+
+it.each([true, false])(
+  "staff Pay removes sold-out food before charging (other dish %s)",
+  async (other) => {
+    const { db, venue, deps, orderId, billId, pass, tableId } = await readyToPay(other);
+    await db.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+    const app = venue.appWith({ guestRing: deps.ring });
+    const result = await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    });
+    expect(result).toEqual({
+      status: 200,
+      json: { billId: other ? billId : null, unavailable: [{ name: "Octopus", quantity: 1 }] },
+    });
+    expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({
+      state: other ? "bill" : "withdrawn",
+    });
+    expect(await db.select().from(billPayments)).toEqual([]);
+    expect(await db.select().from(ticketItems)).toEqual([]);
+    if (other) {
+      expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({
+        status: 200,
+      });
+      expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({ state: "sent" });
+    } else expect(await db.select().from(workingOrderLines)).toEqual([]);
+  },
+);
 
 it.each(["till", "phone"])(
   "allows %s Pay when another party joins the waiting table",
