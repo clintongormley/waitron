@@ -213,12 +213,12 @@ describe("the bills the day close closed", () => {
     [
       "paid, then owing after a refund, when its table is freed",
       async () => {
-        const bill = await settled.settledCardBill();
-        ok(await settled.refund(bill.tabId, bill.cardId, "10.00"));
+        const bill = await closedWithBasket(await settled.settledCardBill());
+        ok(await settled.refund(bill.tabId, bill.cardId, "15.00"));
         return bill.tabId;
       },
       "paid",
-      [],
+      [off(TORTE, "1", null)],
     ],
     [
       "cancelled, sent at the Counter and then moved to a table",
@@ -251,7 +251,7 @@ describe("the bills the day close closed", () => {
     expect(await numbersFor(night)).toEqual([]);
   });
 
-  it.each(["paid", "unpaid"])("include one staff left %s, its basket dropped", async (end) => {
+  it.each(["paid", "unpaid"])("leave out one staff left %s, its basket dropped", async (end) => {
     const party = await closedWithBasket(await settled.settledCardBill());
     if (end === "unpaid") {
       ok(await settled.refund(party.tabId, party.cardId, "15.00"));
@@ -260,17 +260,16 @@ describe("the bills the day close closed", () => {
     const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
     const before = await detail();
 
-    const { night, at } = await closeDay();
+    const { night } = await closeDay();
 
     expect(
       venue().db.all(sql`select state from order_drafts where bill_id = ${party.tabId}`),
     ).toEqual([{ state: "discarded" }]);
-    const dropped = [{ at: at.toISOString(), dishes: [off(TORTE, "1", null)] }];
     const { party: table, ...bill } = await detail();
-    expect({ ...bill, party: before.party }).toEqual({ ...before, takenOffByBox: dropped });
+    expect({ ...bill, party: before.party }).toEqual(before);
     expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
-    expect(await listed(night)).toMatchObject([{ id: party.tabId, status: "paid" }]);
-    expect(await numbersFor(night)).toEqual([{ businessDay: night, count: 1 }]);
+    expect(await listed(night)).toEqual([]);
+    expect(await numbersFor(night)).toEqual([]);
   });
 
   it("show a dish moved onto another bill without its share of its old bill's discount", async () => {

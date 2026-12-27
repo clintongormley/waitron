@@ -27,18 +27,18 @@ import { insertDeparture } from "./unpaid-departure.js";
  * Marks the bill `billId`, which has its receipt, left unpaid for what it owes, naming nobody, and
  * takes its dishes off the kitchen's screens. Its kitchen work is not cancelled, or those dishes
  * could not come off the bill afterwards. Records that the box closed it ({@link recordClosedByBox}),
- * with the dishes `takenOff`; without them the bill does not count, and is recorded only if it owes.
+ * with the dishes `takenOff`; one that does not count (`counts`) is recorded only if it owes.
  */
 export async function leaveOwing(
   tx: Transaction,
   deps: Pick<CloseOfDayDeps, "clock" | "log">,
   cfg: SaleOriginConfig,
   billId: string,
-  takenOff?: readonly TakenOffDish[],
+  takenOff: readonly TakenOffDish[],
+  counts = true,
 ): Promise<void> {
   const owed = await settledBillOwing(tx, billId);
-  if (takenOff !== undefined || owed !== undefined)
-    await recordClosedByBox(tx, deps, cfg, billId, takenOff ?? []);
+  if (counts || owed !== undefined) await recordClosedByBox(tx, deps, cfg, billId, takenOff);
   if (owed === undefined) return;
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, saleId: sales.id })
@@ -144,9 +144,9 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
 }
 
 /** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a paid bill
- * a refund left owing is left unpaid ({@link leaveOwing}). A bill it neither leaves unpaid nor drops
- * a basket of was closed before, and does not count as closed by the box. Refuses while money is moving on a bill
- * not left unpaid. */
+ * a refund left owing is left unpaid ({@link leaveOwing}). Any other bill was closed before, so it does
+ * not count as closed by the box, even when its unsent basket is dropped. Refuses while money is moving
+ * on a bill not left unpaid. */
 export async function freeTableAtClose(
   tx: Transaction,
   deps: CloseOfDayDeps,
@@ -163,9 +163,7 @@ export async function freeTableAtClose(
     const toFinish = status !== "abandoned" && !leftUnpaid;
     if (toFinish) await refuseMoneyMoving(tx, id);
     const basket = await discardDayCloseDraft(tx, id);
-    const takenOff = basket.length > 0 ? basket : undefined;
-    if (toFinish) await leaveOwing(tx, deps, cfg, id, takenOff);
-    else if (takenOff !== undefined) await recordClosedByBox(tx, deps, cfg, id, takenOff);
+    if (toFinish) await leaveOwing(tx, deps, cfg, id, basket, false);
     expectedEdits.push(await readBillEditState(tx, id));
   }
   const expectedPartyRevision = await partyRevision(tx, partyId);
