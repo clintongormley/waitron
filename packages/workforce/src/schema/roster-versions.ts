@@ -18,7 +18,7 @@ export const rosterVersions = table(
     periodStart: day("period_start").notNull(),
     periodEnd: day("period_end").notNull(),
     publishedAt: tsString("published_at"),
-    /** Null when the caller does not supply it; unlike `published_at`, no check ties it to `status`. */
+    /** Null on leave copies and when the publisher is unknown. */
     publishedByPersonId: id("published_by_person_id"),
     status: rosterVersionStatus("status").notNull().default("draft"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
