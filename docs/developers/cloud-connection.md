@@ -207,6 +207,12 @@ Prepare's email step names that origin as a link, and Cloud services refuses to 
 links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
+A Prepare setup signed in to Cloud may leave the mail server blank; the box checks that sign-in before
+it makes the venue. It then reads its signed `configuration` from Cloud, stating its management
+origin, because Cloud refuses a box's email until it holds that address. The reply to Provision says
+in `cloudEmail` whether Cloud sends, `false` when Cloud cannot be reached, and setup's last page shows
+it. Nothing has to be enabled: Cloud sends for a connected test box that has no mail server of its own.
+
 The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
 its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
 with them, then removes the file (`apps/server/src/setup-box-name.ts`). A development Live venue and

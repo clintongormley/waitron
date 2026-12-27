@@ -484,8 +484,8 @@ revisa la dirección y completa los campos que falten. Si el domicilio fiscal es
 puede enviar a Google Maps lo que escribes en estos campos para buscar sugerencias. También puedes
 escribir las direcciones a mano.
 
-Si el paso del correo ofrece [Cloud para el correo del personal](email.md#cloud-staff-email), elige
-esa opción para continuar con el servidor de correo en blanco. Si no, introduce tu servidor de correo.
+Con la sesión iniciada, puedes dejar en blanco el servidor de correo en el paso del correo y
+[Cloud envía tus correos](email.md#set-up). Si no, introduce tu servidor de correo.
 Si no puedes terminar de iniciar sesión, elige **Omitir** y conéctate más tarde desde **Servicios
 Cloud**. Si omites este paso o importas una configuración, escribe las direcciones a mano e introduce
 tu servidor de correo.

@@ -1113,8 +1113,8 @@ Demo and from an installed Prepare box. The installed test-box
 on 20 November using Waitron [#3893](https://github.com/clintongormley/waitron/pull/3893)
 and Cloud [#1343](https://github.com/waitron-io/waitron-cloud/pull/1343).
 Outside production, a box with a Cloud address and an HTTPS address of its own offers sign-in in
-Prepare and development Live, then files the saved venue after restart. Prepare against the test
-Cloud also offers staff email through Cloud and lets you leave the venue mail server blank.
+Prepare and development Live, then files the saved venue after restart. Signed in to the test
+Cloud, Prepare also lets you leave the venue mail server blank, and Cloud sends the venue's email.
 The administrator form comes before Cloud sign-in in Prepare and when starting empty in
 development Live. The hosted test release and live Google qualification remain open. The address
 picker requires one Spanish business with no tax number or venues. Adding a venue to an

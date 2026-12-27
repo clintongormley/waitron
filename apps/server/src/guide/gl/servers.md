@@ -201,7 +201,7 @@ Ata que gardes o local, podes comezar de novo o inicio de sesión se caduca ou s
 
 Se na túa conta de probas de Cloud hai unha soa empresa española sen NIF nin locais, escribe o nome en **Nome do local** ou a rúa e o número en **Enderezo (liña 1)**. Escolle unha suxestión, comproba o enderezo e completa os campos que falten. Se o domicilio fiscal é distinto, desactiva **Usa o enderezo do local** e escribe tamén no seu campo **Enderezo (liña 1)**. Waitron pode enviar a Google Maps o que escribas neses campos de busca para obter suxestións. Tamén podes escribir os enderezos á man.
 
-Se o paso do correo ofrece [Cloud para o correo do persoal](email.md#cloud-staff-email), escolle esa opción para continuar co servidor de correo en branco. Se non, indica o teu servidor de correo. Se non podes rematar de iniciar sesión, escolle **Omite** e conéctate máis tarde desde **Servizos na nube**. Se omites este paso ou importas unha configuración, escribe os enderezos á man e indica o teu servidor de correo.
+Coa sesión iniciada, podes deixar en branco o servidor de correo no paso do correo e [Cloud envía os teus correos](email.md#set-up). Se non, indica o teu servidor de correo. Se non podes rematar de iniciar sesión, escolle **Omite** e conéctate máis tarde desde **Servizos na nube**. Se omites este paso ou importas unha configuración, escribe os enderezos á man e indica o teu servidor de correo.
 
 Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, remata de gardar o local. Despois abre **Sistema → Servizos na nube**, escolle **Inicia sesión en Waitron Cloud** e usa a mesma conta de Cloud para rematar de rexistralo.
 

@@ -453,9 +453,9 @@ each minute while the disk stays full; every other email waits until the disk ha
 anyone the full-disk email did not reach is sent the nearly-out-of-space email instead. A
 restart while the disk or the clock stays in trouble, or while there is still no room for a backup,
 can send the same email again.
-In Prepare, if Cloud offers staff email, turn it on to receive alerts about low space, backups, rolled-back
-upgrades and clock corrections when you leave your mail server blank. Add your own mail server in
-**System → Email** for alerts about a full disk or an unusable clock.
+In Prepare, a box connected to Cloud with no mail server of its own can send alerts about low space, backups,
+rolled-back upgrades and clock corrections. Add your own mail server in **System → Email** for alerts
+about a full disk or an unusable clock.
 
 Each time the box sets its clock it sends its own email, even when it sets the clock again within a
 minute, which marks the first change's alert handled. Once a change's alert is handled, the box

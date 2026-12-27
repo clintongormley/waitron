@@ -474,8 +474,8 @@ l’opció que indica que coincideix amb l’adreça del local i escriu també a
 domicili fiscal. Waitron pot enviar a Google Maps el que escriguis en aquests camps per obtenir
 suggeriments. També pots introduir les adreces a mà.
 
-Si el pas del correu ofereix [Cloud per al correu del personal](email.md#cloud-staff-email), tria
-aquesta opció per deixar en blanc el servidor de correu. Si no, indica el servidor de correu.
+Amb la sessió iniciada, pots deixar en blanc el servidor de correu al pas del correu i
+[Cloud envia els teus correus](email.md#set-up). Si no, indica el servidor de correu.
 Si no pots acabar d’iniciar sessió, tria **Omet** i connecta’t més tard des de **Serveis al núvol**.
 Si omets aquest pas o importes una configuració, escriu les adreces a mà i indica el servidor de correu.
 

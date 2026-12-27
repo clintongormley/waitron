@@ -22,10 +22,10 @@ While setting up with **Prepare your restaurant** or **Start a new restaurant**,
 address. Setup tests only a mail server that offers a username-and-password login. If yours takes mail
 without a login, use one that has a login during setup, then switch to yours in **System → Email**,
 where **Use authentication** can stay off. You can skip the mail server in development or when you
-[choose Cloud for staff email during test setup](email.md#cloud-staff-email). If you use your own mail server, saving it
+are signed in to Waitron Cloud in **Prepare your restaurant**. A test box connected to Cloud sends its
+emails through Cloud while it has no mail server of its own. If you use your own mail server, saving it
 sends invitations and password reset emails to real inboxes. Check **System → Email** to see how
-invoices are sent. On a test box, Cloud sends invoices if you have enabled paid email in Waitron
-Cloud and left the mail server blank. Your own mail server takes priority when you save one. Development boxes
+invoices are sent. Your own mail server takes priority when you save one. Development boxes
 keep invoice email locally.
 
 In Demo, use the **Email inbox** link in the top bar. With **Manage staff permissions**,
@@ -56,7 +56,7 @@ an extra message. Save both emails together.
 
 In **System → Email**, turn on **Email the daily report**, choose recipients and save. Each
 recipient needs an account email address and access to **Sales & takings**. Set up a mail server
-on the same page, or use paid email on a box paired with test Cloud.
+on the same page, or connect a test box to Waitron Cloud.
 
 After the automatic close, the email shows the most recently ended trading day's totals. If a bill
 cannot be closed, the email still goes, about an hour after the day ends. Its totals may leave out
@@ -67,42 +67,16 @@ this email after the box restarts.
 To see an earlier day, open **Sales & takings** and select the day. Choose a printer and select
 **Print category sales**, or select **Download for accountant (XLSX)** if you can export reports.
 
-## Choose staff email during test setup {#cloud-staff-email}
-
-In Prepare, sign in to Waitron Cloud. If the email step offers **Send staff email through Waitron
-Cloud**, tick it, leave the mail server blank and continue. Once the box restarts and connects, Cloud can send staff invitations, password reset emails and email-change codes.
-Setup’s last page says whether the box connected.
-
-If the box could not check Cloud staff email, choose **Try again**. If it asks you to sign in again,
-choose **Sign in to Waitron Cloud** and continue from the venue details. You can also enter and
-test your mail server settings on the email step.
-
-If you choose Cloud and leave the mail server blank, Cloud also sends account security notices,
-role change notices and the warning to a staff member's previous address when someone else
-changes it in **Users**. Managers with an email address can also receive box alerts about low
-space, backups, rolled-back upgrades and clock corrections.
-Administrators with an email address can also be told when somebody
-[downloads a backup](backups.md#download).
-If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
-**Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
-
-If you have already set up a paired Prepare box, open **System → Email** and choose
-**Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
-**Check Cloud staff email**. If setup could not confirm Cloud staff email, open **System → Email** from the done screen.
-If Cloud approval is unavailable, use **Set up mail server**. Choose **Sign in as an administrator**
-first if the page offers it.
-
 ## Account email through test Cloud {#cloud-account-email}
 
 Invitations, password reset emails and email-change codes use your saved mail server. If you
-leave the mail server blank and enable email through test Cloud, Cloud sends those messages.
-If **System → Email** shows that Waitron Cloud sends invitations and password reset emails, you can
-send them with the mail server left blank.
-In Demo outside development, enable Cloud email to send to the recipient's real inbox. Otherwise,
+leave the mail server blank on a test box connected to Cloud, Cloud sends those messages, and
+**System → Email** says that Waitron Cloud sends your emails.
+In Demo outside development, connect the box to Waitron Cloud to send to the recipient's real inbox. Otherwise,
 open Demo's **Email inbox**.
 
 On a box configured for test filings, managers with an email address can receive certificate
-expiry reminders through test Cloud when Cloud email is on and the box has no mail server.
+expiry reminders through Cloud when the box is connected to it and has no mail server.
 
 Enter the temporary password from your invitation in **Password** when you sign in to the
 Dashboard. Open the Dashboard on a network that can reach the box. If your name appears on a
@@ -120,7 +94,7 @@ If an email that should have gone has been waiting for over an hour, **Alerts** 
 **Go to Email** button opens **System → Email**.
 
 With **Manage staff permissions**, open **System → Email** and look under **Couldn't deliver**
-while paid Cloud email is on. For delivery failures in the last 31 days, you'll see the address,
+while Waitron Cloud sends your emails. For delivery failures in the last 31 days, you'll see the address,
 message, date and time in your device's time zone, and reason.
 
 You can retry an invoice, daily sales report, box alert, attendance question or monthly Hours reminder.
@@ -166,7 +140,7 @@ With **Manage boxes** (Admin by default), choose **Remove mail server**, read th
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
 On a production box, keep a mail server for receipts, notices when orders are ready, the daily
-report and monthly Hours reminders. Choose **Change mail server** to replace it. If you have enabled test Cloud email,
-Cloud can send [account email](email.md#cloud-account-email). Sales continue. On a development box without
-Cloud email, check the test inbox. If the settings fail to reload after removal, retry loading
+report and monthly Hours reminders. Choose **Change mail server** to replace it. On a test box connected
+to Cloud, Cloud then sends your [account email](email.md#cloud-account-email). Sales continue. On a development box without
+a Cloud connection, check the test inbox. If the settings fail to reload after removal, retry loading
 them. The removal has already succeeded.
