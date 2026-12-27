@@ -58,7 +58,7 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
     : request.overpaid !== ui.overpaidOf(balance);
 }
 
-/** The Dashboard's refund route refuses Outside Waitron. */
+/** Orders' refund route refuses Outside Waitron. */
 const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
   (balance.refundDestinations?.[kind] ?? []).filter((o) => o.method !== "outside_waitron");
 
