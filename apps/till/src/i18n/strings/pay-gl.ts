@@ -145,16 +145,16 @@ export const galicianPay = {
   "bill_pay.keep": "Conserva a diferenza",
   "bill_pay.keep_comes_to": "Esta conta suma",
   "bill_pay.keep_question":
-    "Esta conta queda en {zero} e péchase agora. A diferenza de {difference} queda en {number}. Os pedidos posteriores van nunha conta nova.",
+    "Esta conta queda en {total} e péchase agora. A diferenza de {difference} queda en {number}. Os pedidos posteriores van nunha conta nova.",
   "bill_pay.keep_question_unsent":
-    "Esta conta queda en {zero}. A diferenza de {difference} queda en {number}.",
+    "Esta conta queda en {total}. A diferenza de {difference} queda en {number}.",
   "bill_pay.keep_stays_full": "Queda na factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda no tícket {number}",
   "bill_pay.refund_difference": "Devolve a diferenza",
   "bill_pay.refund_question":
-    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {zero} e pecharase agora.",
+    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {total} e pecharase agora.",
   "bill_pay.refund_question_unsent":
-    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {zero}.",
+    "Devólvense {difference} e {number} corríxese a {left}. Esta conta quedará en {total}.",
   "bill_pay.keep_title": "Conserva a diferenza",
   "bill_pay.kind_full": "Factura completa",
   "bill_pay.kind_ticket": "Tícket",

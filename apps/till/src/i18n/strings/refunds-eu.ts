@@ -349,10 +349,6 @@ export const basqueRefunds = {
   "bill_refund.counter_order": "Eskaera",
   "bill_refund.named_counter_order": "Eskaera · {bill}",
   "bill_refund.payment_paid": "{amount} ordainduta",
-  "bill_refund.how_much": "Zenbat itzuli",
-  "bill_refund.whole": "Ordainketa osoa: {amount}",
-  "bill_refund.whole_tip": "Ordainketa osoa: {amount}, {tip} eskupekoa barne",
-  "bill_refund.part": "Zati bat",
   "bill_refund.reason_long": "Idatzi arrazoia gehienez 500 karakteretan",
   "bill_refund.continue": "Itzuli {amount}",
   "bill_refund.terminal_next":

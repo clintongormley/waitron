@@ -17,6 +17,7 @@ import { giveBackStyles } from "../widgets/give-back-styles.js";
 import { type RefundEnding } from "../widgets/give-back-result.js";
 import { historyStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tipActionStyles, tipSheet, TipRefund } from "./find-tip-sheet.js";
+import { stillUnanswered } from "./refund-outcome.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
@@ -35,6 +36,9 @@ import { findBillName } from "../state/find-bill-name.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { billRefundCompactStyles } from "../widgets/bill-refund-compact.js";
+import { DialogKeysFit } from "../widgets/compact-keys.js";
+import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import {
   findBillRow,
   findBillRowStyles,
@@ -86,6 +90,7 @@ export class TillFindBillScreen extends LitElement {
   readonly #app = new RefusalFoot(this, "wt-full-screen-panel", { inStack: true });
   @state() cardDecline = "";
   static override styles = [
+    typedAmountEntryStyles,
     localRefusalStyles,
     formMessageStyles,
     baseStyles,
@@ -167,7 +172,8 @@ export class TillFindBillScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
-      [data-tip] [data-left] {
+      [data-tip] [data-left-room] {
+        font-size: var(--wt-font-size-md);
         text-wrap: balance;
         text-align: center;
         color: var(--wt-color-text-muted);
@@ -184,6 +190,7 @@ export class TillFindBillScreen extends LitElement {
         margin-block-end: env(safe-area-inset-bottom);
       }
     `,
+    billRefundCompactStyles,
   ];
   @property({ attribute: false }) capabilities: string[] = [];
   @property({ attribute: false }) permissions: string[] = [];
@@ -226,6 +233,7 @@ export class TillFindBillScreen extends LitElement {
     refusal?: string;
     error?: FailedReadView;
   };
+  readonly #tipKeys = new DialogKeysFit(this, () => null, "[data-tip]:has(till-numeric-pad)");
   #retryTip: { submission: RefundSubmission | null } = { submission: null };
   readonly #optionsLoading = new FirstListRead(
     this,
@@ -257,6 +265,7 @@ export class TillFindBillScreen extends LitElement {
     try {
       const balance = await this.api.getBillBalance(row.workingOrderId!, { signal });
       if (signal.aborted) return;
+      this.#retryTip.submission = stillUnanswered(this.#retryTip.submission, balance);
       const refund = new TipRefund(
         this,
         this.api,
@@ -877,6 +886,7 @@ export class TillFindBillScreen extends LitElement {
               this.capabilities,
               () => this.#closeWindows(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
+              this.#tipKeys.compactKeys,
             )
           : nothing
       }

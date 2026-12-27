@@ -2,7 +2,7 @@ import { deferred } from "../test/clock-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
+import { balanceOf, cardPaymentOf, expectRefundRows, paymentOf } from "../test/bill-pay-app.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2498,14 +2498,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 
-    it("shows the refund on the order when the box has yet to file its correction", async () => {
+    it("lists the refund, saying nothing on the order, when the box has yet to file its correction", async () => {
       const { el } = await finished(oneBill(), { after: "unfiled" });
       await choose(el, true);
       await giveBackOverpaid(el);
-      await expect
-        .poll(() => tableOrder(el)?.shadowRoot!.querySelector("[data-refund-outcome]")?.textContent)
-        .toBe("Refunded €7.80 in cash.");
       await expect.poll(() => refundWindow(el) ?? sheet(el)).toBeNull();
+      await expectRefundRows(el, [["Refunded in cash", "−€7.80"]]);
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 

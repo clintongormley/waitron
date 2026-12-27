@@ -295,7 +295,7 @@ describe("Keep the difference", () => {
       const shown = text(root(el).querySelector("[data-keep-question]"));
       expect(shown).toBe(
         es["bill_pay.keep_question_unsent"]
-          .replace("{zero}", money("0.00"))
+          .replace("{total}", money("0.00"))
           .replace("{difference}", money("200.00"))
           .replace("{number}", "F/3")
           .replace(/\s+/g, " "),
@@ -318,7 +318,7 @@ describe("Keep the difference", () => {
       expect(heading(el)).toBe(es["bill_pay.keep_title"]);
       expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
         es["bill_pay.keep_question"]
-          .replace("{zero}", money("0.00"))
+          .replace("{total}", money("0.00"))
           .replace("{difference}", money("200.00"))
           .replace("{number}", "F/3")
           .replace(/\s+/g, " "),

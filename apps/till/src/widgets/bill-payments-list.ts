@@ -22,7 +22,13 @@ import {
 } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
-import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./payment-taken.js";
+import {
+  lateCardRefusal,
+  paymentTaken,
+  payRefundNotice,
+  pendingCheck,
+  refundNotice,
+} from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import {
@@ -96,7 +102,7 @@ export function paymentResult(
       way === "items" && pay.balance?.beingPaidOn !== undefined,
     );
   const balance = pay.balance === null ? entry.balanceLoading() : billPayBalance(pay.balance);
-  const body = html`${balance} ${taken} ${refundNotice(pay.refunded)} ${entry.payments()}
+  const body = html`${balance} ${taken} ${payRefundNotice(pay)} ${entry.payments()}
   ${next || pay.cashUnanswered ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
   return { body, actions: step.actions };
 }

@@ -104,10 +104,6 @@ async function choose(form: TillBillRefundDialog, id: string) {
     );
   await form.updateComplete;
 }
-async function part(form: TillBillRefundDialog, value = "part") {
-  form.shadowRoot!.querySelector<HTMLInputElement>(`input[value=${value}]`)!.click();
-  await form.updateComplete;
-}
 function cancel(form: TillBillRefundDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
 }
@@ -217,7 +213,6 @@ it("closing a saved overpaid refund returns focus without starting the draft que
 for (const action of ["Escape"]) {
   it(`refund ${action} retains amount and reason until Discard without issuing a refund`, async () => {
     const { app, form } = await mount();
-    await part(form);
     await fill(form, "amount", "12.50");
     await choose(form, "Other");
     const input = await fill(form, "note", "  Charged twice  ");
@@ -240,7 +235,10 @@ for (const action of ["Escape"]) {
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
     await expect.poll(() => app.closes).toBe(1);
     await form.updateComplete;
-    expect(form.shadowRoot!.querySelector("[name=amount]")).toBeNull();
+    expect(
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=amount]")!
+        .value,
+    ).toBe("55.00");
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=reason]")!.value,
     ).toBe("");
@@ -252,9 +250,9 @@ it("an untouched or reverted refund closes directly", async () => {
   const { app, form } = await mount();
   await choose(form, "Too much");
   expect(unload()).toBe(true);
-  await part(form);
   await fill(form, "amount", "10.00");
-  await part(form, "whole");
+  expect(unload()).toBe(true);
+  await fill(form, "amount", "55.00");
   await choose(form, "");
   expect(unload()).toBe(false);
   cancel(form);
@@ -274,7 +272,6 @@ it("suggested refund defaults are clean and normalized amount reverts are clean"
 });
 it("invalid refund input remains protected and submission keeps the exact request body", async () => {
   const { app, form } = await mount();
-  await part(form);
   await fill(form, "amount", "invalid");
   await choose(form, "Too much");
   form.shadowRoot!.querySelector<HTMLElement>("[data-refund-continue]")!.click();
@@ -328,6 +325,8 @@ it("disconnect aborts a refund question and reconnect retains the original basel
 });
 it("an untouched refund closes without a question or request and ignores delayed native reports", async () => {
   const { app, form } = await mount();
+  form.payment = { ...payment, applied: "40.00" };
+  await form.updateComplete;
   expect(unload()).toBe(false);
   cancel(form);
   await expect.poll(() => app.closes).toBe(1);

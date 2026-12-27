@@ -32,7 +32,6 @@ describe("A803 refund wording", () => {
     ["bill.refund_excess", "Refund {amount}"],
     ["find_page.history_digits", "Refunded to card {card}"],
     ["bill_refund.title", "Refund a payment"],
-    ["bill_refund.how_much", "How much to refund"],
     ["bill_refund.amount", "Amount to refund"],
     ["bill_refund.continue", "Refund {amount}"],
     [

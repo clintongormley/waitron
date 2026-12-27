@@ -294,6 +294,19 @@ it("offers Retry and keeps Pay hidden when a known overpaid order's balance fail
   expect(retry?.textContent?.trim()).toBe("Reintentar");
 });
 
+const readAfterSend = balanceOf({ total: "7.80", received: "5.00", outstanding: "2.80" });
+it.each([
+  { when: "no other read has the payments", over: {}, offered: true },
+  { when: "the sent order's read failed too", over: { sentBalance: null }, offered: true },
+  { when: "the sent order's read has them", over: { sentBalance: readAfterSend }, offered: false },
+  { when: "the read is under way", over: { overpaidBalance: undefined }, offered: false },
+  { when: "no order is held", over: { payRest: null }, offered: false },
+])("after an out-of-date sum, offers Retry: $offered when $when", async ({ over, offered }) => {
+  const { el } = await mount({ payRest: undefined, overpaidBalance: null, ...over });
+  const retry = el.shadowRoot!.querySelector(".bill-order-totals [data-first-read-retry]");
+  expect(retry !== null).toBe(offered);
+});
+
 it("keeps a saved discount in the edited Counter total", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(dish, "1");

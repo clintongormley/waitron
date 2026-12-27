@@ -373,9 +373,9 @@ correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes
 
 Para buscar importes pagados de más, elige **Tipo** y luego **Pagado de más**.
 La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
-Elige **Devolver** para ver cómo puedes devolver el dinero.
+Elige **Devolver** para ver cómo puedes devolver el dinero. Para devolver menos, escribe una cantidad menor en **Importe a devolver**.
 Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.
-Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver 5 € en efectivo o 2 € a la tarjeta.
+Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver hasta 5 € en efectivo o hasta 2 € a la tarjeta.
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. El historial conserva tanto la propina como la devolución.
 
@@ -580,7 +580,8 @@ Cuando tengas que devolver un pago de una cuenta, empieza por ese pago para comp
 disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
-pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver** en el teclado numérico.
+pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
+Para devolver menos, escribe el importe en el teclado numérico. La propina solo se devuelve con el pago entero.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
@@ -2186,7 +2187,7 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Cuando veas la confirmación de la devolución en una cuenta reabierta de 0,00 €, elige **Efectivo** o
+Después de la devolución en una cuenta reabierta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
@@ -2423,7 +2424,7 @@ Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para
 cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.
 Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes, elige a alguien que lo
 tenga y pídele que introduzca su PIN. Waitron descuenta solo lo que la cuenta aún debe, emite en ese
-momento la factura de la cuenta por 0,00 € y cierra la cuenta, aunque la comida no haya terminado:
+momento la factura de la cuenta y cierra la cuenta, aunque la comida no haya terminado:
 lo que se pida después va en una cuenta nueva. Una cuenta que aún tiene platos sin enviar a cocina
 no se cierra en ese momento, y lo que se pida después va en ella. La diferencia queda en la factura de la empresa, y
 Waitron no la devuelve. No puedes quedarte con la diferencia mientras otra cuenta del mismo grupo está abierta o impresa, ni

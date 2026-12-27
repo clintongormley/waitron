@@ -29,6 +29,7 @@ import {
   dialog,
   discardUnsavedLeave,
   emit,
+  expectRefundRows,
   flush,
   inDialog,
   invoiceOf,
@@ -382,6 +383,8 @@ const boxReads = ({ getBillBalance, refundBillPayment }: LosingBox) => ({
   getBillBalance,
   refundBillPayment,
 });
+const done = "Refunded €10.00 in cash.";
+const doneCard = "Refunded €10.00 to the card.";
 const otherTills = (): BillRefundView =>
   refunded(
     { submissionId: "other", appliedAmount: "10.00", tipAmount: "0.00", reason: "Overpaid" },
@@ -410,6 +413,8 @@ function refundSaid(el: TillApp, place: "bill" | "payments") {
 }
 
 async function expectRefundMade(el: TillApp, place: "bill" | "payments", says: string) {
+  const row = { [done]: "Refunded in cash", [doneCard]: "Refunded to the card" }[says];
+  if (place === "bill" && row) return expectRefundRows(el, [[row, "−€10.00"]]);
   await expect.poll(() => refundSaid(el, place), { timeout: 5_000 }).toBe(says);
   if (place === "payments")
     await expect.poll(() => inDialog(el, "[data-payment-refunded]")).not.toBeNull();
@@ -613,27 +618,36 @@ it("goes on to the second cash part once the first, its answers lost, is found m
     { paymentId: second.id, amount: "4.00" },
   ];
   let made: BillRefundView | undefined;
+  const last: BillRefundView[] = [];
   const { el } = await openApp({
     getBillBalance: vi.fn(async () =>
       made
         ? over(
-            [{ ...first, refunds: [made] }, second],
+            [
+              { ...first, refunds: [made] },
+              { ...second, refunds: last },
+            ],
             [cashOffer({ paymentId: second.id, maximum: "4.00" })],
             "4.00",
           )
         : over([first, second], [cashOffer({ shares })]),
     ),
     refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
-      if (paymentId === second.id) return refunded(request, paymentId);
+      if (paymentId === second.id) {
+        const answer = refunded(request, paymentId);
+        last.push(answer.refund);
+        return answer;
+      }
       made ??= refunded(request, paymentId).refund;
       throw new TypeError("Failed to fetch");
     },
   });
   await openRefund(el);
   await pressRefund(el);
-  await expect
-    .poll(() => refundSaid(el, "bill"), { timeout: 5_000 })
-    .toBe("Refunded €10.00 in cash.");
+  await expectRefundRows(el, [
+    ["Refunded in cash", "−€6.00"],
+    ["Refunded in cash", "−€4.00"],
+  ]);
   expect(sent.map(({ paymentId, request }) => [paymentId, request.appliedAmount])).toEqual([
     [first.id, "6.00"],
     [first.id, "6.00"],
@@ -965,21 +979,24 @@ it.each([
 });
 
 const anna = "The correction is being emailed to anna@example.com.";
-const done = "Refunded €10.00 in cash.";
-const doneCard = "Refunded €10.00 to the card.";
 it.each([
-  { shown: ana, says: `${done} ${anna}` },
-  { shown: "anna@example.com", says: done },
+  { shown: ana, says: anna },
+  { shown: "anna@example.com", says: "" },
 ])("at a table, emailed to anna@ with $shown on screen, says: $says", async ({ shown, says }) => {
+  const box = losingBox(cashPaid);
+  box.online = true;
+  const receipt = { way: "emailed", recipient: "anna@example.com" };
   const { el } = await openApp({
-    getInvoiceDeliveryOptions: answers(known),
-    refundBillPayment: answering({ way: "emailed", recipient: "anna@example.com" }),
+    ...boxReads(box),
+    refundBillPayment: (request: BillRefundRequest, id: string) => ({
+      ...box.refundBillPayment(request, id),
+      receipt,
+    }),
   });
   await openRefund(el);
   await typeAddress(el, shown);
   await pressRefund(el);
-  const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
-  await expect.poll(() => text(notice())).toBe(says);
+  await expectRefundRows(el, [["Refunded in cash", "−€10.00"]], says);
 });
 
 async function refundFromPayments(el: TillApp) {
@@ -1028,10 +1045,37 @@ it("drops the amount paid before the Counter refund while waiting for the balanc
   const paid = () => text(counter(el).shadowRoot!.querySelector("[data-bill-received]"));
   await expect.poll(paid).toContain("€130.00");
   await pressRefund(el);
-  await expect.poll(() => counter(el).refundOutcome).toBe(done);
-  expect(paid()).toBe("");
+  await expect.poll(paid).toBe("");
+  expect(sheet(el)).toBeNull();
   held.resolve(balanceOf({ received: "120.00", outstanding: "0.00" }));
   await expect.poll(paid).toContain("€120.00");
+});
+
+it("offers Try again when the balance after a part refund at the Counter cannot be read", async () => {
+  const left = over([cashPaid], [cashOffer({ paymentId: cashPaid.id, maximum: "6.00" })], "6.00");
+  const getBillBalance = answers(cashOverpaid());
+  const el = await openAtCounter({
+    getBillBalance,
+    refundBillPayment: (request: BillRefundRequest, id: string) => {
+      getBillBalance.mockRejectedValue(new TypeError("offline"));
+      const { refund } = refunded(request, id);
+      Object.assign(left, { received: "126.00", payments: [{ ...cashPaid, refunds: [refund] }] });
+      return { refund, balance: left };
+    },
+  });
+  const totals = () => counter(el).shadowRoot!.querySelector(".bill-order-totals");
+  await expect.poll(() => inSheet(el, "[name=amount]")).not.toBeNull();
+  emit(inSheet(el, "[name=amount]")!, "wt-change", { value: "4.00" });
+  await pressRefund(el);
+  await expect.poll(() => text(totals())).toContain(t("bill_pay.balance_unavailable"));
+  const again = deferred<BillBalance>();
+  getBillBalance.mockReturnValue(again.promise);
+  totals()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(totals).toBeNull();
+  again.resolve(left);
+  await expect
+    .poll(() => text(totals()?.querySelector("[data-bill-received]")))
+    .toContain("€126.00");
 });
 
 async function refundAtCounter(
@@ -1152,11 +1196,30 @@ it.each([
   await openRefund(el);
   await flush(el, 6);
   expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
+  const before = await api.getBillBalance("wo-4");
+  vi.mocked(api.getBillBalance).mockImplementation(async () => ({
+    ...before,
+    payments: before.payments.map((payment) => ({
+      ...payment,
+      refunds: sent.map(({ request }) => refunded(request, payment.id).refund),
+    })),
+  }));
   await refundAndClose(el);
   expect(receipts()).toEqual([undefined]);
   expect(emailed(api)).toEqual([]);
-  const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
-  await expect.poll(() => text(notice())).toBe(done);
+  await expectRefundRows(el, [["Refunded in cash", "−€10.00"]]);
+});
+
+it.each([
+  ["completed", ""],
+  ["pending", pendingText],
+] as const)("on a Counter order still open, says of a %s refund: %j", async (state, says) => {
+  const over = { ...byCard, ...cardRefunds([state], { ...cardPaid(), status: "placed" }) };
+  const el = await refundAtCounter(undefined, over);
+  await expect.poll(() => sheet(el)).toBeNull();
+  await flush(el, 6);
+  expect(counter(el).store.id).toBe("wo-4");
+  expect(counter(el).refundOutcome ?? "").toBe(says);
 });
 
 it("holds the Counter's new sale only so long for an email that gets no answer", async () => {

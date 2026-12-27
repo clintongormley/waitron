@@ -351,9 +351,9 @@ d’eixa, de la més antiga a la més recent, siga quin siga el dia en què es v
 
 Per a trobar imports pagats de més, tria **Tipus** i després **Pagat de més**.
 La busca inclou totes les dates. Obri la fila **Propina** per a vore qui la va registrar i quan.
-Tria **Retorna** per a vore com pots retornar els diners.
+Tria **Retorna** per a vore com pots retornar els diners. Per a retornar menys, escriu un import més xicotet en **Import per retornar**.
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per a vore quant hi pots retornar. Pots retornar diners a una sola targeta cada volta.
-Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar 5 € en efectiu o 2 € a la targeta.
+Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 5 € en efectiu o fins a 2 € a la targeta.
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
 fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
 
@@ -556,8 +556,9 @@ Quan s’haja de retornar el pagament d’un compte, comença per eixe pagament 
 disponible per retornar.
 
 En la finestra de pagaments del compte, tria **Fes una devolució** al costat del pagament. La
-finestra **Retorna un pagament** et demana quant vols retornar i per què. Per a **Una part**, escriu
-l’**Import per retornar** en el teclat numèric. Tria el **Motiu** de la llista. Un motiu que necessita
+finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
+**Import per retornar** ja mostra l’import complet. Per a retornar menys, escriu l’import en el teclat numèric. La
+propina només es pot retornar amb el pagament sencer. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
@@ -2242,7 +2243,7 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 
-Quan veges la confirmació de la devolució en un compte reobert de 0,00 €, tria **Efectiu** o **Targeta** i
+Després de la devolució en un compte reobert de 0,00 €, tria **Efectiu** o **Targeta** i
 **Confirma el cobrament** per 0,00 € per a tancar-lo.
 
 **Un tiquet o una factura propis.** Quan un client paga part d’un compte que encara no té factura,
@@ -2479,7 +2480,7 @@ obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagame
 ser que el local haja acordat amb l’empresa quedar-se tot el pagament. Tria **Conserva la diferència**.
 Necessites **Emet rebuts i factures rectificatius**; si no el tens, tria algú que el tinga i demana-li
 que introduïsca el seu PIN. Waitron descompta només el que encara es deu del compte, emet de seguida la
-factura del compte per 0,00 € i tanca el compte, encara que siga a mitjan àpat: tot el que es demane
+factura del compte i tanca el compte, encara que siga a mitjan àpat: tot el que es demane
 després va a un compte nou. Un compte que encara té plats que no s’han enviat a la cuina continua
 obert, i el que es demane després hi va. La diferència es queda en la factura pròpia de l’empresa, i
 Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup

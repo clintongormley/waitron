@@ -18,6 +18,7 @@ import {
   cardPaymentOf,
   dialog,
   emit,
+  expectRefundRows,
   flush,
   inDialog,
   invoiceOf,
@@ -197,7 +198,7 @@ it("gives the guests' money back, then two booking payments', in one press on on
     ["booking", "6.00", undefined],
     ["second", "2.00", undefined],
   ]);
-  await expect.poll(() => outcome(el)).toBe("Refunded €10.00 in cash.");
+  await expect.poll(() => sheet(el)).toBeNull();
   emit(tableOrder(el), "table-give-back", { excess: null });
   const history = () => [
     ...(dialog(el)?.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
@@ -214,6 +215,7 @@ it("gives the guests' money back, then two booking payments', in one press on on
       ["Refunded in cash", "−€2.00"],
       ["Refunded in cash", "−€2.00"],
     ]);
+  expect(outcome(el)).toBe("");
 });
 
 it("takes a smaller amount from a guest's card payment before the booking's", async () => {
@@ -276,7 +278,7 @@ describe("outside Waitron", () => {
     sheet(el)!.shadowRoot!.querySelector<HTMLElement>('[data-way="outside_waitron"]');
 
   it.each([true, false])(
-    "records two payments in one request and says the whole amount, taking cash: %s",
+    "records two payments in one request and lists both, taking cash: %s",
     async (takesCash) => {
       const { el, refundBillPayment, sent } = await openRefund(payments, inCash, {
         takesCash,
@@ -290,7 +292,10 @@ describe("outside Waitron", () => {
       await pressRefund(el);
       await expect.poll(sent).toEqual([["booking", "8.00", undefined]]);
       expect(refundBillPayment.mock.calls[0]![2]).toMatchObject({ outside: true, split: true });
-      await expect.poll(() => outcome(el)).toBe("Refunded €8.00 outside Waitron.");
+      await expectRefundRows(el, [
+        ["Refunded outside Waitron", "−€6.00"],
+        ["Refunded outside Waitron", "−€2.00"],
+      ]);
     },
   );
 

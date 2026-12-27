@@ -4757,7 +4757,6 @@ describe("till-app: a bill paid more than it comes to", () => {
     await userEvent.click(inDialog(el, action)!);
     const refund = () => billRefundWindow(el);
     await expect.poll(refund).not.toBeNull();
-    await userEvent.click(refund()!.shadowRoot!.querySelector('input[value="part"]')!);
     const field = refund()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
       'wt-price-input[name="amount"]',
     )!;

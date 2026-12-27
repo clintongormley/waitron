@@ -1073,7 +1073,7 @@ describe("a bill cancelled while it holds money", () => {
     expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
     expect(screen(el)).toBeNull();
     expect(refundDialog(el)).not.toBeNull();
-    expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+    expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
     await giveBack(el);
     expect(refundsSent(api)).toMatchObject([
       { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
@@ -1292,7 +1292,7 @@ describe("a bill cancelled while it holds money", () => {
       expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
       inDialog(el, '[data-payment-refund="pay-1"]')!.click();
       await flush(el, 5);
-      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
       await giveBack(el);
       await flush(el, 5);
       expect(refundDialog(el)?.payment?.id).toBe("pay-2");
@@ -1481,7 +1481,7 @@ describe("a bill cancelled while it holds money", () => {
       emit(tableOrder(el), "table-give-back", { excess: "20.00" });
       await flush(el, 5);
 
-      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
       await giveBack(el);
       expect(refundsSent(api)).toMatchObject([
         { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
@@ -1565,11 +1565,6 @@ describe("a bill cancelled while it holds money", () => {
   });
 
   describe("with one payment, beside a second table", () => {
-    const wholeBack = { ...appliedBack, tipAmount: "2.00" };
-    const givenBack = waiting(
-      { ...tipped, refunds: [wholeBack] },
-      { received: "0.00", overpaid: "0.00", tips: "0.00" },
-    );
     const table5 = {
       ...heldTable({ id: "v5", openingBillId: "wo-5", displayName: "5", tableIds: ["t5"] }),
       id: "t5",
@@ -1579,7 +1574,12 @@ describe("a bill cancelled while it holds money", () => {
     const paid5 = { ...tipped, id: "pay-5", submissionId: "sub-5" };
 
     /** Tables 4 and 5 each hold one printed bill paid by card; a cancel makes that bill wait. */
-    function twoTablesApi() {
+    function twoTablesApi(state: "completed" | "pending" = "completed") {
+      const wholeBack = { ...appliedBack, tipAmount: "2.00", state };
+      const givenBack = waiting(
+        { ...tipped, refunds: [wholeBack] },
+        { received: "0.00", overpaid: "0.00", tips: "0.00" },
+      );
       const api = cancelApi(heldView, balanceOf(), balanceOf());
       const cancelled = new Set<string>();
       vi.mocked(api.getTablesState).mockResolvedValue([heldTable(), table5]);
@@ -1630,7 +1630,7 @@ describe("a bill cancelled while it holds money", () => {
       return { el, api };
     }
 
-    it("once its refund gives everything back, says so on the table's screen, and View payments opens them", async () => {
+    it("once its refund gives everything back, says so only in View payments", async () => {
       const api = twoTablesApi();
       const { el } = await openClose(api);
       await press(el);
@@ -1639,16 +1639,17 @@ describe("a bill cancelled while it holds money", () => {
 
       expect(refundDialog(el)).toBeNull();
       expect(location.pathname).not.toContain("/payment");
-      expect(text(tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]"))).toBe(
-        t("bill_refund.done_terminal").replace("{amount}", money("22.00")),
-      );
+      expect(tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]")).toBeNull();
       tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-view-payments]")!.click();
       await flush(el, 5);
       expect(dialog(el)?.balance?.payments.map(({ id }) => id)).toEqual(["pay-1"]);
+      expect(inDialog(el, '[data-payment-refunded="pay-1"] wt-menu-row')).toMatchObject({
+        value: "−" + money("22.00"),
+      });
     });
 
-    it("drops its refund's confirmation once the till's box connection is replaced", async () => {
-      const api = twoTablesApi();
+    it("drops its waiting refund's notice once the till's box connection is replaced", async () => {
+      const api = twoTablesApi("pending");
       const { el } = await openClose(api);
       await press(el);
       await giveBack(el);

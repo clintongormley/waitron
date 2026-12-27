@@ -60,9 +60,13 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations giving back part, with every field marked", async () => {
+  it("has no violations with every field marked", async () => {
     const { el, host } = await mount();
-    await pressed(el, 'input[name="howMuch"][value="part"]');
+    const input = el
+      .shadowRoot!.querySelector("wt-price-input[name=amount]")!
+      .shadowRoot!.querySelector("input")!;
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await pressed(el, "[data-refund-continue]");
     await expectNoA11yViolations(host);
   });

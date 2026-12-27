@@ -239,10 +239,6 @@ export const catalanCorrections = {
   "bill_refund.counter_order": "la comanda",
   "bill_refund.named_counter_order": "la comanda de {bill}",
   "bill_refund.payment_paid": "Pagament de {amount}",
-  "bill_refund.how_much": "Quin import vols retornar?",
-  "bill_refund.whole": "Tot el pagament: {amount}",
-  "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
-  "bill_refund.part": "Una part",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
   "bill_refund.terminal_next":

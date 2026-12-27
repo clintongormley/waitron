@@ -29,11 +29,9 @@ export const galicianCorrections = {
   "bill_refund.excess_on_advance": "O importe de máis corresponde a un pagamento a conta.",
   "bill_refund.failed":
     "Non se completou a devolución de {amount} á tarxeta. Non se devolveu nada.",
-  "bill_refund.how_much": "Canto queres devolver?",
   "bill_refund.named_counter_order": "o pedido de {bill}",
   "bill_refund.no_eligible_payment": "Non se pode devolver ningún pagamento desta conta.",
   "bill_refund.overpaid_title": "Devolve {amount} que se pagaron de máis · {bill}",
-  "bill_refund.part": "Unha parte",
   "bill_refund.payment_paid": "Pagamento de {amount}",
   "bill_refund.pending":
     "A devolución de {amount} á tarxeta está pendente de resposta do provedor. Mentres tanto, non se pode cobrar, devolver cartos nin cambiar o importe desta conta. Pódense seguir enviando pratos á cociña e pedindo que os preparen.",
@@ -49,8 +47,6 @@ export const galicianCorrections = {
     "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
   "bill_refund.title": "Devolve un pagamento",
   "bill_refund.unconfirmed": "Non houbo resposta e pode que se fixese a devolución.",
-  "bill_refund.whole": "Pagamento enteiro: {amount}",
-  "bill_refund.whole_tip": "Pagamento enteiro: {amount}, con {tip} de propina",
   "cancel_item.free_served":
     "Xa se serviu un prato de balde que ía con este e non se pode retirar.",
   "cancel_item.refund": "Cancela e devolve {amount}",

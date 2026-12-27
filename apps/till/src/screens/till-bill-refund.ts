@@ -62,8 +62,10 @@ import {
   refundOnBill,
   refundApproval,
   refundParts,
+  refundReceiptOf,
   refundReceiptRequest,
   rereadAfterRefusal,
+  stillUnanswered,
   undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
@@ -202,14 +204,6 @@ export function billRefunding(
 
 export function refundBalance(open: BillRefunding, paying: BillPaying | null): BillBalance | null {
   return open.live?.balance ?? (paying?.id === open.payId ? paying?.balance : null) ?? null;
-}
-
-export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
-  const { hasTicket, takenOffBy, saleId } = payment;
-  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
-  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
-  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
-  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 export function directBillRefund(
@@ -417,8 +411,7 @@ export class BillRefunds {
   #billRefunds = 0;
   /** The last refund sent that no result answered, which the same refund resends under its id. */
   #unansweredRefund: RefundSubmission | null = null;
-  /** Each refund send. Only the one started last writes {@link #unansweredRefund}, so an earlier
-   * operator's send answered late neither replaces nor clears a later one's. */
+  /** Counts sends: an earlier one answered late never changes {@link #unansweredRefund}. */
   #refundSends = 0;
   /** What a window over the payments list was sent from. It stays shown while the refund's outcome
    * is unknown: under a newer balance the next press would be another refund, with its own id. */
@@ -697,6 +690,7 @@ export class BillRefunds {
   async #loadDeliveryOptions(id: number): Promise<void> {
     const open = this.app.billRefunding!;
     const balance = refundBalance(open, this.app.billPaying);
+    this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !(owing(balance) || open.found?.receiptListed)) return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId);
@@ -926,7 +920,7 @@ export class BillRefunds {
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
     else if (current !== undefined) {
       if (paying !== null) this.app.closeBillPaying();
-      this.app.refundedOn = { id: result.refund.id, notice: refunded, current };
+      this.app.refundedOn = { notice: refunded, current };
     }
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
@@ -982,11 +976,16 @@ export class BillRefunds {
       const billLabel = otherBillRefused(error, open.billId, this.actions.partyBills);
       this.app.billRefunding = { ...now, refusal: { ...refusal, code, billLabel }, busy: false };
     }
+    const shown = this.app.billRefunding;
     const read = () => readRefundBalance(this.actions.api, open.billId);
     const balance = await rereadAfterRefusal(open, lost, read, this.app);
     const latest = this.#billRefundingNow(open.id);
     if (!unknown && latest?.live && balance?.workingOrderId === open.billId)
       this.app.billRefunding = { ...latest, live: { ...latest.live, balance } };
+    const payment = balance?.payments.find(({ id }) => id === open.payment.id);
+    const settled = refusal.code !== "network" && !now.terminal && !now.live;
+    if (payment && settled && latest && latest === shown)
+      this.app.billRefunding = { ...latest, payment };
     if (latest?.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, balance);
   }

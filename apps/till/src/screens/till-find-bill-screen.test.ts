@@ -2,7 +2,7 @@ import { deferred } from "../../test/clock-app.js";
 import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
@@ -13,6 +13,7 @@ import {
   pageAt,
   PHONE_FONT,
   resetPage,
+  measured,
   textRects,
   tokenColour,
 } from "../widgets/test-helpers.js";
@@ -4564,21 +4565,34 @@ it.each(tipActionCases)(
 );
 
 const manager = { personId: "manager", displayName: "Sam" };
-/** Opens a €5.00 kept tip, or an overpayment, held by `shares` and presses its refund, by `method`, to the end. */
+const completedTip = {
+  state: "completed",
+  appliedAmount: "0.00",
+  tipAmount: "2.00",
+  createdAt: "2026-12-01T21:42:00Z",
+  completedAt: "2026-12-01T21:42:00Z",
+};
+const amountField = (sheet: Element) =>
+  sheet.querySelector<HTMLElementTagNameMap["wt-price-input"]>("wt-price-input[name=amount]");
+/** Opens a €5.00 kept tip, or an overpayment, held by `shares` and presses its refund, by `method`, to the end,
+ * typing a smaller amount on the keypad first when given `keys`. */
 async function refundKeptTip(
   method: "card" | "cash",
-  shares: { paymentId: string; amount: string }[],
-  answer: (paymentId: string) => Response,
+  shares: { paymentId: string; amount: string; refunds?: object[] }[],
+  answer: (paymentId: string, request: { submissionId: string }) => Response,
   overpaid = false,
   drawers: { id: string; name: string }[] | null = null,
+  keys = "",
+  openOnly = false,
 ) {
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
-    findBillApi(async ({ pathname }) => {
+    findBillApi(async ({ pathname }, _signal, body) => {
       if (pathname.endsWith("options")) return json(billOptions);
       if (pathname === "/api/bills") return json(listPage([]));
       if (pathname === "/api/refund-authorizers") return json([manager]);
-      if (pathname.endsWith("/refunds")) return answer(pathname.split("/").at(-2)!);
+      if (pathname.endsWith("/refunds"))
+        return answer(pathname.split("/").at(-2)!, JSON.parse(String(body)));
       if (pathname.endsWith("/payments"))
         return json({
           total: "125.00",
@@ -4594,22 +4608,25 @@ async function refundKeptTip(
               {
                 method,
                 ...(shares.length === 1 ? { paymentId: shares[0]!.paymentId } : { shares }),
-                maximum: "5.00",
+                maximum: shares.reduce((sum, { amount }) => sum + Number(amount), 0).toFixed(2),
                 available: true,
                 reason: null,
               },
+              ...(openOnly
+                ? [{ method: "card", paymentId: "card", maximum: "2.00", available: true }]
+                : []),
             ],
           },
-          payments: shares.map(({ paymentId, amount }, i) => ({
+          payments: shares.map(({ paymentId, amount, refunds = [] }, i) => ({
             id: paymentId,
-            method: "card",
+            method: paymentId === "cash" ? "cash" : "card",
             entry: "reader",
             state: "received",
             receivedAt: keptAt,
             applied: i === 0 ? "125.00" : "0.00",
             tip: amount,
             keptTip: amount,
-            refunds: [],
+            refunds,
           })),
         });
       const tip = transactionRow({
@@ -4637,16 +4654,180 @@ async function refundKeptTip(
   await ready(el);
   await userEvent.click(row(el, "tip:order"));
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]")!;
+  let amount = "5.00";
   const refund = () =>
-    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00")!;
+    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === `Refund €${amount}`)!;
   await vi.waitFor(() => expect(refund()).toBeTruthy());
   pastEarlyPress();
   await userEvent.click(refund());
   await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
+  expect(amountField(sheet())).toMatchObject({ label: "Amount to refund", value: "5.00" });
+  if (openOnly) return { sheet, fetcher, refund };
+  if (keys) {
+    const pad = sheet().querySelector("till-numeric-pad")!;
+    const press = (key: string) =>
+      userEvent.click(pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!);
+    pastEarlyPress();
+    pad.dispatchEvent(new CustomEvent("pad-enter"));
+    await el.updateComplete;
+    expect(sheet()).toHaveProperty("busy", false);
+    await press("0");
+    expect(amountField(sheet())).toMatchObject({ value: "0", error: "" });
+    await userEvent.click(sheet().querySelector<HTMLElement>("[data-refund-continue]")!);
+    await vi.waitFor(() => expect(amountField(sheet())!.matches(":focus-within")).toBe(true));
+    expect(amountField(sheet())!.error).toBe("The amount must be over 0 and up to €5.00.");
+    await press(keys);
+    amount = `${keys}.00`;
+    expect(sheet().querySelector("[data-left]")).toBeNull();
+  }
   pastEarlyPress();
   await userEvent.click(refund());
   return { sheet, fetcher, refund };
 }
+
+it("says what is left of a kept tip only when the way chosen cannot give what was typed", async () => {
+  const held = [{ paymentId: "card", amount: "5.00" }];
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), false, null, "", true);
+  const left = () => words(sheet().querySelector("[data-left]"));
+  await userEvent.click(sheet().querySelector<HTMLElement>('[data-way="card"]')!);
+  await vi.waitFor(() => expect(left()).toBe("€3.00 left to refund."));
+  const pad = sheet().querySelector("till-numeric-pad")!.shadowRoot!;
+  await userEvent.click(pad.querySelector<HTMLElement>('[data-key="2"]')!);
+  await vi.waitFor(() => expect(amountField(sheet())!.value).toBe("2"));
+  expect(sheet().querySelector("[data-left]")).toBeNull();
+});
+
+it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", async (height) => {
+  onTestFinished(resetPage);
+  await pageAt(height === 800 ? 1280 : 390, height);
+  const held = [{ paymentId: "card", amount: "5.00" }];
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [], "", true);
+  await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
+  const pad = sheet().querySelector("till-numeric-pad")!;
+  const places = async () => {
+    await slidIn(slideOf(sheet()).sheet);
+    await measured();
+    const rows = sheet().shadowRoot!.querySelector("[part=rows]")!.getBoundingClientRect();
+    const { top } = amountField(sheet())!.getBoundingClientRect();
+    const { bottom } = pad.getBoundingClientRect();
+    expect([top >= rows.top, bottom <= rows.bottom]).toEqual([true, true]);
+    return [top, bottom];
+  };
+  const opened = await places();
+  pad.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+  await vi.waitFor(() => expect(words(sheet())).toContain("€3.00 left to refund."));
+  expect(await places()).toEqual(opened);
+});
+
+const one = { card: "5.00" };
+const two = { card: "2.00", cash: "3.00" };
+it.each([
+  ["2.00 by cash", "cash", one, null, "2", ["card 2.00"]],
+  ["2.00 by card", "card", one, null, "2", ["card 2.00"]],
+  ["4.00 of two payments", "cash", two, null, "4", ["cash 3.00", "card 1.00"]],
+  ["3.00 of two from one drawer", "cash", two, [{ id: "bar", name: "Bar" }], "3", ["card 3.00"]],
+] as const)(
+  "sends only the part typed of a kept tip: %s",
+  async (_, method, held, drawers, keys, sent) => {
+    const key = "waitron-dashboard-document-printer:drawer";
+    localStorage.setItem(key, "bar");
+    onTestFinished(() => localStorage.removeItem(key));
+    const { sheet, fetcher } = await refundKeptTip(
+      method,
+      Object.entries(held).map(([paymentId, amount]) => ({ paymentId, amount })),
+      () => json({ refund: { state: "completed" } }),
+      false,
+      drawers && [...drawers],
+      keys,
+    );
+    await vi.waitFor(() => expect(sheet().querySelector("[data-completed]")).toBeTruthy());
+    const sends = fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+    expect(
+      sends.map(
+        ([url, init]) =>
+          `${String(url).split("/").at(-2)} ${JSON.parse(String(init!.body)).tipAmount}`,
+      ),
+    ).toEqual(sent);
+  },
+);
+
+it("asks for an amount up to the whole kept tip under its field, and offers no field after no answer", async () => {
+  const { sheet, fetcher } = await refundKeptTip(
+    "cash",
+    [{ paymentId: "card", amount: "5.00" }],
+    () => {
+      throw new TypeError("disconnected");
+    },
+    false,
+    [{ id: "bar", name: "Bar" }],
+  );
+  const type = async (value: string) => {
+    const input = amountField(sheet())!.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(amountField(sheet())!.value).toBe(value));
+  };
+  const drawer = sheet().querySelector("wt-combobox[name=drawer]")!;
+  drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  const button = () =>
+    sheet().querySelector<HTMLElementTagNameMap["wt-button"]>("[data-refund-continue]")!;
+  for (const bad of ["5.01", "0", ""]) {
+    await type(bad);
+    expect(amountField(sheet())!.error).toBe("The amount must be over 0 and up to €5.00.");
+    expect(button().disabled).toBe(true);
+    expect(words(button())).toBe("Refund");
+  }
+  await type("2");
+  expect(amountField(sheet())!.error).toBe("");
+  expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(0);
+  pastEarlyPress();
+  await userEvent.click(button());
+  await vi.waitFor(() => expect(sheet().querySelector("[data-lost]")).toBeTruthy());
+  expect(amountField(sheet())).toBeNull();
+});
+
+it.each([
+  ["listed on the bill gets a new number", true, "3.00"],
+  ["not on the bill repeats its number", false, "5.00"],
+] as const)("after a lost answer, a tip refund %s", async (_, saved, left) => {
+  const held = { paymentId: "card", amount: "5.00", refunds: [] as { submissionId: string }[] };
+  const ids: string[] = [];
+  const { sheet } = await refundKeptTip(
+    "card",
+    [held],
+    (_paymentId, { submissionId }) => {
+      ids.push(submissionId);
+      const replayed = held.refunds.some((refund) => refund.submissionId === submissionId);
+      const reaches = saved || ids.length > 1;
+      if (reaches && !replayed) {
+        held.refunds.push({ submissionId, ...completedTip });
+        held.amount = (Number(held.amount) - 2).toFixed(2);
+      }
+      if (ids.length === 1) throw new TypeError("disconnected");
+      return json({ refund: { state: "completed" }, replayed });
+    },
+    false,
+    null,
+    "2",
+  );
+  const press = async (find: () => Element | null | undefined) => {
+    await vi.waitFor(() => expect(find()).toBeTruthy());
+    pastEarlyPress();
+    await userEvent.click(find()!);
+  };
+  await press(() => sheet().querySelector("[data-close]"));
+  await press(() =>
+    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === `Refund €${left}`),
+  );
+  await press(() =>
+    sheet().querySelector("till-numeric-pad")?.shadowRoot!.querySelector('[data-key="2"]'),
+  );
+  await press(() => sheet().querySelector("[data-refund-continue]"));
+  await vi.waitFor(() => expect(sheet().querySelector("[data-completed]")).toBeTruthy());
+  expect([ids.length, new Set(ids).size, held.refunds.length]).toEqual(
+    saved ? [2, 2, 2] : [2, 1, 1],
+  );
+});
 
 it("clears a vanished drawer when refunding an overpayment", async () => {
   const key = "waitron-dashboard-document-printer:drawer";
@@ -4966,6 +5147,7 @@ it.each(tipRefundScenarios)(
                         tip: mode === "ordinary" ? "8.00" : "2.00",
                       }),
               receivedAt: id === "older" ? "2026-12-01T21:40:00Z" : keptAt,
+              refunds: [],
             })),
           });
         if (offline && (failed || pathname.endsWith("/refunds")))

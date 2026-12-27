@@ -1,18 +1,28 @@
 import { decimal, isZeroDecimal } from "@waitron/shared";
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
-import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  BillRefundResult,
+  TillSaleResult,
+} from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus } from "../state/bill-payment.js";
-import { refundNeed, type RefundRight } from "../state/bill-state.js";
+import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
+import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
-import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import {
+  refundedText,
+  refundLeftToSay,
+  refundNow,
+  type RefundNotice,
+} from "../widgets/payment-taken.js";
 import { missingRefundRight, payoutParts } from "../widgets/refund-payout.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
@@ -25,6 +35,14 @@ const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
 function emailedElsewhere(open: BillRefunding, did: BillRefundResult["receipt"]) {
   const shown = chosenAddress(open);
   return did?.way === "emailed" && did.recipient !== shown ? did.recipient : undefined;
+}
+
+export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
+  const { hasTicket, takenOffBy, saleId } = payment;
+  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
+  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
+  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
+  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 /** What the refund's request says of the choice: the box acts only on a correction it files. */
@@ -76,6 +94,7 @@ export function refundNoticeOf(
   prior?: BillBalance | null,
 ): RefundNotice {
   return {
+    id: refund.id,
     emailedTo: prior?.saleId ? emailedElsewhere(open, receipt) : undefined,
     state: refund.state,
     returned: refund.returned,
@@ -169,7 +188,6 @@ export async function undeliveredDocument(
 }
 
 export interface BillRefundOutcome {
-  id: string;
   notice: RefundNotice;
   current: () => boolean;
 }
@@ -178,14 +196,15 @@ export function shownRefundOutcome(
   outcome: BillRefundOutcome | undefined,
   balance: BillBalance | null | undefined,
 ): string | undefined {
-  if (!outcome?.current()) return undefined;
-  const { notice } = outcome;
-  if (notice.state !== "pending") return refundedText(notice);
-  const saved = balance?.payments
-    .flatMap(({ refunds }) => refunds)
-    .find(({ id }) => id === outcome.id);
-  const { state, refusalReason, returned } = saved ?? notice;
-  return refundedText({ ...notice, state, refusalReason, returned });
+  return outcome?.current() ? refundedText(refundNow(outcome.notice, balance)) : undefined;
+}
+
+/** What the order says of its refund, whose row is in View payments. */
+export function orderRefundOutcome(
+  outcome: BillRefundOutcome | undefined,
+  balance: BillBalance | null | undefined,
+): string | undefined {
+  return outcome?.current() ? refundLeftToSay(outcome.notice, balance) : undefined;
 }
 
 /** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not say
@@ -199,6 +218,11 @@ export function refundIn(
     .find((each) => each.submissionId === submissionId);
   return balance && refund && { refund, balance, replayed: true };
 }
+
+/** The last refund sent without an answer, or null when `balance`, the bill a refund window opens
+ * on, already lists it. Checked only as the window opens. */
+export const stillUnanswered = (sent: RefundSubmission | null, balance: BillBalance | null) =>
+  sent && balance && refundIn(balance, sent.request.submissionId) ? null : sent;
 
 /** The bill after a refused refund. One that may have been made (`lost`) is never read again
  * here: a second read could list the refund that the first one missed. */

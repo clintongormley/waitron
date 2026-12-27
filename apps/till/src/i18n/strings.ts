@@ -2917,16 +2917,17 @@ export const en = {
   "bill_pay.keep": "Keep the difference",
   "bill_pay.keep_title": "Keep the difference",
   "bill_pay.keep_question":
-    "This bill will come to {zero} and close now; {difference} stays on {number}. Anything ordered after this goes on a new bill.",
-  "bill_pay.keep_question_unsent": "This bill will come to {zero}; {difference} stays on {number}.",
+    "This bill will come to {total} and close now; {difference} stays on {number}. Anything ordered after this goes on a new bill.",
+  "bill_pay.keep_question_unsent":
+    "This bill will come to {total}; {difference} stays on {number}.",
   "bill_pay.keep_comes_to": "This bill comes to",
   "bill_pay.keep_stays_full": "Stays on Full invoice {number}",
   "bill_pay.keep_stays_ticket": "Stays on Receipt {number}",
   "bill_pay.refund_difference": "Refund the difference",
   "bill_pay.refund_question":
-    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {zero} and close now.",
+    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {total} and close now.",
   "bill_pay.refund_question_unsent":
-    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {zero}.",
+    "{difference} is refunded and {number} is corrected to {left}. This bill will come to {total}.",
   "bill_pay.taken_off_on": "Taken off on {number}",
   "bill_pay.given_back": "Refunded: {amount}",
   "bill_pay.refund": "Refund",
@@ -2943,10 +2944,6 @@ export const en = {
   "bill_refund.counter_order": "the order",
   "bill_refund.named_counter_order": "{bill}'s order",
   "bill_refund.payment_paid": "Paid {amount}",
-  "bill_refund.how_much": "How much to refund",
-  "bill_refund.whole": "The whole payment: {amount}",
-  "bill_refund.whole_tip": "The whole payment: {amount}, with its {tip} tip",
-  "bill_refund.part": "Part of it",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
   "bill_refund.terminal_next":
@@ -6124,17 +6121,17 @@ export const es: Record<StringKey, string> = {
   "bill_pay.keep": "Quedarse con la diferencia",
   "bill_pay.keep_title": "Diferencia",
   "bill_pay.keep_question":
-    "Esta cuenta quedará en {zero} y se cerrará ahora; {difference} quedan en {number}. Lo que se pida después irá en una cuenta nueva.",
+    "Esta cuenta quedará en {total} y se cerrará ahora; {difference} quedan en {number}. Lo que se pida después irá en una cuenta nueva.",
   "bill_pay.keep_question_unsent":
-    "Esta cuenta quedará en {zero}; {difference} quedan en {number}.",
+    "Esta cuenta quedará en {total}; {difference} quedan en {number}.",
   "bill_pay.keep_comes_to": "Esta cuenta queda en",
   "bill_pay.keep_stays_full": "Queda en la factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda en el ticket {number}",
   "bill_pay.refund_difference": "Devolver la diferencia",
   "bill_pay.refund_question":
-    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero} y se cerrará ahora.",
+    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {total} y se cerrará ahora.",
   "bill_pay.refund_question_unsent":
-    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {zero}.",
+    "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {total}.",
   "bill_pay.taken_off_on": "Descontado en {number}",
   "bill_pay.given_back": "Devuelto: {amount}",
   "bill_pay.refund": "Devolver",
@@ -6151,10 +6148,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.counter_order": "el pedido",
   "bill_refund.named_counter_order": "el pedido de {bill}",
   "bill_refund.payment_paid": "Pagó {amount}",
-  "bill_refund.how_much": "Cuánto se devuelve",
-  "bill_refund.whole": "El pago entero: {amount}",
-  "bill_refund.whole_tip": "El pago entero: {amount}, con su propina de {tip}",
-  "bill_refund.part": "Una parte",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",
   "bill_refund.terminal_next":

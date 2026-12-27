@@ -2749,6 +2749,10 @@ describe("a parked counter bill from Find a bill", () => {
     const payPath = location.pathname;
     const action = '[data-payment-refund="pay-1"]';
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    const refundAmount = () =>
+      refund()!
+        .shadowRoot!.querySelector("wt-price-input[name=amount]")!
+        .shadowRoot!.querySelector("input")!;
     const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     const open = async () => {
       await press(el, action);
@@ -2770,20 +2774,17 @@ describe("a parked counter bill from Find a bill", () => {
     history.back();
     await expectPay();
     await open();
-    await userEvent.click(refund()!.shadowRoot!.querySelector('input[value="part"]')!);
+    await userEvent.fill(page.elementLocator(refundAmount()), "2.50");
     history.back();
     await answer("keep");
     await expect.poll(() => question().open).toBe(false);
     expect(location.pathname).toBe(payPath.replace(/pay$/, "refund"));
-    expect(refund()!.shadowRoot!.querySelector('input[value="part"]')).toHaveProperty(
-      "checked",
-      true,
-    );
+    expect(refundAmount().value).toBe("2.50");
     await userEvent.click(refund()!.shadowRoot!.querySelector("[data-refund-close]")!);
     await expectPay();
 
     await open();
-    await userEvent.click(refund()!.shadowRoot!.querySelector('input[value="part"]')!);
+    await userEvent.fill(page.elementLocator(refundAmount()), "2.50");
     history.back();
     await answer("discard");
     await expectPay();

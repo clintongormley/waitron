@@ -12,7 +12,7 @@ const tighterWith = (extra: CSSResult) => css`
   wt-step-sheet:has(${extra}) div[slot="footer"] {
     margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-1));
   }
-  wt-step-sheet:has(${extra}) [data-left] {
+  wt-step-sheet:has(${extra}) [data-left-room][slot] {
     margin-bottom: var(--wt-space-1);
   }
   wt-step-sheet:has(${extra}) wt-price-input::part(amount),
@@ -21,23 +21,37 @@ const tighterWith = (extra: CSSResult) => css`
   }
 `;
 
-/** The overpaid refund sheet on a screen too short for full-size keys. */
+/** The windows that refund on a screen too short for full-size keys. */
 export const billRefundCompactStyles = css`
   @media ${unsafeCSS(COMPACT_KEYS)} {
     wt-step-sheet .body[data-compact][data-overpaid] {
       gap: var(--refund-gap, var(--wt-space-1));
     }
     ${tighterWith(css`[data-pay-refunded]`)}
+    ${tighterWith(css`wt-combobox[name="drawer"]`)}
+    wt-step-sheet > div[slot="heading"] > h2 {
+      margin-block: 0 var(--wt-space-1);
+    }
+    wt-dialog .body[data-compact],
+    wt-dialog .body[data-compact] [data-how] {
+      gap: var(--wt-space-1);
+    }
+    :is(wt-step-sheet .body[data-overpaid], wt-dialog .body[data-compact])
+      :is([data-how], wt-choice-tile, [name="reason"]) {
+      margin-block: 0;
+    }
     wt-step-sheet:has([data-overpaid]) .sheet-title {
       margin-block: 0;
     }
     wt-step-sheet .body[data-overpaid] [data-how] {
       gap: var(--wt-space-1);
     }
-    wt-step-sheet .body[data-overpaid] wt-choice-tile::part(button) {
+    :is(wt-step-sheet .body[data-overpaid], wt-dialog .body[data-compact])
+      wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);
     }
-    wt-step-sheet .body[data-overpaid] till-numeric-pad[compact] {
+    :is(wt-step-sheet .body[data-overpaid], wt-dialog .body[data-compact])
+      till-numeric-pad[compact] {
       --wt-till-keypad-row-height: var(--wt-tap-min);
       --wt-till-keypad-gap: calc(var(--wt-space-1) / 2);
     }
