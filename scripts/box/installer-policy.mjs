@@ -203,7 +203,6 @@ function observe(state, event) {
   const { kind, diskId, hardware: chipOrFirmware, layoutVersion, recognised } = classification;
   if (kind === "none") return refuse(state, "disk-none", chipOrFirmware);
   if (kind === "multiple") return refuse(state, "disk-multiple", chipOrFirmware);
-  // Allow for a nominal 128 GB eMMC reporting less, while excluding 120 GB drives.
   const hardware =
     chipOrFirmware ??
     (event.sizeBytes === null
@@ -236,7 +235,8 @@ function observe(state, event) {
     };
     return decide(state, "wait", changes);
   }
-  if (hardware !== null) return refuse(state, hardware, hardware);
+  if (hardware !== null)
+    return refuse(state, hardware, hardware === "observation-invalid" ? null : hardware);
   if (kind === "unknown" || attachmentUnclear)
     return decide(state, "confirm-erase", {
       phase: "awaiting-erase-word",

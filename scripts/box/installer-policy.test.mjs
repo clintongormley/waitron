@@ -1,4 +1,7 @@
 import { installerObserved, inspectReinstall } from "./installer-reinstall.mjs";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS } from "./disk-state.mjs";
@@ -558,6 +561,10 @@ describe("events", () => {
       "an observed event without a tag",
       { kind: "observed", sizeBytes: 121_000_000_000, atMs: AT, observation: {} },
     ],
+    ...[undefined, "125000000000", -1].map((sizeBytes) => [
+      "invalid disk size " + String(sizeBytes),
+      { ...observed(survey([blankDisk()])), sizeBytes },
+    ]),
     ["online without a requestId", { kind: "online", atMs: AT }],
     ["clock-set without a requestId", { kind: "clock-set", atMs: AT, ok: false, utcMs: null }],
     [
@@ -2838,10 +2845,11 @@ describe("installer inventory", () => {
     path: "/dev/nvme0n1",
     partitionPaths: { 3: "/dev/nvme0n1p3" },
     sizeBytes: 125_000_000_000,
-    observation: waitronWith(luks(damaged(), valid())),
+    observation: waitronWith(luks(damaged(), valid()), { nameTag: new Uint8Array([1]) }),
   };
   const inventory = [usb, drive];
-  const observe = (rows, notice = () => null) => installerObserved(AT, hardware, rows, notice);
+  const observe = (rows, notice = () => null) =>
+    installerObserved(() => AT, hardware, rows, notice);
 
   it("uses the selected disk for the size and name, keeping the raw tag out", async () => {
     const seen = await observe(inventory, (disk) => (disk === drive.path ? { tag: SANTET } : null));
@@ -2864,29 +2872,68 @@ describe("installer inventory", () => {
     expect(installerStatus(last(play([await observe(rows)])).state).stopReason).toBe(reason);
   });
 
-  it("inspects only on the reinstall screen and sends the key only on standard input", async () => {
-    const [found, screen] = play([await observe(inventory), key(2000)]);
-    const calls = [];
-    const result = { status: "ok", lastSaleAt: "2026-10-17T10:00:00.000Z", unsentRecords: 2 };
-    const run = (args, input) => {
-      calls.push([args, input]);
-      return JSON.stringify({ ...result, private: "unused" });
-    };
-    await inspectReinstall(found.state, inventory, "secret", run);
-    await inspectReinstall(screen.state, inventory, "", run);
-    expect(calls).toEqual([]);
-    expect(await inspectReinstall(screen.state, inventory, "secret", run)).toEqual(result);
-    expect(calls).toEqual([[["/dev/nvme0n1p3", LUKS_UUID], "secret"]]);
+  it("starts the warning when the name read finishes", async () => {
+    let now = AT;
+    const seen = await installerObserved(
+      () => now,
+      hardware,
+      inventory,
+      () => {
+        now = 9000;
+        return null;
+      },
+    );
+    expect(last(play([seen])).state.deadlineMs).toBe(24000);
   });
 
-  it.each(["wrong-key", "no-master-slot", "unavailable"])(
-    "confirmation still works after %s",
-    async (reason) => {
-      const { state } = last(play([await observe(inventory), key(2000)]));
-      const reply = () =>
-        reason === "unavailable" ? "bad output" : JSON.stringify({ status: reason });
-      expect(await inspectReinstall(state, inventory, "secret", reply)).toEqual({ status: reason });
-      expect(nextInstallerStep(state, submit(OPTIONS.eraseWord, 3000)).state.phase).toBe("loading");
-    },
-  );
+  it("maps a missing size to a read failure unless firmware already prevents installation", async () => {
+    const rows = [usb, { ...drive, observation: blankDisk(), sizeBytes: undefined }];
+    const seen = await observe(rows);
+    expect(installerStatus(last(play([seen])).state)).toMatchObject({
+      stopReason: "observation-invalid",
+      hardware: null,
+    });
+    const disabled = await installerObserved(() => AT, { ...hardware, tpm: "disabled" }, rows);
+    expect(installerStatus(last(play([disabled])).state).stopReason).toBe("no-tpm");
+  });
+
+  it("passes the key on stdin only on the reinstall screen and keeps confirmation independent", async () => {
+    const [found, screen] = play([await observe(inventory), key(2000)]);
+    const dir = mkdtempSync(join(tmpdir(), "reinstall-"));
+    try {
+      const script = join(dir, "installer-disk-inspection.mjs");
+      writeFileSync(
+        script,
+        `import {readFileSync} from "node:fs";
+        if(process.argv.length!==4 || process.argv[2]!=="/dev/nvme0n1p3" || process.argv[3]!=="${LUKS_UUID}") process.exit(1);
+        const key=readFileSync(0,"utf8");
+        if(key==="error") process.exit(1);
+        const answers = {
+          secret:{status:"ok",lastSaleAt:"2026-10-17T10:00:00.000Z",unsentRecords:2,private:"unused"},
+          empty:{status:"ok",lastSaleAt:null,unsentRecords:null},
+          malformed:{status:"ok",lastSaleAt:null,unsentRecords:-1}
+        };
+        console.log(JSON.stringify(answers[key] ?? {status:key || "wrong-key"}));`,
+      );
+      const check = (input, state = screen.state) =>
+        inspectReinstall(state, inventory, input, script);
+      expect(await check("secret", found.state)).toEqual({ status: "unavailable" });
+      expect(await check("")).toEqual({ status: "unavailable" });
+      expect(await check("secret")).toEqual({
+        status: "ok",
+        lastSaleAt: "2026-10-17T10:00:00.000Z",
+        unsentRecords: 2,
+      });
+      expect(await check("empty")).toEqual({ status: "ok", lastSaleAt: null, unsentRecords: null });
+      for (const reason of ["wrong-key", "no-master-slot"])
+        expect(await check(reason)).toEqual({ status: reason });
+      for (const input of ["malformed", "error"])
+        expect(await check(input)).toEqual({ status: "unavailable" });
+      expect(nextInstallerStep(screen.state, submit(OPTIONS.eraseWord, 3000)).state.phase).toBe(
+        "loading",
+      );
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
 });

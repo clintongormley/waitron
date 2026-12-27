@@ -8,8 +8,8 @@ function selected(inventory, diskId) {
   return inventory.find((row) => row.observation.diskId === diskId);
 }
 
-export async function installerObserved(atMs, hardware, inventory, notice = installerNameNotice) {
-  const event = { kind: "observed", atMs, observation: null, sizeBytes: null, venueTag: null };
+export async function installerObserved(now, hardware, inventory, notice = installerNameNotice) {
+  const event = { kind: "observed", observation: null, sizeBytes: null, venueTag: null };
   try {
     const disks = inventory.map(({ observation }) => ({ ...observation, nameTag: null }));
     const observation = { ...hardware, disks };
@@ -21,13 +21,14 @@ export async function installerObserved(atMs, hardware, inventory, notice = inst
       observation,
       sizeBytes: Number.isSafeInteger(size) && size > 0 ? size : null,
       venueTag: kind === "waitron" ? ((await notice(target.path))?.tag ?? null) : null,
+      atMs: now(),
     };
   } catch {
-    return event;
+    return { ...event, atMs: now() };
   }
 }
 
-export async function inspectReinstall(state, inventory, key, run = runInspection) {
+export async function inspectReinstall(state, inventory, key, script) {
   const unavailable = { status: "unavailable" };
   if (!key || installerStatus(state).stage !== "reinstall-screen") return unavailable;
   try {
@@ -36,7 +37,9 @@ export async function inspectReinstall(state, inventory, key, run = runInspectio
     const marker = target.observation.partitions.find(hasMarker);
     const uuid = marker.luks.find((header) => header.state === "valid")?.uuid;
     if (!partition || !uuid) return unavailable;
-    const { status, lastSaleAt, unsentRecords } = JSON.parse(await run([partition, uuid], key));
+    const { status, lastSaleAt, unsentRecords } = JSON.parse(
+      await runInspection([partition, uuid], key, script),
+    );
     if (status === "wrong-key" || status === "no-master-slot") return { status };
     if (
       status === "ok" &&
@@ -50,8 +53,11 @@ export async function inspectReinstall(state, inventory, key, run = runInspectio
   return unavailable;
 }
 
-function runInspection(args, key) {
-  const script = fileURLToPath(new URL("./installer-disk-inspection.mjs", import.meta.url));
+function runInspection(
+  args,
+  key,
+  script = fileURLToPath(new URL("./installer-disk-inspection.mjs", import.meta.url)),
+) {
   return new Promise((resolve, reject) => {
     const child = execFile(process.execPath, [script, ...args], (error, stdout) =>
       error ? reject(error) : resolve(stdout),
