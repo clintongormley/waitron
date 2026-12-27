@@ -1,3 +1,4 @@
+import { balanceOf, line } from "../test/bill-pay-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { openTestTable } from "../test/open-test-table.js";
@@ -387,6 +388,55 @@ afterEach(async () => {
 });
 
 describe("till-app: reopening tables on a handheld", () => {
+  it("opens the part-paid bill when the phone has no selected bill to resume", async () => {
+    await pageAt(390, 844);
+    const { el } = await mountApp({
+      getTill: async () => ({ ...till(), capabilities: ["take-orders", "take-cash"] }),
+      getTabLines: async () => ({
+        lines: [line({ lineNo: 1, unitPriceGross: "8.70" })],
+        revision: 1,
+      }),
+      getBillBalance: async () =>
+        balanceOf({ revision: 1, total: "8.70", received: "3.00", outstanding: "5.70" }),
+      getTablesState: vi
+        .fn()
+        .mockResolvedValue([table("t4", "T4", party({ openingBillId: null }))]),
+      getPartyBills: vi.fn().mockResolvedValue([]),
+    });
+    await flush(el);
+    emit(lock(el), "logged-in", {
+      personId: "p1",
+      displayName: "Ana",
+      permissions: ["payment.take"],
+    });
+    await flush(el);
+    await toFloor(el);
+    openTestTable(el);
+    await flush(el);
+    expect(tableOrder(el)!.orderId).toBeUndefined();
+    api.getTablesState!.mockResolvedValue([table("t4", "T4", party({ outstanding: "5.70" }))]);
+    api.getPartyBills!.mockResolvedValue([
+      partyBillOf("v1", "wo-4", 1, {
+        reopenedFrom: "old",
+        total: "8.70",
+        outstanding: "5.70",
+        hasPayments: true,
+      }),
+    ]);
+    await toFloor(el);
+    openTestTable(el);
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    await flush(el);
+    await showView(tableOrder(el)!, "order", { ifShown: true });
+    await expect
+      .poll(() =>
+        tableOrder(el)
+          ?.shadowRoot?.querySelector("[data-pay-sheet] .foot-amount")
+          ?.textContent?.trim(),
+      )
+      .toContain("5.70");
+  });
+
   async function sendAllFromT9(
     formFactor: FormFactor,
     width: number,
