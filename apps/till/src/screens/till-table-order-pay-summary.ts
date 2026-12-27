@@ -431,6 +431,14 @@ export class TableOrderPaySummary {
         ? shown
         : undefined;
     const sheet = this.screen.canSettle && this.#paysOnSheet(shown);
+    if (
+      this.screen.currentOrders?.waitingForPayment?.length &&
+      !this.screen.lines.length &&
+      !this.options.draftStore?.lineCount &&
+      !this.screen.paymentConfirmation &&
+      partlyPaid === undefined
+    )
+      return nothing;
     if (partlyPaid === undefined && !sheet)
       return html`<section
         class="pay"

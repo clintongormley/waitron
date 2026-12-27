@@ -381,12 +381,18 @@ export const tableOrderScreenStyles = css`
   }
 
   [data-waiting-order] {
-    padding-block: var(--wt-space-3);
-    --sent-row-bleed: 0px;
+    --sent-row-bleed: var(--order-pane-inset);
+  }
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    [data-waiting-order] > wt-course-heading {
+      margin-inline: calc(-1 * var(--order-pane-inset));
+    }
+  }
+  [data-waiting-order] > wt-button {
+    margin-block-start: var(--wt-space-2);
   }
   [data-waiting-order] .sent-row {
     color: var(--wt-color-text);
-    grid-template-columns: 0 minmax(0, 1fr);
   }
   [data-waiting-order] .sent-row-open {
     grid-template-columns: minmax(0, 1fr) auto;

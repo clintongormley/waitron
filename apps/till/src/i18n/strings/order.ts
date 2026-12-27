@@ -742,6 +742,7 @@ export const valencianOrderEntry = {
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
   "held.no_tables": "No hi ha cap taula per a moure-hi la comanda",
+  "table.no_longer_awaiting_payment": "Esta comanda ja no està pendent de cobrament.",
   "held.stale": "Esta comanda ja no està disponible.",
   "kitchen_note.counter_hint":
     "La cuina veu esta nota en els tiquets d’estació i en les pantalles de cuina.",

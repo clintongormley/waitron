@@ -40,6 +40,7 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderSentDishes } from "./till-table-order-sent-dishes.js";
 
 interface SentViewOptions {
+  closesBill(): boolean;
   readonly host: TillTableOrderScreen;
   readonly sent: TableOrderSentDishes;
   readonly allergy: DishSources["allergy"];
@@ -111,7 +112,8 @@ export class TableOrderSentView {
                   })
             }
             ${
-              host.canPayGuestOrder && !waitingFoot(host, hasDraft)?.order
+              host.canPayGuestOrder &&
+              (!waitingFoot(host, hasDraft)?.order || this.options.closesBill())
                 ? html`<wt-button
                     variant="secondary"
                     .loading=${host.payingGuestOrder === order.submissionId}

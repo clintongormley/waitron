@@ -503,9 +503,9 @@ export class TillTableOrderScreen extends LitElement {
     () => this.#controls.selecting.active,
   );
   readonly #sentView = TillTableOrderScreen.sentView(this);
-
   private static sentView(screen: TillTableOrderScreen): TableOrderSentView {
     return new TableOrderSentView({
+      closesBill: () => screen.#pay.closesBill(screen.#draftStore),
       host: screen,
       sent: screen.#sent,
       get allergy() {

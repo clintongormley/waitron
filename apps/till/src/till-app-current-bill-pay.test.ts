@@ -671,8 +671,9 @@ it("keeps a handheld's earlier card watched after the next guest's preview and a
   expect(takeBillPayment).toHaveBeenCalledOnce();
 });
 
-it("shows approved phone dishes only until Current orders replaces them with bill lines", async () => {
-  const api = stubApi({
+function waitingApi(overrides: Record<string, unknown> = {}) {
+  return stubApi({
+    ...overrides,
     readCurrentOrders: vi.fn().mockResolvedValue({
       revision: 3,
       hasGroups: false,
@@ -701,6 +702,39 @@ it("shows approved phone dishes only until Current orders replaces them with bil
       ],
     }),
   });
+}
+
+it.each(["empty", "free"])("keeps waiting Pay beside the %s bill", async (kind) => {
+  const api = waitingApi({
+    getPartyBills: async () => [billOf({ total: "0.00", outstanding: "0.00" })],
+    getBillBalance: async () => balanceOf({ total: "0.00", outstanding: "0.00" }),
+    getTabLines: async () => ({
+      revision: 0,
+      lines: kind === "empty" ? [] : [line({ lineNo: 1, name: "Water", unitPriceGross: "0.00" })],
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  const root = screen.shadowRoot!;
+  if (kind === "empty") {
+    expect(root.querySelector("till-tender-pay")?.checkVisibility()).toBeFalsy();
+    expect(root.querySelector('[data-foot="pay"]')?.textContent).toContain(money("34.50"));
+  } else {
+    expect.soft(root.querySelector('[data-foot="close-print"]')).toBeTruthy();
+    expect(root.querySelector("[data-waiting-order] wt-button")?.textContent).toContain(
+      money("34.50"),
+    );
+  }
+});
+
+it("uses the Valencian refusal for a withdrawn order", () => {
+  expect(t("table.no_longer_awaiting_payment", "ca-ES-valencia")).not.toBe(
+    t("table.no_longer_awaiting_payment", "ca-ES"),
+  );
+});
+
+it("shows approved phone dishes only until Current orders replaces them with bill lines", async () => {
+  const api = waitingApi();
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const screen = await openTable(el);
   expect(screen.currentOrders).toMatchObject({ revision: 3 });
@@ -719,6 +753,14 @@ it("shows approved phone dishes only until Current orders replaces them with bil
   }
   const root = screen.shadowRoot!;
   expect(root.querySelector("till-basket")?.checkVisibility()).toBeFalsy();
+  const row = waiting()!.querySelector(".sent-row")!;
+  const bounds = row.getBoundingClientRect();
+  expect
+    .soft(row.querySelector(".row-name")!.getBoundingClientRect().left - bounds.left)
+    .toBeGreaterThan(30);
+  expect
+    .soft(bounds.right - row.querySelector(".row-price")!.getBoundingClientRect().right)
+    .toBeGreaterThan(40);
   screen.lines = [];
   for (const status of ["open", "settled"] as const) {
     screen.bills = [
