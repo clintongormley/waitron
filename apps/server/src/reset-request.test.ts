@@ -1134,7 +1134,11 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
   });
 });
 
-it.each(["staged", "deleting"])("protects pending pages on %s reset", async (phase) => {
+it.each(
+  ["staged", "deleting"].flatMap((phase) =>
+    ["missing", "empty", "short"].map((shape) => [phase, shape]),
+  ),
+)("protects pending pages on %s reset (%s)", async (phase, shape) => {
   const box = await halfAdoptedBox();
   if (phase === "staged") await stageResetRequest(box.stateDir, box.operationId);
   else
@@ -1143,7 +1147,8 @@ it.each(["staged", "deleting"])("protects pending pages on %s reset", async (pha
       JSON.stringify({ version: 2, removedSpareId: NODE_ID, phase }),
     );
   const file = join(box.venueDir, "venue.db");
-  await rm(file);
+  if (shape === "missing") await rm(file);
+  else await writeFile(file, shape === "short" ? "x" : "");
   foreignWal(file + "-wal", "page-1");
   const unchanged = unchangedVenue(file);
   const reset = phase === "staged" ? runStagedReset : runRemovedSpareReset;

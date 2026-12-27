@@ -5,7 +5,7 @@ import type { RetireRestoreDiskKey } from "./disk-master-key.js";
 import { readCurrentMasterKeyCheck } from "@waitron/db";
 import { listAdminHolders } from "@waitron/identity";
 import {
-  hasOrphanedVenuePages,
+  venuePageRisk,
   openBackupQuery,
   type BackupQuery,
   SCRATCH_DIR,
@@ -843,7 +843,7 @@ export async function readStagedMasterKeyName(stateDir: string): Promise<string 
 }
 
 export async function readRestoreAdminVerifiers(databasePath: string): Promise<readonly string[]> {
-  if (hasOrphanedVenuePages(databasePath))
+  if (venuePageRisk(databasePath))
     throw new AppError("provisioning.database_unreachable", { attempts: 0 });
   const opened = await openBackupQuery(databasePath);
   try {
