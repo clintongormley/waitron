@@ -12,7 +12,8 @@ Use lane P's `designs/a2486/source/shoot.mts` and builder notes for [B3 §§5 an
 ## Pieces used
 
 - Build one local page with `renderBoxPage` from `apps/server/src/guide-pages.ts`, `qrSvg` from `packages/shared/src/qr.ts` and `dangerIconMarkup("warning")` from `packages/ui-core/src/danger-icon-paths.ts`. Use P's bilingual layout for progress, countdown, protection, return and stops.
-- At stick build time bundle the renderer with the installer using `scripts/bundle-node.mjs`. K supplies the real decisions and starts the page in F's A2481 Chromium session. The watcher confirmed the launcher on December 27 at 01:21 CET. For views naming the last sale or unsent invoices call G's A2487 command, packed by K in row 14.
+- At stick build time bundle the renderer with the installer using `scripts/bundle-node.mjs`. K supplies the real decisions and starts the page in F's A2481 Chromium session. The watcher confirmed the launcher on December 27 at 01:21 CET.
+- Watcher, December 27 at 01:31 CET. Row 11 keeps the 24 pictures and never asks for a master key. The keyboard reinstall step in row 13 offers the optional key prompt and calls lane G’s A2487 command to show the last sale and the number of unsent records.
 
 ## Finish and checks
 
