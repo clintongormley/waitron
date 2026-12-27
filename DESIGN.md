@@ -1023,12 +1023,14 @@ forms before release.
     order**, Order again, the collection payment page, and a set menu's course that takes several,
     `Starter × 2`, on the printed menu too. An extra's count is for one dish, except on the bill
     in **Our order**, where it is for all the dishes on its row. A course that takes
-    several from a choice of two is in brackets, `(Dessert or Coffee) × 2`. In **Your order** a
-    dish's own amount is its round count, between the name and the price; while the order is sent it
-    is words after the name. The amount after the dish: the owner, 25 Dec 2026 09:43, as above, and
-    for paper 24 Dec 2026 21:25, "i think the quantity should be after the dish". Carrying it to the
-    guest's phone and the printed menu, the brackets and the count's place: not owner decisions
-    (A2394, #7208)
+    several from a choice of two is in brackets, `(Dessert or Coffee) × 2`. The dishes themselves in
+    **Your order** and **Our
+    order**, and a set menu's dishes there, say `× 1` too ("Changing a dish"). The amount after the
+    dish: the owner, 25 Dec 2026 09:43, as above, and
+    for paper 24 Dec 2026 21:25, "i think the quantity should be after the dish". The `× 1`: the
+    owner, 27 Dec 2026 16:06 and
+    18:16 (A2520). Carrying the amount to the guest's phone and the printed menu, and the brackets:
+    not owner decisions (A2394, #7208)
   - kitchen paper, every station ticket and kitchen slip, and the bag slip: `Paella × 2`,
     `Jamón ibérico 200 g`, `Lubina 1,25 kg`, and `Tortilla × 1`, so that a cook never wonders. Each
     extra is on its own line under its dish, with its amount for one dish: `+ Queso × 2`,
@@ -1621,7 +1623,7 @@ file alone is in `docs/superpowers/specs/`.
 ### Button row and pinned footer
 
 - **Use:** `wt-form-actions` for a form or a dialog, on the dashboard and on the till: Cancel at the left, then any Delete, the main action alone at the right; it stays at the bottom of whatever scrolls (except on first setup's Review in Prepare and Live, where it follows the tick for error reports) and, while held there, draws a line along its top, in Chromium and in WebKit (the till's iPhone and iPad) alike, above the red line when one shows. Its buttons are 52 px tall with 16 px labels on the till, and 44 and 14 on the dashboard and in setup; a link in the row keeps its own size. On the till every window's buttons sit on `wt-form-actions`, 52 px with 16 px labels: Cancel, Back or Close at the window's left content edge, the main action at its right edge, each at its own width. A window whose only button is Cancel or Close puts it at the left edge (Join with, Held orders, the card reader picker, device Settings, adding a spare table, the About sheet, Find a bill's window when Close is its only button, View payments). The receipt language and diet filter windows put Cancelar (or Cerrar) at the left and the main action (Elegir, Borrar todos) at the right. Late send's row reads Cancelar at the left, then Quitarlo, Enviar el resto and the agreement at the right. The three-choice merge window puts No juntar at the left and both "Facturar a …" choices at the right; the Keep or Discard question puts No mover (or No juntar) at the left, and Mantener and Descartar at the right, only Descartar teal. In both, a choice that does not fit goes alone under the others, its right edge level, and the window stacks only on an upright phone, the cancelling button on top. The "Where should these dishes be made?" window opens with no red instruction line; Continue stays disabled until every dish has a station. On an upright phone (up to 640 px wide), a till window whose buttons would not fit side by side sets `stacked`: each button takes a full-width row, Cancel or Close on top and the main action at the bottom (Find a bill, a booking opened from it, Cancel credit, Defer payment, the time window, unsaved changes, Report a problem while it has three buttons, Late send, the different-people question, the two-choice invoice question, the email window that closes a bill, and the floor's waiting window when Leave here shows). The Dashboard's Report a problem stacks the same way. On a phone held sideways the time window keeps its buttons in a row, so they do not cover the two times. Where the time window's choices do not fit on one line (from 641 to about 710 px wide), Close stays at the left of the first line and the other choices gather at the right, the one that wraps alone under them with its right edge level. In Department transfers, Accept transfer and Decline transfer are two outlined buttons at the left under the tab they answer, 8 px apart, with Refresh current tab 8 px below them. All three have the same height and lettering, 52 px and 16 px, and scroll with the tab. On a phone they stack one per line (lane H's A2240; one size on the watcher's word, 22 Dec 2026 05:36, after lane P's read 1, #6771; not an owner decision). The foot of a till's full-screen panel or order screen: `wt-foot-button-bar`: 52 px buttons, the main one teal, side by side on the order screen (Menu, Pay, Send on a phone; Pay, Send on a tablet or till, where the menu is always on screen; a Counter order's foot is the same, with no Park (owner, 13 Dec 2026, A2043); the Counter's list has New order alone, where Pay sits; once every bill with dishes is paid in full and closed, and nothing waits to be sent, Finish table takes Pay and Send's place, alone in the foot at every width, until a dish is added; an open bill with nothing left to pay shows its closing buttons instead (Closing a bill with nothing left to pay)), stacked on Pay, on Paid and in the till's Refund window with the main one on top, a lesser way as a link under the stack. On a phone held sideways, the buttons on Pay, on Paid and where a refund ends sit side by side with the main one last, at the right, and Pay's links, "Other card machine" and "Defer payment" where offered, sit at the right end of that row: one link takes a third of Pay's foot and two links share half (as built in #6880, not an owner decision). Upright, the two links sit side by side under the buttons. Where Defer payment cannot be used yet, it stays a greyed button in the page with its reason (approved drawings `d1-pay-*`; owner, 22 Dec 2026 08:52, "Yes, build them (Recommended)"; the greyed button's place is not an owner decision). A red refusal line sits above the buttons; on Pay held sideways it has its own row across the whole foot. On the clock-in prompt, Close the drawer, Give back and a waiter's float, the foot's line spans the screen and its buttons sit in a centred column: 400 px on the clock-in prompt (`h8`), the window's width on the others; on a narrower screen the sides stay 16 px (`--wt-foot-content-max-width`, #6002). On the Dashboard, View details stacks its five foot buttons up to 48 rem wide, each the full width, 8px apart, Close on top (A1912 plan, cleared by the watcher 16 Dec 2026; phone layouts, the watcher, 20 Dec 2026 00:39; built in #6484; not an owner decision). `wt-full-screen-panel` keeps header and footer in view.
-- **Equal answers (Dashboard):** a dialog that asks one question with two or more equal answers, and no main action, lists them under its sentences in its body. Each answer is an outlined `wt-button` on its own line, the dialog's full width, 8 px apart, in the order set for that question (Bookings' No-show and Cancel: Keep, then Cash refund; Refund to card goes between them once it is built, A2178). Nothing is teal. The foot holds only Back («Volver»; Galician «Atrás», Catalan «Enrere», Valencian «Arrere») at the left, at every width. A refusal is the red line in the foot, above Back, with every answer kept. The dialog is `wt-modal size="compact"`, 480 px wide. With only one answer, the normal row stays: Back at the left and that answer teal at the right. Dialogs with one main action keep the row above. On the till, the refusal at Take off draws Keep the difference and Refund the difference the same way, both outlined, with Stop under them in the foot; when the bill owes nothing, it offers Stop alone (lane P's read and #7439's review, not owner decisions; A2395).
+- **Equal answers (Dashboard):** a dialog that asks one question with two or more equal answers, and no main action, lists them under its sentences in its body. Each answer is an outlined `wt-button` on its own line, the dialog's full width, 8 px apart, in the order set for that question (Bookings' No-show and Cancel: Keep, then Refund €40.00…). Nothing is teal. The foot holds only Back («Volver»; Galician «Atrás», Catalan «Enrere», Valencian «Arrere») at the left, at every width. A refusal is the red line in the foot, above Back, with every answer kept. The dialog is `wt-modal size="compact"`, 480 px wide. With only one answer, the normal row stays: Back at the left and that answer teal at the right. Dialogs with one main action keep the row above. On the till, the refusal at Take off draws Keep the difference and Refund the difference the same way, both outlined, with Stop under them in the foot; when the bill owes nothing, it offers Stop alone (lane P's read and #7439's review, not owner decisions; A2395).
 - **Owner decision, equal answers:** 20 Dec 2026 21:07, "Stack, use Back (Recommended)", and "outlined when 2+", the same day; built in #6482 ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 - **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026 (`2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026, not the owner's ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)).
 - **Decision, a till window's buttons:** `till/` `cb`, `ce` (27 Nov 2026) draw the 52 px foot buttons of a full-screen panel; `mockups/2026-12-09-check-your-times/` `h2` (11 Dec 2026) draws a window's pair, Cancel at the left edge and the main action at the right at their own widths, and on an upright phone the stacked pair, Cancel on top, both full width. Applied by the watcher's items A2027 (#5904) and A2032 (#5929); the windows each moved, the lone Cancel at the left, Late send's stack and the merge window's layout follow the watcher's rulings and lane P's reads, not the owner's ([receipts](docs/developers/design-decisions.md#button-row-and-pinned-footer)). A choice sheet (copied bill, check the discount) asks one question, lists its answers as full-width buttons with the main answer first, and offers a small way back underneath. A till window with a confirm pair follows h2, with Cancel on top when stacked on an upright phone. A sheet that opens a choice onto a keypad (the changed dish) keeps its drawn order, with Confirm last. No sheet is reordered to match a window (watcher, 17 Dec 2026 02:20, A1975, #6282; not an owner decision).
@@ -2204,18 +2206,18 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
   - "Full invoice instead" opens the company details in place, above "Print invoice | Email invoice" («Imprimir factura | Enviar factura») and a "Printer" list that includes A4; "Receipt instead" goes back and drops the company.
   - With neither way, one quiet line says "The receipt cannot be printed or emailed.", Full invoice instead shows only if the invoice has a way, and Record payment still records the payment and lists the receipt as not delivered.
   - A refused printer empties the list, with "That printer is unavailable." under it. Refused email is the red line above the buttons, "Receipt email is unavailable." or "Invoice email is unavailable.", with the address kept and unmarked. Record payment is pale teal, never grey, while it cannot be used.
-- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded in cash · 14 Dec 2026", "Used on Terrace 3's bill" or "Used on a bill". All that has been refunded of it follows, whichever receipt was corrected, with how it went back: "Used on Terrace 3's bill · €3.00 refunded in cash · €5.00 refunded outside Waitron" («Se usó en la cuenta de Terrace 3 · 3,00 € devueltos en efectivo · 5,00 € devueltos fuera de Waitron») (lane C's and lane P's words, not an owner decision; A2395, #7387). The payment's receipt or invoice, on paper and in the email, names how it was paid as "Other" («Otro»), the word Find a bill uses (the watcher, 27 Dec 2026 15:26; not an owner decision; A2536, #7543).
+- **The booking's row** names each payment by its kind ("Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"). Once settled, a second line says what became of it: "Kept by the restaurant", "Refunded from Bar drawer · 14 Dec 2026" («Devolución desde el cajón de Bar · 14 dic 2026»), "Refunded outside Waitron · 14 Dec 2026" («Devolución fuera de Waitron · 14 dic 2026»), "Refunded in cash · 14 Dec 2026" when the box does not know the place, "Used on Terrace 3's bill" or "Used on a bill". All that has been refunded of it follows, whichever receipt was corrected, with how it went back: "Used on Terrace 3's bill · €3.00 refunded in cash · €5.00 refunded outside Waitron" («Se usó en la cuenta de Terrace 3 · 3,00 € devueltos en efectivo · 5,00 € devueltos fuera de Waitron») (lane C's and lane P's words, not an owner decision; A2395, #7387). The payment's receipt or invoice, on paper and in the email, names how it was paid as "Other" («Otro»), the word Find a bill uses (the watcher, 27 Dec 2026 15:26; not an owner decision; A2536, #7543). The date is never split. When the drawer did not open, "Drawer didn’t open" («El cajón no se abrió») stands in amber under that line, here and on Find a customer. Nothing is said about the opening while the box waits or cannot know, and there is no button to open it again.
 - **No-show and Cancel** (Cancel booking in ⋮) act at once unless a payment is still waiting. Then they ask first, in a dialog titled "Mark Ana López as a no-show?" or "Cancel Ana López's booking?":
   - One sentence names the money: "Ana López paid a €40.00 deposit." or "Ana López made a €40.00 advance payment." When part of it was already corrected, the sentence also says what is left ("Ana López paid a €40.00 deposit; €25.00 of it is left." / «Ana López pagó una señal de 40,00 €; quedan 25,00 €.»), and the buttons carry the amount left.
-  - Quiet lines under it say how the corrected documents reach the guest: one for each venue printer and kind of document that prints there ("The corrected receipt prints on Bar receipts."), then one for those emailed ("The corrected receipt will be emailed to the customer.", "The corrected invoice will be emailed to the customer." or "The corrected receipt and invoice will be emailed to the customer."). A corrected document that is neither printed nor emailed gets no line, and nothing mentions Find a bill. A line says "A", not "The", when the same No-show or Cancel corrects another document of that kind that the line does not cover, whether that one goes another way or gets no line ("A corrected receipt prints on Bar receipts."). An emailed line naming both kinds takes "A" or "The" for each kind by the same rule ("A corrected receipt and the corrected invoice will be emailed to the customer."). Documents of one kind going the same way share one line, in the singular.
-  - The answers are Keep and Cash refund, for the whole amount waiting, one per line with Back alone in the foot (Button row, **Equal answers**).
-- **Refund…** («Devolver…») gives one waiting payment back in cash, the whole of what is left, whatever the booking's status. On a wide screen it sits before Email at the right of the payment's line. On a phone, and on Find a customer at every width, it is "Refund €40.00 deposit…" or "Refund €1,000.00 advance payment…" in the ⋮, above that payment's Email item. A payment already used, kept or refunded has no Refund…. The dialog is titled "Refund deposit" or "Refund advance payment" («Devolver la señal» / «Devolver el pago a cuenta») and says "Refund €40.00 to Ana López." («Devolver 40,00 € a Ana López.»). Back is at the left and one teal Cash refund €40.00 at the right (Button row, **Equal answers**, "With only one answer"). When the corrected document goes by email or to a printer, one quiet line says so in the same words as No-show and Cancel: "The corrected receipt will be emailed to the customer." («El ticket corregido se enviará por correo al cliente.») or "The corrected receipt prints on Bar receipts." («El ticket corregido se imprime en Bar receipts.»). When it goes neither way, there is no line. Afterwards the row reads "Refunded in cash · 21 Dec 2026".
+  - The answers are Keep €40.00 and Refund €40.00… («Quedarse con 40,00 €», «Devolver 40,00 €…»), for the whole amount waiting, one per line with Back alone in the foot (Button row, **Equal answers**). Refund €40.00… opens a second step under the same title: "Refund €40.00 to Ana López.", then **Where the money comes from**. Its main button is "Cancel and refund €40.00" or "No-show and refund €40.00" («Cancelar y devolver 40,00 €», «Marcar y devolver 40,00 €»); for Outside Waitron, "Cancel and record refund" or "No-show and record refund" («Cancelar y registrar devolución», «Marcar y registrar devolución»). Back returns to the two answers. All the booking's waiting payments go back from one place.
+- **Where the money comes from** («De dónde sale el dinero»): one required list on No-show, Cancel and Refund…: each drawer a till uses, by name ("Bar drawer", «Cajón de Bar»), then Outside Waitron («Fuera de Waitron») last. It is not called Cash from, because Outside Waitron is in the same list. The drawer last used in this browser starts chosen. With none, nothing is chosen, also when there is only one drawer. Pressing the main button then puts "Choose where the money comes from." («Elige de dónde sale el dinero.») in red under the list. A drawer that has gone empties the list, with "That drawer is unavailable." («Ese cajón no está disponible.») under it. After either, the cursor moves to the list and the main button stays pale until a place is chosen. With no drawer, the name and Outside Waitron show as text (A fact shown as text). The chosen drawer opens once the refund is recorded; Outside Waitron opens none. While the list loads, one grey shape of the field's size stands in its place, then "Still waiting for the box…" under it (Loading). When it cannot be read, the failed-load panel stands there with Try again: "The drawers could not be loaded." («No se pudieron cargar los cajones.») (Couldn't load). In both, only Back stands in the foot, and the main button comes with the list. The amount is always the whole and cannot be changed.
+- **Refund…** («Devolver…») gives one waiting payment back, the whole of what is left, from a drawer or outside Waitron, whatever the booking's status. On a wide screen it sits before Email at the right of the payment's line. On a phone, and on Find a customer at every width, it is "Refund €40.00 deposit…" or "Refund €1,000.00 advance payment…" in the ⋮, above that payment's Email item. A payment already used, kept or refunded has no Refund…. The dialog is titled "Refund deposit" or "Refund advance payment" («Devolver la señal» / «Devolver el pago a cuenta») and says "Refund €40.00 to Ana López." («Devolver 40,00 € a Ana López.»). Under it stands **Where the money comes from**. Back is at the left and closes the window; one teal button is at the right (Button row, **Equal answers**, "With only one answer"): "Refund €40.00" («Devolver 40,00 €») or, for Outside Waitron, "Record €40.00 refunded" («Registrar 40,00 € devueltos»). No window says how the corrected document goes.
 - **A booking completes by itself** when a bill takes its payment off and none of its other payments is still waiting, whether it was Booked or Seated. No button is pressed for it.
-- **Refusals:** a missing permission keeps every button; pressing an answer signs in in place and then sends it. When the booking's payments changed since the dialog opened, the dialog shows the payments now waiting, with the red line in its foot. If none is waiting, it closes and the refusal is the floating red box on the list. For Refund…, only the payment being refunded counts: once it no longer waits, the dialog closes and the floating red box reads "This payment has already been used, kept or refunded." («Este pago ya se ha usado, retenido o devuelto.»).
+- **Refusals:** a missing permission keeps every button; pressing an answer signs in in place and then sends it, with the place already chosen. Either refund also needs Give cash refunds; Keep does not. When the booking's payments changed since the dialog opened, the dialog shows the payments now waiting, with the red line in its foot; No-show and Cancel go back to the two answers. If none is waiting, it closes and the refusal is the floating red box on the list. For Refund…, only the payment being refunded counts: once it no longer waits, the dialog closes and the floating red box reads "This payment has already been used, kept or refunded." («Este pago ya se ha usado, retenido o devuelto.»).
 - **Email with no contact address on receipts:** the red line says "The contact email address on receipts is missing." («Falta el correo de contacto en los tickets.»). For a person who may change venue settings, the link "Go to Receipts" («Ir a Recibos») stands under it, above the buttons, and opens the default department's Receipts tab. Everybody else sees the sentence alone. (The watcher, for the sentence and who gets the link; the link's words: lane P's read; not owner decisions; A2536, #7543.)
-- **A corrected document that could not be emailed:** when a corrected document the dialog said is emailed could not be, the booking still closes, or the refund still goes through, and the floating red box at the top of the list names each one by its own number, and the guest: "Corrected receipt R/7 for Acme SL: not sent", or "Corrected receipt R/7 and corrected invoice FR/3 for Acme SL: not sent" («Ticket corregido R/7 de Acme SL: sin enviar», «Ticket corregido R/7 y factura corregida FR/3 de Acme SL: sin enviar»). The number is the corrected document's, not the original's. It gives no next step, and never names a document the dialog did not say is emailed.
+- **A corrected document that could not be emailed:** when a corrected document that was to go by email could not, the booking still closes, or the refund still goes through, and the floating red box at the top of the list names each one by its own number, and the guest: "Corrected receipt R/7 for Acme SL: not sent", or "Corrected receipt R/7 and corrected invoice FR/3 for Acme SL: not sent" («Ticket corregido R/7 de Acme SL: sin enviar», «Ticket corregido R/7 y factura corregida FR/3 de Acme SL: sin enviar»). The number is the corrected document's, not the original's. It gives no next step, and never names a document that was not going by email.
 - **Owner decision, Record a payment's receipt:** Full invoice instead in place of the Receipt / Full invoice bar, and print or email: owner, 13 Dec 2026 16:16, point 4, and 22 Dec 2026 08:52, "Yes, build them (Recommended)" (pictures `d4-booking-*`); landed 22 Dec 2026 18:06, "Land it (Recommended)" (#6830). Not owner decisions for this window: no Full invoice instead with neither way, taken from the owner's 13 Dec point about Pay, and recording the payment then (the watcher, 22 Dec 2026 13:44); the states with no drawing (lane P's read).
-- **Owner decision:** drawing 2 ("Current drawings", "No-show, Cancel, Refund… and Record a payment"), with the owner's answers of 20 Dec 2026 over it: no Refund to card yet, no default kind, "Advance payment" everywhere, and the stacked answers with Back; landed 21 Dec 2026 09:24, "Land it (Recommended)" (#6482). The sentence "The corrected receipt will be emailed to the customer." and no Find a bill line: owner, 21 Dec 2026 17:54; landed 21:00, "Land it (Recommended)" (#6674). Refund… and a booking completing by itself: the owner, 21 Dec 2026 16:48, "Both (Recommended)", and "not the complete button, a deposit is used by adding it to a bill, not by pressing complete"; "Refund €40.00 to Ana López.": the owner, 22 Dec 2026, "Replace "goes back to" with "Refund 40€ to....""; landed 22 Dec 2026, "Land it" (#6725). Not owner decisions: the sentence that says what is left, the documents named by kind and the red box for an unsent one (the watcher, 21 Dec 2026 03:20); one line per way (the watcher, 21 Dec 2026 07:45); the document and the guest named in the notice (the watcher, 21 Dec 2026 17:54), after the owner said it "doesn't say which receipt wasn't sent"; the corrected document's own number, and "A" when another of its kind gets no line (the watcher, 21 Dec 2026 19:03); "A" when two lines name the same kind (lane P); "A" or "The" for each kind in an emailed line naming both (lane N); «Se queda en el restaurante» for kept, and "Refunded in cash" also for money sent back by bank transfer (lane N); completing a Seated booking too, and "used, kept or refunded" (the watcher, 21 Dec 2026 17:14); Refund… on every status (lane N's plan, cleared by the watcher) ([receipts](docs/developers/design-decisions.md#a-bookings-payments-dashboard)).
+- **Owner decision:** drawing 2 ("Current drawings", "No-show, Cancel, Refund… and Record a payment"), with the owner's answers of 20 Dec 2026 over it: no Refund to card yet, no default kind, "Advance payment" everywhere, and the stacked answers with Back; landed 21 Dec 2026 09:24, "Land it (Recommended)" (#6482). No Find a bill line: owner, 21 Dec 2026 17:54; landed 21:00, "Land it (Recommended)" (#6674). Refund… and a booking completing by itself: the owner, 21 Dec 2026 16:48, "Both (Recommended)", and "not the complete button, a deposit is used by adding it to a bill, not by pressing complete"; "Refund €40.00 to Ana López.": the owner, 22 Dec 2026, "Replace "goes back to" with "Refund 40€ to....""; landed 22 Dec 2026, "Land it" (#6725). Not owner decisions: the sentence that says what is left, the red box for an unsent document (the watcher, 21 Dec 2026 03:20); the document and the guest named in the notice (the watcher, 21 Dec 2026 17:54), after the owner said it "doesn't say which receipt wasn't sent"; the corrected document's own number (the watcher, 21 Dec 2026 19:03); «Se queda en el restaurante» for kept (lane N); completing a Seated booking too, and "used, kept or refunded" (the watcher, 21 Dec 2026 17:14); Refund… on every status (lane N's plan, cleared by the watcher). Where the money comes from, the drawer opening, Outside Waitron and no line about the corrected document: owner, 26 Dec 2026, 13:01, "Standard refund window (Recommended)", 13:02, "Yes, as in the examples (Recommended)", and 13:55, "Yes, with both (Recommended)". Not owner decisions: starting on the drawer last used until Waitron records where a payment came in, whole amounts only, and the rights (the watcher, 27 Dec 2026, 03:25); the look with no drawer (lane P's read) (A2402, #7574) ([receipts](docs/developers/design-decisions.md#a-bookings-payments-dashboard)).
 
 ### A closed bill's money (Dashboard)
 
@@ -3846,8 +3848,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   (owner, 20 Dec). R1's Receipt / Full invoice bar is replaced by Print receipt | Email receipt and
   "Full invoice instead" (owner, 22 Dec; pictures `d4-booking-*`). Refund…: frames P3, P4, P9, P12 and P13, with Back in place of Stop, the 480 px
   window, "used, kept or refunded", "Refund €40.00 to Ana López." (owner, 22 Dec) and the owner's
-  words of 21 Dec 17:54 for the line about the corrected document (no Find a bill line) over the
-  pictures; the built look landed 22 Dec. See Patterns, "A booking's payments (Dashboard)".
+  words of 21 Dec 17:54 over the pictures (no Find a bill line); the built look landed 22 Dec. See
+  Patterns, "A booking's payments (Dashboard)". Later words win for
+  the refund steps: `~/waitron-campaign-p/designs/a2402/round-2/` pictures 1 to 11, without their
+  grey line about the corrected receipt (owner, 26 Dec 13:55; A2402).
 - **Find a bill's collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen
   bill):** `mockups/2026-12-07-a1914-reopen-left-unpaid/` R1, R1-es, R6, with R2, R1b and the
   Counter row `R2-counter-390-light` (pictures in `~/waitron-campaign-l/receipts/a1914/drawing/`).
@@ -4747,14 +4751,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   menu scrolls; its words start where the page's words start. The read-only menu's strip keeps to
   the width of the text (the watcher, 23 Dec 2026 01:31 and 02:26; not an owner decision). The bar
   at the foot (`wt-foot-button-bar`) shows "View order (4)" and the total, and opens **Your order**:
-  each dish with its name, its round count and its price, then Total. The count is 44 px to tap, its
-  number and ring in the main colour, in a column of its own between the name and the price and
-  level with the name's first line. Tapping it opens − n + (`wt-stepper`) on a line of its own under
-  the dish's words, at the right; the name and the price do not move, and the page scrolls just
-  enough to keep − n + clear of the bar at the foot. The frames draw the count before the name; the
-  owner's words of 25 Dec 2026 09:43 win. A menu that never takes orders has no card, plus or bar.
-  Not drawn, and not owner decisions: the count's place and colour, the open − n + in either place,
-  a row without a photo, and the wide layout (A2275, A2394).
+  each dish as a row to press ("Changing a dish" below), then Total. A menu that never takes orders
+  has no card, plus or bar.
+  Not drawn, and not owner decisions: the open − n + on the menu, a row without a photo, and the
+  wide layout (A2275, A2394).
+  **Changing a dish, in Your order and Our order:** lane P's `~/waitron-campaign-p/designs/a2520/`,
+  second round. Built in #7570 (A2520). No guest can use it yet. A guest changes a dish by tapping
+  its row, the same in both. Every counted row is the name, "× n" (one included) and the price; a
+  weighed dish has its amount. A row that can be changed has a pencil after the number, in the
+  page's main colour (`--wt-color-primary-text`), and is pressed as a whole; one that cannot has
+  none. The dish's page has its choices, − n + and one button: **Save** («Guardar») with the price,
+  or **Remove dish** («Quitar plato») at 0. A weighed dish has its field, with Remove beside Save,
+  and so has a set menu in **Your order**. When the controls at the foot do not fit side by side,
+  they stand one under the other; a word or an amount never breaks. On **Our order** the number
+  cannot go above what was sent, until A2549. Owner, 27 Dec 2026 18:16, "Yes, but only the pencil":
+  no sentence says that a row can be tapped.
   **A dish's own page, when ordering is on:** `b1` 3, the rows and button of `c2` 1, and `s2` 2 for
   the order's line. A dish with something to choose also has the plus; it opens the dish's page and
   never becomes a count. Choices are plain rows with a line under each, using the shared mark: a
@@ -4810,8 +4821,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   first course still to choose ("Choose Main") and moves to it, then does the same for any open
   question, then says **Add** with the set's price plus its supplements and extras, times the count.
   At the most a guest may order, the card keeps its plus and the page's button is grey, "Maximum 5".
-  In **Your order** every set menu is a line of its own with a count of 1, even when two are the
-  same, its dishes in small grey under the name and a repeated dish as "Soup × 2"; its − removes it.
+  In **Your order** every set menu is a line of its own, "× 1", even when two are the same, its
+  dishes in small grey under the name and a repeated dish as "Soup × 2".
   A set menu with a course that has nothing left to take has no plus and stays readable; when the
   cause is stock, its card is muted and says **Sold out** under its courses. The course names, the
   price, the count beside Add and the separate lines: the watcher, 23 Dec 2026 00:47; not owner
@@ -4837,8 +4848,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   has no bar. When a picked variant sells out, the button says "Choose one" and moves to the
   variants. In **Your order** a sold-out line is muted, with **Sold out** in place of its price,
   level with the name, and is left out of Total and of both figures on View order, which stays even
-  at "(0) €0.00"; a sold-out choice is named in grey ("Oil: Sold out"); its − still removes it and
-  its + is greyed. When orders close, the place card turns to a pale outline, keeps the table and
+  at "(0) €0.00"; a sold-out choice is named in grey ("Oil: Sold out"); on
+  its page the number can only go down, to 0 to remove it. When orders close, the place card turns to a pale outline, keeps the table and
   its area, and says under them **Online orders are closed** («Los pedidos en línea están
   cerrados»), on the menu, in **Your order** and on a dish's page; the pluses go, the basket stays
   and the page returns to its top. When the menu changes, "The menu has changed" («La carta ha
@@ -4879,8 +4890,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the box does not confirm a chosen time, "Request unsuccessful, please try again." shows in red
   under the card and there is no Pay. **Your order** asks for Name and Email under Total, and its
   one button is **Pay** with the total, which checks the order as it sends it; there is no Check
-  order. While it is sent, the button shows its spinner, each amount is words after the dish's name
-  ("Roast pepper × 2", one dish its name alone), and the time, the fields and Menu are locked. A
+  order. While it is sent, the button shows its spinner, the pencils go, and the time, the fields
+  and Menu are locked. A
   lost time shows in red under the card ("13:30 is now full", or "That collection time is no longer
   available."), the card says "Choose another time", the fields go and the button becomes **Choose a
   time**; a total that changed with it is the red line under Total. When the box refuses the order
@@ -4890,14 +4901,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   sends the same order again by itself until five minutes after the first press; after that only
   **Try again** does, and it is still the same order (the watcher, 24 Dec 2026 03:22; not an owner
   decision). After payment the page shows the venue's name, "Ready at 13:30", the order's number,
-  Received, Preparing and Ready, the address with Map, the number of dishes, the amount paid and,
-  until preparation is due to start, **Cancel order**. Before payment it says "Waiting for payment",
+  Received, Preparing and Ready, the address with Map, the dishes, then Total, Tip and Paid, then
+  each payment and each refund as a
+  row of its own, as on **Our order**, and, until preparation is due to start, **Cancel order**.
+  Before payment it says "Waiting for payment",
   or "Order status unavailable" when it cannot read the order, and asks again every ten seconds.
-  **Back to menu** shows, and forgets the order, once the order is cancelled or expired, or its key
-  no longer works (the watcher, 24 Dec 2026 10:27; not an owner decision). A paid order that is
-  cancelled is kept until all its money is returned, as under cancelling below. It also shows after
-  a second failed read in a row, and then the order is kept, as under paying below (#7047; not an
-  owner decision). When orders are closed the card keeps its bag and says when they open: "Open
+  On a paid order **Back to menu** is always the last button in the bar at the foot, except while
+  "Cancel this order?" is open. It keeps the order, and the menu shows **Your order** («Tu pedido»),
+  also after a finished order. After a second order the menu also shows **Your order 24** («Tu
+  pedido 24») for the earlier one until it is collected. (The rows and **Back to menu**: owner, 27
+  Dec 2026 16:02, lane P's `~/waitron-campaign-p/designs/a2510/`, #7570.) A paid order that is
+  cancelled is kept until all its money is returned, as under cancelling below. An order that has
+  expired, or whose key no longer works, is forgotten when **Back to menu** is pressed (the watcher,
+  24 Dec 2026 10:27; not an owner decision). After a second failed read in a row **Back to menu**
+  shows too, and the order is kept, as under paying below (#7047; not an owner decision). When
+  orders are closed the card keeps its bag and says when they open: "Open
   today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner
   decisions: waiting for payment, an expired or unavailable order, sending, a refused or unanswered
   order, an unconfirmed time, "Open today", and the wide layout.
@@ -4921,8 +4939,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   message. A request that fails, or gets no answer in ten seconds, keeps the order and says "Request
   unsuccessful, please try again." above **Try again**. When "‹ Menu" fails after the payment has
   already been stopped, the same red line stands above **Pay** with the total, and "‹ Menu" can be
-  pressed again. After **Back to menu** from an order whose status could not be read, or from a
-  cancelled order whose money is not yet all returned, **Your order** («Tu pedido») at the top of
+  pressed again. After **Back to menu** from an order the phone keeps, **Your order** («Tu pedido»)
+  at the top of
   the menu, before the language button, opens that order again. A guest whose phone or tab does not
   hold the order sees the venue's name and what became of the payment, in one centred sentence, with
   **Back to menu** at the foot once it is cancelled or refunded. Until the first answer the venue's
@@ -4968,9 +4986,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   built pages approved by the owner, 24 Dec 2026 16:06, and money returned in part or both ways
   17:38 (#7103). The owner, 24 Dec 2026 09:52: "customers should be able to cancel their own online
   orders by following a link in the email, assuming that the order has not yet started preparation."
-  No guest can use it yet. Until preparation is due to start, the paid order's page has one button
-  in the bar at the foot of the screen (`wt-foot-button-bar`), **Cancel order** («Cancelar pedido»),
-  outlined and lettered in the page's main colour, never filled. An order for **Now** has none.
+  No guest can use it yet. Until preparation is due to start, the paid order's page has **Cancel
+  order** («Cancelar pedido»), above **Back to menu**, in the bar
+  at the foot of the screen (`wt-foot-button-bar`), outlined and lettered in the page's main colour,
+  never filled. An order for **Now** has none.
   An earlier refund made in Waitron does not take it away (the owner, 25 Dec 2026 11:12, "Land it, lift both next";
   #7232).
   Pressing it asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same bar, above
@@ -4989,8 +5008,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   when cancelling closes, only **Cancel order** goes. A step first shown by the check made straight
   after a refusal removes none of these lines. The focus goes to the question, then to the heading
   or the first button that is left. A paid order that is cancelled has the heading "Order cancelled"
-  («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. It says nothing
-  about money until the card company answers, not even about an earlier refund, which would read as
+  («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. Its sentences about
+  the money stand above its rows, whose
+  dishes are all marked Cancelled. No sentence says anything about money until the card company
+  answers, not even about an earlier refund, which would read as
   all of it; then "€23.00 refunded to your card" («Se han devuelto 23,00 € a tu tarjeta»), with an
   earlier refund counted in. When all the money had already gone back, it shows the amount at once.
   If the card company refuses, it says "The restaurant will return your money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above
@@ -5004,10 +5025,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   return the rest of your money." («El restaurante te devolverá el resto del dinero.»), and **Call**
   stays. Until all the money is returned, **Back to menu** keeps the order, and **Your order** at
   the top of the menu opens it again in the same tab (the watcher, 24 Dec 2026 14:36; not an owner
-  decision). A new order does not remove it. Once the new order is paid, its page has an outlined
-  button at the top with the cancelled order's number, **Your order 24** («Tu pedido 24»); the menu
-  has the same button once the new order has ended. The cancelled order's page then has **Your
-  order** («Tu pedido») at the foot in place of **Back to menu**, which returns to the new order.
+  decision). A new order does not remove it. Once the new order is paid, its page and the menu have
+  an outlined button at the top with the
+  cancelled order's number, **Your order 24** («Tu pedido 24»). The cancelled order's page then has
+  **Your order** («Tu pedido») at the top, which returns to the new order, and **Back to menu** at
+  the foot.
   Changing the language keeps the same order open. **Your order 24** goes once that page has shown
   that all the money was returned (the watcher, 24 Dec 2026 14:52; not an owner decision). A day
   after the collection time the box closes the page of every order, and the phone can no longer show
@@ -5059,12 +5081,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their
   names from the version of that set menu recorded on the bill, even after it changes or leaves the
   menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the name, then
-  the amount ("Water × 2", "Ham 350 g"; one counted dish is its name alone), its choices in grey
-  under it ("Medium"), with the price level with the name and the kitchen's word under the price as
+  the amount ("Water × 2", "Ham 350 g"), with a pencil when it can be changed ("Changing a dish"),
+  its choices in grey under it ("Medium"), with the price level with the name and the kitchen's word
+  under the price as
   a status badge. Each extra follows on a line of its own, 16 px in and grey, with its count or
   weight over all the dishes on the row and its own price level with it ("Bread × 4",
-  "Butter 120 g"). The dish's price leaves its extras out. **Change** comes after the extras (the
-  extras: the watcher, 27 Dec 2026 14:19, A2527, #7533; not an owner decision). The kitchen's words
+  "Butter 120 g"). The dish's price leaves its extras out (the extras: the watcher, 27 Dec 2026
+  14:19, A2527, #7533; not an owner decision). The kitchen's words
   are Not started, Sent, Being prepared, Ready or
   Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
   says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
@@ -5073,11 +5096,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   dish that is still charged
   keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's
   word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
-  shows above the kitchen's word. A cancelled dish that is not charged is not shown. Then
+  shows above the kitchen's word. A dish taken off stays under its course, in the venue's course
+  order, at €0.00 and marked **Cancelled** («Cancelado»); when only part of a row is taken off, that
+  part is a row
+  of its own directly under what remains. Then
   **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total
   (the watcher, 23 Dec 2026 22:07; not an owner decision). Once money has been paid or is being paid
-  by card, Total, Paid, Card payment in progress and Still to pay take the place of Total alone (not
-  shown to the owner; not an owner decision). A bill with nothing on it says "Nothing ordered yet".
+  by card, Total, Tip, Paid, Card payment in progress and
+  Still to pay take the place of Total alone, and each payment and each refund follows as a row of
+  its own; card digits and tip show only on the phone that paid. Money the restaurant still owes is
+  the bold last line **To be returned** («Por devolver»). (The dishes taken off, the payment rows
+  and
+  To be returned: owner, 27 Dec 2026 16:02, lane P's `~/waitron-campaign-p/designs/a2510/`, #7570.
+  Card payment in progress: not an owner decision.) A bill with nothing on it says "Nothing ordered
+  yet".
   When the table cannot take orders, the reason shows under the card, the page returns to its top
   and the bill stays. That includes a zone switched Off while guests are eating. A phone with a bill
   open keeps, until its visit ends, the table card with the party's list of bills, **Our order**,
@@ -5239,7 +5271,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   waiter to accept your order" («Esperando a que un camarero acepte tu pedido») is in the text
   colour at the size of the dishes. Then come the dishes, in the weight of the bill's rows, each
   with its amount after its name ("Roast pepper × 2", one dish its name alone), and "This order"
-  («Este pedido»). They have no Change of their own. When the table has a bill, its name or number
+  («Este pedido»). They have no pencil. When the table has a bill, its name or number
   ("Bill 1", «Cuenta 1») follows as a heading in the course-heading style, about 24 px under "This
   order", then its rows and its Total. That Total leaves the waiting dishes out. **Change order**
   («Cambiar el pedido») is an outlined button in the bar at the foot, lettered in the main colour,
@@ -5312,21 +5344,24 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
   1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
   Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
-  a dish the kitchen has not started has **Change** («Cambiar») under its name and choices, whoever
-  ordered it: an outlined `wt-button`, 44 px tall, 8 px under the words. It stays when the dish, its
-  choice or one of its extras has since sold out. There is none on a dish that is being prepared,
+  a dish the kitchen has not started can be changed by tapping its row, whoever ordered it
+  ("Changing a dish" above; owner, 27 Dec 2026 18:16, which replaced the frame's Change, Cancel dish
+  and a row of one without − n +). A row that can be changed has the pencil. It stays when the dish,
+  its
+  choice or one of its extras has since sold out. There is no pencil on a dish that is being
+  prepared,
   ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the
   table is no longer offered, on a set menu's dish, on a printed bill, while a card reader payment
-  or a refund is in progress on the bill (a payment from a guest's phone does not take Change away),
+  or a refund is in progress on the bill (a payment from a guest's phone does not take it away),
   or where the station's **Changes after sending** refuses it, as it does for staff (owner, 24 Dec
   2026 22:09). Once a dish is sent to a station with no working screen it says **Sent** and has no
-  Change; a waiting dish needs no screen. **Call waiter** stays on the table page only (the watcher,
-  24 Dec 2026 01:05), except in the allergy sheet below. Change opens the dish's own page with its
+  pencil; a waiting dish needs no screen. **Call waiter** stays on the table page only (the watcher,
+  24 Dec 2026 01:05), except in the allergy sheet below. The row opens the dish's own page with its
   saved choices and quantity and the price it was ordered at; a choice or extra that has since sold
   out stays picked and says **Sold out**, and the box accepts it unchanged. The price changes only
   when a choice the guest changes costs something else, or with the quantity (the watcher, 24 Dec
   2026 17:39). **When to bring it** («Cuándo traerlo») is under the dish's own questions, on a
-  waiting dish with Change, and on a sent dish with Change while any course at the table is still
+  waiting dish that can be changed, and on such a sent dish while any course at the table is still
   waiting to be sent, on any of its bills: `s2` 3, drawn there as a joined bar headed "Bring it
   with". It is a list of radio rows, because the venue names its courses (Patterns, "Choosing one"):
   **Now** («Ahora») first, then every course with dishes still waiting, in the venue's course order,
@@ -5352,10 +5387,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   in the list, and the heading: owner, 25 Dec 2026 14:21, "Yes, land it (Recommended)"; #7186. The
   row picked at first, and a sent dish's own course listed only while more of it waits: the watcher,
   25 Dec 2026 10:18, not owner decisions.) "‹ Our order" («‹ Nuestro pedido») goes back, and so
-  does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
-  then **Cancel dish** («Cancelar plato»), outlined in the main colour, and **Save** («Guardar»),
-  the same height. The quantity can only go down, and a row of one has no − n + (the watcher, 24 Dec
-  2026 17:39). A dish sold by weight or measure has no − n + here: the field of its own page
+  does the phone's own Back. The foot holds − n + and one button, **Save** with the price, or
+  **Remove dish** at 0. The quantity can only go down. A dish sold by weight or measure has no − n +
+  here: the field of its own page
   (**Weight** or **Amount**) stands under the price, above the dish's questions, and shows the
   amount as sent, `200 g`. The guest types the same or less, and both prices follow, worked out from
   the price per unit it was ordered at. While the field is empty or refused, neither price shows.
@@ -5363,18 +5397,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   la cantidad»); refused, **Save** is grey. More than was sent is refused with "Maximum weight is
   200 g" («El peso máximo es de 200 g»), or "Maximum 500 ml" («Máximo 500 ml») for anything but a
   weight, the amount written as on **Our order**. The other refusals are the ones on the dish's own
-  page. Its cancel button always says **Cancel dish**. (Not drawn; as built, owner, 26 Dec 2026
-  10:28, "Yes, land it (Recommended)", #7263; A2356.) When the row holds more than one, the button gives the number on the bill, whatever
-  the − n + says: "Cancel 2 dishes" («Cancelar 2 platos»). Cancelling asks nothing first, as in the
-  frame. When a change brings in an allergen given at the table, Save opens the sheet "Contains a
+  page. **Remove dish** stands beside **Save**. (Not drawn; as built, owner, 26 Dec 2026
+  10:28, "Yes, land it (Recommended)", #7263; A2356.) Removing asks nothing first, as in the frame.
+  When a change brings in an allergen given at the table, Save opens the sheet "Contains a
   selected allergen" («Contiene un alérgeno seleccionado») that sending an order uses: the dish, the
   new allergens in red under its name, then **Save** and **Call waiter**, with no Remove. Only Save
   in the sheet saves the change, and the box refuses a change whose new allergen the phone had not
   shown (the watcher, 24 Dec 2026 21:00). An allergen the dish already had is not warned about
   again. Closing the sheet saves nothing, keeps the choices and the total as they were, shows no red
   line and puts the focus back on the page's Save. While the box answers, the pressed button shows
-  its spinner and the choices, − n + and both buttons cannot be used; back on **Our order**, that
-  dish's Change shows the spinner and the others are greyed. With no answer in ten seconds, the dish
+  its spinner and nothing else can be used; back on **Our order**, that dish's row shows the spinner
+  in place of its pencil, and no row can be pressed. With no answer in ten seconds, the dish
   page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**,
   which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two
   stand in the same foot, under a thin line below Pay, Ask for the bill or View order, always in
@@ -5383,9 +5416,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   dish can no longer be changed.", "This dish is no longer on the bill.", "This dish has already
   been paid for.", "This change would take the bill below what has been paid.", "This bill can no
   longer be changed.", "That course is no longer waiting." or "Online orders are closed". "This dish
-  has changed." («Este plato ha cambiado.») is for Save and Cancel alike, when the quantity, choices
+  has changed." («Este plato ha cambiado.») is for **Save** and **Remove dish** alike, when the
+  quantity, choices
   or extras on the bill are no longer what the guest saw (the watcher, 24 Dec 2026 20:50). When
-  nothing more can be done from this page, Save and Cancel are greyed. If the guest has already gone
+  nothing more can be done from this page, both are greyed. If the guest has already gone
   back, the same sentence, or "Contains a selected allergen" when the change was not saved for that
   reason, is the floating red box at the top of the page, 16 px from its edges. After the last dish
   goes, the bill says "Nothing ordered yet". Not shown to the owner, and not owner decisions: the
@@ -5864,6 +5898,8 @@ keeps its redesign's top bars, sheet heads, choice tiles, course pill and Find a
 Setup's master-key pages, Box status, the rota page, the staff list, and
 any other screen with no entry above: the screen as built on `main` is its current design. A
 change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#screens-with-no-approved-drawing)).
+
+**Box status, a disk that is not locked** (no frame): while the box reports that its disk is not locked, the Disk space row ends with one grey line, "Disk not locked: anybody who steals it can read everything on it." («Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.»), after any alert or other note in the row; it changes no dot and raises no alert or email. That a box without a working security chip may be installed after a warning: owner, 27 Dec 2026 11:37; this line's words, colour and place: lane P, not an owner decision (A2511, #7541).
 
 **The till's Hardware window** (no frame; owner, 13 Dec 2026, 14:55, 15:55 and 17:36; the "or", watcher, 13 Dec 2026, 16:52; one refusal for QR and NFC, watcher, 13 Dec 2026, 17:07; recorded in lane I's questions for #5956): each list has Scan beside it where scanning is offered. A list's pick waits for **Save** at the right of the bottom row; Save is greyed until a pick changes, and the window closes once every pick is stored. **Cancel** at the left closes the window and throws away picks not yet saved. Scan replaces the lists with the hardware's name, a full-width teal **Scan QR code** as tall as the bottom row's buttons, then, while the phone is listening for NFC, the shared "or" (`alternativeDividerStyles`, `packages/ui/src/alternative-divider.ts`: a small grey word between thin lines, as on Dashboard sign-in) and the NFC instruction, and Cancel alone at the left, which returns to the list. The window keeps one width on every step. A scanned or tapped sticker is used at once, without Save. Every sentence calls the hardware's label a "sticker" («pegatina»; Catalan and Valencian «adhesiu»). A Waitron sticker this device cannot use reads "That hardware is not available on this device." («Ese hardware no está disponible en este dispositivo.») for QR and NFC alike: in the window, on the red line above the buttons; on the Counter's list, in the floating red box, which opening Hardware clears; in Pay, in Pay's notice, the sentence alone, with no Show the list (owner, 9 Dec 2026 19:59, refusal-look question c, "Drop it (Recommended)", recorded in `mockups/2026-12-09-refusal-look/NOTES.md`; built in #6346) (Patterns, "Refusal line").
 
