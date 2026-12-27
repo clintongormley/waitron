@@ -4310,7 +4310,7 @@ it.each([
 
 it("offers only the restored card with no provider answer and keeps Pay live without a reader", async () => {
   const { panel, posts } = await restoredCardWindow(false, false, true);
-  expect(panel.querySelector(".summary")!.textContent).toContain("Bill 1");
+  expect(panel.querySelector("wt-dialog")!.heading).toBe("Bill 1");
   const buttons = panel.querySelectorAll<HTMLElement>("[data-record-outcome]");
   expect(buttons).toHaveLength(1);
   const row = buttons[0]!.closest("[data-payment]")!;

@@ -150,7 +150,8 @@ describe("Find a bill's Reopen bill", () => {
 
     await press(el, "[data-reopen-back]");
 
-    expect(dialog(el).heading).toBe(t("find_bill.open"));
+    expect(root(el).querySelector(".summary")!.textContent).not.toContain("S/101");
+    expect(dialog(el).heading).toBe("S/101");
     expect(root(el).querySelector("[data-target]")).toBeNull();
     expect(root(el).querySelector("[data-pay]")).not.toBeNull();
   });
@@ -208,7 +209,7 @@ describe("Find a bill's Reopen bill", () => {
     el.reopen = { tables: floor, zones: [], refusal: "party.out_of_date" };
     await el.updateComplete;
 
-    expect(dialog(el).heading).toBe(t("find_bill.open"));
+    expect(dialog(el).heading).toBe("S/101");
     const actions = root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
     expect(actions.error).toBe(codeMessage("party.out_of_date"));
 

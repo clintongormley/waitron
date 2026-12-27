@@ -53,6 +53,8 @@ afterEach(() => {
 describe("Find a bill", () => {
   it("shows the selected debt with its invoice, table, name and amount", async () => {
     const el = await mount();
+    expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.heading).toBe("Birthday");
+    expect(el.shadowRoot!.querySelector(".summary")!.textContent).not.toContain("Birthday");
     expect(el.shadowRoot!.textContent).toContain("Smith family");
     expect(el.shadowRoot!.textContent).toContain("A/12");
     expect(el.shadowRoot!.textContent).toContain("Table 4");
