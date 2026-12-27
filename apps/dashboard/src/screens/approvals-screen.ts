@@ -1,3 +1,4 @@
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -344,10 +345,16 @@ export class ApprovalsScreen extends LitElement {
                     (a) =>
                       html`<li class="swap" data-test=${`absence-${a.id}`}>
                         <div>
-                          ${this.#name(a.personId)} · ${absenceKindName(a.kind)} ·
-                          <span class="shift-part"
-                            >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
-                          >
+                          ${phoneRowJoined(
+                            [
+                              this.#name(a.personId),
+                              absenceKindName(a.kind),
+                              html`<span class="shift-part"
+                                >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span
+                              >`,
+                            ],
+                            " · ",
+                          )}
                           ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
                         </div>
                         <span class="actions">
