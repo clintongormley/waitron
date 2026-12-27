@@ -4,6 +4,10 @@ import { execFileSync } from "node:child_process";
 import { WAITRON_LAYOUTS } from "./disk-state.mjs";
 import { decodeNameTag, findNameTag, NAME_TAG_METADATA_MAX_BYTES } from "./name-tag.mjs";
 
+export function partitionPath(target, number) {
+  return target + (/\d$/.test(target) ? "p" : "") + number;
+}
+
 export async function installerNameNotice(target, run) {
   const deadline = performance.now() + 12_000;
   run ??= (command, args) => {
@@ -19,7 +23,12 @@ export async function installerNameNotice(target, run) {
   try {
     const layout = JSON.parse(await run("sfdisk", ["--json", target])).partitiontable;
     const part = layout?.partitions?.[2];
-    if (layout?.label !== "gpt" || part?.node !== `${target}3`) return null;
+    if (
+      layout?.label !== "gpt" ||
+      !/^\/dev\/(?:(?:sd|vd)[a-z]+|nvme\d+n\d+|mmcblk\d+)$/.test(target) ||
+      part?.node !== partitionPath(target, 3)
+    )
+      return null;
     const marker = WAITRON_LAYOUTS.find(
       (value) =>
         typeof part.type === "string" &&

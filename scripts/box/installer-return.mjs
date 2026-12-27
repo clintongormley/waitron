@@ -3,7 +3,7 @@ import console from "node:console";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
-import { installerNameNotice } from "./installer-name-notice.mjs";
+import { installerNameNotice, partitionPath } from "./installer-name-notice.mjs";
 import { INSTALLER_TIMINGS_MS } from "./installer-policy.mjs";
 import { formatInstallerNotice, INSTALLER_MESSAGES, INSTALLER_WORDS } from "./i18n/installer.mjs";
 
@@ -91,7 +91,7 @@ export async function installerReturn(
     const esp = table?.partitions?.[0];
     if (
       table?.label !== "gpt" ||
-      esp?.node !== `${target}1` ||
+      esp?.node !== partitionPath(target, 1) ||
       esp?.type?.toLowerCase() !== "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" ||
       !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(esp?.uuid)
     )
