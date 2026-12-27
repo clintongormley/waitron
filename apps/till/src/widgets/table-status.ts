@@ -304,7 +304,7 @@ export class TillTableWarningBand extends LitElement {
       return nothing;
     }
     const rows = partyRows(this.tables, this.party);
-    // The bill picker says which bill is to correct, so the band leaves it out.
+    // A bill to correct is left to the floor and the bill picker, which a table with one bill lacks.
     const tables = rows.map((row) => ({
       ...row,
       timingBand: this.courseWaitsShown ? ("fresh" as const) : row.timingBand,

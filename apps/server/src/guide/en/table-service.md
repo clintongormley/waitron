@@ -1226,6 +1226,7 @@ short table name, the current bill and a down arrow. A named bill takes its name
 
 Tap the title to list the bills by number. The check marks the bill on screen. Each row shows what
 is still due, what was paid over its total, or **Paid**. A deferred bill says **Deferred payment**.
+A reopened bill with nothing left to pay says **Reopened**.
 While a waiting card payment covers all that is left, the row says **Card payment in progress**.
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
@@ -1661,8 +1662,8 @@ Look for **Late** in amber to see which table or counter order to check. It appe
 reaches its station’s **Late after** time. Grey **Food on its way** means the table has waited
 at least five minutes and no dish is late.
 
-**Receipt to correct** or **Invoice to correct** in amber means a bill at the table has been
-reopened. It stays until that bill is closed again.
+**Receipt to correct** or **Invoice to correct** in amber means a bill at the table is open
+again and its receipt or invoice still stands. It stays until that bill is closed.
 
 If you also work at a counter, look under **Counters** on **All zones** for its ready-order count.
 In **All zones**, a late order takes the place of the ready count. Tap the counter to see

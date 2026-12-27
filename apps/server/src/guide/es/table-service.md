@@ -1277,7 +1277,7 @@ a la cuenta, aparece ese nombre.
 
 Toca el título para ver las cuentas por orden de número. La marca indica cuál tienes abierta.
 Cada fila muestra lo que queda por pagar, lo que se pagó de más o **Pagada**. Una cuenta aplazada
-dice **Pago aplazado**. Mientras un pago con tarjeta pendiente cubre todo lo que queda por
+dice **Pago aplazado**. Una cuenta reabierta sin nada por pagar dice **Reabierta**. Mientras un pago con tarjeta pendiente cubre todo lo que queda por
 pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos de la cuenta
 abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
@@ -1741,8 +1741,8 @@ Busca **Retraso** en ámbar para saber qué mesa o pedido de mostrador revisar. 
 plato alcanza el límite de su estación (**Demora a partir de**). **Platos en camino** en gris
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
-**Corregir el ticket** o **Corregir la factura** en ámbar indica que se ha reabierto una cuenta de
-la mesa. El aviso sigue ahí hasta que esa cuenta se vuelve a cerrar.
+**Corregir el ticket** o **Corregir la factura** en ámbar indica que una cuenta de la mesa vuelve a
+estar abierta y que su ticket o factura sigue en vigor. El aviso sigue ahí hasta que se cierra esa cuenta.
 
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en
 **Todas las zonas**. Si hay un pedido con retraso, verás el aviso en lugar

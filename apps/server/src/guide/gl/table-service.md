@@ -1341,7 +1341,7 @@ puxeches un nome á conta, verás ese nome.
 
 Toca o título para ver as contas por orde de número. A que tes na pantalla leva unha marca.
 Cada fila indica canto queda por pagar, canto se pagou de máis ou **Pagada**. Se aprazaches o
-pagamento, verás **Pago aprazado**. Mentres un pagamento con tarxeta pendente cobre todo o que
+pagamento, verás **Pago aprazado**. Unha conta reaberta sen nada por pagar di **Reaberta**. Mentres un pagamento con tarxeta pendente cobre todo o que
 queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da conta actual están no
 propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
@@ -1795,8 +1795,8 @@ cando un prato chega ao tempo indicado en **Demora aos** na súa estación de pr
 **Pratos de camiño** en gris indica que a mesa leva polo menos cinco minutos agardando e
 que ningún prato leva atraso.
 
-**Corrixe o tícket** ou **Corrixe a factura** en ámbar indica que se reabriu unha conta da mesa.
-O aviso segue aí ata que esa conta se volve pechar.
+**Corrixe o tícket** ou **Corrixe a factura** en ámbar indica que unha conta da mesa volve estar
+aberta e que o seu tícket ou a súa factura segue en vigor. O aviso segue aí ata que se pecha esa conta.
 
 Se tamén traballas nun mostrador, en **Todas as zonas**, baixo **Mostradores**, verás cantos
 pedidos están listos para entregar. Se hai algún con atraso, o aviso substitúe esa cifra.
