@@ -975,7 +975,11 @@ it.each(["wo-9", null, "empty"])(
         expect(tableOrder(el).orderId).toBeUndefined();
         expect(getPartyBills).toHaveBeenCalled();
         expect(tableOrder(el).shadowRoot!.textContent).toContain("Hake");
-      } else expect(screen.orderId).toBe("wo-4");
+        expect(tableOrder(el).shadowRoot!.querySelector('[data-foot="pay"]')).toBeNull();
+      } else {
+        expect(screen.orderId).toBe("wo-4");
+        expect(screen.shadowRoot!.querySelector('[data-foot="pay"]')).not.toBeNull();
+      }
       expect(screen.shadowRoot!.querySelector("[data-waiting-order]")).toBeNull();
       return;
     }

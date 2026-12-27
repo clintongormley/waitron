@@ -46,7 +46,7 @@ files:
 
 ## Staff Pay
 
-**27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible.
+**27 December, watcher 16:43.** Staff Pay is a separate pull request. Follow lane P’s six corrections from the 16:26 read. Keep the name of a set menu with the pending order. When hours end, withdraw the order. On the first Pay screen use pickedDishNames for portions. After the last bill disappears, keep “Order not sent” and the list visible. Hide Pay there (watcher, 17:00).
 
 Keep rooms closed until both changes land. Reuse the dish check when staff open Pay. Show unavailable staff names, remaining dishes and the revised amount in bill-payments-list.ts, or only the list if empty. Test the changed order in guest-payment.test.ts and the list and reopening in till-app-current-bill-pay.test.ts.
 
@@ -60,6 +60,7 @@ files:
 - apps/till/src/api/orders-api.ts
 - apps/till/src/screens/table-order-screen-styles.ts
 - apps/till/src/screens/till-table-order-screen.ts
+- apps/till/src/screens/till-table-order-pay-summary.ts
 - apps/till/src/state/reopened-bill.ts
 - apps/till/src/state/table-pay-quote.ts
 - apps/till/src/state/till-table-bill-navigation.ts
