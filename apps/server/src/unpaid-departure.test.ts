@@ -825,6 +825,47 @@ describe("a bill reopened in place", () => {
     expect(await statusOf(venue, party.tabId)).toBe("settled");
     expect((await partyState(party.partyId)).state).toBe("closed");
   });
+
+  it("closes by itself, filing its correction once, when the two bills its dishes went to leave unpaid with no press", async () => {
+    const party = await seatedWith(venue, "Small beer", "Croquettes");
+    const deps = { ...venue, admission: testTradingAdmission() };
+    await printOrderForTest(deps, venue.cfg, party.tabId, venue.operatorId);
+    expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+    const [receipt] = await salesOf(party.tabId);
+    const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
+    const path = `/api/bills/${party.tabId}/move-dishes`;
+    const bills: string[] = [];
+    for (const { id } of await dishesOf(venue, party.tabId)) {
+      const body = await observedBillActionBody(venue.db, path, {
+        lineIds: [id],
+        toBillId: null,
+        expectedPartyRevision: revisionOf(party.partyId),
+      });
+      const moved = await send(venue.app, venue.cookie, "POST", path, body);
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      bills.push(moved.json.billId as string);
+    }
+    const reopenings = () => reopeningsOf(venue.db, party.tabId).map(({ closedHow }) => closedHow);
+    expect(reopenings()).toEqual([null]);
+
+    for (const billId of bills) {
+      const expectedPartyRevision = revisionOf(party.partyId);
+      const answer = await depart(party.partyId, { billId, expectedPartyRevision, reason: REASON });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(reopenings()).toEqual(["split"]);
+    }
+
+    const filed = venue.db.all(
+      sql`select working_order_id as billId, corrects_sale_id as corrects, total
+        from sales where rowid > ${salesBefore} order by rowid`,
+    );
+    expect(filed).toEqual([
+      { billId: null, corrects: receipt!.id, total: -1300 },
+      { billId: bills[0], corrects: null, total: 300 },
+      { billId: bills[1], corrects: null, total: 1000 },
+    ]);
+    expect((await partyState(party.partyId)).state).toBe("closed");
+  });
 });
 
 describe("bills already presented", () => {

@@ -873,7 +873,7 @@ export async function mayCoverBill(
 }
 
 /** `found` with every reopened bill closing `billId`'s sources would close, their own included. */
-async function closesBefore(
+export async function closesBefore(
   tx: Transaction,
   billId: string,
   found: Set<string>,
