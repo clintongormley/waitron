@@ -1471,12 +1471,16 @@ it.each(["served", "moved", "still waiting"])(
           table: { bills: [], guests: null, askGuests: true },
         });
         expect(await checkTableOrder(deps, late.pass, start)).toMatchObject({ total: "22.00" });
-        const send = (pass: string) =>
-          placeTableOrder({ ...deps, serving: () => true }, pass, {
-            ...start,
-            submissionId: randomUUID(),
-          });
-        expect(await send(late.pass)).toMatchObject({ table: { bills: [{ name: null }] } });
+        const send = (pass: string, submissionId = randomUUID()) =>
+          placeTableOrder({ ...deps, serving: () => true }, pass, { ...start, submissionId });
+        const id = randomUUID();
+        expect(await send(late.pass, id)).toMatchObject({ state: "waiting", submissionId: id });
+        expect(await inTx((tx) => tableSummary(ring)(tx, other.pass, at))).toMatchObject({
+          table: { bills: [] },
+        });
+        expect(await accept(deps, seat.tableId, id)).toMatchObject({
+          table: { bills: [{ name: null }] },
+        });
         expect(await send(other.pass)).toMatchObject({
           status: 409,
           error: { code: "table.seated" },
