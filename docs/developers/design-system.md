@@ -461,6 +461,8 @@ primitive that reflects `disabled` in a narrower-than-44px host to guard this fl
 
 ### Buttons on the box’s standalone pages
 
+Pass `boxLanguageRow(locale)` to the `header` option of `renderBoxPage` for language buttons. Your page handles the clicks and updates the document language, the row’s label and the pressed button. Pass the current query parameters as a second argument for links that reload the page instead.
+
 Use `BOX_FORM_STYLE` from `apps/server/src/guide-pages.ts` for fields and native buttons inside a
 `box-form`. For a standalone button or an anchor styled as a button, include `BOX_BUTTON_STYLE`
 and add `box-button`. Leave the main action filled. Use `secondary` for an outlined action and

@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { expect, it, vi } from "vitest";
 import type { FirstSetupState } from "@waitron/provisioning";
 import { qrSvg } from "@waitron/shared/src/qr.js";
+import { BOX_SCREEN } from "./i18n/box-screen-page.js";
 import { mountBoxScreen } from "./box-screen-page.js";
 import type { ServerConfig } from "./config.js";
 import { useSetupStateDir } from "./testing/setup-state-dir.js";
@@ -27,8 +28,11 @@ it("keeps the display through network changes and restart, then opens Dashboard"
   );
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const page = await browser.newPage({ hasTouch: true, viewport: { width: 1280, height: 720 } });
     page.setDefaultTimeout(8500);
+    const pending = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let hold = false;
     let restarting = false;
     let stalled = false;
     let wholePage = false;
@@ -47,6 +51,10 @@ it("keeps the display through network changes and restart, then opens Dashboard"
       if (restarting) return route.abort();
       if (url.pathname === "/") return route.fulfill({ body: "Dashboard" });
       const answer = await server.request(url.href, {}, local);
+      if (hold) {
+        pending.resolve();
+        await release.promise;
+      }
       await route.fulfill({
         status: answer.status,
         headers: Object.fromEntries(answer.headers),
@@ -55,11 +63,43 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     });
     await page.goto("https://waitron.local/box-screen");
     const text = () => page.locator("main").innerText();
+    const nav = page.locator(".box-languages");
+    const choices = nav.getByRole("button");
+    const selected = nav.locator('[aria-pressed="true"]');
+    const heading = () => page.locator("h1").innerText();
+    expect(
+      await choices.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("lang"))),
+    ).toEqual(["ca-ES", "ca-ES-valencia", "en-GB", "es-ES", "gl-ES"]);
+    expect(await selected.getAttribute("lang")).toBe("es-ES");
+    expect(await heading()).toBe(BOX_SCREEN["es-ES"].offline);
+    await page.keyboard.press("ArrowRight");
+    expect(await heading()).toBe(BOX_SCREEN["gl-ES"].offline);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.keyboard.press("ArrowRight");
+    expect(await heading()).toBe(BOX_SCREEN["ca-ES"].offline);
+    await page.keyboard.press("ArrowLeft");
+    expect(await heading()).toBe(BOX_SCREEN["gl-ES"].offline);
+    await page.keyboard.press("Shift+ArrowLeft");
+    expect(await selected.getAttribute("lang")).toBe("gl-ES");
+    await choices.nth(1).tap();
+    expect(await heading()).toBe(BOX_SCREEN["ca-ES-valencia"].offline);
+    await choices.nth(1).focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await selected.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await nav.getAttribute("aria-label")).toBe("Language");
     expect(await text()).toContain("Connect this box to the network");
     expect(await page.locator(".code").count()).toBe(0);
+    hold = true;
     addresses = ["192.168.1.20", "10.0.0.1"];
     const updated = (part: string) => expect.poll(text, { timeout: 8500 }).toContain(part);
+    await pending.promise;
+    await choices.nth(3).click();
+    release.resolve();
     await updated("192.168.1.20");
+    expect(await heading()).toBe(BOX_SCREEN["es-ES"].invite);
+    expect(await page.locator(".how").innerText()).toBe(BOX_SCREEN["es-ES"].how);
+    await choices.nth(2).click();
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
     expect(await text()).toContain("waitron.local");
     expect(await page.locator(".code svg").evaluate((el) => el.innerHTML)).toBe(
       await page.evaluate(
@@ -117,6 +157,7 @@ it("keeps the display through network changes and restart, then opens Dashboard"
       timeout: 8500,
     });
     expect(await text()).toContain("10.0.0.3");
+    expect(await heading()).toBe(BOX_SCREEN["en-GB"].invite);
     config.node = {} as NonNullable<ServerConfig["node"]>;
     restarting = false;
     await page.waitForURL("https://waitron.local/", { timeout: 8500 });
@@ -183,6 +224,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     await retry.waitFor();
     next = setup;
     await page.waitForURL("https://waitron.local/box-screen", { timeout: 8500 });
+    await page.getByRole("button", { name: "English" }).click();
     expect(await page.locator("main").innerText()).toContain("Connect this box to the network");
     next = waiting;
     await page.waitForURL("https://waitron.local/", { timeout: 8500 });

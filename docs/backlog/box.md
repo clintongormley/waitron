@@ -10,7 +10,7 @@ means that we need to ship Debian with a UI and chromium"). [B3 §9](../superpow
 calls for a full-screen browser on each box. The service and Chromium policy in
 `deploy/box/waitron-screen.*` use labwc. The Debian guest trial exposed the address bar
 under Cage with Ctrl+N (A2481, 27 December 2026). Before setup, the launcher opens
-`/box-screen` with the address and a code to scan from a phone. A saved setup claim
+`/box-screen` with the address and a code to scan from a phone. The page starts in Spanish. You can switch languages with the arrow keys or by selecting a language above the address. A saved setup claim
 can keep the screen on “This box is being set up” after the phone closes the page.
 The image still needs the service installed and enabled and the choice of Dashboard
 or till. Before enabling it, start the browser empty and restart it on the serving
