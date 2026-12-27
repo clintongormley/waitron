@@ -1612,6 +1612,12 @@ it("Stop access records the stop with the replacement after the permission reche
   const f = await installationFixture();
   try {
     const manager = await person("manager");
+    const outside = await outsideCookie(suite.db, manager.id);
+    const outsideSessions = () =>
+      suite.db
+        .select()
+        .from(dashboardSessions)
+        .where(eq(dashboardSessions.tokenHash, hashSessionToken(outside.split("=")[1]!)));
     const stops: number[] = [];
     const app = new Hono();
     mountCloudApi(
@@ -1685,6 +1691,7 @@ it("Stop access records the stop with the replacement after the permission reche
     await refreshing;
     expect((await revoking).status).toBe(403);
     expect(stops).toEqual([]);
+    expect(await outsideSessions()).toHaveLength(1);
     f.delay(async () => {});
     await suite.db
       .update(persons)
@@ -1692,6 +1699,7 @@ it("Stop access records the stop with the replacement after the permission reche
       .where(eq(persons.id, manager.id));
     expect((await send()).status).toBe(200);
     expect(stops).toEqual([0]);
+    expect(await outsideSessions()).toHaveLength(0);
     expect((await f.client.status()).installation?.state).toBe("revoked");
   } finally {
     await f.close();
@@ -2075,7 +2083,7 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
         ).json()
       ).isRemote,
     ).toBe(true);
-    for (const action of ["remote-access", "refresh"]) {
+    for (const action of ["refresh", "remote-access"]) {
       const result = await staff.request(
         "https://staff.example.test/management-api/cloud/" + action,
         {
@@ -2087,6 +2095,15 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
       expect(result.status).toBe(200);
       expect((await result.json()).isRemote).toBe(true);
     }
+    const oldSession = await staff.request(
+      "https://staff.example.test/management-api/cloud/status",
+      { headers },
+    );
+    expect(oldSession.status).toBe(401);
+    expect(
+      (await local.request("/management-api/cloud/status", { headers: { cookie: manager.cookie } }))
+        .status,
+    ).toBe(200);
   } finally {
     await f.close();
   }

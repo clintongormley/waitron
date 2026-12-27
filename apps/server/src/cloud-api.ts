@@ -10,6 +10,7 @@ import {
 } from "@waitron/db";
 import {
   authorizeManager,
+  endOutsideManagementSessions,
   requireFreshManagementSignIn,
   withPassiveManagementRead,
 } from "@waitron/identity";
@@ -92,6 +93,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       );
     return passive ? withPassiveManagementRead(check) : check();
   };
+  const endOutsideSessions = () => withTransaction(deps.db, endOutsideManagementSessions);
   const requireConfirmation = (c: Context) =>
     withTransaction(deps.db, (tx) => requireFreshManagementSignIn(tx, requireManagementSession(c)));
   const primary = () => {
@@ -379,6 +381,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         await authorize(c, true);
         primary();
         if (body.enabled) await requireConfirmation(c);
+        else await endOutsideSessions();
       });
       return c.json({
         ...status,
@@ -436,6 +439,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
                   await authorize(c, true);
                   await requireConfirmation(c);
                   await deps.replacement?.recordStop();
+                  await endOutsideSessions();
                 })
               : action === "start"
                 ? await client.start(
