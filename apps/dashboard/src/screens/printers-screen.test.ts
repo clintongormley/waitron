@@ -7581,7 +7581,9 @@ it("describes the named delivery failure and last success in sentences", async (
     [...summary!.querySelectorAll("wt-relative-time")].map((time) => time.getAttribute("datetime")),
   ).toEqual([lastDeliveryFailureAt, lastPrintAt]);
   expect(summary?.textContent).toContain("Hay 3 tickets en espera.");
-  expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")).not.toBeNull();
+  expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")?.textContent?.trim()).toBe(
+    "Hay 3 tickets en espera.",
+  );
 });
 
 it("names the box in a working printer's last print and shows the compact paper rows", async () => {
@@ -7641,6 +7643,7 @@ it("opens the selected printer’s jobs from its details and restores the saved 
   await flush(el);
   const see = q(el, "[data-test=see-waiting-print-jobs]");
   expect(see).not.toBeNull();
+  expect(see!.textContent?.trim()).toBe(t("printers.summary_waiting_one"));
   const detailPosition = navigationGuardFor(window)!.position;
   see!.click();
   await expect.poll(() => detailsOpen(el)).toBe(false);

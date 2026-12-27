@@ -34,6 +34,7 @@ export function secondCardQuestion(
   busy: boolean,
   back: () => void,
   take: () => void,
+  offline = false,
 ): TemplateResult {
   return html`<div class="tone" role="alert" data-pay-card-ask>
     <p class="tone-body">${t("bill_pay.card_in_progress_ask")}</p>
@@ -45,7 +46,7 @@ export function secondCardQuestion(
         variant="primary"
         data-pay-card-ask-take
         ${ignoreEarlyPress()}
-        .disabled=${busy}
+        .disabled=${busy || offline}
         @click=${take}
       >
         ${t("bill_pay.card_in_progress_take")}

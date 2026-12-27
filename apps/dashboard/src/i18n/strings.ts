@@ -2744,7 +2744,6 @@ export const en = {
   "printers.summary_waiting": "{count} tickets are waiting.",
   "printers.details_drawer_none": "None",
   "printers.details_portable": "Portable",
-  "printers.summary_see_jobs": "See them",
   "printers.queue_help":
     "Look for a printout by its name or filter by printer. Open a printout to see what was sent.",
   "printers.list_no_agent_sees": "No print agent can see it",
@@ -8376,7 +8375,6 @@ export const es: Record<StringKey, string> = {
   "printers.summary_waiting": "Hay {count} tickets en espera.",
   "printers.details_drawer_none": "Ninguno",
   "printers.details_portable": "Portátil",
-  "printers.summary_see_jobs": "Ver los trabajos",
   "printers.queue_help":
     "Busca un documento por su nombre o filtra por impresora. Abre un documento para ver lo que se envió.",
   "printers.list_no_agent_sees": "Ningún agente de impresión la detecta",

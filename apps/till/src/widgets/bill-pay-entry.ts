@@ -538,6 +538,7 @@ export class BillPayEntry {
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
       ${card || manual || this.pay.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
       actions: quietTenderActions(chargeLabel, this.pay.busy, this.opts.landscape().matches, {
+        offline: this.pay.boxOffline,
         message: line,
         defer: this.pay.deferredOffered.state === "offered" ? this.#deferred(true) : nothing,
         card:
@@ -771,6 +772,7 @@ export class BillPayEntry {
         "",
       disabled:
         this.pay.busy ||
+        this.pay.boxOffline ||
         own.size > 0 ||
         this.opts.askingSecondCard() ||
         !this.charge.canAsk() ||

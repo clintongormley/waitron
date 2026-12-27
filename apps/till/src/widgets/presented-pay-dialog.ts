@@ -180,6 +180,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ attribute: false }) equipmentErrors: Partial<Record<EquipmentRole, string>> = {};
   @property({ attribute: false }) readerReason: string | null = null;
   @property({ attribute: false }) readerHint: string | null = null;
+  @property({ type: Boolean }) boxOffline = false;
   @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
@@ -578,7 +579,7 @@ export class TillPresentedPayDialog extends LitElement {
       warnings: payRefusal(this.notice, "message"),
       recovery: recoveryLink(this.shownRefusal),
       busy: this.busy,
-      ready: this.takesCash && !this.#held("cash"),
+      ready: !this.boxOffline && this.takesCash && !this.#held("cash"),
       back: () => this.#backFromCash(),
       edited: () => this.#changed("tendered"),
       proceed: () => this.#take("cash"),
@@ -600,7 +601,7 @@ export class TillPresentedPayDialog extends LitElement {
       recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,
       busy: this.busy,
-      ready: this.#manualCard() !== undefined && !this.#held("manual"),
+      ready: !this.boxOffline && this.#manualCard() !== undefined && !this.#held("manual"),
       row: this.#landscape.matches,
       back: () => void this.#backFromManual(),
       decline: () => {
@@ -672,6 +673,7 @@ export class TillPresentedPayDialog extends LitElement {
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
+        offline: this.boxOffline,
         message: html`${payRefusal(this.notice, "message")}${footLine(
           orManagerFinalises(
             (this.readerMissing && missing) || this.#bottomMessage(),
@@ -781,7 +783,7 @@ export class TillPresentedPayDialog extends LitElement {
         data-presented-pay-resend
         ${ignoreEarlyPress()}
         .loading=${this.busy}
-        .disabled=${this.busy}
+        .disabled=${this.busy || this.boxOffline}
         @click=${() => this.#resend()}
       >
         ${t("action.confirm_payment")}

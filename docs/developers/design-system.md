@@ -811,7 +811,7 @@ table Pay puts the rows in the `result` slot of `till-paid-screen` to replace th
 When a card is still in progress, use [`secondCardPay()`](../../apps/till/src/widgets/quiet-pay.ts)
 for Table Pay's second-card question. Pass the header and tender settings, quoted charge, device sheet, payment list and
 `secondCardQuestion()` with its Back and Take another actions. The caller handles navigation
-and Cash where offered. Only **Take another** submits the card.
+and Cash where offered. Only **Take another** submits the card. Pass `boxOffline` to the panel and as the fourth argument to `secondCardQuestion()` to disable Cash and Take another while the box cannot answer.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default; `layout="row"`
 sets them side by side, makes every visible button on a line as tall as the line, and wraps one

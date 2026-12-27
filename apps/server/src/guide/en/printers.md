@@ -66,7 +66,7 @@ Ctrl-click **Edit…** in the row menu or **Edit** in the details window (Cmd-cl
 For a receipt printer, you can also Ctrl-click **Calibrate printer** in the details window.
 
 The status at the top tells you when the last job was sent and names a reported failure. If jobs are
-waiting, choose **See them** to open the **Print queue** for this printer. Under **Prints**,
+waiting, choose the waiting count to open the **Print queue** for this printer. Under **Prints**,
 look for the type of printout you need. Open a linked profile, department or station to check its
 assignment. Under **Connection**, check **Connected by** for the receipt printer's
 saved address or identifier.

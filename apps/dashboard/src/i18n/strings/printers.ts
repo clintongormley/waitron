@@ -76,7 +76,6 @@ export const catalanPrinters = {
   "printers.summary_waiting": "Hi ha {count} tiquets en espera.",
   "printers.details_drawer_none": "Cap",
   "printers.details_portable": "Portàtil",
-  "printers.summary_see_jobs": "Mostra els treballs",
   "printers.queue_help":
     "Cerca un document pel nom o filtra per impressora. Obre un document per veure què s’ha enviat.",
   "printers.list_no_agent_sees": "Cap agent d’impressió la detecta",

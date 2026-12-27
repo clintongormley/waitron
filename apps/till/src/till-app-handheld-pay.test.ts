@@ -516,6 +516,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect.soft(inDialog(el, "[data-pay-scope]")).toBeNull();
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
     const offline = await disconnect(el);
+    expect(inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
     const warning = inDialog(el, "wt-banner[data-no-box]")!;
     expect
       .soft(warning.getBoundingClientRect().left)
@@ -544,6 +545,28 @@ describe("till-app: paying a table from a handheld", () => {
     expect(takeBillPayment.mock.calls.length).toBeGreaterThan(1);
     for (const call of takeBillPayment.mock.calls)
       expect(call[1]).toEqual(takeBillPayment.mock.calls[0]![1]);
+  });
+
+  it("blocks confirmation while disconnected and restores it when the box answers", async () => {
+    const { el } = await shareTenderConfirmation();
+    await disconnect(el);
+    const confirm = () => inDialog(el, "[data-pay-confirm]")?.disabled;
+    expect(confirm()).toBe(true);
+    await el.router!.checkNow();
+    await expect.poll(confirm).toBe(false);
+  });
+
+  it.each(["cash", "manual"])("blocks an open %s form until the box answers", async (method) => {
+    const { el } = await mountApp(onPhone());
+    await pressPaySheet(el, await openPhoneTable(el));
+    await press(el, `[data-quiet-pay-${method}]`);
+    if (method === "cash") await type(el, "tendered", "120");
+    const disabled = () => inDialog(el, "[data-pay-continue]")?.disabled;
+    await expect.poll(disabled).toBe(false);
+    await disconnect(el);
+    expect(disabled()).toBe(true);
+    await el.router!.checkNow();
+    await expect.poll(disabled).toBe(false);
   });
 
   async function disconnect(el: TillApp) {
@@ -580,7 +603,16 @@ describe("till-app: paying a table from a handheld", () => {
         ? el.shadowRoot!.querySelector("till-presented-pay-dialog")
         : dialog(el);
       expect(pay).not.toBeNull();
+      const methods = () =>
+        ["card", "cash", "manual"].map(
+          (method) =>
+            pay!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+              `[data-quiet-pay-${method}]`,
+            )?.disabled,
+        );
+      await expect.poll(methods).toEqual([false, false, false]);
       await disconnect(el);
+      expect.soft(methods()).toEqual([true, true, true]);
       const notice = () => pay!.shadowRoot!.querySelector("wt-banner[data-no-box]");
       expect(notice()).not.toBeNull();
       expect.soft(notice()!.getBoundingClientRect().left).toBe(12);
@@ -596,6 +628,7 @@ describe("till-app: paying a table from a handheld", () => {
       );
       notice()!.shadowRoot!.querySelector<HTMLElement>("wt-button[part=action]")!.click();
       await expect.poll(notice).toBeNull();
+      expect(methods()).toEqual([false, false, false]);
       expect(sent()).toEqual([]);
     },
   );

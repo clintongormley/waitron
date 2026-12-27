@@ -180,6 +180,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) partyBills: readonly PartyBill[] = [];
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) itemCapture: BillBalance["captureWarning"] | null = null;
+  @property({ type: Boolean }) boxOffline = false;
   @property({ attribute: false }) boxNotice: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) notice: PayNotice | null = null;
   @property({ type: Boolean }) takesReaderCard = false;
@@ -281,7 +282,6 @@ export class TillBillPayDialog extends LitElement {
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
-
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
   #entryBaseline?: PaymentDraft;

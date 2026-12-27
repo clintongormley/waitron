@@ -466,6 +466,7 @@ export class BillPayCharge {
         )
           this.#send();
       },
+      this.pay.boxOffline,
     );
   }
 
@@ -641,7 +642,7 @@ export class BillPayCharge {
       crowded: this.opts.cashFit().crowded,
       recovery: recoveryLink(this.opts.shownRefusal()),
       busy: this.pay.busy,
-      ready,
+      ready: ready && !this.pay.boxOffline,
       back: () => this.opts.backFromChild("cash"),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
@@ -698,7 +699,11 @@ export class BillPayCharge {
         "message",
       ),
       busy: this.pay.busy,
-      ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
+      ready:
+        !this.pay.boxOffline &&
+        preview !== null &&
+        this.#manualCard() !== undefined &&
+        !receiptIncomplete,
       row: this.opts.landscape().matches,
       back: () => this.opts.backFromChild("other-card"),
       decline: () => {
@@ -784,6 +789,7 @@ export class BillPayCharge {
       busy: this.pay.busy,
       disabled:
         this.pay.busy ||
+        (this.pay.boxOffline && !this.pay.confirmationLocked) ||
         this.heldForEquipment(onReader) ||
         (ownReceiptAsked && !this.pay.confirmationLocked && this.pay.delivery.blocked),
       returnToCollection: this.pay.confirmationLocked ? this.pay.returnToCollection : undefined,

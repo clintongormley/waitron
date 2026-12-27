@@ -526,7 +526,6 @@ export const basquePrinters = {
   "printers.summary_printed": "Azken bidalketa: {time}.",
   "printers.summary_printed_box": "Azken bidalketa Waitron zerbitzariaren bidez: {time}.",
   "printers.summary_printed_via": "Azken bidalketa {agent} agentearen bidez: {time}.",
-  "printers.summary_see_jobs": "Ikusi",
   "printers.summary_waiting": "{count} tiket daude zain.",
   "printers.summary_waiting_one": "Tiket bat dago zain.",
   "printers.test_page_failed": "Ez da proba-orria inprimatu: {reason}",

@@ -234,7 +234,6 @@ export const galicianPrinters = {
   "printers.summary_waiting": "Hai {count} tíckets pendentes.",
   "printers.details_drawer_none": "Ningún",
   "printers.details_portable": "Portátil",
-  "printers.summary_see_jobs": "Amosa os traballos",
   "printers.queue_help":
     "Busca un documento polo nome ou filtra por impresora. Abre o documento para ver o que se enviou.",
   "printers.list_no_agent_sees": "Ningún axente de impresión a detecta",

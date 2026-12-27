@@ -2285,6 +2285,8 @@ pagament. En un compte ja presentat, **Efectiu** obri la mateixa pantalla per a 
 seua única pulsació cobra el pagament. **Arrere**, el botó Enrere del navegador o Escape tornen de
 seguida a **Cobra** i no cobren res.
 
+Si no es pot connectar amb el servidor, els botons de cobrament es desactiven fins que responga. Per a un pagament sense confirmar, pots continuar triant **Comprova-ho de nou**.
+
 Si el servidor no confirma el pagament en efectiu, tria **Comprova-ho de nou** abans de tornar a demanar els diners.
 
 En **Busca un compte**, obri el compte pendent. Si veus **Cobra**, tria esta opció.

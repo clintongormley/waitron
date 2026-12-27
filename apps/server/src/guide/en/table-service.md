@@ -2121,6 +2121,8 @@ keep the choices you made before choosing the method. On a bill already presente
 the same screen for the whole bill, and its one press takes the payment. **Back**, your browser's
 Back or Escape returns to **Pay** at once and takes nothing.
 
+When Pay says **Can’t reach the box**, the payment buttons are grey until the box answers. You can still choose **Check again** for an unconfirmed payment.
+
 If the box does not confirm the cash payment, choose **Check again** before asking for money again.
 
 In **Find a bill**, open the unpaid bill. If you see **Pay**, choose it.
