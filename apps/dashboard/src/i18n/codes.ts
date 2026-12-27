@@ -2354,7 +2354,7 @@ export const CODE_MESSAGES: Readonly<
       "Falten els articles d’este tiquet o factura i no es pot registrar la devolució.",
     "gl-ES":
       "Faltan os artigos deste tícket ou factura, polo que non se pode rexistrar a devolución.",
-    "eu-ES": "Tiket edo faktura honetako artikuluak falta dira eta ezin da itzulketa erregistratu.",
+    "eu-ES": "Tiket edo faktura honetako elementuak falta dira eta ezin da itzulketa erregistratu.",
   },
   "sale.correction_history_unusable": {
     en: "The earlier corrections to this receipt or invoice cannot be read.",

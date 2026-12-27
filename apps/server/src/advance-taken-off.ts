@@ -45,7 +45,7 @@ export interface TakenOffBy {
 }
 
 /**
- * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer the serving box,
+ * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer an issuer never taken over,
  * then the box taken over last. Within that box take the earliest sale
  * with a line deducting it that is neither a corrective nor the invoice of a bill since reopened,
  * whose money, an advance's payment included, moved to the reopened bill.

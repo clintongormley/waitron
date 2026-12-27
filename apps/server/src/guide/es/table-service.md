@@ -769,8 +769,6 @@ en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 
 ## Devolución desde un ticket {#give-money-back}
 
-Si Waitron indica que faltan los artículos del ticket o la factura, no puede registrar la devolución. No entregues el efectivo.
-
 En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
@@ -786,6 +784,8 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
+
+Si Waitron indica que faltan los artículos del ticket o de la factura, no puede registrar una devolución de platos ni de un importe. No entregues el efectivo.
 
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o

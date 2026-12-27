@@ -406,7 +406,8 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   the main box is refused, as before A2409 (run, 26 December 2026).
 - A box that takes charge back under its own id would still count as taken over: it could restate a
   version another box already restated, and the lists could name the wrong invoice for its own
-  corrections. No route to that was found (run, 26 December 2026, after a controlled and after an
+  corrections. The same ordering could select another box’s receipt for a deposit deducted on both
+  boxes (A2443, simulated return to the original id). No route to that was found (run, 26 December 2026, after a controlled and after an
   emergency takeover, once the old box's records were back): the main box's handover to the old box is
   refused `handover.destination_not_spare`, an offer signed by the main box and put to the old box
   itself `handover.not_a_spare`, and an emergency switch on the old box `node.read_only`. Reset and
