@@ -1,3 +1,4 @@
+import { navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
@@ -230,6 +231,54 @@ describe("A737 Find a bill page", () => {
       });
       expect(pageOf(el)).toBe(view);
       expect(getFindBill).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([390, 1280])(
+    "keeps Bills below a printer warning and selected on a second tap at %i px",
+    async (width) => {
+      await pageAt(width, 844);
+      try {
+        const { el, view } = await open(
+          {
+            getDeviceEquipment: vi.fn().mockResolvedValue({
+              ...receiptPrinterEquipment(),
+              notices: [
+                {
+                  owner: "box",
+                  key: "printer.ticket_failed:p1",
+                  code: "printer.ticket_failed",
+                  severity: "warning",
+                  params: { printer: "Kitchen", printerId: "p1" },
+                },
+              ],
+            }),
+          },
+          false,
+        );
+        el.parentElement!.style.blockSize = "100%";
+        const strip = el.shadowRoot!.querySelector("till-notice-strip")!;
+        const warning = strip.shadowRoot!.querySelector('[data-notice-tone="warning"]')!;
+        const title = view.shadowRoot!.querySelector("wt-top-bar")!;
+        expect(warning.getBoundingClientRect().height).toBeGreaterThan(0);
+        expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          warning.getBoundingClientRect().bottom,
+        );
+        const search = view
+          .shadowRoot!.querySelector('wt-input[name="search"]')!
+          .shadowRoot!.querySelector("input")!;
+        await userEvent.fill(page.elementLocator(search), "0091");
+        await navigate(el, "Bills");
+        await flush(el);
+        expect(pageOf(el)).toBe(view);
+        expect(search.value).toBe("0091");
+        const current = shell(el)!.shadowRoot!.querySelector(
+          '[data-floor-bar] > [aria-current="page"]',
+        );
+        expect(current?.textContent?.trim()).toBe(t("floor.bills"));
+      } finally {
+        await resetPage();
+      }
     },
   );
 

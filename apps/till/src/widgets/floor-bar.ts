@@ -267,6 +267,7 @@ export function navigationBar(
   emit: (type: string, detail: unknown) => void,
   bills?: boolean,
 ) {
+  const searching = shell.querySelector(':scope > till-find-bill-screen[slot="drill"]') !== null;
   const floor = (bills: boolean) => emit("screen-select", { screen: "floor", bills });
   return html`<footer
     role="presentation"
@@ -304,8 +305,8 @@ export function navigationBar(
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
-      aria-current=${bills === true ? "page" : nothing}
-      @click=${() => floor(true)}
+      aria-current=${searching || bills === true ? "page" : nothing}
+      @click=${searching ? undefined : () => floor(true)}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M5 3h12v18l-3-2-3 2-3-2-3 2zM8 8h6M8 12h6M19 6v13" />
