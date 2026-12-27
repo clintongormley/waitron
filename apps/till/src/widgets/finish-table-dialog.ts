@@ -169,6 +169,7 @@ export class TillFinishTableDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) approval: FinishingTable["approval"];
+  @property({ attribute: false }) serveSent?: () => Promise<void>;
   @property() table = "";
   @state() private picking: "reason" | "note" | null = null;
   @property({ attribute: false }) dishes: FinishingTable["dishes"] = [];

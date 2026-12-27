@@ -4853,6 +4853,11 @@ export class TillApp extends TillStartup {
 
   #createFinishActions(app: TillApp) {
     const host: FinishTableHost = {
+      ordersToServe: () =>
+        app.capabilities.includes("hand-over-orders") && !app.currentOrdersUnread
+          ? app.currentOrders
+          : null,
+      partyRequest: (...args) => app.#tableChecks.partyRequest(...args),
       get viewOptions() {
         return app.viewOptions;
       },

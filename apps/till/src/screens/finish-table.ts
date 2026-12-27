@@ -1,3 +1,6 @@
+import type { CurrentOrders } from "../api/kitchen-api.js";
+import type { CancelCreditHost } from "./cancel-credit.js";
+import { serveAtFinish } from "./serve-at-finish.js";
 import { dishRefund, finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
@@ -51,7 +54,8 @@ import {
 } from "./finish-paid-bills.js";
 import type { TillApp } from "../till-app.js";
 
-export interface FinishTableHost {
+export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> {
+  ordersToServe(): CurrentOrders | null;
   readonly viewOptions: TillApp["viewOptions"];
   readonly api: TillApi;
   readonly operatorSession: number;
@@ -937,6 +941,7 @@ export class FinishTable {
       open === null
         ? nothing
         : html`<till-finish-table-dialog
+            .serveSent=${serveAtFinish(this.host, open)}
             .table=${this.host.tableTitle()}
             .dishes=${open.dishes}
             .refunds=${open.refunds}

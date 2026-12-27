@@ -1,3 +1,4 @@
+import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { balanceOf, cardPaymentOf, paymentOf } from "../test/bill-pay-app.js";
@@ -762,6 +763,85 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     if (dialog) await slidIn(slideOf(dialog).sheet);
     return dialog;
   }
+  async function serveFromFinish(revision = 3, handsOver = true, released = true) {
+    const bill = {
+      released,
+      workingOrderId: "wo-check",
+      quantity: "2.000",
+      servedQuantity: "1.000",
+    };
+    const orders = sentCurrent(
+      [sentDish("line-2", bill), sentDish("other", bill)],
+      [
+        sentGroup(
+          "group",
+          [sentDish("line-3", bill), sentDish("held", { ...bill, released: false })],
+          { state: "fired" },
+        ),
+      ],
+    );
+    const { el } = await mountFinish({
+      getTill: vi
+        .fn()
+        .mockResolvedValue({
+          ...till,
+          capabilities: [
+            ...till.capabilities,
+            "take-cash",
+            ...(handsOver ? ["hand-over-orders"] : []),
+          ],
+        }),
+      readCurrentOrders: vi.fn().mockResolvedValue({ ...orders, revision }),
+      finishTable: vi
+        .fn()
+        .mockRejectedValue(refusal(["line-2", "line-3", "held"].map((id) => dish(id, "wo-check")))),
+      markServed: vi.fn().mockResolvedValue({ revision: 4 }),
+    });
+    const dialog = await openFinish(el);
+    return { el, dialog: dialog! };
+  }
+
+  it.each([
+    [2, true, true],
+    [3, false, true],
+    [3, true, false],
+  ] as const)(
+    "hides Serve Bill 2 at revision %i, handover %s, released %s",
+    async (revision, handsOver, released) => {
+      const { dialog } = await serveFromFinish(revision, handsOver, released);
+      expect(dialog.serveSent).toBeUndefined();
+    },
+  );
+
+  it("keeps the sheet open if Serve Bill 2 is refused", async () => {
+    const { dialog } = await serveFromFinish();
+    vi.mocked(api.markServed).mockRejectedValueOnce({ code: "group.line_held" });
+    await dialog.serveSent!();
+    await dialog.updateComplete;
+    expect(dialog.refusal).toBe(codeMessage("group.line_held"));
+    expect(dialog.busy).toBe(false);
+  });
+
+  it("can Serve Bill 2 from Bill 1 without cancelling, refunding or finishing again", async () => {
+    const { el, dialog } = await serveFromFinish();
+    expect(tableOrder(el)!.orderId).toBe("wo-4");
+    expect(dialog.serveSent).toBeTypeOf("function");
+    await dialog.serveSent!();
+    await flush(el, 8);
+    expect(api.markServed).toHaveBeenCalledExactlyOnceWith(
+      "v1",
+      [
+        { lineId: "line-2", quantity: "1" },
+        { lineId: "line-3", quantity: "1" },
+      ],
+      { submissionId: expect.any(String), expectedPartyRevision: 3 },
+    );
+    expect(finishDialog(el)).toBeNull();
+    expect(tableOrder(el)!.orderId).toBe("wo-4");
+    expect(api.finishTable).toHaveBeenCalledOnce();
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
+
   async function choose(el: TillApp, refund = false) {
     const dialog = finishDialog(el)!;
     expect(dialog).not.toBeNull();
