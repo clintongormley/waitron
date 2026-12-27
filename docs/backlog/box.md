@@ -80,9 +80,16 @@ Three parts:
 installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
-  Waits for the owner.
-- **Do that by itself at night**, the spare box first, with an alert when an update is stuck. Waits
-  for the owner.
+  Built: the disk has room for two systems, and starts through Debian's signed files. Open, in the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the second system's disk key
+  (PR B1), the update itself with its trial start (PR B2), then the button on Box status for managers
+  and administrators (PR C). B2 and C wait for part of the installer for real machines (B3-REAL).
+- **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
+  version the box was installed with.
+- **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only
+  the main box.
+- **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
+  upgrades already have.
 - **Hear about Debian's fixes to the containers' base images.** Dependabot reports only new Node
   versions. A rebuild under the same name, of the Node image or of the tunnel's
   `debian:trixie-slim`, reaches a box with the next Waitron release, and nothing tells us it is
@@ -123,7 +130,9 @@ virtual box. A signed numbered release-to-release upgrade and physical-box quali
 written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md);
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). Still open: the rehearsal
 `upgrade-goes-back` in the emulator, before which no version is published, and the whole path on a real box
-with a signed offer.
+with a signed offer. After a power cut while Restore puts the old data back, the box can refuse with "paired
+upgrades are not available", and Docker does not start (seen in the emulator, `upgrade-power-cut`). Being
+fixed before any version is published.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the
@@ -452,7 +461,7 @@ silent once the old address stops answering.
 
 The owner asked on 2026-11-10 at 17:17: “for go live we should support ARM too”. At 21:45: “arm is slow to build and can wait until we are ready to go live. backlog it for now”. Start when go-live is near.
 
-The 10 November `docker manifest inspect ghcr.io/clintongormley/waitron:main` result lists linux/amd64 and an unknown/unknown descriptor, with no arm64 entry. Image builds select `linux/amd64` in `.github/workflows/ci.yml:4475`, `:4528`, `:4547` and `.github/workflows/image-smoke.yml:144`, `:159`. The installer selects amd64 packages in `deploy/box/mkosi.conf:13` and `:24`, an amd64 repository in `deploy/box/build.sh:17`, and x86 firmware in `deploy/box/firmware-image.sh:26`.
+The 10 November `docker manifest inspect ghcr.io/clintongormley/waitron:main` result lists linux/amd64 and an unknown/unknown descriptor, with no arm64 entry. Image builds select `linux/amd64` in `.github/workflows/ci.yml:4475`, `:4528`, `:4547` and `.github/workflows/image-smoke.yml:144`, `:159`. The installer selects amd64 packages in `deploy/box/mkosi.conf:13`, an amd64 repository in `deploy/box/build.sh:17`, and amd64 start files in `deploy/box/build.sh:40-50`.
 
 Plan one multi-platform application image with arm64 smoke, and an arm64 installer that reaches setup in its emulator. Measure build cost and name the shared CI caches it competes with. Keep actual ARM hardware qualification distinct from emulator results.
 
@@ -481,14 +490,18 @@ The [network display](https://github.com/clintongormley/waitron/blob/465e5915389
 The development console shows Spanish and English together, names the checked venue and warns when its tag marks it Live; missing or unusable tags leave Live status unknown. It returns through a one-time EFI boot choice after 15 seconds. Keys pause it until 120 seconds without typing. The `existing-stick` rig completes Prepare, waits for the real startup counter to clear, and requires a continuous return with USB attached, unchanged disk hash before installed startup, unchanged chip unlock and `/health`. The graphical warning, reinstall controls and physical qualification remain open. [Return cut](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-b3-18b-firmware-return.md).
 
 **2026-11-11 development rehearsal:** the [recipe and installed boot checks](../../bench/box-installer/README.md)
-install five btrfs areas inside LUKS2 onto a second virtual disk. The first disk boot retains a recovery
+install six btrfs areas inside LUKS2 onto a second virtual disk. The first disk boot retains a recovery
 key and seals against a virtual TPM, then requests a restart with Docker stopped. Two subsequent
 chip-unlocked boots must remove the empty password and reach setup; the rig independently checks
 that the retained key opens the disk read-only. Setup hides/refuses Demo and retains Prepare, Live
 and Join or recover; the rehearsal opens Prepare’s administrator form.
-This remains an unsigned, disposable development image, with no theft-protection or release-readiness
-claim. Signed boot/Secure Boot, parent experiments (b) and (i), failure/recovery screens, key sheets,
-update resealing and real stick/box/Android checks remain release gates. B3 remains 0/6 parent slices
+This remains a disposable development image, with no theft-protection or release-readiness
+claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
+Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
+update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
+a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds
+each, and every whole request inside 14; the emulator lengthens them (A2412). B3 remains 0/6 parent slices
 complete. A950 cuts 4+ can reassess their startup dependency once this cut lands;
 other prerequisites still apply. [Startup plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-11-10-b3-15-retained-key-startup.md).
 
@@ -687,7 +700,7 @@ Mac with Docker Desktop on 2026-11-10. Later that day,
 `installed-setup`, including USB-source installation and two disk-only starts. The other
 declared rig cases still need their runners. The 11 November B3-15 development cut adds a virtual
 TPM to `installed-setup`, encrypted-root mount checks and actual retained-key enrollment/unlock
-adapters. Signed boot/Secure Boot, root ownership qualification beyond this disposable rig,
+adapters. Secure Boot on physical machines, root ownership qualification beyond this disposable rig,
 real power cuts, the remaining seal experiments and slice-1 measurements stay open.
 PR 2 left for later, from its plan's "Out": the preboot screen and the words for the `explain`
 answer; the public CA download and its help page; the key-use record

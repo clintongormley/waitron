@@ -55,6 +55,11 @@ function bootFailures(expected, observed) {
   return failures;
 }
 
+/** Whether every chip key is bound to all five start registers. */
+export const chipKeysSealed = ({ tpmSlots, tpmPcrs }) =>
+  tpmPcrs?.length === tpmSlots &&
+  tpmPcrs.every((registers) => JSON.stringify(registers) === "[5,7,8,9,15]");
+
 export function installedFailures(expected, installedUuid, first, again) {
   const failures = [];
   for (const boot of [first, again]) {
@@ -99,9 +104,9 @@ export function installedFailures(expected, installedUuid, first, again) {
       disk?.action !== "ready" ||
       disk.openedBy !== "chip" ||
       disk.emptyPassword !== false ||
-      disk.keySlots !== 2 ||
-      disk.tpmSlots !== 1 ||
-      JSON.stringify(disk.tpmPcrs) !== "[5,7,8,9,15]"
+      ![1, 2].includes(disk.tpmSlots) ||
+      disk.keySlots !== disk.tpmSlots + 1 ||
+      !chipKeysSealed(disk)
     )
       failures.push("disk-startup");
     const sizes = boot.partitionBytes;
@@ -115,7 +120,7 @@ export function installedFailures(expected, installedUuid, first, again) {
     if (boot.writerAbsent !== true) failures.push("installer-present");
     if (
       JSON.stringify([...boot.areas].sort()) !==
-      '["@host-state","@images","@logs","@rootfs","@volumes"]'
+      '["@host-state","@images","@logs","@opt","@rootfs-a","@volumes"]'
     )
       failures.push("areas");
   }
@@ -124,12 +129,20 @@ export function installedFailures(expected, installedUuid, first, again) {
   return [...new Set(failures)];
 }
 
+// The console's login prompt has no line end, so a marker can stand right behind it.
 export function rigLine(serial, prefix) {
   return stripVTControlCharacters(serial)
     .split(/\r?\n/)
     .slice(0, -1)
+    .map((line) => line.replace(/^\S+ login: /, ""))
     .find((line) => line.startsWith(prefix))
     ?.slice(prefix.length);
+}
+
+/** Shell text that prints one digest over `files`, or no marker when any of them cannot be read.
+ * It goes into a systemd unit, so it uses no shell variables. */
+export function bootMeasurement(files) {
+  return `if sha256sum ${files} >/dev/null; then echo B3_MEASURED:$(sha256sum ${files} | sha256sum | cut -d" " -f1); fi`;
 }
 
 export function installSucceeded(serial) {

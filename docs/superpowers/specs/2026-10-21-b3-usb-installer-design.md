@@ -395,6 +395,11 @@ nothing the wizard asks: not the name, not new-venue-or-spare (A947), not the fi
 
 ## 6. The disk the installer writes
 
+> **2026-12-26 (A2412):** the installer now leaves room for a second system. `@rootfs` below is now
+> `@rootfs-a`, and a sixth part, `@opt`, is mounted at `/opt` and is meant to be shared by both
+> systems. The kernel and startup image are in `/boot/a`. `@rootfs-b` and `/boot/b` are not made yet:
+> the update command will make them. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+
 **My call**, built so A950 can snapshot the venue without the operating system and roll back one
 without the other. Two words used below: a **LUKS2 container** is the standard Linux format for an
 encrypted part of a disk; **btrfs** is a Linux filesystem that can take instant snapshots, and its
@@ -580,6 +585,11 @@ the disk never leaves the box between the two steps. Slice 1 measures what the r
 cost, so the call can be revisited with a number.
 
 ### 7.4 Updates that change the start-up
+
+> **2026-12-26 (A2412):** the plan updates a second copy of the system and works out that copy's disk
+> key before the restart, so it uses no temporary seal. Built so far: the disk check accepts one chip
+> key for each of two systems, and the start menu can start the other system once. Not built: the
+> update command, which makes the copy and adds its key. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A new kernel, startup image or boot loader changes registers 8 and 9 (P36), and a change to the
 firmware's certificate lists changes register 7 (P43) — including Microsoft's 2026 certificate
@@ -898,6 +908,11 @@ is checked in slice 6 and set before it ships; the card says how for anyone else
 installer once with Secure Boot off and once with no virtual TPM, and expects both refusals.
 
 ## 8. The box's operating system
+
+> **2026-12-26 (A2412):** Debian's signed start files are copied into the image, not installed as
+> packages, so `apt` on a box does not replace them. The menu starts the kernel and startup image in
+> `/boot/a`, not the ones at the top of `/boot` where Debian's packages put theirs. Updating Debian on
+> a second copy of the system is planned, not built. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 What the ready-made disk holds, beyond Debian 13's base — each one named, because an image tool
 installs the packages its recipe names, and a minimal recipe leaves out packages Debian's own
@@ -1495,6 +1510,11 @@ A950 designs how a box upgrades; this design says only where it learns a release
   releases.
 
 ## 15. Secure Boot
+
+> **2026-12-26 (A2412):** the installer and the USB stick now use Debian's signed shim (the small
+> loader below), GRUB and kernel. The startup image and the menu are not signed; the disk key's
+> registers 8 and 9 cover them (§7.2). Still open: both tests on real machines listed below.
+> [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 **The box keeps Secure Boot on.** Debian boots with it on through a small loader signed by
 Microsoft (P18). A custom image keeps that only if it uses Debian's signed loader, GRUB and kernel

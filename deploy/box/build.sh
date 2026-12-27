@@ -25,12 +25,32 @@ packages=(
   --package='docker-buildx-plugin=0.39.0-1~debian.13~trixie'
 )
 cd "$output"
-timeout -k 10 600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
+timeout -k 10 3600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
   --output-directory="$output" "${packages[@]}" build
 root="$output/recipe-root"
 install -d -m 0755 "$root/app/third-party"
 chroot "$root" sh -c 'tar -chf - /usr/share/doc/*/copyright /usr/share/common-licenses/*' \
   | tar -xf - -C "$root/app/third-party"
+# Debian's signed start files are copied, never installed: apt on a box would replace them and break
+# the disk key. shim-unsigned is here only for shim's full licence text. The box is amd64 whatever
+# machine builds it, so apt gets lists of its own.
+mkdir -p "$output/start-files/apt/lists/partial" "$output/start-files/apt/cache/archives/partial"
+(
+  cd "$output/start-files"
+  apt=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20
+    -o APT::Architecture=amd64 -o APT::Architectures=amd64
+    -o Dir::State::lists="$PWD/apt/lists" -o Dir::Cache="$PWD/apt/cache")
+  timeout -k 10 180 apt-get "${apt[@]}" update
+  timeout -k 10 180 apt-get "${apt[@]}" download \
+    shim-signed shim-unsigned shim-helpers-amd64-signed grub-efi-amd64-signed
+  for package in ./*.deb; do dpkg-deb -x "$package" files; done
+  efi="$root/usr/local/lib/waitron/efi"
+  install -D -m 0644 files/usr/lib/shim/shimx64.efi.signed "$efi/BOOTX64.EFI"
+  install -m 0644 files/usr/lib/shim/mmx64.efi.signed "$efi/mmx64.efi"
+  install -m 0644 files/usr/lib/grub/x86_64-efi-signed/grubx64.efi.signed "$efi/grubx64.efi"
+  tar -cf - files/usr/share/doc/*/copyright \
+    | tar -xf - -C "$root/app/third-party" --strip-components=1
+)
 install -d -m 0755 "$root/opt/waitron" "$root/etc/dracut.conf.d"
 install -D -m 0755 "$repo/deploy/box/start-dev.sh" "$root/usr/local/sbin/waitron-dev-start"
 install -D -m 0644 "$repo/deploy/box/waitron-dev.service" "$root/etc/systemd/system/waitron-dev.service"
@@ -119,7 +139,7 @@ printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisab
   > "$root/etc/systemd/system-preset/00-waitron.preset"
 systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
 kernel="$(basename "$root"/usr/lib/modules/*)"
-timeout -k 10 180 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
+timeout -k 10 1800 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
 cp "$root/boot/vmlinuz-$kernel" "$output/kernel"
 cp "$root/boot/initrd.img-$kernel" "$output/initrd"
 uuid="$(cat /proc/sys/kernel/random/uuid)"
@@ -134,4 +154,5 @@ B3_RECIPE_IMAGE="$output/waitron-box-dev.img" B3_POPULATE=1 \
 bash "$repo/deploy/box/firmware-image.sh" "$root" "$output/waitron-box-dev.img" "$output/waitron-install-dev.img"
 sha256sum "$output/waitron-install-dev.img" "$output/waitron-box-dev.img" "$output/kernel" "$output/initrd" > "$output/SHA256SUMS"
 chroot "$root" dpkg-query -W > "$output/packages.txt"
+for package in "$output"/start-files/*.deb; do dpkg-deb -W "$package"; done >> "$output/packages.txt"
 printf 'Recipe assembled at %s\n' "$output"

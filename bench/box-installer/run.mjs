@@ -17,11 +17,13 @@ import { parseRigArgs } from "../../scripts/box/rig-contract.mjs";
 import {
   recipeFailures,
   installedFailures,
+  chipKeysSealed,
   rigLine,
   installSucceeded,
   bootstrapSucceeded,
   dockerStarted,
   bootHasOrderingCycle,
+  bootMeasurement,
 } from "../../scripts/box/recipe-setup.mjs";
 
 import {
@@ -34,6 +36,26 @@ import { stayedUpCheck } from "./upgrade.mjs";
 const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
 const upgradeCase = ["upgrade-manual", "upgrade-power-cut"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
+// An emulated PC is slower than a real box, so the rehearsal lifts these limits inside it.
+// Each entry ends with how many lines of the file hold the limit.
+const liftedLimits = [
+  ["/opt/waitron-host/box/network-manager.mjs", "budget = 3000", "budget = 12000", 1],
+  ["/opt/waitron-host/box/network-host.mjs", "budget: 12000", "budget: 50000", 1],
+  ["/opt/waitron-host/box/network-change.mjs", "budget: 12000", "budget: 50000", 2],
+  [
+    "/usr/local/lib/waitron/waitron-box.sh",
+    "14000 - (arrived - began)",
+    "55000 - (arrived - began)",
+    1,
+  ],
+];
+// The second start finds them already lifted.
+const liftLimits = liftedLimits
+  .map(
+    ([file, from, to, count]) =>
+      `{ sed -i "s/${from}/${to}/" ${file} && [ "$(grep -c "${to}" ${file})" = ${count} ]; } || { echo "B3_LIMIT_MISSING:${file} ${from}"; exit 1; }`,
+  )
+  .join("; ");
 const started = Date.now();
 if (
   caseName === "installed-setup" ||
@@ -190,7 +212,7 @@ const ready = new Promise((resolveReady, reject) => {
 const timer = setTimeout(() => {
   error = new Error("guest deadline");
   child.kill("SIGTERM");
-}, 600000);
+}, 3600000);
 try {
   await ready;
   if (populate) {
@@ -342,7 +364,9 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   };
   const common = [
     "-machine",
-    "q35,accel=tcg",
+    "q35,smm=on,accel=tcg",
+    "-global",
+    "driver=cfi.pflash01,property=secure,value=on",
     "-cpu",
     "max",
     "-m",
@@ -357,7 +381,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     "type=1,product=Waitron-B3-dev",
   ];
   const vars = join(runDir, "persistent-vars.fd");
-  await copyFile("/usr/share/OVMF/OVMF_VARS_4M.fd", vars);
+  await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
   async function retainedKeyProof(target, proof, root, diskUuid) {
     const mounted = join(root, "read-proof");
     const unlocked = join(root, "unlocked");
@@ -487,9 +511,13 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     ]);
   }
   let usbDrive;
+  const measuredFiles =
+    "/boot/a/vmlinuz /boot/a/initrd.img /boot/a/start.cfg " +
+    ["BOOTX64.EFI", "grubx64.efi", "mmx64.efi", "grub.cfg"]
+      .map((file) => `/boot/efi/EFI/BOOT/${file}`)
+      .join(" ");
   const pcrRead = "echo B3_PCRS:$(tpm2_pcrread sha256:5,7,8,9,15 | base64 -w0)";
-  const bootRead =
-    'echo B3_MEASURED:$(sha256sum /boot/vmlinuz-* /boot/initrd.img-* /boot/efi/EFI/BOOT/BOOTX64.EFI | sha256sum | cut -d" " -f1)';
+  const bootRead = bootMeasurement(measuredFiles);
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
@@ -507,7 +535,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       "-monitor",
       `unix:${monitor},server=on,wait=off`,
       "-drive",
-      "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd",
+      "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.secboot.fd",
       "-drive",
       `if=pflash,format=raw,file=${vars}`,
     ];
@@ -573,22 +601,22 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       );
       const copy =
         "mkdir -m 0700 /run/b3-key-proof; mount /dev/vdb /run/b3-key-proof; cp /var/lib/waitron-host/disk-recovery/*.json /run/b3-key-proof/; sync; umount /run/b3-key-proof";
-      const clock = `const fs=require("node:fs"),net=require("node:net"); const p="/run/waitron-box/box.sock"; const s=fs.statSync(p); if(s.uid!==0||s.gid!==10001||(s.mode&511)!==432)throw Error("socket permissions"); const c=net.connect(p); let text=""; c.setTimeout(2000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>c.write("clock.status\\n"));c.on("data",b=>text+=b);c.on("end",()=>{if(JSON.parse(text).ok!==true)throw Error(text);console.log("B3_CLOCK:"+text.trim())});c.on("error",e=>{throw e})`;
-      const deny = `const net=require("node:net");const c=net.connect("/run/waitron-box/box.sock");c.setTimeout(2000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>{c.destroy();process.exitCode=1});c.on("error",e=>{if(e.code!=="EACCES")throw e;console.log("B3_SOCKET_DENIED:EACCES")})`;
+      const clock = `const fs=require("node:fs"),net=require("node:net"); const p="/run/waitron-box/box.sock"; const s=fs.statSync(p); if(s.uid!==0||s.gid!==10001||(s.mode&511)!==432)throw Error("socket permissions"); const c=net.connect(p); let text=""; c.setTimeout(30000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>c.write("clock.status\\n"));c.on("data",b=>text+=b);c.on("end",()=>{if(JSON.parse(text).ok!==true)throw Error(text);console.log("B3_CLOCK:"+text.trim())});c.on("error",e=>{throw e})`;
+      const deny = `const net=require("node:net");const c=net.connect("/run/waitron-box/box.sock");c.setTimeout(30000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>{c.destroy();process.exitCode=1});c.on("error",e=>{if(e.code!=="EACCES")throw e;console.log("B3_SOCKET_DENIED:EACCES")})`;
       const probe = (code, denied = false) =>
         `printf %%s ${Buffer.from(code).toString("base64")} | base64 -d | ${denied ? "setpriv --reuid=65534 --regid=65534 --clear-groups " : ""}node`;
-      const network = `const net=require("node:net"),os=require("node:os");const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(5000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>c.write('network.read {"actor":{"source":"server"}}\\n'));c.on("data",b=>text+=b);c.on("end",()=>console.log("B3_NETWORK:"+JSON.stringify({reply:JSON.parse(text),interfaces:os.networkInterfaces()})));c.on("error",e=>{throw e});`;
+      const network = `const net=require("node:net"),os=require("node:os");const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(60000,()=>{c.destroy();process.exitCode=1});c.on("connect",()=>c.write('network.read {"actor":{"source":"server"}}\\n'));c.on("data",b=>text+=b);c.on("end",()=>console.log("B3_NETWORK:"+JSON.stringify({reply:JSON.parse(text),interfaces:os.networkInterfaces()})));c.on("error",e=>{throw e});`;
       const networkProbe = `printf %%s ${Buffer.from(network).toString("base64")} | base64 -d | setpriv --reuid=10001 --regid=10001 --clear-groups node`;
-      const networkOperations = `const net=require("node:net");const ask=line=>new Promise((resolve,reject)=>{const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(5000,()=>{c.destroy();reject(Error("host deadline"))});c.on("connect",()=>c.write(line+"\\n"));c.on("data",b=>text+=b);c.on("end",()=>resolve(JSON.parse(text)));c.on("error",reject)});(async()=>{const actor={source:"person",person:"rehearsal-owner"};const scan=await ask("network.scan "+JSON.stringify({actor}));const join=await ask("network.join "+JSON.stringify({ssidHex:"41",keyMgmt:"wpa-psk",psk:"rehearsal-password",hidden:false,actor}));const forget=await ask("network.forget "+JSON.stringify({ssidHex:"42",actor}));console.log("B3_NETWORK_OPS:"+JSON.stringify({scan,join,forget}))})().catch(e=>{console.error(e);process.exitCode=1});`;
+      const networkOperations = `const net=require("node:net");const ask=line=>new Promise((resolve,reject)=>{const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(60000,()=>{c.destroy();reject(Error("host deadline"))});c.on("connect",()=>c.write(line+"\\n"));c.on("data",b=>text+=b);c.on("end",()=>resolve(JSON.parse(text)));c.on("error",reject)});(async()=>{const actor={source:"person",person:"rehearsal-owner"};const scan=await ask("network.scan "+JSON.stringify({actor}));const join=await ask("network.join "+JSON.stringify({ssidHex:"41",keyMgmt:"wpa-psk",psk:"rehearsal-password",hidden:false,actor}));const forget=await ask("network.forget "+JSON.stringify({ssidHex:"42",actor}));console.log("B3_NETWORK_OPS:"+JSON.stringify({scan,join,forget}))})().catch(e=>{console.error(e);process.exitCode=1});`;
       const reconcile = `
 const fs=require("node:fs"),cp=require("node:child_process"),net=require("node:net");
 const profile="/etc/NetworkManager/system-connections/b3-rehearsal.nmconnection",copy="/boot/waitron-recovery/wifi.json";
-const measured=()=>cp.execFileSync("sh",["-ec",'sha256sum /boot/vmlinuz-* /boot/initrd.img-* /boot/efi/EFI/BOOT/BOOTX64.EFI'],{encoding:"utf8"});
+const measured=()=>cp.execFileSync("sh",["-ec",'sha256sum ${measuredFiles}'],{encoding:"utf8"});
 const before=measured(),startupCopy=${name === "again" ? 'JSON.parse(fs.readFileSync(copy)).psk==="startup-password"' : "true"};
 const load=password=>{fs.writeFileSync(profile,"[connection]\\nid=B3 rehearsal\\nuuid=22222222-2222-4222-8222-222222222222\\ntype=wifi\\nautoconnect=true\\ninterface-name=wlan-missing\\n[wifi]\\nmode=infrastructure\\nssid=65;\\n[wifi-security]\\nkey-mgmt=wpa-psk\\npsk="+password+"\\n[ipv4]\\nmethod=auto\\n",{mode:384});cp.execFileSync("nmcli",["connection","load",profile]);};
 const readStatus=()=>new Promise((resolve,reject)=>{
   const c=net.connect("/run/waitron-box/box.sock");let text="";
-  c.setTimeout(5000,()=>{c.destroy();reject(Error("live status deadline"))});
+  c.setTimeout(60000,()=>{c.destroy();reject(Error("live status deadline"))});
   c.on("connect",()=>c.write('network.read {"actor":{"source":"server"}}\\n'));
   c.on("data",b=>text+=b);c.on("end",()=>resolve(JSON.parse(text)));c.on("error",reject);
 });
@@ -599,7 +627,7 @@ const observe=async(label,check)=>{
     const status=await readStatus();
     if(status.ok===true&&check(value,status))return Date.now()-began;
     await new Promise(resolve=>setTimeout(resolve,100));
-  } while(Date.now()-began<10000);
+  } while(Date.now()-began<180000);
   throw Error("live network copy deadline: "+label);
 };
 (async()=>{
@@ -626,7 +654,7 @@ console.log("B3_NETWORK_MONITOR:"+JSON.stringify({created:true,changed:true,dele
 cp.execFileSync("systemctl",["stop","waitron-network-monitor.service"]);
 load("rehearsal-password");cp.execFileSync("systemctl",["restart","waitron-network-change.service"]);
 const saved=JSON.parse(fs.readFileSync(copy)),savedCopy=saved.ssidHex==="41"&&saved.psk==="rehearsal-password";
-const reply=await new Promise((resolve,reject)=>{const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(5000,()=>{c.destroy();reject(Error("forget deadline"))});c.on("connect",()=>c.write('network.forget {"ssidHex":"41","actor":{"source":"person","person":"rehearsal-owner"}}\\n'));c.on("data",b=>text+=b);c.on("end",()=>resolve(JSON.parse(text)));c.on("error",reject)});
+const reply=await new Promise((resolve,reject)=>{const c=net.connect("/run/waitron-box/box.sock");let text="";c.setTimeout(60000,()=>{c.destroy();reject(Error("forget deadline"))});c.on("connect",()=>c.write('network.forget {"ssidHex":"41","actor":{"source":"person","person":"rehearsal-owner"}}\\n'));c.on("data",b=>text+=b);c.on("end",()=>resolve(JSON.parse(text)));c.on("error",reject)});
 if(reply.ok!==true)throw Error("saved forget refused");cp.execFileSync("systemctl",["start","waitron-network-change.service"]);
 const state=JSON.parse(fs.readFileSync("/var/lib/waitron-host/network.json"));
 const forgotten=!fs.existsSync(copy)&&!fs.existsSync(profile)&&state.change.kind==="forget"&&state.change.state==="applied"&&state.bootCopy.state==="absent";
@@ -637,17 +665,18 @@ load("startup-password");
 console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupCopy,measuredUnchanged:before===measured()}));
 })().catch(e=>{console.error(e);process.exitCode=1});`;
       const reconcileProbe = probe(reconcile);
-      const usbProbe = name === "drive" ? `; ${probe(usbGuestScript(usbDrive.fileName))}` : "";
       const checks =
-        `; ${networkProbe}; ${reconcileProbe}` +
-        (caseName === "existing-stick"
-          ? `; ${probe(clock)}; ${probe(deny, true)}${name === "again" ? `; ${probe(stayedUpCheck)}` : ""}`
-          : "");
+        name === "drive"
+          ? `; ${probe(usbGuestScript(usbDrive.fileName))}`
+          : `; ${liftLimits}; ${networkProbe}; ${reconcileProbe}` +
+            (caseName === "existing-stick"
+              ? `; ${probe(clock)}; ${probe(deny, true)}${name === "again" ? `; ${probe(stayedUpCheck)}` : ""}`
+              : "");
       const returned =
-        "curl -kfsS --max-time 10 https://127.0.0.1/health >/run/b3-health.json; echo B3_RETURN_HEALTH:$(cat /run/b3-health.json); echo B3_RETURN_READY";
+        "curl -kfsS --max-time 60 https://127.0.0.1/health >/run/b3-health.json; echo B3_RETURN_HEALTH:$(cat /run/b3-health.json); echo B3_RETURN_READY";
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${usbProbe}${checks}`}'\n`).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${checks}`}'\n`).toString("base64")}`,
       );
     }
     await writeFile(join(runDir, `${name}-args.json`), JSON.stringify(args));
@@ -847,7 +876,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     const before = await diskHash(target);
     let failure;
     try {
-      const guest = await boot("refused", true, "install.refused:occupied", 300000);
+      const guest = await boot("refused", true, "install.refused:occupied", 1500000);
       await guest.stop();
     } catch (error) {
       failure = error;
@@ -857,19 +886,19 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     if (failure) throw failure;
     await writeFile(join(runDir, "refusal.json"), JSON.stringify({ before, after }));
   } else {
-    const install = await boot("install", true, "B3_INSTALL_OK:", 900000);
+    const install = await boot("install", true, "B3_INSTALL_OK:", 4500000);
     const installedUuid = rigLine(install.serial, "B3_INSTALL_OK:").trim();
     await install.finish();
     if (!installSucceeded(install.serial))
       throw new Error("install service did not report success");
-    const bootstrap = await boot("bootstrap", false, "B3_DISK_START:", 300000);
+    const bootstrap = await boot("bootstrap", false, "B3_DISK_START:", 1500000);
     await bootstrap.finish();
     if (!bootstrapSucceeded(bootstrap.serial))
       throw new Error("bootstrap did not restart without Docker");
     if (caseName === "installed-usb-drive") {
       const { makeUsbDrive, hotplug } = await import("./usb-drive.mjs");
       usbDrive = await makeUsbDrive(runDir, usbFileBytes(process.env.B3_USB_FILE_BYTES));
-      const guest = await boot("drive", false, "B3_USB_WAITING", 2400000);
+      const guest = await boot("drive", false, "B3_USB_WAITING", 12000000);
       try {
         await writeFile(
           join(runDir, "drive-monitor.log"),
@@ -901,7 +930,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     }
     if (upgradeCase) {
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
-      const stage = await boot("upgrade-stage", false, "A950_STAGED", 900000, undefined, {
+      const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
         payload: upgradeStage(),
       });
@@ -919,7 +948,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
               ["restored", "A950_RESTORED_OK"],
             ];
       for (const [mode, marker] of modes) {
-        const guest = await boot(`upgrade-${mode}`, false, marker, 1260000, undefined, {
+        const guest = await boot(`upgrade-${mode}`, false, marker, 6300000, undefined, {
           payload: upgradePayload(mode),
         });
         if (["copy", "restore"].includes(mode)) await guest.cut();
@@ -938,17 +967,19 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         name,
         false,
         "B3_INSTALLED:",
-        caseName === "existing-stick" && name === "again" ? 480000 : 600000,
+        caseName === "existing-stick" && name === "again" ? 6000000 : 3000000,
       );
       try {
         const observed = JSON.parse(rigLine(guest.serial, "B3_INSTALLED:"));
-        const networkUntil = Date.now() + 300_000;
+        const networkUntil = Date.now() + 1_500_000;
         while (
           !rigLine(guest.serial, "B3_NETWORK:") ||
           !rigLine(guest.serial, "B3_NETWORK_OPS:") ||
           !rigLine(guest.serial, "B3_NETWORK_RECONCILE:") ||
           !rigLine(guest.serial, "B3_NETWORK_MONITOR:")
         ) {
+          const missing = rigLine(guest.serial, "B3_LIMIT_MISSING:");
+          if (missing !== undefined) throw new Error(`limit not found to lift: ${missing}`);
           if (Date.now() >= networkUntil) throw new Error("network probe did not finish");
           await new Promise((done) => setTimeout(done, 100));
         }
@@ -959,7 +990,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         observed.networkReconcile = JSON.parse(rigLine(guest.serial, "B3_NETWORK_RECONCILE:"));
         observed.networkMonitor = JSON.parse(rigLine(guest.serial, "B3_NETWORK_MONITOR:"));
         if (caseName === "existing-stick") {
-          const until = Date.now() + 20_000;
+          const until = Date.now() + 120_000;
           while (
             !rigLine(guest.serial, "B3_CLOCK:") ||
             !guest.serial.includes("B3_SOCKET_DENIED:EACCES")
@@ -990,6 +1021,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           await page.screenshot({ path: join(runDir, `${name}-prepare.png`) });
           if (caseName === "existing-stick" && name === "again") {
             const prepared = await context.request.post("https://127.0.0.1/setup-api/provision", {
+              timeout: 600_000,
               data: {
                 mode: "prepare",
                 venue: {
@@ -1029,7 +1061,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
             });
             if (prepared.status() !== 200)
               throw new Error(`Prepare HTTP ${prepared.status()}: ${await prepared.text()}`);
-            const until = Date.now() + 120000;
+            const until = Date.now() + 600000;
             while (true) {
               const health = await context.request
                 .get("https://127.0.0.1/health")
@@ -1044,7 +1076,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
                 throw new Error(`tag writer deadline: ${JSON.stringify(body)}`);
               await new Promise((done) => setTimeout(done, 200));
             }
-            const clearedBy = Date.now() + 200000;
+            const clearedBy = Date.now() + 900000;
             while (!rigLine(guest.serial, "B3_STAYED_UP:")) {
               if (Date.now() >= clearedBy)
                 throw new Error("guest did not report its cleared startup counter");
@@ -1101,7 +1133,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           throw new Error("clock/socket binding not qualified");
       }
       const before = await diskHash(target);
-      const guest = await boot("existing-stick", true, "B3_RETURN_READY", 600000, before);
+      const guest = await boot("existing-stick", true, "B3_RETURN_READY", 3000000, before);
       try {
         const selected = JSON.parse(rigLine(guest.serial, "B3_RETURN:"));
         const serial = guest.returnedSerial;
@@ -1129,7 +1161,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           disk?.action !== "ready" ||
           disk.openedBy !== "chip" ||
           disk.emptyPassword !== false ||
-          JSON.stringify(disk.tpmPcrs) !== "[5,7,8,9,15]"
+          !chipKeysSealed(disk)
         )
           throw new Error("unchanged chip seal did not open returned disk");
         if (

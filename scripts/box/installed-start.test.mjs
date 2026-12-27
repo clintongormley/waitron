@@ -1,6 +1,15 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -15,14 +24,15 @@ writeFileSync(
 name="\${0##*/}"
 case "$name" in
  cat) case "$*" in
+  "") /bin/cat ;;
   */product_name) echo "\${DMI:-Waitron-B3-dev}" ;;
   */waitron-dev-root) echo installed-root ;;
   */waitron-dev-luks) echo installed-luks ;;
   */waitron-status.json|*/waitron-images.json) /bin/cat "$@" ;;
   *) echo machine-a ;; esac ;;
  findmnt)
-  if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs]'
-  elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs\n/@images\n/@volumes\n/@logs\n/@host-state\n'
+  if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs-a]'
+  elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs-a\n/@opt\n/@images\n/@volumes\n/@logs\n/@host-state\n'
   else echo "\${ROOT_UUID:-wrong-root}"; fi ;;
  readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; echo "\${SOURCE_ROOT:-/dev/vda2}" ;;
  lsblk)
@@ -63,7 +73,7 @@ case "$name" in
   fi
   [ "$1" = /opt/waitron-host/box/disk-start.mjs ] || exit 99
   [ "\${DISK_CHECK_EXIT:-0}" = 0 ] || exit 1
-  echo '{"action":"ready","diskUuid":"installed-luks","openedBy":"chip","emptyPassword":false,"keySlots":2,"tpmSlots":1,"tpmPcrs":[5,7,8,9,15]}' ;;
+  echo '{"action":"ready","diskUuid":"installed-luks","openedBy":"chip","emptyPassword":false,"keySlots":2,"tpmSlots":1,"tpmPcrs":[[5,7,8,9,15]]}' ;;
  docker)
   echo "docker $* profile=$WAITRON_PRINT_AGENT_APPARMOR" >> "$WRITES"
   [ "\${DOCKER_EXIT:-43}" = 0 ] || exit "\${DOCKER_EXIT:-43}"
@@ -95,7 +105,17 @@ case "$name" in
    if [ "\${!i}" = --key-file ]; then ((i+=1)); [ -f "\${!i}" ] && [ ! -s "\${!i}" ] || exit 95; fi
   done
   if [[ "$*" == *luksFormat* ]]; then exit "\${FORMAT_EXIT:-0}"; fi ;;
- mkfs.btrfs) echo "btrfs $*" >> "$WRITES"; exit 44 ;;
+ mkfs.btrfs) echo "btrfs $*" >> "$WRITES"; exit "\${BTRFS_EXIT:-44}" ;;
+ btrfs) : ;;
+ mount)
+  echo "mount $*" >> "$WRITES"
+  if [[ "$*" == *WAITRON_PAYLOAD* ]]; then /bin/cp -R "$PAYLOAD/." "\${!#}/"; fi ;;
+ cp)
+  echo "cp $*" >> "$WRITES"
+  if [[ "$*" == '-a --sparse=always '* ]]; then shift 2; /bin/cp -R "$@"; else /bin/cp "$@"; fi ;;
+ tar) : ;;
+ blkid) echo "uuid-of-\${!#}" ;;
+ grub-editenv) if [ "$2" = create ]; then echo '# GRUB Environment Block' > "$1"; else printf '%s\n' "$3" >> "$1"; fi ;;
  sync) : ;;
  *) echo "unexpected $name $*" >&2; exit 99 ;;
 esac
@@ -127,6 +147,12 @@ for (const name of [
   "umount",
   "cryptsetup",
   "mkfs.btrfs",
+  "btrfs",
+  "mount",
+  "cp",
+  "tar",
+  "blkid",
+  "grub-editenv",
   "sync",
 ])
   symlinkSync(stub, join(scratch, name));
@@ -236,6 +262,230 @@ describe("development disk writer", () => {
     expect(result.status).toBe(45);
     expect(result.writes).not.toContain("btrfs");
     expect(result.writes).not.toContain("cryptsetup close");
+  });
+});
+
+describe("the installed layout", () => {
+  function install() {
+    const folder = mkdtempSync(join(scratch, "layout-"));
+    const payload = join(folder, "payload");
+    const files = {
+      "boot/vmlinuz-6.12": "kernel",
+      "boot/initrd.img-6.12": "start-up image",
+      "usr/lib/modules/6.12/modules.dep": "",
+      "usr/local/lib/waitron/efi/BOOTX64.EFI": "shim",
+      "usr/local/lib/waitron/efi/grubx64.efi": "signed grub",
+      "usr/local/lib/waitron/efi/mmx64.efi": "key manager",
+      "etc/hostname": "box",
+      "opt/waitron/.env": "",
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(payload, path, ".."), { recursive: true });
+      writeFileSync(join(payload, path), text);
+    }
+    const result = writer({
+      PARTITION_EXIT: "0",
+      BTRFS_EXIT: "0",
+      PAYLOAD: payload,
+      B3_TMP: folder,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const work = join(
+      folder,
+      readdirSync(folder).find((name) => name.startsWith("install.")),
+    );
+    return { ...result, root: join(work, "root") };
+  }
+  /**
+   * Run the written menu as shell text, with GRUB's commands stood in for. `commands` holds each one
+   * as GRUB measures it into the disk key's registers: after its variables are filled in.
+   */
+  function run(boot, env = {}) {
+    const result = spawnSync(
+      "/bin/bash",
+      [
+        "-c",
+        `ran() { printf '%s\n' "$*" >&3; }
+set() { ran set "$@"; eval "$1"; }
+unset() { ran unset "$@"; builtin unset "$@"; }
+test() { ran test "$@"; builtin test "$@"; }
+[() { ran [ "$@"; builtin [ "$@"; }
+search() { ran search "$@"; echo "search $*"; }
+note() { [[ -f "$BOOT$1" && "$(/usr/bin/head -n 1 "$BOOT$1")" == "# GRUB Environment Block" ]]; }
+load_env() {
+  ran load_env "$@"
+  note "$3" || return 1
+  while IFS= read -r line; do
+    if [[ "$line" == "$4="* ]]; then printf -v "$4" '%s' "\${line#*=}"; fi
+  done < "$BOOT$3"
+}
+save_env() {
+  ran save_env "$@"
+  note "$2" && [[ "$REFUSES_WRITES" != 1 ]] || return 1
+  printf '%s\n' '# GRUB Environment Block' \${!3+"$3=\${!3}"} > "$BOOT$2"
+  echo "saved:\${!3:-blank}"
+}
+linux() { ran linux "$@"; echo "linux $*"; loaded=no; if [[ -f "$BOOT$1" ]]; then loaded=yes; fi; }
+initrd() { ran initrd "$@"; echo "initrd $*"; [[ -f "$BOOT$1" ]]; }
+boot() { ran boot; echo boot; if [[ "$loaded" == yes ]]; then exit 0; fi; }
+reboot() { ran reboot; echo reboot; exit 0; }
+source() { ran source "$@"; if [[ -f "$BOOT$1" ]]; then . "$BOOT$1"; fi; }
+. "$BOOT/efi/EFI/BOOT/grub.cfg"`,
+      ],
+      {
+        env: { BOOT: boot, PATH: "", ...env },
+        encoding: "utf8",
+        timeout: 5000,
+        stdio: ["ignore", "pipe", "pipe", "pipe"],
+      },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.stderr).toBe("");
+    const lines = (text) => text.trim().split("\n");
+    return { steps: lines(result.stdout), commands: lines(result.output[3]) };
+  }
+  const start = (boot, env) => run(boot, env).steps;
+  const refusesWrites = { REFUSES_WRITES: "1" };
+  /** An installed boot part holding both systems, with the given notes. */
+  function twoSystems(notes = {}) {
+    const boot = join(install().root, "boot");
+    cpSync(join(boot, "a"), join(boot, "b"), { recursive: true });
+    for (const [name, text] of Object.entries(notes)) {
+      const file = join(boot, `${name}.env`);
+      if (text === undefined) rmSync(file);
+      else writeFileSync(file, text);
+    }
+    return boot;
+  }
+  const note = (line) => `# GRUB Environment Block\n${line}\n`;
+
+  it("the installer writes a menu that blanks the start-once note before it starts a system, and restarts when the kernel does not load", () => {
+    const { root } = install();
+    const boot = join(root, "boot");
+    expect(readdirSync(boot).sort()).toEqual(["a", "efi", "once.env", "usual.env"]);
+    expect(readFileSync(join(boot, "a/vmlinuz"), "utf8")).toBe("kernel");
+    expect(readFileSync(join(boot, "a/initrd.img"), "utf8")).toBe("start-up image");
+    const efi = join(boot, "efi/EFI/BOOT");
+    expect(readdirSync(efi).sort()).toEqual([
+      "BOOTX64.EFI",
+      "grub.cfg",
+      "grubx64.efi",
+      "mmx64.efi",
+    ]);
+    const steps = (system, panic = 30) => [
+      "search --no-floppy --fs-uuid --set=root uuid-of-/dev/vdb2",
+      "saved:blank",
+      `linux /${system}/vmlinuz root=UUID=uuid-of-/dev/mapper/waitron-dev-root rootfstype=btrfs rootflags=subvol=@rootfs-${system} rw console=ttyS0,115200 console=tty1 quiet rd.shell=0 rd.emergency=reboot rd.luks=0 rd.waitron.luks.uuid=installed-luks panic=${panic} rd.waitron.system=${system}`,
+      `initrd /${system}/initrd.img`,
+      "boot",
+    ];
+    expect(start(boot)).toEqual(steps("a"));
+    const options = readFileSync(join(boot, "a/start.cfg"), "utf8");
+    cpSync(join(boot, "a"), join(boot, "b"), { recursive: true });
+    writeFileSync(join(boot, "b/start.cfg"), options.replace("panic=30", "panic=31"));
+    writeFileSync(join(boot, "once.env"), note("once=b"));
+    expect(start(boot)).toEqual(steps("b", 31));
+    expect(start(boot)).toEqual(steps("a"));
+    rmSync(join(boot, "b/vmlinuz"));
+    writeFileSync(join(boot, "once.env"), note("once=b"));
+    expect(start(boot)).toEqual([...steps("b", 31), "reboot"]);
+    expect(start(boot)).toEqual(steps("a"));
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["damaged", "damaged"],
+    ["empty", note("usual=")],
+  ])("the menu starts the first system as usual when the usual note is %s", (_, usual) => {
+    const { steps, commands } = run(twoSystems({ usual }));
+    expect(steps.slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+    expect(commands).toEqual(run(twoSystems()).commands);
+  });
+
+  it("the menu starts the first system when the usual note names an unknown one", () => {
+    const steps = start(twoSystems({ usual: note("usual=c") }));
+    expect(steps.slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["damaged", "damaged"],
+    ["empty", note("once=")],
+  ])("the menu starts the usual system as usual when the start-once note is %s", (_, once) => {
+    const usual = note("usual=b");
+    const { steps, commands } = run(twoSystems({ usual, once }));
+    expect(steps.slice(-2)).toEqual(["initrd /b/initrd.img", "boot"]);
+    expect(commands).toEqual(run(twoSystems({ usual })).commands);
+  });
+
+  it("the menu returns to the usual system after a start-once note that names an unknown one", () => {
+    const boot = twoSystems({ once: note("once=c") });
+    expect(start(boot).at(-1)).toBe("reboot");
+    expect(start(boot).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it("the menu starts the usual system, not the trial, while the start-once note cannot be blanked", () => {
+    const boot = twoSystems({ once: note("once=b") });
+    for (let count = 0; count < 2; count++)
+      expect(start(boot, refusesWrites).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it.each([
+    ["a", "vmlinuz"],
+    ["b", "vmlinuz"],
+    ["a", "initrd.img"],
+    ["b", "initrd.img"],
+    ["a", "start.cfg"],
+  ])("the menu starts the other system when usual system %s has no %s", (system, file) => {
+    const boot = twoSystems({ usual: note(`usual=${system}`) });
+    rmSync(join(boot, system, file));
+    const other = system === "a" ? "b" : "a";
+    expect(start(boot).slice(-2)).toEqual([`initrd /${other}/initrd.img`, "boot"]);
+  });
+
+  it("the menu returns to the usual system after a trial without its start-up image", () => {
+    const boot = twoSystems({ once: note("once=b") });
+    rmSync(join(boot, "b/initrd.img"));
+    expect(start(boot).slice(-2)).toEqual(["initrd /b/initrd.img", "reboot"]);
+    expect(start(boot).slice(-2)).toEqual(["initrd /a/initrd.img", "boot"]);
+  });
+
+  it("the menu restarts the box when neither system has a kernel", () => {
+    const boot = twoSystems();
+    for (const system of ["a", "b"]) rmSync(join(boot, system, "vmlinuz"));
+    expect(start(boot).at(-1)).toBe("reboot");
+  });
+
+  it("the menu runs the same commands however a system comes to start, so its disk key fits", () => {
+    const usual = Object.fromEntries(
+      ["a", "b"].map((system) => [
+        system,
+        run(twoSystems({ usual: note(`usual=${system}`) })).commands,
+      ]),
+    );
+    expect(usual.a).toContain("source /a/start.cfg");
+    expect(usual.b).toContain("source /b/start.cfg");
+    for (const [system, other] of ["ab", "ba"]) {
+      const notes = { usual: note(`usual=${other}`), once: note(`once=${system}`) };
+      expect(run(twoSystems(notes)).commands).toEqual(usual[system]);
+      expect(run(twoSystems(notes), refusesWrites).commands).toEqual(usual[other]);
+    }
+  });
+
+  it("the shared part is mounted before the disk key check", () => {
+    const { root, writes } = install();
+    const calls = writes.split("\n");
+    const mounted = calls.findIndex((call) => /^mount -o subvol=@opt .*\/root\/opt$/.test(call));
+    expect(mounted).toBeGreaterThan(-1);
+    expect(mounted).toBeLessThan(calls.findIndex((call) => call.startsWith("cp -a --sparse")));
+    const fstab = readFileSync(join(root, "etc/fstab"), "utf8");
+    expect(fstab).toMatch(/^UUID=\S+ \/ btrfs defaults,subvol=@rootfs-a 0 0$/m);
+    expect(fstab).toMatch(/^UUID=\S+ \/opt btrfs defaults,subvol=@opt 0 0$/m);
+    for (const unit of ["waitron-disk-start", "waitron-disk-ready"]) {
+      const text = readFileSync(resolve(`deploy/box/${unit}.service`), "utf8");
+      expect(text).toContain("/opt/waitron-host/box/disk-start.mjs");
+      expect(/^RequiresMountsFor=(.*)$/m.exec(text)?.[1].split(" ")).toContain("/opt");
+    }
   });
 });
 

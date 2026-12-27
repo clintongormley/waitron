@@ -5,7 +5,7 @@ const cli = `${node} /opt/waitron-host/box/upgrades/cli.mjs`;
 const shell = "bash /opt/waitron-host/waitron.sh";
 const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const run = (text) => `${node} --input-type=module -e ${quote(text)}`;
-export const stayedUpCheck = `import fs from "node:fs";const until=Date.now()+180000;let last="not read";function poll(){try{last=fs.readFileSync("/var/lib/docker/volumes/waitron_state/_data/recovery.json","utf8");const state=JSON.parse(last);if(state.failures===0&&state.level==="normal"){console.log("B3_STAYED_UP:"+JSON.stringify(state));return;}}catch(e){last=e.message;}if(Date.now()>=until)throw Error("startup counter did not clear: "+last);setTimeout(poll,250);}poll();`;
+export const stayedUpCheck = `import fs from "node:fs";const until=Date.now()+900000;let last="not read";function poll(){try{last=fs.readFileSync("/var/lib/docker/volumes/waitron_state/_data/recovery.json","utf8");const state=JSON.parse(last);if(state.failures===0&&state.level==="normal"){console.log("B3_STAYED_UP:"+JSON.stringify(state));return;}}catch(e){last=e.message;}if(Date.now()>=until)throw Error("startup counter did not clear: "+last);setTimeout(poll,250);}poll();`;
 const stayed = run(stayedUpCheck);
 const fingerprint = run(`
 import {DatabaseSync} from 'node:sqlite'; import {createHash} from 'node:crypto';
@@ -66,7 +66,7 @@ case "$*" in
     while [ ! -f /run/a950-port-ready ]; do sleep 0.1; done
   else
     if [ "$A950_PROBE" = restore ]; then touch /var/lib/docker/volumes/waitron_state/_data/partial-restore; sync; fi
-    echo A950_CUT >/dev/console
+    echo A950_CUT >/dev/ttyS0
     sleep infinity
   fi ;;
 esac
@@ -81,7 +81,7 @@ kill "$(cat /run/a950-port.pid)"
 
 export function upgradeStage() {
   const prepare = run(
-    `import fs from 'node:fs'; const compose=fs.readFileSync('/opt/waitron/compose.yml','utf8'); const config=JSON.parse(compose); console.log(JSON.stringify({compose,images:Object.fromEntries(Object.entries(config.services).filter(([name])=>name!=='tunnel').map(([name,s])=>[name,s.image]))}));`,
+    `import fs from 'node:fs'; const compose=fs.readFileSync('/opt/waitron/compose.yml','utf8'); const config=JSON.parse(compose); console.log(JSON.stringify({compose,images:Object.fromEntries(Object.entries(config.services).map(([name,s])=>[name,s.image]))}));`,
   );
   return `set -euxo pipefail
 mkdir /run/a950-inputs
@@ -93,8 +93,8 @@ chown -R 10001:10001 "$state"
 cp /run/a950-inputs/fixture-env.json /opt/waitron/fixture-env.json
 umount /run/a950-inputs
 cd /opt/waitron
-COMPOSE_PROFILES=staff-tunnel,practice-inbox docker compose config --format json >/run/a950-compose.json
-${run(`import fs from 'node:fs'; import {execFileSync} from 'node:child_process'; const c=JSON.parse(fs.readFileSync('/run/a950-compose.json','utf8')); Object.assign(c.services.app.environment,JSON.parse(fs.readFileSync('/opt/waitron/fixture-env.json','utf8'))); for(const [name,s] of Object.entries(c.services)){if(name!=='tunnel')s.image=execFileSync('docker',['image','inspect',s.image,'--format','{{.Id}}'],{encoding:'utf8'}).trim();} fs.writeFileSync('/opt/waitron/compose.yml',JSON.stringify(c));`)}
+COMPOSE_PROFILES=practice-inbox docker compose config --format json >/run/a950-compose.json
+${run(`import fs from 'node:fs'; import {execFileSync} from 'node:child_process'; const c=JSON.parse(fs.readFileSync('/run/a950-compose.json','utf8')); Object.assign(c.services.app.environment,JSON.parse(fs.readFileSync('/opt/waitron/fixture-env.json','utf8'))); for(const s of Object.values(c.services)){s.image=execFileSync('docker',['image','inspect',s.image,'--format','{{.Id}}'],{encoding:'utf8'}).trim();} fs.writeFileSync('/opt/waitron/compose.yml',JSON.stringify(c));`)}
 printf '%s\\n' ${quote(`#!/bin/bash\n${prepare}\n`)} >/opt/waitron-host/prepare-fixture.sh
 mkdir /opt/waitron-host/probe-bin
 printf '%s' ${quote(shim)} >/opt/waitron-host/probe-bin/cp
@@ -168,5 +168,5 @@ echo A950_RESTORED_OK
 }
 
 export function upgradeUnit(payload) {
-  return `[Unit]\nRequires=docker.service\nAfter=docker.service NetworkManager.service\nFailureAction=poweroff-force\n[Service]\nType=oneshot\nStandardOutput=tty\nStandardError=tty\nTTYPath=/dev/ttyS0\nExecStart=/bin/bash -ec 'printf %%s ${Buffer.from(payload).toString("base64")} | base64 -d | bash -e'\nTimeoutStartSec=1200\n`;
+  return `[Unit]\nRequires=docker.service\nAfter=docker.service NetworkManager.service\nFailureAction=poweroff-force\n[Service]\nType=oneshot\nStandardOutput=tty\nStandardError=tty\nTTYPath=/dev/ttyS0\nExecStart=/bin/bash -ec 'printf %%s ${Buffer.from(payload).toString("base64")} | base64 -d | bash -e'\nTimeoutStartSec=6000\n`;
 }

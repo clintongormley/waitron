@@ -231,6 +231,8 @@ describe("recipe boot evidence", () => {
 });
 
 describe("installed boot evidence", () => {
+  const SEAL = [5, 7, 8, 9, 15];
+  const TWO_KEYS = { keySlots: 3, tpmSlots: 2, tpmPcrs: [SEAL, SEAL] };
   const first = {
     ...complete,
     uuid: "installed-root",
@@ -248,9 +250,9 @@ describe("installed boot evidence", () => {
       emptyPassword: false,
       keySlots: 2,
       tpmSlots: 1,
-      tpmPcrs: [5, 7, 8, 9, 15],
+      tpmPcrs: [SEAL],
     },
-    areas: ["@rootfs", "@images", "@volumes", "@logs", "@host-state"],
+    areas: ["@rootfs-a", "@opt", "@images", "@volumes", "@logs", "@host-state"],
     network: {
       ok: true,
       wired: { connected: true, address: "192.0.2.8" },
@@ -275,6 +277,11 @@ describe("installed boot evidence", () => {
   it("accepts the installed services and a second boot keeping identity", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
     expect(installedFailures(expected, "installed-root", first, first)).toEqual([]);
+  });
+  it("accepts one chip key for each of the two systems", async () => {
+    const { installedFailures } = await import("./recipe-setup.mjs");
+    const both = { ...first, disk: { ...first.disk, ...TWO_KEYS } };
+    expect(installedFailures(expected, "installed-root", both, both)).toEqual([]);
   });
   it("refuses missing or failed live network-copy evidence on either boot", async () => {
     const { installedFailures } = await import("./recipe-setup.mjs");
@@ -347,10 +354,19 @@ describe("installed boot evidence", () => {
       { openedBy: "bootstrap" },
       { tpmSlots: 0 },
       { keySlots: 3 },
-      { tpmPcrs: [5, 7, 15] },
+      { ...TWO_KEYS, keySlots: 2 },
+      { keySlots: 4, tpmSlots: 3, tpmPcrs: [SEAL, SEAL, SEAL] },
+      { tpmPcrs: [[5, 7, 15]] },
+      { ...TWO_KEYS, tpmPcrs: [SEAL, [7]] },
+      { ...TWO_KEYS, tpmPcrs: [SEAL] },
     ].map((patch) => ["disk proof", { disk: { ...first.disk, ...patch } }, "disk-startup"]),
     ["writer", { writerAbsent: false }, "installer-present"],
-    ["areas", { areas: ["@rootfs"] }, "areas"],
+    ["areas", { areas: ["@rootfs-a"] }, "areas"],
+    [
+      "areas without the shared part",
+      { areas: first.areas.filter((area) => area !== "@opt") },
+      "areas",
+    ],
     ["identity", { machineId: "another" }, "machine-id"],
     ["CA", { ca: "another" }, "ca"],
     ["app", { images: { ...first.images, app: "another" } }, "image:app"],
@@ -409,6 +425,28 @@ it.each(["installed-setup", "installed-refusals"])(
   },
 );
 
+it("prints no boot measurement when one of the measured files is missing", async () => {
+  const { bootMeasurement, rigLine } = await import("./recipe-setup.mjs");
+  const root = mkdtempSync(join(tmpdir(), "b3-measured-"));
+  try {
+    const kernel = join(root, "vmlinuz");
+    const menu = join(root, "grub.cfg");
+    const measure = () =>
+      spawnSync("sh", ["-ec", bootMeasurement(`${kernel} ${menu}`)], { encoding: "utf8" });
+    writeFileSync(kernel, "kernel");
+    const missing = measure();
+    expect(missing.stderr).toContain("grub.cfg");
+    expect(missing.stdout).toBe("");
+    writeFileSync(menu, "menu");
+    const digest = rigLine(measure().stdout, "B3_MEASURED:");
+    expect(digest).toMatch(/^[a-f0-9]{64}$/);
+    writeFileSync(menu, "changed menu");
+    expect(rigLine(measure().stdout, "B3_MEASURED:")).not.toBe(digest);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 it("waits for a complete serial record before parsing its JSON", async () => {
   const { rigLine } = await import("./recipe-setup.mjs");
   expect(rigLine('kernel boot\nB3_INSTALLED:{"uuid":"ro', "B3_INSTALLED:")).toBeUndefined();
@@ -416,6 +454,9 @@ it("waits for a complete serial record before parsing its JSON", async () => {
     '{"uuid":"root"}',
   );
   expect(rigLine('\u001b[?25hB3_INSTALLED:{"uuid":"root"}\r\n', "B3_INSTALLED:")).toBe(
+    '{"uuid":"root"}',
+  );
+  expect(rigLine('localhost login: B3_INSTALLED:{"uuid":"root"}\r\n', "B3_INSTALLED:")).toBe(
     '{"uuid":"root"}',
   );
 });
@@ -458,7 +499,7 @@ net.createServer().listen(ctrl.split("path=")[1]);
       `import fs from "node:fs/promises";
 import {syncBuiltinESMExports} from "node:module";
 const copy = fs.copyFile;
-fs.copyFile = (source, ...rest) => copy(source === "/usr/share/OVMF/OVMF_VARS_4M.fd" ? new URL("./vars.fd", import.meta.url) : source, ...rest);
+fs.copyFile = (source, ...rest) => copy(source === "/usr/share/OVMF/OVMF_VARS_4M.ms.fd" ? new URL("./vars.fd", import.meta.url) : source, ...rest);
 syncBuiltinESMExports();
 `,
     );

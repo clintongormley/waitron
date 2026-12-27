@@ -37,6 +37,20 @@ describe("the installed disk's startup decision", () => {
       expect.objectContaining({ code: "disk_start.refused" }),
     );
   });
+
+  const refusesState = (state) =>
+    expect(() => diskStartupAction(state)).toThrowError(
+      expect.objectContaining({ code: "disk_start.refused" }),
+    );
+  it("refuses three chip keys", () => {
+    refusesState({ keySlots: 4, tpmSlots: 3, emptyPassword: false, openedBy: "chip" });
+  });
+  it.each([3, 4])(
+    "refuses two chip keys while the empty password still opens the disk: %i key slots",
+    (keySlots) => {
+      refusesState({ keySlots, tpmSlots: 2, emptyPassword: true, openedBy: "chip" });
+    },
+  );
 });
 
 const hostRoot = realpathSync(mkdtempSync(join(tmpdir(), "b3-host-mount-")));
@@ -44,15 +58,16 @@ afterAll(() => rmSync(hostRoot, { recursive: true, force: true }));
 const DISK_UUID = "11111111-1111-4111-8111-111111111111";
 const ROOT_UUID = "22222222-2222-4222-8222-222222222222";
 
-it.each(["bound", "other-mount", "other-disk", "host-not-mounted", "other-root"])(
+it.each(["bound", "other-mount", "other-disk", "host-not-mounted", "other-root", "on-b", "on-c"])(
   "checks the encrypted host-state binding: %s",
   async (caseName) => {
+    const fsroot = { "on-b": "/@rootfs-b", "on-c": "/@rootfs-c" }[caseName] ?? "/@rootfs-a";
     const mounts = {
       "/": {
         target: "/",
-        source: "/dev/mapper/waitron-data[/@rootfs]",
+        source: `/dev/mapper/waitron-data[${fsroot}]`,
         fstype: "btrfs",
-        fsroot: "/@rootfs",
+        fsroot,
         uuid: caseName === "other-root" ? DISK_UUID : ROOT_UUID,
       },
       [hostRoot]: {
@@ -84,7 +99,7 @@ it.each(["bound", "other-mount", "other-disk", "host-not-mounted", "other-root"]
         run,
         readFile: async (path) => (path.endsWith("-luks") ? DISK_UUID : ROOT_UUID),
       });
-    if (caseName !== "bound") {
+    if (!["bound", "on-b"].includes(caseName)) {
       await expect(inspect()).rejects.toMatchObject({ code: "disk_start.refused" });
     } else {
       const stat = lstatSync(hostRoot, { bigint: true });
@@ -125,8 +140,15 @@ it("refuses secret staging outside tmpfs", async () => {
   ).rejects.toMatchObject({ code: "disk_start.refused" });
 });
 
+const chipToken = (...keyslots) => ({
+  type: "systemd-tpm2",
+  keyslots,
+  "tpm2-pcrs": [5, 7, 8, 9, 15],
+});
+
 async function startupFixture({
   chip = false,
+  secondChip = false,
   empty = true,
   record = chip,
   opening = chip ? "chip" : "bootstrap",
@@ -155,7 +177,11 @@ async function startupFixture({
   if (chip) {
     metadata.keyslots[1] = {};
     metadata.keyslots[2] = {};
-    metadata.tokens[0] = { type: "systemd-tpm2", keyslots: ["2"], "tpm2-pcrs": [5, 7, 8, 9, 15] };
+    metadata.tokens[0] = chipToken("2");
+  }
+  if (secondChip) {
+    metadata.keyslots[9] = {};
+    metadata.tokens[9] = chipToken("9");
   }
   for (const [index, masterKeyId] of masterKeyIds.entries()) {
     const slot = index + 3;
@@ -214,7 +240,7 @@ async function startupFixture({
       writes.push("enroll");
       enrollmentArgs = args;
       metadata.keyslots[2] = {};
-      metadata.tokens[0] = { type: "systemd-tpm2", keyslots: ["2"], "tpm2-pcrs": [5, 7, 8, 9, 15] };
+      metadata.tokens[0] = chipToken("2");
     } else if (name === "systemctl") {
       restartArgs = args;
       writes.push("restart");
@@ -235,6 +261,12 @@ async function startupFixture({
     },
   };
 }
+
+const OLD_MASTER = "0123456789abcdef";
+const NEW_MASTER = "abcdef0123456789";
+const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
+
+const readyDisk = (options) => startupFixture({ chip: true, empty: false, ...options });
 
 it("retains the key before enrollment and asks the box to restart without removing the empty slot", async () => {
   const f = await startupFixture();
@@ -273,6 +305,30 @@ it.each([
     emptyPassword: false,
   });
   expect(f.writes).toEqual([]);
+});
+
+it.each([
+  ["chip", []],
+  ["chip", [OLD_MASTER]],
+  ["master", [OLD_MASTER]],
+])(
+  "starts with a second chip key for the other system: opened by %s, master keys %j",
+  async (opening, masterKeyIds) => {
+    const f = await readyDisk({ secondChip: true, opening, masterKeyIds });
+    expect(await startDisk(f.deps)).toMatchObject({
+      action: "ready",
+      keySlots: 3 + masterKeyIds.length,
+      tpmSlots: 2,
+      masterSlots: masterKeyIds.length,
+    });
+    expect(f.writes).toEqual([]);
+  },
+);
+
+it("reports the registers of every chip key", async () => {
+  const f = await readyDisk({ secondChip: true });
+  f.metadata.tokens[9]["tpm2-pcrs"] = [7];
+  expect(await startDisk(f.deps)).toMatchObject({ tpmPcrs: [[5, 7, 8, 9, 15], [7]] });
 });
 
 it.each([
@@ -315,13 +371,8 @@ it.each(["public", "other-owner"])("refuses a %s opening marker", async (kind) =
   ).rejects.toMatchObject({ code: "disk_start.refused" });
 });
 
-const OLD_MASTER = "0123456789abcdef";
-const NEW_MASTER = "abcdef0123456789";
-const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
 const SLOT_ACCEPTED = '{"ok":true}\n';
 const SLOT_REFUSED = '{"ok":false,"reason":"host_failed"}\n';
-
-const readyDisk = (options) => startupFixture({ chip: true, empty: false, ...options });
 
 function changeMasterSlot(f, retire = false, change = {}, host = {}) {
   const line = `disk.master_slot ${JSON.stringify({
@@ -383,6 +434,36 @@ it("enrols the new master slot before retiring only the old numbered master slot
 it("refuses a header whose master token names the chip's slot", async () => {
   const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
   f.metadata.tokens[1].keyslots = ["2"];
+  expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
+  expect(f.writes).toEqual([]);
+});
+
+it("changing the master key keeps both chip keys", async () => {
+  const f = await readyDisk({ secondChip: true, masterKeyIds: [OLD_MASTER] });
+  const expectBothChipKeys = () => {
+    expect(f.metadata.tokens[0]).toEqual(chipToken("2"));
+    expect(f.metadata.tokens[9]).toEqual(chipToken("9"));
+    expect(Object.keys(f.metadata.keyslots)).toEqual(expect.arrayContaining(["2", "9"]));
+  };
+  expect(await changeMasterSlot(f)).toBe(SLOT_ACCEPTED);
+  expectBothChipKeys();
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2, masterSlots: 2 });
+  expect(await changeMasterSlot(f, true)).toBe(SLOT_ACCEPTED);
+  expectBothChipKeys();
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "9"]);
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", tpmSlots: 2, masterSlots: 1 });
+});
+
+it.each([
+  ["three chip keys", { 0: ["2"], 8: ["8"], 9: ["9"] }],
+  ["two chip keys on one slot", { 0: ["2"], 9: ["2"] }],
+  ["a chip key on two slots", { 0: ["2"], 9: ["2", "9"] }],
+])("refuses to change the master key with %s", async (_name, chips) => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
+  for (const [tokenId, keyslots] of Object.entries(chips)) {
+    f.metadata.tokens[tokenId] = chipToken(...keyslots);
+    for (const slot of keyslots) f.metadata.keyslots[slot] = {};
+  }
   expect(await changeMasterSlot(f)).toBe(SLOT_REFUSED);
   expect(f.writes).toEqual([]);
 });

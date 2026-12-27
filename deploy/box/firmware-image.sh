@@ -18,7 +18,7 @@ install -D -m 0755 "$repo/deploy/box/install-dev.sh" "$installer/usr/local/sbin/
 install -D -m 0644 "$repo/deploy/box/waitron-dev-install.service" "$installer/etc/systemd/system/waitron-dev-install.service"
 installer_uuid="$(cat /proc/sys/kernel/random/uuid)"
 kernel="$(basename "$installer"/usr/lib/modules/*)"
-cat > "$installer/tmp/waitron-grub.cfg" <<CONFIG
+cat > "$work/grub.cfg" <<CONFIG
 serial --unit=0 --speed=115200
 terminal_input serial
 terminal_output serial
@@ -28,7 +28,6 @@ linux /boot/vmlinuz-$kernel root=UUID=$installer_uuid rootfstype=ext4 ro systemd
 initrd /boot/initrd.img-$kernel
 boot
 CONFIG
-chroot "$installer" grub-mkstandalone --modules="part_gpt ext2 search_fs_uuid tpm" -O x86_64-efi -o /boot/BOOTX64.EFI 'boot/grub/grub.cfg=/tmp/waitron-grub.cfg'
 truncate -s 2G "$work/installer.img"
 mkfs.ext4 -q -F -U "$installer_uuid" -d "$installer" "$work/installer.img"
 payload_bytes="$(stat -c %s "$payload")"
@@ -42,7 +41,7 @@ LAYOUT
 truncate -s 512M "$work/efi.img"
 mkfs.vfat "$work/efi.img"
 mmd -i "$work/efi.img" ::/EFI ::/EFI/BOOT
-mcopy -i "$work/efi.img" "$installer/boot/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$work/efi.img" "$installer/usr/local/lib/waitron/efi/"* "$work/grub.cfg" ::/EFI/BOOT/
 cp --reflink=auto --sparse=always "$payload" "$work/payload.img"
 tune2fs -L WAITRON_PAYLOAD "$work/payload.img"
 dd if="$work/efi.img" of="$output" bs=1M seek=1 conv=notrunc,sparse status=progress
