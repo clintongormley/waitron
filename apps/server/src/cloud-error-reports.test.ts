@@ -434,6 +434,7 @@ it("credits the manager and keeps the cutoff if switching off fails", async () =
   await suite.db.run(
     sql`create trigger block_setting before update on settings begin select raise(abort,'boom'); end`,
   );
+  onTestFinished(() => void suite.db.run(sql`drop trigger block_setting`));
   await expect(sender.setEnabled(false)).rejects.toThrow();
   await sender.run(signal());
   expect(f.sendErrorReport).toHaveBeenCalledOnce();
@@ -470,7 +471,8 @@ it.each(["opt-out", "database", "registration", "not a release"])(
     const f = await fixture();
     const sender = f.reports();
     build("1.12.0");
-    await sender.queue(code); // the switch is still off
+    await sender.setEnabled(false);
+    await sender.queue(code);
     await sender.setEnabled(true);
     await incident(1);
     await sender.run(signal()); // binds the list to the registration
@@ -529,6 +531,23 @@ it("sends the first registration a code queued before it", async () => {
     ["registration-one", code],
   ]);
 });
+
+it.each(["no choice saved", "a restored choice"])(
+  "sends a code found before the box has a list of its own: %s",
+  async (choice) => {
+    build("1.12.0");
+    const f = await fixture();
+    if (choice === "a restored choice") {
+      await f.reports().setEnabled(true);
+      await rm(join(f.dir, CLOUD_ERROR_REPORTS_FILE));
+      await incident(1); // may be from before an opt-out
+    }
+    const sender = f.reports();
+    await sender.queue(code);
+    while (await sender.run(signal()));
+    expect(f.sendErrorReport.mock.calls.map(([, , body]) => JSON.parse(body).code)).toEqual([code]);
+  },
+);
 
 it("sends a code queued twice only once for each version", async () => {
   const f = await fixture();
