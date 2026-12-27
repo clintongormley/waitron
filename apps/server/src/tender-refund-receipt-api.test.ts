@@ -21,7 +21,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { setProfileServiceAccess } from "@waitron/venue-service";
-import { inTx, send } from "./testing/bill-venue.js";
+import { inTx, refundAsManager, send } from "./testing/bill-venue.js";
 import {
   billlessSale,
   collect,
@@ -387,6 +387,40 @@ it.each([
       expect(
         printedLines(slip).filter((line) => /^(Cash|Card|Outside Waitron|null)( |$)/.test(line)),
       ).toEqual(shown === null ? [] : ["Cash"]);
+  },
+);
+it.each([
+  { by: "cash", line: "Efectivo" },
+  { by: "reader", line: "Tarjeta **** 4242" },
+  { by: "manual", line: "Tarjeta" },
+] as const)(
+  "prints '$line' for a $by payment refunded outside Waitron, as for its own refund",
+  async ({ by, line }) => {
+    const own = by === "manual" ? { manualConfirmed: true } : {};
+    for (const amount of ["2.00", "3.00"]) {
+      const order = await parked(venue, "Small beer");
+      const path = `/api/working-orders/${order}/payments`;
+      const paid = await send(venue.app, venue.supervisorTill, "POST", path, {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount,
+        applied: amount,
+        tip: "0.00",
+        ...(by === "cash" ? { method: by, tendered: amount } : { method: "card", entry: by }),
+      });
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      const { id: paymentId } = paid.json.payment as { id: string };
+      if (by === "reader") await store.db.update(payments).set({ cardLast4: "4242" });
+      for (const way of [own, { outside: true as const }]) {
+        const back = await refundAsManager(venue, order, paymentId, "1.00", way);
+        expect(back.status, JSON.stringify(back.json)).toBe(200);
+        const { id } = back.json.refund as { id: string };
+        expect((await get(id)).json.parent).toBe(amount === "2.00" ? "bill" : "sale");
+        expect((await print(id)).status).toBe(200);
+        const lines = printedLines((await printed()).jobs.at(-1)!.payload);
+        expect(lines[lines.findIndex((text) => text.endsWith("UTC")) + 1]).toBe(line);
+      }
+    }
   },
 );
 it("GET needs no payment or print capability while POST requires print-receipt", async () => {
