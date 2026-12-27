@@ -6,6 +6,7 @@ import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { nodes, openVenueDatabase } from "@waitron/db";
@@ -13,14 +14,15 @@ import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js"
 import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
 import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
-import { sell } from "./testing/go-live.js";
+import { diskHost, sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
-import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
 
 vi.mock("@waitron/composition", async (original) =>
@@ -231,9 +233,18 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   await boxAs("saved");
   await start();
   expect(await sale()).toMatchObject({ fiscalRecords: 1 });
-  const jobs = async (held = async () => {}) => {
-    const server = await startServer(await box.boxEnv(), box.env, {
-      boxHost: synchronisedBoxHost(),
+  const host = diskHost(...slots);
+  const diskMasterSlot: BoxHostRequests["diskMasterSlot"] = async (slot) => {
+    await host.writeDiskMasterSlot(slot);
+    return { available: true };
+  };
+  const usb = { WAITRON_INSTALLATION_ORIGIN: "usb" };
+  const requests = { ...boxHostRequests({ socketPath: "/nonexistent/sock" }), diskMasterSlot };
+  const jobs = async (held = async () => {}, synchronised = true) => {
+    const clockStatus = async () => clockServiceAnswer(synchronised);
+    const server = await startServer({ ...(await box.boxEnv()), ...usb }, box.env, {
+      boxHost: { ...synchronisedBoxHost(), clockStatus },
+      boxHostRequests: requests,
     });
     try {
       await held();
@@ -242,11 +253,20 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
       await server.close();
     }
   };
-  expect(await readdir(at("go-live"))).toEqual(["live", "practice", "swap.json"]);
+  const untouched = async () => {
+    expect(await readdir(at("go-live"))).toEqual(["live", "practice", "swap.json"]);
+    expect(host.slots).toEqual(slots);
+  };
+  await untouched();
   cleanup.fast = true;
+  // Long enough for a job that does not ask whether the time is confirmed.
+  await jobs(async () => void (await sleep(2_000)), false);
+  await untouched();
   const emptied = () =>
     vi.waitFor(async () => expect(await readdir(at("go-live"))).toEqual([]), 20_000);
   expect(await jobs(emptied)).toContain("go_live.cleanup");
+  expect(host.slots).toEqual([slots[1]]);
+  expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
   cleanup.fast = false;
   expect(await jobs()).not.toContain("go_live.cleanup");
   expect(await sale()).toMatchObject({ fiscalRecords: 2 });

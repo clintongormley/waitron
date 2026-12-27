@@ -69,7 +69,7 @@ export function goLiveCleanupJob(deps: GoLiveCleanupDeps): JobDefinition {
       if (confirmedSince === undefined || steadyMs() - confirmedSince < CONFIRMED_MS)
         return { nextDueAt: null, waitMs: LOOK_MS };
       await cleanUp().catch((error: unknown) => {
-        log("warn", "go_live.practice_not_deleted", { errorCode: errorCode(error) });
+        log("warn", "go_live.cleanup_not_finished", { errorCode: errorCode(error) });
         throw error;
       });
       return { nextDueAt: null, finished: true };

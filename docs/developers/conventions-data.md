@@ -7940,11 +7940,13 @@ write that makes the box live. The next start moves the files, before the server
 - Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
-  file it writes nothing. A file that names another box, or practice, refuses the start.
-- While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) waits until the time has
-  been confirmed for two minutes in a row. It then deletes `go-live/practice/` and `go-live/live/`,
-  flushes that to the disk, removes every master-key slot and disk key file but those of live's
-  current key, and deletes the swap file last. A failure is tried again after ten minutes. If an
+  file it writes nothing. Until live has opened, a file that names another box, or practice, refuses
+  the start.
+- While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) looks every 15 seconds
+  whether the time is confirmed, and makes its first try once every look for two minutes has said
+  so. It then deletes `go-live/practice/` and `go-live/live/`, flushes that to the disk, removes
+  every master-key slot and disk key file but those of live's current key, and deletes the swap file
+  last. A failure is tried again after ten minutes, at once if the time is confirmed then. If an
   earlier start had already deleted practice, the slots are tried once more and the swap file goes
   either way: a slot left behind means that practice's recovery pack still opens the disk.
 

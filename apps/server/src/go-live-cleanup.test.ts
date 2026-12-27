@@ -14,6 +14,16 @@ import { goLiveCleanupJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
 import { createJobRunner } from "./job-runner.js";
 import { confirmMasterKey, diskHost } from "./testing/go-live.js";
 
+const pruning = vi.hoisted(() => ({ delayMs: 0 }));
+vi.mock("./disk-root.js", async (original) => {
+  const real = await original<typeof import("./disk-root.js")>();
+  const pruneDiskRoots: typeof real.pruneDiskRoots = async (...asked) => {
+    await sleep(pruning.delayMs);
+    return real.pruneDiskRoots(...asked);
+  };
+  return { ...real, pruneDiskRoots };
+});
+
 const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const [PRACTICE, NEW, SWAP] = ["go-live/practice", "go-live/live", "go-live/swap.json"];
 const TEN_MINUTES = 600_000;
@@ -61,6 +71,7 @@ beforeEach(async () => {
     incoming: [venue("venue.db"), venue("node.db"), { root: "state", path: "trading.env" }],
   });
   minute = 0;
+  pruning.delayMs = 0;
   log.mockClear();
   host = diskHost(`practice-box/${PRACTICE_KEY}`);
   deps = {
@@ -133,11 +144,27 @@ it("keeps a new master key that is being made meanwhile", async () => {
   expect(await keyFiles()).toEqual([keyOf(slot)]);
 });
 
-it.each<[string, () => Promise<unknown>, string[]]>([
+it("keeps the key file of a master key begun while the disk host is at work", async () => {
+  await newKey();
+  let making!: Promise<string>;
+  deps.writeDiskMasterSlot = async (slot) => {
+    making = newKey();
+    await host.writeDiskMasterSlot(slot);
+  };
+  // Long enough for that key's file to be there, were the old files deleted after the turn.
+  pruning.delayMs = 100;
+  await runUntil(2);
+  const slot = await making;
+  expect(host.slots).toContain(slot);
+  expect(await keyFiles()).toContain(keyOf(slot));
+});
+
+it.each<[string, () => Promise<unknown>, string[], string?]>([
   [
     "practice is deleted and that has not reached the disk",
     () => chmod(at("go-live"), 0o300),
     [SWAP],
+    "EACCES",
   ],
   [
     "the slot is gone and the key file is not",
@@ -158,12 +185,14 @@ it.each<[string, () => Promise<unknown>, string[]]>([
     },
     [PRACTICE, NEW, SWAP],
   ],
-])("finishes at the next start after a stop when %s", async (_, cut, left) => {
+])("finishes at the next start after a stop when %s", async (_, cut, left, errorCode) => {
   const slot = await newKey();
   const whole = { ...deps };
   await cut();
   await runUntil(5);
   expect(there()).toEqual(left);
+  if (errorCode !== undefined)
+    expect(log).toHaveBeenCalledWith("warn", "go_live.cleanup_not_finished", { errorCode });
   await chmod(at("go-live"), 0o700);
   expect((await readGoLiveSwap(stateDir))!.opened).toBe(true);
   deps = whole;
