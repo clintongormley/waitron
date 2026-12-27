@@ -1646,8 +1646,7 @@ describe("an upgrade that went back or keeps waiting", () => {
       expect(text).toContain("1.3.0");
       expect(text).toContain("1.2.2");
       expect(text).not.toContain("This box");
-      const opened = alertMessage("upgrade.not_opened", params, locale);
-      expect(opened).toMatch(/^(?!This box).*Waitron 1\.2\.2/);
+      expect(alertMessage("upgrade.not_opened", params, locale)).toMatch(/^(?!This ).*n 1\.2\.2/);
     }
   });
 

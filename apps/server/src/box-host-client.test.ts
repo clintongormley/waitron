@@ -96,9 +96,10 @@ describe("boxHostClient().upgradeStatus", () => {
     status: "rolled-back",
   };
 
-  it("asks for the last offered upgrade with a fixed request", async () => {
-    const h = await host(answer({ ok: true, result }));
-    expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toEqual(result);
+  it.each([undefined, true, "yes"])("asks for the last upgrade: %j", async (notOpened) => {
+    const h = await host(answer({ ok: true, result: { ...result, notOpened } }));
+    const read = (await boxHostClient({ socketPath: h.path }).upgradeStatus()).result;
+    expect(read).toEqual(notOpened === true ? { ...result, notOpened } : result);
     expect(h.lines).toEqual(["upgrade.status"]);
   });
 
@@ -114,12 +115,6 @@ describe("boxHostClient().upgradeStatus", () => {
   ])("omits an absent or invalid result %j", async (reply) => {
     const h = await host(answer(reply));
     expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toBeNull();
-  });
-
-  it.each([true, "yes"])("passes on notOpened only when true: %j", async (notOpened) => {
-    const h = await host(answer({ ok: true, result: { ...result, notOpened } }));
-    const read = (await boxHostClient({ socketPath: h.path }).upgradeStatus()).result;
-    expect(read).toEqual(notOpened === true ? { ...result, notOpened } : result);
   });
 
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };

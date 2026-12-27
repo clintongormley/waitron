@@ -95,7 +95,7 @@ files:
 
 ## PR 2: The bell says when an upgrade failed or has waited 14 days · `feat/a-a950-upgrade-alerts` · needs PR 1
 
-**Outcome:** managers and administrators see at most two alerts: a version went back, or one has waited 14 days, with the reason.
+**Outcome:** managers and administrators see at most two alerts: a version went back, or one has waited 14 days, with the reason. (A third came later on 27 December: [plan](2026-12-27-a-a950-not-opened.md).)
 
 **Current design:** the bell and Box status as built. DESIGN.md lists no approved drawing for Box status. No look changes, except that the row "Last offered upgrade" gets the other rows' amber dot while it has an alert (the watcher, 27 December, 02:50). **Pieces used:** the bell's ordinary alert row, and the alert line in the row "Last offered upgrade". Without that row, on a box that never had an automatic upgrade (`box-status-rows.ts:182`), it counts under "other alerts". New pieces: none.
 

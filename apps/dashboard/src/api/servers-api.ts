@@ -236,6 +236,7 @@ export interface BoxHealth {
     fromVersion: string;
     toVersion: string;
     status: "upgraded" | "rolled-back";
+    notOpened?: true;
   };
   clock: {
     authority:

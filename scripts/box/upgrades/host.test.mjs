@@ -2624,7 +2624,6 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(opensAgain);
     expect(box.docker["print-agent"].rule).toBe("unless-stopped");
     expect(box.count("sales")).toBe(2);
-    expect(await box.mark()).toBe(outcome.status === "not-opened" || undefined);
   });
 
   it("stays when something was written, without stopping it, and leaves no attempt", async () => {
@@ -2813,14 +2812,15 @@ describe("a chosen version that does not open", () => {
     expect(await box.attempts()).toEqual([]);
   });
 
-  it.each(["opening", "stopping"])(
+  it.each(["opening", "stopping", "starting"])(
     "decides nothing while Docker is silent (%s)",
     async (moment) => {
       const box = await night();
       box.docker.opening = (container) => {
         const silent = () => (box.docker.down = () => true);
         if (moment === "opening") return silent();
-        crashes(container);
+        (moment === "starting" ? sellsAnd(crashes) : crashes)(container, box);
+        if (moment === "starting") box.docker.down = (args) => args.includes("up");
         box.docker.stopping = silent;
       };
       await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
@@ -2831,6 +2831,7 @@ describe("a chosen version that does not open", () => {
       Object.assign(box.docker, { down: () => false, stopping: () => {}, opening: () => {} });
       await box.recover();
       expect(await box.result()).toBe("upgraded");
+      expect(await box.mark()).toBe(moment === "starting" || undefined);
     },
   );
 
