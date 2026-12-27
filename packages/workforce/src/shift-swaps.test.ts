@@ -6,6 +6,7 @@ import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { acceptSwap, decideSwap, listPendingSwaps, requestSwap } from "./shift-swaps.js";
+import { listSwapsForPerson } from "./schedule-reads.js";
 import { WorkforceBackend } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
@@ -169,6 +170,10 @@ describe("requestSwap", () => {
     vi.setSystemTime(before);
     await accept();
     vi.setSystemTime(new Date(startsAt));
+    expect.soft((await run(listPendingSwaps)).map(({ id }) => id)).not.toContain(swapId);
+    for (const personId of [requester, toPerson]) {
+      expect.soft(await run((tx) => listSwapsForPerson(tx, { personId }))).toEqual([]);
+    }
     await expect(approve()).rejects.toMatchObject({ code: "swap.started" });
     vi.setSystemTime(before);
     for (const id of [requester, toPerson]) {

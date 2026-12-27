@@ -87,10 +87,19 @@ export async function acceptSwap(tx: Transaction, input: AcceptSwapInput): Promi
 }
 
 function assertFuture(from: { startsAt: string }, to?: { startsAt: string } | null) {
+  if (hasStarted(Date.now(), from, to)) throw new AppError("swap.started", {});
+}
+
+function hasStarted(now: number, from: { startsAt: string }, to?: { startsAt: string } | null) {
+  return Date.parse(from.startsAt) <= now || (to != null && Date.parse(to.startsAt) <= now);
+}
+
+export function visibleSwaps(rows: Awaited<ReturnType<typeof selectSwapShifts>>) {
   const now = Date.now();
-  if (Date.parse(from.startsAt) <= now || (to && Date.parse(to.startsAt) <= now)) {
-    throw new AppError("swap.started", {});
-  }
+  return rows.filter(({ swap, fromShift, toShift }) => {
+    const decided = swap.status === "approved" || swap.status === "rejected";
+    return decided || !hasStarted(now, fromShift, toShift);
+  });
 }
 
 async function assertRecipients(
@@ -233,7 +242,7 @@ export async function listPendingSwaps(tx: Transaction): Promise<PendingSwapRow[
   const rows = await selectSwapShifts(tx)
     .where(eq(shiftSwaps.status, "accepted"))
     .orderBy(shiftSwaps.createdAt);
-  return rows.map((row) => ({
+  return visibleSwaps(rows).map((row) => ({
     ...row.swap,
     fromShift: row.fromShift,
     toShift: row.toShift,

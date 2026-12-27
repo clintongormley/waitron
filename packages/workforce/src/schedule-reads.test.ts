@@ -3,7 +3,7 @@ import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listAbsencesForPerson,
   listShiftsForPerson,
@@ -148,6 +148,13 @@ describe("listShiftsForPerson", () => {
 });
 
 describe("listSwapsForPerson", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2025-12-01T10:00:00Z"));
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
   async function twoPeople(): Promise<{ me: string; other: string }> {
     const me = await seedPerson(suite.db, `me-${crypto.randomUUID()}`);
     const other = await seedPerson(suite.db, `other-${crypto.randomUUID()}`);
@@ -233,6 +240,9 @@ describe("listSwapsForPerson", () => {
     const read = async (personId: string, id: string) =>
       (await run((tx) => listSwapsForPerson(tx, { personId }))).find((row) => row.id === id);
     expect(await read(me, pending)).toMatchObject({ fromShift: original, toShift: returning });
+    vi.setSystemTime(new Date(original.startsAt));
+    for (const id of [me, other]) expect.soft(await read(id, pending)).toBeUndefined();
+    vi.setSystemTime(new Date("2025-12-01T10:00:00Z"));
     const reassignedReturn = await insertShiftSwap(suite.db, { ...exchange, toPersonId: me });
     expect(await read(me, reassignedReturn)).toMatchObject({
       fromShift: original,
@@ -280,6 +290,7 @@ describe("listSwapsForPerson", () => {
     await run((tx) => backend.publishRoster(tx, { versionId: draft.versionId }));
     expect(await read(other, pending)).toBeUndefined();
     expect(await read(other, late)).toBeUndefined();
+    vi.setSystemTime(new Date(original.startsAt));
     expect(await read(other, decided)).toMatchObject({ fromShift: original, toShift: returning });
     expect(await read(other, rejected)).toMatchObject({ fromShift: original, toShift: returning });
   });
