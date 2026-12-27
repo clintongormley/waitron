@@ -118,7 +118,7 @@ function tableMessage(code: string, text: Record<string, string | undefined>) {
     : "";
 }
 
-export async function tableRefusal(error: unknown) {
+export async function tableRefusal(error: unknown, more = false) {
   if (error instanceof Response && (error.status === 401 || error.status === 410))
     return "visitEnded";
   if (!(error instanceof Response) || ![400, 409].includes(error.status)) return "failed";
@@ -126,6 +126,7 @@ export async function tableRefusal(error: unknown) {
     error?: { code?: string; params?: { reason?: string; field?: string } };
   } | null;
   const code = reply?.error?.code;
+  if (more && code === "order.changed") return code;
   if (error.status === 400)
     return code === "request.invalid" && reply?.error?.params?.field === "table.bill"
       ? "noBill"

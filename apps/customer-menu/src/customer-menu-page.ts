@@ -420,7 +420,9 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #syncLocation = (): void => {
-    if (this.sendingCollection) return;
+    if (this.inert && this.edit && !history.state?.customerMenuEdit)
+      history.pushState({ customerMenuEdit: true }, "");
+    if (this.sendingCollection || this.inert) return;
     const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
     const basket = history.state?.customerMenuBasket;

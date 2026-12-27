@@ -7992,3 +7992,280 @@ it("keeps a cancelled starter ahead of the remaining main on Our order", async (
   const root = page.getByText("Starters").element().getRootNode();
   expect(root.textContent).toMatch(/Starters.*Soup.*Cancelled.*Mains.*Hake/s);
 });
+
+const moreCases = ["send", "choice", "course", "price", "ask", "sold", "wait", "refused"];
+const moreReplies = ["retry", "limit", "late", "pick", "back", "first", "withdraw", "paid"];
+it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", "stock"])(
+  "orders more of a sent dish: %s",
+  async (mode) => {
+    const code = crypto.randomUUID();
+    const { read, order } = startBasketCheck(code);
+    vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+    const key = (edition: string) => JSON.stringify(["guest-basket", location.pathname, edition]);
+    const picks = { answers: { heat: "b" }, extras: {} };
+    const draft = JSON.stringify([
+      { offer: "roast", picks, count: 1 },
+      { offer: "bread", picks: { answers: {}, extras: {} }, count: 1 },
+    ]);
+    sessionStorage.setItem(key("lunch"), draft);
+    onTestFinished(() => {
+      for (const prefix of ["guest-visit:", "guest-bill:", "guest-dish:"])
+        sessionStorage.removeItem(prefix + code);
+      sessionStorage.removeItem("guest-send:" + location.pathname);
+      sessionStorage.removeItem(key("supper"));
+    });
+    const dish = {
+      ...shareableDish,
+      counted: true,
+      productId: "pepper",
+      menuItemId: "roast",
+      price: { min: "8.00", max: "8.00" },
+      modifiers: [
+        {
+          kind: "options" as const,
+          listId: "heat",
+          name: "Heat",
+          labels: ["Mild", "Hot"],
+          labelIds: ["a", "b"],
+          defaultLabelId: "a",
+        },
+      ],
+    };
+    const line = {
+      ...dish,
+      moveTo: [{ courseId: "sweet", name: "Dessert" }],
+      lineId: "line",
+      canChange: true,
+      variantId: null,
+      options: [{ listId: "heat", labelId: "b" }],
+      extras: [],
+      choices: ["Hot"],
+      quantity: 2,
+      cancelledQuantity: 0,
+      state: "not_started",
+      price: "13.00",
+      setMenu: null,
+    };
+    const bill = { billId: "ours", number: 1, name: null, paid: false };
+    const ordering = { state: "open" };
+    const sends: string[] = [];
+    const edits: unknown[] = [];
+    const waiting = ["wait", "refused", "withdraw"].includes(mode);
+    const retry = ["retry", "declined", "changed"].includes(mode);
+    const what = { pick: "choice", closed: "time_closed", gone: "not_on_menu", stock: "sold_out" }[
+      mode
+    ];
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    let updated = false;
+    let edition = "lunch";
+    const decision = () => (edition === "lunch" ? "waiting" : mode === "wait" ? "sent" : "refused");
+    const warnings = [{ key: "0", allergens: ["milk"] }];
+    read.mockImplementation(async (url, init) => {
+      const body = String(init?.body);
+      const products = updated && mode === "late" ? ["pepper"] : [];
+      if (url === "/_order/api/visits") return Response.json({ pass: code });
+      if (url === "/_order/api/live/garden")
+        return Response.json({
+          menuVersionId: edition,
+          ordering,
+          soldOut: { products, optionLabels: mode === "sold" ? ["b"] : [] },
+        });
+      if (url === "/_order/api/check") {
+        const { expectedTotal: price, table } = JSON.parse(body);
+        return Response.json({
+          lines: [{ key: "0", price }],
+          differences: [],
+          warnings: table.party ? warnings : [],
+        });
+      }
+      if (url === "/_order/api/dishes/line") {
+        edits.push(JSON.parse(body).change);
+        return Response.json({ table: {} });
+      }
+      if (url === "/_order/api/orders") {
+        sends.push(body);
+        if (mode === "back") await pending;
+        if (what || (mode === "price" && sends.length === 1)) {
+          const lines = what ? [] : [{ key: "0", price: "9.00" }];
+          const differences = [{ key: what ? "0" : null, what: what ?? "price" }];
+          const error = { code: "order.changed", params: { lines, differences } };
+          return Response.json({ error }, { status: 409 });
+        }
+        if (retry && sends.length === 1)
+          return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
+        if (retry && mode !== "retry") {
+          const code = mode === "changed" ? "order.changed" : "table.waiting";
+          return Response.json({ error: { code } }, { status: 409 });
+        }
+        if (waiting)
+          return Response.json({ state: "waiting", submissionId: JSON.parse(body).submissionId });
+        return Response.json({ table: {}, lineIds: ["extra"] });
+      }
+      if (String(url).startsWith("/_order/api/orders/"))
+        return Response.json({
+          submissionId: JSON.parse(sends[0]!).submissionId,
+          state: String(url).endsWith("/withdraw") ? "withdrawn" : decision(),
+          reason: "order.changed",
+        });
+      return Response.json({
+        table: { name: "Garden", area: "Outside" },
+        ordering,
+        payFirst: mode === "first",
+        askGuests: mode === "ask",
+        guests: 4,
+        call: "none",
+        bills: [
+          { ...bill, billId: "other", number: 2 },
+          { ...bill, paid: updated && mode === "paid" },
+        ],
+        bill: {
+          ...bill,
+          ...emptyBill,
+          total: "13.00",
+          owed: "13.00",
+          courses: [{ courseId: "main", name: "Main", after: null, dishes: [line] }],
+        },
+      });
+    });
+    const members = [
+      dish,
+      { ...dish, menuItemId: "bread", productId: "bread", name: "Bread", modifiers: [] },
+    ];
+    const publishedMenu = () => ({ ...menu, members, ordering: { edition, maxQuantity: 4 } });
+    openMenu("none", {}, publishedMenu(), undefined, undefined, { order });
+    const button = (name: string | RegExp) => page.getByRole("button", { name });
+    const our = page.getByRole("tab", { name: "Our order" });
+    await our.click();
+    await button("Change Roast pepper").click();
+    const plus = button("Increase Roast pepper");
+    if (mode === "sold") expect(page.getByRole("alert").query()).toBeNull();
+    if (mode === "sold" || mode === "first")
+      return void (await expect.element(plus).toBeDisabled());
+    await expect.element(plus, { timeout: 800 }).toBeEnabled();
+    const mild = page.getByRole("radio", { name: "Mild" });
+    const dessert = page.getByRole("radio", { name: "Dessert" });
+    if (mode === "choice" || mode === "course") {
+      await (mode === "choice" ? mild : dessert).click();
+      await expect.element(plus, { timeout: 500 }).toBeDisabled();
+      await button("Save €13.00").click();
+      await expect.element(our).toHaveAttribute("aria-selected", "true");
+      expect(edits).toMatchObject([
+        {
+          quantity: 2,
+          expectedPrice: "13.00",
+          options: [{ labelId: mode === "choice" ? "a" : "b" }],
+          courseId: mode === "course" ? "sweet" : null,
+        },
+      ]);
+      expect(sends).toEqual([]);
+      return;
+    }
+    await plus.click();
+    if (mode === "send") {
+      await expect.element(mild, { timeout: 500 }).toBeDisabled();
+      expect(dessert.query()).toBeNull();
+      expect(plus.element().matches(":focus")).toBe(true);
+      const minus = button("Decrease Roast pepper");
+      await minus.click();
+      expect(minus.element().matches(":focus")).toBe(true);
+      await expect.element(mild).toBeEnabled();
+      await expect.element(dessert).toBeEnabled();
+      await plus.click();
+    }
+    if (mode === "limit") {
+      for (let i = 0; i < 3; i++) await plus.click();
+      await expect.element(plus).toBeDisabled();
+      await expect.element(button("Save €45.00")).toBeEnabled();
+      return;
+    }
+    const save = button("Save €21.00");
+    if (mode === "late" || mode === "paid" || what) {
+      if (!what) {
+        updated = true;
+        document.dispatchEvent(new Event("visibilitychange"));
+      } else await save.click();
+      await expect.element(plus, { timeout: 1200 }).toBeDisabled();
+      await expect.element(button("Save €13.00"), { timeout: 500 }).toBeVisible();
+      const message = {
+        late: "Sold out",
+        paid: "This bill can no longer be changed.",
+        closed: "Online orders are closed",
+        gone: "The menu has changed",
+        stock: "The order has changed.",
+        pick: "That choice is no longer available.",
+      }[mode]!;
+      const alert = page.getByRole("alert").getByText(message);
+      await expect.element(alert, { timeout: 600 }).toBeVisible();
+      await mild.click();
+      expect(alert.query()).toBeNull();
+      return;
+    }
+    await save.click();
+    if (mode === "back") {
+      const root = document.querySelector("customer-menu-page")!;
+      try {
+        expect(root.shadowRoot!.querySelector(".order-bar wt-button[loading]")).toBeTruthy();
+        const popped = new Promise((resolve) =>
+          window.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        await popped;
+        await root.updateComplete;
+        expect(history.state?.customerMenuEdit).toBe(true);
+        expect(root.shadowRoot!.querySelector(".order-bar wt-button[loading]")).toBeTruthy();
+      } finally {
+        release();
+      }
+    }
+    if (mode === "ask") {
+      await page.getByRole("button", { name: "No", exact: true }).click();
+      const send = button("Send to the kitchen");
+      await send.click();
+      const warning = page.getByRole("dialog", { name: "Contains a selected allergen" });
+      await expect.element(warning).toBeVisible();
+      await send.click();
+    }
+    if (mode === "price") await button("Save €22.00").click();
+    if (retry) {
+      await expect.element(button("Send to the kitchen")).toBeEnabled();
+      edition = "supper";
+      const data = document.querySelector("#customer-menu-data")!;
+      data.textContent = data.textContent!.replace('"edition":"lunch"', '"edition":"supper"');
+      mountCustomerMenu(document);
+      await button("Send to the kitchen").click();
+      await expect.poll(() => sends.length).toBe(2);
+      expect(sends[1]).toEqual(sends[0]);
+    }
+    if (waiting) {
+      await expect.element(button("Change order")).toBeVisible();
+      if (mode === "withdraw") await button("Change order").click();
+      else edition = "supper";
+      document.querySelector("customer-menu-page")!.menu = publishedMenu();
+      document.dispatchEvent(new Event("visibilitychange"));
+      await expect.element(button("Change order")).not.toBeInTheDocument();
+    }
+    await expect.element(our).toHaveAttribute("aria-selected", "true");
+    const sent = JSON.parse(sends.at(-1)!);
+    expect(sent.dishes).toMatchObject([
+      { quantity: 1, menuItemId: "roast", options: [{ labelId: "b" }] },
+    ]);
+    expect(sent.expectedTotal).toBe(mode === "price" ? "9.00" : "8.00");
+    expect(sent.table.bill).toEqual({ billId: "ours" });
+    if (mode === "ask")
+      expect(sent.table).toMatchObject({ party: { guests: 4, allergies: [] }, warnings });
+    expect(edits).toEqual([]);
+    expect(sessionStorage.getItem(key(edition))).toEqual(draft);
+    const reason = {
+      withdraw: "Order not sent.",
+      changed: "The order has changed.",
+      refused: "The order has changed.",
+      declined: "Another order at this table is waiting for a waiter to accept it.",
+    }[mode];
+    const screen = page.elementLocator(document.querySelector("customer-menu-page")!);
+    if (reason) await expect.element(screen.getByText(reason), { timeout: 800 }).toBeVisible();
+    await page.getByRole("tab", { name: "Menu", exact: true }).click();
+    if (reason) expect(screen.getByText(reason).query()).toBeNull();
+    await expect.element(button(/View order \(2\)/)).toBeVisible();
+  },
+);
