@@ -758,7 +758,7 @@ describe("Find Bills SQL paging", () => {
       { bill: { workingOrderId: first.tabId, total: "21.00" } },
     ]);
     await venue.db.run(sql`update roles set permissions = '[]' where built_in_key = 'staff'`);
-    expect((await openBills()).rows[0].bill.workingOrderId).not.toBe(first.tabId);
+    expect((await openBills()).rows).toMatchObject([{ bill: { workingOrderId: first.otherId } }]);
   });
 
   async function joinedBills() {
@@ -780,7 +780,7 @@ describe("Find Bills SQL paging", () => {
         operatorId: venue.operatorId,
       }),
     );
-    return first;
+    return { ...first, otherId: second.tabId };
   }
   it("finds a selected bill’s debt while its table stays open for another bill", async () => {
     const first = await joinedBills();
