@@ -905,7 +905,8 @@ describe("the running server's notice and email checks", () => {
         holder.pauseMail = true;
         const box = { origin: f.options.origin, stateDir: f.stateDir, managementOrigin };
         const refreshesBeforeStart = f.refreshes.length;
-        // The certificate job's own grant lookup can make the first refresh stop with `cloud.busy`.
+        // If the certificate job's own grant lookup learns first that Cloud revoked the box, the
+        // refresh asks to renew the lease, is refused, and never states an address.
         let releaseCertificateJob!: () => void;
         holder.certificateJobHold = new Promise((resolve) => (releaseCertificateJob = resolve));
         await bootServer(booted, venue, { intent: "live", development: false }, undefined, {}, box);

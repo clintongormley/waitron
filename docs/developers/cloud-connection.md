@@ -340,8 +340,9 @@ Cloud refused the installation as revoked, which on a `test` box includes the fo
 its proof as invalid (`leaseState` and
 `recordRefusal` in `apps/server/src/cloud-client-services.ts`). They never hold it for the translation
 exchange itself, so a refresh or a report is not refused with `cloud.busy` while a status or
-collect call waits on Cloud. It can still be refused while a translation call holds the lock for
-one of those two things, because a refresh and a report do not wait for the lock.
+collect call waits on Cloud. While a translation call holds the lock for one of those two things,
+the box's own regular refresh waits for it; a report, or a refresh a person asks for, is still
+refused.
 
 The submit signature covers a fingerprint of the job (`jobSha256`, `jobBytes`), not the job
 itself. The signing vectors are `apps/server/test/cloud-translation-vector.json` and the
