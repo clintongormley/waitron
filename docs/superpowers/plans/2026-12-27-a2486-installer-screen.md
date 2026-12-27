@@ -38,6 +38,7 @@ files:
 - scripts/box/installer-screen.mjs
 - scripts/box/installer-screen.test.mjs
 - scripts/box/installer-page.mts
+- scripts/changed-scope.mjs
 - scripts/box/i18n/installer-page.mjs
 - scripts/box/installer-hotspot.mjs
 - scripts/box/installer-network.mjs

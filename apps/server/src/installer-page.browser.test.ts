@@ -48,6 +48,7 @@ it("keeps the countdown and focus while changing language and sends one action p
     expect(await actions.count()).toBe(4);
     keyboardConnected = false;
     await page.reload();
+    expect(await page.textContent("h1")).toBe("Windows will be erased to install Waitron");
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
     expect(await page.locator("button").count()).toBe(0);
   } finally {

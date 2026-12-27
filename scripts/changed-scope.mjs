@@ -173,6 +173,7 @@ export const ROOT_SCOPE_CONSUMERS = new Map([
   ["scripts/box/disk-recovery-key.mjs", ["apps/server"]],
   ["scripts/box/disk-start.mjs", ["apps/server"]],
   ["scripts/box/host-protocol.mjs", ["apps/server"]],
+  ["scripts/box/installer-page.mts", ["apps/server"]],
   ["scripts/box/name-tag.mjs", ["apps/server"]],
   ["scripts/box/wifi-record.mjs", ["apps/server"]],
   ["scripts/box/wifi-boot-copy.mjs", ["apps/server"]],
