@@ -3489,6 +3489,15 @@ it("keeps issued lines together across omissions, invalid returns and retries", 
     ).toEqual({ complete: true });
   }
   await deliver();
+  const different = structuredClone(batch);
+  different.sales[0]!.lines = issued;
+  different.sales[0]!.total = Number(row.total) + 1;
+  expect(
+    await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, different, receiveAt),
+    ),
+  ).toEqual({ complete: false });
+  expect(receiver.db.all(read)).toEqual([]);
   for (const change of [
     { parent_line_id: "missing" },
     { deducts_sale_id: "missing", advance_role: "deduction" },

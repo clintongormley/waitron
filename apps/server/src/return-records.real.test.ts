@@ -466,6 +466,7 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
  * `seedOldBox` runs after the base copy and before `old` holds the chart.
  */
 async function activatedTakeover(options: {
+  log?: Parameters<typeof mountReturnRecordsApi>[2];
   scenario?: "emergency" | "controlled";
   operationId: string;
   modules: WaitronModule[];
@@ -552,7 +553,7 @@ async function activatedTakeover(options: {
       returnStops: options.returnStops ?? new Map(),
       tradingContext: { nodeId: receiverId, locale: "es", simplifiedInvoiceLimit: null },
     },
-    () => {},
+    options.log ?? (() => {}),
   );
   return { source, receiverId, app };
 }
@@ -1740,9 +1741,11 @@ const withHours = ALL_MODULES.filter(
 async function returning(options: { hours?: boolean } = {}) {
   const returnStops: ReturnStops = new Map();
   const clock = { at: now };
+  const log = vi.fn();
   const sending = options.hours ? withHours : modules;
   const { source, receiverId, app } = await activatedTakeover({
     operationId: "stopped-return",
+    log,
     modules: sending,
     returnStops,
     now: () => clock.at,
@@ -1830,8 +1833,24 @@ async function returning(options: { hours?: boolean } = {}) {
     const init = { method: "POST", body: JSON.stringify(signed) };
     return answered(await app.request("/api/node/return-records", init));
   };
-  return { source, clock, change, codes, pass, send, alerts, records };
+  return { source, clock, change, codes, pass, send, alerts, records, log };
 }
+it("logs the sale and reason when the signed return completes without its invalid lines", async () => {
+  const box = await returning();
+  let saleId: unknown;
+  box.change.batch = (batch) => {
+    const sale = batch.sales![0]!;
+    saleId = sale.id;
+    sale.lines = "{";
+  };
+  expect(await box.pass()).toBe("confirmed");
+  expect(box.records()).toBe(2);
+  expect(box.log).toHaveBeenCalledWith("warn", "return-records.skipped_lines", {
+    saleId,
+    reason: "invalid JSON",
+  });
+});
+
 type Returning = Awaited<ReturnType<typeof returning>>;
 
 it.each<[string, string, (box: Returning) => void, object?]>([
