@@ -42,6 +42,7 @@ import {
   billPayments,
   deviceProfiles,
   floorZones,
+  menuItems,
   products,
   workingOrderLines,
 } from "@waitron/db";
@@ -195,6 +196,56 @@ it("clears the floor label when the scanned table splits off", async () => {
     expect(row).toBeDefined();
     expect(row).not.toHaveProperty("guestPayment");
   }
+});
+
+it("opens the same staff bill twice after another dish changes price", async () => {
+  const { venue, deps, orderId, billId, tableId } = await readyToPay();
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: 950 })
+      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+    await republishMenus(tx);
+  });
+  const app = venue.appWith({ guestRing: deps.ring });
+  const pay = () =>
+    send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    });
+  expect(await pay()).toEqual({ status: 200, json: { billId } });
+  expect(await pay()).toEqual({ status: 200, json: { billId } });
+  expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject({ status: 200 });
+});
+
+it("withdraws the whole waiting order when only free food remains at staff Pay", async () => {
+  const { db, venue, deps, orderId, pass, tableId } = await readyToPay(true);
+  await inTx(venue, async (tx) => {
+    await tx.update(products).set({ available: false }).where(eq(products.name, "Octopus"));
+    await tx
+      .update(menuItems)
+      .set({ grossPrice: 0 })
+      .where(eq(menuItems.id, venue.offerFor("Croquettes")));
+    await republishMenus(tx);
+  });
+  const result = await send(
+    venue.appWith({ guestRing: deps.ring }),
+    venue.cookie,
+    "POST",
+    `/api/tables/${tableId}/guest-job/pay`,
+    { submissionId: orderId },
+  );
+  expect(result).toEqual({
+    status: 200,
+    json: {
+      billId: null,
+      unavailable: [
+        { name: "Octopus", quantity: 1 },
+        { name: "Croquettes", quantity: 1 },
+      ],
+    },
+  });
+  expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({ state: "withdrawn" });
+  expect(await db.select().from(workingOrderLines)).toEqual([]);
 });
 
 it.each([true, false])(

@@ -636,7 +636,7 @@ export function payGuestOrder(
           const line = basket.lines[i]!;
           const entries = details.lines.slice(index, index + line.picks.length);
           index += line.picks.length;
-          if (!removed.has(line.key)) return true;
+          if (quote.total !== "0.00" && !removed.has(line.key)) return true;
           for (const { name, variant, quantity } of entries)
             unavailable.push({
               name: staffPresentationName({ name, variantName: variant }),
@@ -649,7 +649,10 @@ export function payGuestOrder(
           await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
           return { billId: null, unavailable };
         }
-        if (removed.size) {
+        if (
+          removed.size ||
+          (body.menuVersionId !== menu.versionId && body.expectedTotal === quote.total)
+        ) {
           const pending = {
             ...row.pending,
             body: { ...body, dishes, menuVersionId: menu.versionId, expectedTotal: quote.total },
