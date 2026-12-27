@@ -970,6 +970,7 @@ export class TillApp extends TillStartup {
     shown: () => (this.findingBill ? this.collectionBill : null),
     closeWindow: () => this.#navigation.dismissPay("counter"),
     readFloor: () => this.#onFloorRefresh({ zones: true }),
+    refreshTables: () => this.#floorRead.refresh(),
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     openTable: (detail) => {
       this.#onTabSelect("floor");

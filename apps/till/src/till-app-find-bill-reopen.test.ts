@@ -4,6 +4,10 @@ import { openDialogs, pressBack, pageEntry, settledAt } from "../test/window-bac
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   balanceOf,
+  billOf,
+  inDialog,
+  line,
+  paymentOf,
   dialog,
   emit,
   floor,
@@ -859,6 +863,53 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     expect(counter(el)).toBeNull();
     expect(floor(el)).toBeTruthy();
+  });
+
+  it("shows only the balance on Pay when reopening onto a previously free table", async () => {
+    const bill = billOf({
+      reopenedFrom: "wo-9",
+      total: "8.70",
+      outstanding: "5.70",
+      hasPayments: true,
+      revision: 1,
+    });
+    const source = { ...paidLeft, total: "8.70", paid: "3.00", stillOwed: "5.70" };
+    let seated = false;
+    const { el } = await fromFloor({
+      getFindBill: async () => source,
+      listBills: async () => listPage([source]),
+      getTablesState: async () => {
+        if (seated) await new Promise((resolve) => setTimeout(resolve, 120));
+        return [seated ? heldTable({ outstanding: "5.70" }) : free("t4", "4")];
+      },
+      splitAfterPrint: async () => {
+        seated = true;
+        return { billId: bill.workingOrderId, correctiveNumber: "R/5" };
+      },
+      getPartyBills: async () => [bill],
+      getTabLines: async () => ({
+        revision: 1,
+        lines: [
+          line({ lineNo: 1, unitPriceGross: "2.20" }),
+          line({ lineNo: 2, unitPriceGross: "6.50" }),
+        ],
+      }),
+      getBillBalance: async (workingOrderId: string) =>
+        balanceOf({
+          workingOrderId,
+          revision: 1,
+          payments: [paymentOf({ applied: "3.00", tendered: "3.00" })],
+          total: "8.70",
+          received: "3.00",
+          outstanding: "5.70",
+        }),
+    });
+    await tapTable(el, "t4");
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+    const pay = () => tableOrder(el)?.shadowRoot?.querySelector("[data-pay-sheet] .foot-amount");
+    await expect.poll(() => pay()?.textContent?.trim()).toBe(formatMoney("5.70", currentLocale()));
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   });
 
   it("opens the chosen table with a reopened bill that carries a payment, with no pay window", async () => {
