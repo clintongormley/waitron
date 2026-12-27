@@ -162,7 +162,7 @@ export const STATES = {
   "cloud-connected": { status: scheduled([place("cloud"), place("primary")]), stream: noStream() },
   "spare-paired": { stream: stream({ ...running(), toSpare: true }, false) },
   demo: { status: scheduled([place("primary")]), stream: noStream(), demo: true },
-  "pack-keep": { pack: pack({ keep: { keyName: "ELM", replacedAt: "2026-12-20T10:00:00.000Z" } }) },
+  "pack-keep": { pack: pack({ keep: { replacedAt: "2026-12-20T10:00:00.000Z" } }) },
   running: { status: scheduled([place("bucket"), place("primary")], ACTIVE) },
   "never-set-up": { status: notScheduled(), stream: noStream(), pack: pack({ latest: null }) },
   "running-first": { status: scheduled([place("primary", FIRST)], ACTIVE), stream: noStream() },

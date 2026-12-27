@@ -8,8 +8,6 @@ export const basqueBackups = {
     "{number}. berreskuratze-paketea egunean dago. Sortze-data: {date}. Sortzailea: {name}.",
   "recovery_pack.up_to_date_unnamed":
     "{number}. berreskuratze-paketea egunean dago. Sortze-data: {date}.",
-  "recovery_pack.keep":
-    "Gorde {name} gako nagusia duen paketea eta aurreko guztiak, gako horietakoren bat behar izan dezaketen segurtasun-kopiak dituzun bitartean.",
   "recovery_pack.out_of_date_cloud":
     "{number}. berreskuratze-paketea zaharkituta dago (sortze-data: {date}). Ez du Waitron Clouden QR kodea.",
   "recovery_pack.out_of_date_copies":

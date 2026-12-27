@@ -8,8 +8,6 @@ export const galicianBackups = {
     "O paquete de recuperación {number}, creado o {date} por {name}, está ao día.",
   "recovery_pack.up_to_date_unnamed":
     "O paquete de recuperación {number}, creado o {date}, está ao día.",
-  "recovery_pack.keep":
-    "Conserva o paquete coa chave mestra {name} e todos os anteriores mentres gardes copias de seguridade que poidan precisar algunha desas chaves.",
   "recovery_pack.out_of_date_cloud":
     "O paquete de recuperación {number}, creado o {date}, quedou desactualizado. Non ten o código QR de Waitron Cloud.",
   "recovery_pack.out_of_date_copies":

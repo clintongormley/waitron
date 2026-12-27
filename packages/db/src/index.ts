@@ -272,7 +272,6 @@ export {
   insertMasterKey,
   readCurrentMasterKey,
   readCurrentMasterKeyCheck,
-  readMasterKeyName,
   readMasterKeyPublicKeys,
 } from "./master-keys.js";
 export type { MasterKeyRecord } from "./master-keys.js";

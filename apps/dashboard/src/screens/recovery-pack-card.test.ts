@@ -381,25 +381,22 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
     expect(el.shadowRoot!.querySelector("[data-test=pack-keep]")).toBeNull();
   });
 
-  it("draws the keep line naming the earlier key, with no date", async () => {
+  it("dates the earlier packs by the current master key in the venue time zone", async () => {
     setLocale(locale);
     const el = await mount(
       stubApi(
         status({
           latest: latest({ number: 4 }),
-          masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-          keep: { keyName: "2026-10-02 · RW7M", replacedAt: "2026-10-12T09:00:00.000Z" },
+          timeZone: "America/Los_Angeles",
+          masterKey: { name: "2026-10-11 · QZJV", pack: 3 },
+          keep: { replacedAt: "2026-10-12T06:30:00.000Z" },
         }),
       ),
     );
     const keep = el.shadowRoot!.querySelector("[data-test=pack-keep]");
     expect(words(keep)).toBe(
-      locale === "en-GB"
-        ? "Keep the pack with master key 2026-10-02 · RW7M, and every earlier pack, for as long as you keep any backup that might need one of those keys."
-        : "Guarda el paquete con la clave maestra 2026-10-02 · RW7M, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
+      fill("backup.front.pack_keep", { date: locale === "en-GB" ? "11 Oct" : "11 oct" }),
     );
-    expect(keep?.classList).toContain("warn");
-    expect(keyNameIn(keep)).toEqual({ text: "2026-10-02 · RW7M", whiteSpace: "nowrap" });
     expect(line(el)).toBe(
       fill("recovery_pack.up_to_date", { number: "4", date: day.made, name: "Marta Puig" }),
     );
@@ -1392,7 +1389,7 @@ it.each([
     "a keep line",
     status({
       latest: latest({ number: 4 }),
-      keep: { keyName: "2026-10-02 · RW7M", replacedAt: "2026-10-12T09:00:00.000Z" },
+      keep: { replacedAt: "2026-10-12T06:30:00.000Z" },
     }),
   ],
 ] as [string, RecoveryPackStatus][])("draws no emergency code row (%s)", async (_state, at) => {

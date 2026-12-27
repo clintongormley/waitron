@@ -284,8 +284,6 @@ export const catalanBackups = {
     "El paquet de recuperació {number}, fet el {date} per {name}, està al dia.",
   "recovery_pack.up_to_date_unnamed":
     "El paquet de recuperació {number}, fet el {date}, està al dia.",
-  "recovery_pack.keep":
-    "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentre conservis alguna còpia de seguretat que pugui necessitar alguna d’aquestes claus.",
   "recovery_pack.out_of_date_cloud":
     "El paquet de recuperació {number}, fet el {date}, no està al dia: no té el codi QR de Waitron Cloud.",
   "recovery_pack.out_of_date_copies":
@@ -422,8 +420,6 @@ export const valencianBackups = {
     "La ubicació de la còpia de seguretat ha permés sobreescriure un fitxer que havia canviat. Per això, no pot impedir que dos servidors hi escriguen alhora.",
   "stream.probe.batch_delete_refused":
     "No s’ha pogut esborrar el fitxer de prova com ho fa la neteja diària amb les còpies antigues, que n’esborra diverses en una mateixa sol·licitud.",
-  "recovery_pack.keep":
-    "Guarda el paquet amb la clau mestra {name} i tots els paquets anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus.",
   "recovery_pack.out_of_date_copies":
     "El paquet de recuperació {number}, fet el {date}, no està al dia: no diu on estan ara les teues còpies.",
   "recovery_pack.out_of_date_cloud_copies":

@@ -1109,7 +1109,7 @@ describe("the status route", () => {
     latest: { number: number; madeAt: string; madeByName: string | null } | null;
     cloudMissing: boolean;
     masterKey: { name: string; pack: number | null } | null;
-    keep: { keyName: string; replacedAt: string } | null;
+    keep: { replacedAt: string } | null;
     backupsUseOlderKey: boolean;
   };
   const read = async (f: ReturnType<typeof fixture>) => {
@@ -1200,7 +1200,7 @@ describe("the status route", () => {
     });
   });
 
-  it("after a new master key gives keep naming the earlier key and when it was replaced, and still a year later", async () => {
+  it("after a new master key gives only the replacement date, and still a year later", async () => {
     let at = new Date("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => at });
     await (await print(f)).arrayBuffer();
@@ -1221,21 +1221,20 @@ describe("the status route", () => {
       cloudMissing: false,
       masterKey: { name: shownMasterKey(made).masterKeyName, pack: 2 },
     });
-    expect(answer.keep).toEqual({ keyName: earlier.name, replacedAt: "2026-10-31T09:00:00.000Z" });
+    expect(answer.keep).toEqual({ replacedAt: "2026-10-31T09:00:00.000Z" });
     expect(answer).not.toHaveProperty("keepOldPackUntil");
     at = new Date("2027-11-01T09:00:00.000Z");
     expect((await read(f)).keep).toEqual({
-      keyName: earlier.name,
       replacedAt: "2026-10-31T09:00:00.000Z",
     });
     await (await f.make(shownMasterKey(made).masterKey!)).arrayBuffer();
     expect(await read(f)).toMatchObject({
       latest: { number: 3 },
-      keep: { keyName: earlier.name, replacedAt: "2026-10-31T09:00:00.000Z" },
+      keep: { replacedAt: "2026-10-31T09:00:00.000Z" },
     });
   });
 
-  it("after a second and a third new master key names the key just before each", async () => {
+  it("after a second and a third new master key gives each replacement date", async () => {
     let at = new Date("2026-10-30T09:00:00.000Z");
     const f = fixture({ now: () => at });
     const first = await f.make(true);
@@ -1249,7 +1248,6 @@ describe("the status route", () => {
     at = new Date("2026-11-02T11:30:00.000Z");
     expect((await f.confirm(second)).status).toBe(204);
     expect((await read(f)).keep).toEqual({
-      keyName: shownMasterKey(first).masterKeyName,
       replacedAt: "2026-11-02T09:00:00.000Z",
     });
     at = new Date("2026-11-03T09:00:00.000Z");
@@ -1258,7 +1256,6 @@ describe("the status route", () => {
     at = new Date("2026-11-03T09:20:00.000Z");
     expect((await f.confirm(third)).status).toBe(204);
     expect((await read(f)).keep).toEqual({
-      keyName: shownMasterKey(second).masterKeyName,
       replacedAt: "2026-11-03T09:00:00.000Z",
     });
   });

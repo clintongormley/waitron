@@ -6,7 +6,6 @@ import {
   insertMasterKey,
   readActivityForSubject,
   readCurrentMasterKey,
-  readMasterKeyName,
   readPackRecord,
   readSettings,
   RECOVERY_PACK_SETTINGS,
@@ -515,7 +514,7 @@ export function mountBackupRecoveryPackMakeApi(
         const loaded = deps.backups();
         const currentMasterKey = await readCurrentMasterKey(tx);
         const backups = await readBackupDocument(tx);
-        const status = await packStatus({
+        const status = packStatus({
           record,
           madeByName: maker?.name ?? null,
           cloudOpen: deps.cloud?.isPrimary() === true && cloudAddress !== null,
@@ -525,7 +524,6 @@ export function mountBackupRecoveryPackMakeApi(
             fileKey !== undefined &&
             loaded.recoveryKey !== fileKey,
           masterKey: currentMasterKey,
-          readKeyName: (number) => readMasterKeyName(tx, number),
         });
         const checks = await readActivityForSubject(
           tx,

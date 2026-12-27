@@ -2193,8 +2193,6 @@ export const en = {
   "recovery_pack.none": "No recovery pack has been made yet.",
   "recovery_pack.up_to_date": "Recovery pack {number}, made on {date} by {name}, is up to date.",
   "recovery_pack.up_to_date_unnamed": "Recovery pack {number}, made on {date}, is up to date.",
-  "recovery_pack.keep":
-    "Keep the pack with master key {name}, and every earlier pack, for as long as you keep any backup that might need one of those keys.",
   "recovery_pack.out_of_date_cloud":
     "Recovery pack {number}, made on {date}, is out of date: it has no Waitron Cloud QR code.",
   "recovery_pack.out_of_date_copies":
@@ -7841,8 +7839,6 @@ export const es: Record<StringKey, string> = {
     "El paquete de recuperación {number}, hecho el {date} por {name}, está al día.",
   "recovery_pack.up_to_date_unnamed":
     "El paquete de recuperación {number}, hecho el {date}, está al día.",
-  "recovery_pack.keep":
-    "Guarda el paquete con la clave maestra {name}, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.",
   "recovery_pack.out_of_date_cloud":
     "El paquete de recuperación {number}, hecho el {date}, no está al día: no tiene el código QR de Waitron Cloud.",
   "recovery_pack.out_of_date_copies":
