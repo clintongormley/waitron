@@ -2,11 +2,7 @@ import { rememberRefundDrawer } from "@waitron/ui";
 import { payoutParts, refundSubmissions } from "../widgets/refund-payout.js";
 import { refusalForDisplay } from "../i18n/codes.js";
 import type { PrintBillHost } from "./print-bill.js";
-import {
-  focusAfterRefundApproval,
-  focusAfterRefundView,
-  showOrderEnd,
-} from "./bill-refund-focus.js";
+import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
 import type { TillNavigation } from "../till-navigation.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
@@ -941,12 +937,8 @@ export class BillRefunds {
       if (message && session === this.actions.operatorSession) this.app.say(message);
       return sale;
     }
-    if (open.live && open.surface === "counter") {
-      this.app.refreshCounter();
-      return showOrderEnd(this.app.element, open.live.current);
-    }
+    if (open.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, result.balance);
-    if (current !== undefined) void showOrderEnd(this.app.element, current);
     if (session !== this.actions.operatorSession) return;
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;

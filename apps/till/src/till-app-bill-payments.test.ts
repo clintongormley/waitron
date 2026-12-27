@@ -99,7 +99,6 @@ import {
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { openSharedFoundPay, openHeldPayment, takeCash } from "../test/cash-pay.js";
-import { scrollAreaOf } from "./widgets/row-text.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -10419,73 +10418,6 @@ describe("till-app: giving back a bill payment", () => {
     emit(order, "bill-balance-retry");
     await expect.poll(outcome).toBe("");
     await expectRefundRows(el, [["Refunded to the card", "−€30.00"]]);
-  });
-
-  it.each([
-    ["leaves a long order at its end after a refund, with View payments in view", false],
-    ["leaves an order opened again during a refund's reread where it is", true],
-  ])("%s", async (_, reopened) => {
-    onTestFinished(resetPage);
-    await pageAt(390, 844);
-    const owes = (paid: BillPaymentView, more = {}) =>
-      balanceOf({
-        total: "20.00",
-        received: "50.00",
-        outstanding: "-30.00",
-        ...more,
-        payments: [paid],
-      });
-    const bill = billOf({ total: "20.00", outstanding: "0.00", hasPayments: true });
-    const refund = refundOf({ appliedAmount: "30.00" });
-    const lines = Array.from({ length: 20 }, (_, i) =>
-      line({ id: `line-${i}`, name: `Dish ${i}` }),
-    );
-    const getTabLines = vi.fn().mockResolvedValue({ lines, revision: 0 });
-    const { el } = await mountApp({
-      ...refundReasons(),
-      getPartyBills: vi.fn().mockResolvedValue([{ ...bill, holdsMoney: true, overpaid: "30.00" }]),
-      getBillBalance: vi.fn().mockResolvedValue(owes(cashPaid, { overpaid: "30.00" })),
-      getTabLines,
-      refundBillPayment: vi.fn(async () => ({
-        refund,
-        balance: owes(
-          { ...cashPaid, refunds: [refund] },
-          { received: "20.00", outstanding: "0.00" },
-        ),
-      })),
-    });
-    const order = await openTable(el);
-    await expect.poll(() => order.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
-    order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
-    await flush(el);
-    const reread = deferred<{ lines: typeof lines; revision: number }>();
-    if (reopened) getTabLines.mockReturnValueOnce(reread.promise);
-    const reads = getTabLines.mock.calls.length;
-    inRefund(el, "[data-refund-continue]")!.click();
-    const area = () =>
-      scrollAreaOf(tableOrder(el).shadowRoot!.querySelector("[data-view-payments]")!);
-    if (reopened) {
-      await expect.poll(() => getTabLines.mock.calls.length).toBe(reads + 1);
-      emit(order, "back-to-floor");
-      await flush(el);
-      emit(floor(el), "open-table", { tableId: "t4", seated: true });
-      await flush(el);
-      expect(area().scrollHeight).toBeGreaterThan(area().clientHeight + 100);
-      const { scrollTop } = area();
-      expect(scrollTop).toBeLessThan(100);
-      reread.resolve({ lines, revision: 0 });
-      await flush(el, 6);
-      expect([refundDialog(el), area().scrollTop]).toEqual([null, scrollTop]);
-      return;
-    }
-    const atEnd = () => {
-      return [
-        refundDialog(el),
-        Math.round(area().scrollHeight - area().clientHeight - area().scrollTop),
-        area().scrollTop > 0,
-      ];
-    };
-    await expect.poll(atEnd).toEqual([null, 0, true]);
   });
 
   it("closes after a full refund of the last payment on a zero-total bill", async () => {
