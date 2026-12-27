@@ -691,7 +691,7 @@ and progress figures; entering the master key on the reinstall screen to see the
 and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
-**Local installer screen (A2486, row 11).** Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input. Keep the venue name on the local screen. A2511 adds the decision to continue without disk protection.
+**Local installer screen (A2486, row 11).** Wait for A2511 and the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input. Keep the venue name on the local screen. A2511 adds the decision to continue without disk protection.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
 Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface

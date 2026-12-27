@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every implementer is dispatched as `subagent_type: "implementer"`.
 
+> 2026-12-27: [A2486](2026-12-27-a2486-installer-screen.md) supersedes rule 3 and D12 for removal during the 15-second return. The installed system starts immediately.
+
 > 2026-11-03: PR 4 made D8's 256 code points the name tag's real limit (`NAME_TAG_MAX_CODE_POINTS`): [2026-11-03-b3-4-name-tag-wifi-copy.md](2026-11-03-b3-4-name-tag-wifi-copy.md), D3.
 
 **Goal:** Build the parts of the USB installer's behaviour that an unprivileged macOS machine and CI's root Vitest project can fully test. The installer is the small system on the stick that downloads a Waitron release and writes it to the box's own disk (spec §3–§5). Two pieces:

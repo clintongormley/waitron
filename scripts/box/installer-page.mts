@@ -1,4 +1,9 @@
-import { BOX_FORM_STYLE, BOX_LANGUAGES, renderBoxPage } from "../../apps/server/src/guide-pages.ts";
+import {
+  BOX_FORM_STYLE,
+  BOX_LANGUAGES,
+  languageLabel,
+  renderBoxPage,
+} from "../../apps/server/src/guide-pages.ts";
 import { escapeHtml } from "../../apps/server/src/html-page.ts";
 import { qrSvg } from "../../packages/shared/src/qr.ts";
 import { dangerIconMarkup } from "../../packages/ui-core/src/danger-icon-paths.ts";
@@ -7,13 +12,14 @@ import { words, languages } from "./i18n/installer-page.mjs";
 import type { installerScreen } from "./installer-screen.mjs";
 
 type Screen = ReturnType<typeof installerScreen>;
-const choices = BOX_LANGUAGES.filter(({ code }) => languages.includes(code)).map(
-  ({ code, label }) => ({ code: String(code), label }),
-);
+const choices: { code: Parameters<typeof languageLabel>[0]; label: string }[] =
+  BOX_LANGUAGES.filter(({ code }) => languages.includes(code)).map(({ code, label }) => ({
+    code,
+    label,
+  }));
 if (!choices.some(({ code }) => code === "eu-ES"))
   choices.push({ code: "eu-ES", label: "Euskara" });
 choices.sort((a, b) => a.code.localeCompare(b.code));
-const WARN = `.warn > svg { color: light-dark(#8a5300, #f2b24c); }`; // --wt-color-warning
 const BIG = `${BOX_FORM_STYLE}
 body { min-height: 100vh; box-sizing: border-box; padding: 4vh 4vw; display: grid; }
 main { inline-size: 100%; max-inline-size: none; padding: 5vh 5vw; display: grid; grid-template-rows: auto 1fr; }
@@ -30,11 +36,11 @@ h1 { margin: 0; text-wrap: balance; font-size: 2.8vw; line-height: 1.25; font-we
 .stop h1 { color: var(--wt-color-danger); }
 .stop > svg, .warn > svg { inline-size: 4vw; block-size: 4vw; display: block; margin-block-end: 1vw; }
 .stop > svg { color: var(--wt-color-danger); }
-${WARN}
+.warn > svg { color: var(--wt-color-warning); }
 .box-form { max-width: none; font-size: 1.5vw; --wt-text-control-font-size: 1.5vw; }
 .box-form.recovery-actions, .box-form .recovery-actions { margin-block-start: 2.4vw; gap: 1vw; }
 .box-form button { min-height: 4vw; padding: .8vw 2vw; margin: 0; }
-.code { background: #fff; border-radius: var(--wt-radius-lg); padding: .5vw; }
+.code { background: var(--wt-color-paper); border-radius: var(--wt-radius-lg); padding: .5vw; }
 .code svg { display: block; inline-size: 24vw; block-size: auto; }
 `;
 const reasons: Record<string, string> = {
@@ -96,7 +102,7 @@ function content(s: Screen, code: string, input: boolean) {
     case "remove-usb":
       return h(t("installed")) + big(t("takeUsb")) + p(t("restarts"));
     case "booting":
-      return h(t("restarts"));
+      return p(t("restarts"));
     case "waitron-found": {
       const reason = s.returnNotice?.reinstallBlockedBy;
       const detail =
@@ -135,17 +141,26 @@ const controls = `<script>
 {
 const buttons = [...document.querySelectorAll(".box-languages button")];
 const panel = document.querySelector(".screen > div");
+function focusAction() { panel.querySelector("button")?.focus(); }
 function choose(button) {
+ button.closest("nav").setAttribute("aria-label", button.dataset.label);
  document.documentElement.lang = button.lang;
  for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
  panel.replaceChildren(document.getElementById(button.lang).content.cloneNode(true));
+ focusAction();
  try { sessionStorage.setItem("installer-language", button.lang); } catch {}
 }
 for (const b of buttons) b.onclick = () => choose(b);
 try {
- const saved = buttons.find(b => b.lang === sessionStorage.getItem("installer-language"));
+ const lang = sessionStorage.getItem("installer-language");
+ const saved = buttons.find(b => b.lang === lang);
  if (saved) choose(saved);
+ else if (lang && document.getElementById(lang)?.content) {
+   document.documentElement.lang = lang;
+   panel.replaceChildren(document.getElementById(lang).content.cloneNode(true));
+ }
 } catch {}
+focusAction();
 function press() { document.dispatchEvent(new Event("installer-key")); }
 panel.onclick = event => { if (event.target.closest("button")) press(); };
 if (document.querySelector(".box-languages kbd")) document.addEventListener("keydown", event => {
@@ -164,19 +179,19 @@ if (document.querySelector(".box-languages kbd")) document.addEventListener("key
 
 export function installerPage(screen: Screen, { pointer = false } = {}) {
   const input = screen.keyboardConnected || pointer;
+  const action = screen.showStopKey || pointer;
   const hint = screen.keyboardConnected ? '<kbd aria-hidden="true">← →</kbd>' : "";
   const header = input
-    ? `<nav class="box-languages">${hint}${choices.map(({ code, label }) => `<button type="button" lang="${code}" aria-pressed="${code === "es-ES"}">${label}</button>`).join("")}</nav>`
+    ? `<nav class="box-languages" aria-label="${languageLabel("es-ES")}">${hint}${choices.map(({ code, label }) => `<button type="button" lang="${code}" data-label="${languageLabel(code)}" aria-pressed="${code === "es-ES"}">${label}</button>`).join("")}</nav>`
     : "";
   const hotspot = screen.network?.stage === "hotspot";
   const qr = hotspot
     ? `<div class="code">${qrSvg("WIFI:T:nopass;S:" + installerSsid + ";;")}</div>`
     : "";
-  const body = `<div class="screen${hotspot ? "" : " alone"}"><div>${content(screen, "es-ES", input)}</div>${qr}</div>`;
-  const bodyEnd = input
-    ? choices
-        .map(({ code }) => `<template id="${code}">${content(screen, code, input)}</template>`)
-        .join("") + controls
-    : "";
+  const body = `<div class="screen${hotspot ? "" : " alone"}"><div>${content(screen, "es-ES", action)}</div>${qr}</div>`;
+  const bodyEnd =
+    choices
+      .map(({ code }) => `<template id="${code}">${content(screen, code, action)}</template>`)
+      .join("") + controls;
   return renderBoxPage("es-ES", "Waitron", body, BIG, { savedTheme: false, header, bodyEnd });
 }

@@ -39,7 +39,7 @@ it.each([
   expect(page("refused", { stopReason })).toContain(es(key));
 });
 
-it.each(["sequence-invalid", "write-failed"])(
+it.each(["sequence-invalid", "write-failed", "boot-failed"])(
   "warns about possible erasure for %s after writing",
   (stopReason) => {
     const html = page("refused", { stopReason, writingStarted: true });
@@ -57,8 +57,45 @@ it("keeps the name as text and only labels a live installation as live", () => {
   expect(show(false)).not.toContain(es("live"));
 });
 
-it("drops the USB line as soon as the stick is out", () => {
+it("shows the USB line only when removal is allowed or required", () => {
   expect(page("network", { removal: "allowed" })).toContain(es("usbOut"));
-  expect(page("network", { usbPresent: false })).not.toContain(es("usbOut"));
+  expect(page("network", { removal: null })).not.toContain(es("usbOut"));
   expect(page("remove-usb", { removal: "required" })).toContain(es("takeUsb"));
+});
+
+it("shows the hotspot code only while the hotspot is open", () => {
+  const code = '<div class="code"><svg';
+  expect(page("network", { network: { stage: "hotspot" } })).toContain(code);
+  expect(page("network")).not.toContain(code);
+});
+
+it.each([
+  ["clock-retry", "clockRetry"],
+  ["download-retry", "downloadRetry"],
+  ["writing", "keepOn"],
+  ["erase-countdown", "willInstall"],
+])("shows the matching instruction for %s", (stage, key) => {
+  expect(page(stage, { disk: "blank", remainingSeconds: 45 })).toContain(es(key));
+});
+
+it("names the release that needs a newer USB", () => {
+  expect(page("refused", { stopReason: "installer-too-old", releaseVersion: "2.4.0" })).toContain(
+    es("oldUsb", { v: "2.4.0" }),
+  );
+});
+
+it("offers Reinstall only when available and explains a disk refusal", () => {
+  const show = (reinstallBlockedBy) =>
+    installerPage(
+      {
+        ...initial,
+        stage: "waitron-found",
+        remainingSeconds: 15,
+        returnNotice: { reinstallBlockedBy },
+      },
+      { pointer: true },
+    );
+  expect(show(null)).toContain(">" + es("reinstall") + "</button>");
+  expect(show("disk-too-small")).toContain(es("noReinstallSmall"));
+  expect(show("disk-too-small")).not.toContain(">" + es("reinstall") + "</button>");
 });

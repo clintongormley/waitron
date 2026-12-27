@@ -486,7 +486,10 @@ export function nextInstallerStep(state, event) {
       requestId: null,
       message: timed.message,
       deadlineMs: null,
-      state: timed,
+      state:
+        timed.phase === "booting" && (e.kind === "usb-removed" || e.kind === "usb-inserted")
+          ? makeState({ ...timed, usbPresent: e.kind === "usb-inserted" })
+          : timed,
     });
   const adapterPhase = ADAPTER_PHASES[/** @type {keyof typeof ADAPTER_PHASES} */ (e.kind)];
   if (adapterPhase !== undefined && adapterPhase !== timed.phase)

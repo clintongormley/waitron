@@ -19,7 +19,7 @@ Use lane P's `designs/a2486-2/source/shoot.mts` and builder notes for [B3 §§5 
 
 - [x] In `installer-screen.mjs` use the public policy and current network status. Keep the venue tag local. Include blank or Windows (including BitLocker), keyboard presence and a failed start. Check real decisions, removal, retries, deadlines, hardware refusals and return with reinstall blocked. Keep timing rules in policy.
 - [x] Watcher, December 27 at 01:22 CET. Removing the stick during the 15-second return starts the installed disk immediately. For an internal stop, use picture 24 unless the policy confirms writing had yet to begin.
-- [ ] In `installer-screen.test.mjs` check a table of states against the approved words, venue name escaping, Live and the USB line. Run `pnpm exec vitest run --maxWorkers=2 scripts/box/installer-screen.test.mjs`. Inspect both themes at 1920×1080, 1280×800 and 1280×720 and obtain P's read.
+- [x] In `installer-screen.test.mjs` check a table of states against the approved words, venue name escaping, Live and the USB line. Run `pnpm exec vitest run --maxWorkers=2 scripts/box/installer-screen.test.mjs`. Inspect both themes at 1920×1080, 1280×800 and 1280×720 and obtain P's read. P requested fixes on December 27.
 
 Use BOX_LANGUAGES and the staged Basque label. Start in Spanish. Show the chooser with keyboard, mouse or touch. Check that arrows wrap and clicks change language without stopping or resetting the countdown. Other keys on 06 and 18 activate the displayed action.
 
@@ -40,4 +40,9 @@ files:
 - scripts/box/installer-page.mts
 - scripts/box/i18n/installer-page.mjs
 - scripts/box/installer-hotspot.mjs
+- scripts/box/installer-network.mjs
+- apps/server/src/guide-pages.ts
+- apps/server/src/html-page-tokens.ts
+- apps/server/src/installer-page.browser.test.ts
+- docs/superpowers/plans/2026-11-03-b3-3-installer-policy.md
 - scripts/box/installer-presentation.test.mjs

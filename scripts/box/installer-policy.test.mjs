@@ -3122,9 +3122,22 @@ describe("the local installer screen", () => {
     });
   });
 
+  it("warns about erasure after writing Windows and failing to start", () => {
+    const written = [...TO_VERIFIED, tick(61000), writeFinished(true, 63000), usbRemoved(64000)];
+    expect(screen(written, { bootFailed: true })).toMatchObject({
+      stopReason: "boot-failed",
+      writingStarted: true,
+    });
+  });
+
   it("reports a failed return only after boot was attempted and tracks the stick", () => {
     const failed = (...events) => screen([waitronSeen(), ...events], { bootFailed: true });
     expect(failed(tick(16000)).removal).toBeNull();
+    expect(failed(ramReady(AT), tick(16000), usbRemoved(17000))).toMatchObject({
+      removal: null,
+      usbPresent: false,
+      writingStarted: false,
+    });
     expect(failed().stopReason).toBeNull();
     expect(failed(ramReady(AT), tick(16000))).toMatchObject({
       stage: "refused",
