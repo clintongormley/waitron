@@ -6,124 +6,212 @@
 - **Pieces used** · Checked DESIGN.md Formats/Patterns and `shared-pieces.md`. Reuse Dashboard’s `widgets/parent-link.ts`, shared `date-time.ts` clock, UI’s `form-feedback.ts`, `draftScopeFor` and `components/wt-*.ts` tabs, data table/phone rows, actions, disclosures, switches, segmented controls, inputs, notices, toast, modal and buttons. Extend `wt-combobox.ts:647` for inherited multiple choices.
 - Searched `department-settings.ts`, `zone-edit-dialog.ts`, `effectiveOrderStart`, `/_order/collect` and `readCollectionSettings`. Extend existing editors, dining, pause and payment flows below. Keep both online tabs, links, search and period choices hidden via `table-codes.ts` and `collection.ts` until guests can order.
 
-Each PR builds and names design proposals, lists removals and includes `Design rule change:`. Ask P for undrawn states including interim screens (DESIGN-A2523-REST). Update five staff languages and guides. See new checks fail then pass (`pnpm exec vitest run --maxWorkers=2` plus named files). Before readiness get P’s side-by-side pass against round 7 at 390/1280, both themes, longest labels first. **Starting database rebuilds in 2a and 3 (count generated lines separately and in totals)** — `pnpm --filter @waitron/server migration-baseline rebuild --set core`, five checks in `.claude/rules/data.md:396–403`, configuration round trip.
+Each PR builds and names design proposals, lists removals and includes `Design rule change:`. Ask P for undrawn states including interim screens (DESIGN-A2523-REST). Update five staff languages and guides. See new checks fail then pass (`pnpm exec vitest run --maxWorkers=2` plus named files). Before readiness get P’s side-by-side pass against round 7 at 390/1280, both themes, longest labels first.
 
-## Slice 1 · Departments and tabs before #7529
+Claude reviewed the draft. The watcher cleared this split on 27 December at 22:33 and added the phone rule at 22:38. Each range below counts additions. Budget zero moved product lines per PR except 1a and 1b (up to 100 each within their ranges). Report new, moved and generated lines separately and in total. Keep both online editors in Dashboard via `dashboard-app.ts`’s `renderPanel`, like Receipts. Lower shrinking file caps. Never raise one.
 
-- [ ] Apply “The sidebar” in `dashboard-app.ts`, `navigation.ts` and venue-service’s `dashboard/index.ts`. Keep Online ordering and Ways to order hidden until their editors move in 3 and 5. Offer each tab per department in search. Carry department in Calendar, cross-links, returns and codes. Ask P for unscoped links. Link `departments-list.ts` to `venue-departments-shell.ts` with parent link and scrolling tabs. Name, Zones alphabetically and Now replace zone rows, drag, Move and service/payment columns. Keep create/delete, named setup notes and Add to a department. Refresh “Lunch until 16:00” from `menu-timetable.ts` running `keepOpen.endsAt`, otherwise Closed now, blank without clock.
+## Slice 1a · Department list and settings
+
+- [ ] Apply “The sidebar” in `dashboard-app.ts`, `navigation.ts` and venue-service’s `dashboard/index.ts`. Keep Online ordering and Ways to order hidden until their editors move in 3b and 5b. Keep Periods and Floor plans in the sidebar through 1a. Put page navigation and search in new `department-page.ts`. Ask P for unscoped links. Link `departments-list.ts` to `venue-departments-shell.ts` with parent link and scrolling tabs. Name, Zones alphabetically and Now replace zone rows, drag, Move and service/payment columns. Keep create/delete, named setup notes and Add to a department. Refresh “Lunch until 16:00” from `menu-timetable.ts` running `keepOpen.endsAt`, otherwise Closed now, blank without clock.
 - [ ] **Details** gets both names, margin, invoice description (receipt save), last-orders PIN and zone actions. Until slice 2 keep **Service** (How orders start, dining, Starts as, payment, numbered ticket), **zone editor** (name, service, payment/ticket overrides, Pay before sending) and **Tables** (No order yet, Quiet table, Needs clearing). **Receipts** keeps printer, trading name/address switches, logo, phone, email, subtitle, footer and previews. **Transfers** keeps destinations and receiving profile.
-- [ ] Scope `periods-list.ts`, `period-dialog.ts` and `floor-plans-screen.ts` by department. Keep menus, overrides, last orders, sets and full-screen editor. Add period/set beside each sentence. Check `navigation`, `menu-timetable` (special day), `venue-departments-shell.unsaved` and `periods-list.editing` for direct links, drafts across tabs, separate period Save, discard prompts and read-only list and Periods/Floor plans. Use opening-hours for `venue.view`, including Now. Test full settings still require `venue.configure` in routes.
+- [ ] Check navigation, Now across special days and unsaved edits in `venue-departments-shell.unsaved`. Start after A2540 PR 1.
 
-<details><summary>Added lines · 850-1550 product, 550-1100 tests</summary>
+<details><summary>Added lines · 450-850 product, 300-600 tests</summary>
 
 Land-check:
-product: 850-1550
-tests: 550-1100
+product: 450-850
+tests: 300-600
 files:
-- apps/dashboard/src/*
-- packages/venue-service/src/dashboard/*
+- apps/dashboard/src/dashboard-app*
+- apps/dashboard/src/navigation*
+- apps/dashboard/src/widgets/parent-link*
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/index*
+- packages/venue-service/src/dashboard/strings*
+- packages/venue-service/src/dashboard/zone*
 - packages/venue-service/src/menu-timetable*
-- packages/dashboard-kit/src/*
-- packages/venue-service/src/routes*
+- packages/dashboard-kit/src/contract*
 - packages/ui/src/*parent-link*
 - apps/server/src/guide/*
+- docs/backlog.md
+- docs/developers/*.md
 - docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
+- scripts/product-file-size-limits.json
 
 </details>
 
-## Slice 2a · Zone service after A2517 #7529
+## Slice 1b · Periods, floor plans and supervisors
 
-**PR first line — New table orders in Take-away departments now charge eat-in VAT. Core database rebuild required.** Lane L reads first. **Owner lands.**
+- [ ] Scope `periods-list.ts`, `period-dialog.ts` and `floor-plans-screen.ts` by department. Keep menus, overrides, last orders, sets and full-screen editor. Add period/set beside each sentence. Check `navigation`, `menu-timetable` (special day), `venue-departments-shell.unsaved` and `periods-list.editing` for direct links, drafts across tabs, separate period Save, discard prompts and read-only list and Periods/Floor plans. Use opening-hours for `venue.view`, including Now. Test full settings still require `venue.configure` in routes. Remove both sidebar entries. Keep search, Calendar, returns and direct links scoped to the department. Put period navigation in new `department-periods.ts`.
 
-- [ ] Require Table or Counter in the existing zone window (`floor-zones.ts`). Drop department `order_start` (`venue-service/service.ts`) and saved order. Update seeds, imports and all readers including till tabs and fallback defaults. Sort by name on open/save. Warn before conversion or deletion stops collection.
-- [ ] Check `operations`, `routes`, `configuration-transfer`, `till-app-dining` and `order-dining.{start,switch,filing}`. Enforce eat-in for new table orders in `dining.ts`, remove table switching, compare distinct VAT rates against counter. Preserve recorded sales. Whole transferred takeaway bills stay takeaway (`move-bill.dining`, `docs/backlog/till.md:1623–24`). Mixed line moves and merges retain `order.dining_differs`.
-
-<details><summary>Added lines · 550-1100 product, 450-900 tests</summary>
+<details><summary>Added lines · 400-700 product, 250-500 tests</summary>
 
 Land-check:
-product: 550-1100
-tests: 450-900
+product: 400-700
+tests: 250-500
 files:
-- packages/venue-service/src/*
+- apps/dashboard/src/navigation*
+- apps/dashboard/src/dashboard-app*
+- apps/dashboard/src/*calendar*
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/*period*
+- packages/venue-service/src/dashboard/floor-plan*
+- packages/venue-service/src/dashboard/index*
+- packages/venue-service/src/dashboard/strings*
+- packages/venue-service/src/routes*
+- packages/dashboard-kit/src/contract*
+- apps/server/src/guide/*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
+
+</details>
+
+## Slice VAT · Table sales
+
+**PR first line — New table orders in Take-away departments now charge eat-in VAT.** Lane L reads this section before work. Owner lands. Independent of #7529, no rebuild.
+
+- [ ] In `dining.ts` always start table orders eat-in and refuse switching them. Show How it sells only with a counter. Test every service, dining and starting choice in `dining.test.ts`, the filed rate once with distinct rates in `order-dining.filing` and only the missing table switch in `till-app-dining`. Preserve recorded sales. Whole transferred takeaway bills stay takeaway (`move-bill.dining`, `docs/backlog/till.md:1623–24`). Mixed line moves and merges retain `order.dining_differs`.
+
+<details><summary>Added lines · 60-250 product, 100-350 tests</summary>
+
+Land-check:
+product: 60-250
+tests: 100-350
+files:
+- packages/venue-service/src/dining*
+- packages/venue-service/src/dashboard/department*
+- apps/server/src/order-dining*
+- apps/till/src/*dining*
+- apps/till/src/*order*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
+
+</details>
+
+## Slice 2a · Explicit zone service after #7529
+
+- [ ] Require Table or Counter on every zone write, including Add zone in `department-dialogs.ts`, `routes.ts` and first setup in `provisioning.ts`. Use existing storage. Remove department choice and manual ordering from the editors. Sort by name. Update seeds, imports, till tabs and defaults. Check `operations`, `routes` and `configuration-transfer` for explicit service, round trips and missing choices. Stop reading both department service and saved zone order in 2a. Drop the two unused columns in 3a (watcher 22:45).
+
+<details><summary>Added lines · 350-850 product, 250-600 tests</summary>
+
+Land-check:
+product: 350-850
+tests: 250-600
+files:
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/zone*
+- packages/venue-service/src/dashboard/strings*
+- packages/venue-service/src/operations*
+- packages/venue-service/src/routes*
+- packages/venue-service/src/provisioning*
+- packages/venue-service/src/*zone*
 - packages/db/src/testing/seed*
+- packages/db/src/configuration-transfer*
 - packages/country/src/demo.ts
 - packages/country-es/src/demo/floor.ts
-- packages/db/src/configuration-transfer*
-- packages/db/src/schema/*
-- packages/db/drizzle/*
 - packages/module/src/module.ts
 - packages/ui/src/floor*
-- packages/shared/src/*
-- apps/server/src/*
-- apps/server/scripts/*
-- packages/dashboard-kit/src/contract.ts
-- apps/till/src/*
-- apps/dashboard/src/*
-- scripts/migration-baseline-epoch.json
-- scripts/transferred-fields*
-- scripts/schema-constraints.test.ts
-- docs/developers/*
+- packages/shared/src/*zone*
+- apps/server/src/*zone*
+- apps/till/src/*zone*
+- packages/dashboard-kit/src/contract*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
 
 </details>
 
 ## Slice 2b · Zone rows and service tabs
 
 - [ ] Replace the window with Details rows. In `routes.ts` save department and zones together or roll back. Test venue-wide duplicates and Counter with tables mark the row and tab. Blank rows get Remove and Undo (rules-check § Deleting a zone, line 106). Confirm impacts before immediate deletion, preserving blockers and drafts.
-- [ ] Check in `venue-departments-shell` that saved zones determine tabs after Save. No supports switches. Tables bring Floor plans and Table service (Inactivity alerts, Needs clearing, per-zone Pay before sending). Counter service gets Orders are for (Eat-in/Take-away/Ask with Starts as), payment and ticket. By zone summarises and overrides the latter two for multiple counters. Clear lone overrides. Retarget zone links/search.
+- [ ] Check in `venue-departments-shell` that saved zones determine tabs after Save. No supports switches. Tables bring Floor plans and Table service (Inactivity alerts, Needs clearing, per-zone Pay before sending). Counter service gets Orders are for (Eat-in/Take-away/Ask with Starts as), payment and ticket. By zone summarises and overrides the latter two for multiple counters. Clear lone overrides. Retarget zone links/search. Put the rows in new `department-zones.ts` and joint save in `department-routes.ts`. In picture 04 rename Warnings on the floor plan to Inactivity alerts, drop “A table is flagged only when nothing has happened.” and shorten Pay before sending to “Dishes go to the kitchen once the bill is paid.”
 
-<details><summary>Added lines · 650-1200 product, 400-850 tests</summary>
+<details><summary>Added lines · 650-1000 product, 400-850 tests</summary>
 
 Land-check:
-product: 650-1200
+product: 650-1000
 tests: 400-850
 files:
-- packages/venue-service/src/*
-- packages/dashboard-kit/src/*
-- apps/dashboard/src/*
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/zone*
+- packages/venue-service/src/dashboard/strings*
+- packages/venue-service/src/department*
+- packages/venue-service/src/routes*
+- packages/venue-service/src/operations*
+- packages/dashboard-kit/src/contract*
+- apps/dashboard/src/*department*
 - apps/server/src/guide/*
-- docs/developers/*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
 
 </details>
 
-## Slice 3 · Online table orders
+## Slice 3a · Stored phone rules and box enforcement
 
-- [ ] Move `table-codes-*` after Table service, tested behind its switch until guests can order. Keep print/replace and Cloud, SumUp and email checks. Set ordering, phone payment, First/Every and eligible tills per department with By zone overrides. Any till and named tills clear each other. Department enable leaves phone orders off in Pay before sending zones. Reject explicit conflicts both ways, mark tabs and open faulty sections. Counter conversion disables ordering.
-- [ ] Update `operations-table-ordering.ts`, zone/department schema, device deletion, go-live transfer and both component guides. Check `table-codes-page`, `wt-combobox`, `guest-send`, `guest-payment` and till alerts for inheritance, routing and isolated payments. First waits at unseated tables or above either department ten-minute limit (quantity, amount). Preserve #7529’s paid-table case. Every always waits and hides limits.
+**PR first line — Rebuild the core starting database.** This is the only rebuild. Go-live transfer requires watcher review as fiscal work. Remove department `order_start` and obsolete zone ordering, require zone service in `floor-zones.ts`. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five checks in `.claude/rules/data.md:396–403`. Count generated files separately.
 
-<details><summary>Added lines · 900-1800 product, 600-1300 tests</summary>
+- [ ] Store ordering, phone payment, approval and eligible tills by department with zone overrides. Keep Pay before sending zones off on department enable. Reject explicit conflicts both ways. Counter conversion disables ordering. Test inheritance, device deletion and imports in `operations-table-ordering` and transfer tests. In `guest-send` check First waits at unseated tables or above either department ten-minute limit (quantity, amount), #7529’s paid-table case and Every always waiting. Check payment isolation in `guest-payment` and routing in till alerts.
+
+<details><summary>Added lines · 500-950 product, 350-750 tests</summary>
 
 Land-check:
-product: 900-1800
-tests: 600-1300
+product: 500-950
+tests: 350-750
 files:
-- packages/venue-service/src/*
-- packages/db/src/schema/*
+- packages/venue-service/src/*table-order*
+- packages/venue-service/src/operations*
+- packages/venue-service/src/*zone*
+- packages/venue-service/src/routes*
+- packages/db/src/schema/floor-zones*
+- packages/db/src/schema/venue-service/service*
 - packages/db/src/configuration-transfer*
 - packages/db/src/classification*
 - packages/db/src/go-live-transfer*
-- packages/db/drizzle/*
-- packages/dashboard-kit/src/contract.ts
-- packages/ui/src/components/wt-combobox*
+- packages/db/src/drizzle/*
+- packages/dashboard-kit/src/contract*
 - packages/payments/src/settings*
 - packages/composition/src/modules.ts
-- packages/shared/src/*
-- apps/dashboard/src/*
-- apps/server/src/*
-- apps/till/src/*
-- apps/customer-menu/src/*
+- packages/shared/src/*table*
+- apps/server/src/guest-*
+- apps/server/src/*table-order*
+- apps/till/src/*alert*
 - scripts/migration-baseline-epoch.json
 - scripts/transferred-fields*
 - scripts/schema-constraints.test.ts
-- docs/developers/*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
+
+</details>
+
+## Slice 3b · Online table orders tab
+
+- [ ] Show `table-codes-page` after Table service. Keep print/replace and Cloud, SumUp and email checks. Test hidden access, department defaults, By zone overrides, errors opening the right tab and section, and Every hiding limits. In `wt-combobox` test Any till and named tills clearing each other. Update both shared component guides.
+
+<details><summary>Added lines · 400-850 product, 250-550 tests</summary>
+
+Land-check:
+product: 400-850
+tests: 250-550
+files:
+- apps/dashboard/src/screens/table-codes*
+- apps/dashboard/src/dashboard-app*
+- apps/dashboard/src/navigation*
+- apps/dashboard/src/i18n/*
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/strings*
+- packages/dashboard-kit/src/contract*
+- packages/ui/src/components/wt-combobox*
+- apps/server/src/guide/*
+- docs/developers/*.md
 - docs/superpowers/specs/*-a2373-table-codes-design.md
+- scripts/product-file-size-limits.json
 
 </details>
 
 ## Slice 4 · Menus and front page
 
-**4–5 likely go to G. Deploy Cloud D801 and J’s D802 before 4, then the box** (watcher 27 Dec 22:21). On GET or HEAD at `/` or a language root (200, 302 or 404, omit on 429 or 503), the box sends `X-Waitron-Collection: 1` if enabled with a valid counter in any department, including while paused or closed, or `X-Waitron-Collection: 0` once none do. Cloud uses that answer instead of the redirect to `/_order/collect` and keeps the existing collection contact separate from table contacts. Test a table visit then an outage after both lists load. Call still uses the collection number. After a fresh off answer it disappears.
+**4–5 likely go to G. D801 and J’s D802 must be on Cloud main before 4 lands and deployed before any connected box gets 4** (watcher 27 Dec 22:21). On GET or HEAD at `/`, a language root or an ordering page (200, 302 or 404, omit on 429 or 503), the box sends `X-Waitron-Collection: 1` if enabled with a valid counter in any department, including while paused or closed, or `X-Waitron-Collection: 0` once none do. With `1` also send `X-Waitron-Collection-Phone` using the first collection department in list order with a public number. Test skipping departments without a number and clearing a stale number. Cloud uses that answer instead of the redirect to `/_order/collect` and keeps the existing collection contact separate from table contacts. Test a table visit then an outage after both lists load. Call still uses the collection number. After a fresh off answer it disappears.
 
-- [ ] Share paths across `customer-menu-public.ts`, `main.ts`, `customer-menu-link.ts` and `menu-online-save.ts` including QR, embed and dishes. J’s `receipts/d801/address-words.md` gives English menu/order, Spanish and Galician carta/pedir, Catalan and Valencian carta/demanar. Printed links omit language. Keep aliases redirecting to `readContentLanguages` default words (fallback English). Language prefixes use their words or the default’s. Retire bare menu names.
+- [ ] Put address parsing in new shared `customer-menu-paths.ts` and front-page rendering in `customer-menu-front.ts` outside `main.ts`. Share paths across `customer-menu-public.ts`, `main.ts`, `customer-menu-link.ts` and `menu-online-save.ts` including QR, embed and dishes. J’s `receipts/d801/address-words.md` gives English menu/order, Spanish and Galician carta/pedir, Catalan and Valencian carta/demanar. Printed links omit language. Keep aliases redirecting to `readContentLanguages` default words (fallback English). Language prefixes use their words or the default’s. Retire bare menu names.
 - [ ] In `customer-menu-public` and `customer-menu-app` separately test `/carta/en` (menu en), `/en` (English front) and `/en/menu/comida/dish/<id>`. With collection, `/` shows both lists (collection alone without menus), linking to existing ordering until 5. Otherwise keep menu-only behaviour. `/carta` lists menus or opens one. Only read-only menus allow embedding.
 
 <details><summary>Added lines · 450-950 product, 350-800 tests</summary>
@@ -134,36 +222,88 @@ tests: 350-800
 files:
 - apps/server/src/customer-menu*
 - apps/server/src/cloud-customer-menu*
-- apps/customer-menu/src/*
+- apps/customer-menu/src/customer-menu*
+- apps/customer-menu/src/main*
+- apps/customer-menu/src/*i18n*
 - apps/dashboard/src/*menu*
 - apps/dashboard/src/i18n/*
-- packages/shared/src/*
+- packages/shared/src/customer-menu*
 - apps/server/src/guide/*
-- docs/developers/cloud-connection.md
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
 
 </details>
 
-## Slice 5 · Online collection
+## Slice 5a · Collection by department on box and till
 
-- [ ] Retire Ways to order, its route and `cloud-remote.ts` entry. After Counter service reuse `ways-to-order*.ts` for switch, preparation, interval, capacity and today’s times. Orders go to one local counter (text if sole). While enabled reuse Customer menu address, QR, copy/download/print, reachability and live-change confirmation without Embed. Suggest allowed name characters or blank. Reject duplicate department words inline. Show Online collection menu / No online collection in this period only where enabled. Update Menus too.
-- [ ] Key `collection-settings.ts` settings and separate pauses by department. Clear missing references on import. Carry department ID through timetable, capacity, live reads, basket, contact, time, check/send, retry, payment return and pending/last orders. `/pedir` lists ready/open times or opens one. `/pedir/deli` and `/ca-valencia/demanar/deli` open Deli. Name the selection when several.
-- [ ] In `collection-times`, `till-api.collection`, `collection-send` and `customer-menu-app` pause/fill Deli while Restaurant sells. Reject mixed baskets. Enable when guests can order. Verify two payments, correct returns, existing order links after disable and J’s offline checks.
+- [ ] Key `collection-settings.ts` settings and pauses by department. Clear missing references on import. Scope timetable, capacity, live reads, check/send and retries to one local counter. Check `collection-times` and `till-api.collection` by pausing or filling Deli while Restaurant sells. Reject mixed baskets. Keep the existing guest entry working.
 
-<details><summary>Added lines · 1250-2450 product, 950-1900 tests</summary>
+<details><summary>Added lines · 450-900 product, 350-700 tests</summary>
 
 Land-check:
-product: 1250-2450
-tests: 950-1900
+product: 450-900
+tests: 350-700
 files:
-- packages/venue-service/src/*
-- packages/dashboard-kit/src/contract.ts
+- packages/venue-service/src/*collection*
+- packages/venue-service/src/menu-timetable*
+- packages/venue-service/src/routes*
+- packages/dashboard-kit/src/contract*
 - packages/composition/src/modules.ts
-- packages/shared/src/*
-- apps/dashboard/src/*
-- apps/server/src/*
-- apps/customer-menu/src/*
-- apps/till/src/*
-- docs/developers/*
+- packages/shared/src/*collection*
+- apps/server/src/*collection*
+- apps/server/src/guest-*
+- apps/till/src/*collection*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
+
+</details>
+
+## Slice 5b · Collection tab and period menus
+
+- [ ] Retire Ways to order, its route and `cloud-remote.ts` entry. After Counter service reuse `ways-to-order*.ts` for switch, preparation, interval, capacity and today’s times. Orders go to one local counter (text if sole). While enabled reuse Customer menu address, QR, copy/download/print, reachability and live-change confirmation without Embed. Suggest allowed name characters or blank. Reject duplicate department words inline. Show Online collection menu / No online collection in this period only where enabled. Update Menus too. Warn before deleting or converting the collection counter. In `ways-to-order` check enable, duplicate names and warnings. Test period choices in new `period-collection.ts` through `periods-list.editing`.
+
+<details><summary>Added lines · 400-800 product, 300-600 tests</summary>
+
+Land-check:
+product: 400-800
+tests: 300-600
+files:
+- apps/dashboard/src/screens/ways-to-order*
+- apps/dashboard/src/dashboard-app*
+- apps/dashboard/src/navigation*
+- apps/dashboard/src/*menu*
+- apps/dashboard/src/i18n/*
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/*period*
+- packages/venue-service/src/dashboard/strings*
+- apps/server/src/cloud-remote*
+- apps/server/src/guide/*
+- docs/developers/*.md
+- scripts/product-file-size-limits.json
+
+</details>
+
+## Slice 5c · Guest collection pages
+
+- [ ] In new `collection-page.ts` carry the department through basket, contact, time, payment return and pending/last orders. `/pedir` lists ready/open times or opens one. `/pedir/deli` and `/ca-valencia/demanar/deli` open Deli. Name the selection when several. In `collection-send` and `customer-menu-app` verify two payments and returns, links after disable and J’s offline cases.
+
+<details><summary>Added lines · 400-750 product, 300-600 tests</summary>
+
+Land-check:
+product: 400-750
+tests: 300-600
+files:
+- apps/customer-menu/src/collection*
+- apps/customer-menu/src/customer-menu*
+- apps/customer-menu/src/guest-basket*
+- apps/customer-menu/src/main*
+- apps/customer-menu/src/i18n/*
+- apps/server/src/*collection*
+- apps/server/src/customer-menu*
+- packages/shared/src/*collection*
+- apps/server/src/guide/*
+- docs/developers/*.md
 - docs/superpowers/specs/2026-12-22-online-ordering-design.md
+- scripts/product-file-size-limits.json
 
 </details>
