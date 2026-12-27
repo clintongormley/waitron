@@ -1,8 +1,15 @@
-import { billPayments, diningTables, guestTableOrders, type Transaction } from "@waitron/db";
+import {
+  serviceCommands,
+  billPayments,
+  diningTables,
+  guestTableOrders,
+  type Transaction,
+} from "@waitron/db";
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { decimalToCents } from "@waitron/shared";
-import { storedOrderTotal } from "./stored-order-lines.js";
+import { fingerprint } from "./parties.js";
+import { readTabLines, storedOrderTotal } from "./stored-order-lines.js";
 import { oldPayments } from "./copied-bill-answer.js";
 import { approvedCheckout } from "./guest-approved-checkout.js";
 import { currentGuestMenu } from "./guest-table.js";
@@ -79,6 +86,21 @@ export async function unavailableCheckout(
     rejected.push(...ids);
   }
   if (!rejected.length) return;
+  const counts = new Map<string, number>();
+  const missing = new Set(rejected);
+  for (const line of await readTabLines(tx, checkout.bill)) {
+    if (missing.has(line.id) && line.parentLineNo === null)
+      counts.set(line.customerName, (counts.get(line.customerName) ?? 0) + Number(line.quantity));
+  }
+  await tx.insert(serviceCommands).values({
+    scopeKind: "bill",
+    scopeId: checkout.bill,
+    submissionId: "guest-unavailable",
+    kind: "guest-unavailable",
+    fingerprint: fingerprint({ id }),
+    createdAt: at.toISOString(),
+    result: { value: Array.from(counts, ([name, quantity]) => ({ name, quantity })) },
+  });
   await deleteDishes(
     tx,
     checkout.bill,
