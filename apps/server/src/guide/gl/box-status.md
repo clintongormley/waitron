@@ -451,8 +451,8 @@ haber espazo para unha copia, podes recibir o mesmo correo outra vez.
 
 Un servidor conectado a Cloud e sen servidor de correo propio pode enviar avisos de
 pouco espazo, copias de seguridade, actualizacións desfeitas e correccións do reloxo. Para recibir
-avisos de disco cheo ou dun reloxo que impide vender, engade o teu servidor
-de correo en **Sistema → Correo electrónico**.
+avisos de facturas que poden faltar na Axencia Tributaria, de disco cheo ou dun reloxo que impide vender,
+engade o teu servidor de correo en **Sistema → Correo electrónico**.
 
 Cada axuste do reloxo xera o seu propio correo, mesmo se hai outro axuste antes dun minuto, o que marca
 o primeiro aviso como atendido. Unha vez atendido, se o servidor de correo rexeita definitivamente

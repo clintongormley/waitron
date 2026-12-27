@@ -496,8 +496,8 @@ hora siguen con problemas, o mientras sigue sin haber espacio para una copia, pu
 correo otra vez. Un servidor
 conectado a Cloud y sin servidor de correo propio puede enviar alertas por falta de espacio, copias de
 seguridad, actualizaciones revertidas y correcciones del reloj.
-Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por disco lleno o
-por un reloj inutilizable.
+Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por facturas que
+puedan faltar en la Agencia Tributaria, por disco lleno o por un reloj inutilizable.
 
 Cada vez que el servidor pone su reloj en hora envía su propio correo, aunque lo vuelva a poner en
 hora antes de un minuto, lo que marca como resuelto el aviso del primer cambio. Cuando el aviso de

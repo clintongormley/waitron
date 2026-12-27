@@ -537,8 +537,8 @@ be saved or removed together.
 
 The server reads this credential when it sends, so rotating it does not require a restart. Configured
 SMTP takes precedence over local account-email capture in development. Ordinary Prepare and Live
-installations never fall back to Mailpit: if SMTP
-is missing or the relay is unavailable, creating a person still succeeds and reports that the
+installations never fall back to Mailpit: if there is
+neither a saved mail server nor Cloud email, creating a person still succeeds and reports that the
 invitation was not sent. A password-reset request that passes the main-box and rate-limit checks is
 refused the same way for every address when the box has no usable email setup; when a saved mail
 server is only unreachable, it is still accepted.

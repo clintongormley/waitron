@@ -124,9 +124,7 @@ When Preparation goes live on another box, Cloud answers the old box's `renew`, 
 `report` or `revoke` call with `403 {"error":"revoked","wentLive":true}`. A box whose saved
 environment is `test` keeps that with the ended access (`apps/server/src/cloud-installation.ts`).
 Its tills then show `venue.sells_elsewhere`, and Cloud services says that the restaurant sells on
-another box and does not offer **Connect again**. A `configuration` call that carries
-`managementOrigin` gets `401 invalid_proof` instead: the box drops its lease, and its next renewal
-gets the field. Other calls never carry the field. After a plain `revoked` from one, a `test` box
+another box and does not offer **Connect again**. Other calls never carry the field. After a plain `revoked` from one, a `test` box
 asks again with a lifecycle call: the one already waiting to be sent, or else its ordinary renewal.
 The contract asks for a plain renewal; a waiting call gets the same answer, and a renewal that Cloud
 refuses because it names a spare is followed by a plain one. A stop that is waiting is not sent then;
@@ -269,14 +267,17 @@ The local Cloud write routes accept only the configured management origin. Open 
 screen at `WAITRON_MANAGEMENT_ORIGIN`; remote-access setup must configure its staff hostname consistently. An automatic status read leaves your
 session idle time unchanged. Clicking Check connection or Refresh status counts as your activity.
 
-The box signs every `configuration` request with the body `{"servicesVersion":2}`, and Cloud
+The box signs each regular `configuration` request with a version-2 body that states its management
+origin, such as `{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}`, and Cloud
 answers it with a fourth service, `content_translation`, beside the original three. Renewals and
 reports still answer three. Services are matched by name, in any order. The box keeps the last
 fourth entry it was given when a renewal or report answers three. A Cloud that predates version 2
 refuses any `configuration` body other than `{}` as an invalid proof (401) (Cloud's
 `packages/registration/src/installations.ts:28` at `eea0aa5`), and the box answers that by dropping its lease
-(the `invalid_proof` branch of `exchange` in `apps/server/src/cloud-installation.ts`). Cloud must therefore support version 2 before
-any box running this code talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
+(the `invalid_proof` branch of `exchange` in `apps/server/src/cloud-installation.ts`). A Cloud older than #1797 (`6c830bdf5`) refuses in
+the same way an address stated by a live box, or one that is neither a `.local` name nor a private IPv4
+address. Cloud, test and production alike, must therefore include #1797 before any box running this code
+talks to it, including a box paired before it was upgraded to this version. Stopping access permanently retires the key. A stop
 request waits for the local worker, rechecks your permission, and saves the stop intent before
 contacting Cloud. Do not delete the state file to reconnect: while the old installation is still
 registered, Cloud refuses a new key with `registration_conflict`. A box restored from a backup file

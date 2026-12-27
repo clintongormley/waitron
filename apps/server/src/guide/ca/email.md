@@ -79,7 +79,7 @@ Les invitacions, els missatges per restablir la contrasenya i els codis de canvi
 pel servidor de correu desat. Si el deixes en blanc en un servidor connectat a
 Cloud, els envia Cloud, i **Sistema → Correu electrònic** diu que Waitron Cloud envia els teus correus.
 
-En un servidor en producció o configurat per a enviaments fiscals de prova, els encarregats amb adreça electrònica
+En un servidor de producció o configurat per a enviaments fiscals de prova, els encarregats amb adreça electrònica
 poden rebre recordatoris de caducitat del certificat a través de Cloud si el servidor hi està
 connectat i no té cap servidor de correu.
 
@@ -153,10 +153,11 @@ Amb **Gestiona els servidors** (els administradors tenen aquest permís per defe
 la configuració. Si treus el servidor de correu, també s’esborren les dades d’accés desades.
 Si el tornes a configurar, introdueix-les de nou.
 
-Per substituir-lo per un altre, tria **Canvia el servidor de correu**. En un servidor connectat a Cloud,
-Cloud envia aleshores [els teus correus](email.md#cloud-account-email). En un servidor de producció o de
-prova sense connexió amb Cloud, deixen d’enviar-se per correu els tiquets, els avisos de comandes a punt
-per recollir, l’informe diari i els recordatoris mensuals d’Hores.
+Per fer-ne servir un altre, tria **Canvia el servidor de correu**. Si el treus i el servidor està
+connectat a Cloud, Cloud envia [els teus correus](email.md#cloud-account-email), excepte
+[alguns avisos sobre el servidor](box-status.md#emails). Un servidor de producció o de prova sense
+connexió amb Cloud deixa d’enviar correus, inclosos els tiquets, les factures, les invitacions i els
+missatges per restablir la contrasenya.
 Les vendes continuen. En un servidor de desenvolupament sense connexió amb Cloud, revisa la safata
 de prova. Si no es torna a carregar la configuració després de treure el servidor de correu,
 torna a provar de carregar-la. El servidor de correu ja s’ha tret.

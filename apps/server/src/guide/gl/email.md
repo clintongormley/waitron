@@ -86,7 +86,7 @@ o enderezo usan o servidor de correo gardado. Se o deixas en branco nun servidor
 conectado a Cloud, Cloud envía esas mensaxes, e **Sistema → Correo electrónico** di que Waitron
 Cloud envía os teus correos.
 
-Nun servidor en produción ou configurado para envíos de proba á Axencia Tributaria, as persoas responsables
+Nun servidor de produción ou configurado para envíos de proba á Axencia Tributaria, as persoas responsables
 con enderezo de correo poden recibir recordatorios da caducidade do certificado a través
 de Cloud se o servidor está conectado e non ten servidor de correo.
 
@@ -162,10 +162,11 @@ Con **Xestiona servidores** (o rol Administrador teno por defecto), escolle
 os axustes. Ao retirar o servidor tamén borras os datos de acceso gardados. Se volves
 configuralo, introdúceos de novo.
 
-Para substituílo por outro, escolle **Cambia o servidor de correo**.
-Nun servidor conectado a Cloud, Cloud envía entón [os teus correos](email.md#cloud-account-email).
-Nun servidor de produción ou de proba sen conexión con Cloud, deixan de enviarse por correo os tíckets,
-os avisos de pedidos listos para recoller, o informe diario e os recordatorios mensuais de horas. As vendas continúan.
+Para usar outro, escolle **Cambia o servidor de correo**. Se o retiras e o servidor está conectado a
+Cloud, Cloud envía [os teus correos](email.md#cloud-account-email), agás
+[algúns avisos sobre o servidor](box-status.md#emails). Un servidor de produción ou de proba sen
+conexión con Cloud deixa de enviar correos, incluídos os tíckets, as facturas, as invitacións e as
+mensaxes para restablecer o contrasinal. As vendas continúan.
 Nun servidor de desenvolvemento sen conexión con Cloud, consulta a caixa de entrada de proba.
 Se os axustes non se volven cargar tras retirar o servidor de correo, tenta cargalos de novo.
 O servidor de correo xa se retirou.

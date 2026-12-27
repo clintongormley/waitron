@@ -496,8 +496,8 @@ o rellotge, o mentres encara no hi ha espai per a una còpia, pots tornar a rebr
 
 Un servidor connectat a Cloud i sense servidor de correu propi pot enviar
 avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
-correccions de l’hora. Per a rebre els de disc ple o rellotge inutilitzable, configura el teu
-servidor a **Sistema → Correu electrònic**.
+correccions de l’hora. Per a rebre els de factures que poden faltar a l’Agència Tributària, de disc ple
+o de rellotge inutilitzable, configura el teu servidor a **Sistema → Correu electrònic**.
 
 Cada ajust del rellotge té el seu correu. Si se’n fa un altre en menys d’un minut, el primer
 avís queda resolt. Una vegada resolt, si el servidor de correu rebutja definitivament l’adreça

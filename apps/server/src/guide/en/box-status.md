@@ -455,7 +455,7 @@ restart while the disk or the clock stays in trouble, or while there is still no
 can send the same email again.
 A box connected to Cloud with no mail server of its own can send alerts about low space, backups,
 rolled-back upgrades and clock corrections. Add your own mail server in **System → Email** for alerts
-about a full disk or an unusable clock.
+about invoices the tax agency may be missing, a full disk or an unusable clock.
 
 Each time the box sets its clock it sends its own email, even when it sets the clock again within a
 minute, which marks the first change's alert handled. Once a change's alert is handled, the box
