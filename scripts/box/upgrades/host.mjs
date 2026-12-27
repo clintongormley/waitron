@@ -88,7 +88,6 @@ const stopEverything = (compose, run) =>
     "10",
   ]);
 
-/** What Docker says of the server and the print agent: "healthy", "running" or "stopped". */
 async function openingState(compose, run) {
   let healthy = true;
   for (const service of ["app", "print-agent"]) {
@@ -100,10 +99,18 @@ async function openingState(compose, run) {
   return healthy ? "healthy" : "running";
 }
 
-/** The steps of an attempt that decides by itself. `hold` locks the state, `release` lets go. */
-function decidingSteps(boxDirectory, run, { offline = false, hold, release }) {
+/** `hold` locks the state, `release` lets go. */
+function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
   const compose = composeFor(boxDirectory);
+  const reopenWith = (deciding) => async (images) => {
+    await pinImages(boxDirectory, images);
+    if (offline) return false;
+    release();
+    await reopenImages(boxDirectory, images, run, deciding);
+  };
   return {
+    resume: reopenWith(),
+    start: reopenWith({ wait: false }),
     async open(images) {
       await pinImages(boxDirectory, images);
       if (offline) return false;
@@ -112,6 +119,7 @@ function decidingSteps(boxDirectory, run, { offline = false, hold, release }) {
       try {
         // Restarted by Docker, a server that crashed would write an alert, which counts as a change.
         await reopenImages(boxDirectory, images, run, { rules: { app: "no" }, wait: true });
+        return "healthy";
       } catch (error) {
         process.stderr.write(`the new version did not open yet: ${error.message}\n`);
       }
@@ -126,12 +134,6 @@ function decidingSteps(boxDirectory, run, { offline = false, hold, release }) {
       const left = (await run("docker", [...compose, "--profile", "*", "ps", "-q"])).stdout.trim();
       if (left !== "") throw new Error("a container is still running; nothing is put back");
       await hold();
-    },
-    async start(images) {
-      await pinImages(boxDirectory, images);
-      if (offline) return false;
-      release();
-      await reopenImages(boxDirectory, images, run, { wait: false });
     },
   };
 }
@@ -454,12 +456,7 @@ export async function createUpgradeHost({
         await pins(images, rawCandidate);
       },
       checkCandidate,
-      async resume(images) {
-        await pins(images);
-        release();
-        await reopenImages(boxDirectory, images, run);
-      },
-      ...decidingSteps(boxDirectory, run, {
+      ...openingSteps(boxDirectory, run, {
         release,
         hold: async () => (releaseState = await holdUpgradeState(paths[0])),
       }),
@@ -539,13 +536,7 @@ export async function recoverInstalledUpgrade({
           }
           await pinImages(boxDirectory, images, candidate);
         },
-        async resume(images) {
-          await pinImages(boxDirectory, images);
-          if (offline) return false;
-          release();
-          await reopenImages(boxDirectory, images, run);
-        },
-        ...decidingSteps(boxDirectory, run, { offline, hold, release }),
+        ...openingSteps(boxDirectory, run, { offline, hold, release }),
         async cleanup(images) {
           for (const [kind, services] of Object.entries(images))
             for (const [key, id] of Object.entries(services)) {
@@ -756,7 +747,6 @@ async function composeConfig(boxDirectory, run, input) {
   );
 }
 
-/** With `deciding`, the restart rules are set between creating and starting, for a single start. */
 async function reopenImages(boxDirectory, images, run, deciding) {
   const compose = composeFor(boxDirectory);
   const up = [

@@ -407,6 +407,15 @@ describe("the Node version the images are built on", () => {
   });
 });
 
+// Reads both files as text.
+it("gives a slow server as long to open as an upgrade waits for it", () => {
+  const app = only(COMPOSE, /\n {2}app:([\s\S]*?)(?=\n {2}[a-zA-Z][\w-]*:)/, "app service");
+  const period = only(app, /^ {6}start_period: (\d+)s$/m, "app start period");
+  const host = read("scripts/box/upgrades/host.mjs");
+  expect(only(host, /deadline = performance\.now\(\) \+ (\d+)_000;/, "limit")).toBe(period);
+  expect(only(host, /"--wait-timeout", "(\d+)"/, "Docker limit")).toBe(period);
+});
+
 describe("the print-agent image and its compose wiring", () => {
   it("builds a print-agent target from deploy/Dockerfile", () => {
     expect(DOCKERFILE).toMatch(/^FROM node:\S+-slim AS print-agent$/m);

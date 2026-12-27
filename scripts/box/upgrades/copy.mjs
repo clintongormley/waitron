@@ -122,13 +122,13 @@ export async function restoreStoppedTree(snapshot, destination, preserve = []) {
   await flush(parent);
 }
 
-// Contact alone changes these. Anything else that differs may be a sale, a filing or a payment.
 const CHANGES_BY_ITSELF = {
   devices: ["last_seen_at", "battery_level", "battery_charging", "battery_reported_at"],
   print_agents: ["last_seen_at"],
   dashboard_sessions: ["last_seen_at"],
 };
 const TABLES_CHANGING_BY_THEMSELVES = /^(node_sealed_state|__drizzle_migrations.*)$/;
+// Anything else that differs may be a sale, a filing or a payment.
 
 const quote = (name) => `"${name.replaceAll('"', '""')}"`;
 

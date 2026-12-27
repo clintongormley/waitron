@@ -2454,9 +2454,10 @@ describe("a chosen version that does not open", () => {
       app: installed("sha256:app:old"),
       "print-agent": installed("sha256:agent:old"),
       down: () => false,
-      // What happens once a container has started, and just before everything is stopped.
+      // What happens once a container has started or was called healthy, and just before a stop.
       opening: () => {},
       returning: () => {},
+      opened: () => {},
       agentOpening: () => {},
       stopping: () => {},
     };
@@ -2467,6 +2468,14 @@ describe("a chosen version that does not open", () => {
       if (container.running) return;
       Object.assign(container, { running: true, health: "healthy" });
       container.starts += 1;
+      if (name === "app") {
+        try {
+          sql("pragma busy_timeout = 0; begin immediate", `${dirname(venue)}/venue.lock`);
+        } catch {
+          container.running = false;
+          return;
+        }
+      }
       const old = container.image === "sha256:app:old" ? "returning" : "opening";
       docker[name === "app" ? old : "agentOpening"](container);
       if (name !== "app" || container.running || container.rule === "no") return;
@@ -2483,7 +2492,7 @@ describe("a chosen version that does not open", () => {
       for (const name of services) begin(name);
       if (!args.includes("--wait")) return;
       if (services.every((name) => docker[name].running && docker[name].health === "healthy"))
-        return;
+        return docker.opened(docker.app);
       if (docker.app.running && docker["print-agent"].health === "healthy") waited += 180_000;
       throw new Error("container app is not healthy");
     };
@@ -2646,15 +2655,37 @@ describe("a chosen version that does not open", () => {
     expect(await box.attempts()).toEqual([]);
   });
 
-  it("stays when the data cannot be compared", async () => {
+  it("keeps a version that was healthy and then stopped", async () => {
     const box = await night();
-    box.docker.opening = (container) => {
-      hangs(container);
-      rmSync(join(box.root, "state/venue/node.db"));
-    };
-    expect(await box.apply()).toMatchObject({ status: "not-opened" });
+    box.docker.opened = crashes;
+    expect(await box.apply()).toEqual({ status: "upgraded" });
     expect(box.docker.app).toMatchObject(opensAgain);
   });
+
+  it("waits for a box that turned busy at the stop to open again", async () => {
+    const box = await night();
+    Object.assign(box.docker, { stopping: () => box.sql(SALE), returning: hangs });
+    await expect(box.apply()).rejects.toThrow("not healthy");
+    expect(box.docker.app).toMatchObject(oldAgain);
+    expect(await box.marker()).toMatchObject({ target: "old", failure: expect.any(String) });
+    expect(box.count("sales")).toBe(2);
+  });
+
+  it.each(["while it runs", "once it stopped"])(
+    "stays when the data cannot be compared %s",
+    async (moment) => {
+      const box = await night();
+      box.docker.opening = (container) => {
+        if (container.starts > 1) return;
+        hangs(container);
+        const lose = () => rmSync(join(box.root, "state/venue/node.db"));
+        if (moment === "while it runs") lose();
+        else box.docker.stopping = lose;
+      };
+      expect(await box.apply()).toMatchObject({ status: "not-opened" });
+      expect(box.docker.app).toMatchObject(opensAgain);
+    },
+  );
 
   it("something written while it stops: starts it again and stays", async () => {
     const box = await night();
@@ -2720,10 +2751,17 @@ describe("a chosen version that does not open", () => {
     expect(await box.attempts()).toEqual([]);
   });
 
-  it("keeps the copy and the restart rules when saving that it opened fails", async () => {
+  it.each([
+    ["it opened", () => {}, 1],
+    ["it stays", crashes, 2],
+  ])("keeps the version after a power cut when saving that %s failed", async (...args) => {
+    const [, opening, sales] = args;
     const box = await night();
     let blocked;
-    box.docker.opening = () => {
+    box.docker.opening = (container) => {
+      if (container.starts > 1) return;
+      opening(container);
+      if (sales === 2) box.sql(SALE);
       const attempts = `${box.root}.upgrades`;
       blocked = join(attempts, readdirSync(attempts)[0], "attempt.json.tmp");
       mkdirSync(blocked);
@@ -2731,8 +2769,14 @@ describe("a chosen version that does not open", () => {
     await expect(box.apply()).rejects.toMatchObject({ code: "EISDIR" });
     expect(box.docker.app).toMatchObject(opensAgain);
     expect(await readdir(await box.attempt())).toContain("copies");
+    expect(await box.marker()).not.toHaveProperty("finishedAt");
     rmSync(blocked, { recursive: true });
+    for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+    box.docker.opening = opening;
+    await box.recover("offline-recovery");
     await box.recover();
+    expect(box.docker.app).toMatchObject({ image: "sha256:app:new", rule: "unless-stopped" });
+    expect(box.count("sales")).toBe(sales);
     expect(await box.result()).toBe("upgraded");
     expect(await box.attempts()).toEqual([]);
   });

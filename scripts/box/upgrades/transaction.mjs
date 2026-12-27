@@ -130,10 +130,7 @@ async function saveOfferedResult(directory, marker, resultPath) {
   return marker;
 }
 
-/**
- * A version that opened, or that must stay because something was written, is finished: from the
- * saved `finishedAt` on, no copy is put back. Any other is replaced by the version before it.
- */
+/** From the saved `finishedAt` on, no copy is put back. */
 async function openOrGoBack(directory, host, marker, resultPath) {
   const candidate = marker.images.candidate;
   const opened = await host.open(candidate);
@@ -155,12 +152,9 @@ async function openOrGoBack(directory, host, marker, resultPath) {
     }
     marker = { ...marker, notOpened };
   }
-  try {
-    marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
-  } catch (error) {
-    await host.start(candidate);
-    throw error;
-  }
+  // Before the save: if that fails, the normal restart rules are already back.
+  await host.start(candidate);
+  marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
   return reopen(directory, host, marker, resultPath);
 }
 
