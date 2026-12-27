@@ -660,14 +660,14 @@ export class TillCounterScreen extends LitElement {
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.#direct.forOrder(hasSetMenus) ?? this.overpaidBalance;
     const paymentTotal = total ?? this.store.total;
-    const { dirty } = this.store;
+    const { dirty, persisted } = this.store;
     const unpriced = discountedTotalOut(this.store, this.discounts?.discounts);
     const draftTotal = unpriced ? null : dirty ? (total ?? this.store.expectedTotal) : undefined;
     const draftDue = draftBillDue(balance, draftTotal);
     const rest = this.payRest && (this.overpaidBalance?.outstanding ?? this.payRest);
-    const dueOut = unpriced || rest === undefined;
+    const dueOut = unpriced || rest === undefined || (!!rest && persisted && dirty && !balance);
     const heldOverpaid = !!rest && compareDecimal(decimal(rest), decimal("0")) < 0;
-    const over = !(unpriced && dirty) && (balance ? overpaidOf(balance) !== null : heldOverpaid);
+    const over = !(dueOut && dirty) && (balance ? overpaidOf(balance) !== null : heldOverpaid);
     const mayPay =
       draftDue === undefined
         ? !over && (balance !== undefined || rest !== null)
@@ -681,8 +681,7 @@ export class TillCounterScreen extends LitElement {
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
     const round = roundLabel !== undefined;
-    const totalOnPay = dueOut || rest == null || (round && dirty);
-    const payAmount = draftDue ?? (totalOnPay ? paymentTotal : amountToPay(rest));
+    const payAmount = draftDue ?? (dueOut || rest == null ? paymentTotal : amountToPay(rest));
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
     const displayed = sent && !dueOut && due !== undefined ? amountToPay(due) : payAmount;
     const figure = this.store.lineCount && sent !== null && !dueOut ? displayed : null;
@@ -889,7 +888,7 @@ export class TillCounterScreen extends LitElement {
           ${this.#drag.dragging ? html`<till-drag-bin data-draft-bin></till-drag-bin>` : nothing}
           <div class="payment-cell" ?inert=${menuUp} ?hidden=${this.#drag.dragging}>
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
-            ${rest && !heldOverpaid && !unpriced && totals === nothing ? counterPayRest(rest) : nothing}<till-tender-pay
+            ${rest && !heldOverpaid && !dueOut && totals === nothing ? counterPayRest(rest) : nothing}<till-tender-pay
               .payOffered=${payOffered}
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}

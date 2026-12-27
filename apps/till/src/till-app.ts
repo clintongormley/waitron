@@ -1032,10 +1032,8 @@ export class TillApp extends TillStartup {
   }
 
   async #refreshMakeNow(): Promise<void> {
-    const { deviceId: device, tabPerson: person } = this;
+    const { api, bootGeneration: boot, deviceId: device, tabPerson: person } = this;
     if (device === undefined || person === null || this.screen === "lock") return;
-    const api = this.api;
-    const boot = this.bootGeneration;
     const signIn = this.signIns;
     await this.#makeNow.refreshCancellations(
       device,
@@ -3090,6 +3088,7 @@ export class TillApp extends TillStartup {
     store: this.#store,
     menuOffers: this.#menuOffers,
     navigation: this.#navigation,
+    counterBillBalance: this.#counterBillBalance,
     counterRound: this.#counterRound,
     billDiscounts: this.#billDiscounts,
     stationChoices: this.#stationChoices,

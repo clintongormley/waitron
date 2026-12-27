@@ -2158,6 +2158,42 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     },
   );
 
+  it.each([true, false])(
+    "says no sum on a paid full-price order with a new dish while its balance is not read (failed: %s)",
+    async (failed) => {
+      const { api, el, add, pay, buttons } = await halfPrice(["soup"], { paid: 30, full: true });
+      const held = deferred<void>();
+      vi.mocked(api.getBillBalance).mockImplementation(async () => {
+        if (!failed) await held.promise;
+        throw new Error("offline");
+      });
+      emit(counter(el), "retrieve-order", { id: ID });
+      await flush(el, 6);
+      await el["viewOptions"].counterListRefresh().refreshOrders();
+      await flush(el, 6);
+      await add();
+      expect([buttons(), pay()]).toEqual([["pay"], "Pay"]);
+      held.resolve();
+    },
+  );
+
+  it("drops the ways to close once a discount is removed, before the list of orders is read", async () => {
+    const { api, el, pay, buttons } = await halfPrice(["soup"], { paid: 15 });
+    expect(buttons()).toEqual(["close-print", "close-email"]);
+    const after = { total: "30.00", outstanding: "15.00", revision: 9 };
+    const order = await api.retrieveWorkingOrder(ID);
+    const balance = await api.getBillBalance(ID);
+    api.removeDiscount = vi.fn(async () => {
+      vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({ ...order, ...after, discounts: [] });
+      vi.mocked(api.getBillBalance).mockResolvedValue({ ...balance, ...after });
+      vi.mocked(api.listWorkingOrders).mockReturnValue(new Promise(() => {}));
+      return { revision: 9 } as never;
+    });
+    emit(counter(el), "remove-discount", { discountId: "d-50", counter: true });
+    await expect.poll(pay).toBe("Pay €15.00");
+    expect(buttons()).toEqual(["pay"]);
+  });
+
   it("keeps Pay beside Send on a sent order paid in full before its new dish", async () => {
     const sent = { paid: 15, sent: true, sendsFirst: true };
     const { add, pay, buttons } = await halfPrice(["soup"], sent);

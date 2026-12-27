@@ -35,6 +35,7 @@ interface Options extends Pick<
   | "store"
   | "menuOffers"
   | "navigation"
+  | "counterBillBalance"
   | "counterRound"
   | "billDiscounts"
   | "stationChoices"
@@ -332,6 +333,7 @@ export class TillCounterOrderLoading {
     const unlock = this.options.store.lockEdits();
     this.options.setReloadUnlock(unlock);
     limit.signal.addEventListener("abort", unlock, { once: true });
+    const { revision } = this.options.store;
     let load = this.options.store.loadGeneration;
     const movedOn = () =>
       load !== this.options.store.loadGeneration || session !== this.options.operatorSession();
@@ -343,6 +345,7 @@ export class TillCounterOrderLoading {
           : this.loadHeldOrder.bind(this)
       )(orderId, () => limit.signal.aborted || movedOn(), limit.signal, stationChoiceOwner);
       if (read !== undefined) load = this.options.store.loadGeneration;
+      if (this.options.store.revision > revision) this.options.counterBillBalance.refresh();
       if (read !== true) failure = "held.reread_failed";
     } catch (error) {
       failure = isOrderGone(error) ? "held.stale" : "held.reread_failed";
