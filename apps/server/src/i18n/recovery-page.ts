@@ -354,6 +354,24 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
         "Puede que algunos archivos ya estén apartados. Cada vez que este servidor arranca, intenta terminar el traslado registrado antes de la configuración inicial.",
     },
   },
+  "go_live.swap_unfinished": {
+    ...regional(
+      "Praktikatzeko jatetxearen eta benetakoaren arteko aldaketa ez da amaitu.",
+      "Waitron zerbitzari hau ez da saltzen hasi.",
+      "O cambio entre o restaurante de prácticas e o real non rematou.",
+      "Este servidor non comezou a vender.",
+      "El canvi entre el restaurant de pràctiques i el real no ha acabat.",
+      "El servidor no ha començat a vendre.",
+    ),
+    "en-GB": {
+      title: "The change between the practice and the live restaurant did not finish.",
+      action: SALES_NOT_STARTED_EN,
+    },
+    "es-ES": {
+      title: "El cambio entre el restaurante de prácticas y el real no ha terminado.",
+      action: SALES_NOT_STARTED_ES,
+    },
+  },
   "deployment.environment_mismatch": {
     ...regional(
       "Waitron zerbitzari hau eta bere datu-basea ez dira sistema berekoak. Bata benetako salmentetarako konfiguratuta dago eta bestea probetarako.",

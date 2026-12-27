@@ -1,25 +1,38 @@
 import { lstat, rm, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { lockVenueDatabase } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import {
+  deploymentEnvironmentFor,
+  lockVenueDatabase,
+  nodes,
+  readDeploymentEnvironment,
+  type Database,
+} from "@waitron/db";
+import { box } from "@waitron/node-db";
 import { moveGoLivePieces, readGoLiveSwap, type GoLiveSwap } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
-import { AppError, isAppError } from "@waitron/shared";
+import { AppError, isAppError, readVariable } from "@waitron/shared";
 import {
   GO_LIVE_DIR,
   GO_LIVE_NEW_DIR,
   GO_LIVE_PRACTICE_DIR,
   GO_LIVE_SWAP_FILE,
+  NODE_FILE,
+  TRADING_ENV_FILE,
   VENUE_DIR_NAME,
   VENUE_FILE,
 } from "@waitron/store";
 import { diskKeyIdInCopy, pruneDiskRoots } from "./disk-root.js";
+import { keptTradingEnv } from "./emergency-copy-placement.js";
 import { errnoOf } from "./errno.js";
 import { removeFileDurable } from "./fs-atomic.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { changeState } from "./node-entry-recovery-state.js";
+import { readRecoveryDatabase } from "./recovery-environment.js";
 import { cleared } from "./recovery-state.js";
 import "./errors.js";
 
+const unfinished = (reason: string) => new AppError("go_live.swap_unfinished", {}, { reason });
 const missing = (error: unknown) => errnoOf(error) === "ENOENT";
 function ignoreMissing(error: unknown): void {
   if (!missing(error)) throw error;
@@ -46,6 +59,35 @@ async function readSwap(deps: EntryDeps): Promise<GoLiveSwap | null> {
   }
 }
 
+/**
+ * Refuses a file of the other restaurant, and changes none. Nothing else catches the other's
+ * `node.db`, which holds that box's signing key. `venue.db` may name more boxes: a spare is one.
+ */
+async function checkSwapped(roots: EntryDeps, swap: GoLiveSwap): Promise<void> {
+  const live = swap.to === "live";
+  const nodeId = live ? swap.liveNodeId : swap.practiceNodeId;
+  const environment = live ? "production" : "preproduction";
+  const check = async (piece: string, holds: () => Promise<boolean>) => {
+    const right = await holds().catch((error: unknown) => {
+      throw unfinished(`${errnoOf(error) ?? codeOf(error)} ${piece}`);
+    });
+    if (!right) throw unfinished(`wrong ${piece}`);
+  };
+  await check(TRADING_ENV_FILE, async () => {
+    const trading = (await keptTradingEnv(roots.stateDir)) ?? {};
+    const named = deploymentEnvironmentFor(readVariable(trading, "WAITRON_ENV"));
+    return named === environment && readVariable(trading, "WAITRON_NODE_ID") === nodeId;
+  });
+  const inVenue = async (db: Database) => {
+    const boxes = await db.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, nodeId));
+    return boxes.length > 0 && (await readDeploymentEnvironment(db)) === environment;
+  };
+  await check(`venue/${VENUE_FILE}`, () => readRecoveryDatabase(roots, inVenue));
+  const inNode = async (db: Database) =>
+    (await db.select({ id: box.nodeId }).from(box).where(eq(box.nodeId, nodeId))).length > 0;
+  await check(`venue/${NODE_FILE}`, () => readRecoveryDatabase(roots, inNode, NODE_FILE));
+}
+
 /** Any stop in here is finished by the next start, for as long as the swap file is there. */
 async function endWayBack(deps: EntryDeps): Promise<void> {
   const { stateDir, venueDir } = deps;
@@ -68,11 +110,11 @@ export async function resumeGoLiveSwap(deps: EntryDeps): Promise<GoLiveSwap | nu
     const swap = await readSwap(deps);
     if (swap === null) return null;
     await moveGoLivePieces(deps, swap);
+    await checkSwapped(deps, swap);
     if (swap.to === "practice") await endWayBack(deps);
     return swap;
   } catch (error) {
     if (isAppError(error) && error.code === "go_live.swap_unfinished") throw error;
-    const reason = errnoOf(error) ?? codeOf(error);
-    throw new AppError("go_live.swap_unfinished", {}, { reason });
+    throw unfinished(errnoOf(error) ?? codeOf(error));
   }
 }

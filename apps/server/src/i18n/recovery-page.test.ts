@@ -115,6 +115,17 @@ describe("recovery page wording", () => {
     });
   });
 
+  it.each([
+    ["en-GB", "The change between the practice and the live restaurant did not finish."],
+    ["es-ES", "El cambio entre el restaurante de prácticas y el real no ha terminado."],
+    ["ca-ES", "El canvi entre el restaurant de pràctiques i el real no ha acabat."],
+    ["ca-ES-valencia", "El canvi entre el restaurant de pràctiques i el real no ha acabat."],
+    ["gl-ES", "O cambio entre o restaurante de prácticas e o real non rematou."],
+    ["eu-ES", "Praktikatzeko jatetxearen eta benetakoaren arteko aldaketa ez da amaitu."],
+  ] as const)("says in %s which change did not finish", (locale, title) => {
+    expect(OPERATOR_WORDS["go_live.swap_unfinished"]?.[locale].title).toBe(title);
+  });
+
   it("keys the unfinished-start wording by its recorded code", () => {
     expect(BOOT_INCOMPLETE).toBe("server.boot_incomplete");
     expect(Object.hasOwn(OPERATOR_WORDS, "server.boot_incomplete")).toBe(true);

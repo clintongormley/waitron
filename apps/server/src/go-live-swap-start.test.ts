@@ -16,6 +16,7 @@ type Owner = "practice" | "live";
 const NEW = "go-live/live";
 const ASIDE = "go-live/practice";
 const PIECES = ["venue/venue.db", "venue/node.db", "trading.env", "flows"];
+const ENVIRONMENTS = { practice: "preproduction", live: "production" };
 const slot = (owner: Owner) =>
   `disk-root/${masterKeyId(Buffer.from(`${owner}'s key`)).toString("hex")}`;
 
@@ -37,13 +38,18 @@ async function box() {
     ["live", `${NEW}/`],
   ];
   for (const [owner, folder] of restaurants) {
-    await put(`${folder}trading.env`, `WAITRON_NODE_ID=${owner}\nWAITRON_ENV=preproduction\n`);
+    const environment = ENVIRONMENTS[owner];
+    await put(`${folder}trading.env`, `WAITRON_NODE_ID=${owner}\nWAITRON_ENV=${environment}\n`);
     await put(`${folder}flows/kept`);
     for (const file of ["venue.db", "node.db"]) {
       await put(`${folder}venue/${file}`, "");
       const db = new DatabaseSync(at(`${folder}venue/${file}`));
       db.exec("create table master_keys (number integer, public_key blob)");
       db.prepare("insert into master_keys values (1, ?)").run(Buffer.from(`${owner}'s key`));
+      if (file === "node.db") db.exec(`create table box as select '${owner}' as node_id`);
+      else
+        db.exec(`create table nodes as select '${owner}' as id;
+          create table deployment as select 1 as id, '${environment}' as environment`);
       db.close();
     }
   }
@@ -166,4 +172,78 @@ it("ends a way back that was cut after its last move, once all of practice is in
 
   expect((await start()).started).toEqual(["practice"]);
   expect(["go-live", slot("practice"), slot("live")].map(there)).toEqual([false, true, false]);
+});
+
+/** Changes the restaurant that is about to come in. */
+type Fault = (incoming: (path: string) => string, there: (path: string) => string) => Promise<void>;
+const othersOwn =
+  (piece: string): Fault =>
+  (incoming, there) =>
+    fs.copyFile(there(piece), incoming(piece));
+const changed =
+  (sql: string): Fault =>
+  async (incoming) => {
+    using db = new DatabaseSync(incoming("venue/venue.db"));
+    db.exec(sql);
+  };
+const inTradingEnv =
+  (find: RegExp, other: (owner: Owner) => string): Fault =>
+  async (incoming) => {
+    const text = await fs.readFile(incoming("trading.env"), "utf8");
+    const owner = text.includes("=live\n") ? "practice" : "live";
+    await fs.writeFile(incoming("trading.env"), text.replace(find, other(owner)));
+  };
+const FAULTS: [string, string, Fault][] = [
+  ["the other's node.db", "venue/node.db", othersOwn("venue/node.db")],
+  ["the other's venue.db", "venue/venue.db", othersOwn("venue/venue.db")],
+  ["a venue.db without its box", "venue/venue.db", changed("update nodes set id = 'a stranger'")],
+  ["a venue.db without a stamp", "venue/venue.db", changed("delete from deployment")],
+  ["the other's box in trading.env", "trading.env", inTradingEnv(/(?<=_ID=).*/, (own) => own)],
+  [
+    "the other's environment in trading.env",
+    "trading.env",
+    inTradingEnv(/(?<=_ENV=).*/, (own) => ENVIRONMENTS[own]),
+  ],
+];
+it.each(
+  (["live", "practice"] as const).flatMap((to) => FAULTS.map((row) => [to, ...row] as const)),
+)("refuses to start %s with %s, each time", async (to, _name, piece, fault) => {
+  const { start, at, there, write } = await box();
+  if (to === "practice") {
+    await write("live");
+    expect((await start()).started).toEqual(["live"]);
+  }
+  await fault((path) => at(`${to === "live" ? NEW : ASIDE}/${path}`), at);
+  await write(to);
+
+  for (let n = 0; n < 2; n++) {
+    const { started, html } = await start();
+    expect(started).toEqual([]);
+    expect(html).toContain("go_live.swap_unfinished");
+    expect(html).toContain(`wrong ${piece}`);
+    expect(there("go-live/swap.json")).toBe(true);
+  }
+});
+
+it("starts live again after a crash, with a new master key and a second box, and changes no file", async () => {
+  const { start, at, put, write, files } = await box();
+  await put(`${NEW}/${slot("live")}`);
+  await write("live");
+  await start();
+  await fs.rm(at(slot("live")));
+  await put("disk-root/00000000000000aa");
+  const db = new DatabaseSync(at("venue/venue.db"));
+  db.exec(`pragma journal_mode = wal; insert into nodes values ('a spare box');
+    delete from master_keys; insert into master_keys values (2, 'a new key')`);
+  // What a server killed now leaves: its last rows only in the side file.
+  const left = ["venue/venue.db", "venue/venue.db-wal", "venue/venue.db-shm"];
+  const contents = await Promise.all(left.map((path) => fs.readFile(at(path))));
+  db.close();
+  await Promise.all(left.map((path, n) => fs.writeFile(at(path), contents[n]!)));
+  const before = await files();
+
+  expect((await start()).started).toEqual(["live"]);
+
+  expect(await files()).toEqual(before);
+  expect(await Promise.all(left.map((path) => fs.readFile(at(path))))).toEqual(contents);
 });
