@@ -576,22 +576,17 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   /** Each bill to close, and how, then each table to free. The printed ones are read once the others
    * are closed: closing a reopened bill can leave another it closed first printed and owing. */
   async function* dueWork(rule: CloseOfDayRule) {
-    try {
-      yield* await withTransaction(deps.db, async (tx) => [
-        ...(await dueReopenings(tx, rule)).map((billId) => ({
-          billId,
-          finish: closeReopenedAtClose,
-        })),
-        ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
-      ]);
-      // Read without the write lock: each is checked again in its own transaction.
-      for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
-        yield { billId: id, finish: closePrintedAtClose };
-      for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };
-    } catch (error) {
-      queryAgain = true;
-      throw error;
-    }
+    yield* await withTransaction(deps.db, async (tx) => [
+      ...(await dueReopenings(tx, rule)).map((billId) => ({
+        billId,
+        finish: closeReopenedAtClose,
+      })),
+      ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
+    ]);
+    // Read without the write lock: each is checked again in its own transaction.
+    for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
+      yield { billId: id, finish: closePrintedAtClose };
+    for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };
   }
 
   /** What failed, and whether the look ended before trying every bill. */
@@ -602,25 +597,19 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     at: number,
     cardsOnly: boolean,
   ) {
-    let copied: { billId: string; id: string }[];
-    try {
-      copied = deps.db.all<{ billId: string; id: string }>(sql`
-        select w.id as billId, b.id
-        from bill_payments b
-        join payments p on p.bill_payment_id = b.id
-        join working_orders w on w.id = b.working_order_id
-        left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
-        where b.state = 'pending' and (p.state in ('attempting','initiated')
-            or (p.state='failed' and p.resolution_outcome is null))
-          and w.before_restore = 1 and w.status in ('open','placed')
-          and coalesce(r.reopened_at, w.trusted_opened_at) < ${rule.dayStartedAt.toISOString()}
-          and exists (select 1 from handover_activations a
-            where a.scenario = 'emergency' and a.source_node_id = p.node_id)
-        order by w.rowid`);
-    } catch (error) {
-      if (!cardsOnly) queryAgain = true;
-      throw error;
-    }
+    const copied = deps.db.all<{ billId: string; id: string }>(sql`
+      select w.id as billId, b.id
+      from bill_payments b
+      join payments p on p.bill_payment_id = b.id
+      join working_orders w on w.id = b.working_order_id
+      left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
+      where b.state = 'pending' and (p.state in ('attempting','initiated')
+          or (p.state='failed' and p.resolution_outcome is null))
+        and w.before_restore = 1 and w.status in ('open','placed')
+        and coalesce(r.reopened_at, w.trusted_opened_at) < ${rule.dayStartedAt.toISOString()}
+        and exists (select 1 from handover_activations a
+          where a.scenario = 'emergency' and a.source_node_id = p.node_id)
+      order by w.rowid`);
     const failures: unknown[] = [];
     const stuck: string[] = [];
     const unfinished: string[] = [];
@@ -769,7 +758,16 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       queriedDayStart = dayStartedAt.getTime();
       const rule = { dayStartedAt, venueClock };
       const at = reading.getTime();
-      const { failures, cutShort, unfinished } = await issueDue(rule, holds, signal, at, cardsOnly);
+      const { failures, cutShort, unfinished } = await issueDue(
+        rule,
+        holds,
+        signal,
+        at,
+        cardsOnly,
+      ).catch((error: unknown) => {
+        if (!cardsOnly) queryAgain = true;
+        throw error;
+      });
       const late = at - queriedDayStart >= STUCK_AFTER_MS;
       const end = () => {
         if (failures.length > 0) throw failures[0];
