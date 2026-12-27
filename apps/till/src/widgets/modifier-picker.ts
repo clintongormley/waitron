@@ -131,7 +131,6 @@ export class TillModifierPicker extends LitElement {
 
   @property({ attribute: false }) product!: TillProduct;
 
-  /** How many of the dish the line holds when the picker opens. */
   @property() quantity = "1";
 
   /** Picks no offered list carries that the row keeps: those a Save keeps or, on a read-only row,
@@ -147,16 +146,15 @@ export class TillModifierPicker extends LitElement {
   @state() private removedDefaults: string[] = [];
 
   @property({ type: Boolean }) withNote = false;
-  /** Opens with the note field open and focused, as Add note does. */
   @property({ type: Boolean }) focusNote = false;
 
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
   @property({ attribute: false }) removeDraft?: DishOptionsPanelProps["remove"];
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
+  @property({ type: Boolean }) soldOut = false;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent, so no size it does
    * not carry over to ({@link amountCarriesOver}) is offered but the line's own. */
-  @property({ type: Boolean }) soldOut = false;
   @property({ type: Boolean }) quantityReadOnly = false;
   /** With {@link lineDetails}, the lowest quantity Save accepts; below it the field shows
    * {@link minQuantityMessage} and the `min-quantity-action` slot. */
@@ -190,10 +188,8 @@ export class TillModifierPicker extends LitElement {
   @state() private otherAmount?: HeldAmount & { sold: TillProduct };
   private readonly feedback = new FormFeedback(this);
 
-  /** How many of each offered product is taken, keyed by {@link pickKey}. */
   @state() private picks: Record<string, number> = {};
 
-  /** The label chosen per options list, keyed by list id. */
   @state() private answers: Record<string, string> = {};
 
   @state() private note = "";
@@ -234,7 +230,6 @@ export class TillModifierPicker extends LitElement {
     this.requestUpdate();
   }
 
-  /** The checks one update's render and change report share. */
   #checks!: {
     stale: SelectedExtra[];
     totals: Map<string, number>;
@@ -389,7 +384,6 @@ export class TillModifierPicker extends LitElement {
     return variant?.id === this.product.variantId ? undefined : variant;
   }
 
-  /** The product as chosen: the dish itself, or the chosen variant of it. */
   get #selectedProduct(): TillProduct {
     const variant = this.#changedSize;
     return variant === undefined ? this.product : productAsVariant(this.product, variant);
@@ -506,13 +500,7 @@ export class TillModifierPicker extends LitElement {
     this.#scope?.changed();
   }
 
-  /**
-   * Step one item's count, held inside BOTH bounds: the item's own `maxQuantity` and what is left of
-   * the list's `maxPicks`. Clamping here and not only in {@link #satisfied} matters because a
-   * click on a disabled `wt-button` still reaches this handler — the host takes the click, the
-   * disabled inner `<button>` never sees it — so without the clamp a forced tap would show a count
-   * the list does not allow.
-   */
+  // A disabled button's host can still receive clicks, so enforce both limits here.
   #step(list: OfferedExtrasList, item: OfferedExtraItem, delta: number): void {
     const current = countOf(this.#selections, list.id, item.productId);
     const listRoom =
@@ -697,7 +685,10 @@ export class TillModifierPicker extends LitElement {
     const editingDraft = this.removeDraft !== undefined && !this.readOnly;
     const amount = editingDraft || this.#quantityInvalid() ? null : lineGross(this.#previewLine());
     const quantityRefused = this.feedback.attempted && this.#quantityInvalid();
+    const soldOut = this.soldOut && this.#changedSize === undefined;
+    const raised = soldOut && Number(this.#amount.quantity) > Number(this.quantity);
     const addDisabled =
+      raised ||
       this.disabled ||
       !choicesReady ||
       quantityRefused ||
@@ -738,6 +729,11 @@ export class TillModifierPicker extends LitElement {
             this.recordedExtraLabel,
           )
         : html`${
+            raised
+              ? html`<p class="refusal" role="alert">${t("basket.blocked.unavailable")}</p>`
+              : nothing
+          }
+          ${
             (this.product.variants?.length ?? 0) > 0 && variants.length === 0
               ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
               : nothing
@@ -791,7 +787,11 @@ export class TillModifierPicker extends LitElement {
             label: productName(this.product),
             ...(adding || this.#otherUnit
               ? {}
-              : { max: Math.max(this.soldOut ? 0 : PORTIONS_AT_ONCE, Number(this.quantity)) }),
+              : {
+                  max: soldOut
+                    ? Number(this.quantity)
+                    : Math.max(PORTIONS_AT_ONCE, Number(this.quantity)),
+                }),
             disabled: this.disabled,
             onChange: (value) => {
               if (!this.isConnected || !this.active || this.disabled) return;

@@ -754,7 +754,9 @@ export class TillBasket extends LitElement {
             rowBlocked: this.#rowBlocked(),
             counterRound: this.counterRound,
             quantityBlocked: this.store.editsLocked || this.orderInFlight,
-            canSelectProduct: () => this.store.canSelectProduct?.(line.product) !== false,
+            canSelectProduct: () =>
+              line.blocked !== "unavailable" &&
+              this.store.canSelectProduct?.(line.product) !== false,
             onPointerDown: (event: PointerEvent) => {
               this.#pressedLine =
                 this.lineDetails &&

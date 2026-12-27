@@ -300,6 +300,12 @@ it("keeps a set-menu dish at a single quantity in Last added", async () => {
   expect(lastAddedStepper(el.shadowRoot!)).toBeNull();
 });
 
+it("disables plus when the last dish sells out", async () => {
+  const { el, store } = await mount();
+  store.setBlocked(["unavailable"]);
+  expect((await step(el, 1)).disabled).toBe(true);
+});
+
 it("disables + where the menu refuses another of the dish, leaving − and the bin", async () => {
   const { el, store } = await mount();
   store.canSelectProduct = () => false;

@@ -829,7 +829,7 @@ export class WorkingOrderStore {
     if (changed) this.emit("changed");
   }
 
-  /** One entry per line. Display only, so the lines stay as clean as they were. Without `notify`, a
+  /** One entry per line. A menu update does not mark the order dirty. Without `notify`, a
    * change is left for the notification already under way to carry. */
   setBlocked(reasons: readonly (BlockReason | undefined)[], notify = true): void {
     let changed = false;
