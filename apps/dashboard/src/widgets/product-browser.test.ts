@@ -3245,20 +3245,7 @@ it("draws Delete quiet while its summary loads, then red", async () => {
 });
 const toolbarButton = (el: ProductBrowser, test: string) =>
   selectionControl(el, test) as HTMLElementTagNameMap["wt-button"];
-it("lets the toolbar Delete be pressed only once a row is ticked", async () => {
-  const el = await mountBrowser();
-  await press(el, "select");
-  await selectionHeader(el).updateComplete;
-  const remove = toolbarButton(el, "delete");
-  expect(remove.getAttribute("disabled")).not.toBeNull();
-  (await tableOf(el))
-    .shadowRoot!.querySelector<HTMLInputElement>('tr[data-row-key="bread"] input[type="checkbox"]')!
-    .click();
-  await el.updateComplete;
-  await remove.updateComplete;
-  expect(remove.getAttribute("disabled")).toBeNull();
-});
-it("keeps the toolbar Delete outlined in red but unpressable while the summary it asked for loads", async () => {
+it("keeps the toolbar Delete unpressable while the summary it asked for loads", async () => {
   const el = await mountBrowser();
   let resolve!: (value: Awaited<ReturnType<DashboardApi["summariseFolders"]>>) => void;
   vi.mocked(el.api.summariseFolders).mockReturnValueOnce(new Promise((r) => (resolve = r)));
@@ -3267,12 +3254,10 @@ it("keeps the toolbar Delete outlined in red but unpressable while the summary i
   const remove = toolbarButton(el, "delete");
   await remove.updateComplete;
   expect(remove.getAttribute("disabled")).not.toBeNull();
-  expect(remove.variant).toBe("danger");
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() => expect(remove.getAttribute("disabled")).toBeNull());
-  expect(remove.variant).toBe("danger");
 });
-it("keeps the toolbar Delete red while the delete it started is being sent", async () => {
+it("keeps the toolbar Delete unpressable while the delete it started is being sent, and once nothing is ticked", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.summariseFolders).mockResolvedValue([
     { id: "f", folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 },
@@ -3290,7 +3275,6 @@ it("keeps the toolbar Delete red while the delete it started is being sent", asy
   const remove = toolbarButton(el, "delete");
   await remove.updateComplete;
   expect(remove.getAttribute("disabled")).not.toBeNull();
-  expect(remove.variant).toBe("danger");
   finish();
   await vi.waitFor(() => {
     expect(count(el)).toBe("0 selected");

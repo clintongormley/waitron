@@ -651,6 +651,46 @@ it.each([100, 200, 300])(
   },
 );
 
+it("tells the page of an action and of the tick box for all from inside a shadow root, stops the click, and sends nothing for an action that is disabled or runs", async () => {
+  const el = await selectionBar(900, {
+    actions: [
+      { id: "move", label: "Move to…" },
+      { id: "available", label: "Mark available", disabled: true },
+      { id: "delete", label: "Delete", loading: true },
+    ],
+    selectAllLabel: "Select all",
+    selectableCount: 3,
+  });
+  el.parentElement!.attachShadow({ mode: "open" }).append(el);
+  await el.updateComplete;
+  expect(isFolded(el)).toBe(false);
+  const heard = vi.fn((event: Event) => (event as CustomEvent).detail);
+  const clicked = vi.fn();
+  el.parentNode!.addEventListener("click", clicked);
+  for (const type of ["wt-selecting-action", "wt-selecting-all"]) {
+    document.addEventListener(type, heard);
+    onTestFinished(() => document.removeEventListener(type, heard));
+  }
+  // A script's click on the element itself, which the button inside it cannot stop.
+  for (const id of ["available", "delete", "move"]) part(el, `[data-test="${id}"]`).click();
+  expect(clicked).not.toHaveBeenCalled();
+  part(el, '[name="select-all"]').click();
+  expect(heard.mock.results.map(({ value }) => value)).toEqual([{ action: "move" }, { all: true }]);
+});
+
+it("draws neither actions nor a tick box in the till's bar", async () => {
+  const el = await selectionBar(900, { layout: "till", selectAllLabel: "Select all" });
+  expect(el.shadowRoot!.querySelectorAll("wt-button, wt-row-actions, input")).toHaveLength(1);
+});
+
+it("keeps no more room for the widest count than its words take", async () => {
+  const el = await selectionBar(900);
+  const { width } = place(el, '[part="count"]');
+  el.countWidthLabel = el.label;
+  await el.updateComplete;
+  expect(place(el, '[part="count"]').width).toBe(width);
+});
+
 const box = (el: Element) => el.shadowRoot!.querySelector<HTMLInputElement>('[name="select-all"]')!;
 
 it("puts Cancel before the count in the till's bar", async () => {
@@ -958,6 +998,23 @@ describe("folding and unfolding", () => {
     await el.updateComplete;
     await frames(2);
     expect(el.shadowRoot!.activeElement).toBe(part(el, action("available")));
+  });
+
+  it("does not scroll a list back to the bar to hand focus on", async () => {
+    const el = await openAt(900, "");
+    const pane = el.parentElement!;
+    pane.style.cssText += "; block-size: 100px; overflow: auto";
+    el.style.position = "static";
+    const list = document.createElement("div");
+    list.style.blockSize = "1000px";
+    pane.append(list);
+    part(el, action("move")).focus();
+    pane.scrollTop = 500;
+    change(el, "move", "removed");
+    await el.updateComplete;
+    await frames(2);
+    expect(el.shadowRoot!.activeElement).toBe(part(el, '[part="cancel"]'));
+    expect(pane.scrollTop).toBe(500);
   });
 
   it("lets focus go to the page while nothing in the bar can be pressed", async () => {
