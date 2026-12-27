@@ -50,6 +50,7 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { serveLine, splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
@@ -526,7 +527,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     await payInCash(venue, party.tabId, "18.00");
     await reopen(party.tabId);
 
-    await giveAway(party.tabId, "Croquettes");
+    await changeThenPress(venue, party.tabId, () => giveAway(party.tabId, "Croquettes"));
 
     expect(await bill(party.tabId)).toEqual({ status: "settled", settledAt: expect.any(String) });
     expect(await owing(party.tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
@@ -538,21 +539,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     await reopen(party.tabId);
     const was = filed();
 
-    for (const dish of await dishesOf(venue, party.tabId))
-      ok(
-        await cancelItemHttp(
-          venue.db,
-          venue.app,
-          venue.supervisorTill,
-          party.tabId,
-          dish.lineNo,
-          "1",
-          {
-            reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
-            closeConfirmed: true,
-          },
-        ),
-      );
+    await cancelEveryDishThenPress(party.tabId);
 
     const correctives = await correctivesOf(receiptId);
     expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
@@ -576,7 +563,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     await reopen(party.tabId);
     const was = { filed: filed(), jobs: await jobs() };
 
-    await cancelEveryDish(party.tabId);
+    await cancelEveryDishThenPress(party.tabId);
 
     const filedNow = (await correctivesOf(receiptId)).filter(({ id }) => id !== party.correctionId);
     expect(filedNow).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
@@ -1146,6 +1133,9 @@ async function cancelEveryDish(billId: string) {
     );
 }
 
+const cancelEveryDishThenPress = (billId: string) =>
+  changeThenPress(venue, billId, () => cancelEveryDish(billId));
+
 /** A table's bill of Torte, charged twice over by an administrator's correction by differences,
  * then reopened, an Octopus added and closed with Print, which files by differences too. */
 async function chargedTwiceThenOctopusAdded() {
@@ -1190,7 +1180,7 @@ describe("A reopened bill, closed", () => {
     const party = await printedBill(TORTE);
     const receiptId = await ownSale(party.tabId);
     await reopen(party.tabId);
-    await cancelEveryDish(party.tabId);
+    await cancelEveryDishThenPress(party.tabId);
     const [correction, ...others] = await correctivesOf(receiptId);
     expect([correction, ...others]).toEqual([{ id: expect.any(String), restatesSaleId: null }]);
     const was = await jobs();

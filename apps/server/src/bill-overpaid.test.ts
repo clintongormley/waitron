@@ -62,7 +62,7 @@ import { expectRepeated } from "./testing/give-back-repeat.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
-import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
+import { changeThenPress, expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -609,7 +609,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
           (row) => row.workingOrderId === billId,
         );
       if (!partial) {
-        await printingReceipts(true, () => add(venue.offerFor("Croquettes")));
+        await printingReceipts(true, () =>
+          changeThenPress(venue, billId, () => add(venue.offerFor("Croquettes"))),
+        );
       } else {
         await add(coffee);
         await add(water);

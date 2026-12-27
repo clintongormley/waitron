@@ -16,6 +16,7 @@ import {
   type Bill,
   type CorrectedBillVenue,
 } from "./testing/corrected-bills.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { commandFor, inTx } from "./testing/party-venue.js";
 import { discountSpecLine, specLineId } from "./testing/set-menu-spec-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -227,11 +228,12 @@ describe("the way out of a refused payment", () => {
     expect(await owes(bill)).toBe("30.70");
   });
 
-  it("cancels the Ham, which closes the bill with 7.50 filed", async () => {
+  it("cancels the Ham, after which the button closes the bill with 7.50 filed", async () => {
     const bill = await goodwillInMenu();
     expect((await pay(bill, "11.00", "cash")).status).toBe(409);
 
-    await cancel(bill, "Ham");
+    const { app, cookie } = corrected;
+    await changeThenPress({ db: venue().db, app, cookie }, bill.tabId, () => cancel(bill, "Ham"));
 
     expect(filed(bill)).toBe("7.50");
     expect(await owes(bill)).toBe("0.00");

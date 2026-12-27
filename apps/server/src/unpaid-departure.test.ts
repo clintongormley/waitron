@@ -62,6 +62,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { dishesOf, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { markServed } from "./working-order-serving.js";
@@ -767,7 +768,7 @@ describe("a bill reopened in place", () => {
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
-  it("closes the reopened bill once every dish moves off it, so the bill they went to leaves unpaid", async () => {
+  it("closes the reopened bill by its button once every dish moves off it, so the bill they went to leaves unpaid", async () => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -781,16 +782,13 @@ describe("a bill reopened in place", () => {
     const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
     const path = `/api/bills/${party.tabId}/move-dishes`;
     const lineIds = (await dishesOf(venue, party.tabId)).map((line) => line.id);
-    const moved = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      path,
-      await observedBillActionBody(venue.db, path, {
-        lineIds,
-        toBillId: null,
-        expectedPartyRevision: revisionOf(party.partyId),
-      }),
+    const body = await observedBillActionBody(venue.db, path, {
+      lineIds,
+      toBillId: null,
+      expectedPartyRevision: revisionOf(party.partyId),
+    });
+    const moved = await changeThenPress(venue, party.tabId, () =>
+      send(venue.app, venue.cookie, "POST", path, body),
     );
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const billId = moved.json.billId as string;

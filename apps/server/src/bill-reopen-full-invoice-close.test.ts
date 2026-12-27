@@ -19,6 +19,7 @@ import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, seedFullInvoiceCorrection } from "./testing/invoice-correction.js";
 import { replaceRefused } from "./testing/customer-fix.js";
@@ -290,8 +291,9 @@ describe("closing a reopened full invoice", () => {
   it("credits the invoice to zero with an R4, then issues the new full invoice, when every dish moved", async () => {
     const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad");
     const before = lastSaleRowid();
-    // The move leaves bill 1 owing nothing, which closes its reopening there and then.
-    const other = await moveToNewBill(party, "Steak", "House salad");
+    const other = await changeThenPress(venue, billId, () =>
+      moveToNewBill(party, "Steak", "House salad"),
+    );
 
     ok(await printBill(venue, party, other));
 

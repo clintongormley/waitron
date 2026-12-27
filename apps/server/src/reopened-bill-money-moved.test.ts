@@ -16,6 +16,7 @@ import {
   type CorrectedBillVenue,
   type OrderedDish,
 } from "./testing/corrected-bills.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { inTx } from "./testing/party-venue.js";
 import { discountSpecLine, specDeps, specLineId } from "./testing/set-menu-spec-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -300,7 +301,7 @@ describe("a card payment taken on the reopened bill and given back once its set 
 });
 
 describe("a dish cancelled that makes the money right but drops a set menu's discount", () => {
-  it("leaves the bill reopened, as no money moved, until the discount is removed", async () => {
+  it("leaves the bill reopened, as no money moved, until the discount is removed and the button pressed", async () => {
     const { bill } = await dailyReopened("cash");
     const extra: OrderedDish[] = [
       { name: "Cake", quantity: "1" },
@@ -318,7 +319,10 @@ describe("a dish cancelled that makes the money right but drops a set menu's dis
       json: { code: "adjustment.no_longer_applies" },
     });
 
-    await steps.removeDiscounts(bill);
+    const { app, cookie } = corrected;
+    await changeThenPress({ db: venue().db, app, cookie }, bill.tabId, () =>
+      steps.removeDiscounts(bill),
+    );
     expect(steps.stateOf(bill)).toEqual(CLOSED);
   });
 });

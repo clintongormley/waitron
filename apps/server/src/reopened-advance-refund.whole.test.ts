@@ -262,9 +262,7 @@ it("says a correction is due, and files it, when an advance's own correction wai
   await steps.reopen(billId);
   await steps.cancel(billId, "Soup bowl");
   steps.ok(await steps.refundAdvance(billId, advanceId, "4.00"));
-  // A box whose time is unconfirmed closes no bill after a change.
-  const holding = { ...venue, app: venue.appWith({ clockUnconfirmed: () => true }) };
-  const { receipts, partyOf } = dayCloseReopenedSteps(() => ({ ...current, venue: holding }));
+  const { receipts, partyOf } = dayCloseReopenedSteps(() => current);
   await receipts.sendDish(partyOf(billId), billId, offerFor("Small plate"));
 
   const url = `/api/invoice-delivery-options?orderId=${billId}`;

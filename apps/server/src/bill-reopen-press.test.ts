@@ -34,8 +34,10 @@ import {
   lastSaleRowid,
   printed,
   reopenInPlace,
+  revisionOf,
   salesSince,
 } from "./testing/split-after-print-fixture.js";
+import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import "./errors.js";
 
@@ -67,8 +69,6 @@ const { refund, settledCardBill, discountDish, reopenedWithDiscount } = settledB
 const { ok, draft, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
   reopenedSettleSteps(() => v);
 
-/** The box while its time is unconfirmed, which closes no bill after a change. */
-const holding = () => venue().appWith({ clockUnconfirmed: () => true });
 const emailing = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
 /** Presses the button on the bill. */
@@ -85,7 +85,10 @@ async function exactlyPaid(fullInvoice = false): Promise<Bill> {
   const paymentId = await takeContribution(venue(), party.tabId, "30.00");
   ok(await refund(party.tabId, paymentId, "9.50"));
   ok(await reopenInPlace(venue(), party.tabId));
-  ok(await discountDish(party.tabId, "Octopus", "9.50", holding()));
+  expect(await filedBy(async () => ok(await discountDish(party.tabId, "Octopus", "9.50")))).toEqual(
+    [],
+  );
+  expect(await reopeningsOf(party.tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   return party;
 }
 
@@ -94,7 +97,7 @@ async function emptied<B extends { tabId: string }>(bill: B): Promise<B> {
   ok(await reopenInPlace(venue(), bill.tabId));
   for (const lineNo of [1, 2])
     ok(
-      await cancelItemHttp(venue().db, holding(), venue().cookie, bill.tabId, lineNo, undefined, {
+      await cancelItemHttp(venue().db, venue().app, venue().cookie, bill.tabId, lineNo, undefined, {
         reasonId: await inTx(venue(), cancelReasonId),
         approver: { personId: venue().adminId, pin: "1234" },
       }),
@@ -267,6 +270,45 @@ describe("the button on a reopened bill that owes nothing", () => {
     ok(await press(tabId));
 
     expect(requested()).toEqual({ at: null });
+  });
+});
+
+describe("a change by staff that leaves a reopened bill exactly paid", () => {
+  it("leaves it open: two changes and one press file one correction", async () => {
+    const { tabId, partyId } = await exactlyPaid();
+    expect(
+      await filedBy(async () => {
+        await sendDish(partyId, tabId);
+        ok(await discountDish(tabId, "Flan", "6.50"));
+      }),
+    ).toEqual([]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+
+    expect(await filedBy(async () => ok(await press(tabId)))).toEqual([-950]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("keeps its table from being joined to another until the button closes it", async () => {
+    const waiting = await exactlyPaid();
+    const other = await seatedWith(venue(), "Croquettes");
+    const join = async () => {
+      const path = `/api/parties/${other.partyId}/join`;
+      const body = await observedTableActionBody(venue().db, path, {
+        tableId: waiting.tableId,
+        expectedPartyRevision: revisionOf(venue(), other.partyId),
+        otherPartyId: waiting.partyId,
+        expectedOtherPartyRevision: revisionOf(venue(), waiting.partyId),
+      });
+      return send(venue().app, venue().cookie, "POST", path, body);
+    };
+    expect(await join()).toMatchObject({
+      status: 409,
+      json: { code: "bill.reopened", params: { workingOrderId: waiting.tabId } },
+    });
+
+    expect(await filedBy(async () => ok(await press(waiting.tabId)))).toEqual([-950]);
+
+    ok(await join());
   });
 });
 

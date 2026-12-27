@@ -23,6 +23,7 @@ import {
   COMP_BILL_REASON,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   balanceOf,
@@ -133,13 +134,13 @@ describe("a reopened bill", () => {
     expect(balance.json).toMatchObject({ total: "25.20", outstanding: "25.20" });
   });
 
-  it("closes, filing one substitution, when a discount leaves it exactly paid", async () => {
+  it("files one substitution at the button once a discount leaves it exactly paid", async () => {
     const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     await payInCash(venue, party.tabId, "25.20");
     ok(await reopenInPlace(venue, party.tabId));
     const before = filed();
 
-    ok(await tenPercentOff(party.tabId));
+    ok(await changeThenPress(venue, party.tabId, () => tenPercentOff(party.tabId)));
 
     expect((await balanceOf(venue, party.tabId)).json).toMatchObject({
       total: "25.20",

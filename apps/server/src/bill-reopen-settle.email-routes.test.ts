@@ -19,6 +19,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
@@ -116,16 +117,17 @@ async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
 
 const finishRefundingAll = async (bill: Bill): Promise<Answer> => (await finishOf(bill))();
 
-/** Each press that settles the reopened bill, through the path that makes it. */
+/** Each way the reopened bill closes, through the path that settles it: a change by staff, then the
+ * button. */
 const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
   [
     "cancelling a dish",
     async ({ tabId, partyId }) => {
       await sendDish(partyId, tabId, v.patatas);
       const { lineNo } = await dish(tabId, "Croquettes");
-      return cancelItemHttp(venue().db, till(), venue().cookie, tabId, lineNo, undefined, {
-        closeConfirmed: true,
-      });
+      return changeThenPress({ ...venue(), app: till() }, tabId, () =>
+        cancelItemHttp(venue().db, till(), venue().cookie, tabId, lineNo),
+      );
     },
   ],
   [
@@ -138,7 +140,9 @@ const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
         [(await dish(tabId, "Croquettes")).id],
         { closeConfirmed: true, reasonId: await inTx(venue(), cancelReasonId) },
       );
-      return send(till(), venue().cookie, "POST", path, body);
+      return changeThenPress({ ...venue(), app: till() }, tabId, () =>
+        send(till(), venue().cookie, "POST", path, body),
+      );
     },
   ],
   [
