@@ -1,3 +1,5 @@
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
+import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -1223,13 +1225,27 @@ it.each([
 );
 
 describe("the approved Cloud download", () => {
+  function setup(options: CloudRecoveryOptions) {
+    const client = createCloudRecoveryClient(options);
+    const preparation = createSetupRecoveryPreparation({
+      cloudRecovery: client,
+      stateDir: options.stateDir,
+      venueDir: "/unused/venue",
+      stagingDir: options.stateDir,
+      modules: [],
+      migrationsRoot: null,
+      coordinator: createFirstSetupCoordinator(),
+      bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
+    });
+    return { client, preparation };
+  }
   async function reviewed() {
     const f = await fixture();
-    const client = createCloudRecoveryClient(f.options);
+    const { client, preparation } = setup(f.options);
     await client.start();
     await client.select(point.id, point.venueId);
     const file = await client.preview(async (request) => request.artifactPath, point.id);
-    return { f, client, file };
+    return { f, client, file, preparation };
   }
 
   it("downloads once through Review and restore but uses fresh authority each time", async () => {
@@ -1294,7 +1310,7 @@ describe("the approved Cloud download", () => {
 
   it("keeps verified bytes when Review asks again for the master key", async () => {
     const f = await fixture();
-    const client = createCloudRecoveryClient(f.options);
+    const { client } = setup(f.options);
     await client.start();
     await client.select(point.id, point.venueId);
     await expect(
@@ -1306,6 +1322,46 @@ describe("the approved Cloud download", () => {
     expect(f.options.download).toHaveBeenCalledOnce();
   });
 
+  it("keeps the file through the old-box question and a repeat Review", async () => {
+    const { f, client } = await reviewed();
+    await expect(
+      client.preview(async () => {
+        throw new Error("old box live");
+      }, point.id),
+    ).rejects.toThrow("old box live");
+    await client.preview(async () => {}, point.id);
+    await client.restore(async () => {}, point.id);
+    expect(f.options.download).toHaveBeenCalledOnce();
+  });
+
+  it.each(["clear", "replace", "select", "restart"])(
+    "drops the Cloud download on %s",
+    async (action) => {
+      const { f, client, file, preparation } = await reviewed();
+      if (action === "clear") await preparation.clearStaged();
+      if (action === "replace")
+        await preparation.keepDownload({
+          artifactPath: "other",
+          byteLength: 1,
+          fields: new Map(),
+          dispose: async () => {},
+        });
+      if (action === "select") {
+        f.rewrite = (name, result) =>
+          name === "select"
+            ? { ...result, point: older, verification: verification(older) }
+            : result;
+        await client.select(older.id, point.venueId);
+      }
+      if (action === "restart") {
+        f.expired = true;
+        await client.startAgain();
+      }
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      await preparation.clearStaged();
+    },
+  );
+
   it("drops the reviewed archive when reopening setup shows approval is pending", async () => {
     const { client, file } = await reviewed();
     expect((await client.start()).state).toBe("awaiting_owner");
@@ -1316,7 +1372,7 @@ describe("the approved Cloud download", () => {
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       const f = await fixture();
-      const client = createCloudRecoveryClient(f.options);
+      const { client } = setup(f.options);
       const operationExpiresAt = new Date(Date.now() + 600_000).toISOString();
       f.rewrite = (_action, result) => ({ ...result, operationExpiresAt });
       await client.start();

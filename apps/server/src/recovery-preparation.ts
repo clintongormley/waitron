@@ -51,7 +51,7 @@ import {
   refuseIfArchiveSourceLive,
   type PrepareStreamDeps,
 } from "./restore-stream.js";
-import type { createCloudRecoveryClient } from "./cloud-recovery.js";
+import type { CloudDownload, createCloudRecoveryClient } from "./cloud-recovery.js";
 import type { ArchiveRequest } from "./restore-request.js";
 import type { RestoreTarget } from "./restore-gate.js";
 import { VENUE_FILE } from "@waitron/store";
@@ -438,6 +438,7 @@ export async function clearStagedRecoveries(stagingDir: string): Promise<void> {
 
 interface RecoverySlot {
   readonly id: string;
+  cloud?: CloudDownload;
   encrypted?: { id: string; file: ArchiveUpload };
   usedAt: number;
   users: number;
@@ -458,7 +459,8 @@ interface StagedCopy extends RecoverySlot {
 export function createSetupRecoveryPreparation(
   options: Parameters<typeof createInteractiveRecoveryPreparation>[0] & {
     stagingDir: string;
-    cloudRecovery?: Pick<ReturnType<typeof createCloudRecoveryClient>, "preview">;
+    cloudRecovery?: Pick<ReturnType<typeof createCloudRecoveryClient>, "preview"> &
+      Partial<Pick<ReturnType<typeof createCloudRecoveryClient>, "useDownloadSlot">>;
     bucket: Omit<
       PrepareStreamDeps,
       "bucket" | "masterKey" | "stateDir" | "migrationsRoot" | "oldBoxGone"
@@ -487,6 +489,7 @@ export function createSetupRecoveryPreparation(
     try {
       if ("copy" in entry) await entry.copy.discard();
     } finally {
+      if (entry.cloud) await rm(entry.cloud.scratch, { recursive: true, force: true });
       await entry.encrypted?.file.dispose();
     }
   };
@@ -500,7 +503,11 @@ export function createSetupRecoveryPreparation(
     entry.usedAt = Date.now();
     clearTimeout(expiry);
     // Boot clears whatever a failed delete leaves behind.
-    expiry = setTimeout(() => drop(entry).catch(() => {}), STAGED_RECOVERY_UNUSED_MS + 1);
+    const delay = Math.min(
+      STAGED_RECOVERY_UNUSED_MS + 1,
+      (entry.cloud?.until ?? Infinity) - entry.usedAt,
+    );
+    expiry = setTimeout(() => drop(entry).catch(() => {}), delay);
     expiry.unref();
   };
   // Read at each use as well as by the timer, so a clock moved past the hour is refused at once.
@@ -520,6 +527,19 @@ export function createSetupRecoveryPreparation(
       await release(previous);
     }
   };
+  options.cloudRecovery?.useDownloadSlot?.({
+    current: () => staged?.cloud,
+    take() {
+      if (!staged?.cloud) return;
+      const file = staged.cloud;
+      staged = undefined;
+      clearTimeout(expiry);
+      return file;
+    },
+    async keep(cloud) {
+      await replace({ id: randomUUID(), cloud, usedAt: Date.now(), users: 0, retired: false });
+    },
+  });
   const keepDownload = async (file: ArchiveUpload) => {
     const id = randomUUID();
     await replace({ id, encrypted: { id, file }, usedAt: Date.now(), users: 0, retired: false });

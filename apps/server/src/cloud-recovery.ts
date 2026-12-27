@@ -224,38 +224,38 @@ async function downloadArchive(
   }
 }
 
+export interface CloudDownload {
+  scratch: string;
+  requestId: string;
+  point: CloudRecoveryPoint;
+  verification: SnapshotRecoveryVerification;
+  until: number;
+}
+interface CloudDownloadSlot {
+  current(): CloudDownload | undefined;
+  take(): CloudDownload | undefined;
+  keep(file: CloudDownload): Promise<void>;
+}
+
 export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
   if (options.environment === "production" && options.snapshotProtocol !== 2) refuseLocally();
   const path = join(options.stateDir, CLOUD_RECOVERY_FILE);
   const fetchImpl = options.fetch ?? fetch;
-  // Only encrypted bytes survive Review. Every use needs a fresh grant and verification.
-  let held:
-    | {
-        scratch: string;
-        requestId: string;
-        point: CloudRecoveryPoint;
-        verification: SnapshotRecoveryVerification;
-        until: number;
-        timer: NodeJS.Timeout;
-      }
-    | undefined;
+  let slot: CloudDownloadSlot | undefined;
   async function discard() {
-    const entry = held;
-    if (!entry) return;
-    held = undefined;
-    clearTimeout(entry.timer);
-    await rm(entry.scratch, { recursive: true, force: true });
+    const entry = slot?.take();
+    if (entry) await rm(entry.scratch, { recursive: true, force: true });
   }
   let active = false;
   async function locked<T>(fn: () => Promise<T>): Promise<T> {
     if (active) refuseLocally();
     active = true;
-    const prior = held;
+    const prior = slot?.current();
     try {
       return await fn();
     } catch (error) {
       if (error instanceof ConnectionFailure) return unavailable();
-      if (held === prior) await discard().catch(() => {});
+      if (slot?.current() === prior) await discard().catch(() => {});
       throw error;
     } finally {
       active = false;
@@ -613,6 +613,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
     checkedVerification(state, result, granted);
     const grant = result as unknown as Grant;
     const stagingDir = join(options.stateDir, RESTORE_STAGING_DIR);
+    const held = slot?.current();
     if (
       held &&
       (held.requestId !== state.requestId ||
@@ -622,10 +623,8 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         held.until <= Date.now())
     )
       await discard();
-    const previous = held;
-    held = undefined;
-    clearTimeout(previous?.timer);
-    let scratch = previous?.scratch;
+    const scratchFromReview = slot?.take()?.scratch;
+    let scratch = scratchFromReview;
     let deadline = 0;
     try {
       if (!scratch) {
@@ -675,18 +674,30 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         state,
       );
     } finally {
-      if (scratch && verification && !stop?.aborted && !state.phase && deadline > Date.now()) {
-        const until = Math.min(deadline, Date.now() + 60 * 60_000);
-        const timer = setTimeout(() => {
-          if (held?.timer === timer) void discard().catch(() => {});
-        }, until - Date.now()).unref();
-        held = { scratch, requestId: state.requestId, point: p, verification, until, timer };
+      if (
+        slot &&
+        scratch &&
+        verification &&
+        !stop?.aborted &&
+        !state.phase &&
+        deadline > Date.now()
+      ) {
+        await slot.keep({
+          scratch,
+          requestId: state.requestId,
+          point: p,
+          verification,
+          until: deadline,
+        });
         scratch = undefined;
       }
       if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
     }
   }
   return {
+    useDownloadSlot(downloads: CloudDownloadSlot) {
+      slot = downloads;
+    },
     async replacementApproval(): Promise<{
       requestId: string;
       code: string;
@@ -739,7 +750,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         }
         if (state.phase) refuseLocally();
         const current = await statusOf(state, "start");
-        if (!current.point || current.point.id !== held?.point.id) await discard();
+        if (!current.point || current.point.id !== slot?.current()?.point.id) await discard();
         return current;
       });
     },
@@ -748,7 +759,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         const state = await readForSetup();
         if (!state) refuseLocally();
         const current = await statusOf(state, "status");
-        if (!current.point || current.point.id !== held?.point.id) await discard();
+        if (!current.point || current.point.id !== slot?.current()?.point.id) await discard();
         return current;
       });
     },
