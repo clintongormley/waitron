@@ -163,8 +163,7 @@ export interface PartyBill {
   receiptLanguage?: string;
   /** The issued invoice's number ("A/1"); absent while no sale is filed. */
   invoiceNumber?: string;
-  /** The numbers of the correctives correcting the invoice, oldest first; absent while no sale is
-   * filed. */
+  /** The invoice's correctives' numbers, oldest first; absent while no sale is filed. */
   correctives?: string[];
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
