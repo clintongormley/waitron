@@ -6015,6 +6015,11 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
       );
+      cleanUpOrderStart();
+      localStorage.setItem(
+        "waitron.orderStart." + JSON.stringify([router.current, "device"]),
+        JSON.stringify({ start: "floor" }),
+      );
       await signIn(el, "person", "Ana");
       expect(await activeTab(el)).toBe("room");
     });
@@ -7177,21 +7182,71 @@ describe("a handheld's zones", () => {
       expect(floorBar(el)!.getBoundingClientRect().top).toBeGreaterThan(panel.bottom);
     });
 
+    const mappedRoom = () => ({
+      ...tableIn("t-room", "room"),
+      today: {
+        placement: { x: 0, y: 0, width: 2, height: 2, shape: "round", rotation: 0 },
+        seats: 4,
+        fixed: false,
+        takenOff: false,
+        joinId: null,
+        joinSeats: null,
+        zoneRevision: 0,
+      },
+    });
+    it.each([
+      [844, 390],
+      [1512, 982],
+      [1180, 820],
+      [820, 640],
+      [1512, 1800],
+      [1180, 1512],
+      [820, 1180],
+    ])("keeps all four bar buttons in place at %i × %i", async (width, height) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      applyTokens(document.documentElement);
+      const { el } = await mount(selection(["room", "shop"], "room"), {
+        listZones: vi.fn().mockResolvedValue(floorZones.map((z) => ({ ...z, hasPlan: true }))),
+        getTablesState: vi.fn().mockResolvedValue([mappedRoom()]),
+      });
+      el.parentElement!.id = "app";
+      await navigate(el, "Menu");
+      await vi.waitFor(() =>
+        expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+      );
+      const edges = () =>
+        Array.from(
+          shell(el).shadowRoot!.querySelectorAll(
+            "[data-floor-bar] > button, [data-floor-bar] > .floor-menu",
+          ),
+          (button) => {
+            const { left, right } = button.getBoundingClientRect();
+            return [left, right];
+          },
+        );
+      const order = edges();
+      expect(order).toHaveLength(4);
+      await chooseRoom(el, "room");
+      const work = () =>
+        el.shadowRoot!.querySelector("till-floor-screen")?.shadowRoot?.querySelector(".floor-work");
+      await vi.waitFor(() => expect(work()).toBeTruthy());
+      const panel = work()!.getBoundingClientRect();
+      expect.soft([panel.left, panel.right]).toEqual([width - (width > height ? 420 : 400), width]);
+      expect.soft(edges(), "Tables").toEqual(order);
+      const overview = await allZones(el);
+      await userEvent.click(
+        overview.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!,
+      );
+      await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+      expect.soft(edges(), "Counter").toEqual(order);
+      await navigate(el, "Bills");
+      expect(edges(), "Bills").toEqual(order);
+    });
     it("the portrait floor aligns its outlined map with the controls and draws bold table names", async () => {
       await pageAt(390, 844);
       applyTokens(document.documentElement);
-      const room = {
-        ...tableIn("t-room", "room"),
-        today: {
-          placement: { x: 0, y: 0, width: 2, height: 2, shape: "round", rotation: 0 },
-          seats: 4,
-          fixed: false,
-          takenOff: false,
-          joinId: null,
-          joinSeats: null,
-          zoneRevision: 0,
-        },
-      };
+      const room = mappedRoom();
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait", {
         listZones: vi
           .fn()
@@ -7698,7 +7753,8 @@ it("the device start choice does not make a sole counter the default when anothe
   ).toBe("Ask each time");
 });
 
-it("the counter picker closes with This device and leaves the start choice unset", async () => {
+it("the counter picker closes with This device and keeps the default Menu choice", async () => {
+  localStorage.removeItem(startKey);
   cleanUpOrderStart();
   const { el } = await mount(selection(["bar", "shop"], "shop"));
   const menu = await openTillMore(shell(el), "phone");
@@ -7721,7 +7777,7 @@ it("the counter picker closes with This device and leaves the start choice unset
   await userEvent.click(reopened.querySelector<HTMLElement>("[data-default-counter]")!);
   await userEvent.click(reopened.querySelector<HTMLElement>('[data-counter-choice="shop"]')!);
   const tiles = reopened.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-start]");
-  expect(Array.from(tiles, (tile) => tile.selected)).toEqual([false, false]);
+  expect(Array.from(tiles, (tile) => tile.selected)).toEqual([false, true]);
   await userEvent.click(reopened.querySelector<HTMLElement>("[data-default-counter]")!);
   expect(reopened.querySelector('wt-choice-tile[data-counter-choice="shop"]')).toHaveProperty(
     "selected",
@@ -7822,3 +7878,25 @@ it.each(["Pay", "Send"])(
     expect(counter(el)?.store.lines).toHaveLength(0);
   },
 );
+
+const startKey = "waitron.orderStart." + JSON.stringify([location.origin, "device"]);
+it.each([390, 1180])("opens a new order at first sign-in at %i px", async (width) => {
+  await pageAt(width, 820);
+  onTestFinished(resetPage);
+  localStorage.removeItem(startKey);
+  for (const counters of [[], ["shop"], ["bar", "shop"]]) {
+    const { el } = await mount(
+      selection(["room", ...counters], "room"),
+      {},
+      { smallScreen: width === 390 },
+    );
+    await vi.waitFor(() =>
+      expect(
+        counter(el)?.shadowRoot?.querySelector("till-menu-browser"),
+        JSON.stringify(counters),
+      ).toBeTruthy(),
+    );
+    expect(counter(el)?.selectedServiceZoneId).toBe(counters.length === 1 ? "shop" : "room");
+    cleanupWidgets();
+  }
+});

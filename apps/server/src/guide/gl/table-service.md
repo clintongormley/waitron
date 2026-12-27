@@ -2017,11 +2017,11 @@ O dispositivo amosa todas as zonas que permite o perfil. Se só atendes a terraz
 estórbanche. Podes escoller que zonas ver e cal abrir primeiro. En **Mesas** ou **Mostrador**,
 abre **Máis** e **Este dispositivo** e toca **Escolle as zonas**. Marca **Amosa** en cada zona
 que queiras ver, escolle cal **Ábrese primeiro** e toca **Garda**. A túa elección ten prioridade
-sobre a zona inicial do perfil. Se non se escolleu ningunha das dúas, ábrese **Mesas** se hai
+sobre a zona inicial do perfil. Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
 
-Se tomas un pedido tras outro, abre **Máis** → **Este dispositivo** e escolle
-**Carta** en **Comezar en**. Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
+En **Máis** → **Este dispositivo** → **Comezar en**, **Carta** é a opción predeterminada.
+Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
 e indica cal usas. Se só hai un, o punto de venda úsao automaticamente. Ábrese a carta cun pedido
 novo cando inicias sesión e cada vez que envías ou rematas de cobrar un pedido de mostrador.
 Escolle **Mesas** se prefires ver a lista do mostrador despois de cada pedido.

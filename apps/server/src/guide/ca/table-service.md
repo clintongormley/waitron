@@ -1878,11 +1878,11 @@ Un dispositiu mostra totes les zones que permet el seu perfil. Si només treball
 fer nosa. Pots triar quines zones mostra i quina obre d’entrada.
 A **Taules** o **Taulell**, obre **Més** i **Aquest dispositiu**, i toca **Tria les zones**. Marca **Mostra** per a cada
 zona que vulguis, tria la que **S’obre primer** i toca **Desa**. La teva tria té prioritat
-sobre la zona inicial del perfil. Si no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
+sobre la zona inicial del perfil. Si comences a **Taules** i no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
 o el primer **Taulell** si només hi ha zones de taulell.
 
-Si prens una comanda rere l’altra, obre **Més** → **Aquest dispositiu** i tria **Carta**
-a **Comença a**. Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que
+A **Més** → **Aquest dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
+Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que
 fas servir. Si només n’hi ha un, la caixa el tria automàticament. Quan inicies la sessió i cada
 vegada que envies o acabes de cobrar una comanda de taulell, s’obre la carta per a una nova comanda.
 Si prefereixes veure la llista del taulell després de cada comanda, tria **Taules**.

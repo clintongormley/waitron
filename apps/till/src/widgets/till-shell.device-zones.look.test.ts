@@ -38,8 +38,8 @@ it.each([
       const tables = el
         .shadowRoot!.querySelector("[data-floor-bar] > button")!
         .getBoundingClientRect();
-      expect(tables.width).toBe(98);
-      expect(footer.right - tables.left).toBe(404);
+      expect(tables.width).toBe(width < height ? 93 : 98);
+      expect(footer.right - tables.left).toBe(width < height ? 384 : 404);
     });
   },
 );

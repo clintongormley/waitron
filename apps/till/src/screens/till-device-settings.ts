@@ -162,12 +162,13 @@ export class DeviceSettings {
     let start: "floor" | "menu" | undefined;
     let savedCounter: string | undefined;
     if (this.callbacks.deviceId()) {
+      start = "menu";
       try {
         const saved = JSON.parse(tillStorage.readSetting(key) ?? "{}");
         if (saved?.start === "menu" || saved?.start === "floor") start = saved.start;
         if (ids.includes(saved?.counter)) savedCounter = saved.counter;
       } catch {
-        // A till without browser storage still opens its profile's starting zone.
+        // Keep the default when browser storage is unavailable.
       }
     }
     return {
