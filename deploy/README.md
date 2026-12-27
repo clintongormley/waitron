@@ -347,7 +347,10 @@ to start the candidate despite the failed checks. Keep refuses an upgrade to a n
 that has a change of software producer to make, and still uses the ordinary boot guards.
 Restore puts back the copied data, Compose configuration and old images; the host clock
 service, the host's USB drive module, AppArmor policy and retained upgrade runtime stay updated. An interrupted restore
-starts again from its intact copy. Install and reset refuse while
+starts again from its intact copy. If the checks of an upgrade by hand pass but the new version does
+not open, the command and `status` say "The new version is installed but did not open. The old version
+cannot be put back." Restore
+and Keep then only try to open the new version again. Install and reset refuse while
 an attempt is held; an install stopped before it recorded anything, such as with Ctrl-C, holds
 nothing, and the next install, reset or offered upgrade goes ahead. On an unfinished setup, Keep continues setup; choose Restore before
 using `--reset install` instead.
@@ -358,8 +361,8 @@ itself, see [The overnight timer](#the-overnight-timer).
 
 ## Updating and operating
 
-Run `sudo bash waitron.sh status` to see any upgrade waiting for restore or keep (`upgrade: none
-waiting` when there is none), then the commit, requested ref, local build time and GitHub
+Run `sudo bash waitron.sh status` to see any upgrade that waits for restore or keep, or that did not open
+(`upgrade: none waiting` when there is none), then the commit, requested ref, local build time and GitHub
 commit link for each running Waitron image. `install` and its `update` alias print the same lines
 after the box becomes healthy. Status reads the containers' image IDs, so pulling a newer tag
 does not change the reported version until you replace the containers. An image without the
@@ -386,7 +389,8 @@ starts, before opening the group; it does not monitor running containers. It sta
 `waitron-upgrade-interrupted.service` restarts it when an overnight upgrade fails or is cut off once
 Waitron is closing, or about to. An upgrade disables the
 existing containers' restart policies before recording its attempt, and restores the
-Compose-declared policies when reopening after the recorded decision. `waitron-upgrade-recovery.service` runs
+Compose-declared policies when it reopens Waitron. After an overnight upgrade, the new server gets its
+policy back only once it has opened, or once the box decides to stay on it. `waitron-upgrade-recovery.service` runs
 before Docker after a restart; a held manual attempt keeps the app stopped for your choice.
 
 After a fresh installation or `--reset install` whose box comes up healthy, `install`
@@ -679,16 +683,22 @@ The installer checks the signed offer and requires ten minutes without trading a
 An open order or unresolved payment or refund puts off the attempt. The installer checks the
 offer again after the migration trial. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. If the candidate fails its checks, Waitron restores the
-old version automatically.
+old version automatically. It does the same when the candidate passes its checks but does not open: the
+server stops, or after three minutes Docker does not call the server and the print agent healthy. The box
+stays on the new version if a record changed since the copy, if it cannot compare the databases, or if the
+server is running and only parts that were already not healthy before the upgrade are not healthy now.
+When devices were last seen, their battery readings and the sealed copy of the settings do not count as
+changes.
 
-The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back` or `upgraded`.
-A deferral or rollback includes a reason. If a copy fails partway and the previous release
-reopens, the result is `rolled-back`. If the installer cannot prepare or complete an attempt,
+The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
+`not-opened` means that the new version did not open and the box stays on it. Every result except `none`
+and `upgraded` includes a reason. After `not-opened`, **Last offered upgrade** says that the box
+was upgraded, because it stays on the new version. If a copy fails partway, the result is `rolled-back`. If the installer cannot prepare or complete an attempt,
 it prints an error. Check **Last offered upgrade** in **Box status** for the most recent
 completed offered upgrade or rollback.
 
 After a rollback, the box defers that version with `version-returned` and waits for a newer one. An
-upgrade cut off once Waitron is closing, or about to, also counts as a rollback when the old version reopens.
+upgrade cut off once Waitron is closing, or about to, also counts as a rollback if its checks had not ended.
 You can still install the version by hand. The box remembers only the latest result, so an older version
 that failed gets one more attempt if you offer it again. It keeps that result in
 `/opt/waitron.upgrade-result.json`. Beside it, `/opt/waitron.upgrade-waiting.json` holds the offered

@@ -486,6 +486,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
           : {}),
       });
       if (!automatic) return marker;
+      if (marker.notOpened) return { status: "not-opened", reason: marker.notOpened };
       const status = offeredUpgradeOutcome(marker);
       if (status === "upgraded") return { status };
       await recordWaiting(boxDirectory, installedVersion, target, marker.failure);

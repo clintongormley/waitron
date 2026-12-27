@@ -554,7 +554,7 @@ describe("print payload housekeeping", () => {
       const runner = createJobRunner({ now: () => at, delay: fakeTimerDelay, log: () => {} });
       try {
         runner.add(duty);
-        await vi.advanceTimersByTimeAsync(999);
+        await vi.advanceTimersByTimeAsync(10 * 60_000 - 1);
         expect(
           (await suite.db.select().from(printJobs).where(eq(printJobs.id, row.id)))[0]!.payload!
             .byteLength,

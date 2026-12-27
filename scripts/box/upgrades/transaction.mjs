@@ -1,6 +1,6 @@
 import * as fs from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
+import { changeSinceCopy, copyStoppedTree, restoreStoppedTree } from "./copy.mjs";
 
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
 const RETAINED_LOCK_PATHS = ["recovery.lock", "venue/venue.lock"];
@@ -113,7 +113,6 @@ async function saveOfferedResult(directory, marker, resultPath) {
   if (resultPath === undefined || marker.versions === undefined || status === "deferred-at-stop")
     return marker;
   try {
-    // A recovery that retries cleanup keeps the time of the first healthy reopen.
     if (marker.finishedAt === undefined)
       marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
     const { fromVersion, toVersion } = marker.versions;
@@ -130,9 +129,44 @@ async function saveOfferedResult(directory, marker, resultPath) {
   return marker;
 }
 
+/** From the saved `finishedAt` on, no copy is put back. */
+async function openOrGoBack(directory, host, marker, resultPath) {
+  const candidate = marker.images.candidate;
+  const opened = await host.open(candidate);
+  if (opened === false) return marker;
+  if (opened.length > 0) {
+    const written = () =>
+      changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
+    let notOpened =
+      opened.includes("stopped") || opened.some((part) => !marker.unhealthyBefore.includes(part))
+        ? await written()
+        : `already not healthy before the upgrade: ${opened.join(", ")}`;
+    if (notOpened === null) {
+      await host.halt();
+      notOpened = await written();
+    }
+    if (notOpened === null) {
+      const failure = `the new version did not open (${opened.join(", ")})`;
+      return restore(directory, host, { ...marker, failure }, resultPath);
+    }
+    marker = { ...marker, notOpened };
+  }
+  // Before the save: if that fails, the normal restart rules are already back.
+  await host.start(candidate);
+  marker = await record(directory, { ...marker, finishedAt: new Date().toISOString() });
+  return reopen(directory, host, marker, resultPath);
+}
+
 async function reopen(directory, host, marker, resultPath) {
+  // Only an automatic attempt records `unhealthyBefore`.
+  const decides = marker.unhealthyBefore !== undefined;
+  const chosen = marker.target === "candidate";
+  if (decides && chosen && marker.finishedAt === undefined)
+    return openOrGoBack(directory, host, marker, resultPath);
+  // Once decided, the box keeps that version whether or not it opens.
+  const resume = decides && (chosen || marker.restored) ? host.start : host.resume;
   // Pre-Docker recovery returns false until the selected image can reopen the venue.
-  if ((await host.resume(marker.images[marker.target])) === false) return marker;
+  if ((await resume(marker.images[marker.target])) === false) return marker;
   marker = await saveOfferedResult(directory, marker, resultPath);
   await fs.rm(join(directory, "copies"), { recursive: true, force: true });
   await syncDirectory(directory);
@@ -161,7 +195,9 @@ async function restore(directory, host, marker, resultPath) {
  * The caller holds the host upgrade lock for apply/recovery. prepareImages pins old images
  * before pulling and returns exact old/candidate IDs; stop verifies every writer drained.
  * installCandidate/checkCandidate stay contained; resume uses ordinary boot's fiscal guards
- * and tolerates repetition after an interrupted cleanup.
+ * and tolerates repetition after an interrupted cleanup. An automatic attempt also uses open
+ * (one start, answering the parts that are not healthy), halt (stop and lock) and start
+ * (without waiting).
  * The host owns the fixed volume/config inventory and its free-space check before this call.
  * It supplies a fresh attempt directory and the default state-volume layout.
  */
@@ -170,9 +206,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, marker;
+  let images, unhealthyBefore, marker;
   try {
-    images = await host.prepareImages();
+    ({ unhealthyBefore, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -182,6 +218,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       images,
       checks: null,
       failure: null,
+      unhealthyBefore,
       ...(versions === undefined ? {} : { versions }),
     });
   } catch (error) {
@@ -221,7 +258,6 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   return commit(directory, host, marker, "candidate", resultPath);
 }
 
-/** A new process resumes the recorded decision; committed attempts never restore a snapshot. */
 export async function recoverUpgrade({ directory, host, choice, resultPath }) {
   let marker = await upgradeStatus(directory);
   if (marker === null) {

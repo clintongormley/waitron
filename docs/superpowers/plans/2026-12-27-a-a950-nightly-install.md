@@ -4,6 +4,8 @@
 
 **Not here:** piece 3, going back when a new version passes its checks but does not open. Until that is on main, no version is published.
 
+**Later the same day:** piece 3 is in the [go-back plan](2026-12-27-a-a950-go-back.md). It replaces what this plan says about a version that passes its checks but does not open.
+
 ## Reuse search
 
 `git grep` in the whole repository for `waitron-upgrade`, `install-offered-upgrade`, `upgrade-result`, `lastOfferedUpgrade`, `clock.sync_off`, `compareReleaseVersions` and `waitron-app.service`; then every `*-alert*.ts` in `apps/server/src`.

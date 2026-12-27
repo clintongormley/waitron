@@ -54,3 +54,11 @@ declare module "*/scripts/box/disk-start.mjs" {
 declare module "*/scripts/box/disk-recovery-key.mjs" {
   export function diskRecoveryKeyPassphrase(key: Uint8Array): Uint8Array;
 }
+
+declare module "*/scripts/box/upgrades/copy.mjs" {
+  export function copyStoppedTree(source: string, destination: string): Promise<void>;
+  export function changeSinceCopy(
+    stateDirectory: string,
+    copyDirectory: string,
+  ): Promise<string | null>;
+}

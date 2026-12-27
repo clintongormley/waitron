@@ -164,7 +164,8 @@ export function housekeepingJob(deps: {
   return {
     name: "housekeeping",
     applies: deps.isPrimary,
-    firstPassAfterMs: 1000,
+    // An upgrade goes back only while these rows are unchanged; a start has three minutes to open.
+    firstPassAfterMs: 10 * 60_000,
     minSleepMs: 60000,
     maxSleepMs: deps.maxWaitMs,
     backoff: { firstMs: 60000, maxMs: 3600000 },

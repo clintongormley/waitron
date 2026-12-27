@@ -318,6 +318,11 @@ it("offers again after an upgrade that succeeded", async () => {
   expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
 });
 
+it("a later version is offered after one that stayed", async () => {
+  const check = await quietNight({ ...wentBack, status: "upgraded" });
+  expect(await check("1.2.4", undefined, "1.2.3")).toEqual({ status: "offered", version: "1.2.4" });
+});
+
 it.each(['{"status":', "null"])("an unreadable result blocks nothing (%s)", async (result) => {
   const check = await quietNight(result);
   expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
