@@ -326,6 +326,8 @@ export class BookingTakeOff {
     const done = code !== undefined && ALREADY_DONE.has(code);
     const settled = done || exceeds;
     const outstanding = view.balance?.outstanding ?? "0.00";
+    // The till's figure may be older than the total the box has just refused on.
+    const owed = (overOwed ? undefined : this.#refusal?.mealTotal) ?? outstanding;
     const after = subtractDecimal(decimal(outstanding), decimal(payment.left));
     const left = compareDecimal(after, decimal("0")) > 0 ? after : "0.00";
     const second = done
@@ -368,7 +370,7 @@ export class BookingTakeOff {
       actions: html`<wt-foot-button-bar>
         <div slot="message" data-take-off-refusal>${formMessage(refusal)}</div>
         ${
-          exceeds && compareDecimal(decimal(outstanding), decimal("0")) > 0
+          exceeds && compareDecimal(decimal(owed), decimal("0")) > 0
             ? html`${this.#keepButton("secondary", () => this.#settle("keep"))}
                 <wt-button
                   variant="secondary"

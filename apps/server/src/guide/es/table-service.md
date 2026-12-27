@@ -2425,7 +2425,7 @@ tenga y pídele que introduzca su PIN. Waitron descuenta solo lo que la cuenta a
 momento la factura de la cuenta por 0,00 € y cierra la cuenta, aunque la comida no haya terminado:
 lo que se pida después va en una cuenta nueva. Una cuenta que aún tiene platos sin enviar a cocina
 no se cierra en ese momento, y lo que se pida después va en ella. La diferencia queda en la factura de la empresa, y
-Waitron no la devuelve. Se rechaza mientras otra cuenta del mismo grupo está abierta o impresa, y
+Waitron no la devuelve. No puedes quedarte con la diferencia mientras otra cuenta del mismo grupo está abierta o impresa, ni
 cuando el dinero que la cuenta ya ha recibido cubre la comida.
 
 **Devolver la diferencia.** Elige **Devolver la diferencia** si prefieres devolver lo que la cuenta

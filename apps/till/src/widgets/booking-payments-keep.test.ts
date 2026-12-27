@@ -417,12 +417,14 @@ describe("Take off after cash, refused as more than the bill still owes", () => 
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "500.00" });
   });
 
-  it("offers only Stop when nothing is still to pay", async () => {
+  it.each([
+    [overpaid, ["stop"]],
+    [exceeds, ["keep", "refund", "stop"]],
+  ])("when this till reads nothing still to pay, refused %o, offers %j", async (refusal, left) => {
     const paid = { ...balance, received: "800.00", outstanding: "0.00" };
-    const el = await mount({ balance: paid, takeOff: vi.fn().mockRejectedValue(overpaid) });
+    const el = await mount({ balance: paid, takeOff: vi.fn().mockRejectedValue(refusal) });
     await refused(el);
-    const offered = ["keep", "refund", "stop"].filter((name) => button(el, name) !== null);
-    expect(offered).toEqual(["stop"]);
+    expect(["keep", "refund", "stop"].filter((name) => button(el, name))).toEqual(left);
   });
 
   it("words it in Spanish", async () => {

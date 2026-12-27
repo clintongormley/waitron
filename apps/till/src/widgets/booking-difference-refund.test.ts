@@ -185,19 +185,17 @@ describe("Refund the difference", () => {
     expect(takeOff.mock.calls).toEqual([0, 1, 2, 3].map(() => ["sale-f3", asked]));
   });
 
-  it("keeps the amounts it sent while no answer came, whatever the bill says since", async () => {
+  it("keeps the way and amounts it sent while no answer came, whatever the bill and till say since", async () => {
     const { el, takeOff, find, said, press } = await openStep();
     takeOff.mockReset().mockImplementationOnce(async () => {
       el.balance = { ...billAt("0.00"), bookingPaymentsWaiting: [] };
+      el.takesCash = false;
       throw new TypeError("Failed to fetch");
     });
+    await press('[data-way="cash"]');
     await press("[data-take-off-refund]");
-    await vi.waitFor(() =>
-      expect(said("[data-take-off-refusal]")).toBe(
-        "The refund got no answer, so it may have been made.",
-      ),
-    );
-    expect(find('[data-way="cash"]')).toHaveProperty("disabled", true);
+    await vi.waitFor(() => expect(said("[data-take-off-refusal]")).toMatch(/may have been made/));
+    expect(find('[data-way="cash"]')).toMatchObject({ disabled: true, selected: true });
     await press("[data-take-off-refund]");
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
     expect(takeOff.mock.calls[1]).toEqual(takeOff.mock.calls[0]);

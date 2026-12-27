@@ -603,8 +603,16 @@ async function openRefundDifference(
     emit(inDialog(el, "[name=drawer]")!, "wt-change", { value: drawer });
   }
   const ids = () => takeOffBookingPayment.mock.calls.slice(1).map((call: unknown[]) => call[1]);
-  return { el, press: () => choose("take-off-refund"), printReceipt, ids };
+  return { el, choose, press: () => choose("take-off-refund"), printReceipt, ids };
 }
+
+it("sends a new request when Outside Waitron is pressed after cash was refused", async () => {
+  const { el, choose, ids } = await openRefundDifference("cash", "open", false);
+  vi.mocked(el.api.takeOffBookingPayment).mockRejectedValueOnce({ code: "drawer.no_printer" });
+  for (const next of ["take-off-refund", 'way="outside_waitron"', "take-off-refund"])
+    await choose(next);
+  await vi.waitFor(() => expect(new Set(ids()).size).toBe(2));
+});
 
 it.each([
   ["cash", "settled", false, undefined, "Refunded in cash"],

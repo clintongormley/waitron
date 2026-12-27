@@ -134,9 +134,9 @@ const openCorrectionOn = (saleId: string) =>
 describe("Refund the difference on a booking's payment", () => {
   it.each([
     { way: "cash", invoice: "full", by: "PIN", filed: "R1", prints: true },
-    { way: "outside_waitron", invoice: "full", by: "own right", filed: "R1", prints: true },
+    { way: "outside_waitron", invoice: "full", by: "own right", filed: "R1", prints: false },
     { way: "cash", invoice: "ticket", by: "own right", filed: "R5", prints: false },
-    { way: "outside_waitron", invoice: "ticket", by: "PIN", filed: "R5", prints: false },
+    { way: "outside_waitron", invoice: "ticket", by: "PIN", filed: "R5", prints: true },
   ] as const)(
     "$way, $invoice, by $by, print-receipt $prints: 4.00 goes back once, the document says 6.00 before the bill closes at 0.00, its corrective queued only with print-receipt",
     async ({ way, invoice, by, filed, prints }) => {
