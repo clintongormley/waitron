@@ -207,7 +207,7 @@ CREATE TABLE `verifactu_records` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `verifactu_records_node_secuencia_uq` ON `verifactu_records` (`node_id`,`secuencia`);--> statement-breakpoint
 CREATE UNIQUE INDEX `verifactu_records_corrects_registro_uq` ON `verifactu_records` (`corrects_registro_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `verifactu_records_identidad_uq` ON `verifactu_records` (`id_emisor_factura`,`num_serie_factura`,`fecha_expedicion_factura`,`tipo_registro`) WHERE "verifactu_records"."corrects_registro_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `verifactu_records_identidad_uq` ON `verifactu_records` (`id_emisor_factura`,`num_serie_factura`,`fecha_expedicion_factura`,`tipo_registro`,case when "tipo_registro" = 'anulacion' then "node_id" else '' end) WHERE "verifactu_records"."corrects_registro_id" is null;--> statement-breakpoint
 CREATE INDEX `verifactu_records_sale_idx` ON `verifactu_records` (`sale_id`);--> statement-breakpoint
 CREATE INDEX `verifactu_records_generado_idx` ON `verifactu_records` (`fecha_hora_huso_gen_registro`);--> statement-breakpoint
 CREATE TABLE `verifactu_sending_state` (

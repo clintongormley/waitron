@@ -114,9 +114,17 @@ export const verifactuRecords = table(
     // of one node share one sequence. See chain.node-rekey.concurrency.test.ts.
     uniqueIndex("verifactu_records_node_secuencia_uq").on(t.nodeId, t.secuencia),
     uniqueIndex("verifactu_records_corrects_registro_uq").on(t.correctsRegistroId),
-    // Originals retain their unique identity; each correction names the version it replaces.
+    // Originals retain their unique identity; each correction names the version it replaces. Two
+    // boxes may each cancel one invoice. From go-live, a change that rebuilds this table takes the
+    // index out first, as at `incidents_open_dedup`.
     uniqueIndex("verifactu_records_identidad_uq")
-      .on(t.idEmisorFactura, t.numSerieFactura, t.fechaExpedicionFactura, t.tipoRegistro)
+      .on(
+        t.idEmisorFactura,
+        t.numSerieFactura,
+        t.fechaExpedicionFactura,
+        t.tipoRegistro,
+        sql`case when ${t.tipoRegistro} = 'anulacion' then ${t.nodeId} else '' end`,
+      )
       .where(sql`${t.correctsRegistroId} is null`),
     index("verifactu_records_sale_idx").on(t.saleId),
     index("verifactu_records_generado_idx").on(t.fechaHoraHusoGenRegistro),

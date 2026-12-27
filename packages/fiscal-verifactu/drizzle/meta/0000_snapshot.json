@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1fe4cb0c-a73f-4e81-8b8c-87451a9858c3",
+  "id": "9a385a22-705c-4c72-ab15-24b89ee500f4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "declaraciones_responsables": {
@@ -852,7 +852,8 @@
             "id_emisor_factura",
             "num_serie_factura",
             "fecha_expedicion_factura",
-            "tipo_registro"
+            "tipo_registro",
+            "case when \"tipo_registro\" = 'anulacion' then \"node_id\" else '' end"
           ],
           "isUnique": true,
           "where": "\"verifactu_records\".\"corrects_registro_id\" is null"
@@ -1392,6 +1393,14 @@
     "columns": {}
   },
   "internal": {
-    "indexes": {}
+    "indexes": {
+      "verifactu_records_identidad_uq": {
+        "columns": {
+          "case when \"tipo_registro\" = 'anulacion' then \"node_id\" else '' end": {
+            "isExpression": true
+          }
+        }
+      }
+    }
   }
 }

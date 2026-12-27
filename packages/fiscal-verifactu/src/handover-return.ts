@@ -1,7 +1,7 @@
 import { reportConflict, alreadySetAside, returnedBill } from "./returned-refund-alert.js";
 import { packPayments, unpackPayments, fitsRows } from "./returned-money.js";
 import { storeReturnedLines } from "./returned-lines.js";
-import { indexed, issueGroups, parentsOf } from "./returned-issues.js";
+import { correctionsAfterTargets, indexed, issueGroups, parentsOf } from "./returned-issues.js";
 import type { ReturnedRecordsOwner } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import {
@@ -91,41 +91,6 @@ function inFilingOrder(tx: Transaction, records: ReturnRow[]): ReturnRow[] {
         opened.get(a.sif_id)! - opened.get(b.sif_id)! || Number(a.secuencia) - Number(b.secuencia),
     ),
   );
-}
-
-/** The receiver checks the correction reference on insert. */
-function correctionsAfterTargets(records: ReturnRow[]): ReturnRow[] {
-  const byId = new Map(records.map((row) => [row.id, row]));
-  const lastOfBox = new Map<ReturnRow[string] | undefined, ReturnRow>();
-  const before = new Map(
-    records.map((row) => {
-      const dependencies = [lastOfBox.get(row.node_id), byId.get(row.corrects_registro_id)];
-      lastOfBox.set(row.node_id, row);
-      return [row, dependencies.filter((dependency) => dependency !== undefined)];
-    }),
-  );
-  const placed = new Set<ReturnRow>();
-  const waiting = new Set<ReturnRow>();
-  const ordered: ReturnRow[] = [];
-  for (const start of records) {
-    const stack = placed.has(start) ? [] : [start];
-    while (stack.length) {
-      const row = stack.at(-1)!;
-      waiting.add(row);
-      const dependencies = before.get(row)!.filter((dependency) => !placed.has(dependency));
-      if (dependencies.some((dependency) => waiting.has(dependency)))
-        throw new AppError("fiscal.return_invalid", { reason: "correction cycle" });
-      if (dependencies.length) {
-        stack.push(dependencies[0]!);
-        continue;
-      }
-      stack.pop();
-      waiting.delete(row);
-      placed.add(row);
-      ordered.push(row);
-    }
-  }
-  return ordered;
 }
 
 export async function readReturnedOriginals(
@@ -439,7 +404,8 @@ async function storeBatch(
       (${record.corrects_registro_id} is null and corrects_registro_id is null and
         id_emisor_factura = ${record.id_emisor_factura} and num_serie_factura = ${record.num_serie_factura}
         and fecha_expedicion_factura = ${record.fecha_expedicion_factura}
-        and tipo_registro = ${record.tipo_registro}) limit 1`);
+        and tipo_registro = ${record.tipo_registro}
+        and (tipo_registro = 'alta' or node_id = ${record.node_id})) limit 1`);
     const conflict = own
       ? canonicalize(own) !== canonicalize(record)
         ? own
@@ -753,6 +719,7 @@ async function storeBatch(
         now,
       });
   }
+  const cancelledHereToo = new Set<ReturnRow>();
   for (const row of returned.voids) {
     if (!needed.has(row.sale_id)) continue;
     const own = held(tx, "sale_voids", row.id);
@@ -766,7 +733,11 @@ async function storeBatch(
       } catch (error) {
         if (!refusalOn(error, UNIQUE_VIOLATION, { table: "sale_voids", columns: ["sale_id"] }))
           throw error;
-        conflict = true;
+        // The sender's own cancellation can travel in a later batch, so it is not asked for here.
+        const [another] = tx.all(sql`select 1 from verifactu_records where sale_id = ${row.sale_id}
+          and tipo_registro = 'anulacion' and node_id <> ${sourceNodeId} limit 1`);
+        if (another) cancelledHereToo.add(row);
+        else conflict = true;
       }
     }
     if (conflict) saleRowsDiffer = true;
@@ -833,6 +804,7 @@ async function storeBatch(
       )
         continue;
       if (table === "refunds" && resolvedRefunds.has(row)) continue;
+      if (cancelledHereToo.has(row)) continue;
       if (
         ["tenders", "sale_settlements", "refunds", "payments"].includes(table) &&
         setAside.has(String(row.sale_id))
