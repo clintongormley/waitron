@@ -71,6 +71,23 @@ tip|Tip|Propina|Propina|Propina
 whatIOrdered|What I ordered|Lo que he pedido|El que he demanat|O que pedín
 chooseDishes|Choose dishes|Elegir platos|Tria plats|Escoller pratos
 continue|Continue|Continuar|Continua|Continuar
+splitEqually|Split equally|Dividir a partes iguales|Divideix a parts iguals|Divide en partes iguais
+howManyPeople|How many people?|¿Cuántas personas?|Quantes persones?|Cantas persoas?
+tableTip|Tip for the whole table?|¿Propina para toda la mesa?|Propina per a tota la taula?|Propina para toda a mesa?
+eachShare|Each share|Cada parte|Cada part|Cada parte
+tipEach|Tip each|Propina por persona|Propina per persona|Propina por persoa
+eachPays|Each pays|Cada persona paga|Cada persona paga|Cada persoa paga
+leftToPay|{n} left to pay|Faltan {n} por pagar|Falten {n} per pagar|Faltan {n} por pagar
+leftToPay.one|1 left to pay|Falta 1 por pagar|Falta 1 per pagar|Falta 1 por pagar
+howManyPaying|How many are you paying for?|¿Por cuántas personas pagas?|Per quantes persones pagues?|Por cantas persoas pagas?
+yourShare|Your share|Tu parte|La teva part|A túa parte
+yourShares|Your shares|Tus partes|Les teves parts|As túas partes
+tipIncluded|Tip included|Propina incluida|Propina inclosa|Propina incluída
+includingTip|including a {price} tip|incluye {price} de propina|inclou {price} de propina|inclúe {price} de propina
+peopleLeft|People left to pay|Personas que faltan por pagar|Persones que falten per pagar|Persoas que faltan por pagar
+pay.split.none|The bill is no longer split.|La cuenta ya no está dividida.|El compte ja no està dividit.|A conta xa non está dividida.
+pay.split.too_many|Only {n} people are left to pay.|Solo faltan por pagar {n} personas.|Només falten per pagar {n} persones.|Só faltan por pagar {n} persoas.
+pay.split.too_many.one|Only 1 person is left to pay.|Solo falta por pagar 1 persona.|Només falta per pagar 1 persona.|Só falta por pagar 1 persoa.
 anotherAmount|Another amount|Otro importe|Un altre import|Outro importe
 amount|Amount|Importe|Import|Importe
 remaining|Still to pay|Queda por pagar|Pendent de pagar|Por pagar
