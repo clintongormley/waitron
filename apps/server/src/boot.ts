@@ -928,8 +928,7 @@ async function bootServer(
         log,
       });
     }
-    // Only once this process holds the venue folder: a second process must not delete a running
-    // process's restore working folders or its note of a restore under way.
+    // Hold the venue folder first so we cannot erase another process's restore in progress.
     await emptyScratch(config.stateDir, log);
     if (config.node === undefined)
       try {
@@ -948,6 +947,7 @@ async function bootServer(
     // still running while it closes then stays in memory, never written into a folder not held.
     beforeClose.push(letGoOfCheckedAddresses);
     await reconcileFirstSetupBeforeMode(config, firstSetupHost.store);
+    // Stop before any write to another environment's venue database, including migrations.
     await assertDeploymentMatches(
       stampProbe.venue,
       config.environment,
@@ -3258,6 +3258,7 @@ async function bootServer(
   });
   // Each node seals its own row, including a mirror or spare.
   await sealedState.refresh();
+  // Backup storage that never answers must never delay startup or a sale.
   const streamHost = new StreamHost({
     bus: liveEvents,
     db,
