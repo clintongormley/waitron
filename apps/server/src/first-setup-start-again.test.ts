@@ -1192,7 +1192,7 @@ it("the recovery route is not served by ordinary setup", async () => {
       throw new Error("unused");
     },
     "production",
-    { requestRestart: vi.fn() } as Parameters<typeof mountSetupFirstFiscalApi>[5],
+    { environment: "production", requestRestart: vi.fn() },
   );
   const before = await folderTrees(f);
   const { inspectionId, revision, ownerGeneration } = startRequest;
