@@ -15,7 +15,7 @@ gh() {
   case "$1 $2" in
     "release view") if [[ -n $ERROR ]]; then echo "$ERROR" >&2; return 1; fi; echo v1.2.3 ;;
     "api --paginate") [[ $3 == "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D" ]] && echo "$ISSUES" ;;
-    "issue view") [[ "$*" == *body,comments*.comments* && $HISTORY != fail ]] && echo "$HISTORY" ;;
+    "issue view") [[ "$*" == "issue view 7 --json body,comments --jq .body, .comments[].body" && $HISTORY != fail ]] && echo "$HISTORY" ;;
     "issue create"|"issue comment") echo "$*" ;;
     *) return 2 ;;
   esac
@@ -37,6 +37,7 @@ docker() {
 function run(env = {}, success = true) {
   expect(job?.if).toBe("github.event_name == 'schedule'");
   expect(job.permissions).toEqual({ contents: "read", issues: "write" });
+  expect(job.steps[0].env.GH_REPO).toBe("${{ github.repository }}");
   expect(job.steps[0].env.GH_TOKEN).toBe("${{ github.token }}");
   const result = spawnSync("bash", ["-c", commands + job.steps[0].run], {
     encoding: "utf8",
