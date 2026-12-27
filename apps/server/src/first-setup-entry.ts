@@ -338,8 +338,9 @@ async function resolutionApp(
       "Cache-Control": "no-store",
     }),
   );
-  const actions = createFirstSetupResolutionActions({ ...roots, host });
+  const actions = createFirstSetupResolutionActions({ ...roots, host, log });
   mountFirstSetupResolutionApi(app, host, log, {
+    recover: actions.recover,
     startAgain: actions.startAgainFirstSetup,
     summary: actions.startAgainSummary,
     freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),

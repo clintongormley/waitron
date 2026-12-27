@@ -96,7 +96,7 @@ export interface EnvironmentRecoveryDeps {
   onFinished: () => Promise<void>;
 }
 
-async function clearMove(stateDir: string) {
+export async function clearMove(stateDir: string) {
   await updateRecoveryState(
     { read: readRecoveryState, write: writeRecoveryState, lock: withRecoveryLock },
     stateDir,

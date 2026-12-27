@@ -474,3 +474,90 @@ it("HTTP refuses start-again before reading secrets even with forwarded HTTPS", 
     await f.dispose();
   }
 });
+
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
+import { mkdir, rmdir, writeFile } from "node:fs/promises";
+import { resumeEnvironmentRecovery } from "./recovery-environment.js";
+import { START_AGAIN_SET_ASIDE_DIR, setAsideDestinations } from "@waitron/provisioning";
+import { RECOVERY_STATE_FILE, PROBLEM_REPORTS_DIR, TRADING_ENV_FILE } from "@waitron/store";
+import { createProblemReportStore } from "./problem-report-store.js";
+
+it.each(["early", "missing identity", "conflicting identity", "report unavailable", "interrupted"])(
+  "recovery keeps the stopped attempt and restarts only after a current choice (%s)",
+  async (scenario) => {
+    const f = await firstFiscalFixture();
+    const socket = new TLSSocket(new Socket());
+    try {
+      const record = join(f.stateDir, "flows/setup/record.json");
+      if (scenario === "missing identity") await writeFile(record, "{");
+      if (scenario === "conflicting identity")
+        await writeFile(join(f.stateDir, TRADING_ENV_FILE), "WAITRON_NODE_ID=other");
+      if (scenario === "report unavailable")
+        await writeFile(join(f.stateDir, PROBLEM_REPORTS_DIR), "blocked");
+      const before = await readFile(record);
+      const restart = vi.fn();
+      const entry = await resolveFirstSetupEntry(f, {}, restart);
+      if (entry.kind !== "resolution") throw new Error(entry.kind);
+      const url = "https://box.test/setup-api/first-setup/resolution";
+      const { inspectionId, revision, ownerGeneration } = await (
+        await entry.app.request(url)
+      ).json();
+      const mayHaveSales = scenario === "missing identity";
+      const send = (change = {}) =>
+        entry.app.request(
+          url + "/recover",
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              inspectionId,
+              revision,
+              ownerGeneration,
+              mayHaveSales,
+              confirmed: false,
+              ...change,
+            }),
+          },
+          { incoming: { socket } },
+        );
+      expect((await send({ inspectionId: "a".repeat(64) })).status).toBe(409);
+      expect((await send({ mayHaveSales: !mayHaveSales })).status).toBe(409);
+      expect((await send({ confirmed: "false" })).status).toBe(400);
+      const reports = createProblemReportStore(
+        f.stateDir,
+        () => true,
+        () => new Date(),
+      );
+      const ask = scenario.endsWith("identity");
+      if (ask)
+        expect(await (await send()).json()).toMatchObject({
+          error: { code: "restore.successor_unconfirmed" },
+        });
+      expect(await readFile(record)).toEqual(before);
+      expect(restart).not.toHaveBeenCalled();
+      if (scenario !== "report unavailable") expect(await reports.list()).toEqual([]);
+      const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
+      if (scenario === "interrupted") await mkdir(recovery);
+      const response = await send({ confirmed: ask });
+      expect(response.status, await response.clone().text()).toBe(200);
+      await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+      if (scenario === "interrupted") {
+        await rmdir(recovery);
+        expect(await resumeEnvironmentRecovery(f)).not.toBeNull();
+      }
+      const [folder] = await readdir(join(f.stateDir, START_AGAIN_SET_ASIDE_DIR));
+      expect(
+        await readFile(
+          join(f.stateDir, setAsideDestinations(folder!).state, "flows/setup/record.json"),
+        ),
+      ).toEqual(before);
+      await expect(stat(record)).rejects.toMatchObject({ code: "ENOENT" });
+      if (scenario !== "report unavailable") expect(await reports.list()).toHaveLength(1);
+      expect((await resolveFirstSetupEntry(f, {})).kind).toBe("normal");
+    } finally {
+      socket.destroy();
+      await f.dispose();
+    }
+  },
+);

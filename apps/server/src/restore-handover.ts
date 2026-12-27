@@ -121,7 +121,12 @@ export async function requireSuccessorGone(
 }
 
 /** The caller holds the venue lock through inspection, marking and Move. */
-export async function moveSetupFiles(roots: Roots, source: string, confirmed = false) {
+export async function moveSetupFiles(
+  roots: Roots,
+  source: string,
+  confirmed = false,
+  beforeMove?: () => Promise<void>,
+) {
   const evidence = await readOnCopy(roots, async (db) => {
     const result = await handover(db, source);
     if (!result.ask) {
@@ -153,5 +158,6 @@ export async function moveSetupFiles(roots: Roots, source: string, confirmed = f
   for (const id of new Set(evidence?.events?.map((event) => event.nodeId)))
     if (!(await hasRelinquishmentMark(roots.stateDir, id)))
       await writeRelinquishmentMark(roots.stateDir, id);
+  await beforeMove?.();
   return beginSetupMove(roots);
 }

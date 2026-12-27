@@ -666,6 +666,7 @@ export function mountFirstSetupResolutionApi(
   host: FirstFiscalHost,
   log: Logger,
   options: {
+    recover?: ReturnType<typeof createFirstSetupResolutionActions>["recover"];
     startAgain?: ReturnType<
       typeof import("./first-setup-resolution.js").createFirstSetupResolutionActions
     >["startAgainFirstSetup"];
@@ -747,6 +748,32 @@ export function mountFirstSetupResolutionApi(
       return c.json(inspection);
     }),
   );
+  const { recover, requestRestart } = options;
+  if (recover && requestRestart)
+    app.post(RESOLUTION + "/recover", (c) =>
+      boundary(c, log, async () => {
+        assertFirstFiscalRequest(c);
+        assertHttps(c);
+        const body = exact(await readFirstFiscalBody(c), [
+          "inspectionId",
+          "revision",
+          "ownerGeneration",
+          "mayHaveSales",
+          "confirmed",
+        ]);
+        assertAttemptCounts(body, true);
+        const { mayHaveSales, confirmed } = body;
+        if (typeof mayHaveSales !== "boolean" || typeof confirmed !== "boolean") invalid();
+        const reference = {
+          inspectionId: text(body.inspectionId),
+          revision: body.revision as number | null,
+          ownerGeneration: body.ownerGeneration as number | null,
+        };
+        await diskFullOr(() => recover(reference, mayHaveSales, confirmed));
+        setTimeout(() => requestRestart(), 0);
+        return c.json({ restarting: true });
+      }),
+    );
   if (options.summary !== undefined)
     app.post(START_AGAIN_ROUTES.summary.path, (c) =>
       boundary(c, log, async () => {

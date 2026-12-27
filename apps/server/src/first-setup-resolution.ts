@@ -1,4 +1,5 @@
 import {
+  ENVIRONMENT_RECOVERY_MOVE_FILE,
   FIRST_SETUP_FILE,
   TRADING_ENV_FILE,
   VENUE_FILE,
@@ -7,7 +8,12 @@ import {
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
-import { createHash } from "node:crypto";
+import { moveSetupFiles } from "./restore-handover.js";
+import { clearMove } from "./recovery-environment.js";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { access, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   readFirstSetupRecoveryDeliverySnapshot,
@@ -443,6 +449,43 @@ export function createFirstSetupResolutionActions(
     }
   }
   return {
+    recover(request: StartAgainSummaryRequest, shown: boolean, confirmed: boolean) {
+      return host.resolution.withVenueExclusion(() =>
+        host.coordinator.run(async () => {
+          const inspection = await host.resolution.inspectFirstSetupResolution();
+          matchesInspection(inspection, request);
+          if (shown !== (await mayHaveSales())) conflict();
+          const frozen = (await host.store.readResumable().catch(() => null))?.state.frozen.nodeId;
+          const saved = await readFile(join(roots.stateDir, TRADING_ENV_FILE), "utf8")
+            .then((text) => readVariable(parseEnvFile(text), "WAITRON_NODE_ID"))
+            .catch(() => "");
+          const source = saved && frozen && saved !== frozen ? "" : saved || frozen || "";
+          try {
+            await moveSetupFiles(roots, source, confirmed, async () => {
+              const reports = createProblemReportStore(
+                roots.stateDir,
+                () => true,
+                () => new Date(),
+              );
+              await reports
+                .save("setup", {
+                  reportId: randomUUID(),
+                  deviceName: "Setup",
+                  description: "Setup stopped",
+                  text: JSON.stringify({ setup: inspection.pair, database: inspection.database }),
+                })
+                .catch(() => options.log?.("warn", "setup.report_failed", {}));
+            });
+            await clearMove(roots.stateDir);
+          } catch (error) {
+            // Once Move is recorded, only startup can finish the interrupted renames.
+            await access(join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE)).catch(() => {
+              throw error;
+            });
+          }
+        }),
+      );
+    },
     mayHaveSales: () =>
       host.resolution.withVenueExclusion(() => host.coordinator.run(mayHaveSales)),
     startAgainSummary(request: StartAgainSummaryRequest): Promise<StartAgainSummary> {
