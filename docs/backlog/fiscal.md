@@ -1304,9 +1304,14 @@ names those. Limits:
   would do: the old box made the full invoice while the bill was open here. One it made while the bill was
   closed here closes once reopened, because its dishes come back (A2443), unless they were too many to send.
   With a dish still on it, closing such a bill unchanged files nothing and the agency keeps 32.00; with any
-  other change the close is refused and the bill stays open. **Print** with nothing changed is refused there
+  other change the close is refused and the bill stays open; from the next day nothing closes it and no alert
+  says so. What works instead: close it unchanged, give the overpaid 10.00 back, then the rest through **Give
+  money back**. **Print** with nothing changed is refused there
   too (`invoice_delivery.receipt_invalid`); the unchanged close that sends nothing works. A cure that files a
-  further change right was tried and adds about 40 lines.
+  further change right was tried and adds about 40 lines, but files goodwill given here twice.
+- The old box gave 10.00 of 42.00 back as goodwill, the full invoice was made here before its records came
+  back, and staff then take a 10.00 dish off: nothing is filed, and the agency holds 32.00 where 22.00 is right.
+  A returned goodwill correction looks the same as a returned dish. Very rare.
 - The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
   take payment again.
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
