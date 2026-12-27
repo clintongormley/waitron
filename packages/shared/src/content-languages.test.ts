@@ -241,6 +241,13 @@ describe("Valencian content language", () => {
   it("uses the native menu name only when naming Valencian in itself", () => {
     const native = SUPPORTED_LOCALES.find(({ code }) => code === valencian)!;
     expect(contentLanguageDisplayName(valencian, valencian)).toBe(native.label);
+    expect(contentLanguageDisplayName(valencian, "en")).not.toBe(native.label);
+    expect(
+      contentLanguageDisplayName(valencian, valencian, {
+        officialLocales: [valencian],
+        names: { [valencian]: { ca: "pack name" } },
+      }),
+    ).toBe("Pack name");
     expect(contentLanguageDisplayName(valencian, "en", presentation)).toBe("Valencian");
   });
   it("keeps the canonical Valencian variant apart from Catalan", () => {
