@@ -51,7 +51,6 @@ export const catalanCloudAndEmail = {
     "En connectar, el servidor de preparació es queda sense Cloud i els codis QR de la carta deixen de funcionar uns minuts.",
   "cloud.organisation": "Organització",
   "cloud.business": "Empresa",
-  "cloud.connected": "Connectat",
   "cloud.menu_links_end":
     "{menu}: els enllaços i els codis QR impresos de /{address} deixaran de funcionar en connectar.",
   "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
@@ -78,12 +77,10 @@ export const catalanCloudAndEmail = {
   "cloud.translation": "Tradueix-ho tot",
   "cloud.continuous": "Còpies de seguretat contínues",
   "cloud.access_pending": "Esperant el servidor",
-  "cloud.access_active": "Accés a Cloud actiu",
-  "cloud.access_unavailable":
-    "L’estat de Cloud no està disponible. Es mostra l’última configuració coneguda.",
+  "cloud.access_active": "Connectat a Waitron Cloud",
+  "cloud.access_unavailable": "No es pot connectar amb Waitron Cloud",
   "cloud.refresh": "Actualitza l’estat",
   "cloud.last_contact": "Últim contacte",
-  "cloud.access_expires": "L’accés a Cloud caduca",
   "cloud.never_contacted": "Encara sense contacte",
   "cloud.stop": "Atura l’accés a Cloud",
   "cloud.confirm_stop": "Confirma l’aturada",

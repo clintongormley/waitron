@@ -50,7 +50,6 @@ export const galicianCloudServices = {
     "Ao conectar, o servidor de preparación queda sen Cloud e os códigos QR da carta deixan de funcionar uns minutos.",
   "cloud.organisation": "Organización",
   "cloud.business": "Empresa titular",
-  "cloud.connected": "Conectado",
   "cloud.menu_links_end":
     "{menu}: as ligazóns e os códigos QR impresos de /{address} deixarán de funcionar ao conectar.",
   "cloud.skipped_menu": "O paso a vendas reais non puxo {menu} en liña.",
@@ -76,12 +75,10 @@ export const galicianCloudServices = {
   "cloud.translation": "Traduce todo",
   "cloud.continuous": "Copias de seguridade continuas",
   "cloud.access_pending": "Agardando polo servidor",
-  "cloud.access_active": "Acceso a Cloud activo",
-  "cloud.access_unavailable":
-    "O estado de Cloud non está dispoñible. Embaixo móstrase a última configuración coñecida.",
+  "cloud.access_active": "Conectado a Waitron Cloud",
+  "cloud.access_unavailable": "Non se pode conectar con Waitron Cloud",
   "cloud.refresh": "Actualiza o estado",
   "cloud.last_contact": "Último contacto",
-  "cloud.access_expires": "O acceso a Cloud caduca",
   "cloud.never_contacted": "Aínda sen contacto",
   "cloud.stop": "Detén o acceso a Cloud",
   "cloud.confirm_stop": "Confirma a detención",

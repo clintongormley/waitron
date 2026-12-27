@@ -264,7 +264,12 @@ it("names the plan when the first read fails, and the status still shows", async
   await expect
     .poll(() => section(el)?.textContent)
     .toContain("Your plan's details could not be loaded.");
-  expect(el.shadowRoot!.textContent).toContain("Cloud access active");
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+    "Connected to Waitron Cloud",
+  );
+  expect(el.shadowRoot!.querySelector("dashboard-status-dot")?.getAttribute("tone")).toBe(
+    "success",
+  );
   expect(el.shadowRoot!.querySelector("[data-test=cloud-error]")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-card > [data-first-read-failed]")).toBeNull();
 });

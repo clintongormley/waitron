@@ -604,7 +604,7 @@ it("offers explicit start, check and final confirmation; uses the offered busine
   expect(calls.some((c) => c.url.endsWith("/complete"))).toBe(false);
   click(el, "confirm");
   await flush(el);
-  await expect.poll(() => el.shadowRoot!.textContent).toContain("Connected");
+  await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   // Once connected the screen reads the plan (A1185); nothing else follows the confirmation.
   await expect.poll(() => calls.at(-1)?.url).toBe("/management-api/cloud/billing");
   expect(calls.slice(calls.findIndex((c) => c.url.endsWith("/complete")))).toEqual([
@@ -614,7 +614,7 @@ it("offers explicit start, check and final confirmation; uses the offered busine
     },
     { url: "/management-api/cloud/billing", body: null },
   ]);
-  expect(el.shadowRoot!.textContent).toContain("Connected");
+  expect(el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(el.shadowRoot!.textContent).toContain("Remote access");
   expect(el.shadowRoot!.textContent).toContain("Not configured");
   await expectNoA11yViolations(host);
@@ -732,6 +732,44 @@ it("keeps Start again available after an unavailable request and a later network
   click(el, "restart");
   await expect.poll(() => starts).toEqual([{ restart: true }]);
 });
+
+it.each([
+  ["en", "Can't reach Waitron Cloud"],
+  ["es", "No se puede conectar con Waitron Cloud"],
+  ["ca-ES", "No es pot connectar amb Waitron Cloud"],
+  ["ca-ES-valencia", "No es pot connectar amb Waitron Cloud"],
+  ["gl-ES", "Non se pode conectar con Waitron Cloud"],
+  ["eu-ES", "Ezin da Waitron Cloudekin konektatu"],
+])(
+  "shows a single warning and the last contact when Cloud is unavailable (%s)",
+  async (locale, words) => {
+    setLocale(locale);
+    const at = "2026-12-26T10:00:00Z";
+    const api = new DashboardApi("", async () =>
+      Response.json({
+        state: "complete",
+        configured: true,
+        isPrimary: false,
+        code: "",
+        installation: {
+          state: "unavailable",
+          lastContactAt: at,
+          leaseExpiresAt: "2026-12-27T10:00:00Z",
+          services: [],
+        },
+      }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('[role="status"]')?.textContent?.trim()).toBe(words);
+    expect(root.querySelector("dashboard-status-dot")?.getAttribute("tone")).toBe("warning");
+    expect([...root.querySelectorAll("time")].map((time) => time.dateTime)).toEqual([at]);
+    expect(root.querySelector("#refresh")).toBeNull();
+  },
+);
 
 for (const locale of ["en", "es"] as const)
   it(`${locale} shows independent service health and explicitly confirms stopping Cloud access`, async () => {
@@ -998,7 +1036,7 @@ it.each(["awaiting_cloud", "complete"])(
     });
     await expect
       .poll(() => el.shadowRoot!.textContent)
-      .toContain(state === "complete" ? t("cloud.connected") : awaitingCloud.code);
+      .toContain(state === "complete" ? t("cloud.access_pending") : awaitingCloud.code);
     expect(cloudError(el)).toBeNull();
   },
 );
@@ -1145,7 +1183,7 @@ it.each([
       ).toBe(false);
     accepts = true;
     click(el, "confirm");
-    await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+    await expect.poll(() => el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   },
 );
 
@@ -1457,7 +1495,7 @@ it("says Cloud access has ended and connects again from the start on the primary
     "Cloud access for this box has ended.",
   );
   expect(text).toContain("as a new venue");
-  expect(text).not.toContain("Connected");
+  expect(text).not.toContain(t("cloud.access_pending"));
   expect(text).not.toContain("Sun SL");
   for (const id of ["refresh", "stop-access", "remote-access", "remote-access-heading"])
     expect(el.shadowRoot!.querySelector(`#${id}`)).toBeNull();
@@ -1755,7 +1793,7 @@ it("says Cloud access has ended without offering to connect again on a box that 
     .poll(() => el.shadowRoot!.textContent)
     .toContain("Cloud access for this box has ended.");
   expect(el.shadowRoot!.querySelector("#connect-again")).toBeNull();
-  expect(el.shadowRoot!.textContent).not.toContain("Connected");
+  expect(el.shadowRoot!.textContent).not.toContain(t("cloud.access_pending"));
 });
 for (const [locale, label] of [
   ["en", "Translate all"],

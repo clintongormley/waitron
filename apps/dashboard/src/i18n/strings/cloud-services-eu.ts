@@ -50,7 +50,6 @@ export const basqueCloudServices = {
     "Konektatzean, prestaketako Waitron zerbitzaria Cloud gabe geratuko da eta kartaren QR kodeek ez dute funtzionatuko minutu batzuetan.",
   "cloud.organisation": "Erakundea",
   "cloud.business": "Enpresa titularra",
-  "cloud.connected": "Konektatuta",
   "cloud.menu_links_end":
     "{menu} — Konektatzean, /{address} helbideko estekek eta inprimatutako QR kodeek funtzionatzeari utziko diote.",
   "cloud.skipped_menu": "Benetako salmentetara igarotzean, {menu} ez da sarean jarri.",
@@ -76,12 +75,10 @@ export const basqueCloudServices = {
   "cloud.translation": "Itzuli dena",
   "cloud.continuous": "Etengabeko segurtasun-kopiak",
   "cloud.access_pending": "Waitron zerbitzariaren zain",
-  "cloud.access_active": "Clouderako sarbidea aktibo",
-  "cloud.access_unavailable":
-    "Clouden egoera ez dago erabilgarri. Behean azken konfigurazio ezaguna ageri da.",
+  "cloud.access_active": "Waitron Cloudera konektatuta",
+  "cloud.access_unavailable": "Ezin da Waitron Cloudekin konektatu",
   "cloud.refresh": "Freskatu egoera",
   "cloud.last_contact": "Azken kontaktua",
-  "cloud.access_expires": "Clouderako sarbidea noiz iraungiko den",
   "cloud.never_contacted": "Oraindik kontakturik gabe",
   "cloud.stop": "Eten Clouderako sarbidea",
   "cloud.confirm_stop": "Berretsi etetea",

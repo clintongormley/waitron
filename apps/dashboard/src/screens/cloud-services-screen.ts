@@ -32,6 +32,8 @@ import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.j
 import { cloudEnded } from "./cloud-ended.js";
 import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
+import "../widgets/status-dot.js";
+import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -60,6 +62,7 @@ export class CloudServicesScreen extends LitElement {
     emptyReadMessageStyles,
     pageTitleStyles,
     cloudEndingMenusStyles,
+    backupFrontStyles,
     css`
       :host {
         display: block;
@@ -884,6 +887,8 @@ export class CloudServicesScreen extends LitElement {
     s: CloudConnectionStatus,
     installation: Exclude<CloudConnectionStatus["installation"], { state: "revoked" }>,
   ) {
+    const state = installation?.state ?? "pending";
+    const tone = state === "active" ? "success" : state === "unavailable" ? "warning" : "muted";
     const date = (value: string | null | undefined) =>
       value
         ? html`<time datetime=${value}>${formatRecentMinute(value, currentLocale())}</time>`
@@ -909,12 +914,13 @@ export class CloudServicesScreen extends LitElement {
           ? "cloud.remote_menu_help"
           : "cloud.remote_off_menu_help",
     );
-    return html`<p role="status">${t(`cloud.access_${installation?.state ?? "pending"}`)}</p>
+    return html`<p class="first" role="status">
+        <dashboard-status-dot tone=${tone}></dashboard-status-dot
+        ><span>${t(`cloud.access_${state}`)}</span>
+      </p>
       <dl>
         <dt>${t("cloud.last_contact")}</dt>
         <dd>${date(installation?.lastContactAt)}</dd>
-        <dt>${t("cloud.access_expires")}</dt>
-        <dd>${date(installation?.leaseExpiresAt)}</dd>
         ${services.map(
           (service) =>
             html`<dt>${t(names[service.service])}</dt>
@@ -1158,11 +1164,9 @@ export class CloudServicesScreen extends LitElement {
                         this.busy,
                         () => void this.#run(reconnect),
                       )
-                    : html`<p role="status">${t("cloud.connected")}</p>
-                        ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
-                        ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
-                        ${this.#installation(s, s.installation)}
-                        ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}`
+                    : html` ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
+                      ${this.#installation(s, s.installation)}
+                      ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}`
                   : html`
                       ${
                         s.state === "awaiting_cloud"

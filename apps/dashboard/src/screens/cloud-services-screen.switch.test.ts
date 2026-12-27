@@ -126,7 +126,7 @@ it("one press sends one request", async () => {
   } finally {
     release();
   }
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.completions).toEqual([choice]);
 });
 
@@ -177,7 +177,7 @@ const lost = async () =>
   Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
 
 async function showsOnlyConnected(f: Awaited<ReturnType<typeof fixture>>) {
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.pageError()).toBeUndefined();
   expect(f.find("#refresh")).not.toBeNull();
 }
@@ -227,7 +227,7 @@ it("keeps the refusal when a different request connected", async () => {
     }),
   );
   await f.press();
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_pending"));
   expect(f.pageError()).toBe(codeMessage("cloud.binding_conflict"));
 });
 
@@ -240,8 +240,19 @@ it.each([
   await expect.poll(() => f.find(button)).not.toBeNull();
   await userEvent.click(f.find(button)!);
   await expect.poll(f.pageError).toBe(codeMessage("cloud.unavailable"));
-  f.show({ state: "complete", legalBusinessName: "Moon SL" });
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain("Moon SL");
-  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.connected"));
+  f.show({
+    state: "complete",
+    legalBusinessName: "Moon SL",
+    installation: {
+      state: "active",
+      revision: 1,
+      services: [],
+      lastContactAt: null,
+      leaseExpiresAt: null,
+    },
+  });
+  await expect.poll(() => f.el.shadowRoot!.textContent).toContain(t("cloud.access_active"));
+  expect(f.el.shadowRoot!.textContent).not.toContain("Moon SL");
+  expect(f.el.shadowRoot!.textContent).toContain(t("cloud.never_contacted"));
   expect(f.pageError()).toBe(codeMessage("cloud.unavailable"));
 });
