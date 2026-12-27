@@ -41,6 +41,15 @@ export interface GuestTable {
     payPrinted?: boolean;
     tillOnly?: boolean;
     readerPending?: boolean;
+    /** Who is still to pay, who is paid for, and each share and suggested tip left, in turn. */
+    split?: {
+      left: number;
+      paid: number;
+      shares: string[];
+      tips: string[];
+      tip: { percent: number } | { amount: string } | null;
+      tipsPaid: string;
+    } | null;
     owed?: string;
     paid?: string;
     waiting?: string;
@@ -115,6 +124,11 @@ export function followTable(
     end,
     orderAccepted() {
       applied = issued;
+    },
+    /** Shows the table a change answered with, in place of any read sent before the answer. */
+    take(view: GuestTable) {
+      applied = issued;
+      display(view, false);
     },
     startOwn() {
       if (current) current = { ...current, bill: undefined };
@@ -302,8 +316,9 @@ export function callBar(
   if (!pay && !refusal && !canAsk) return alone;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return alone;
   const what = bill ? "bill" : "waiter";
+  const message = table.callFailed === what ? text.checkFailed! : refusal;
   return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
-    ${withdraw}${formMessage(table.callFailed === what ? text.checkFailed! : refusal, "message")}
+    ${withdraw}${message === text["pay.split.none"] ? html`<span role="status">${message}</span>` : formMessage(message, "message")}
     ${!canAsk ? nothing : bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}${pay}
   </wt-foot-button-bar>`;
 }

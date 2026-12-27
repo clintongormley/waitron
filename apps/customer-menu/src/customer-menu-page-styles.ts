@@ -8,9 +8,11 @@ import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import { css } from "lit";
 import { billActionStyles } from "./guest-bill-share.js";
+import { tableSplitStyles } from "./table-split.js";
 
 export const customerMenuPageStyles = [
   billActionStyles,
+  tableSplitStyles,
   baseStyles,
   togglePillStyles,
   allergenGridStyles,

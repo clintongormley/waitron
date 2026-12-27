@@ -1,0 +1,363 @@
+import { expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { button, enterSplit, field, four, openSplit, three } from "../test/split-bill.js";
+
+const line = (text: string) => page.getByRole("alert").getByText(text);
+const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+const email = field("Email, for your receipt");
+
+it.each([
+  [{ guests: 4 }, 4],
+  [{ guests: null }, 2],
+  [{ guests: 1 }, 2],
+  [{ guests: 5, movedAlone: true }, 2],
+])("starts the set-up of %j at %i people, never below 2", async (table, people) => {
+  const split = await enterSplit({}, table);
+  expect(split.people()).toBe(people);
+  for (let i = 0; i < 4; i++) await split.step(-1);
+  expect(split.people()).toBe(2);
+  expect(split.sent).toEqual([]);
+});
+
+it("offers no split of less than two cents, and at most one person a cent", async () => {
+  const split = await openSplit({ owed: "0.01" });
+  await expect.element(button("Another amount")).toBeVisible();
+  expect(button("Split equally").query()).toBeNull();
+  await split.poll({ owed: "0.03" });
+  await button("Split equally").click();
+  expect(split.people()).toBe(3);
+  await split.step(1);
+  expect(split.people()).toBe(3);
+  await button("Continue").click();
+  await expect.element(button("Try again")).toBeVisible();
+  await split.poll({ owed: "0.01" });
+  await expect.element(button("Another amount")).toBeVisible();
+  expect(page.getByRole("alert").query()).toBeNull();
+});
+
+it("works out what each pays, then opens the box's split at one person", async () => {
+  const split = await enterSplit({ owed: "100.00" }, { guests: 3 });
+  await button("10%").click();
+  expect(split.sums()).toEqual(["Each share €33.34", "Tip each €3.33", "Each pays €36.67"]);
+  split.box.answer = split.reply({ split: four, owed: "120.00" });
+  await button("Continue").click();
+  await expect.element(page.getByText("4 left to pay · €120.00")).toBeVisible();
+  const set = { kind: "start", people: 3, tip: { percent: 10 } };
+  const body = { submissionId: expect.any(String), billId: "b2", set };
+  expect(split.sent).toEqual([{ url: "/_order/api/split", body }]);
+  expect(split.people()).toBe(1);
+  expect(split.sums()).toEqual(["Your share €30.01"]);
+  await expect.element(field("Pay")).toHaveValue("33.08");
+  await expect.element(field("Tip included")).toHaveValue("3.07");
+  expect(page.getByRole("alert").query()).toBeNull();
+});
+
+it("shares a typed tip for the whole table, and asks for one left empty", async () => {
+  const split = await enterSplit({ owed: "100.00" }, { guests: 3 });
+  await button("Other").click();
+  expect(split.sums()).toEqual(["Each share €33.34", "Tip each –", "Each pays –"]);
+  await button("Continue").click();
+  await expect.element(page.getByText("Amount is required.")).toBeVisible();
+  await expect.poll(() => field("Tip").element().matches(":focus")).toBe(true);
+  await expect.element(button("Continue")).toBeDisabled();
+  expect(split.sent).toEqual([]);
+  await field("Tip").fill("10");
+  expect(split.sums()).toEqual(["Each share €33.34", "Tip each €3.34", "Each pays €36.68"]);
+  split.box.answer = split.reply({ split: three });
+  await button("Continue").click();
+  await expect.element(button("Change")).toBeVisible();
+  expect(split.sent[0]!.body.set).toEqual({ kind: "start", people: 3, tip: { amount: "10.00" } });
+});
+
+it("pays the box's sums for two people", async () => {
+  const split = await enterSplit({ split: four });
+  await field("Pay").fill("50");
+  await split.step(1);
+  expect(split.sums()).toEqual(["Your shares €60.01"]);
+  await expect.element(field("Pay")).toHaveValue("66.13");
+  await expect.element(field("Tip included")).toHaveValue("6.12");
+  await button("Pay €66.13").click();
+  await expect.poll(() => split.sent).toHaveLength(1);
+  expect(split.sent[0]).toMatchObject({
+    url: "/_order/api/payments",
+    body: {
+      table: {
+        billId: "b2",
+        what: { kind: "share", people: 2 },
+        toBill: "60.01",
+        tip: "6.12",
+        receipt: { kind: "none" },
+      },
+    },
+  });
+});
+
+it.each([
+  ["Pay", "50", "Tip included", "20.00", { toBill: "30.00", tip: "20.00" }],
+  ["Pay", "20", "Tip included", "0.00", { toBill: "20.00", tip: "0.00" }],
+  ["Tip included", "5", "Pay", "35.00", { toBill: "30.00", tip: "5.00" }],
+  ["Tip included", "", "Pay", "30.00", { toBill: "30.00", tip: "0.00" }],
+])("typing %s %s makes %s %s", async (typed, value, other, shown, sent) => {
+  const split = await enterSplit({ owed: "90.00", split: three });
+  await field(typed).fill(value);
+  await expect.element(field(other)).toHaveValue(shown);
+  await page.getByRole("button", { name: /^Pay €/ }).click();
+  await expect.poll(() => split.sent[0]?.body.table).toMatchObject(sent);
+});
+
+it("keeps what was typed until the share changes", async () => {
+  const split = await enterSplit({ owed: "120.00", split: { ...three, left: 4 } });
+  await field("Pay").fill("50");
+  await split.poll({ owed: "90.00", split: { ...three, tips: ["1.00", "1.00", "1.00"] } });
+  await expect.element(field("Pay")).toHaveValue("50");
+  expect(page.getByRole("alert").query()).toBeNull();
+  await split.poll({ split: { ...three, shares: ["31.00", "31.00", "31.00"] } });
+  await expect.element(line("The amount due has changed.")).toBeVisible();
+  await expect.element(field("Pay")).toHaveValue("34.00");
+  await field("Tip included").fill("1");
+  expect(page.getByRole("alert").query()).toBeNull();
+});
+
+it("needs an email only for the payment that covers the bill", async () => {
+  const split = await enterSplit({ owed: "90.00", split: three });
+  const none = page.getByRole("radio", { name: "No receipt" });
+  await split.step(1);
+  await expect.element(none).toBeInTheDocument();
+  await split.step(1);
+  await expect.element(email).toBeVisible();
+  expect(none.query()).toBeNull();
+  await button("Pay €99.00").click();
+  await expect.element(page.getByText("Email is required.")).toBeVisible();
+  await field("Pay").fill("80");
+  await expect.element(none).toBeInTheDocument();
+  await field("Pay").fill("95");
+  await email.fill("a@example.org");
+  await button("Pay €95.00").click();
+  await expect
+    .poll(() => split.sent[0]?.body.table)
+    .toMatchObject({ toBill: "90.00", tip: "5.00", receipt: { email: "a@example.org" } });
+});
+
+it("forgets a typed tip once the venue takes none", async () => {
+  const split = await enterSplit({ owed: "90.00", split: three });
+  await field("Tip included").fill("5");
+  await split.poll({ tips: null, split: { ...three, tips: ["0.00", "0.00", "0.00"], tip: null } });
+  await expect.element(button("Pay €30.00")).toBeVisible();
+  await split.poll({ tips: { percents: [10] }, split: three });
+  await expect.element(field("Tip included")).toHaveValue("3.00");
+});
+
+it("takes no more than the share while the venue takes no tips", async () => {
+  const split = await enterSplit({
+    owed: "90.00",
+    tips: null,
+    split: { ...three, tips: ["0.00", "0.00", "0.00"], tip: null },
+  });
+  expect(field("Tip included").query()).toBeNull();
+  await field("Pay").fill("50");
+  await page.getByRole("button", { name: /^Pay €/ }).click();
+  await expect.element(page.getByText("Tips aren’t available.")).toBeVisible();
+  expect(split.sent).toEqual([]);
+  await button("Change").click();
+  expect(page.getByText("Tip for the whole table?").query()).toBeNull();
+  expect(split.sums()).toEqual(["Each share €30.00"]);
+  await split.poll({ split: null });
+  await button("Split equally").click();
+  expect(split.sums()).toEqual(["Each share €22.50"]);
+});
+
+it("takes the tips paid in the split off a typed one on Change, as the box does", async () => {
+  const split = await enterSplit({ owed: "90.00", split: { ...three, tipsPaid: "3.00" } });
+  await button("Change").click();
+  await button("Other").click();
+  await field("Tip").fill("12");
+  expect(split.sums()).toEqual(["Each share €30.00", "Tip each €3.00", "Each pays €33.00"]);
+  await field("Tip").fill("2");
+  expect(split.sums()).toEqual(["Each share €30.00", "Tip each €0.00", "Each pays €30.00"]);
+  await field("Tip").fill("12");
+  const after = { ...three, tip: { amount: "12.00" }, tipsPaid: "3.00" };
+  split.box.answer = split.reply({ split: after });
+  await button("Save").click();
+  await expect.element(field("Tip included")).toHaveValue("3.00");
+  await expect.element(field("Pay")).toHaveValue("33.00");
+});
+
+it("opens the split another guest started first, saying nothing, from a press or a read", async () => {
+  const split = await enterSplit({}, { guests: 2 });
+  split.box.answer = split.refuse("split.exists");
+  await button("Continue").click();
+  await expect.poll(() => split.reload).toHaveBeenCalledOnce();
+  expect(page.getByRole("alert").query()).toBeNull();
+  await split.poll({ split: four });
+  expect(split.sums()).toEqual(["Your share €30.01"]);
+  await expect.element(field("Tip included")).toHaveValue("3.07");
+  expect(page.getByRole("alert").query()).toBeNull();
+  await split.poll({ split: null });
+  await button("Split equally").click();
+  await split.poll({ split: four });
+  expect(split.sums()).toEqual(["Your share €30.01"]);
+  expect(split.people()).toBe(1);
+  expect(page.getByRole("alert").query()).toBeNull();
+  expect(split.sent).toHaveLength(1);
+  await split.poll({ split: null });
+  await button("Split equally").click();
+  await button("5%").click();
+  split.box.answer = split.refuse("split.exists", {}, { split: four });
+  await button("Continue").click();
+  await button("Change").click();
+  expect(split.people()).toBe(4);
+  await button("Save").click();
+  await expect.element(button("Change")).toBeVisible();
+  expect(split.sent).toHaveLength(2);
+});
+
+it.each(["press", "read", "Change", "Save"])("ends a split that is gone (%s)", async (how) => {
+  const split = await enterSplit({ split: four });
+  if (how === "Change" || how === "Save") await button("Change").click();
+  split.box.answer = split.refuse("split.none");
+  if (how === "press") await button("Pay €33.08").click();
+  else if (how === "Save") {
+    await split.step(1);
+    await button("Save").click();
+  } else await split.poll({ split: null });
+  const gone = page.getByRole("status").getByText("The bill is no longer split.");
+  await expect.element(gone).toBeVisible();
+  expect(gone.element().nextElementSibling).toHaveAttribute("data-choice", "everything");
+  expect(page.getByRole("alert").query()).toBeNull();
+  await expect.element(heading("Pay")).toBeVisible();
+  await expect.element(button("Another amount")).toBeVisible();
+});
+
+it("comes down to the people who are left, and sends nothing by itself", async () => {
+  const split = await enterSplit({ split: four });
+  for (let i = 0; i < 3; i++) await split.step(1);
+  await field("Pay").fill("200");
+  await email.fill("a@example.org");
+  split.box.answer = split.refuse("split.too_many", { left: 3 });
+  await button("Pay €200.00").click();
+  await expect.element(line("Only 3 people are left to pay.")).toBeVisible();
+  expect(split.people()).toBe(3);
+  await split.poll({ owed: "90.00", split: three });
+  await expect.element(line("Only 3 people are left to pay.")).toBeVisible();
+  await expect.element(field("Pay")).toHaveValue("99.00");
+  await expect.element(email).toHaveValue("a@example.org");
+  await split.poll({ owed: "30.00", split: { ...three, left: 1 } });
+  await expect.element(line("Only 1 person is left to pay.")).toBeVisible();
+  expect(split.people()).toBe(1);
+  expect(split.sent).toHaveLength(1);
+});
+
+it.each([
+  ["split.too_many", { left: 2 }, "alert", "Only 2 people are left to pay."],
+  ["split.none", {}, "status", "The bill is no longer split."],
+])("says after a reload why a share was refused (%s)", async (code, params, role, words) => {
+  const split = await enterSplit({ split: four });
+  await button("Pay €33.08").click();
+  split.box.answer = split.refuse(code, params);
+  await split.restart();
+  await expect.element(page.getByRole(role).getByText(words)).toBeVisible();
+});
+
+it("changes who is left and the table's tip, and saves nothing unchanged", async () => {
+  const split = await enterSplit({ owed: "90.00", split: three });
+  await split.step(1);
+  await button("Change").click();
+  await expect.element(heading("People left to pay")).toBeVisible();
+  expect(split.people()).toBe(3);
+  expect(split.sums()).toEqual(["Each share €30.00", "Tip each €3.00", "Each pays €33.00"]);
+  await expect.element(button("10%")).toHaveAttribute("aria-pressed", "true");
+  await button("Save").click();
+  await expect.element(button("Change")).toBeVisible();
+  expect([split.people(), split.sent]).toEqual([2, []]);
+  await button("Change").click();
+  await split.step(-1);
+  expect(split.sums()).toEqual(["Each share €45.00", "Tip each €4.50", "Each pays €49.50"]);
+  await split.poll({ owed: "120.00", split: { ...three, left: 5, paid: 1 } });
+  expect(split.people()).toBe(3);
+  expect(split.sums()).toEqual(["Each share €40.00", "Tip each €4.00", "Each pays €44.00"]);
+  await button("Other").click();
+  await field("Tip").fill("10");
+  const tip = { amount: "10.00" };
+  const paidMeanwhile = { owed: "90.00", split: { ...three, left: 4, paid: 2 } };
+  split.box.answer = split.refuse("bill.tip_not_allowed", {}, paidMeanwhile);
+  await button("Save").click();
+  await expect.element(line("Tips aren’t available.")).toBeVisible();
+  expect(split.people()).toBe(2);
+  split.box.answer = split.reply({ split: { ...three, tip } });
+  await button("Save").click();
+  await expect.element(button("Change")).toBeVisible();
+  expect(split.sent[0]!.body.set).toEqual({ kind: "change", people: 3, paid: 1, tip });
+  expect(split.sent[1]!.body.set).toEqual({ kind: "change", people: 2, paid: 2, tip });
+  expect(split.people()).toBe(1);
+  expect(page.getByRole("alert").query()).toBeNull();
+  await button("Change").click();
+  await expect.element(field("Tip")).toHaveValue("10.00");
+  await field("Tip").fill("10");
+  await button("Save").click();
+  expect(split.sent).toHaveLength(2);
+  await button("Change").click();
+  await split.step(-1);
+  await button("Split equally").click();
+  expect([split.people(), split.sent.length]).toEqual([1, 2]);
+});
+
+it("sends an unanswered start again under the same id, and never as a second one", async () => {
+  const split = await enterSplit();
+  let answer: (response: Response) => void = () => {};
+  split.box.answer = () => new Promise((done) => (answer = done));
+  await button("Continue").click();
+  await split.step(1);
+  expect(split.people()).toBe(4);
+  answer(new Response(null, { status: 503 }));
+  await expect.element(line("Request unsuccessful, please try again.")).toBeVisible();
+  // The box kept the split, though its answer was lost.
+  await split.poll({ split: four });
+  await expect.element(heading("How many people?")).toBeVisible();
+  await button("Try again").click();
+  await expect.poll(() => split.sent).toHaveLength(2);
+  await split.poll({ owed: "90.00", split: three });
+  answer(split.reply({ split: four })());
+  await expect.element(button("Change")).toBeVisible();
+  expect(split.sent[1]).toEqual(split.sent[0]);
+  expect(split.reload).toHaveBeenCalledTimes(3);
+  await button("Change").click();
+  await split.step(1);
+  await button("Save").click();
+  await expect.poll(() => split.sent).toHaveLength(3);
+  expect(split.sent[2]!.body.submissionId).not.toBe(split.sent[0]!.body.submissionId);
+});
+
+it.each([0, 1])("sends nothing more after the guest leaves with %i sent", async (sent) => {
+  const split = await enterSplit();
+  split.box.answer = () => new Response(null, { status: 429, headers: { "Retry-After": "1" } });
+  (button("Continue").element() as HTMLElement).click();
+  if (sent) await expect.poll(() => split.sent).toHaveLength(1);
+  await split.poll({ owed: "0.00" });
+  await new Promise((done) => setTimeout(done, 1200));
+  expect(split.sent).toHaveLength(sent);
+});
+
+it("goes back to Our order when the bill can no longer be split", async () => {
+  const split = await enterSplit();
+  split.box.answer = split.refuse("bill.closed");
+  await button("Continue").click();
+  await expect.element(line("This bill is closed.")).toBeVisible();
+  expect(button("Continue").query()).toBeNull();
+  expect(split.reload).toHaveBeenCalledOnce();
+});
+
+it("shows the tip and the people left once paid, and Back to our order", async () => {
+  const split = await enterSplit({ owed: "90.00", split: three });
+  await field("Pay").fill("50");
+  const payment = { paymentId: "p1", state: "paid" as const, declined: false, payUrl: null };
+  split.box.answer = () => Response.json({ payment });
+  await button("Pay €50.00").click();
+  await expect.element(heading("Paid €50.00")).toBeVisible();
+  await expect.element(page.getByText("including a €20.00 tip")).toBeVisible();
+  // The last read is older than the payment.
+  expect(split.sums()).toEqual([]);
+  await split.poll({ owed: "60.00", split: { ...three, left: 2 }, payments: [payment] });
+  expect(split.sums()).toEqual(["Still to pay at Table 7 €60.00", "People left to pay 2"]);
+  await split.poll({ split: null });
+  expect(split.sums()).toEqual(["Still to pay at Table 7 €60.00"]);
+});

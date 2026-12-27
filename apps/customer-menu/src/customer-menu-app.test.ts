@@ -15,6 +15,7 @@ import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { contrastRatio } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { menuAppearances, published } from "../test/published-menu.js";
+import { four } from "../test/split-bill.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 import { renderPrintMenu } from "./customer-menu-print.js";
 import { sendCollection } from "./collection-send.js";
@@ -7671,4 +7672,50 @@ it("shows the ordinary bill after staff take over, then Paid on reload without c
   await expect.element(page.getByText("Paid", { exact: true })).toBeVisible();
   expect(page.getByText("Sent", { exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
+});
+
+it("drops a read of the table sent before the box answered with the split", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+  const label = { billId: "b1", number: 1, name: null };
+  const table = (split: object | null) => ({
+    table: { name: "Patio", area: "Garden" },
+    ordering: { state: "open" },
+    call: "none",
+    guests: 2,
+    phonePayment: true,
+    bills: [label],
+    bill: { ...label, ...emptyBill, split, total: "60.00", owed: "60.00", tips: null },
+  });
+  let hold = false;
+  const early: (() => void)[] = [];
+  const presses: string[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: "split" });
+    if (url === "/_order/api/split") {
+      presses.push(new Headers(init!.headers).get("Authorization")!);
+      return Response.json({ table: table(four) });
+    }
+    if (!String(url).startsWith("/_order/api/table")) return new Response(null, { status: 503 });
+    if (hold) await new Promise<void>((done) => early.push(done));
+    return Response.json(table(null));
+  });
+  const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
+  const lunch = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  openMenu("none", {}, lunch, undefined, undefined, { order });
+  await page.getByRole("tab", { name: "Our order" }).click();
+  await page.getByRole("button", { name: "Pay €60.00" }).click();
+  await page.getByRole("button", { name: "Split equally" }).click();
+  hold = true;
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect.element(page.getByText("4 left to pay · €60.00")).toBeVisible();
+  expect(early.length).toBeGreaterThan(0);
+  for (const done of early) done();
+  await new Promise((done) => setTimeout(done, 100));
+  await expect.element(page.getByText("4 left to pay · €60.00")).toBeVisible();
+  expect(presses).toEqual(["Bearer split"]);
 });

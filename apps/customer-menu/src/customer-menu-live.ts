@@ -120,7 +120,7 @@ export function watchAvailability(
         if (resumed !== undefined) page.showOrder = resumed;
         page.requestUpdate();
       },
-      () => void refresh(),
+      (view) => (view ? table?.take(view) : void refresh()),
       (id, reason) => {
         if (forgetChangedOrder(id)) page.resolveOrder?.(undefined, reason);
       },
