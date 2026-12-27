@@ -2585,6 +2585,13 @@ export const ALERT_WORDS: Readonly<
         "eu-ES": "lokalaren izena diskoan eguneratzea",
         "gl-ES": "a actualización do nome do local no disco",
       },
+      "go_live.cleanup": {
+        en: "deleting the Preparation data",
+        es: "el borrado de los datos de Preparación",
+        "ca-ES": "supressió de les dades de Preparació",
+        "eu-ES": "Prestaketa moduko datuak ezabatzea",
+        "gl-ES": "a eliminación dos datos de Preparación",
+      },
       "menu.activation": {
         en: "putting scheduled menus live",
         es: "la publicación de las cartas programadas",

@@ -212,6 +212,7 @@ import {
 } from "./alert-sources.js";
 import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
+import { goLiveCleanupJob } from "./go-live-cleanup.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
 import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
 import { securityChangeMail } from "./security-change-mail.js";
@@ -4066,7 +4067,16 @@ async function bootServer(
   );
 
   // Ahead of every listener that takes a sale.
-  await openGoLiveSwap(config.stateDir, node.nodeId);
+  if (await openGoLiveSwap(config.stateDir, node.nodeId))
+    jobRunner.add(
+      goLiveCleanupJob({
+        ...{ stateDir: config.stateDir, live: db, nodeId: node.nodeId, log },
+        turns: backupTurns,
+        // A spare's own job tidies its disk.
+        writeDiskMasterSlot: isMirror ? undefined : localHost.writeDiskMasterSlot,
+        clockUnconfirmed: startClockHolds,
+      }),
+    );
 
   // A mirror's ambient administrator session must stay off the staff entrance.
   const staffAdmitted = () => cloudConnection?.staffAdmitted() ?? Promise.resolve(false);

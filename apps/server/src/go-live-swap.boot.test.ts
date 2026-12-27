@@ -36,6 +36,17 @@ vi.mock("@waitron/provisioning", async (original) => {
   };
   return { ...real, openGoLiveSwap };
 });
+/** Makes the clean-up's looks follow at once, each a minute after the last by its own clock. */
+const cleanup = vi.hoisted(() => ({ fast: false }));
+vi.mock("./go-live-cleanup.js", async (original) => {
+  const { goLiveCleanupJob: real } = await original<typeof import("./go-live-cleanup.js")>();
+  const goLiveCleanupJob: typeof real = (deps) => {
+    let minute = 0;
+    if (!cleanup.fast) return real(deps);
+    return { ...real({ ...deps, steadyMs: () => minute++ * 60_000 }), maxSleepMs: 1 };
+  };
+  return { goLiveCleanupJob };
+});
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
@@ -214,6 +225,31 @@ it("lets no till connect before live is written down as opened", LONG, async () 
   await close();
   await start();
   expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+});
+
+it("deletes practice once live has opened, and then has no such job", LONG, async () => {
+  await boxAs("saved");
+  await start();
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  const jobs = async (held = async () => {}) => {
+    const server = await startServer(await box.boxEnv(), box.env, {
+      boxHost: synchronisedBoxHost(),
+    });
+    try {
+      await held();
+      return Object.keys(server.health.readJobs!());
+    } finally {
+      await server.close();
+    }
+  };
+  expect(await readdir(at("go-live"))).toEqual(["live", "practice", "swap.json"]);
+  cleanup.fast = true;
+  const emptied = () =>
+    vi.waitFor(async () => expect(await readdir(at("go-live"))).toEqual([]), 20_000);
+  expect(await jobs(emptied)).toContain("go_live.cleanup");
+  cleanup.fast = false;
+  expect(await jobs()).not.toContain("go_live.cleanup");
+  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
 });
 
 it("starts and sells with no swap, though its folder cannot be written", LONG, async () => {

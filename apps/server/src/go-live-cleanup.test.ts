@@ -1,0 +1,226 @@
+import { existsSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
+import { AppError } from "@waitron/shared";
+import { createTurns } from "./backup-turns.js";
+import { saveDiskRoot } from "./disk-root.js";
+import { goLiveCleanupJob, type GoLiveCleanupDeps } from "./go-live-cleanup.js";
+import { createJobRunner } from "./job-runner.js";
+import { confirmMasterKey, diskHost } from "./testing/go-live.js";
+
+const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const [PRACTICE, NEW, SWAP] = ["go-live/practice", "go-live/live", "go-live/swap.json"];
+const TEN_MINUTES = 600_000;
+const PRACTICE_KEY = "0123456789abcdef";
+const log = vi.fn();
+let stateDir: string;
+/** The held clock, in minutes. */
+let minute: number;
+let host: ReturnType<typeof diskHost>;
+let deps: GoLiveCleanupDeps;
+
+const at = (path: string) => join(stateDir, path);
+const there = () => [PRACTICE, NEW, SWAP].filter((path) => existsSync(at(path)));
+const keyFiles = () => readdir(at("disk-root"));
+const keyOf = (slot: string) => slot.split("/")[1]!;
+/** Makes live a new master key as the Dashboard does: its slot, its key file, then its row. */
+const newKey = (during?: () => Promise<unknown>) =>
+  confirmMasterKey(
+    { turns: deps.turns, practice: live.db, practiceNodeId: "live-box" },
+    {
+      ...host,
+      writeDiskMasterKey: async (boxId, key, retire) => {
+        await host.writeDiskMasterKey(boxId, key, retire);
+        await saveDiskRoot(stateDir, key);
+      },
+    },
+    during,
+  );
+
+beforeEach(async () => {
+  stateDir = await mkdtemp(join(tmpdir(), "go-live-cleanup-"));
+  const files = [
+    ...["venue/venue.db", "venue/node.db", "trading.env"].map((name) => `${PRACTICE}/${name}`),
+    ...[`${NEW}/flows/setup/record.json`, `${NEW}/fiscal-readiness-db-1/venue.db`],
+    ...["venue/venue.db", "trading.env", `disk-root/${PRACTICE_KEY}`],
+  ];
+  for (const file of files) {
+    await mkdir(dirname(at(file)), { recursive: true });
+    await writeFile(at(file), file);
+  }
+  const venue = (path: string) => ({ root: "venue" as const, path });
+  await writeGoLiveSwap(stateDir, {
+    ...{ version: 1, to: "live", opened: true },
+    ...{ practiceNodeId: "practice-box", liveNodeId: "live-box" },
+    incoming: [venue("venue.db"), venue("node.db"), { root: "state", path: "trading.env" }],
+  });
+  minute = 0;
+  log.mockClear();
+  host = diskHost(`practice-box/${PRACTICE_KEY}`);
+  deps = {
+    ...{ stateDir, live: live.db, nodeId: "live-box", turns: createTurns(), log },
+    ...{ clockUnconfirmed: () => false, steadyMs: () => minute * 60_000 },
+    writeDiskMasterSlot: host.writeDiskMasterSlot,
+  };
+});
+afterEach(async () => {
+  expect(existsSync(at("venue/venue.db"))).toBe(true);
+  await rm(stateDir, { recursive: true, force: true });
+});
+
+/** Starts the job anew on the real runner, until it ends or the held clock reads `end`. */
+async function runUntil(
+  end: number,
+  { onRetry, stepdown }: { onRetry?: () => Promise<unknown>; stepdown?: boolean } = {},
+) {
+  let stop!: () => void;
+  const stopped = new Promise<void>((done) => (stop = done));
+  const runner = createJobRunner({
+    ...{ now: () => new Date(minute * 60_000), monotonicMs: () => minute * 60_000 },
+    ...{ log, subscribe: () => () => {} },
+    async delay(ms, signal) {
+      if (signal.aborted) return;
+      if (ms === TEN_MINUTES) await onRetry?.();
+      if (minute + ms / 60_000 <= end) return void (minute += ms / 60_000);
+      minute = end;
+      stop();
+      await new Promise((done) => signal.addEventListener("abort", done, { once: true }));
+    },
+  });
+  runner.add({ ...goLiveCleanupJob(deps), onStop: async () => stop() });
+  if (stepdown) runner.signalStepdown();
+  await stopped;
+  await runner.stopJobs();
+}
+
+it("deletes nothing before the time has been confirmed for two minutes in a row", async () => {
+  const slot = await newKey();
+  deps.clockUnconfirmed = () => minute < 1 || minute === 2.5;
+  // Confirmed for a minute and a half, not at 2:30, and again from 2:45.
+  await runUntil(4 + 44 / 60);
+  expect(there()).toEqual([PRACTICE, NEW, SWAP]);
+  expect(await keyFiles()).toHaveLength(2);
+  deps.clockUnconfirmed = () => false;
+  minute = 0;
+  await runUntil(1 + 59 / 60);
+  expect(there()).toEqual([PRACTICE, NEW, SWAP]);
+  minute = 0;
+  await runUntil(2);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+  expect(log).not.toHaveBeenCalled();
+});
+
+it("keeps a new master key that is being made meanwhile", async () => {
+  await newKey();
+  let running!: Promise<void>;
+  const slot = await newKey(async () => {
+    running = runUntil(2);
+    await vi.waitFor(() => expect(there()).toEqual([SWAP]));
+    // Long enough for a job that takes no turn to name the old key.
+    await sleep(100);
+  });
+  await running;
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+});
+
+it.each<[string, () => Promise<unknown>, string[]]>([
+  [
+    "practice is deleted and that has not reached the disk",
+    () => chmod(at("go-live"), 0o300),
+    [SWAP],
+  ],
+  [
+    "the slot is gone and the key file is not",
+    async () => {
+      deps.writeDiskMasterSlot = async (slot) => {
+        await host.writeDiskMasterSlot(slot);
+        throw new Error("cut");
+      };
+    },
+    [SWAP],
+  ],
+  [
+    "half of practice is deleted",
+    async () => {
+      // What a killed process leaves: rm works from the inside out.
+      await rm(at(`${PRACTICE}/venue`), { recursive: true });
+      deps.clockUnconfirmed = () => true;
+    },
+    [PRACTICE, NEW, SWAP],
+  ],
+])("finishes at the next start after a stop when %s", async (_, cut, left) => {
+  const slot = await newKey();
+  const whole = { ...deps };
+  await cut();
+  await runUntil(5);
+  expect(there()).toEqual(left);
+  await chmod(at("go-live"), 0o700);
+  expect((await readGoLiveSwap(stateDir))!.opened).toBe(true);
+  deps = whole;
+  await runUntil(10);
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+});
+
+it("ends on a box whose disk is not encrypted", async () => {
+  await rm(at("disk-root"), { recursive: true });
+  deps.writeDiskMasterSlot = undefined;
+  await runUntil(2);
+  expect(there()).toEqual([]);
+});
+
+it("removes no slot and no key file while live has no master key, and tries again", async () => {
+  let slot = "";
+  await runUntil(12, {
+    onRetry: async () => {
+      expect(there()).toEqual([SWAP]);
+      expect(host.slots).toEqual([`practice-box/${PRACTICE_KEY}`]);
+      expect(await keyFiles()).toEqual([PRACTICE_KEY]);
+      slot = await newKey();
+    },
+  });
+  expect(there()).toEqual([]);
+  expect(host.slots).toEqual([slot]);
+  expect(await keyFiles()).toEqual([keyOf(slot)]);
+});
+
+it("tries a refused slot every ten minutes, and once more after a restart", async () => {
+  await newKey();
+  const writeDiskMasterSlot = vi.fn(() => Promise.reject(new AppError("box_host.busy", {})));
+  deps.writeDiskMasterSlot = writeDiskMasterSlot;
+  await runUntil(31);
+  expect(writeDiskMasterSlot).toHaveBeenCalledTimes(3);
+  expect(there()).toEqual([SWAP]);
+  expect(await keyFiles()).toHaveLength(2);
+  await runUntil(33);
+  expect(writeDiskMasterSlot).toHaveBeenCalledTimes(4);
+  expect(there()).toEqual([]);
+  expect(log).toHaveBeenLastCalledWith("warn", "go_live.disk_slot_retire_failed", {
+    errorCode: "box_host.busy",
+  });
+});
+
+it("still ends after the box handed over", async () => {
+  await newKey();
+  await runUntil(2, { stepdown: true });
+  expect(there()).toEqual([]);
+});
+
+it("deletes nothing through a go-live folder that is a link", async () => {
+  await rm(at("go-live"), { recursive: true });
+  await mkdir(at("elsewhere/practice"), { recursive: true });
+  await symlink(at("elsewhere"), at("go-live"));
+  await runUntil(5);
+  expect(there()).toEqual([PRACTICE]);
+});

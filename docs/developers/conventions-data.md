@@ -7941,11 +7941,17 @@ write that makes the box live. The next start moves the files, before the server
   file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
   anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
   file it writes nothing. A file that names another box, or practice, refuses the start.
+- While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) waits until the time has
+  been confirmed for two minutes in a row. It then deletes `go-live/practice/` and `go-live/live/`,
+  flushes that to the disk, removes every master-key slot and disk key file but those of live's
+  current key, and deletes the swap file last. A failure is tried again after ten minutes. If an
+  earlier start had already deleted practice, the slots are tried once more and the swap file goes
+  either way: a slot left behind means that practice's recovery pack still opens the disk.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does
 not show a write the disk lost, or the real encrypted disk. The rest are in `go-live-swap-start.test.ts`
-beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
+and `go-live-cleanup.test.ts` beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
 `packages/provisioning/src`. A run is refused before practice stops when the venue folder is on
 another disk (`venue_folder`; `go-live-refusals.test.ts`, with a made-up error);
 `apps/server/src/restore-full-disk.e2e.test.ts` runs its rename check on two real disks. It is

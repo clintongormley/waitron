@@ -145,14 +145,19 @@ export async function writeGoLiveSwap(stateDir: string, swap: GoLiveSwap): Promi
   await writeFileDurable(join(stateDir, GO_LIVE_SWAP_FILE), JSON.stringify(swap), 0o600);
 }
 
-/** Writes down, before the first till can connect, that the live restaurant `nodeId` opens. */
-export async function openGoLiveSwap(stateDir: string, nodeId: string): Promise<void> {
+/** Writes down, before the first till can connect, that the live restaurant `nodeId` opens. False
+ * on a box that is in no swap. */
+export async function openGoLiveSwap(stateDir: string, nodeId: string): Promise<boolean> {
   const swap = await readGoLiveSwap(stateDir);
-  if (swap === null) return;
-  // The write of an earlier start may have ended before its folder reached the disk.
-  if (swap.opened) return syncFolderHolding(join(stateDir, GO_LIVE_SWAP_FILE));
+  if (swap === null) return false;
+  if (swap.opened) {
+    // The write of an earlier start may have ended before its folder reached the disk.
+    await syncFolderHolding(join(stateDir, GO_LIVE_SWAP_FILE));
+    return true;
+  }
   if (swap.to !== "live" || swap.liveNodeId !== nodeId) throw unfinished("not_live");
   await writeGoLiveSwap(stateDir, { ...swap, opened: true });
+  return true;
 }
 
 async function outgoingPieces(roots: Roots): Promise<EnvironmentMovePiece[]> {
