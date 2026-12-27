@@ -13,6 +13,7 @@ import {
   resolveVisit,
   signPass,
   tableCodes,
+  tillBillLink,
   verifyVisit,
 } from "./guest-visit.js";
 import { readRows } from "./adjustment-rows.js";
@@ -327,4 +328,77 @@ it("an order's and a dish's saved reply hold no link", async () => {
   const kept = await ordering.table!(pass, billId);
   expect(kept).toHaveProperty("table.bill.billId", billId);
   expect(kept).not.toHaveProperty("table.bill.link");
+});
+
+const orderingIs = (tableOrdering: "off" | "on_their_own") =>
+  v.db.update(floorZones).set({ tableOrdering });
+const waiterLink = (partyId: string, billId: string) =>
+  run((tx) => tillBillLink(tx, ring, partyId, billId, now));
+
+async function eatingAt(label: string) {
+  await orderingIs("on_their_own");
+  const tableId = await v.table(label);
+  const { partyId, tabId: billId } = await seat(v, tableId);
+  await orderForParty(v, partyId, ["Burger", "Flan"], billId);
+  return { tableId, partyId, billId };
+}
+
+it("opens the bill the waiter chose, for twelve hours", async () => {
+  const { tableId, partyId, billId } = await eatingAt("Window");
+  const chosen = await split(v, partyId, billId, [2]);
+  const link = (await waiterLink(partyId, chosen))!;
+  const endsAt = new Date(now + 12 * hour).toISOString();
+  const guest = await opened(link, now + 12 * hour - 1);
+  expect(guest).toEqual({ pass: expect.any(String), billId: chosen, endsAt });
+  expect(await resolve(guest.pass, chosen)).toMatchObject({ tableId, partyId, movedAlone: false });
+  expect(await open(link, now + 12 * hour)).toEqual(dead);
+});
+
+it("makes no link while the room's table ordering is Off", async () => {
+  const { partyId, billId } = await eatingAt("Window");
+  await orderingIs("off");
+  expect(await waiterLink(partyId, billId)).toBeNull();
+  await orderingIs("on_their_own");
+  expect(await waiterLink(partyId, billId)).toEqual(expect.any(String));
+});
+
+it("makes no link for a paid or cancelled bill, or one of another party", async () => {
+  const { partyId, billId } = await eatingAt("Window");
+  const cancelled = await split(v, partyId, billId, [2]);
+  const other = await seat(v, await v.table("Terrace"));
+  expect(await waiterLink(partyId, cancelled)).toEqual(expect.any(String));
+  await endings.cancelled!(cancelled, "");
+  expect(await waiterLink(partyId, cancelled)).toBeNull();
+  expect(await waiterLink(partyId, other.tabId)).toBeNull();
+  await pay(v, billId, "12.00");
+  expect(await waiterLink(partyId, billId)).toBeNull();
+});
+
+it("makes no link for a party that has left its table", async () => {
+  const { partyId, billId } = await eatingAt("Window");
+  const closed = { state: "closed", closedAt: new Date(now).toISOString() } as const;
+  await v.db.update(parties).set(closed).where(eq(parties.id, partyId));
+  await run((tx) => closePartyTables(tx, partyId));
+  expect(await waiterLink(partyId, billId)).toBeNull();
+});
+
+it("makes the first link where no table code was ever printed", async () => {
+  const { tableId, partyId, billId } = await eatingAt("Window");
+  const link = (await waiterLink(partyId, billId))!;
+  expect(await open(link)).toMatchObject({ billId });
+  await scan(tableId);
+  expect(await open(link)).toMatchObject({ billId });
+  await replaceCode(tableId);
+  expect(await open(link)).toEqual(dead);
+});
+
+it("a phone cannot open a bill that moved away before the code was shown", async () => {
+  const { partyId, billId } = await eatingAt("Window");
+  const away = await split(v, partyId, billId, [2]);
+  const before = await opened((await waiterLink(partyId, billId))!);
+  const terrace = await v.table("Terrace");
+  await moveTo(terrace, partyId, away);
+  expect(await resolve(before.pass, away)).toMatchObject({ tableId: terrace, movedAlone: true });
+  const after = await opened((await waiterLink(partyId, billId))!);
+  expect(await resolve(after.pass, away)).toMatchObject({ status: 400, field: "billId" });
 });
