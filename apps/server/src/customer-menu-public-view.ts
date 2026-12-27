@@ -111,8 +111,15 @@ async function buildView(
   const photos = new Map<string, Photo>();
   const fonts = new Set<string>();
   const previews = new Map<string, { path: string; width: number }>();
-  const venueName = online.length ? (await readVenueSettings(db)).doc.name : "";
-  const view = { menus: snapshots, photos, fonts, previews, venueName };
+  const venue = online.length ? (await readVenueSettings(db)).doc : undefined;
+  const view = {
+    menus: snapshots,
+    photos,
+    fonts,
+    previews,
+    venueName: venue?.name ?? "",
+    venueAddress: venue ? addressLines(venue).join(", ") : null,
+  };
   if (online.length === 0) return { view, expiresAt: Infinity };
   const menuIds = online.map(({ id }) => id);
   // An edition can fall due during the rebuild, so read the deadline before the versions.
@@ -414,7 +421,7 @@ export function createPublicMenuView(
           photoUrls: {},
           menu: {
             name: (await readVenueSettings(db)).doc.name,
-            language: defaultLanguage,
+            language: language && languages.includes(language) ? language : defaultLanguage,
             languages: [...languages],
             members: [],
             ordering: { edition: "", maxQuantity: 0 },

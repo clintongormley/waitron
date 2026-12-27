@@ -11,7 +11,8 @@ import {
 } from "@waitron/shared";
 import { collectionOpening, type CollectionAvailability } from "./customer-menu-place.js";
 
-export interface MenuFront extends Pick<CollectionAvailability, "at" | "timeZone" | "ordering"> {
+type Timing = Pick<CollectionAvailability, "at" | "timeZone" | "ordering">;
+export type MenuFront = (Timing | { ordering?: never }) & {
   name: string;
   address: string | null;
   language: string;
@@ -20,7 +21,7 @@ export interface MenuFront extends Pick<CollectionAvailability, "at" | "timeZone
   readyAt?: string;
   menus: { address: string; name: string }[];
   cloudOrigin?: string;
-}
+};
 
 export function menuLanguages(
   doc: Document,
@@ -61,21 +62,23 @@ export function showFront(main: HTMLElement, front: MenuFront) {
   if (!root.hasAttribute("data-wt-theme-root")) applyTokens(root);
   root.lang = language;
   doc.title = name;
-  const timing = front.readyAt
-    ? text.collectNow +
-      " · " +
-      text.readyAbout!.replace(
-        "{time}",
-        formatClockTime(front.readyAt, front.timeZone, words.language),
-      )
-    : (collectionOpening(front, words) ??
-      (front.ordering.state === "paused"
-        ? text.ordersPaused
-        : front.ordering.state === "closed"
-          ? text.ordersClosed
-          : undefined));
-  const row = (path: string, label: string, hint?: string) =>
-    html` <a class="front-row" href=${path}
+  const timing = !front.ordering
+    ? undefined
+    : front.readyAt
+      ? text.collectNow +
+        " · " +
+        text.readyAbout!.replace(
+          "{time}",
+          formatClockTime(front.readyAt, front.timeZone, words.language),
+        )
+      : (collectionOpening(front, words) ??
+        (front.ordering.state === "paused"
+          ? text.ordersPaused
+          : front.ordering.state === "closed"
+            ? text.ordersClosed
+            : undefined));
+  const row = (path: string, label: string, lang: string, hint?: string) =>
+    html` <a lang=${lang} class="front-row" href=${path}
       ><span><strong>${label}</strong>${hint ? html`<small>${hint}</small>` : nothing}</span>
       <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
     </a>`;
@@ -83,18 +86,22 @@ export function showFront(main: HTMLElement, front: MenuFront) {
     html` <article class="menu-front">
       <header>
         <h1>${name}</h1>
-        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => "/" + encodeURIComponent(code)) : nothing}
+        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => (front.ordering ? "/" + encodeURIComponent(code) : customerMenuPath(defaultLanguage, undefined, code))) : nothing}
       </header>
-      <h2>${text.orderForCollection}</h2>
-      ${row(customerOrderPath(defaultLanguage, language), text.orderToCollect!, timing)}
+      ${
+        front.ordering
+          ? html`<h2 lang=${words.language}>${text.orderForCollection}</h2>
+              ${row(customerOrderPath(defaultLanguage, language), text.orderToCollect!, words.language, timing)}`
+          : nothing
+      }
       ${
         menus.length
-          ? html`<h2>${text.menus}</h2>
-              ${menus.map((menu) => row(customerMenuPath(defaultLanguage, menu.address, language), menu.name))}`
+          ? html`<h2 lang=${words.language}>${text.menus}</h2>
+              ${menus.map((menu) => row(customerMenuPath(defaultLanguage, menu.address, language), menu.name, language))}`
           : nothing
       }
       ${address ? html`<p><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}</p>` : nothing}
-      ${cloudOrigin ? html`<a target="_top" href=${reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language)}>${text.reportContent}</a>` : nothing}
+      ${cloudOrigin ? html`<a lang=${words.language} target="_top" href=${reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language)}>${text.reportContent}</a>` : nothing}
     </article>`,
     main,
   );

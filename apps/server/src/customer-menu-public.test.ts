@@ -403,6 +403,13 @@ it("distinguishes a menu named en from the English front page and keeps printed 
     const front = await ask(app, path);
     expect(front.status).toBe(200);
     const html = await front.text();
+    if (path === "/en/menu") {
+      expect(html).toContain('"front":');
+      expect(html).toContain('"address":"en"');
+      expect(html).toContain('"address":"dinner"');
+      expect(html).not.toContain('"ordering":');
+      continue;
+    }
     expect(html).toContain('href="/en/menu/en"');
     expect(html).toContain('href="/en/menu/dinner"');
   }
@@ -2568,4 +2575,17 @@ it("offers collection beside published menus or by itself and keeps embedding re
   const missing = await off.request("/", { method: "HEAD" });
   expect(missing.status).toBe(404);
   expect(missing.headers.get("X-Waitron-Collection")).toBe("0");
+});
+
+it("leaves Cloud's collection contact alone on a refused host", async () => {
+  const { view } = await fixture();
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => false,
+    () => {},
+  );
+  const reply = await ask(app, "/");
+  expect(reply.status).toBe(404);
+  expect(reply.headers.has("X-Waitron-Collection")).toBe(false);
 });

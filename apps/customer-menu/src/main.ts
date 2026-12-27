@@ -142,8 +142,13 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
   // Basket storage is keyed by pathname, including on return from payment.
-  if (order?.place === "collect" && parseCustomerMenuPath(location.pathname)?.ordering) {
-    history.replaceState(null, "", "/_order/collect#" + encodeURIComponent(menu.language));
+  const entry = order?.place === "collect" && parseCustomerMenuPath(location.pathname);
+  if (entry && entry.ordering) {
+    history.replaceState(
+      null,
+      "",
+      "/_order/collect" + (entry.language ? "#" + encodeURIComponent(entry.language) : ""),
+    );
   }
   if (order?.place === "collect" && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);

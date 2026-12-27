@@ -1982,10 +1982,15 @@ it.each([false, true])("warns when Now fills up during a pause (reload: %s)", as
   expect(warning.left).toBe(card.left);
 });
 
-it.each(["en", "es"])(
-  "keeps the emailed order or chosen language %s when returning to the menu",
-  async (language) => {
-    atPath("/_order/o/private" + (language === "es" ? "#es" : ""));
+it.each([
+  ["en", "/_order/o/private"],
+  ["es", "/_order/o/private#es"],
+  ["en", "/pedir"],
+])(
+  "keeps the order or chosen language %s when returning to the menu from %s",
+  async (language, entry) => {
+    atPath(entry);
+    if (entry === "/pedir") sessionStorage.setItem("collection-order-key", "private");
     onTestFinished(() => {
       vi.restoreAllMocks();
       sessionStorage.removeItem("collection-order-key");
@@ -8473,7 +8478,20 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   mountCustomerMenu(document);
   expect(main.querySelector('a[href="/es/pedir"]')?.textContent).toContain("09:00");
   expect(main.querySelectorAll("h2")).toHaveLength(1);
+  data.textContent = JSON.stringify({
+    front: { ...front, language: "eu", languages: ["eu", "es"], menus: [] },
+  });
+  mountCustomerMenu(document);
+  expect(main.querySelector("h2")?.closest("[lang]")?.getAttribute("lang")).toBe("es");
   expect(main.querySelector('a[href*="/carta/"]')).toBeNull();
+  data.textContent = JSON.stringify({
+    front: { ...front, language: "es", ordering: undefined, readyAt: undefined },
+  });
+  mountCustomerMenu(document);
+  expect(main.querySelectorAll("h2")).toHaveLength(1);
+  expect(main.querySelector('a[href="/es/carta/en"]')?.textContent).toContain("Lunch");
+  expect(main.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/en/menu");
+  expect(main.querySelector('a[href="/es/pedir"]')).toBeNull();
 });
 
 it("uses the same collection basket from a translated ordering address", async () => {

@@ -15,7 +15,7 @@ const { guestMenuWords } = await import("@waitron/shared");
 const { samplePreparedImage } = await import("@waitron/media/testing/sample-image.js");
 const { createCustomerMenuApp } = await import("../src/customer-menu-public.ts");
 const { SERVER_THEME_DEFAULTS } = await import("../src/theme-defaults.ts");
-const path = "/lunch/en";
+const path = "/en/menu/lunch";
 const icons = ["favicon.ico", "favicon.svg", "apple-touch-icon.png"].map(
   (name) => `/_customer-menu/${name}`,
 );

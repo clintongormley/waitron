@@ -425,7 +425,7 @@ export function createCustomerMenuApp(
       pathname.endsWith(".woff2") &&
       CUSTOMER_MENU_FONT_HASH.test(fontHash);
     const front = page && !page.address && !page.list && !page.ordering;
-    const signal = front || page?.ordering || pathname === "/_order/collect";
+    let signal = false;
     let availability: CollectionLive | undefined;
     const orderRequest =
       paymentRoute ||
@@ -524,6 +524,7 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
+      signal = !!front || !!page?.ordering || pathname === "/_order/collect";
       if (signal && collection) {
         const live = (await collection.live()) as typeof availability;
         if (!serving()) return unavailable();
@@ -807,7 +808,7 @@ export function createCustomerMenuApp(
         const bytes = await view.readPhoto(pathname);
         return bytes === null ? c.notFound() : reply(bytes, "image/webp", LONG_CACHE);
       }
-      const { menus, previews, venueName } = await view.read();
+      const { menus, previews, venueName, venueAddress } = await view.read();
       if (!serving()) return c.body(null, 503);
       if (!page) return c.notFound();
       const { address, dishId } = page;
@@ -818,25 +819,28 @@ export function createCustomerMenuApp(
       const language = page.language ?? defaultLanguage;
       if (address === undefined) {
         const entries = [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
-        if (front && availability) {
-          const { languages, venue } = availability;
-          if (!languages.includes(language)) return c.notFound();
-          if (query) return redirect(pathname);
-          return reply(
-            renderMenu(language, venue.name, "", {
-              front: frontSnapshot(availability, language, entries, cloudOrigin),
-            }),
-            "text/html; charset=UTF-8",
-            "no-store",
-          );
-        }
         const first = entries[0];
-        if (!first) return c.notFound();
+        if (availability ? !availability.languages.includes(language) : !first) return c.notFound();
         if (query) return redirect(pathname);
         const list = customerMenuPath(defaultLanguage, undefined, page.language);
         if (page.list && list !== pathname) return redirect(list);
-        if (entries.length === 1)
+        if (!availability && entries.length === 1 && first)
           return redirect(customerMenuPath(defaultLanguage, first.address, language));
+        if (availability || page.list) {
+          const front = frontSnapshot(
+            availability,
+            language,
+            entries,
+            venueName,
+            venueAddress,
+            cloudOrigin,
+          );
+          return reply(
+            renderMenu(language, front.name, "", { front }),
+            "text/html; charset=UTF-8",
+            availability ? "no-store" : SHORT_CACHE,
+          );
+        }
         const links = entries
           .map(
             (s) =>

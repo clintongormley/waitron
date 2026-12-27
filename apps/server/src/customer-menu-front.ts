@@ -4,22 +4,24 @@ import type { collectionLive } from "./customer-menu-public-view.js";
 export type CollectionLive = Awaited<ReturnType<ReturnType<typeof collectionLive>>>;
 
 export function frontSnapshot(
-  live: CollectionLive,
+  live: CollectionLive | undefined,
   language: string,
   entries: CustomerMenuSnapshot[],
+  name: string,
+  address: string | null,
   cloudOrigin?: string,
 ) {
-  const { defaultLanguage, languages, venue, ordering, now, at, timeZone } = live;
+  const first = entries[0]!;
   return {
     language,
-    defaultLanguage,
-    languages,
-    name: venue.name,
-    address: venue.address,
-    ordering,
-    readyAt: now?.readyAt,
-    at,
-    timeZone,
+    defaultLanguage: live?.defaultLanguage ?? first.defaultLanguage,
+    languages: live?.languages ?? first.menu.languages,
+    name: live?.venue.name ?? name,
+    address: live ? live.venue.address : address,
+    ordering: live?.ordering,
+    readyAt: live?.now?.readyAt,
+    at: live?.at,
+    timeZone: live?.timeZone,
     menus: entries.map(({ address, menu }) => ({ address, name: menu.name })),
     cloudOrigin,
   };
