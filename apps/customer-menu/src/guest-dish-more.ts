@@ -77,17 +77,26 @@ export function dishChange(
   const bill = table?.payFirst === false && pass ? orderBill(table, pass) : undefined;
   const { soldOut, dishSoldOut, unavailable } = availability(menu);
   const rejected = edit.extra?.rejectedExtra;
-  if (rejected) edit.refused = rejected === "sold_out" ? "soldOut" : "dish.choice";
-  const shortage =
-    edit.refused ??
-    (dishSoldOut(dish)
-      ? "soldOut"
-      : soldOut({ variantId: picks.variant }) || unavailable(dish.modifiers, picks).length
-        ? "dish.choice"
-        : undefined);
-  const allow =
-    original.id === line.id && !edit.selectedCourse && bill?.billId === billId && !shortage;
-  if (!allow && count > quantity) draft.count = quantity;
+  const shortage = dishSoldOut(dish)
+    ? "soldOut"
+    : soldOut({ variantId: picks.variant }) || unavailable(dish.modifiers, picks).length
+      ? "dish.choice"
+      : undefined;
+  const unchanged = original.id === line.id && !edit.selectedCourse;
+  if (!unchanged || count < quantity) delete edit.refused;
+  const allow = unchanged && bill?.billId === billId && !shortage && !rejected && !edit.refused;
+  if (!allow && count > quantity) {
+    draft.count = quantity;
+    if (rejected === "time_closed") edit.refused = "ordersClosed";
+    else if (rejected === "not_on_menu") edit.refused = "menuChanged";
+    else if (rejected) edit.refused = "dish.choice";
+    else
+      edit.refused =
+        shortage ??
+        (table?.bills.some((row) => row.billId === billId && row.paid)
+          ? "bill.closed"
+          : "ordersClosed");
+  }
   const extra = (
     words: ReturnType<typeof guestMenuWords>,
     counter: TemplateResult,
@@ -127,5 +136,5 @@ export function dishChange(
     edit.extra?.cancelCheck();
     delete edit.extra;
   }
-  return { ...price, submit, allow, extra, shortage };
+  return { ...price, submit, allow, extra, shortage: edit.refused };
 }

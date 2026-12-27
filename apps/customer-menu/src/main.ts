@@ -793,7 +793,7 @@ function showMenu(
                   error instanceof Response
                     ? new Response(await error.text(), { status: error.status })
                     : undefined;
-                const reason = await tableRefusal(refusal?.clone());
+                const reason = await tableRefusal(refusal?.clone(), saved.more);
                 if (saved.more) liveMenu.moveOrderDraft(page, saved.draftKey);
                 const showOrder = saved.more || reason === "showTableOrder";
                 showMenu(
