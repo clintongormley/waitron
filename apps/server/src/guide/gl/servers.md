@@ -225,15 +225,23 @@ Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes segui
 
 Se Cloud indica que outro servidor se fixo cargo do local e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
 
-Para impedir que o persoal abra o panel desde fóra do local, abre **Servizos na nube** en **Sistema** no servidor principal e escolle **Desactiva o acceso remoto**. Se estás a usar o enderezo do persoal, confirma **Desactiva o acceso remoto** para desconectarte tamén ou escolle **Cancela** para mantelo activado. Ten á man o enderezo local do servidor. A vinculación con Cloud e os outros servizos de Cloud seguen activos. Mantén o acceso remoto activado se compartes cartas públicas. Escolle **Activa o acceso remoto** para que o servidor volva conectar.
+Mantén **Acceso remoto** activado se a clientela usa a carta en liña. Se o desactivas,
+xa non se poderán facer pedidos a través da carta e os códigos QR impresos deixarán de abrila.
+Se usas o enderezo do persoal, o panel pecharase aquí tamén. Ten á man o enderezo local do servidor.
 
-O estado a carón do botón indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
+No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso remoto**
+e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.
+Os demais servizos de Cloud seguen conectados.
+
+O estado a carón do interruptor indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
 Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
 
 ## Envía informes automáticos de erros {#error-reports}
 
-O envío automático de informes de erros está activado de maneira predeterminada, agás na demo. Podes desactivalo en **Revisa e configura** durante a configuración ou en **Sistema → Servizos na nube**. Ao conectar por primeira vez con Cloud, o servidor tamén pode enviar erros anteriores. Se desactivas o envío antes de conectar, non envía ningún. Ao restaurar unha copia de seguridade, volve a opción gardada nesa copia. Ao lado da opción, as dúas páxinas amosan un exemplo de informe ou indican que esta versión non ten ningún. A lista `logs` do exemplo sempre está baleira, porque os informes automáticos de erros non levan liñas de rexistro.
+O envío automático de informes de erros está activado de maneira predeterminada, agás na demo. Podes desactivalo en **Revisa e configura** durante a configuración ou en **Sistema → Servizos na nube**. Ao conectar por primeira vez con Cloud, o servidor tamén pode enviar erros anteriores. Se desactivas o envío antes de conectar, non envía ningún. Ao restaurar unha copia de seguridade, volve a opción gardada nesa copia. En **Servizos na nube**, escolle **Que se envía** a carón de **Informes automáticos de erros**
+para ver que comparte o servidor e, se está dispoñible, un exemplo de informe.
+A lista `logs` do exemplo sempre está baleira, porque os informes automáticos de erros non levan liñas de rexistro.
 
 Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva os informes de erros** para descartar os que aínda estean pendentes de envío.
 

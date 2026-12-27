@@ -533,14 +533,16 @@ Si ha caducat la demostració de Cloud, encara pots fer servir la demostració a
 Si Cloud diu que un altre servidor ha pres el relleu i este no ho ha pogut confirmar,
 comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
-Per impedir que el personal entre al tauler des de fora del local, obri **Serveis al núvol**
-a **Sistema** del principal i desactiva l’accés remot. Si fas servir l’adreça del
-personal, confirma la desactivació per desconnectar-te també o tria **Cancel·la**
-per mantenir l’accés. Tingues a mà l’adreça local del servidor. Es mantenen la vinculació
-i els altres serveis de Cloud. Si comparteixes menús públics, mantín l’accés remot activat.
-Activa l’accés remot perquè el servidor es puga tornar a connectar.
+Mantín **Accés remot** activat si els clients fan servir la carta en línia. Si el desactives,
+ja no hi podran fer comandes i els codis QR impresos ja no obriran la carta.
+Si fas servir l’adreça del personal, el tauler es tancarà ací també. Tingues a mà l’adreça
+local del servidor.
 
-L’estat al costat del botó indica la tria desada. Obri l’adreça del personal per comprovar la
+Al servidor principal, obri **Sistema → Serveis al núvol**, desactiva **Accés remot**
+i confirma amb **Desactiva**. Tria **Cancel·la** per mantenir-lo activat.
+Els altres serveis de Cloud continuen connectats.
+
+L’estat al costat de l’interruptor indica la tria desada. Obri l’adreça del personal per comprovar la
 connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
 l’estat per tornar a provar la connexió. Si pares l’accés a Cloud, pares tots
 els serveis de Cloud.
@@ -554,8 +556,9 @@ a **Revisa i activa el servidor** durant la configuració o a **Sistema → Serv
 Quan es connecta per primera vegada a Cloud, el servidor també pot enviar errors anteriors.
 Si desactives l’enviament abans de connectar, no n’envia cap. Quan restaures una còpia
 de seguretat, torna l’opció desada en aquella còpia.
-Les dos pàgines mostren un exemple al costat de l’opció o indiquen que la versió
-no en té cap. La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
+A **Serveis al núvol**, tria **Què s’envia** al costat d’**Informes d’errors automàtics**
+per veure què compartix el servidor i, si està disponible, un exemple d’informe.
+La llista `logs` de l’exemple sempre és buida. Els informes automàtics no inclouen
 línies del registre.
 
 Quan el servidor està connectat a Waitron Cloud, envia els codis d’error, l’origen, la versió

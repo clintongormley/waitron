@@ -529,13 +529,16 @@ Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir us
 
 Si Cloud indica que otro servidor tomó el control y este no pudo confirmarlo, comprueba qué servidor está prestando servicio antes de volver a conectar.
 
-Para impedir que el personal abra el panel desde fuera del local, abre **Servicios Cloud** en **Sistema**
-en el servidor principal y elige **Desactivar el acceso remoto**. Si usas la dirección del personal,
-confirma **Desactivar el acceso remoto** para desconectarte también, o elige **Cancelar** para mantenerlo activado. Ten a mano la dirección local del servidor. La vinculación con
-Cloud y los demás servicios de Cloud se mantienen. Mantén el acceso remoto activado si compartes
-cartas públicas. Elige **Activar el acceso remoto** para que el servidor vuelva a conectarse.
+Mantén **Acceso remoto** activado si tus clientes usan la carta en línea. Si lo desactivas,
+dejarán de poder hacer pedidos desde la carta y los códigos QR impresos ya no la abrirán.
+Si usas la dirección del personal, el panel se cerrará aquí también. Ten a mano la dirección
+local del servidor.
 
-El estado junto al botón es la opción que has guardado. Abre la dirección del personal para
+En el servidor principal, abre **Sistema → Servicios Cloud**, desactiva **Acceso remoto**
+y confirma con **Desactivar**. Elige **Cancelar** para mantenerlo activado.
+Los demás servicios de Cloud siguen conectados.
+
+El estado junto al interruptor es la opción que has guardado. Abre la dirección del personal para
 comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
@@ -548,8 +551,9 @@ Puedes desactivarlo en **Revisar y configurar** durante la configuración o en
 **Sistema → Servicios Cloud**. Al conectarse por primera vez a Cloud, el servidor
 también puede enviar errores anteriores. Si desactivas el envío antes de conectar,
 no envía ninguno. Al restaurar una copia de seguridad, vuelve la opción guardada en esa copia.
-Junto a la opción, ambas páginas muestran un ejemplo de informe, o indican que esta
-versión no tiene ninguno. La lista `logs` del ejemplo siempre está vacía: los
+En **Servicios Cloud**, elige **Qué se envía** junto a **Informes automáticos de errores**
+para ver qué comparte el servidor y, si está disponible, un ejemplo de informe.
+La lista `logs` del ejemplo siempre está vacía: los
 informes automáticos de errores no llevan líneas de registro.
 
 Cuando se conecta a Waitron Cloud, el servidor envía los códigos de error, sus

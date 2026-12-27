@@ -477,13 +477,14 @@ If **Cloud services** says **Cloud demo expired**, you can still use the Demo on
 
 If Cloud says another box took over and this box could not confirm it, check which box is serving before reconnecting.
 
-To stop staff reaching your dashboard from outside the venue, open **Cloud services** in **System**
-on the main box and choose **Turn off remote access**. If you are using the staff address,
-confirm **Turn off remote access** to disconnect yourself too, or choose **Cancel** to keep it on. Keep the box's local address available. Your Cloud pairing and other
-Cloud services stay in place. Keep remote access on if you share public customer menus.
-Choose **Turn on remote access** to let the box reconnect.
+Keep **Remote access** on if guests use your online menu. Turning it off stops orders through
+the menu and the printed QR codes no longer open it. If you’re using the staff address,
+the Dashboard will close here too. Keep the box’s local address handy.
 
-The status beside this button is your saved choice. Open your staff address to check whether
+On the main box, open **System → Cloud services**, switch off **Remote access** and confirm
+with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.
+
+The status beside the switch is your saved choice. Open your staff address to check whether
 you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **Stop Cloud access** is the separate stop for all Cloud services.
 
 If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
@@ -494,8 +495,9 @@ Automatic error reports are on by default, except in Demo. You can turn them off
 provision** during setup or in **System → Cloud services**. When you first connect
 to Cloud, the box can send earlier errors too. If you turn reporting off before
 connecting, it sends none. Restoring a backup brings back the choice saved in that backup.
-Beside the choice, both pages show an example report,
-or say that this version has none. The example's `logs` list is always empty:
+In **Cloud services**, choose **What is sent** beside **Automatic error reports** to see
+what the box shares and, when available, an example report.
+The example's `logs` list is always empty:
 automatic error reports carry no log lines.
 
 Once the box is connected to Waitron Cloud, it sends error codes, their
