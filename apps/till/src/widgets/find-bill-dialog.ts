@@ -41,7 +41,8 @@ import {
 } from "./pay-equipment.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
-/** What the collection window closed to: a receipt to make a full invoice, or the pay-later window. */
+/** What the collection window closed to: a receipt to make a full invoice, the pay-later window, or
+ * the Cancel bill screen. */
 export type FindBillCloseDetail = { saleId: string } | { deferred: true } | { cancels: true };
 
 /** `find-bill-reopen`'s detail: the table, or the counter, Reopen bill was asked to take the bill
@@ -215,7 +216,7 @@ export class TillFindBillDialog extends LitElement {
     this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
   }
 
-  /** Set by Full invoice instead or Defer payment: what the close asks the till to open. */
+  /** Set by Full invoice instead, Defer payment or Cancel bill: what the close asks the till to open. */
   #closingTo: FindBillCloseDetail | undefined;
   /** A close asked and not yet answered keeps its destination: the dialog refuses a second ask. */
   #closeAsked = false;

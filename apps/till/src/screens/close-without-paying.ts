@@ -274,7 +274,7 @@ export class CloseWithoutPaying {
   #back({ composition, unanswered }: Closing): void {
     this.close();
     if (!("found" in composition)) return;
-    // A cancel nobody answered may have settled the bill, which then has no window.
+    // A cancel nobody answered may have ended the bill, which then has no window.
     if (unanswered === null) composition.found();
     else this.#listAgain();
   }

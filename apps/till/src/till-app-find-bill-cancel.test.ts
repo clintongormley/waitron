@@ -146,6 +146,19 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
     expect(api.closeWithoutPaying).not.toHaveBeenCalled();
   });
 
+  it("says so when the corrected receipt could not be printed", async () => {
+    const receiptPrint = { status: "not_queued", thisDevice: false };
+    const { el } = await openLeft(left({ cancellable: { expectedPartyRevision: 7 } }), {
+      closeWithoutPaying: vi
+        .fn()
+        .mockResolvedValue({ state: "open", departures: [], receiptPrint }),
+    });
+    (await openScreen(el)).click();
+    await vi.waitFor(() => expect(screen(el)).toBeNull());
+    const errorKey = { unprintedReceipt: expect.any(String), orderGone: false };
+    expect(el).toMatchObject({ errorKey });
+  });
+
   it("closes, saying so, when somebody else changed the bill", async () => {
     const changed = Object.assign(new Error(), { code: "party.out_of_date", status: 409 });
     const { el, api } = await openLeft(left({ cancellable: { expectedPartyRevision: 7 } }), {
