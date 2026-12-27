@@ -53,7 +53,16 @@ beforeEach(() => {
     *) exit 99 ;;
   esac`,
   );
-  writeFileSync(join(home, "swayidle"), '#!/bin/sh\necho "$@" > "$HOME/idle"', { mode: 0o755 });
+  writeFileSync(
+    join(home, "swayidle"),
+    `#!/bin/sh
+echo "$@" > "$HOME/idle"
+if [ "$FAIL" = touched ]; then sh -c "$5"; fi
+case "$FAIL" in
+  touched|untouched) sh -c "$8" ;;
+esac`,
+    { mode: 0o755 },
+  );
   stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
   stub("chromium", 'cat "$HOME/.pki/nssdb/cert9.db"; [ "$FAIL" != crash ]');
 });
@@ -103,7 +112,17 @@ it("starts a private profile and checks availability only after ten idle minutes
   expect(events).toContain("--user-agent=WaitronBox");
   expect(launch().events.slice(events.length)).not.toContain(profile);
   expect(readFileSync(join(home, "idle"), "utf8").trim()).toBe(
-    "timeout 600 deploy/box/waitron-screen.sh idle",
+    'timeout 1 true resume touch "$used" timeout 600 [ -f "$used" ] && deploy/box/waitron-screen.sh idle',
+  );
+});
+
+it("checks only a session that received input, forgetting it at the next start", () => {
+  const first = launch("untouched");
+  expect(first.events).not.toContain("/public/availability");
+  const used = launch("touched");
+  expect(used.events.slice(first.events.length)).toContain("/public/availability");
+  expect(launch("untouched").events.slice(used.events.length)).not.toContain(
+    "/public/availability",
   );
 });
 

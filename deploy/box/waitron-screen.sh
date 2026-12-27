@@ -18,7 +18,11 @@ if [ "${1-}" = browser ]; then
   if [ -z "${SCREEN_URL:-}" ]; then
     profile=$(mktemp -d "${TMPDIR:-/tmp}/screen.XXXXXXXX")
     set -- "--user-data-dir=$profile" --disk-cache-size=33554432 --user-agent=WaitronBox
-    swayidle timeout 600 "$0 idle" &
+    # A new timer expires even on an untouched screen. Only a resume marks this profile used.
+    used="$profile/used" swayidle timeout 1 true resume 'touch "$used"' \
+      timeout 600 '[ -f "$used" ] && '"$0 idle" &
+    # Let the short timer arm before Chromium can accept input.
+    sleep 1
   fi
   chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
     --no-first-run --no-default-browser-check --no-proxy-server "$@" \
