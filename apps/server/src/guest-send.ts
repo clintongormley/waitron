@@ -450,12 +450,12 @@ export function acceptTableOrder(
       const checked = await tableAnswer(async () => {
         let request = body;
         let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
-        if (!partyId) {
+        if (row.reason === "first") {
           const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
           if (!current.error && current.partyId) {
             const open = current.bills.filter((bill) => !bill.paid);
             if (open.length === 1) {
-              expectedParty = current.partyId;
+              expectedParty ??= current.partyId;
               request = {
                 ...body,
                 table: { ...object(body.table, "table"), bill: { billId: open[0]!.billId } },

@@ -1397,7 +1397,7 @@ it.each(["station", "limit"])(
   },
 );
 
-it.each(["served", "moved", "still waiting", "joined"])(
+it.each(["served", "moved", "still waiting", "reopened", "joined"])(
   "seats new guests after the last bill is %s without sharing their bill",
   async (reason) => {
     const { v, seat, visit, body, sendFirst: start, deps } = await orderFixture();
@@ -1455,7 +1455,7 @@ it.each(["served", "moved", "still waiting", "joined"])(
         ).toMatchObject({ state: "waiting" });
         return;
       }
-      if (reason === "still waiting") {
+      if (reason === "still waiting" || reason === "reopened") {
         const fresh = await scan(seat.tableId);
         expect.soft(await inTx((tx) => tableSummary(ring)(tx, fresh.pass, at))).toMatchObject({
           table: { bills: [], guests: 4, askGuests: true },
@@ -1483,6 +1483,16 @@ it.each(["served", "moved", "still waiting", "joined"])(
         expect(await inTx((tx) => tableSummary(ring)(tx, other.pass, at))).toMatchObject({
           table: { bills: [] },
         });
+        if (reason === "reopened") {
+          const expectedPartyRevision = await revisionOf(seat.partyId);
+          const { billId } = await inTx((tx) =>
+            createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
+          );
+          expect(await accept(deps, seat.tableId, id)).toMatchObject({
+            table: { bill: { billId, total: "22.00" }, bills: [{ billId }] },
+          });
+          return;
+        }
         expect(await accept(deps, seat.tableId, id)).toMatchObject({
           table: { bills: [{ name: null }] },
         });
