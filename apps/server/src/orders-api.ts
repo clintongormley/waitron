@@ -44,6 +44,7 @@ import {
   orderInvoicePrinters,
   readOrderDetail,
   type OrderInvoiceReference,
+  type OrderReissue,
 } from "./orders-detail.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
@@ -274,25 +275,20 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
             saleId,
             issueDay: calendarDateKey(issuedAt, clock.timeZone),
           });
-          const { reissue } = detail;
+          const pair = ({ invoice, credit, ...flags }: OrderReissue) => ({
+            ...flags,
+            invoice: { ...reference(invoice), customer: invoice.customer },
+            credit: {
+              ...reference(credit),
+              replacement: credit.replacement === null ? null : reference(credit.replacement),
+            },
+          });
           return {
             ...detail,
             timeZone: clock.timeZone,
             invoices: detail.invoices.map((invoice) => ({ ...invoice, ...reference(invoice) })),
-            reissue:
-              reissue === null
-                ? null
-                : {
-                    ...reissue,
-                    invoice: { ...reference(reissue.invoice), customer: reissue.invoice.customer },
-                    credit: {
-                      ...reference(reissue.credit),
-                      replacement:
-                        reissue.credit.replacement === null
-                          ? null
-                          : reference(reissue.credit.replacement),
-                    },
-                  },
+            reissue: detail.reissue === null ? null : pair(detail.reissue),
+            otherReissues: detail.otherReissues?.map(pair),
           };
         }),
       );

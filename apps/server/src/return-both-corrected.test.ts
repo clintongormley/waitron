@@ -1,3 +1,6 @@
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { ordersFor } from "./testing/order-venue.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -692,6 +695,29 @@ it.each(["old box only", "both boxes", "both boxes before payment"])(
       spare.db.run(sql`pragma reverse_unordered_selects = off`);
     }
     if (issuers === "both boxes") {
+      const session = await inTx(spare, (tx) =>
+        startManagementSession(tx, { method: "password", personId: spare.adminId }),
+      );
+      const order = await send(
+        ordersFor(spare),
+        `${MANAGEMENT_COOKIE}=${session.token}`,
+        "GET",
+        `/management-api/orders/${billId}`,
+      );
+      expect(order.status).toBe(200);
+      const issueDay = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
+      expect(order.json).toMatchObject({
+        otherReissues: [
+          {
+            invoice: { saleId: old.invoiceSaleId, issueDay },
+            credit: { saleId: old.creditSaleId, issueDay },
+          },
+        ],
+        reissue: {
+          invoice: { saleId: selected.invoiceSaleId, issueDay },
+          credit: { saleId: selected.creditSaleId, issueDay },
+        },
+      });
       const filed = () => spare.db.all(sql`select id from verifactu_records order by rowid`);
       const before = filed();
       rejectReopening(spare, billId, old.invoiceSaleId);

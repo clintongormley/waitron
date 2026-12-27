@@ -114,11 +114,25 @@ export async function provisionOrderVenue(
     };
   });
   const device = venue.cookie.split("; ").slice(1);
+  return {
+    ...venue,
+    printerId: assigned!.id!,
+    counterZone,
+    supervisorId: made.supervisorId,
+    supervisorTill: [`${SESSION_COOKIE}=${made.till}`, ...device].join("; "),
+    supervisorDashboard: `${MANAGEMENT_COOKIE}=${made.dashboard}`,
+    staffDashboard: `${MANAGEMENT_COOKIE}=${made.staff}`,
+    adminDashboard: `${MANAGEMENT_COOKIE}=${made.admin}`,
+    orders: ordersFor(venue),
+  };
+}
+
+export function ordersFor(venue: BillVenue) {
   const orders = new Hono();
   mountOrdersApi(
     orders,
     {
-      db,
+      db: venue.db,
       backend: venue.backend,
       cfg: { nodeId: venue.cfg.nodeId },
       tradingContext: venue.cfg,
@@ -132,17 +146,7 @@ export async function provisionOrderVenue(
     },
     quiet,
   );
-  return {
-    ...venue,
-    printerId: assigned!.id!,
-    counterZone,
-    supervisorId: made.supervisorId,
-    supervisorTill: [`${SESSION_COOKIE}=${made.till}`, ...device].join("; "),
-    supervisorDashboard: `${MANAGEMENT_COOKIE}=${made.dashboard}`,
-    staffDashboard: `${MANAGEMENT_COOKIE}=${made.staff}`,
-    adminDashboard: `${MANAGEMENT_COOKIE}=${made.admin}`,
-    orders,
-  };
+  return orders;
 }
 
 /** A sent counter bill with a real unpaid invoice. */
