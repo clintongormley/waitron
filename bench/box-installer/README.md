@@ -156,7 +156,7 @@ menu and `start.cfg` are not signed: the disk key's registers 8 and 9 cover them
 An emulated PC is slower than a real box, so before its network checks the rehearsal lengthens the installed box's own time limits
 for network commands and host requests, inside the emulated box only (`liftedLimits` in `run.mjs`).
 The upgrade cases and the USB drive requests keep the shipped limits.
-It says nothing about whether a real box meets the shipped limits.
+The network checks say nothing about whether a real box meets the shipped limits.
 Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
 master key on its attached console when the chip refuses. Reinstall a rehearsal disk whose
 initial chip enrolment failed before it could gain a master slot.

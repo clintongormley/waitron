@@ -497,8 +497,8 @@ claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts
 Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
-a network read, a Wi-Fi join and a forget finish inside the shipped limits (3, 12 and 14 seconds); the emulator
-lengthens them (A2412). B3 remains 0/6 parent slices
+a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds
+each, and every whole request inside 14; the emulator lengthens them (A2412). B3 remains 0/6 parent slices
 complete. A950 cuts 4+ can reassess their startup dependency once this cut lands;
 other prerequisites still apply. [Startup plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-11-10-b3-15-retained-key-startup.md).
 

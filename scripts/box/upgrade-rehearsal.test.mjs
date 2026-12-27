@@ -276,7 +276,7 @@ it.each([false, true, "refused"])(
   },
 );
 
-it("keeps the optional inbox service and volume in the staged Compose configuration", () => {
+it("keeps the optional inbox in the staged Compose configuration, and pins every image", () => {
   const root = mkdtempSync(join(tmpdir(), "upgrade-stage-profiles-"));
   try {
     writeFileSync(
@@ -302,29 +302,26 @@ it("keeps the optional inbox service and volume in the staged Compose configurat
     expect(config.services.mailpit).toBeDefined();
     expect(config.volumes.mailpit).toBeDefined();
 
-    // An image left unpinned is looked up in the public registry, which does not have it.
+    // Left unpinned, the tunnel's local-only image is looked up in the public registry.
     const bin = join(root, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "docker"), '#!/bin/sh\necho "pinned:$3"\n', { mode: 0o700 });
     writeFileSync(join(root, "fixture-env.json"), "{}");
-    const pin = upgradeStage()
-      .split("\n")
-      .find((line) => line.includes("execFileSync"));
-    const pinned = spawnSync(
-      "bash",
-      [
-        "-ec",
-        pin
-          .replaceAll("/opt/waitron-host/node/bin/node", process.execPath)
-          .replaceAll("/run/a950-compose.json", configPath)
-          .replaceAll("/opt/waitron/", `${root}/`),
-      ],
-      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: "utf8" },
-    );
+    const stage = upgradeStage()
+      .replaceAll("/opt/waitron-host/node/bin/node", process.execPath)
+      .replaceAll("/run/a950-compose.json", configPath)
+      .replaceAll(/\/opt\/waitron(-host)?\//g, `${root}/`);
+    const last = `>${root}/prepare-fixture.sh\n`;
+    const pin = stage.slice(stage.indexOf(process.execPath), stage.indexOf(last)) + last;
+    const pinned = spawnSync("bash", ["-ec", `${pin}bash ${root}/prepare-fixture.sh`], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      encoding: "utf8",
+    });
     expect(pinned.status, pinned.stderr).toBe(0);
     const staged = JSON.parse(readFileSync(join(root, "compose.yml"), "utf8"));
     expect(staged.services.tunnel.image).toBe(`pinned:${config.services.tunnel.image}`);
     for (const service of Object.values(staged.services)) expect(service.image).toMatch(/^pinned:/);
+    expect(JSON.parse(pinned.stdout).images.tunnel).toBe(staged.services.tunnel.image);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
