@@ -954,6 +954,7 @@ const expectScreen = (tokens, tag) => {
   const state = createInstallerState({ atMs: 0, clockFloorMs: 0, eraseWord: "ERASE-CONFIRM" });
   const found = nextInstallerStep(state, {
     kind: "observed",
+    sizeBytes: 121_000_000_000,
     atMs: 1000,
     observation: machine([completeWaitronDisk()]),
     venueTag: readBack(tokens),

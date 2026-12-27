@@ -1,3 +1,4 @@
+import { installerObserved, inspectReinstall } from "./installer-reinstall.mjs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS } from "./disk-state.mjs";
@@ -93,6 +94,7 @@ const AT = 1_000;
 
 const observed = (observation, venueTag = null, atMs = AT) => ({
   kind: "observed",
+  sizeBytes: 121_000_000_000,
   atMs,
   observation,
   venueTag,
@@ -552,7 +554,10 @@ describe("events", () => {
       { kind: "release-checked", atMs: AT, requestId: 0, outcome: "fine", releaseVersion: null },
     ],
     ["write-finished ok not a boolean", { kind: "write-finished", atMs: AT, ok: "yes" }],
-    ["an observed event without a tag", { kind: "observed", atMs: AT, observation: {} }],
+    [
+      "an observed event without a tag",
+      { kind: "observed", sizeBytes: 121_000_000_000, atMs: AT, observation: {} },
+    ],
     ["online without a requestId", { kind: "online", atMs: AT }],
     ["clock-set without a requestId", { kind: "clock-set", atMs: AT, ok: false, utcMs: null }],
     [
@@ -2799,4 +2804,89 @@ it("ignores the stick and an external drive while counting internal and unclear 
       ),
     ]),
   ).toEqual([refused("disk-multiple", null)]);
+});
+
+describe("minimum installation disk size", () => {
+  it.each([
+    [null, "observation-invalid"],
+    [120_999_999_999, "disk-too-small"],
+    [121_000_000_000, null],
+    [121_000_000_001, null],
+  ])("checks %s bytes before looking for a network", (sizeBytes, reason) => {
+    const decision = last(play([ramReady(0), { ...windowsSeen(), sizeBytes }]));
+    expect(decision.action).toBe(reason ? "refuse" : "find-network");
+    expect(installerStatus(decision.state).stopReason).toBe(reason);
+  });
+
+  it.each([
+    [null, "observation-invalid"],
+    [120_999_999_999, "disk-too-small"],
+  ])("can boot but cannot reinstall with size %s", (sizeBytes, reason) => {
+    const seen = { ...waitronSeen(SANTET), sizeBytes };
+    const [found, boot] = play([seen, tick(16_000)]);
+    expect(installerStatus(found.state).hardware).toBe(reason);
+    expect(boot.action).toBe("boot-installed");
+    const stopped = last(play([seen, key(5000), submit("Bar Santet", 6000)]));
+    expect(installerStatus(stopped.state).stopReason).toBe(reason);
+  });
+});
+
+describe("installer inventory", () => {
+  const hardware = { tpm: "enabled", secureBoot: "user-mode" };
+  const usb = { path: "/dev/sda", sizeBytes: 123, observation: stick() };
+  const drive = {
+    path: "/dev/nvme0n1",
+    partitionPaths: { 3: "/dev/nvme0n1p3" },
+    sizeBytes: 125_000_000_000,
+    observation: waitronWith(luks(damaged(), valid())),
+  };
+  const inventory = [usb, drive];
+  const observe = (rows, notice = () => null) => installerObserved(AT, hardware, rows, notice);
+
+  it("uses the selected disk for the size and name, keeping the raw tag out", async () => {
+    const seen = await observe(inventory, (disk) => (disk === drive.path ? { tag: SANTET } : null));
+    expect(seen.sizeBytes).toBe(drive.sizeBytes);
+    expect(seen.observation.disks[1].nameTag).toBeNull();
+    expect(last(play([seen, key(2000)])).message.params).toMatchObject({
+      prompt: "venue-name",
+      venueName: "Bar Santet",
+    });
+    expect(last(play([await observe(inventory), key(2000)])).message.params.prompt).toBe(
+      "erase-word",
+    );
+  });
+
+  it.each([
+    [null, "observation-invalid"],
+    [[usb], "disk-none"],
+    [[...inventory, { observation: blankDisk({ diskId: SECOND_ID }) }], "disk-multiple"],
+  ])("reports the survey failure as %s → %s", async (rows, reason) => {
+    expect(installerStatus(last(play([await observe(rows)])).state).stopReason).toBe(reason);
+  });
+
+  it("inspects only on the reinstall screen and sends the key only on standard input", async () => {
+    const [found, screen] = play([await observe(inventory), key(2000)]);
+    const calls = [];
+    const result = { status: "ok", lastSaleAt: "2026-10-17T10:00:00.000Z", unsentRecords: 2 };
+    const run = (args, input) => {
+      calls.push([args, input]);
+      return JSON.stringify({ ...result, private: "unused" });
+    };
+    await inspectReinstall(found.state, inventory, "secret", run);
+    await inspectReinstall(screen.state, inventory, "", run);
+    expect(calls).toEqual([]);
+    expect(await inspectReinstall(screen.state, inventory, "secret", run)).toEqual(result);
+    expect(calls).toEqual([[["/dev/nvme0n1p3", LUKS_UUID], "secret"]]);
+  });
+
+  it.each(["wrong-key", "no-master-slot", "unavailable"])(
+    "confirmation still works after %s",
+    async (reason) => {
+      const { state } = last(play([await observe(inventory), key(2000)]));
+      const reply = () =>
+        reason === "unavailable" ? "bad output" : JSON.stringify({ status: reason });
+      expect(await inspectReinstall(state, inventory, "secret", reply)).toEqual({ status: reason });
+      expect(nextInstallerStep(state, submit(OPTIONS.eraseWord, 3000)).state.phase).toBe("loading");
+    },
+  );
 });
