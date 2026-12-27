@@ -5683,10 +5683,6 @@ describe("till-app: a change refused on a bill that holds money", () => {
       const giving = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
       expect(giving.payment.id).toBe("pay-1");
       expect(
-        giving.shadowRoot!.querySelector<HTMLInputElement>('input[name="howMuch"][value="part"]')!
-          .checked,
-      ).toBe(true);
-      expect(
         giving.shadowRoot!.querySelector<HTMLElement & { value: string }>(
           'wt-price-input[name="amount"]',
         )!.value,
@@ -10868,7 +10864,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(refunds()[0]!.request).toMatchObject({ reason: "Overpaid", overpaid: true });
   });
 
-  it("keeps the whole-payment choice as the default in the regular Pay window", async () => {
+  it("opens on the whole payment in the regular Pay window", async () => {
     const getBillBalance = vi.fn().mockResolvedValue(holding(keyedCard));
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
@@ -10879,8 +10875,77 @@ describe("till-app: giving back a bill payment", () => {
     getBillBalance.mockResolvedValue({ ...holding(keyedCard), overpaid: "20.00" });
     await openDialog(el, "rest");
     await press(el, '[data-payment-refund="pay-1"]');
-    expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+    expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
   });
+
+  it("offers what is left once the box refuses an amount another till has partly refunded", async () => {
+    const elsewhere = { ...cashPaid, refunds: [refundOf({ appliedAmount: "10.00" })] };
+    const getBillBalance = vi.fn().mockResolvedValue(holding(cashPaid));
+    const refundBillPayment = vi.fn(async () => {
+      getBillBalance.mockResolvedValue(holding(elsewhere));
+      throw { code: "bill.refund_exceeds_payment", status: 409 };
+    });
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([partly]),
+      getBillBalance,
+      ...refundReasons(),
+      refundBillPayment,
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, '[data-payment-refund="pay-1"]');
+    await chooseRefundReason(el, "Charged twice");
+    expect(refunds()).toMatchObject([{ request: { appliedAmount: "50.00" } }]);
+    expect(inRefund(el, '[name="amount"]')).toMatchObject({
+      value: "40.00",
+      error: codeMessage("bill.refund_exceeds_payment"),
+    });
+    inRefund(el, "[data-refund-continue]")!.click();
+    await flush(el);
+    expect(refunds()[1]).toMatchObject({ request: { appliedAmount: "40.00" } });
+  });
+
+  it.each(["no answer", "a separate terminal", "a newer press"])(
+    "keeps the amount already sent after a refusal: %s",
+    async (why) => {
+      const paid =
+        why === "a separate terminal"
+          ? { ...keyedCard, refundNeeds: readerCard.refundNeeds }
+          : cashPaid;
+      const elsewhere = holding({ ...paid, refunds: [refundOf({ appliedAmount: "10.00" })] });
+      const read = deferred<BillBalance>();
+      const getBillBalance = vi.fn().mockResolvedValue(holding(paid));
+      const refundBillPayment = vi.fn(async () => {
+        if (refundBillPayment.mock.calls.length > 1 && why === "a newer press")
+          return new Promise<never>(() => {});
+        if (why === "a newer press") getBillBalance.mockReturnValue(read.promise);
+        else getBillBalance.mockResolvedValue(elsewhere);
+        throw why === "no answer"
+          ? new TypeError("Failed to fetch")
+          : { code: "bill.refund_exceeds_payment", status: 409 };
+      });
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([partly]),
+        getBillBalance,
+        ...refundReasons(),
+        refundBillPayment,
+      });
+      await openTable(el);
+      await openDialog(el, "rest");
+      await press(el, '[data-payment-refund="pay-1"]');
+      await chooseRefundReason(el, "Charged twice", () =>
+        inRefund(el, '[data-way="pay-1"]')?.click(),
+      );
+      inRefund(el, "[data-refund-terminal-done]")?.click();
+      await expect
+        .poll(() => refundDialog(el)?.refusal?.code, { timeout: 10_000 })
+        .toBe(why === "no answer" ? "network" : "bill.refund_exceeds_payment");
+      if (why === "a newer press") inRefund(el, "[data-refund-continue]")!.click();
+      read.resolve(elsewhere);
+      await flush(el, 5);
+      expect(refundDialog(el)!.payment).toEqual(paid);
+    },
+  );
 
   it("asks for a fresh PIN before sending cash for a keyed card and shows the drawer refusal", async () => {
     const refundBillPayment = vi

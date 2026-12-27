@@ -1073,7 +1073,7 @@ describe("a bill cancelled while it holds money", () => {
     expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
     expect(screen(el)).toBeNull();
     expect(refundDialog(el)).not.toBeNull();
-    expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+    expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
     await giveBack(el);
     expect(refundsSent(api)).toMatchObject([
       { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },
@@ -1292,7 +1292,7 @@ describe("a bill cancelled while it holds money", () => {
       expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
       inDialog(el, '[data-payment-refund="pay-1"]')!.click();
       await flush(el, 5);
-      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
       await giveBack(el);
       await flush(el, 5);
       expect(refundDialog(el)?.payment?.id).toBe("pay-2");
@@ -1481,7 +1481,7 @@ describe("a bill cancelled while it holds money", () => {
       emit(tableOrder(el), "table-give-back", { excess: "20.00" });
       await flush(el, 5);
 
-      expect(inRefund(el, 'input[name="howMuch"][value="whole"]:checked')).not.toBeNull();
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "22.00" });
       await giveBack(el);
       expect(refundsSent(api)).toMatchObject([
         { appliedAmount: "20.00", tipAmount: "2.00", manualConfirmed: true },

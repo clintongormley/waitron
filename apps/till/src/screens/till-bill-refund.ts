@@ -982,11 +982,16 @@ export class BillRefunds {
       const billLabel = otherBillRefused(error, open.billId, this.actions.partyBills);
       this.app.billRefunding = { ...now, refusal: { ...refusal, code, billLabel }, busy: false };
     }
+    const shown = this.app.billRefunding;
     const read = () => readRefundBalance(this.actions.api, open.billId);
     const balance = await rereadAfterRefusal(open, lost, read, this.app);
     const latest = this.#billRefundingNow(open.id);
     if (!unknown && latest?.live && balance?.workingOrderId === open.billId)
       this.app.billRefunding = { ...latest, live: { ...latest.live, balance } };
+    const payment = balance?.payments.find(({ id }) => id === open.payment.id);
+    const settled = refusal.code !== "network" && !now.terminal && !now.live;
+    if (payment && settled && latest && latest === shown)
+      this.app.billRefunding = { ...latest, payment };
     if (latest?.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, balance);
   }

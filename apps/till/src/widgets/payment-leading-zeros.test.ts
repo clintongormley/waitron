@@ -171,7 +171,6 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
         reasons: [chargedTooMuch],
       });
       const asked = capture<RefundAsk>(el, "bill-refund-continue");
-      await click(el, 'input[name="howMuch"][value="part"]');
       await type(el, "amount", amount);
       await choose(el, "much");
       await click(el, "[data-refund-continue]");
@@ -190,7 +189,6 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
         reasons: [chargedTooMuch],
       });
       const asked = capture<RefundAsk>(el, "bill-refund-continue");
-      await click(el, 'input[name="howMuch"][value="part"]');
       await type(el, "amount", amount);
       await choose(el, "much");
       await click(el, "[data-refund-continue]");

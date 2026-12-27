@@ -125,35 +125,22 @@ async function click(el: TillBillRefundDialog, selector: string): Promise<void> 
   await el.updateComplete;
 }
 
-async function pick(el: TillBillRefundDialog, value: string): Promise<void> {
-  root(el).querySelector<HTMLInputElement>(`input[name="howMuch"][value="${value}"]`)!.click();
-  await el.updateComplete;
-}
-
 function capture<T>(el: TillBillRefundDialog, type: string): T[] {
   const seen: T[] = [];
   el.addEventListener(type, (event) => seen.push((event as CustomEvent<T>).detail));
   return seen;
 }
 
-it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount choice in %s", async (locale) => {
+it.each(["ca-ES", "ca-ES-valencia"])("shows the refund amount field in %s", async (locale) => {
   setLocale(locale);
   const el = await mount();
-  expect(text(root(el).querySelector("[data-refund-how-much] legend"))).toBe(
-    catalanCorrections["bill_refund.how_much"],
-  );
-  await pick(el, "part");
   expect(field(el, "amount")?.label).toBe(catalanCorrections["bill_refund.amount"]);
 });
 
-it("shows the refund amount choice in Galician", async () => {
+it("shows the refund amount field in Galician", async () => {
   setLocale("gl-ES");
   const el = await mount();
   expect(text(button(el, "[data-refund-continue]"))).toBe("Devolve 50,00 €");
-  expect
-    .soft(text(root(el).querySelector("[data-refund-how-much] legend")))
-    .toBe(galicianCorrections["bill_refund.how_much"]);
-  await pick(el, "part");
   expect(field(el, "amount")?.label).toBe(galicianCorrections["bill_refund.amount"]);
 });
 
@@ -767,12 +754,8 @@ describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {
         .replace("{amount}", money("50.00"))
         .replace(/\s+/g, " "),
     );
-    await pick(el, "part");
     expect(field(el, "amount")!.label).toBe(
       locale === "en" ? "Amount to refund" : es["bill_refund.amount"],
-    );
-    expect(text(root(el).querySelector("legend"))).toBe(
-      locale === "en" ? "How much to refund" : es["bill_refund.how_much"],
     );
   });
 
@@ -793,11 +776,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
 
-    expect(text(root(el).querySelector('input[value="whole"]')!.closest("label"))).toBe(
-      t("bill_refund.whole_tip")
-        .replace("{amount}", money("45.00"))
-        .replace("{tip}", money("5.00")),
-    );
+    expect(field(el, "amount")!.value).toBe("45.00");
     await choose(el, "twice");
     expect(text(button(el, "[data-refund-continue]"))).toBe(
       t("bill_refund.continue").replace("{amount}", money("45.00")),
@@ -807,18 +786,88 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(asked).toEqual([{ appliedAmount: "40.00", tipAmount: "5.00", reason: "Charged twice" }]);
   });
 
-  it("gives back part of a payment, never its tip", async () => {
+  it.each([
+    ["12,5", "12.50", "0.00"],
+    ["40", "40.00", "0.00"],
+    ["45", "40.00", "5.00"],
+  ])(
+    "gives back %s of a payment, its tip only with the whole of it",
+    async (typed, appliedAmount, tipAmount) => {
+      const el = await mount({ payment: cardWithTip });
+      const asked = capture<RefundAsk>(el, "bill-refund-continue");
+
+      await type(el, "amount", typed);
+      await choose(el, "much");
+      await click(el, "[data-refund-continue]");
+
+      expect(asked).toEqual([{ appliedAmount, tipAmount, reason: "Charged too much" }]);
+    },
+  );
+
+  it("refunds only the whole of a payment with nothing but its tip left", async () => {
+    const el = await mount({ payment: { ...cardWithTip, applied: "0.00", tip: "2.00" } });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "much");
+    expect(field(el, "amount")!.value).toBe("2.00");
+    await type(el, "amount", "1.00");
+    await click(el, "[data-refund-continue]");
+    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
+    await type(el, "amount", "2.00");
+    await click(el, "[data-refund-continue]");
+    expect(asked).toEqual([
+      { appliedAmount: "0.00", tipAmount: "2.00", reason: "Charged too much" },
+    ]);
+  });
+
+  it.each([true, false])(
+    "never adds a payment's tip to what a bill is overpaid by (destinations %s)",
+    async (listed) => {
+      const cash = { method: "cash", maximum: "8.00", available: true, reason: null } as const;
+      const payment = paymentOf({ applied: "40.00", tip: "5.00" });
+      const el = await mount({
+        payment,
+        takesCash: true,
+        suggested: "8.00",
+        overpaid: {
+          excess: "8.00",
+          bill: "Bill 1",
+          payments: [payment],
+          ...(listed && { destinations: [cash] }),
+        },
+      });
+      const asked = capture<RefundAsk>(el, "bill-refund-continue");
+      expect(field(el, "amount")!.value).toBe("8.00");
+      await click(el, "[data-refund-continue]");
+      expect(asked).toMatchObject([{ appliedAmount: "8.00", tipAmount: "0.00" }]);
+      await type(el, "amount", "45.00");
+      await click(el, "[data-refund-continue]");
+      expect(field(el, "amount")!.error).toBe(
+        t("bill_refund.amount_invalid").replace("{amount}", money(listed ? "8.00" : "40.00")),
+      );
+      expect(asked).toHaveLength(1);
+    },
+  );
+
+  it("follows a payment another till refunds from, and keeps an amount typed over it", async () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-
-    await pick(el, "part");
-    await type(el, "amount", "12,5");
     await choose(el, "much");
+    el.payment = { ...cardWithTip, applied: "30.00" };
+    await el.updateComplete;
+    expect(field(el, "amount")!.value).toBe("35.00");
     await click(el, "[data-refund-continue]");
+    expect(asked).toMatchObject([{ appliedAmount: "30.00", tipAmount: "5.00" }]);
 
-    expect(asked).toEqual([
-      { appliedAmount: "12.50", tipAmount: "0.00", reason: "Charged too much" },
-    ]);
+    await type(el, "amount", "25.00");
+    el.payment = { ...cardWithTip, applied: "15.00" };
+    el.suggested = "10.00";
+    await el.updateComplete;
+    expect(field(el, "amount")!.value).toBe("25.00");
+    await click(el, "[data-refund-continue]");
+    expect(field(el, "amount")!.error).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
+    );
+    expect(asked).toHaveLength(1);
   });
 
   it("counts only what is left after earlier refunds", async () => {
@@ -840,9 +889,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
       }),
     });
 
-    expect(text(root(el).querySelector('input[value="whole"]')!.closest("label"))).toBe(
-      t("bill_refund.whole").replace("{amount}", money("30.00")),
-    );
+    expect(field(el, "amount")!.value).toBe("30.00");
   });
 
   it("marks the reason required, says it under the field, and sends nothing", async () => {
@@ -896,18 +943,30 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(refund().variant).toBe("secondary");
   });
 
-  it("refuses a part above what the payment took, or of nothing", async () => {
-    const el = await mount();
-    await pick(el, "part");
+  it("refuses more than the payment took, nothing, or part of its tip", async () => {
+    const el = await mount({ payment: cardWithTip });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "much");
-    const limit = t("bill_refund.amount_invalid").replace("{amount}", money("50.00"));
+    const limit = t("bill_refund.amount_invalid").replace("{amount}", money("45.00"));
+    const tip = codeMessage("bill.refund_exceeds_payment");
 
-    for (const typed of ["", "0", "50.01", "abc"]) {
+    for (const [typed, error] of [
+      ["", limit],
+      ["0", limit],
+      ["45.01", limit],
+      ["abc", limit],
+      ["40.01", tip],
+      ["44.99", tip],
+    ] as const) {
       await type(el, "amount", typed);
+      expect(text(button(el, "[data-refund-continue]"))).toBe(t("bill_pay.refund"));
       await click(el, "[data-refund-continue]");
-      expect(field(el, "amount")!.error).toBe(limit);
+      expect(field(el, "amount")!.error).toBe(error);
+      expect(button(el, "[data-refund-continue]").disabled).toBe(true);
     }
-    await type(el, "amount", "50");
+    expect(actions(el).error).toBe("");
+    expect(asked).toEqual([]);
+    await type(el, "amount", "40");
     expect(field(el, "amount")!.error).toBe("");
   });
 
@@ -920,7 +979,6 @@ describe("till-bill-refund-dialog: how much and why", () => {
         .dispatchEvent(
           new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
         );
-    await pick(el, "part");
     await type(el, "amount", "5");
     await choose(el, "other");
     await type(el, "note", "Charged too much");
@@ -1103,7 +1161,6 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
 
   it("puts a refusal of the amount under the amount, and of the reason under the reason", async () => {
     const el = await mount();
-    await pick(el, "part");
     el.refusal = { code: "bill.refund_exceeds_payment" };
     await el.updateComplete;
     expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
@@ -1132,17 +1189,18 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
     expect(actions(el).error).not.toContain(codeMessage("management.request_invalid"));
   });
 
-  it("puts a refused amount above the action when the whole payment is given back, and a refusal naming another field there too", async () => {
+  it("puts a refused amount under the field it opened on, and a refusal naming another field above the action", async () => {
     const el = await mount();
     el.refusal = { code: "bill.refund_exceeds_payment" };
     await el.updateComplete;
-    expect(actions(el).error).toBe(codeMessage("bill.refund_exceeds_payment"));
+    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
+    expect(actions(el).error).toBe("");
 
     el.refusal = { code: "management.request_invalid", field: "tipAmount" };
     await el.updateComplete;
-    expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
+    expect(field(el, "amount")!.error).toBe(codeMessage("management.request_invalid"));
+    expect(actions(el).error).toBe("");
 
-    await pick(el, "part");
     el.refusal = { code: "management.request_invalid", field: "appliedAmount" };
     await el.updateComplete;
     expect(field(el, "amount")!.error).toBe(codeMessage("management.request_invalid"));
@@ -1151,6 +1209,11 @@ describe("till-bill-refund-dialog: the server's refusals", () => {
     await el.updateComplete;
     expect(field(el, "amount")!.error).toBe("");
     expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
+
+    el.terminal = true;
+    el.refusal = { code: "bill.refund_exceeds_payment" };
+    await el.updateComplete;
+    expect(actions(el).error).toBe(codeMessage("bill.refund_exceeds_payment"));
   });
 
   it("says a refund that got no answer may have been made, and who can approve could not be read", async () => {
@@ -1179,7 +1242,6 @@ describe("till-bill-refund-dialog: a card keyed on a separate terminal", () => {
     const terminalRefund = vi.fn(async () => ({ notice: null }));
     const el = await mount({ payment: cardWithTip, billId: "bill", noticeApi: { terminalRefund } });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-    await pick(el, "part");
     await type(el, "amount", "10");
     await choose(el, "much");
     await click(el, "[data-refund-continue]");
@@ -1221,7 +1283,6 @@ describe.each(["en", "es"] as const)(
     it("says no PIN is needed when the person holds the right the refund needs", async () => {
       setLocale(locale);
       const el = await mount({ payment: keyed, needsApproval: holds });
-      await pick(el, "part");
       await type(el, "amount", "15");
       expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
         words("bill_refund.terminal_next_no_pin"),
@@ -1261,7 +1322,6 @@ for (const locale of ["en", "es"]) {
   it(`decimal input amount follows ${locale}`, async () => {
     setLocale(locale);
     const el = await mount();
-    await pick(el, "part");
     const control = field(el, "amount")!;
     await control.updateComplete;
     const native = control.shadowRoot!.querySelector("input")!;
@@ -1287,8 +1347,6 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   it("types the part on the keypad under the field, with the device keyboard shut", async () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-    expect(root(el).querySelector("till-numeric-pad")).toBeNull();
-    await pick(el, "part");
     await choose(el, "much");
     await field(el, "amount")!.updateComplete;
     expect(field(el, "amount")!.shadowRoot!.querySelector("input")!.inputMode).toBe("none");
@@ -1306,7 +1364,6 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   it("marks a part over what the payment took on the first press, and refunds nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-    await pick(el, "part");
     await choose(el, "much");
     await pressPad(el, "50.01");
     expect(button(el, "[data-refund-continue]").disabled).toBe(false);
@@ -1326,7 +1383,6 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   it("opens the part quiet, marks it on pressing after clearing, and refunds nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-    await pick(el, "part");
     await choose(el, "much");
     expect(field(el, "amount")!.error).toBe("");
     await pressPad(el, ["5", "backspace"]);
@@ -1371,7 +1427,6 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
   it("refunds on the keypad's Enter", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
-    await pick(el, "part");
     await choose(el, "much");
     await pressPad(el, "5");
     await userEvent.keyboard("{Enter}");
@@ -1391,12 +1446,9 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
 
   it("puts the reason and the note above the amount, its keypad last, and the buttons in the window's foot", async () => {
     const el = await mount();
-    await pick(el, "part");
     await choose(el, "other");
     const pad = root(el).querySelector("till-numeric-pad")!;
-    expect(follows(root(el).querySelector("[data-refund-how-much]")!, field(el, "reason")!)).toBe(
-      true,
-    );
+    expect(body(el).querySelector("wt-combobox, wt-price-input, input")).toBe(field(el, "reason"));
     expect(follows(field(el, "reason")!, field(el, "note")!)).toBe(true);
     expect(follows(field(el, "note")!, field(el, "amount")!)).toBe(true);
     expect(follows(field(el, "amount")!, pad)).toBe(true);
@@ -1564,7 +1616,6 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       await usePhoneFont();
       await pageAt(width, height);
       const el = await mount();
-      await pick(el, "part");
       await choose(el, "much");
       await inView(el);
       for (const key of "50.01") {
@@ -1588,7 +1639,6 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     async ({ reason }) => {
       await pageAt(1024, 768);
       const el = await mount();
-      await pick(el, "part");
       await choose(el, reason);
       await settled(el);
       const edges = (element: Element) => {
@@ -1622,14 +1672,18 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       { width: 390, height: 844 },
       { width: 1024, height: 768 },
       { width: 1024, height: 1366 },
-    ].flatMap((size) => ["en", "es"].map((locale) => ({ ...size, locale }))),
+    ].flatMap((size) =>
+      ["en", "es"].flatMap((locale) => [
+        { ...size, locale, payment: paymentOf(), typed: "12.5", ends: "clearing" },
+        { ...size, locale, payment: cardWithTip, typed: "42.5", ends: "naming the tip" },
+      ]),
+    ),
   )(
-    "at $width × $height in $locale never resizes or moves a key under the finger while a part amount is typed, its error showing and clearing",
-    async ({ width, height, locale }) => {
+    "at $width × $height in $locale never resizes or moves a key under the finger while $typed is typed, its error showing and $ends",
+    async ({ width, height, locale, payment, typed, ends }) => {
       setLocale(locale);
       await pageAt(width, height);
-      const el = await mount();
-      await pick(el, "part");
+      const el = await mount({ payment });
       await choose(el, "much");
       await settled(el);
       const pad = root(el).querySelector<HTMLElement>("till-numeric-pad")!;
@@ -1640,15 +1694,16 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
         });
       const atRest = keys();
       const errors: string[] = [];
-      for (const key of "12.5") {
+      for (const key of typed) {
         pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
         if (key === ".") await click(el, "[data-refund-continue]");
         await settled(el);
         errors.push(field(el, "amount")!.error);
         expect(keys(), `after ${key}`).toEqual(atRest);
       }
-      // "12." is not yet an amount: its error shows, then clears at the next digit.
-      expect(errors.map((error) => error !== "")).toEqual([false, false, true, false]);
+      // "12." is not yet an amount, so its error shows until the next digit.
+      expect(errors.slice(0, 3).map((error) => error !== "")).toEqual([false, false, true]);
+      expect(errors[3]).toBe(ends === "clearing" ? "" : codeMessage("bill.refund_exceeds_payment"));
     },
   );
 
@@ -1660,23 +1715,18 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     async ({ width, height, compact }) => {
       await pageAt(width, height);
       const el = await mount();
-      await pick(el, "part");
-      await choose(el, "much");
+      await choose(el, "other");
       await settled(el);
       expect(root(el).querySelector("till-numeric-pad")!.hasAttribute("compact")).toBe(compact);
     },
   );
 
-  it("tightens the gap between sections only while a part amount is shown with compact keys", async () => {
+  it("tightens the gap between sections only with compact keys", async () => {
     await pageAt(390, 844);
     const el = await mount();
     await settled(el);
-    expect(getComputedStyle(body(el)).rowGap).toBe("16px");
-    await pick(el, "part");
-    await choose(el, "much");
-    await settled(el);
     expect(getComputedStyle(body(el)).rowGap).toBe("12px");
-    await pick(el, "whole");
+    await pageAt(1024, 1366);
     await settled(el);
     expect(getComputedStyle(body(el)).rowGap).toBe("16px");
   });
@@ -1698,8 +1748,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   it("measures the keys again from full size when the window grows", async () => {
     await pageAt(1024, 768);
     const el = await mount();
-    await pick(el, "part");
-    await choose(el, "much");
+    await choose(el, "other");
     await settled(el);
     const pad = root(el).querySelector("till-numeric-pad")!;
     expect(pad.hasAttribute("compact")).toBe(true);
@@ -1712,12 +1761,11 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     { width: 1024, height: 768, expected: 384 },
     { width: 390, height: 844, expected: 0.9 * 390 - 2 * 1 - 2 * 24 },
   ])(
-    "keeps the window $expected px wide inside at $width px, with the whole payment or part of it",
+    "keeps the window $expected px wide inside at $width px, at rest and with an error",
     async ({ width, height, expected }) => {
       await pageAt(width, height);
       const el = await mount();
       expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
-      await pick(el, "part");
       await type(el, "amount", "50.01");
       await click(el, "[data-refund-continue]");
       expect(field(el, "amount")!.error).not.toBe("");
@@ -1732,7 +1780,7 @@ it("omits the PIN hint for both a full cash refund with a kept tip and a meal-on
     needsApproval: { card: false, cash: false, tipInCash: true },
   });
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
-  await pick(el, "part");
+  await type(el, "amount", "48.00");
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
 });
 
@@ -1963,9 +2011,5 @@ it("shows the amount being refunded in Basque", async () => {
   setLocale("eu-ES");
   const el = await mount();
   expect(text(button(el, "[data-refund-continue]"))).toContain("50,00 €");
-  expect(text(root(el).querySelector("[data-refund-how-much] legend"))).not.toBe(
-    "How much to refund",
-  );
-  await pick(el, "part");
   expect(field(el, "amount")?.label).toBe(t("bill_refund.amount"));
 });
