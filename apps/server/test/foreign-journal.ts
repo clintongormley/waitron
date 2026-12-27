@@ -1,4 +1,5 @@
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import { existsSync, copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -90,4 +91,13 @@ export function foreignWal(dest: string, shape: "page-1" | "other-pages"): void 
     expect(pages, "frames' pages").not.toContain(1);
     expect(new Set(pages).size, "distinct pages").toBeGreaterThanOrEqual(60);
   }
+}
+
+export function unchangedVenue(file: string) {
+  const read = () =>
+    ["", "-wal", "-journal", "-shm"].map((suffix) =>
+      existsSync(file + suffix) ? readFileSync(file + suffix) : null,
+    );
+  const before = read();
+  return () => expect(isDeepStrictEqual(read(), before)).toBe(true);
 }

@@ -1658,17 +1658,16 @@ describe("runEntry", () => {
     ]);
   });
 
-  // A venue directory under a regular file cannot be created, so the real default fails the boot;
-  // a no-op default would resolve with `startServer` called.
   it("defaults the ahead check to the real one, not to a no-op", async () => {
     const startServer = vi.fn<StartServer>(() =>
       Promise.resolve({ close: () => Promise.resolve() }),
     );
-    const blocker = join(await mkdtemp(join(tmpdir(), "wt-ahead-")), "a-file-not-a-directory");
-    await writeFile(blocker, "x");
+    const venueDir = await mkdtemp(join(tmpdir(), "wt-ahead-"));
+    onTestFinished(() => rm(venueDir, { recursive: true, force: true }));
+    await writeFile(join(venueDir, "venue.db"), Buffer.alloc(512, 1));
     await expect(
-      runEntry(deps({ assertNotAhead: undefined, venueDir: join(blocker, "venue"), startServer })),
-    ).rejects.toThrow();
+      runEntry(deps({ assertNotAhead: undefined, venueDir, startServer })),
+    ).rejects.toThrow(/not a database/);
     expect(startServer).not.toHaveBeenCalled();
   });
 });

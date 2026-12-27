@@ -1,3 +1,4 @@
+import { foreignWal, unchangedVenue } from "../test/foreign-journal.js";
 import { dirname, join } from "node:path";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { existsSync } from "node:fs";
@@ -1131,4 +1132,26 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
     expect(served.map((options) => options.bootstrapOnly)).toEqual([true]);
     expect(reset).not.toHaveBeenCalled();
   });
+});
+
+it.each(
+  ["staged", "deleting"].flatMap((phase) =>
+    ["missing", "empty", "short"].map((shape) => [phase, shape]),
+  ),
+)("protects pending pages on %s reset (%s)", async (phase, shape) => {
+  const box = await halfAdoptedBox();
+  if (phase === "staged") await stageResetRequest(box.stateDir, box.operationId);
+  else
+    await writeFile(
+      join(box.stateDir, "reset-request.json"),
+      JSON.stringify({ version: 2, removedSpareId: NODE_ID, phase }),
+    );
+  const file = join(box.venueDir, "venue.db");
+  if (shape === "missing") await rm(file);
+  else await writeFile(file, shape === "short" ? "x" : "");
+  foreignWal(file + "-wal", "page-1");
+  const unchanged = unchangedVenue(file);
+  const reset = phase === "staged" ? runStagedReset : runRemovedSpareReset;
+  expect(await reset({ ...box, log: vi.fn() })).toBe(false);
+  unchanged();
 });

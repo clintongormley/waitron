@@ -487,10 +487,6 @@ declare module "@waitron/shared" {
      * writes them to the recovery state.
      */
     "server.entry_arguments_refused": Record<string, never>;
-    /**
-     * The database could not be reached. Nothing constructs it; `classifyBootFailure`
-     * (`boot-failure.ts`) returns it and the recovery page has wording for it.
-     */
     "provisioning.database_unreachable": { attempts: number };
     /**
      * A driver failure whose message says the database lacks a table or column this image expects.

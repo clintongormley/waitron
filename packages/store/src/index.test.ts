@@ -1185,3 +1185,13 @@ it("keeps another store's commits and held reader protected after one store clos
     rmSync(directory, { recursive: true, force: true });
   }
 }, 15000);
+
+it("creates a fresh venue beside empty logs and shared memory", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "fresh-venue-"));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  for (const suffix of ["-wal", "-journal", "-shm"])
+    writeFileSync(join(directory, "venue.db" + suffix), suffix === "-shm" ? "leftover" : "");
+  const store = await openVenueStore({ directory, venueSchema, nodeSchema });
+  expect(tableNames(store.venue)).toEqual([]);
+  await store.close();
+});

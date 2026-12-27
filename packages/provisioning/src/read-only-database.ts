@@ -1,4 +1,4 @@
-import { immutableFileUrl, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
+import { SQLITE_HEADER_BYTES, immutableFileUrl, WAL_SUFFIX, SHM_SUFFIX } from "@waitron/store";
 import { constants, type Stats } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -43,8 +43,6 @@ export type InPlaceOpen =
   | { readonly kind: "short" }
   | { readonly kind: "no-shm" }
   | { readonly kind: "wal-header" };
-
-const SQLITE_HEADER_BYTES = 100;
 
 /**
  * Opens the WAL database at `path` read-only where it is, so committed pages that sit only in its

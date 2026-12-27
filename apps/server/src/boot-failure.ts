@@ -1,3 +1,4 @@
+import { IncompleteVenueError } from "@waitron/store";
 import { firstCodeInCauseChain, diskFullIn, isAppError, sqliteFailureOf } from "@waitron/shared";
 import "./errors.js";
 import { freeBytes, type Statfs } from "./free-bytes.js";
@@ -30,6 +31,7 @@ const UNREACHABLE = new Set(UNREACHABLE_RESULT_CODES);
  */
 export function classifyBootFailure(error: unknown): string {
   if (diskFullIn(error)) return "storage.disk_full";
+  if (error instanceof IncompleteVenueError) return "provisioning.database_unreachable";
   if (isAppError(error)) return error.code;
   const failure = sqliteFailureOf(error);
   if (failure !== null) {

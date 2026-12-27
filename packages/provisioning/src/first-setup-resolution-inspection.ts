@@ -1,4 +1,5 @@
 import {
+  venuePageRisk,
   CLOUD_REPLACEMENT_FILE,
   TRADING_ENV_FILE,
   FIRST_SETUP_FILE,
@@ -130,6 +131,8 @@ async function inspectDatabase(
   requiredSets: readonly string[],
 ): Promise<Pick<FirstSetupInspection, "database" | "emptyDatabase">> {
   if (file.status === "missing") return { database: "missing", emptyDatabase: false };
+  if (venuePageRisk(join(roots.venueDir, VENUE_FILE)))
+    return { database: "unreadable", emptyDatabase: false };
   if (file.status !== "present") return { database: "unreadable", emptyDatabase: false };
   let connection: DatabaseSync | undefined;
   try {

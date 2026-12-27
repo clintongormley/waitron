@@ -206,21 +206,24 @@ it("a normal start's failure after waiting for its peers reaches the returned ha
   await expect(handle.failedLater).rejects.toBe(failure);
 });
 
-it("an ordinary filesystem refusal still belongs to strict boot", async () => {
+it("direct entry serves recovery when a file blocks the venue directory", async () => {
   const f = await torn();
   const file = join(f.root, "file");
   await writeFile(file, "ordinary path error");
   const boot = vi.fn(async () => {
     throw new Error("strict filesystem refusal");
   });
-  await expect(
-    entry.startServerOrFirstSetupResolution(
-      { WAITRON_STATE_DIR: f.stateDir, WAITRON_VENUE_DIR: join(file, "venue") },
-      {},
-      { startServer: boot },
-    ),
-  ).rejects.toThrow("strict filesystem refusal");
-  expect(boot).toHaveBeenCalledOnce();
+  const serveResolution = vi.fn<(app: Hono) => ReturnType<typeof stopped>>(stopped);
+  await entry.startServerOrFirstSetupResolution(
+    { WAITRON_STATE_DIR: f.stateDir, WAITRON_VENUE_DIR: join(file, "venue") },
+    {},
+    { startServer: boot, serveResolution },
+  );
+  expect(boot).not.toHaveBeenCalled();
+  const reply = await serveResolution.mock.calls[0]![0].request("/recovery-api/status");
+  expect(reply.status).toBe(200);
+  const lastErrorCode = "provisioning.database_unreachable";
+  expect(await reply.json()).toMatchObject({ level: "recovery", lastErrorCode });
 });
 
 it("rechecks the unfinished database after taking the startup locks", async () => {

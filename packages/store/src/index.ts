@@ -1,5 +1,5 @@
-import { VENUE_FILE, NODE_FILE } from "./state-layout.js";
-import { lstatSync } from "node:fs";
+import { JOURNAL_SUFFIX, WAL_SUFFIX, VENUE_FILE, NODE_FILE } from "./state-layout.js";
+import { closeSync, constants, lstatSync, openSync, readSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -54,6 +54,44 @@ export {
   setVenueWatchdogLogFile,
 } from "./venue-liveness.js";
 import { createWriteQueue } from "./write-queue.js";
+
+export const SQLITE_HEADER_BYTES = 100;
+
+// Even a read-only SQLite open can delete the only copy of uncheckpointed invoices.
+export function venuePageRisk(file: string): "missing-journal-only" | "unreadable" | null {
+  const stat = (name: string) => lstatSync(name, { throwIfNoEntry: false });
+  try {
+    const main = stat(file);
+    if (main && main.size >= SQLITE_HEADER_BYTES) return null;
+    if (stat(file + WAL_SUFFIX)?.size) return "unreadable";
+    const name = file + JOURNAL_SUFFIX;
+    const journal = stat(name);
+    if (!journal?.size) return null;
+    if (!main?.size && journal.isFile() && journal.size >= 512) {
+      const fd = openSync(name, constants.O_RDONLY | constants.O_NOFOLLOW);
+      try {
+        // Before the first sync SQLite leaves the magic and record count zero.
+        const h = Buffer.alloc(28);
+        if (
+          readSync(fd, h) === h.length &&
+          (h.subarray(0, 12).equals(Buffer.alloc(12)) ||
+            h.toString("hex", 0, 8) === "d9d505f920a163d7") &&
+          h.readUInt32BE(16) === 0 &&
+          h.readUInt32BE(20) === journal.size &&
+          h.readUInt32BE(24) >= 512
+        )
+          return null;
+      } finally {
+        closeSync(fd);
+      }
+    }
+    return main ? "unreadable" : "missing-journal-only";
+  } catch {
+    return "unreadable";
+  }
+}
+
+export class IncompleteVenueError extends Error {}
 
 export class MissingNodeFileError extends Error {
   override name = "MissingNodeFileError";
@@ -270,7 +308,9 @@ export async function openVenueStore<
       !lstatSync(join(config.directory, NODE_FILE), { throwIfNoEntry: false })?.isFile()
     )
       throw new MissingNodeFileError();
-    venueFile = await openBoth(join(config.directory, VENUE_FILE));
+    const file = join(config.directory, VENUE_FILE);
+    if (venuePageRisk(file)) throw new IncompleteVenueError("Incomplete venue database");
+    venueFile = await openBoth(file);
     nodeFile = await openBoth(join(config.directory, NODE_FILE));
   } catch (error) {
     // The refusal is what the caller needs to see, never a failure from closing up after it.

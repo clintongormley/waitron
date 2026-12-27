@@ -1,6 +1,6 @@
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
+import { venuePageRisk, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
@@ -13,6 +13,7 @@ import {
   canonicalFirstSetupDirectory,
   classifyStartAgainRefusal,
   finishStartAgainDeletion,
+  readRestoreFlowPhase,
   recordedStartAgainMove,
   resumeStartAgainSetAside,
   rootRelativePath,
@@ -82,6 +83,22 @@ export async function resolveFirstSetupEntry(
 ) {
   const refused = await refusedAtStart(roots, environment);
   if (refused !== undefined) return refused;
+  const risk = venuePageRisk(join(roots.venueDir, VENUE_FILE));
+  if (risk) {
+    const phase = await readRestoreFlowPhase(roots.stateDir);
+    if (phase === "staged" || phase === "placing")
+      return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
+    if (risk === "missing-journal-only") {
+      const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
+      const pair = await host.store.readResumable().catch(() => null);
+      if (pair && !pair.publicationComplete)
+        return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
+    }
+    const code = "provisioning.database_unreachable";
+    const error = new AppError(code, { attempts: 0 });
+    const refusal: StartRefused = { kind: "refused", code, roots, error };
+    return refusal;
+  }
   return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
 }
 
@@ -112,7 +129,7 @@ const START_REFUSALS = [
 
 type StartRefused = {
   kind: "refused";
-  code: (typeof START_REFUSALS)[number];
+  code: (typeof START_REFUSALS)[number] | "provisioning.database_unreachable";
   roots: FirstSetupRoots;
   error: AppError;
   survey?: Extract<StartAgainSurvey, { kind: "choice" }>;
