@@ -5,7 +5,7 @@ import { conjunctionList } from "@waitron/shared/src/list.js";
 import { formatMoney } from "@waitron/shared/src/money-format.js";
 import { moneySpacing } from "@waitron/shared/src/number-format.js";
 import { REPORT_MAIL_WORDS } from "./email/i18n/daily-report.js";
-import { shownRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
+import { shownRoleName as sharedRoleName } from "@waitron/shared/src/i18n/person-list-labels.js";
 import { ACCOUNT_EMAIL_WORDS } from "./email/i18n/account-email.js";
 import { mailTime } from "./email/mail-time.js";
 import { mailLanguage, mailWords } from "./email/i18n/mail-words.js";
@@ -113,6 +113,12 @@ type EmailRole = {
   builtInKey: "staff" | "supervisor" | "manager" | "admin" | null;
   name: string | null;
 };
+
+export const shownRoleName: (
+  role: EmailRole,
+  venueRoles: readonly EmailRole[],
+  locale: string,
+) => { name: string; qualifier?: string; label: string } = sharedRoleName;
 
 export function accountEmail(
   defaults: WaitronDefaults,
