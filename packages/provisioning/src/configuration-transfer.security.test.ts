@@ -107,7 +107,7 @@ it("keeps saved tips when the live copy changes the payment providers", async ()
 describe("going live", () => {
   const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-  it("keeps a manually paired print agent active and a revoked local agent off", async () => {
+  it("keeps the manual print agent active, leaves the revoked one off and disables another box’s agent", async () => {
     const { nodeId: practiceNodeId } = await seed();
     const { nodeId: liveNodeId } = await seed(live.db);
     const remoteNodeId = randomUUID();

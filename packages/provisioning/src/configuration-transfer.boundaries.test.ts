@@ -111,7 +111,7 @@ it.each([
 
 it.each([
   {
-    fields: { contentLanguages: { defaultLanguage: "en" } },
+    fields: { contentLanguages: undefined },
     error: { code: "content.languages_invalid" },
   },
   {
