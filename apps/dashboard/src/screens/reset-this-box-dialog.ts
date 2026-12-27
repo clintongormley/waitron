@@ -100,6 +100,7 @@ export class ResetThisBoxDialog extends LitElement {
         this.waiting = false;
         if (!isBoxBrowser()) this.busy = false;
       });
+      this.busy = true;
     } catch (error) {
       if (signal.aborted) return;
       const code = codeOf(error);
@@ -107,7 +108,6 @@ export class ResetThisBoxDialog extends LitElement {
         code === "membership.self_reset_unavailable"
           ? resetThisBoxRefusal((error as { params?: { reason?: unknown } }).params?.reason)
           : codeMessage(code);
-    } finally {
       this.busy = false;
     }
   }

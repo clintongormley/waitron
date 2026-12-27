@@ -64,6 +64,20 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
   });
 });
 
+it.each(["Chrome", "WaitronBox"])("keeps Close hidden when Setup opens on %s", async (agent) => {
+  vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
+  const { el, root, field, confirm, sendsReset } = await mount();
+  sendsReset.mockResolvedValue({ setupUrl: "#setup" });
+  vi.spyOn(window, "fetch").mockResolvedValue(Response.json({ provisioned: false }));
+  await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
+  const open = vi.fn((event: NavigateEvent) => event.preventDefault());
+  navigation.addEventListener("navigate", open, { once: true });
+  confirm.click();
+  await vi.waitFor(() => expect(open).toHaveBeenCalledOnce());
+  await el.updateComplete;
+  expect(root.querySelector("wt-button")).toBeNull();
+});
+
 it.each(["Chrome", "WaitronBox"])("waits through a slow reset on %s", async (agent) => {
   vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
   const setupUrl = "/setup";
