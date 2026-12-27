@@ -71,7 +71,7 @@ export async function saveCounterAdditions(options: CounterPlacementOptions, par
     store.markSaved(saved.revision);
     store.markPersisted();
     options.commitBasket(options.basketPayload());
-    options.counterBillBalance.refresh();
+    options.counterBillBalance.refresh("dishes");
     options.sentBalance.refresh();
     void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
     if (saved.invoice) {

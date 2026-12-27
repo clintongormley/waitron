@@ -72,8 +72,7 @@ Escolle **Cobra** para cobrar toda a conta de Mostrador ou unha parte. Ao princi
 **Conta enteira**. Podes introducir un importe, repartir a conta a partes iguais ou escoller
 artigos. Comproba o importe **Por pagar** e responde ás preguntas sobre o tícket. Escolle **Cobra**
 para poñer en marcha o lector conectado ou **Efectivo** para introducir canto che entregou o
-cliente. Comproba **Pagado** e **Por pagar** debaixo do pedido antes do seguinte cobramento. Ao engadir un prato, segues vendo **Pagado** e **Ver os pagamentos** mentres o servidor actualiza o total.
-O total
+cliente. Comproba **Pagado** e **Por pagar** debaixo do pedido antes do seguinte cobramento. O total
 inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparecer cando quede algo por
 pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
 casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.

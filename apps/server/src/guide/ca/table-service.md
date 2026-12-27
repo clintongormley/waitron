@@ -66,7 +66,6 @@ Tria **Cobra** per cobrar tot el compte del Taulell o una part. D’entrada hi h
 Pots introduir un import, repartir-lo a parts iguals o triar articles. Comprova **Per pagar** i respon les preguntes
 sobre el tiquet. Tria **Cobra** per activar el lector connectat o **Efectiu** per indicar l’import que t’ha
 donat el client. Abans del cobrament següent, comprova **Pagat** i **Queda per pagar** a sota de la comanda.
-Quan afegeixes un plat, continues veient **Pagat** i **Mostra els pagaments** mentre el servidor actualitza el total.
 El total inclou tot el que hi afegeixis. Si has cobrat de més per una comanda, **Cobra** torna a aparèixer quan hi ha
 un import pendent. Per retornar un excés de cobrament o quedar-te’l com a propina després d’editar la comanda,
 fes servir el botó de tornar enrere del navegador per desar els canvis i torna a obrir la comanda.

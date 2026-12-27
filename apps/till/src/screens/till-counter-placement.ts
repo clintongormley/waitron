@@ -397,7 +397,7 @@ export class TillCounterPlacement {
       options.changedDish.done();
       if (movedOn()) return false;
       options.store.markSaved(saved.revision);
-      options.counterBillBalance.refresh();
+      options.counterBillBalance.refresh("dishes");
       options.commitBasket(payload);
       if (saved.invoice !== undefined) {
         options.setResult(saved.invoice);
