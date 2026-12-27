@@ -59,6 +59,12 @@ export const ask = (path = "/health", asked: RequestInit = {}): Promise<number> 
   fetched(path, asked, ({ status }) => status);
 export const read = (path: string, asked: RequestInit): Promise<unknown> =>
   fetched(path, asked, (answer) => answer.json());
+/** What the running server answers, with its status. */
+export const answer = (path: string, asked: RequestInit = {}) =>
+  fetched(path, asked, async (got) => ({
+    status: got.status,
+    body: (await got.json()) as unknown,
+  }));
 /** Starts the real server on the folder as it is, and stops it once it has answered. */
 export async function started(...asked: Parameters<typeof ask>): Promise<number> {
   const server = await startServer(await boxEnv(), env, { boxHost: synchronisedBoxHost() });

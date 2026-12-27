@@ -1,0 +1,76 @@
+import "./errors.js";
+import type { Context, Hono } from "hono";
+import type { Database } from "@waitron/db";
+import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
+import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
+import { parseEmailSettings } from "./email-settings-api.js";
+import type { ServerGoLive } from "./go-live-boot.js";
+import type { GoLiveRequest } from "./go-live-build.js";
+import type { Logger } from "./logger.js";
+import { requireNodeOperationHttps } from "./node-operation-https.js";
+import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
+import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
+import { asObject, invalidRequest } from "./setup-request-fields.js";
+
+const GO_LIVE_PATH = "/api/box/go-live";
+
+const run = createErrorBoundary(
+  {
+    "management_session.required": 401,
+    "management_session.expired": 401,
+    "management_session.proof_required": 403,
+    "person.suspended": 403,
+    "authorization.not_permitted": 403,
+    "node.operation_page_required": 403,
+    "go_live.refused": 409,
+  },
+  "go_live.failed",
+);
+
+/** What setup's form checks of the same details. A certificate or a mail server left out is the one
+ * practice has saved. */
+async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId" | "sessionId">> {
+  const { venue: typed, aeatCert, email } = asObject(raw, "body");
+  const venue = parseVenueDetails(typed);
+  const { provisioningSecret } = checkVenueDetails(venue, "live");
+  if (aeatCert !== undefined) {
+    if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
+    await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
+  }
+  if (email !== undefined) parseEmailSettings(asObject(email, "email"));
+  return { venue, aeatCert, email };
+}
+
+export function mountGoLiveApi(
+  app: Hono,
+  { db, goLive }: { db: Database; goLive: Pick<ServerGoLive, "start" | "view"> },
+  log: Logger,
+): void {
+  async function authorize(c: Context): Promise<string> {
+    c.header("Cache-Control", "no-store");
+    requireNodeOperationHttps(c);
+    const managementSessionId = requireManagementSession(c);
+    const permission = "system.manage";
+    await authorizeManager(db, { managementSessionId, permission, touch: false });
+    return managementSessionId;
+  }
+
+  app.get(GO_LIVE_PATH, (c) =>
+    run(c, log, async () => {
+      await authorize(c);
+      return c.json(goLive.view());
+    }),
+  );
+
+  app.post(GO_LIVE_PATH, (c) =>
+    run(c, log, async () => {
+      const token = await authorize(c);
+      const noCode = { allowRecoveryCode: false };
+      const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, noCode);
+      const details = await parseDetails(await readFirstFiscalBody(c));
+      // Stopping practice waits for this request to be answered.
+      goLive.start({ personId, sessionId: sessionRowId, ...details });
+      return c.json(goLive.view(), 202);
+    }),
+  );
+}
