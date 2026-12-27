@@ -1,6 +1,11 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { type PrinterTarget, type Transport, isBluetoothAddress } from "@waitron/print-agent";
+import {
+  PrintSendError,
+  type PrinterTarget,
+  type Transport,
+  isBluetoothAddress,
+} from "@waitron/print-agent";
 
 /** Fallback for devices that advertise no unambiguous serial channel. */
 export const RFCOMM_CHANNEL = 1;
@@ -83,7 +88,7 @@ export class RfcommTransport implements Transport {
         this.python,
         args,
         { timeout: limit, killSignal: "SIGKILL", maxBuffer: 1_048_576, encoding: "utf8" },
-        (error, _stdout, stderr) => {
+        (error, stdout, stderr) => {
           if (error === null) {
             this.channels.set(address, channel);
             return resolve();
@@ -105,7 +110,12 @@ export class RfcommTransport implements Transport {
               .map((line) => line.trim())
               .filter((line) => line !== "")
               .at(-1) ?? `the Bluetooth helper exited with ${error.code ?? error.signal}`;
-          reject(new Error(`bluetooth printer ${printer.id}: ${reason}`));
+          const failure = new Error(`bluetooth printer ${printer.id}: ${reason}`);
+          reject(
+            error.code === 1 && stdout === "print_job.could_not_connect\n"
+              ? new PrintSendError("print_job.could_not_connect", failure)
+              : failure,
+          );
         },
       );
       // A helper that exits before reading everything breaks the pipe; its exit status reports why.

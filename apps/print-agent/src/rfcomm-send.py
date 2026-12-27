@@ -16,7 +16,11 @@ def main() -> int:
     try:
         with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as sock:
             sock.settimeout(timeout)
-            sock.connect((address, channel))
+            try:
+                sock.connect((address, channel))
+            except OSError:
+                print("print_job.could_not_connect")
+                raise
             sock.sendall(data)
     except OSError as error:
         print(f"rfcomm {address} channel {channel}: {error}", file=sys.stderr)

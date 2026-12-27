@@ -1,10 +1,16 @@
 import { EventEmitter } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FakeSink, NetworkTcpTransport, RoutingTransport, UsbTransport } from "./transport.js";
+import {
+  FakeSink,
+  NetworkTcpTransport,
+  RoutingTransport,
+  UsbTransport,
+  printSendFailureCode,
+} from "./transport.js";
 import type { PrinterTarget, Transport } from "./transport.js";
 
 function target(overrides: Partial<PrinterTarget>): PrinterTarget {
@@ -192,11 +198,21 @@ describe("UsbTransport", () => {
     const dir = await mkdtemp(join(tmpdir(), "waitron-usb-"));
     cleanups.push(() => rm(dir, { recursive: true, force: true }));
     const devicePath = join(dir, "lp0");
+    await writeFile(devicePath, "");
     await new UsbTransport().send(
       target({ transport: "usb", devicePath }),
       new Uint8Array([0x1d, 0x56, 0x00]),
     );
     expect([...(await readFile(devicePath))]).toEqual([0x1d, 0x56, 0x00]);
+  });
+
+  it("reports a disconnect if the USB device disappears after discovery", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "waitron-usb-"));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+    const printer = target({ transport: "usb", devicePath: join(dir, "lp0") });
+    expect(
+      await new UsbTransport().send(printer, new Uint8Array([1])).catch(printSendFailureCode),
+    ).toBe("print_job.could_not_connect");
   });
 
   it("rejects a usb printer with no device path", async () => {

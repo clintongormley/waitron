@@ -70,6 +70,7 @@ export {
   DEFAULT_TCP_TIMEOUT_MS,
   FakeSink,
   NetworkTcpTransport,
+  PrintSendError,
   RoutingTransport,
   UsbTransport,
   isPrintSendFailureCode,
