@@ -543,7 +543,7 @@ En el servidor principal, abre **Sistema → Servicios Cloud**, desactiva **Acce
 y confirma con **Desactivar**. Elige **Cancelar** para mantenerlo activado.
 Los demás servicios de Cloud siguen conectados.
 
-El estado bajo **Acceso remoto** es la opción que has guardado. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
+El interruptor **Acceso remoto** muestra la opción que has guardado. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
 Si durante cinco minutos el servidor detecta que es posible que los clientes no puedan abrir tu carta en línea, la campana te avisa e **Ir a Servicios Cloud** abre esta página.

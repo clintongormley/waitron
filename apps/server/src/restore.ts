@@ -433,7 +433,7 @@ async function placeValidated(
 ): Promise<void> {
   const { log } = deps;
   // Before the identity is set aside, so a refusal here leaves it where it was.
-  await clearOutsideDashboardForRestore(deps.stateDir);
+  await clearOutsideDashboardForRestore(deps.stateDir, log);
   await removeReplacedResetMarker(deps.stateDir);
   await deleteBackupRoomNote(deps.stateDir);
   let staged: StagedSecrets | undefined;

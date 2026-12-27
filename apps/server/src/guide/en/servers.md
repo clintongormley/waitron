@@ -488,7 +488,7 @@ the menu and the printed QR codes no longer open it. If you opened the Dashboard
 On the main box, open **System → Cloud services**, switch off **Remote access** and confirm
 with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.
 
-The state under **Remote access** is your saved choice. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
+The **Remote access** switch shows your saved choice. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
 
 If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
 

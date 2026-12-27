@@ -8,6 +8,7 @@ import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
 import {
   whileCloudBusy,
+  outsideInstallation,
   installationFixture,
   type ServiceState,
 } from "../test/cloud-installation-fixture.js";
@@ -96,10 +97,7 @@ it("shares the production public origin only while its assigned upstream certifi
 
 it("keeps outside Dashboard access on only for the same box and clears it with Remote access", async () => {
   const hostname = "staff.example.test";
-  const f = await installationFixture(undefined, {
-    environment: "production",
-    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
-  });
+  const f = await outsideInstallation(hostname);
   const options = { ...f.options, nodeId: randomUUID() };
   const client = createCloudConnection(options);
   const allow = async () => {};

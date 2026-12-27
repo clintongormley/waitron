@@ -546,7 +546,7 @@ Al servidor principal, obre **Sistema → Serveis al núvol**, desactiva **Accé
 i confirma amb **Desactiva**. Tria **Cancel·la** per mantenir-lo activat.
 Els altres serveis de Cloud continuen connectats.
 
-L’estat sota **Accés remot** indica la tria desada. Si falla un canvi, revisa la tria desada i actualitza
+L’interruptor **Accés remot** mostra la tria desada. Si falla un canvi, revisa la tria desada i actualitza
 l’estat per tornar a provar la connexió. A **Més**, si atures l’accés a Cloud, atures tots
 els serveis de Cloud.
 

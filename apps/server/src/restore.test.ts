@@ -59,7 +59,7 @@ import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { readModuleConfig } from "./module-config.js";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { REPLACED_RESET_FILE } from "@waitron/store";
-import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { outsideInstallation } from "../test/cloud-installation-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { ALL_MODULES } from "./modules.js";
 import { finishReplacedReset } from "./replaced-reset.js";
@@ -453,10 +453,7 @@ setInterval(() => db, 1000);`;
   });
   it("switches off only outside Dashboard access when restoring on the same box", async () => {
     const hostname = "staff.example.test";
-    const f = await installationFixture(undefined, {
-      environment: "production",
-      remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
-    });
+    const f = await outsideInstallation(hostname);
     try {
       const options = { ...f.options, nodeId: T.nodeId };
       const client = createCloudConnection(options);
@@ -477,6 +474,13 @@ setInterval(() => db, 1000);`;
     } finally {
       await f.close();
     }
+  });
+
+  it("restores even when the local Cloud connection contains invalid JSON", async () => {
+    await mkdir(join(stateDir, "cloud"), { recursive: true });
+    await writeFile(join(stateDir, "cloud/connection.json"), "{", { mode: 0o600 });
+    await restoreFromArtifact(deps());
+    await expectVenueRestored();
   });
 
   it("places the archive's database at venue.db and writes the secrets", async () => {

@@ -3,8 +3,7 @@ import { DashboardApi } from "../api/client.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import type { CloudServicesScreen } from "./cloud-services-screen.js";
-import "./cloud-services-screen.js";
+import { CloudServicesScreen } from "./cloud-services-screen.js";
 
 afterEach(cleanupWidgets);
 
@@ -143,7 +142,7 @@ it.each([false, true])(
     expect(root.textContent).toContain(unavailable);
     if (!enabled) expect(button).toBeNull();
     else {
-      button.click();
+      button.shadowRoot!.querySelector("input")!.click();
       await expect.poll(() => writes).toEqual([false]);
       await expect.poll(() => root.getElementById("outside-dashboard")).toBeNull();
     }
@@ -181,9 +180,27 @@ it("shows people without an app before enabling, links the address and turns off
   await expect.poll(() => link()?.target).toBe("_blank");
   expect(link()?.textContent?.trim()).toBe("staff.example.test");
   expect(input.checked).toBe(true);
-  button.click();
+  await expect.poll(() => button.matches(":focus-within")).toBe(true);
+  input.click();
   await expect.poll(() => writes).toEqual([true, false]);
   await expect.poll(link).toBeNull();
+});
+
+it("waits for the address and shows only the error if the read fails", async () => {
+  const { root, button, el } = await outside(false, true);
+  let fail!: (error: Error) => void;
+  el.api.getCloudStatus = () =>
+    new Promise((_, reject) => {
+      fail = reject;
+    });
+  button.shadowRoot!.querySelector("input")!.click();
+  await expect.poll(() => root.getElementById("outside-confirm")).not.toBeNull();
+  root.getElementById("outside-confirm")!.click();
+  await expect.poll(() => button.checked).toBe(true);
+  expect.soft(root.textContent).not.toContain(unavailable);
+  fail(new TypeError("Connection closed"));
+  await expect.poll(() => root.querySelector(".form-message")?.textContent?.trim()).toBeTruthy();
+  expect(root.textContent).not.toContain(unavailable);
 });
 
 it("starts on Cancel and returns focus to the outside switch", async () => {
@@ -220,6 +237,7 @@ it("requests administrator sign-in here before revealing names", async () => {
   button.click();
   const signIn = () => root.getElementById("outside-sign-in");
   await expect.poll(() => signIn() || asked).toBeTruthy();
+  expect(button.matches(":focus-within")).toBe(true);
   expect(asked).toBe(false);
   expect(root.textContent).toContain("Signing in as an administrator signs you out here first.");
   signIn()!.click();

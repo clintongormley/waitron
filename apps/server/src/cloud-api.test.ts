@@ -54,7 +54,11 @@ import { mountCloudApi } from "./cloud-api.js";
 import { outsideCookie, setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import type { ReplacementView } from "./cloud-replacement.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
-import { whileCloudBusy, installationFixture } from "../test/cloud-installation-fixture.js";
+import {
+  whileCloudBusy,
+  installationFixture,
+  outsideInstallation,
+} from "../test/cloud-installation-fixture.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -838,10 +842,7 @@ it.each(["prepare", "check", "reissue"] as const)(
 );
 it("requires an administrator for both outside Dashboard changes and fresh proof and an app to enable", async () => {
   const hostname = "staff.example.test";
-  const f = await installationFixture(undefined, {
-    environment: "production",
-    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
-  });
+  const f = await outsideInstallation(hostname);
   try {
     const connection = createCloudConnection({ ...f.options, nodeId: randomUUID() });
     await connection.refresh();
@@ -900,13 +901,20 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, who.session));
     const stale = await outsideCookie(suite.db, who.id);
     expect(await (await send(true)).json()).toMatchObject({ outsideDashboardEnabled: true });
-    const statusView = async () =>
-      (
-        await app.request("/management-api/cloud/status", { headers: { cookie: who.cookie } })
-      ).json();
-    expect(await statusView()).not.toHaveProperty("outsideDashboardHostname");
-    installed = hostname;
-    expect((await statusView()).outsideDashboardHostname).toBe(hostname);
+    const headers = {
+      cookie: who.cookie,
+      origin: managementOrigin,
+      "content-type": "application/json",
+    };
+    for (const action of ["status", "refresh"]) {
+      const request = action === "status" ? { headers } : { headers, method: "POST", body: "{}" };
+      const view = async () =>
+        (await app.request("/management-api/cloud/" + action, request)).json();
+      installed = "old.example.test";
+      expect(await view()).not.toHaveProperty("outsideDashboardHostname");
+      installed = hostname;
+      expect((await view()).outsideDashboardHostname).toBe(hostname);
+    }
     const outside = "https://" + hostname;
     expect((await send(false, outside, stale)).status).toBe(401);
     const current = await outsideCookie(suite.db, who.id);
@@ -963,10 +971,13 @@ it("lets a manager toggle only remote access, with the same origin and primary c
       app = new Hono();
     const connection = createCloudConnection(f.options);
     let primary = true;
+    const closeStreams = vi.fn();
+    const change = vi.spyOn(connection, "setRemoteAccess");
     mountCloudApi(
       app,
       {
         db: suite.db,
+        closeOutsideStreams: closeStreams,
         connection,
         managementOrigin: "https://venue.test",
         isPrimary: () => primary,
@@ -1006,6 +1017,7 @@ it("lets a manager toggle only remote access, with the same origin and primary c
     expect((await connection.status()).state).toBe("complete");
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, manager.session));
     expect((await (await send({ enabled: true })).json()).remoteAccessEnabled).toBe(true);
+    expect(closeStreams).toHaveBeenCalledBefore(change);
   } finally {
     await f.close();
   }
@@ -2168,10 +2180,7 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
 
 it("confirms Stop to the outside caller whose session it ends", async () => {
   const hostname = "staff.example.test";
-  const f = await installationFixture(undefined, {
-    environment: "production",
-    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
-  });
+  const f = await outsideInstallation(hostname);
   const connection = createCloudConnection({ ...f.options, nodeId: randomUUID() });
   const allow = async () => {};
   try {
@@ -2181,10 +2190,13 @@ it("confirms Stop to the outside caller whose session it ends", async () => {
     const manager = await person("manager");
     const app = new Hono();
     const close = vi.fn();
+    const closeStreams = vi.fn();
+    const change = vi.spyOn(connection, "revoke");
     mountCloudApi(
       app,
       {
         db: suite.db,
+        closeOutsideStreams: closeStreams,
         connection,
         managementOrigin: "https://venue.test",
         isPrimary: () => true,
@@ -2240,6 +2252,7 @@ it("confirms Stop to the outside caller whose session it ends", async () => {
       staff.request(origin + "/management-api/cloud/status", { headers: { cookie: token } });
     expect((await readStatus(await outsideCookie(suite.db, manager.id))).status).toBe(200);
     expect((await readStatus(cookie)).status).toBe(401);
+    expect(closeStreams).toHaveBeenCalledBefore(change);
   } finally {
     await f.close();
   }

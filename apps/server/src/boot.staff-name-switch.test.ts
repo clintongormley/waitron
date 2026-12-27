@@ -139,6 +139,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     const mail = [reports, notices, reminders].map((owner) => owner.mock.calls.at(-1)![0]);
     const links = () => Promise.all(mail.map((options) => options.outsideHostname?.()));
     expect.soft(await links()).toEqual([hostname, hostname, hostname]);
+    expect(await cloud.mock.calls.at(-1)![1].outsideHostname?.()).toBe(hostname);
     const role = roles.mock.results.at(-1)!.value.singletonRole;
     role.current = "secondary";
     expect.soft((await ask()).status).toBe(404);

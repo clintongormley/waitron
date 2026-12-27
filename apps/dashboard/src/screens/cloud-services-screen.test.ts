@@ -95,7 +95,7 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   expect(button()!.shadowRoot!.querySelector("label")?.textContent).toBe("Automatic error reports");
   expect(button()!.closest("section")!.textContent).not.toContain("Off");
   input().focus();
-  input().click();
+  await userEvent.keyboard(" ");
   await expect.poll(() => input().checked && !input().disabled).toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(button());
   expect(input().ariaLabel).toBe("Automatic error reports");
@@ -172,7 +172,9 @@ it("shows an example report while reporting is on or off, and keeps it after a c
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
   await expectNoA11yViolations(el);
   await closeReport(el);
-  click(el, "error-reports-toggle");
+  el.shadowRoot!.querySelector("#error-reports-toggle")!
+    .shadowRoot!.querySelector("input")!
+    .click();
   await expect
     .poll(() =>
       el.shadowRoot!.querySelector("wt-switch#error-reports-toggle")?.hasAttribute("checked"),

@@ -20,6 +20,7 @@ export const serviceRowStyles = css`
   }
   .switches .rows > :is(.form-message, .refusal-action, [data-test="cloud-error"]) {
     margin-inline: calc(var(--wt-space-4) + var(--wt-tap-min) + var(--wt-space-3)) var(--wt-space-4);
+    --wt-form-message-margin: 0 0 var(--wt-space-3);
     width: auto;
     margin-block-start: var(--wt-space-2);
   }
@@ -237,11 +238,15 @@ export function switchRow(options: {
       .checked=${loading && !asks ? !enabled : enabled}
       .disabled=${busy || !toggle}
       aria-busy=${loading}
-      @click=${(event: MouseEvent) => {
-        // Keep the native checkbox and track together while a question is open.
-        event.preventDefault();
-        if (!busy) toggle?.();
-      }}
+      @click=${
+        asks
+          ? (event: MouseEvent) => {
+              event.preventDefault();
+              if (!busy) toggle?.();
+            }
+          : nothing
+      }
+      @wt-change=${asks ? nothing : toggle}
     ></wt-switch
     >${loading ? html`<wt-spinner decorative></wt-spinner>` : nothing}</span
   >`;

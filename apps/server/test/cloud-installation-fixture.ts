@@ -304,6 +304,13 @@ export async function installationFixture(
   };
 }
 
+export function outsideInstallation(staffHostname: string) {
+  return installationFixture(undefined, {
+    environment: "production",
+    remoteAccess: () => ({ state: "ready", configuration: { staffHostname } }),
+  });
+}
+
 export async function whileCloudBusy<T>(
   client: CloudConnection,
   stop: () => Promise<T>,

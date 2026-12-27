@@ -113,10 +113,19 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   const primary = () => {
     if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
   };
-  const importedMenus = async (state: string) => {
+  const dashboardStatus = async <T extends { state: string; outsideDashboardHostname?: string }>(
+    status: T,
+  ) => {
+    if (
+      status.outsideDashboardHostname &&
+      status.outsideDashboardHostname !== (await deps.outsideHostname?.())
+    )
+      delete status.outsideDashboardHostname;
+
     const { skippedMenus, preparation } = (await readSettings(deps.db, VENUE_SETTINGS)).doc;
     return {
-      skippedMenus: state === "complete" ? skippedMenus : undefined,
+      ...status,
+      skippedMenus: status.state === "complete" ? skippedMenus : undefined,
       endingMenus: preparation && (await menusLosingTheirAddress(deps.db, preparation)),
     };
   };
@@ -241,11 +250,6 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         code: "",
         configured: false,
       };
-      if (
-        status.outsideDashboardHostname &&
-        status.outsideDashboardHostname !== (await deps.outsideHostname?.())
-      )
-        delete status.outsideDashboardHostname;
       let replacement = null;
       let replacementPending = false;
       let replacementError: string | null = null;
@@ -260,8 +264,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       const errorReportsEnabled = await deps.errorReports?.enabled();
       await authorize(c, true);
       return c.json({
-        ...status,
-        ...(await importedMenus(status.state)),
+        ...(await dashboardStatus(status)),
         ...(errorReportsEnabled === undefined
           ? {}
           : { errorReportsEnabled, ...errorReportExampleField() }),
@@ -375,8 +378,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           : { state: "not_connected", code: "" };
         const replacementApproval = (await deps.replacement.approval()) ?? null;
         return c.json({
-          ...status,
-          ...(await importedMenus(status.state)),
+          ...(await dashboardStatus(status)),
           replacement,
           replacementPending: true,
           replacementApproval,
@@ -467,8 +469,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         else await endOutsideSessions(c);
       });
       return c.json({
-        ...status,
-        ...(await importedMenus(status.state)),
+        ...(await dashboardStatus(status)),
         configured: true,
         isPrimary: deps.isPrimary(),
         isRemote: isRemoteStaffRequest(c),
@@ -572,8 +573,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
           });
         await authorize(c, true);
         return c.json({
-          ...result,
-          ...(await importedMenus(result.state)),
+          ...(await dashboardStatus(result)),
           configured: true,
           isPrimary: deps.isPrimary(),
           isRemote: isRemoteStaffRequest(c),

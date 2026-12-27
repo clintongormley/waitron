@@ -95,12 +95,14 @@ for (const [locale, on, off, theme] of [
         .toContain(codeMessage("cloud.busy"));
       await expect.poll(() => button()!.disabled).toBe(false);
       expect(input().checked).toBe(true);
+      const line = el.shadowRoot!.querySelector("[data-test=cloud-error] .form-message")!;
+      expect(getComputedStyle(line).marginTop).toBe("0px");
       refuse = false;
-      button()!.click();
+      input().click();
       await el.updateComplete;
       expect(confirmationOpen()).toBe(true);
       el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
-      button()!.click();
+      input().click();
       await expect.poll(() => writes.length).toBe(2);
       await el.updateComplete;
       expect(button()!.disabled).toBe(true);
@@ -118,14 +120,14 @@ for (const [locale, on, off, theme] of [
       el.shadowRoot!.getElementById("outside-dashboard")!.click();
       await el.updateComplete;
       expect(el.shadowRoot!.textContent).toContain(t("cloud.outside_unavailable"));
-      button()!.click();
+      input().click();
       await expect.poll(() => writes.length).toBe(3);
       finish(Response.json(status()));
       await expect.poll(() => input().checked && !input().disabled).toBe(true);
       expect(el.shadowRoot!.textContent).not.toContain(t("cloud.outside_unavailable"));
       expect(writes).toEqual([{ enabled: false }, { enabled: false }, { enabled: true }]);
       await expectNoA11yViolations(host);
-      button()!.click();
+      input().click();
       await el.updateComplete;
       expect(confirmationOpen()).toBe(true);
       expect(
@@ -257,7 +259,7 @@ for (const enabled of [false, true])
       api,
     });
     await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+    el.shadowRoot!.querySelector("#remote-access")!.shadowRoot!.querySelector("input")!.click();
     if (!enabled) {
       await el.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("#remote-off-confirm")!.click();
@@ -370,7 +372,7 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   await expect.poll(() => el.shadowRoot!.querySelector("#remote-access")).not.toBeNull();
   const dialog = () =>
     el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("#remote-off-dialog");
-  el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+  el.shadowRoot!.querySelector("#remote-access")!.shadowRoot!.querySelector("input")!.click();
   await expect.poll(() => dialog()?.open).toBe(true);
   expect(writes).toEqual([]);
   expect(dialog()!.getAttribute("description")).toContain(t("cloud.remote_menu_help"));
@@ -387,7 +389,7 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   el.shadowRoot!.querySelector<HTMLElement>("#remote-off-cancel")!.click();
   await stopped;
   expect(writes).toEqual([]);
-  el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+  el.shadowRoot!.querySelector("#remote-access")!.shadowRoot!.querySelector("input")!.click();
   await expect.poll(() => dialog()?.open).toBe(true);
   const confirmedClose = new Promise((resolve) =>
     dialog()!.addEventListener("wt-close", resolve, { once: true }),
@@ -398,7 +400,7 @@ it("asks before turning remote access off, and Cancel keeps it on, while turning
   await expect
     .poll(() => el.shadowRoot!.querySelector("#remote-access")?.hasAttribute("checked"))
     .toBe(false);
-  el.shadowRoot!.querySelector<HTMLElement>("#remote-access")!.click();
+  el.shadowRoot!.querySelector("#remote-access")!.shadowRoot!.querySelector("input")!.click();
   await expect.poll(() => writes).toEqual([{ enabled: false }, { enabled: true }]);
   expect(dialog()!.open).toBe(false);
 });

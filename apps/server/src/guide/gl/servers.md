@@ -241,7 +241,7 @@ No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso
 e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.
 Os demais servizos de Cloud seguen conectados.
 
-O estado baixo **Acceso remoto** indica a opción que gardaches. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
+O interruptor **Acceso remoto** mostra a opción que gardaches. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
 Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
 
