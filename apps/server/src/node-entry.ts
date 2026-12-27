@@ -83,7 +83,7 @@ import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./sta
 import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
-import { finishReplacedReset, readReplacedResetMarker } from "./replaced-reset.js";
+import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
 import { maskPersonalData } from "./log-personal-data.js";
 import { redactSecrets } from "./redact-secrets.js";
 import "./errors.js";
@@ -214,11 +214,7 @@ async function releaseSpareToStart(deps: EntryDeps): Promise<void> {
  *    judges a database nothing has migrated yet, which the one-directional comparison in
  *    `assertNotAhead` makes safe. On the start that places a handover's accepted copy, in
  *    `bootServer`, this check has already run on the old file; the handover's compare checked the copy.
- *    A reset from Servers or a replaced box (`finishReplacedReset`) or Start again on a removed
- *    spare (`runRemovedSpareReset`) runs after the full-disk clean-up and the spare's release, before
- *    first-setup resolution and the counter, so a wipe that fails restarts into another try rather
- *    than the page. While the replaced-box marker says it is wiping, any environment Move
- *    belongs to that reset.
+ *    While a reset is wiping, any environment Move belongs to that reset.
  * 5. After the staged restore, the start holds the venue folder from clearing set-aside folders
  *    until `startServer` settles or an earlier step throws, so another process's placement cannot
  *    run in between: one that failed with the old database set aside would leave no `venue.db`,
@@ -254,8 +250,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     throw new AppError("server.entry_arguments_refused", {});
   }
 
-  // While a reset is wiping, any Move record is that reset's own, and its wipe
-  // finishes it without clearing `recovery.json`.
+  // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
   let environmentMoveError: AppError | undefined;
   if (!wiping)
@@ -319,7 +314,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   await releaseSpareToStart(deps);
 
-  // Before admission and the counter: a failure restarts into another try, never the page.
+  let archiveFailure: ArchiveFailure | undefined;
   if (wiping)
     try {
       await finishReplacedReset(
@@ -337,7 +332,8 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         errorCode: codeOf(error),
         errno: errnoOf(error) ?? null,
       });
-      throw error;
+      if (!(error instanceof ArchiveFailure)) throw error;
+      archiveFailure = error;
     }
   else if (environmentMoveError === undefined)
     try {
@@ -351,6 +347,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     }
 
   const admission =
+    (archiveFailure ? { kind: "full" as const, roots: deps } : undefined) ??
     (environmentMoveError === undefined
       ? undefined
       : {
@@ -373,7 +370,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         statfs: deps.statfs,
       },
     ));
-  await finishTlsInstall(admission.roots.stateDir);
+  if (archiveFailure?.code !== "ENOTDIR") await finishTlsInstall(admission.roots.stateDir);
   const ignoredInBoxFiles: Partial<Record<BoxFile, string[]>> = {};
   const transportEnv = await loadBoxEnv(deps.baseEnv, admission.roots.stateDir, (file, names) => {
     ignoredInBoxFiles[file] = names;
@@ -403,7 +400,6 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       !isUnset(readVariable(transportEnv, "WAITRON_TLS_KEY_FILE")),
     notSetUp: isUnset(readVariable(transportEnv, "WAITRON_NODE_ID")),
   };
-  // Ordering 8 in the doc comment above.
   if (
     !(await stagedResetEmptiesTls(transport.stateDir)) &&
     (await needsConnectionBootstrap(transport, transportEnv))
@@ -429,19 +425,28 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     const lowest = await lowestFreeBytes([deps.stateDir, deps.venueDir, ...dirs], deps.statfs);
     belowFloor = (lowest ?? floor) < floor;
   }
-  let check: CountCheck;
-  if (belowFloor && !(check = await countWritable(rooted)).written) {
+  let check: CountCheck = { written: false, freeBytes: null };
+  if (archiveFailure) check.freeBytes = await lowestFreeBytes(dirs, deps.statfs);
+  if (admission.kind === "full" || (belowFloor && !(check = await countWritable(rooted)).written)) {
     const exit = deps.exit ?? DEFAULT_EXIT;
+    const current = await deps.readRecoveryState(rooted.stateDir);
+    const short = archiveFailure?.code === "ENOSPC";
+    const reset = archiveFailure && (!short || check.freeBytes !== 0);
+    const reason = short ? "reset.space" : "reset.archive_failed";
     await deps.serveRecovery(
       recoveryApp({
-        restore: {
-          roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
-          onFinished: async () => {
-            exit(0);
-          },
-        },
-        state: fullDiskAtStart(await deps.readRecoveryState(rooted.stateDir), now()),
-        uncounted: true,
+        restore: archiveFailure
+          ? undefined
+          : {
+              roots: { stateDir: rooted.stateDir, venueDir: rooted.venueDir },
+              onFinished: async () => {
+                exit(0);
+              },
+            },
+        state: reset
+          ? { ...withFailureCode(current, reason, now()), level: "recovery" }
+          : fullDiskAtStart(current, now()),
+        ...(reset ? { refusedAtStart: true } : { uncounted: true }),
         logDir: deps.logDir ?? join(rooted.stateDir, LOGS_DIR),
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
         onRetry: async () => {
@@ -453,7 +458,9 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       }),
       transport,
     );
-    deps.log("warn", "recovery.serving_disk_full", { freeBytes: check.freeBytes });
+    deps.log("warn", reset ? "recovery.reset_failed" : "recovery.serving_disk_full", {
+      freeBytes: check.freeBytes,
+    });
     return;
   }
 
@@ -564,7 +571,6 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   );
 }
 
-/** Serves through `serveRecovery`, on the address and port the box's tills and health check use. */
 export async function serveStartClockWaiting(
   app: Hono,
   opts: RecoveryServeOptions,

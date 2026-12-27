@@ -21,6 +21,7 @@ import {
   type StartAgainFinding,
 } from "./first-setup-start-again-deletion.js";
 import { readFirstSetupRecord, type FirstSetupState } from "./first-setup-state.js";
+import { interruptedVenueFiles, workingSecrets } from "./environment-recovery-move.js";
 import "./errors.js";
 
 export interface StartAgainEntry {
@@ -223,6 +224,9 @@ export async function surveyStartAgainLeftovers(roots: Roots): Promise<StartAgai
     if (!marked.has(`state:${SETUP_RECORD}`)) throw new Explain("setup record not marked");
     const markedState = marker.files.filter((file) => file.root === "state").map((f) => f.name);
     const drafts = draftsOf(findings, marked, markedState);
+    const extras = await interruptedVenueFiles(canonical);
+    await workingSecrets(canonical.stateDir, extras);
+    for (const piece of extras) drafts.push({ ...piece, why: "not-created", database: false });
     await setupRecordParses(canonical, marker.attemptId, marker.frozenDigest);
     if (drafts.length === 0) throw new Explain("nothing found");
     const budget = { left: START_AGAIN_ENTRY_LIMIT };

@@ -240,6 +240,8 @@ export {
 } from "./first-setup-start-again-set-aside.js";
 export {
   beginEnvironmentMove,
+  beginSetupMove,
+  archiveBeforeReset,
   resumeEnvironmentMove,
   finishEnvironmentMove,
   probeEnvironmentMove,

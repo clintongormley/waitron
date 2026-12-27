@@ -177,6 +177,7 @@ case "$1" in
           *) echo '{"errorCode":"server.entry_arguments_refused","event":"server.boot_failed"}'; exit 1 ;;
         esac
         [ "\${WT_READ_ERROR}" = "1" ] && exit 1
+        case "$args" in *"module-records handover problem-reports"*) [ "$WT_ARCHIVE_FAIL" = 1 ] && exit 1 ;; esac
         # Answered by what the command NAMES, so a read pointed at the wrong file reads empty.
         case "$args" in
           *venue.db*) echo "\${WT_DB_STAMP}" ;;
@@ -2276,7 +2277,11 @@ describe("waitron.sh install of a release", () => {
       /^compose run .*--entrypoint sh app -c find .* -exec rm -rf/.test(call),
     );
     expect(pull).toBeGreaterThanOrEqual(0);
-    expect(wipe).toBeGreaterThan(pull);
+    const archive = calls.findIndex((call) =>
+      call.includes("--entrypoint sh app -c set -e; umask 077; root="),
+    );
+    expect(archive).toBeGreaterThan(pull);
+    expect(wipe).toBeGreaterThan(archive);
     expect(calls.findIndex((call) => call.startsWith("compose up "))).toBeGreaterThan(wipe);
     expect(readFileSync(`${sb.log}.up-images`, "utf8")).toBe(
       `${signedApp}\n${signedAgent}\n${signedTunnel}\n`,
@@ -3675,6 +3680,10 @@ describe("waitron.sh reset", () => {
     const r = run(sb, ["reset", "--yes"]);
     expect(r.status).toBe(0);
     const calls = readFileSync(sb.log, "utf8");
+    expect(calls.indexOf("module-records handover problem-reports")).toBeGreaterThan(0);
+    expect(calls.indexOf("module-records handover problem-reports")).toBeLessThan(
+      calls.indexOf("docker volume rm"),
+    );
     for (const v of ["logs", "backups", "mailpit", "print_agent"]) {
       expect(calls).toMatch(new RegExp(`docker volume rm .*waitron_${v}\\b`));
     }
@@ -3708,11 +3717,20 @@ describe("waitron.sh reset", () => {
     );
   });
 
-  it("the reset's state clean-up keeps tls/ and records/ and removes the rest", () => {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
+  function resetCommands() {
+    const script = readFileSync(SCRIPT, "utf8");
+    const archive = script.match(
+      /-c '(set -e; umask 077; root=[^']*module-records handover problem-reports;[^']*cp -R [^']*)'/,
     );
-    expect(match).not.toBeNull();
+    const wipe = script.match(/-c '(find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/);
+    expect(archive).not.toBeNull();
+    expect(wipe).not.toBeNull();
+    expect(archive.index).toBeLessThan(wipe.index);
+    return archive[1] + "\n" + wipe[1];
+  }
+
+  it("the reset's state clean-up keeps tls/ and records/ and removes the rest", () => {
+    const command = resetCommands();
     const state = mkdtempSync(join(tmpdir(), "waitron-sh-state-"));
     dirs.push(state);
     mkdirSync(join(state, "tls"));
@@ -3729,7 +3747,7 @@ describe("waitron.sh reset", () => {
     writeFileSync(join(state, "flows/setup/record.json"), "{}");
     writeFileSync(join(state, "trading.env"), "WAITRON_ENV=preproduction\n");
     writeFileSync(join(state, ".leftover"), "x");
-    const r = spawnSync("sh", ["-c", match[1]], {
+    const r = spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, WAITRON_STATE_DIR: state },
       timeout: 10_000,
@@ -3741,10 +3759,7 @@ describe("waitron.sh reset", () => {
   });
 
   it("the reset's state clean-up keeps the Start again choices and the set-aside folder, and removes the guess counter", () => {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
-    );
-    expect(match).not.toBeNull();
+    const command = resetCommands();
     const state = mkdtempSync(join(tmpdir(), "waitron-sh-state-"));
     dirs.push(state);
     mkdirSync(join(state, "tls"));
@@ -3757,7 +3772,7 @@ describe("waitron.sh reset", () => {
     writeFileSync(join(state, "flows/setup/start-again-guesses.json"), "{}");
     mkdirSync(join(state, "flows/setup"), { recursive: true });
     writeFileSync(join(state, "flows/setup/record.json"), "{}");
-    const r = spawnSync("sh", ["-c", match[1]], {
+    const r = spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: process.env.PATH, WAITRON_STATE_DIR: state },
       timeout: 10_000,
@@ -3783,12 +3798,9 @@ describe("waitron.sh reset", () => {
    * Runs the reset's state clean-up over `state`. With `blocked`, a stand-in `rm` removes every
    * path it is handed but the one ending in `/<blocked>`, then fails, as a power cut part-way would.
    */
-  function cleanUp(state, blocked) {
-    const match = readFileSync(SCRIPT, "utf8").match(
-      /-c '(find "\$\{WAITRON_STATE_DIR:\?\}"[^']*)'/,
-    );
-    expect(match).not.toBeNull();
-    let path = process.env.PATH;
+  function cleanUp(state, blocked, binDir) {
+    const command = resetCommands();
+    let path = binDir ? binDir + delimiter + process.env.PATH : process.env.PATH;
     if (blocked !== undefined) {
       const realRm = spawnSync("sh", ["-c", "command -v rm"], { encoding: "utf8" }).stdout.trim();
       const bin = mkdtempSync(join(tmpdir(), "waitron-sh-rm-"));
@@ -3810,12 +3822,63 @@ describe("waitron.sh reset", () => {
       chmodSync(join(bin, "rm"), 0o755);
       path = `${bin}${delimiter}${path}`;
     }
-    return spawnSync("sh", ["-c", match[1]], {
+    return spawnSync("sh", ["-c", command], {
       encoding: "utf8",
       env: { PATH: path, WAITRON_STATE_DIR: state, BLOCKED: blocked ?? "" },
       timeout: 10_000,
     }).status;
   }
+
+  it("a failed archive stops reset before volume removal", () => {
+    const sb = sandbox();
+    installedBox(sb);
+    const result = run(sb, ["reset", "--yes"], { WT_ARCHIVE_FAIL: "1" });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      "this box was not reset: the information it has to keep could not be saved. Waitron is stopped on this box.",
+    );
+    const calls = readFileSync(sb.log, "utf8");
+    expect(calls).toContain("module-records handover problem-reports");
+    expect(calls).not.toMatch(/docker volume rm|! -name tls/);
+  });
+
+  it("archives local history before deleting state and continues after a cut between folders", () => {
+    const state = stateWith([]);
+    const names = ["module-records", "handover", "problem-reports"];
+    for (const name of names) {
+      mkdirSync(join(state, name));
+      writeFileSync(join(state, name, "one"), name);
+    }
+    const bin = mkdtempSync(join(tmpdir(), "waitron-cut-"));
+    dirs.push(bin);
+    writeFileSync(
+      join(bin, "cp"),
+      '#!/bin/sh\ncase "$2" in */handover) exit 1;; esac\nexec /bin/cp "$@"\n',
+      { mode: 0o755 },
+    );
+    writeFileSync(join(state, "spare-space"), "room");
+    expect(cleanUp(state, undefined, bin)).not.toBe(0);
+    expect(readdirSync(join(state, "records/set-aside"))).toEqual([]);
+    expect(existsSync(join(state, "spare-space"))).toBe(false);
+    expect(existsSync(join(state, "module-records"))).toBe(true);
+    expect(existsSync(join(state, "secrets.env"))).toBe(true);
+    expect(cleanUp(state)).toBe(0);
+    expect(readdirSync(state)).toEqual(["records"]);
+    const base = join(state, "records/set-aside");
+    const saved = readdirSync(base).map((stem) => join(base, stem, "state"));
+    for (const name of names) {
+      const files = saved.map((folder) => join(folder, name, "one")).filter(existsSync);
+      expect(files).toHaveLength(1);
+      for (const file of files) expect(readFileSync(file, "utf8")).toBe(name);
+    }
+  });
+
+  it("a broken problem reports folder does not prevent reset", () => {
+    const state = stateWith([]);
+    writeFileSync(join(state, "problem-reports"), "broken");
+    expect(cleanUp(state)).toBe(0);
+    expect(existsSync(join(state, "secrets.env"))).toBe(false);
+  });
 
   function resetStateWith(tlsFiles) {
     const state = stateWith(tlsFiles);

@@ -69,6 +69,8 @@ vi.mock("./recovery-listener.js", async (importOriginal) => {
 
 const roots: string[] = [];
 afterEach(async () => {
+  vi.mocked(mkdir).mockReset();
+  vi.mocked((await import("node:fs/promises")).copyFile).mockReset();
   seen.steps = [];
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
@@ -257,4 +259,110 @@ describe("a start holding a replaced box's reset marker", () => {
     expect(kept.state).toEqual(FRESH);
     expect(existsSync(join(box.stateDir, REPLACED_RESET_FILE))).toBe(true);
   });
+});
+
+vi.mock("node:fs/promises", async (original) => {
+  const fs = await original<typeof import("node:fs/promises")>();
+  return { ...fs, copyFile: vi.fn(fs.copyFile), mkdir: vi.fn(fs.mkdir) };
+});
+
+it.each(["copy", "folder", "short", "unreadable"])(
+  "shows disk recovery before setup when the reset archive runs out of space at %s",
+  async (step) => {
+    const { copyFile } = await import("node:fs/promises");
+    const box = await replacedBox();
+    const reports = join(box.stateDir, "module-records");
+    await mkdir(reports);
+    await writeFile(join(reports, "sample"), "original");
+    await writeReplacedResetMarker(box.stateDir, { phase: "wiping", setAside: false });
+    const marker = join(box.stateDir, REPLACED_RESET_FILE);
+    const before = await readFile(marker);
+    const deps = entry(box, {}, { state: FRESH });
+    const full = Object.assign(new Error("full"), { code: "ENOSPC" });
+    if (step === "short") deps.statfs = () => Promise.resolve({ bavail: 30_500_000, frsize: 1 });
+    else deps.statfs = () => Promise.resolve({ bavail: 0, frsize: 1 });
+    if (step !== "folder")
+      vi.mocked(copyFile).mockRejectedValueOnce(
+        step === "unreadable" ? new Error("unreadable") : full,
+      );
+    else {
+      const fs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+      vi.mocked(mkdir).mockImplementation(async (dir, options) => {
+        if (String(dir).includes("records/set-aside/")) throw full;
+        return fs.mkdir(dir, options);
+      });
+    }
+    await runEntry({
+      ...deps,
+      serveRecovery: async (app) => {
+        if (step === "short" || step === "unreadable") {
+          const page = await (
+            await app.request("/", { headers: { "Accept-Language": "en-GB" } })
+          ).text();
+          expect(page).toContain("This box has not been reset.");
+          expect(page).toContain(
+            step === "short"
+              ? "There is not enough free space"
+              : "The information it has to keep could not be saved.",
+          );
+          expect(page).toContain("/recovery-api/retry");
+          seen.steps.push("disk recovery");
+          return;
+        }
+        const response = await app.request("/recovery-api/status");
+        expect(await response.json()).toMatchObject({
+          level: "recovery",
+          lastErrorCode: "storage.disk_full",
+        });
+        seen.steps.push("disk recovery");
+      },
+    });
+    vi.mocked(mkdir).mockReset();
+    expect(seen.steps).toContain("disk recovery");
+    if (step === "copy") expect(readdirSync(join(box.stateDir, "records/set-aside"))).toEqual([]);
+    expect(seen.steps).not.toContain("admission");
+    expect(deps.startServer).not.toHaveBeenCalled();
+    expect(await readFile(marker)).toEqual(before);
+    expect(await readFile(join(reports, "sample"), "utf8")).toBe("original");
+    expect(await readFile(join(box.venueDir, "venue.db"), "utf8")).toBe("venue rows");
+    deps.statfs = () => Promise.resolve({ bavail: 4096, frsize: 1 });
+    await runEntry(deps);
+    expect(existsSync(marker)).toBe(false);
+  },
+);
+
+it("logs a failed problem report copy and completes the reset with the names saved", async () => {
+  const box = await replacedBox();
+  const deps = entry(box, {}, { state: FRESH });
+  await mkdir(join(box.stateDir, "problem-reports"));
+  await mkdir(join(box.stateDir, "module-records"));
+  await writeFile(join(box.stateDir, "module-records/names"), "names");
+  await writeFile(join(box.stateDir, "problem-reports/sample"), "report");
+  await writeReplacedResetMarker(box.stateDir, { phase: "wiping", setAside: false });
+  const fs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+  const { copyFile } = await import("node:fs/promises");
+  vi.mocked(copyFile).mockImplementation(async (from, to, flags) => {
+    if (String(from).endsWith("/sample")) throw new Error("unreadable");
+    return fs.copyFile(from, to, flags);
+  });
+  await runEntry(deps);
+  expect(existsSync(join(box.stateDir, REPLACED_RESET_FILE))).toBe(false);
+  expect(deps.log).toHaveBeenCalledWith("warn", "replaced-reset.reports_skipped", {});
+  const base = join(box.stateDir, "records/set-aside");
+  expect(
+    await readFile(join(base, readdirSync(base)[0]!, "state/module-records/names"), "utf8"),
+  ).toBe("names");
+});
+
+it("keeps the venue and serves connection repair when the certificate folder is a file", async () => {
+  const box = await replacedBox();
+  await writeFile(join(box.stateDir, "tls"), "broken");
+  await writeReplacedResetMarker(box.stateDir, { phase: "wiping", setAside: false });
+  const deps = entry(box, {}, { state: FRESH });
+  await runEntry(deps);
+  expect(deps.serveRecovery).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ bootstrapOnly: true }),
+  );
+  expect(await readFile(join(box.venueDir, "venue.db"), "utf8")).toBe("venue rows");
 });

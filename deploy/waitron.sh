@@ -1498,7 +1498,38 @@ confirm_reset() {
 # Run from $WAITRON_DIR. Leaves the box down; the caller starts it.
 wipe_box() {
   COMPOSE_PROFILES=staff-tunnel,practice-inbox docker compose down --remove-orphans
-  # A failed removal ABORTS the reset before the volumes further down this loop or state are touched,
+  if [ "$RESET_ALL" -eq 0 ]; then
+    docker compose -f "$WAITRON_DIR/compose.yml" run --rm --no-deps -T \
+      --entrypoint sh app -c 'set -e; umask 077; root=${WAITRON_STATE_DIR:?}
+        base="$root/records/set-aside"
+        rm -f "$root/spare-space"
+        saved=
+        discard_partial() { if [ -n "$saved" ]; then rm -rf -- "$saved"; fi; }
+        trap discard_partial EXIT
+        for name in module-records handover problem-reports; do
+          src="$root/$name"
+          [ -e "$src" ] || [ -L "$src" ] || continue
+          if [ -L "$src" ] || [ ! -d "$src" ]; then
+            [ "$name" = problem-reports ] || exit 1
+            echo "Problem reports could not be saved." >&2
+            continue
+          fi
+          if [ -z "$saved" ]; then
+            [ ! -L "$root/records" ] && [ ! -L "$base" ] || exit 1
+            mkdir -p "$base"
+            saved=$(mktemp -d "$base/$(date +%s)-XXXXXXXX")
+            mkdir "$saved/state"
+          fi
+          if ! cp -R "$src" "$saved/state/" 2>/dev/null; then
+            [ "$name" = problem-reports ] || exit 1
+            rm -rf -- "$saved/state/problem-reports"
+            echo "Problem reports could not be saved." >&2
+          fi
+        done
+        if [ -n "$saved" ]; then sync -f "$saved"; fi
+        trap - EXIT' || die "this box was not reset: the information it has to keep could not be saved. Waitron is stopped on this box."
+  fi
+  # A failed removal ABORTS the reset before later volumes or the remaining state are deleted,
   # so a box whose wipe half-failed is never restarted against surviving data with its settings
   # already gone. logs is simply first; nothing depends on the order beyond that. A volume that is
   # already absent is not a failure. `waitron_db` is deliberately absent from the list: the box runs

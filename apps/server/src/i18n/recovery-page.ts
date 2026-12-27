@@ -100,7 +100,12 @@ export const BOOT_INCOMPLETE = "server.boot_incomplete";
 /** Like `BOOT_INCOMPLETE`: nothing throws it, and it lives here for the same reason. */
 export const HOLDER_STALLED = "provisioning.database_holder_stalled";
 
-type RecoveryCode = ErrorCode | typeof BOOT_INCOMPLETE | typeof HOLDER_STALLED;
+type RecoveryCode =
+  | "reset.space"
+  | "reset.archive_failed"
+  | ErrorCode
+  | typeof BOOT_INCOMPLETE
+  | typeof HOLDER_STALLED;
 
 function regional(
   euTitle: string,
@@ -127,8 +132,51 @@ const MALFORMED_PRODUCER_ES =
 const SALES_NOT_STARTED_EN = "This box did not start selling.";
 const SALES_NOT_STARTED_ES = "Este servidor no ha empezado a vender.";
 
+function resetWords(short: boolean): OperatorWords {
+  return {
+    "en-GB": {
+      title: "This box has not been reset.",
+      action: short
+        ? "There is not enough free space on the disk to save the information it has to keep."
+        : "The information it has to keep could not be saved.",
+    },
+    "es-ES": {
+      title: "Este servidor no se ha restablecido.",
+      action: short
+        ? "No hay espacio suficiente en el disco para guardar la información que debe conservar."
+        : "No se ha podido guardar la información que debe conservar.",
+    },
+    "ca-ES": {
+      title: "El servidor no s’ha restablert.",
+      action: short
+        ? "No hi ha prou espai al disc per desar la informació que ha de conservar."
+        : "No s’ha pogut desar la informació que ha de conservar.",
+    },
+    "ca-ES-valencia": {
+      title: "El servidor no s’ha restablit.",
+      action: short
+        ? "No hi ha prou espai al disc per a guardar la informació que ha de conservar."
+        : "No s’ha pogut guardar la informació que ha de conservar.",
+    },
+    "gl-ES": {
+      title: "O servidor non se restableceu.",
+      action: short
+        ? "Non hai espazo abondo no disco para gardar a información que debe conservar."
+        : "Non se puido gardar a información que debe conservar.",
+    },
+    "eu-ES": {
+      title: "Waitron zerbitzari hau ez da berrezarri.",
+      action: short
+        ? "Diskoan ez dago behar adina leku libre mantendu behar duen informazioa gordetzeko."
+        : "Ezin izan da gorde mantendu behar duen informazioa.",
+    },
+  };
+}
+
 // A venue’s fiscal records cannot be recreated. Never suggest wiping them (owner, 2026-09-10).
 export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords>>> = {
+  "reset.space": resetWords(true),
+  "reset.archive_failed": resetWords(false),
   "provisioning.database_ahead": {
     ...regional(
       "Waitron zerbitzari honen datu-basea instalatutako bertsioaz bestelako batekin konfiguratu zen.",

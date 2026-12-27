@@ -200,13 +200,34 @@ it.each([false, true])(
     for (const file of restoreFiles) await writeFile(join(deps.venueDir, file), file);
     await expect(finishReplacedReset(deps)).resolves.toBe(true);
     const stems = await newSetAside(root);
-    expect(stems).toHaveLength(setAside ? 1 : 0);
+    expect(stems).toHaveLength(1);
     const saved = setAside
       ? join(deps.stateDir, "records/set-aside", stems[0]!, "venue")
       : deps.venueDir;
     for (const file of restoreFiles) expect(await readFile(join(saved, file), "utf8")).toBe(file);
   },
 );
+
+const historyFiles = ["module-records", "handover", "problem-reports"].map(
+  (name) => "state/" + name + "/retained",
+);
+const archived = historyFiles.map((file) => "state/records/set-aside/<stem>/" + file);
+
+it("saves the previous and published keys with both databases after an interrupted restore", async () => {
+  const { root, deps } = await box(false, true);
+  await writeFile(join(deps.stateDir, "secrets.env.restore-previous"), "old");
+  await writeFile(join(deps.stateDir, "tls/ca.key.incoming"), "key");
+  await writeFile(join(deps.venueDir, "node.db.incoming"), "node");
+  await writeFile(join(deps.venueDir, "venue.db.incoming"), "venue");
+  await finishReplacedReset(deps);
+  const saved = await settled(root);
+  const stem = "state/records/set-aside/<stem>/";
+  expect(saved[stem + "state/secrets.env.restore-previous"]).toBe("old");
+  expect(saved[stem + "state/secrets.env"]).toBe("state/secrets.env body");
+  expect(saved[stem + "state/tls/ca.key.incoming"]).toBe("key");
+  expect(saved[stem + "venue/node.db.incoming"]).toBe("node");
+  expect(saved[stem + "venue/venue.db.incoming"]).toBe("venue");
+});
 
 describe("finishReplacedReset without set-aside", () => {
   it("removes exactly the shared list, each database's -journal included, and the marker", async () => {
@@ -215,8 +236,9 @@ describe("finishReplacedReset without set-aside", () => {
 
     await expect(finishReplacedReset(deps)).resolves.toBe(true);
 
-    const after = await tree(root);
-    expect(files(after)).toEqual([...KEPT].sort());
+    const after = await settled(root);
+    for (const [i, file] of historyFiles.entries()) expect(after[archived[i]!]).toBe(before[file]);
+    expect(files(after)).toEqual([...KEPT, ...archived].sort());
     for (const path of KEPT) expect(after[path]).toBe(before[path]);
     // A joined box's tls/ goes whole; the backups folder stays, emptied.
     expect(after["state/tls/"]).toBeUndefined();
@@ -229,7 +251,7 @@ describe("finishReplacedReset without set-aside", () => {
 
     await finishReplacedReset(deps);
 
-    expect(files(await tree(root))).toEqual([...KEPT, ...TLS].sort());
+    expect(files(await settled(root))).toEqual([...KEPT, ...archived, ...TLS].sort());
   });
 
   it("withdraws the previous Cloud peer and requests a new key during the wipe", async () => {
@@ -260,7 +282,7 @@ describe("finishReplacedReset without set-aside", () => {
     const reference = await box(true);
     removals.length = 0;
     await finishReplacedReset(reference.deps);
-    const finished = await tree(reference.root);
+    const finished = await settled(reference.root);
     const steps = removals.length;
     // Every removed file goes through a removal of its own or of a folder holding it.
     const removedPaths = removals.map((path) => relative(reference.root, path));
@@ -283,7 +305,17 @@ describe("finishReplacedReset without set-aside", () => {
       });
       failAt.index = -1;
       await expect(finishReplacedReset(deps)).resolves.toBe(true);
-      expect(await tree(root), `stop at removal ${index}`).toEqual(finished);
+      const actual = await tree(root);
+      const stems = await newSetAside(root);
+      expect(stems.length).toBeGreaterThan(0);
+      const normalized: Record<string, string> = {};
+      for (const [file, body] of Object.entries(actual)) {
+        const stem = stems.find((name) => file.startsWith("state/records/set-aside/" + name + "/"));
+        const key = stem ? file.replace(stem, "<stem>") : file;
+        if (key in normalized) expect(body).toBe(normalized[key]);
+        normalized[key] = body;
+      }
+      expect(normalized, `stop at removal ${index}`).toEqual(finished);
     }
   });
 
@@ -303,7 +335,7 @@ describe("finishReplacedReset without set-aside", () => {
     await rm(deps.backupsDir, { recursive: true });
 
     await expect(finishReplacedReset(deps)).resolves.toBe(true);
-    expect(files(await tree(root))).toEqual([...KEPT, ...TLS].sort());
+    expect(files(await settled(root))).toEqual([...KEPT, ...archived, ...TLS].sort());
   });
 });
 

@@ -19,11 +19,22 @@ import { recoverySelectPastWaits } from "./testing/hour-test-clock.js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { invoiceSeries, openVenueDatabase, stampDeployment, withTransaction } from "@waitron/db";
+import {
+  lockVenueDatabase,
+  invoiceSeries,
+  openVenueDatabase,
+  stampDeployment,
+  withTransaction,
+} from "@waitron/db";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ALL_MODULES } from "@waitron/composition";
-import { createFirstSetupCoordinator, readModulePreparationHistory } from "@waitron/provisioning";
+import { moveSetupFiles } from "./restore-handover.js";
+import {
+  finishEnvironmentMove,
+  createFirstSetupCoordinator,
+  readModulePreparationHistory,
+} from "@waitron/provisioning";
 import { readHourHistory } from "@waitron/fiscal-verifactu/src/hour-history-reader.js";
 import { encodeMinuteIdentity } from "@waitron/fiscal-verifactu/src/hour-identity.js";
 import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
@@ -958,5 +969,33 @@ it("a restore beside a leftover start-again note file names its minute as a box 
   ).toMatchObject({ status: "waiting", targetMs: Date.parse("2026-10-24T09:02:00Z") });
   expect(await recoverySelectPastWaits(clock, f.service, asBrowser)).toMatchObject({
     status: "selected",
+  });
+});
+
+it("refuses a locally spent minute after setup Move but permits a fresh minute", async () => {
+  const f = await host();
+  await expect(f.selectPastWaits()).resolves.toMatchObject({ identity: "0CNQT" });
+  const hold = await lockVenueDatabase(f.roots.venueDir);
+  try {
+    await moveSetupFiles(f.roots, node.nodeId);
+    await finishEnvironmentMove(f.roots.stateDir);
+  } finally {
+    hold.release();
+  }
+  vi.setSystemTime(new Date("2026-10-16T12:40:00Z"));
+  agreeInternet();
+  const sourceId = "earlier-backup";
+  const service = createSelectedRecoveryPreparation({
+    ...f.options,
+    binding: { ...binding, sourceId, eventId: "another-restore" },
+    selected: { ...f.selected, sourceId },
+  });
+  const comparisonId = await compareWith(service);
+  await expect(
+    service.prepare({ action: "select", comparisonId }, { onBox: true }),
+  ).rejects.toMatchObject({ code: "sif.allocation_invalid", params: { reason: "minute_in_use" } });
+  clock.set(Date.parse("2026-10-16T14:40:00Z"));
+  await expect(recoverySelectPastWaits(clock, service, { onBox: true })).resolves.toMatchObject({
+    identity: "0CNVJ",
   });
 });

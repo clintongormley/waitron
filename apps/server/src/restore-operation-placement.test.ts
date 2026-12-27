@@ -1,9 +1,15 @@
+import { finishReplacedReset, writeReplacedResetMarker } from "./replaced-reset.js";
+import { resumeEnvironmentRecovery } from "./recovery-environment.js";
+import { lockVenueDatabase } from "@waitron/db";
+import { appendHandoverEventTx, beginHandoverOperationTx } from "@waitron/node-db";
+import { hasRelinquishmentMark } from "./stop-mark.js";
+import { moveSetupFiles, requireSuccessorGone } from "./restore-handover.js";
 import { applyMigrations } from "@waitron/migrations";
 import { readVenue, readCurrentMasterKey } from "@waitron/db";
 import { diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { symlink, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -798,4 +804,113 @@ it("carries the runner through encrypted file validation and placement with a se
   } finally {
     await opened.close();
   }
+});
+
+const setupMoveHandoverEvidenceCases = [
+  "confirmed",
+  "open",
+  "missing",
+  "damaged",
+  "scratch failure",
+  "write failure",
+  "event failure",
+];
+it.each(setupMoveHandoverEvidenceCases)(
+  "setup Move with %s handover evidence",
+  async (evidence) => {
+    const { deps } = await fixture(regime(async () => ({ report: "restored" })));
+    await mkdir(deps.venueDir);
+    const local = join(deps.venueDir, "node.db");
+    if (evidence === "damaged") await writeFile(local, "unreadable");
+    else if (evidence !== "missing") {
+      await withNodeTransaction(suite.node, async (tx) => {
+        const ids = { nodeId: NODE, operationId: "handover" };
+        await beginHandoverOperationTx(tx, {
+          ...ids,
+          role: "source",
+          scenario: "controlled",
+          sourceNodeId: NODE,
+          destinationNodeId: successor,
+          binding: {},
+          fingerprint: "f",
+          state: "prepared",
+          waitingReason: null,
+        });
+        if (evidence === "open") return;
+        await recordHandoverRestrictionTx(tx, {
+          ...ids,
+          kind: "handed-over",
+          successorNodeId: successor,
+          membershipTerm: 2,
+        });
+        await appendHandoverEventTx(tx, {
+          ...ids,
+          kind: "filing_relinquished",
+          detail: {},
+          envelope: "signed",
+        });
+      });
+      await suite.node.archiveTo(local);
+    }
+    if (evidence === "event failure") {
+      const file = new DatabaseSync(local);
+      const page = file
+        .prepare("SELECT rootpage FROM sqlite_schema WHERE name = 'node_handover_events'")
+        .get()!;
+      const size = file.prepare("PRAGMA page_size").get()!;
+      file.close();
+      const bytes = await readFile(local);
+      bytes[(Number(page.rootpage) - 1) * Number(size.page_size)] = 0xff;
+      await writeFile(local, bytes);
+    }
+    if (evidence === "scratch failure") await writeFile(join(deps.stateDir, "scratch"), "blocked");
+    if (evidence === "write failure")
+      await mkdir(join(deps.stateDir, "handover", "relinquished-" + NODE + ".tmp"), {
+        recursive: true,
+      });
+    const hold = await lockVenueDatabase(deps.venueDir);
+    try {
+      const moving = moveSetupFiles(deps, NODE);
+      if (evidence === "open" || evidence.endsWith("failure")) {
+        await expect(moving).rejects.toMatchObject({
+          code: evidence === "write failure" ? "ERR_FS_EISDIR" : "setup.not_ready",
+        });
+        expect(await readdir(deps.venueDir)).toContain("node.db");
+      } else {
+        await moving;
+        expect(await readdir(deps.venueDir)).not.toContain("node.db");
+        if (evidence === "confirmed")
+          await expect(requireSuccessorGone(deps, NODE, false)).rejects.toMatchObject({
+            code: "restore.successor_unconfirmed",
+          });
+      }
+      expect(await hasRelinquishmentMark(deps.stateDir, NODE)).toBe(evidence === "confirmed");
+    } finally {
+      hold.release();
+    }
+  },
+);
+
+it("a restore after an interrupted plain reset keeps its new key on startup", async () => {
+  const { deps, validated } = await fixture(regime(async () => ({ report: "restored" })));
+  await mkdir(deps.venueDir);
+  await writeFile(join(deps.venueDir, "venue.db.incoming"), "partial");
+  await writeFile(join(deps.stateDir, "secrets.env"), "old key");
+  await mkdir(join(deps.stateDir, "module-records"));
+  await symlink(deps.venueDir, join(deps.stateDir, "handover"));
+  await writeReplacedResetMarker(deps.stateDir, { phase: "wiping", setAside: false });
+  const tunnelDir = join(deps.stateDir, "control");
+  await mkdir(tunnelDir);
+  const reset = { ...deps, tunnelDir, backupsDir: null };
+  await expect(finishReplacedReset(reset)).rejects.toMatchObject({
+    code: "setup.environment_move_unfinished",
+  });
+  expect(await readdir(tunnelDir)).toEqual([]);
+  expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("old key");
+  await rm(join(deps.stateDir, "handover"));
+  validated.secretEntries.push({ name: "secrets/secrets.env", bytes: Buffer.from("new key") });
+  await writeValidated(validated, deps);
+  expect(await finishReplacedReset(reset)).toBe(false);
+  expect(await resumeEnvironmentRecovery(deps)).toBeNull();
+  expect(await readFile(join(deps.stateDir, "secrets.env"), "utf8")).toBe("new key");
 });
