@@ -113,6 +113,10 @@ export const giveBackDialogStyles = css`
     margin-block-start: calc(-1 * var(--wt-space-2));
   }
 
+  wt-switch[name="extra"]::part(label) {
+    white-space: pre-line;
+  }
+
   [data-how] + wt-switch::part(label) {
     margin-inline-start: calc(-1 * var(--wt-space-2));
   }

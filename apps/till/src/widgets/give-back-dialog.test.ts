@@ -357,6 +357,7 @@ describe("the choice", () => {
     expect(row.querySelector('[slot="detail"]')).toBeNull();
     await choose(el, "extra");
     expect(heading(el)).toBe("Tip");
+    expect(amountField(el).label).toBe("Refund");
   });
 
   it("shows a tip and the shared overpayment once each on the same choice", async () => {
@@ -376,11 +377,14 @@ describe("the choice", () => {
     expect(heading(el)).toBe("Tip · Overpaid");
   });
 
-  it("names the card tip offered back in cash alongside dishes", async () => {
-    const offer = { way: "cash", maximum: "3.00", available: true, reason: null };
+  it.each([
+    ["3.00", "Refund the tip too (€3.00)"],
+    ["5.00", "Refund the tip too (€3.00)\nOverpaid €2.00"],
+  ])("names the tip in the €%s cash refund switch", async (maximum, expected) => {
+    const offer = { way: "cash", maximum, available: true, reason: null };
     const { el } = await mount(
       withView({
-        ways: [{ ...CARD, tipLeft: "3.00" }],
+        ways: [{ ...CARD, extraLeft: maximum, tipLeft: "3.00" }],
         refundDestinations: {
           dishes: [{ ...offer, maximum: "17.00" }],
           goodwill: [],
@@ -392,9 +396,10 @@ describe("the choice", () => {
     await tick(el, "croquetas");
     await reason(el, "complaint");
     await openRefundMethod(el);
-    expect(
-      root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!.label,
-    ).toBe("Tip €3.00");
+    const toggle =
+      root(el).querySelector<HTMLElementTagNameMap["wt-switch"]>("wt-switch[name=extra]")!;
+    expect(toggle.label).toBe(expected);
+    expect(toggle.shadowRoot!.querySelector("label")!.innerText).toBe(expected);
   });
 
   it("tells a closed bill's €9.50 overpayment once, though the cash and the card can each give some of it back", async () => {
@@ -1572,6 +1577,20 @@ describe("Refund method", () => {
     await openRefundMethod(el);
     expect(way(el, "cash")).toBeNull();
     expect(text(way(el, "card-1"))).toContain("4242");
+  });
+
+  it("names a tip separately while day close offers only the bill overpayment", async () => {
+    const billExtra = {
+      workingOrderId: "wo-4",
+      held: "5.00",
+      overpaid: "5.00",
+      pending: false,
+      destinations: [],
+    };
+    const { el } = await mount(withView({ billExtra, ways: [{ ...CARD, tipLeft: "3.00" }] }));
+    const row = choice(el, "extra")!;
+    expect([row.label, row.hint]).toEqual(["Overpaid", "€5.00"]);
+    expect(text(root(el).querySelector("[data-held-tip]"))).toBe("Tip €3.00");
   });
 
   it("hides the tip while bill excess remains", async () => {

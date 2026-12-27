@@ -786,7 +786,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   los platos que has marcado.
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
-- **Propina** o **Pagado de más**. Devuelve toda la propina o parte de ella, o lo que el cliente pagó de más por error. Si hay ambos importes, verás cada uno en una línea de la misma opción.
+- **Propina** o **Pagado de más**. Devuelve una parte o la totalidad de la propina o del importe pagado de más. Si una opción muestra ambos importes, se devuelve primero la propina.
 
 Tras un traspaso de emergencia, no puedes devolver un pago aquí si el servidor anterior
 registró una devolución de ese pago después de quedar pagada la cuenta, aunque figure como fallida. Puedes devolver otros pagos de la cuenta.
@@ -814,8 +814,7 @@ Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe tam
 la lista. Marca un plato para continuar.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
-Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
-**Devolver también lo pagado de más** para devolverlo a la vez.
+Con **Platos** o **Un importe**, activa **Devolver también la propina** o **Devolver también lo pagado de más** para incluir los importes que aparecen junto al interruptor.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
 

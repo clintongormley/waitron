@@ -123,9 +123,10 @@ export function refundChoices(
   const extra = bill || positive(view.extraPaid);
   const shown = PURPOSES.filter((purpose) => purpose !== "extra" || extra);
   const reasons = shown.map((purpose) => view.choices[purpose].reason);
+  const tip = tippedExtra(view);
   const rows = shown.map((purpose) => {
     if (purpose === "extra" && bill) return billExtraRow(bill, options.refundBill);
-    const parts = purpose === "extra" ? tippedExtra(view) : undefined;
+    const parts = purpose === "extra" ? tip : undefined;
     const hint = parts?.hint ?? (purpose === "extra" ? money(view.extraPaid) : "");
     return choiceRow(
       purpose,
@@ -157,6 +158,7 @@ export function refundChoices(
     body: html`${status ? html`<p data-pending-status role="status">${status}</p>` : nothing}
       <p class="heading" data-what-for>${t("give_back.what_for")}</p>
       <div>${rows}</div>
+      ${bill && tip ? html`<p data-held-tip>${tip.label} ${tip.hint}</p>` : nothing}
       ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
       ${
         checkAgain === null
@@ -293,7 +295,9 @@ export function refundTip(
   if (purpose === "extra" || way === undefined || !positive(way.extraLeft)) return nothing;
   const parts = way.tipLeft && extraParts(way.extraLeft, way.tipLeft);
   const label = parts
-    ? [`${parts.label} ${parts.hint}`, parts.detail].filter(Boolean).join(" · ")
+    ? [fill(t("give_back.tip_too"), { amount: parts.hint }), parts.detail]
+        .filter(Boolean)
+        .join("\n")
     : fill(t("give_back.extra_too"), { amount: money(way.extraLeft) });
   return html`<wt-switch
     name="extra"

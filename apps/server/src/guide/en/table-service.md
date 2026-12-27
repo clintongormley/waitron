@@ -758,7 +758,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
   Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
-- **Tip** or **Overpaid**. Refund some or all of a tip or a payment made by mistake. If both are on the receipt, you see each amount on a separate line in the same choice.
+- **Tip** or **Overpaid**. Refund some or all of a tip or money paid over the bill total. When one choice shows both amounts, it refunds the tip first.
 
 After an emergency switch, you can’t refund a payment here if the previous box recorded
 a refund for it after the bill was settled, even one marked as failed. You can still refund other payments on the bill.
@@ -786,8 +786,7 @@ If you chose **Dishes** and left every dish unticked, the list shows a message i
 Tick a dish to continue.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
-With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
-**Refund the extra paid on top too** to refund it as well.
+With **Dishes** or **An amount**, turn on **Refund the tip too** or **Refund the extra paid on top too** to include the amounts shown beside the switch.
 
 When you see **Cash from**, choose the drawer you’ll take the money from.
 
