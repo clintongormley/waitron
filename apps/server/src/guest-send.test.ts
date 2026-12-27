@@ -48,6 +48,7 @@ import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js
 import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   reserveApprovedOrder,
+  payGuestOrder,
   placeTableOrder,
   acceptTableOrder,
   type TableDeps,
@@ -3472,4 +3473,13 @@ it("gives a second phone its own bill while the first pays", async () => {
     { workingOrderId: first.acceptedBillId },
     { workingOrderId: second },
   ]);
+});
+
+it("keeps the unit of fish sold out before staff Pay", async () => {
+  const { deps, id, table, v } = await approvedCheckout(false, "weight");
+  await inTx((tx) => updateProduct(tx, v.productId.fish, { available: false }));
+  expect(await payGuestOrder(deps, table.id, id, async () => {})).toMatchObject({
+    billId: null,
+    unavailable: [{ quantity: 0.2, hardwareUnit: "kg" }],
+  });
 });

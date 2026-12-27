@@ -184,6 +184,8 @@ export const guestTableOrders = table(
         lines: {
           name: string;
           variant: string | null;
+          unitName?: Record<string, string>;
+          hardwareUnit?: import("@waitron/shared").HardwareUnit;
           quantity: number;
           price: string | null;
           options: string[];

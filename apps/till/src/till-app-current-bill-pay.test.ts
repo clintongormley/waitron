@@ -10,6 +10,8 @@ import {
   balanceOf,
   bill120,
   cardPaymentOf,
+  closeBillPay,
+  skipGuestBill,
   billOf,
   dialog,
   flush,
@@ -674,7 +676,6 @@ it("keeps a handheld's earlier card watched after the next guest's preview and a
 
 function waitingApi(overrides: Record<string, unknown> = {}) {
   return stubApi({
-    ...overrides,
     readCurrentOrders: vi.fn().mockResolvedValue({
       revision: 3,
       hasGroups: false,
@@ -702,6 +703,7 @@ function waitingApi(overrides: Record<string, unknown> = {}) {
         },
       ],
     }),
+    ...overrides,
   });
 }
 
@@ -903,4 +905,59 @@ it("aligns the waiting heading with the wide order pane", async () => {
     pane.getBoundingClientRect().left + pane.clientLeft,
     0,
   );
+});
+
+it.each(["wo-9", null])("shows the sold-out dishes on staff Pay with bill %s", async (billId) => {
+  const guest = { workingOrderId: "wo-9", total: "8.00", outstanding: "8.00" };
+  const orders = await waitingApi().readCurrentOrders("party");
+  let checked = false;
+  const api = waitingApi({
+    previewBillPayment: async () => ({
+      kind: "allocated",
+      applied: guest.total,
+      charged: guest.total,
+      tip: "0.00",
+      change: null,
+    }),
+    readCurrentOrders: async () => (checked ? { ...orders, waitingForPayment: [] } : orders),
+    getTill: async () => readerTill,
+    payGuestOrder: async () => {
+      checked = true;
+      return {
+        billId,
+        unavailable: billId
+          ? [{ name: "Octopus (Large)", quantity: 2 }]
+          : [{ name: "Hake", quantity: 0.2, hardwareUnit: "kg" }],
+      };
+    },
+    getPartyBills: async () =>
+      checked && billId ? [billOf(), billOf({ ...guest, billNumber: 2 })] : [billOf()],
+    getBillBalance: async (id: string) => (id === billId ? balanceOf(guest) : balanceOf()),
+    getTabLines: async (id: string) => ({
+      revision: 0,
+      lines:
+        id === billId ? [line({ lineNo: 1, name: "Soup", unitPriceGross: guest.total })] : bill120,
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const screen = await openTable(el);
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-waiting-order] wt-button")!.click();
+  await flush(el, 12);
+  await skipGuestBill(el);
+  const notice = (dialog(el) ?? tableOrder(el)).shadowRoot!.textContent;
+  expect(notice).toContain("No longer available");
+  expect(notice).toContain(billId ? "Octopus (Large)\u00a0×\u00a02" : "Hake\u00a0200\u00a0g");
+  if (!billId) {
+    expect(dialog(el)).toBeNull();
+    expect(screen.orderId).toBe("wo-4");
+    expect(screen.shadowRoot!.querySelector("[data-waiting-order]")).toBeNull();
+    return;
+  }
+  expect(screen.lines.map((item) => item.name)).toEqual(["Soup"]);
+  expect(notice).toContain("Items to pay for");
+  expect(notice).toContain("Soup");
+  expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("8.00")}`);
+  await closeBillPay(el);
+  await openDialog(el, "rest");
+  expect(dialog(el)!.shadowRoot!.textContent).not.toContain("No longer available");
 });

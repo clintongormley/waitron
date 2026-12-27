@@ -587,7 +587,10 @@ export function payGuestOrder(
       const row = await tx.select().from(guestTableOrders).where(key).get();
       if (!row?.pending?.approved) refuse(409, "order.not_waiting", {});
       const pass = await visitPass(tx, deps.ring, row.pending.visit);
-      const unavailable: { name: string; quantity: number }[] = [];
+      const unavailable: (Partial<import("./staff-unit-names.js").StaffUnit> & {
+        name: string;
+        quantity: number;
+      })[] = [];
       if (!row.acceptedBillId) {
         const at = deps.now();
         const target = await tableOrderTarget(
@@ -637,10 +640,12 @@ export function payGuestOrder(
           const entries = details.lines.slice(index, index + line.picks.length);
           index += line.picks.length;
           if (quote.total !== "0.00" && !removed.has(line.key)) return true;
-          for (const { name, variant, quantity } of entries)
+          for (const { name, variant, quantity, unitName, hardwareUnit } of entries)
             unavailable.push({
               name: staffPresentationName({ name, variantName: variant }),
               quantity,
+              unitName,
+              hardwareUnit,
             });
           return false;
         });

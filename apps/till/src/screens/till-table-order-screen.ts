@@ -888,7 +888,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) otherDrafts: readonly OtherDraft[] = [];
   @property({ attribute: false }) retainedDraft: RetainedDraftCandidate | null = null;
   /** Says that the bill on screen left the party's bills and which one shows instead (D11). */
-  @property({ attribute: false }) billGone: string | null = null;
+  @property({ attribute: false }) billGone: string | TemplateResult | null = null;
   @state() payingGuestOrder?: string;
   @property({ type: Boolean }) newBillBusy = false;
   @property({ type: Boolean }) candidateReviewAllowed = false;

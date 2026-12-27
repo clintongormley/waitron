@@ -369,6 +369,7 @@ export class TillPayViews {
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
         .credited=${billNoticeText(open.credited)}
+        .unavailableDishes=${billNoticeText(open.unavailable)}
         .cardReader=${this.options.cardReader()}
         .takesCash=${this.options.takesCash()}
         .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.options.bill.orderParty) : null}

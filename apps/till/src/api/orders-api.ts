@@ -303,13 +303,20 @@ export interface ReopenAnswer {
   invoice?: TillSaleResult;
 }
 
+export type UnavailableDish = Pick<OrderPreviewItem, "name" | "unitName" | "hardwareUnit"> & {
+  quantity: number;
+};
+
 export class OrdersApi extends FloorApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
     super(request);
     this.#request = request;
   }
-  payGuestOrder(tableId: string, submissionId: string): Promise<{ billId: string }> {
+  payGuestOrder(
+    tableId: string,
+    submissionId: string,
+  ): Promise<{ billId: string | null; unavailable?: UnavailableDish[] }> {
     return this.#request(`/api/tables/${encodeURIComponent(tableId)}/guest-job/pay`, "POST", {
       submissionId,
     });

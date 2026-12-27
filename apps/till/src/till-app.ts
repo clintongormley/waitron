@@ -1294,6 +1294,7 @@ export class TillApp extends TillStartup {
     requestLeave: (proceed) => this.#requestLeave(proceed),
     orderScreen: () => this.renderRoot.querySelector("till-table-order-screen"),
     partyBills: () => this.partyBills,
+    setBillGone: (value) => (this.billGone = value),
     showBills: (bills) => {
       this.partyBills = bills;
       this.errorKey = undefined;
@@ -1309,7 +1310,6 @@ export class TillApp extends TillStartup {
   };
   readonly #tableOpener = new TillTableOpening(this.#openingHost);
   readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
-
   // A refusal waits for floor reads, so give them the same deadline as a floor poll.
   readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,

@@ -1,3 +1,4 @@
+import { dishQuantityText } from "./dish-format.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import type { TillApi } from "../api/client.js";
@@ -77,6 +78,14 @@ function unreadPayConfirmation(
     refusal?.code === "sending" ? t("bill_pay.sending_title") : t("bill_pay.unanswered_title");
   return html`<div class="tone" role="status" data-pay-unanswered>
     <p class="tone-title" data-pay-unanswered-title>${title}</p>
+  </div>`;
+}
+
+export function remainingDishes(pay: TillBillPayDialog): TemplateResult {
+  const names = pay.lines.map((line) => dishQuantityText(line.name, line.quantity, line));
+  return html`<div class="credited remaining-dishes" role="status">
+    <p><strong>${t("bill_pay.items")}</strong><br />${names.join(", ")}</p>
+    <p>${pay.unavailableDishes}</p>
   </div>`;
 }
 

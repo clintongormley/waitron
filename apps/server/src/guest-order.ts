@@ -1,3 +1,4 @@
+import { pricedDishUnit, unitCode, type StaffUnit } from "./staff-unit-names.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Transaction } from "@waitron/db";
@@ -113,7 +114,7 @@ export async function quoteGuestBasket(
   const { menuVersionId, expectedTotal, lines } = input;
   const courses: { courseId: string | null }[] = [];
   let dishCount = 0;
-  const staffLines: {
+  const staffLines: (Partial<StaffUnit> & {
     name: string;
     variant: string | null;
     quantity: number;
@@ -121,7 +122,7 @@ export async function quoteGuestBasket(
     options: string[];
     extras: { name: string; quantity: number }[];
     allergens: AllergenMap;
-  }[] = [];
+  })[] = [];
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
     return {
@@ -188,6 +189,7 @@ export async function quoteGuestBasket(
         if (requested === basketLines && !collection) {
           dishCount += takesExtras(unit) ? quantity : 1;
           staffLines.push({
+            ...(!takesExtras(unit) && unitCode(unit.hardwareUnit)),
             name: offer.name,
             variant: variant?.name ?? null,
             price: null,
@@ -279,7 +281,10 @@ export async function quoteGuestBasket(
       for (const row of priced.lineRows) {
         if (row.parentLineId === null) {
           parent++;
-          if (requested === basketLines) courses.push({ courseId: row.courseId ?? null });
+          if (requested === basketLines) {
+            courses.push({ courseId: row.courseId ?? null });
+            Object.assign(staffLines[parent]!, pricedDishUnit(row));
+          }
         }
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)

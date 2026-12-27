@@ -1,8 +1,11 @@
+import { html, type TemplateResult } from "lit";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillPaymentResult } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ItemsInvoice } from "../api/item-payment-types.js";
-import { fill, t } from "../i18n/t.js";
+import { guestMenuWords } from "@waitron/shared";
+import { dishQuantityText } from "../widgets/dish-format.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "./bill-state.js";
 import { withoutPayInvoices } from "./pay-for-items.js";
 
@@ -101,6 +104,7 @@ type BillRef = Pick<PartyBill, "billNumber" | "billName">;
  * ended as paid on the old box, or Pay for items credited a printed bill's receipt, or its invoice
  * to `customer`. */
 export type BillNotice =
+  | { kind: "unavailable"; dishes: import("../api/orders-api.js").UnavailableDish[] }
   | { kind: GoneKind; gone: BillRef | null; shown: BillRef }
   | { kind: "credited"; shown: BillRef; customer?: string };
 
@@ -145,8 +149,21 @@ export function latestCorrectiveOf(
 }
 
 /** `notice` worded in the language shown now. */
-export function billNoticeText(notice: BillNotice | null | undefined): string | null {
+export function billNoticeText(
+  notice: BillNotice | null | undefined,
+): string | TemplateResult | null {
   if (notice === null || notice === undefined) return null;
+  if (notice.kind === "unavailable") {
+    const { text } = guestMenuWords(currentLocale(), "en");
+    const dishes = notice.dishes;
+    const heading =
+      dishes.length === 1 &&
+      (dishes[0]!.unitName || dishes[0]!.hardwareUnit || dishes[0]!.quantity === 1)
+        ? text.unavailableOne
+        : text.unavailableMany;
+    return html`<strong>${heading}</strong
+      ><br />${dishes.map((dish) => dishQuantityText(dish.name, String(dish.quantity), dish)).join(", ")}`;
+  }
   const shown = billLabel(notice.shown);
   if (notice.kind === "credited")
     return notice.customer === undefined
