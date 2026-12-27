@@ -1,7 +1,5 @@
 import { bodyId, object } from "./menu-request-fields.js";
-import { survivingParty } from "./party-allergy.js";
-import { holdsPayment } from "./bill-payment-rows.js";
-import { bumpPartyRevision } from "./party-revision.js";
+import { bumpPartyRevision, survivingParty } from "./party-revision.js";
 import {
   workingOrders,
   workingOrderLines,
@@ -40,10 +38,7 @@ export async function releaseGuestReservations(
     );
   for (const row of due) {
     const staff = row.reason === "staff";
-    if (staff) {
-      if (typeof cause === "string" || (await holdsPayment(tx, cause.cancelledBill))) continue;
-      if (!(await cause.staffBillEmpty())) continue;
-    }
+    if (staff && (typeof cause === "string" || !(await cause.staffBillEmpty()))) continue;
     if (row.acceptedBillId) {
       const bill = workingOrders;
       const ended = await tx

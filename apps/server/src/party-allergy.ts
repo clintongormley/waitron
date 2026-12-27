@@ -1,3 +1,4 @@
+import { survivingParty } from "./party-revision.js";
 import {
   draftDishUnits,
   pricedDishUnit,
@@ -5,13 +6,7 @@ import {
   unitCode,
 } from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
-import {
-  parties,
-  workingOrderLines,
-  workingOrders,
-  type AllergenMap,
-  type Transaction,
-} from "@waitron/db";
+import { workingOrderLines, workingOrders, type AllergenMap, type Transaction } from "@waitron/db";
 import {
   readPublishedDeclarations,
   readRecordedDocuments,
@@ -61,17 +56,7 @@ function invalid(field: string): never {
   throw new AppError("allergy.invalid", { field });
 }
 
-export async function survivingParty(tx: Transaction, partyId: string): Promise<string> {
-  const seen = new Set<string>();
-  for (;;) {
-    if (seen.has(partyId)) invalid("partyId");
-    seen.add(partyId);
-    const [party] = await tx.select().from(parties).where(eq(parties.id, partyId));
-    if (party === undefined) invalid("partyId");
-    if (party.mergedIntoPartyId === null) return partyId;
-    partyId = party.mergedIntoPartyId;
-  }
-}
+export { survivingParty };
 
 function draftPickId(lineId: string, listId: string, productId: string): string {
   return `${lineId}:${listId}:${productId}`;

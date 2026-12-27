@@ -1,3 +1,4 @@
+import { holdsPayment } from "./bill-payment-rows.js";
 import { preparePaidGuestOrder } from "./guest-pay-first-settlement.js";
 import { releaseGuestReservations } from "./guest-reservations.js";
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
@@ -107,6 +108,7 @@ export async function settleFromProviderRow(
       await releaseGuestReservations(tx, {
         cancelledBill: payment.workingOrderId,
         staffBillEmpty: async () =>
+          !(await holdsPayment(tx, payment.workingOrderId)) &&
           (await preparePaidGuestOrder(tx, deps.cfg, billPaymentId, now))?.change?.empty === true,
       });
     }

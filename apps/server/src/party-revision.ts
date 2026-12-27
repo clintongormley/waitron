@@ -1,3 +1,4 @@
+import { AppError } from "@waitron/shared";
 import { parties, type Transaction } from "@waitron/db";
 import { eq, sql } from "drizzle-orm";
 
@@ -16,4 +17,16 @@ export async function bumpPartyRevision(
     .where(eq(parties.id, partyId))
     .returning({ revision: parties.revision });
   return bumped?.revision;
+}
+
+export async function survivingParty(tx: Transaction, partyId: string): Promise<string> {
+  const seen = new Set<string>();
+  for (;;) {
+    if (seen.has(partyId)) throw new AppError("allergy.invalid", { field: "partyId" });
+    seen.add(partyId);
+    const [party] = await tx.select().from(parties).where(eq(parties.id, partyId));
+    if (party === undefined) throw new AppError("allergy.invalid", { field: "partyId" });
+    if (party.mergedIntoPartyId === null) return partyId;
+    partyId = party.mergedIntoPartyId;
+  }
 }
