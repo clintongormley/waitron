@@ -3928,7 +3928,20 @@ describe("queued account requests", () => {
   });
 });
 
-async function outsideReset() {
+it("skips outside password checks and reset work on a closed connection", async () => {
+  const socket = { destroyed: true };
+  const { login, preview, save, recoveryCode } = await outsideReset(socket);
+  expect((await login({ password: PASSWORD, recoveryCode })).status).toBe(401);
+  expect((await login({ recoveryCode })).status).toBe(401);
+  socket.destroyed = false;
+  const cookie = await preview({ recoveryCode });
+  socket.destroyed = true;
+  expect((await save(cookie)).status).toBe(401);
+  socket.destroyed = false;
+  expect((await save(cookie)).status).toBe(200);
+});
+
+async function outsideReset(socket?: { destroyed: boolean }) {
   const { managerId } = await setupVenue();
   const { secret, codes } = await enrolWithRecoveryCodes(suite.db, managerId, {
     current: { version: 1, key: TOTP_KEY },
@@ -3956,11 +3969,15 @@ async function outsideReset() {
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
   const post = (route: string, body: object, cookie = "") =>
-    staff.request(origin + "/management-api/" + route, {
-      method: "POST",
-      headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify({ email: MANAGER_EMAIL, ...body }),
-    });
+    staff.request(
+      origin + "/management-api/" + route,
+      {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ email: MANAGER_EMAIL, ...body }),
+      },
+      { incoming: { socket } },
+    );
   expect((await post("password-reset", {})).status).toBe(202);
   await local.settle();
   await local.flushMail();

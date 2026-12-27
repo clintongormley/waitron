@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { generateSync } from "otplib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dashboardSessions, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { signInChallenges } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
@@ -756,7 +757,7 @@ it("offers staff-host passkey registration and authentication separately from th
   expect(localOptions.options.rpId).toBe("localhost");
 });
 
-it("replaces only the oldest login from the busiest connection when the box holds 300", async () => {
+it("replaces only the oldest login from the busiest connection when the box holds 3,000", async () => {
   await setupVenue();
   const local = mountAppWithMe();
   const origin = "https://staff.example.test";
@@ -775,8 +776,17 @@ it("replaces only the oldest login from the busiest connection when the box hold
     return (await response.json()).challengeHandle as string;
   };
   const localId = await ask(local);
-  const outside = [];
-  for (let i = 0; i < 297; i++) outside.push(await ask(staff));
+  const first = await ask(staff);
+  const rows = Array.from({ length: 2_996 }, () => ({
+    id: crypto.randomUUID(),
+    kind: "passkey_login" as const,
+    outsideAddress: "staff.example.test",
+    challenge: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  }));
+  await suite.db.insert(signInChallenges).values(rows);
+  const outside = [first, ...rows.map(({ id }) => id)];
   const busy = {};
   const displaced = await ask(staff, busy);
   for (let i = 0; i < 3; i++) outside.push(await ask(staff, busy));

@@ -62,7 +62,7 @@ export async function insertSignInChallenge(
       groups.set(owner, group);
     }
     const [largest] = [...groups.values()].sort((a, b) => b.length - a.length);
-    if (largest && (largest.length > 4 || pending.length > 300))
+    if (largest && (largest.length > 4 || pending.length > 3_000))
       await tx.delete(signInChallenges).where(eq(id, largest[0]!));
   }
   return inserted!.id;
