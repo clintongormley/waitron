@@ -54,10 +54,11 @@ export async function installationFixture(
         ...(options.resumePaidMail
           ? [JSON.stringify({ servicesVersion: 2, resumePaidMail: options.resumePaidMail })]
           : []),
-        ...(options.managementOrigin
-          ? [JSON.stringify({ servicesVersion: 2, managementOrigin: options.managementOrigin })]
-          : []),
       ];
+  // Cloud's `readBody` takes any address stated in this exact text, usable or not.
+  const statesAddress = (body: unknown) =>
+    !options.cloudBeforeVersion2 &&
+    /^\{"servicesVersion":2,"managementOrigin":"[^"\\]*"\}$/.test(String(body));
   const services = (four: boolean) => [
     ...["continuous_backup", "remote_access", "retained_snapshots"].map((service) => ({
       service,
@@ -149,7 +150,7 @@ export async function installationFixture(
     const lifecycle = saved.lifecycle as { pending: { operationId: string } };
     if (options.emailConfiguration && !lifecycle?.pending) {
       expect(values[2]).toBe("configuration");
-      expect(configurationBodies).toContain(values[7]);
+      if (!statesAddress(values[7])) expect(configurationBodies).toContain(values[7]);
     } else expect(lifecycle.pending.operationId).toBe(values[4]);
     await delay();
     if (offline) {
@@ -160,7 +161,9 @@ export async function installationFixture(
     if (
       failure ||
       (options.declineEmergencySpare && values[2] === "renew" && values[7] !== "{}") ||
-      (values[2] === "configuration" && !configurationBodies.includes(String(values[7])))
+      (values[2] === "configuration" &&
+        !configurationBodies.includes(String(values[7])) &&
+        !statesAddress(values[7]))
     ) {
       res.writeHead(failureStatus);
       res.end(JSON.stringify({ error: failure || "invalid_proof" }));

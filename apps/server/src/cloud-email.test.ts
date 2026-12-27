@@ -244,7 +244,52 @@ it("restores SMTP after a confirmed local pairing revoke", async () => {
   }
 });
 
-it("states the management origin only on the grant lookup's canonical test configuration", async () => {
+it("turns on by its own refresh when Cloud answers off until the box states its address", async () => {
+  const managementOrigin = "https://waitron.local:3000";
+  const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
+  try {
+    const stated = JSON.stringify({ servicesVersion: 2, managementOrigin });
+    f.delay(async () => {
+      const enabled = f.requests.some((request) => request[7] === stated);
+      f.patch({
+        emailRelay: {
+          version: 1,
+          grant: { ...grant(), enabled, ...(enabled && { paid: true }) },
+        },
+      });
+    });
+    await f.client.refresh();
+    expect(await f.client.emailRelayEnabled()).toBe(true);
+    expect(await f.client.paidEmailRelayEnabled()).toBe(true);
+  } finally {
+    await f.close();
+  }
+});
+
+it("repeats a saved refresh unchanged after a restart, then states the new address", async () => {
+  const managementOrigin = "https://waitron.local:3000";
+  const f = await installationFixture(undefined, { managementOrigin });
+  try {
+    await f.client.refresh();
+    f.lose();
+    const old = "https://old-box.local:3000";
+    const before = createCloudConnection({ ...f.options, managementOrigin: old });
+    await expect(before.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const lost = f.requests.at(-1)!;
+    const restarted = f.requests.length;
+    await createCloudConnection(f.options).refresh();
+    const sent = f.requests.slice(restarted).map((request) => [request[4], request[7]]);
+    expect(sent).toEqual([
+      [lost[4], '{"servicesVersion":2,"managementOrigin":"https://old-box.local:3000"}'],
+      [expect.any(String), '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}'],
+    ]);
+    expect(sent[1]![0]).not.toBe(lost[4]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("states the management origin on the grant lookup and on the regular refresh", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
     managementOrigin: "https://waitron.local:3000",
@@ -256,7 +301,9 @@ it("states the management origin only on the grant lookup's canonical test confi
       '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}',
     );
     await f.client.refresh();
-    expect(f.requests.at(-1)?.[7]).toBe('{"servicesVersion":2}');
+    expect(f.requests.at(-1)?.[7]).toBe(
+      '{"servicesVersion":2,"managementOrigin":"https://waitron.local:3000"}',
+    );
   } finally {
     await f.close();
   }
