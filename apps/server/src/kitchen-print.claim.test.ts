@@ -5,6 +5,7 @@ import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
 import {
+  printers,
   kitchenPrintJobs,
   kitchenPrintJobLines,
   diningTables,
@@ -23,7 +24,7 @@ import {
   MAX_DELIVERY_ATTEMPTS,
 } from "@waitron/printing";
 import { createStation } from "./kitchen.js";
-import { attachPrinterToStation } from "./station-printers.js";
+import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
 import { recentFailedPrintJobs } from "./print-job-move.js";
 import { printJobInTrouble } from "./print-job-trouble.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -412,3 +413,37 @@ it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", as
   expect((await deliver()).map((job) => job.id)).toEqual([copy!.id]);
   expect(await pull()).toEqual([]);
 });
+
+it.each(["waiting", "claimed", "removed"])(
+  "Reprint covers each station printer separately (%s)",
+  async (state) => {
+    const { order, cfg, pull, deliver, second } = await kitchen(true);
+    const bill = await order();
+    const printerId = second!.id;
+    const original = (await asApp(printJobsFor)).find((j) => j.printerId === printerId)!;
+    if (state === "claimed") expect((await pull(printerId))[0]?.id).toBe(original.id);
+    await asApp(async (tx) => {
+      if (state === "removed") {
+        const [link] = await tx
+          .select()
+          .from(kitchenPrintJobs)
+          .where(eq(kitchenPrintJobs.printJobId, original.id));
+        await detachPrinterFromStation(tx, { printerId, stationId: link!.stationId });
+      }
+      await tx.update(printers).set({ active: false }).where(eq(printers.id, printerId));
+      await reprintOrderTickets(tx, cfg, bill);
+      await tx.update(printers).set({ active: true }).where(eq(printers.id, printerId));
+      if (state === "claimed")
+        await tx
+          .update(printJobs)
+          .set({ claimedAt: "2025-01-01T00:00:00.000Z" })
+          .where(eq(printJobs.id, original.id));
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs).toHaveLength(3);
+    expect((await deliver()).map((j) => j.id)).toEqual([jobs[2]!.id]);
+    expect((await deliver(printerId)).map((j) => j.id)).toEqual(
+      state === "removed" ? [] : [original.id],
+    );
+  },
+);

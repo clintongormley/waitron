@@ -1,5 +1,6 @@
 import {
   printJobs,
+  stationPrinterPairs,
   ticketItemMoves,
   ticketState,
   ticketItems,
@@ -93,6 +94,11 @@ export function coveredByReprint(): SQL {
           where carried.working_order_line_id = l.working_order_line_id
             and link.station_id = ticket_items.station_id and link.reprint = 1
             and copy.rowid > j.rowid
+            and (copy.printer_id = j.printer_id or not exists (
+              select 1 from ${stationPrinterPairs}
+              where ${stationPrinterPairs.stationId} = ticket_items.station_id
+                and ${stationPrinterPairs.printerId} = j.printer_id
+            ))
         )
       )`;
 }
