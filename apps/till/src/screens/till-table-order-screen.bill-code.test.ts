@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { zone } from "../../test/party-app-fixture.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBillCodeSheet } from "../widgets/bill-code-sheet.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -183,17 +183,21 @@ it.each([
   await expect.poll(menuHasFocus(el)).toBe(true);
 });
 
-it.each([
-  ["es", "Mostrar QR", "Código QR de Cuenta 2"],
-  ["ca-ES", "Mostra el QR", "Codi QR de Compte 2"],
-  ["ca-ES-valencia", "Mostra el QR", "Codi QR de Compte 2"],
-  ["gl-ES", "Amosar QR", "Código QR de Conta 2"],
-  ["eu-ES", "Erakutsi QRa", "QR kodea: Kontua 2"],
-])("names the row and the code in %s", async (locale, row, label) => {
-  setLocale(locale);
-  const el = await billScreen();
-  await openTableMenu(el);
-  await page.getByRole("button", { name: row }).click();
-  await expect.element(page.getByRole("dialog", { name: row })).toBeVisible();
-  await expect.element(page.getByRole("img", { name: label })).toBeVisible();
-});
+it.each(["es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "names the row and the code in %s",
+  async (locale) => {
+    const row = t("table.show_bill_code", locale);
+    const bill = fill(t("floor.unsent_bill", locale), { n: "2" });
+    const label = fill(t("table.bill_code", locale), { bill });
+    expect(row).not.toBe("Show QR code");
+    expect(label).not.toMatch(/QR code for|Bill/);
+    setLocale(locale);
+    const el = await billScreen();
+    await openTableMenu(el);
+    await page.getByRole("button", { name: row }).click();
+    await expect.element(page.getByRole("dialog", { name: row })).toBeVisible();
+    await expect.element(page.getByRole("img", { name: label, exact: true })).toBeVisible();
+    setLocale("en");
+    await expect.element(page.getByRole("img", { name: /^QR code for/ })).toBeVisible();
+  },
+);
