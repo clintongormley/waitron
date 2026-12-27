@@ -103,6 +103,8 @@ required choice, routes and codes; the screen tests own the dialogs and words.
 
 ### Task 6 re-planned (PR 5c): Refund the difference through the one refund window
 
+_2026-12-27: replaced by [A2395 PR 3](2026-12-25-c-a2395-booking-refund.md): one press at Take off, in cash or outside Waitron, also while another bill of the table is open._
+
 **Depends on:** lane F's OVERPAID 3a (server and till), 3b and 3c on main (3c closes a bill left
 overpaid by an advance at the day close; before it, such a bill stays open overnight). **Before
 building 5c, re-read this section against main once 3a–3c have landed**: its file and line

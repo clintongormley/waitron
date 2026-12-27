@@ -144,6 +144,7 @@ describe("Refund the difference", () => {
       .mockReset()
       .mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 })
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce({ code: "drawer.no_printer", status: 409 })
       .mockResolvedValue(undefined);
     const from = () => find<HTMLElementTagNameMap["wt-combobox"]>("[name=drawer]");
     const asks = (error: string) =>
@@ -172,11 +173,16 @@ describe("Refund the difference", () => {
     choose("bar");
     await press(refund);
     await vi.waitFor(() => expect(from()).toMatchObject({ value: "bar", disabled: true }));
+    const other = '[data-way="outside_waitron"]';
+    await press(other);
+    expect(find(other)).toMatchObject({ disabled: true, selected: false });
     expect(find(refund)).toHaveProperty("disabled", false);
+    await press(refund);
+    await vi.waitFor(() => expect(find(other)).toHaveProperty("disabled", false));
     await press(refund);
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
     const asked = { expectedKept: "4.00", refundDifference: "cash", drawer: "bar" };
-    expect(takeOff.mock.calls).toEqual([0, 1, 2].map(() => ["sale-f3", asked]));
+    expect(takeOff.mock.calls).toEqual([0, 1, 2, 3].map(() => ["sale-f3", asked]));
   });
 
   it("keeps the amounts it sent while no answer came, whatever the bill says since", async () => {
@@ -191,6 +197,7 @@ describe("Refund the difference", () => {
         "The refund got no answer, so it may have been made.",
       ),
     );
+    expect(find('[data-way="cash"]')).toHaveProperty("disabled", true);
     await press("[data-take-off-refund]");
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
     expect(takeOff.mock.calls[1]).toEqual(takeOff.mock.calls[0]);

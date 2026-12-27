@@ -2387,7 +2387,7 @@ la cuenta por 0,00 € y la cuenta queda pagada. En los dos casos, la factura de
 platos y después descuenta el pago con su número de factura, su fecha y su importe.
 
 Si hay platos que esperan el pago para salir a cocina, Waitron te pregunta por las alergias
-antes de **Aplicar** o **Quedarse con la diferencia**, aunque el pago cubra solo una parte de la
+antes de **Aplicar**, **Quedarse con la diferencia** o **Devolver la diferencia**, aunque el pago cubra solo una parte de la
 cuenta. Los platos salen a cocina cuando la cuenta queda pagada. Si ya has respondido para este
 grupo, no vuelve a preguntarte.
 
@@ -2433,8 +2433,8 @@ no necesita. Elige **Fuera de Waitron** si envías tú el dinero, o **Efectivo**
 devoluciones en efectivo**; si no lo tienes, elige a alguien que lo tenga y pídele que introduzca su
 PIN. Waitron corrige el ticket o la factura del pago, emite la factura de la cuenta y cierra la
 cuenta. Una cuenta que aún tiene platos sin enviar a cocina sigue abierta. Si devuelves en efectivo,
-entrega el dinero cuando se abra el cajón.
-Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero.
+entrega el dinero.
+Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero o **No sale de un cajón**.
 Lo que pagaron los propios comensales no se devuelve.
 Puedes hacerlo aunque otra cuenta del mismo grupo esté abierta.
 

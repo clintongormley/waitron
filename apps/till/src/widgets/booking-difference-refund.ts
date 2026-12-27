@@ -15,8 +15,8 @@ export class BookingDifferenceRefund {
   readonly #ways: BillRefundWays<typeof PAID>;
   readonly #drawer: RefundDrawer;
   #drawerApi?: DrawerRead;
-  /** After a cash refund that got no answer, the drawer it was sent with stays. */
-  drawerLocked = false;
+  /** After a refund that got no answer, the way and drawer it was sent with stay. */
+  locked = false;
 
   constructor(host: LitElement, chosen: () => void) {
     this.#view = {
@@ -33,7 +33,7 @@ export class BookingDifferenceRefund {
   open(takesCash: boolean, drawerApi?: DrawerRead): void {
     this.#view.takesCash = takesCash;
     this.#drawerApi = takesCash ? drawerApi : undefined;
-    this.drawerLocked = false;
+    this.locked = false;
     this.#ways.reset();
     this.readDrawers();
   }
@@ -44,8 +44,9 @@ export class BookingDifferenceRefund {
   }
 
   render(amount: string, takesCash: boolean, busy: boolean): TemplateResult {
-    Object.assign(this.#view, { takesCash, busy });
-    return this.#ways.render(amount, this.#drawer.field(busy || this.drawerLocked));
+    const fixed = busy || this.locked;
+    Object.assign(this.#view, { takesCash, busy: fixed });
+    return this.#ways.render(amount, this.#drawer.field(fixed));
   }
 
   get #way(): NonNullable<BookingKeep["refundDifference"]> {

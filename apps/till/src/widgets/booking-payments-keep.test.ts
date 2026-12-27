@@ -74,7 +74,7 @@ async function refused(el: TillBillPayDialog): Promise<void> {
   await userEvent.click(root(el).querySelector<HTMLElement>("[data-booking-payment]")!);
   await el.updateComplete;
   await userEvent.click(button(el, "confirm")!);
-  await vi.waitFor(() => expect(button(el, "keep")).not.toBeNull());
+  await vi.waitFor(() => expect(button(el, "confirm")).toBeNull());
 }
 
 async function askKeep(el: TillBillPayDialog): Promise<void> {
@@ -415,6 +415,14 @@ describe("Take off after cash, refused as more than the bill still owes", () => 
     await userEvent.click(button(el, "keep")!);
     await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3", { expectedKept: "500.00" });
+  });
+
+  it("offers only Stop when nothing is still to pay", async () => {
+    const paid = { ...balance, received: "800.00", outstanding: "0.00" };
+    const el = await mount({ balance: paid, takeOff: vi.fn().mockRejectedValue(overpaid) });
+    await refused(el);
+    const offered = ["keep", "refund", "stop"].filter((name) => button(el, name) !== null);
+    expect(offered).toEqual(["stop"]);
   });
 
   it("words it in Spanish", async () => {

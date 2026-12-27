@@ -14,6 +14,7 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { splitPartyBill } from "./testing/serve-line.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { personHolding } from "./testing/session-holding.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -70,7 +71,6 @@ function press(b: Booked, body: Record<string, unknown>, cookie = venue().cookie
 const refund = (b: Booked, way: Way, difference: string, more: Record<string, unknown> = {}) =>
   press(b, { refundDifference: way, expectedKept: difference, ...more });
 
-/** Every row that says what a bill costs, what was paid and given back, and what was filed. */
 const stored = () =>
   Object.fromEntries(
     [
@@ -133,13 +133,14 @@ const openCorrectionOn = (saleId: string) =>
 
 describe("Refund the difference on a booking's payment", () => {
   it.each([
-    { way: "cash", invoice: "full", by: "PIN", filed: "R1" },
-    { way: "outside_waitron", invoice: "full", by: "own right", filed: "R1" },
-    { way: "cash", invoice: "ticket", by: "own right", filed: "R5" },
-    { way: "outside_waitron", invoice: "ticket", by: "PIN", filed: "R5" },
+    { way: "cash", invoice: "full", by: "PIN", filed: "R1", prints: true },
+    { way: "outside_waitron", invoice: "full", by: "own right", filed: "R1", prints: true },
+    { way: "cash", invoice: "ticket", by: "own right", filed: "R5", prints: false },
+    { way: "outside_waitron", invoice: "ticket", by: "PIN", filed: "R5", prints: false },
   ] as const)(
-    "$way, $invoice, by $by: 4.00 goes back once, the document says 6.00 before the bill closes at 0.00",
-    async ({ way, invoice, by, filed }) => {
+    "$way, $invoice, by $by, print-receipt $prints: 4.00 goes back once, the document says 6.00 before the bill closes at 0.00, its corrective queued only with print-receipt",
+    async ({ way, invoice, by, filed, prints }) => {
+      if (prints) await letTheTillPrintReceipts(venue());
       const b = await booked(invoice, ["Small plate", "Snack"]);
       expect((await steps.billDiscount(b.billId, "3.00")).status).toBe(200);
       const untouched = stored();
@@ -185,11 +186,13 @@ describe("Refund the difference on a booking's payment", () => {
         outstanding: "0.00",
         overpaid: "0.00",
       });
-      const filings = venue().db.all<{ id: string; corrects: string | null; total: number }>(sql`
-        select id, corrects_sale_id as corrects, total from sales order by rowid desc limit 2`);
+      const filings = venue().db.all<{ id: string }>(sql`
+        select id, corrects_sale_id as corrects, total, (select count(*) from print_jobs
+          where sale_id = sales.id and kind = 'document') as documents
+        from sales order by rowid desc limit 2`);
       expect(filings).toEqual([
-        { id: await bills.restId(b.billId), corrects: null, total: 0 },
-        { id: expect.any(String), corrects: b.advanceSaleId, total: -400 },
+        { id: await bills.restId(b.billId), corrects: null, total: 0, documents: 0 },
+        { id: expect.any(String), corrects: b.advanceSaleId, total: -400, documents: +prints },
       ]);
       expect((await bills.filedAs(filings[1]!.id)).kind).toContain(filed);
       expect(drawerJobs() - drawers).toBe(way === "cash" ? 1 : 0);
@@ -319,7 +322,7 @@ describe("Refund the difference on a booking's payment", () => {
     expect(documentOf(b)).toBe(600);
   });
 
-  it("goes back while another bill of the table is open, which stays as it was", async () => {
+  it("goes back while another bill of the table is open, which stays open", async () => {
     const b = await booked("full", ["Side", "Snack"]);
     const other = await inTx(venue(), (tx) =>
       splitPartyBill(tx, venue().cfg, b.billId, [{ lineNo: 2 }]),

@@ -169,7 +169,7 @@ export class BookingTakeOff {
     } catch (error) {
       const unknown = mayHaveSaved(error, this.#sentFrom !== null);
       this.#sentFrom = unknown ? balance : null;
-      this.#refund.drawerLocked = unknown && keep?.drawer !== undefined;
+      this.#refund.locked = unknown;
       const refusal = unknown && keep?.refundDifference ? { code: "network" } : refusalOf(error);
       const override = keep?.override;
       if (
@@ -368,7 +368,7 @@ export class BookingTakeOff {
       actions: html`<wt-foot-button-bar>
         <div slot="message" data-take-off-refusal>${formMessage(refusal)}</div>
         ${
-          exceeds
+          exceeds && compareDecimal(decimal(outstanding), decimal("0")) > 0
             ? html`${this.#keepButton("secondary", () => this.#settle("keep"))}
                 <wt-button
                   variant="secondary"

@@ -2473,7 +2473,7 @@ factura da conta por 0,00 € e a conta queda pagada. En ambos os casos, a fact
 enumera os pratos e logo o pagamento descontado co seu número de factura, data e importe.
 
 Se hai pratos que agardan polo pagamento para ir á cociña, Waitron pregúntache polas alerxias
-antes de **Desconta** ou **Conserva a diferenza**, aínda que o pagamento só cubra unha parte da
+antes de **Desconta**, **Conserva a diferenza** ou **Devolve a diferenza**, aínda que o pagamento só cubra unha parte da
 conta. Os pratos van á cociña cando a conta queda pagada. Se xa respondiches para este grupo,
 non cho volve preguntar.
 
@@ -2519,8 +2519,8 @@ precisa. Escolle **Fóra de Waitron** se envías ti os cartos, ou **Efectivo**. 
 **Fai devolucións en efectivo**. Se non o tes, escolle alguén que o teña e pídelle que introduza o
 PIN. Waitron corrixe o tícket ou a factura do pagamento, emite a factura da conta e pecha a conta.
 Se na conta aínda hai pratos sen enviar á cociña, segue aberta. Se devolves en efectivo, entrega os
-cartos cando se abra o caixón.
-Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos.
+cartos.
+Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos ou **Non sae dun caixón**.
 O que pagaron os propios comensais non se devolve. Podes facelo aínda
 que haxa outra conta aberta do mesmo grupo.
 

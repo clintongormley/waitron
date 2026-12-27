@@ -2279,7 +2279,7 @@ sempre. Si el pagament cobreix tot el compte, Waitron n’emet la factura de seg
 descomptat amb el número de factura, la data i l’import.
 
 Si hi ha plats que esperen el pagament per anar a cuina, Waitron et pregunta per les al·lèrgies
-abans de **Descompta** o **Conserva la diferència**, encara que el pagament només cobreixi una
+abans de **Descompta**, **Conserva la diferència** o **Retorna la diferència**, encara que el pagament només cobreixi una
 part del compte. Els plats van a cuina quan el compte queda pagat. Si ja has respost per a
 aquest grup, no t’ho torna a preguntar.
 
@@ -2323,10 +2323,10 @@ quan els diners que ja has cobrat del compte cobreixen l’àpat.
 **Retorna la diferència.** Tria **Retorna la diferència** si prefereixes retornar el que el compte
 no necessita. Tria **Fora de Waitron** si envies tu els diners, o **Efectiu**. Et cal **Fes
 devolucions en efectiu**; si no tens el permís, tria algú que el tingui i demana-li que introdueixi
-el seu PIN. Waitron corregeix el rebut o la factura del pagament, emet la factura del compte i tanca
+el seu PIN. Waitron corregeix el tiquet o la factura del pagament, emet la factura del compte i tanca
 el compte. Un compte que encara té plats pendents d’enviar a la cuina continua obert. Si retornes en
-efectiu, dona els diners quan s’obri el calaix.
-Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
+efectiu, dona els diners.
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners o **No surt d’un calaix**.
 El que han pagat els mateixos comensals no es
 retorna. Ho pots fer encara que un altre compte del mateix grup sigui obert.
 

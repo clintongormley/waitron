@@ -238,7 +238,7 @@ the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
 the meal comes to less, the bill's invoice comes to €0.00, and either a `sale.rectify` holder keeps the
 difference, which stays declared on the payment's own invoice, or a `sale.refund` holder refunds it in
-the same step, in cash or outside Waitron, and that invoice is corrected to what the bill came to. No-show and Cancel on a
+the same step, in cash or outside Waitron, and that invoice is corrected to what the bill still owed. No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
 `advance_outcomes` as kept or given back. Staff choose to print or email Record a payment's receipt or full invoice
 (`apps/server/src/booking-payment-delivery.ts`); with no printer and no email the payment is recorded and its receipt

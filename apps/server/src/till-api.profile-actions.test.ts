@@ -784,6 +784,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   },
   {
     proof: "matching request (source)",
+    actions: ["take-cash", "print-receipt"],
+    basis:
+      'Take off puts a booking\'s payment, whose money came on its own invoice, on the bill as a received payment of method booking_advance: it takes no money. Conditional on the answer sent: only Refund the difference in cash needs take-cash, handing money out and opening a drawer; a plain Take off, Keep the difference and Refund the difference outside Waitron go through on a till that takes no cash, booking-advance-refund.test.ts "a device that takes no cash is refused only Cash, writing nothing". print-receipt never refuses: a refund files the payment\'s corrective and queues it only when the profile allows print-receipt; booking-advance-refund.test.ts "$way, $invoice, by $by, print-receipt $prints: 4.00 goes back once, the document says 6.00 before the bill closes at 0.00, its corrective queued only with print-receipt". When that leaves the bill paid it issues the bill\'s invoice through issueWhenFullyPaid, as Keep as tip does, which queues no receipt; booking-advance-take-off.test.ts "E3: a meal of exactly the payment issues the €0.00 rest at once" and "while the box waits for its time, Take off is refused and writes nothing"',
+    routes: ["POST /api/working-orders/:id/booking-payments"],
+  },
+  {
+    proof: "matching request (source)",
     actions: ["take-cash", "hand-keyed-card-payment", "integrated-card-payment"],
     basis:
       'Conditional on the way chosen, as POST /api/transactions/:saleId/give-back checks it: the preview writes nothing but refuses the same way; give-back.test.ts: "refuses a preview of cash on a profile that takes no cash, writing nothing, and previews it on one that does"',
@@ -1013,13 +1020,6 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     basis:
       'Keep as tip moves money the bill already received from its applied amount to its tip, so it takes no payment, hands none out and opens no drawer. When that leaves the bill paid it issues the bill\'s invoice through issueIfFullyPaid, as a completing payment does. print-receipt never refuses: issuing queues no receipt (enqueueSaleReceipt, receipt-print.ts, only reserves a full invoice staged for email or A4 and can print a prepaid order\'s collection number), and the receipt is its own request, POST /api/sales/:id/receipt, which requires print-receipt; bill-overpaid.test.ts "keeping the excess as a tip queues no receipt, whether or not the till may print receipts"; refusals: bill-overpaid.test.ts "keep as tip is refused when tips are off"',
     routes: ["POST /api/working-orders/:id/overpaid/keep-as-tip"],
-  },
-  {
-    proof: "matching request (source)",
-    actions: ["take-cash", "print-receipt"],
-    basis:
-      'Take off puts a booking\'s payment, whose money came on its own invoice, on the bill as a received payment of method booking_advance: it takes no money. Conditional on the answer sent: only Refund the difference in cash needs take-cash, handing money out and opening a drawer; a plain Take off, Keep the difference and Refund the difference outside Waitron go through on a till that takes no cash, booking-advance-refund.test.ts "a device that takes no cash is refused only Cash, writing nothing". print-receipt never refuses: a refund files the payment\'s corrective and queues it only when the profile allows print-receipt. When that leaves the bill paid it issues the bill\'s invoice through issueWhenFullyPaid, as Keep as tip does, which queues no receipt; booking-advance-take-off.test.ts "E3: a meal of exactly the payment issues the €0.00 rest at once" and "while the box waits for its time, Take off is refused and writes nothing"',
-    routes: ["POST /api/working-orders/:id/booking-payments"],
   },
   {
     proof: "matching request (source)",

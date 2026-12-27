@@ -562,7 +562,9 @@ async function openRefundDifference(
 ) {
   let owed = balanceOf({ total: "500.00", outstanding: "500.00", bookingPaymentsWaiting: [acme] });
   const nothing = { total: "500.00", received: "500.00", outstanding: "0.00", status };
-  const takeOff = async (...[, , , keep]: Parameters<TillApi["takeOffBookingPayment"]>) => {
+  let saved: string | undefined;
+  const takeOff = async (...[, id, , keep]: Parameters<TillApi["takeOffBookingPayment"]>) => {
+    if ((saved ??= id) !== id) throw { code: "working_order.not_open", status: 409 };
     const at = { createdAt: takenOff.createdAt, completedAt: takenOff.createdAt };
     const back = { appliedAmount: "500.00", tipAmount: "0.00", reason: "Overpaid", ...at };
     const ids = { id: "r-1", paymentId: takenOff.id, submissionId: "s-2" };
@@ -601,20 +603,20 @@ async function openRefundDifference(
     emit(inDialog(el, "[name=drawer]")!, "wt-change", { value: drawer });
   }
   const ids = () => takeOffBookingPayment.mock.calls.slice(1).map((call: unknown[]) => call[1]);
-  return { el, choose, press: () => choose("take-off-refund"), printReceipt, ids };
+  return { el, press: () => choose("take-off-refund"), printReceipt, ids };
 }
 
 it.each([
-  ["cash", "settled", undefined, undefined, "Refunded in cash"],
-  ["outside_waitron", "open", "cash", undefined, "Refunded outside Waitron"],
-  ["cash", "settled", "cash", undefined, "Refunded in cash"],
-  ["cash", "settled", "cash", "bar", "Refunded in cash"],
+  ["cash", "settled", false, undefined, "Refunded in cash"],
+  ["outside_waitron", "open", true, undefined, "Refunded outside Waitron"],
+  ["cash", "settled", true, undefined, "Refunded in cash"],
+  ["cash", "settled", true, "bar", "Refunded in cash"],
 ] as const)(
-  "Refund the difference by %s with the bill then %s, after no answer to %s, from the drawer %s, closes Pay, says so in View payments alone and prints a closed bill's receipt",
+  "Refund the difference by %s with the bill then %s, its first answer lost %s, from the drawer %s, closes Pay, says so in View payments alone and prints a closed bill's receipt",
   async (way, status, lost, drawer, message) => {
     localStorage.clear();
-    const opened = await openRefundDifference(lost ?? way, status, lost !== undefined, drawer);
-    const { el, choose, press, printReceipt, ids } = opened;
+    const opened = await openRefundDifference(way, status, lost, drawer);
+    const { el, press, printReceipt, ids } = opened;
     await press();
     if (lost) {
       await vi.waitFor(() =>
@@ -622,9 +624,8 @@ it.each([
           "The refund got no answer, so it may have been made.",
         ),
       );
-      if (lost !== way) await choose(`way="${way}"`);
       await press();
-      expect(ids()[1] === ids()[0]).toBe(lost === way);
+      expect(ids()[1]).toBe(ids()[0]);
     }
 
     await vi.waitFor(() => expect(tableOrder(el).billBalance?.outstanding).toBe("0.00"));
