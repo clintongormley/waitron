@@ -37,6 +37,8 @@ import {
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  withOutsideDashboard,
+  dashboardSessions,
   beginOwnPasskeyCheck,
   loginManager,
   persons,
@@ -181,14 +183,18 @@ function fixture(
 }
 
 it("verifies remote recovery-pack passkeys against the staff origin and hostname", async () => {
+  await suite.db.update(dashboardSessions).set({ outsideAddress: "staff.example.test" });
   await suite.db.insert(webauthnCredentials).values({
     personId: admin.personId,
+    outsideAddress: "staff.example.test",
     credentialId: "cred-remote",
     publicKey: "AQID",
     counter: 0,
   });
-  const { challengeHandle } = await withTransaction(suite.db, (tx) =>
-    beginOwnPasskeyCheck(tx, { managementSessionId: admin.token, rpId: "staff.example.test" }),
+  const { challengeHandle } = await withOutsideDashboard("staff.example.test", () =>
+    withTransaction(suite.db, (tx) =>
+      beginOwnPasskeyCheck(tx, { managementSessionId: admin.token, rpId: "staff.example.test" }),
+    ),
   );
   const verify = vi.mocked(verifyAuthenticationResponse);
   verify.mockImplementation(async (input) => {
@@ -1914,4 +1920,14 @@ it("limits signed-out reports separately from administrator printing", async () 
   for (let i = 0; i < 60; i++) await report();
   expect((await report()).status).toBe(429);
   expect((await f.make(key)).status).toBe(200);
+});
+
+it("requires a current outside session to acknowledge a recovery pack remotely", async () => {
+  const f = fixture({ remote: true });
+  const { secret: masterKey } = await mintMasterKey(suite.db);
+  const url = "/api/backup/recovery-pack/used";
+  expect((await f.post(url, { masterKey }, { token: null })).status).toBe(401);
+  expect((await f.post(url, { masterKey })).status).toBe(401);
+  await suite.db.update(dashboardSessions).set({ outsideAddress: "staff.example.test" });
+  expect((await f.post(url, { masterKey })).status).toBe(204);
 });

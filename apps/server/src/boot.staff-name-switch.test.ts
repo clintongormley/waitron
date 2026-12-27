@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import * as management from "./management-api.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
@@ -98,10 +99,11 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       await writeFile(join(f.stateDir, "cloud/staff.key"), material.serverKeyPem, { mode: 0o600 });
       await writeFile(join(f.stateDir, "cloud/staff.crt"), material.serverCertPem);
     };
+    let cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     const ask = (name = hostname) =>
       served.staff!(
         new Request(`https://${name}/management-api/session/me`, {
-          headers: { cookie: venue.managerCookie },
+          headers: { cookie },
         }),
       );
     running = await startServer(env, env);
@@ -124,6 +126,8 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     expect((await ask("staff.first.example.test")).status).toBe(200);
     await install();
     await worker!.onStaffCertificate!(new AbortController().signal);
+    expect((await ask()).status).toBe(401);
+    cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     expect((await ask("staff.first.example.test")).status).toBe(404);
     await f.client.setRemoteAccess(false, async () => {});
@@ -132,6 +136,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       (await served.staff!(new Request(`https://${hostname}/public/availability`))).status,
     ).toBe(404);
     await f.client.setRemoteAccess(true, async () => {});
+    cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     await f.client.revoke(async () => {});
     expect((await ask()).status).toBe(404);

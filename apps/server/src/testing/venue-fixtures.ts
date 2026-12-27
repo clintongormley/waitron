@@ -29,6 +29,7 @@ export interface Venue {
   waterId: string;
   /** A live MANAGEMENT session cookie for a `manager` (holds `hardware.manage`). */
   managerCookie: string;
+  managerId: string;
   /** A live MANAGEMENT session cookie for a `staff` person (holds none of the management
    * permissions the gates check). */
   staffCookie: string;
@@ -138,6 +139,7 @@ export async function setupVenue(
     return {
       coffeeId: coffee.id,
       waterId: water.id,
+      managerId: mgr!.id,
       managerSid: managerSession.token,
       staffSid: staffSession.token,
     };
@@ -152,6 +154,7 @@ export async function setupVenue(
     defaultStationId: rows[0]!.id,
     coffeeId: seeded.coffeeId,
     waterId: seeded.waterId,
+    managerId: seeded.managerId,
     managerCookie: `${MANAGEMENT_COOKIE}=${seeded.managerSid}`,
     staffCookie: `${MANAGEMENT_COOKIE}=${seeded.staffSid}`,
   };

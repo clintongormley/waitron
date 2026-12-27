@@ -1,3 +1,4 @@
+import { isRemoteStaffRequest } from "./request-from-box.js";
 import { isSecure } from "./encrypted-connection.js";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
@@ -301,6 +302,12 @@ export function mountBackupRecoveryPackMakeApi(
     c.header("Cache-Control", "no-store");
     return makeRun(c, log, async () => {
       requireSecurePackRequest(c);
+      if (isRemoteStaffRequest(c))
+        await authorizeManager(deps.db, {
+          managementSessionId: requireManagementSession(c),
+          permission: "system.manage",
+          touch: false,
+        });
       const typed = await packKey(c);
       // A receipt and a replacement must take turns even while confirmation writes the disk key.
       await receiptAdmission.withAdmission(() =>

@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import {
   removeBuiltInPermissionForTest,
@@ -1447,11 +1448,12 @@ it("uses the staff origin for remote translation saves and refuses another origi
     },
     () => {},
   );
+  const cookie = await outsideCookie(suite.db, managerId);
   const staff = createStaffApp(local, async () => "https://staff.example.test");
   const request = (origin: string) =>
     staff.request("https://staff.example.test/management-api/content-translations", {
       method: "PUT",
-      headers: { cookie: managerCookie, origin },
+      headers: { cookie, origin },
       body: JSON.stringify(input),
     });
   await error(await request("https://attacker.test"), 403, "authorization.not_permitted");

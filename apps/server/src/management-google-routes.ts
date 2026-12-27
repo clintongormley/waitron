@@ -22,7 +22,7 @@ import { admitsInspector } from "./inspector-admission.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import type { ownPasswordChanges } from "./own-password-ahead.js";
-import type { managementSite } from "./request-from-box.js";
+import { isRemoteStaffRequest, type managementSite } from "./request-from-box.js";
 
 export function mountManagementGoogleRoutes(
   app: Hono,
@@ -42,7 +42,9 @@ export function mountManagementGoogleRoutes(
       const privacy = await withTransaction(deps.db, readPrivacyContact);
       const privacyNoticeUrl = privacy?.privacyNoticeUrl ?? null;
       return c.json({
-        configured: deps.googleOidc !== undefined,
+        ...(isRemoteStaffRequest(c)
+          ? { configured: false, outside: true }
+          : { configured: deps.googleOidc !== undefined }),
         ...(privacyNoticeUrl === null ? {} : { privacyNoticeUrl }),
       });
     }),

@@ -115,8 +115,12 @@ export class AccountApi extends VenueApi {
       { as: "file" },
     );
   }
-  getGoogleConfig(): Promise<{ configured: boolean; privacyNoticeUrl?: string }> {
-    return this.#request<{ configured: boolean; privacyNoticeUrl?: string }>(
+  getGoogleConfig(): Promise<{
+    configured: boolean;
+    outside?: boolean;
+    privacyNoticeUrl?: string;
+  }> {
+    return this.#request<{ configured: boolean; outside?: boolean; privacyNoticeUrl?: string }>(
       "/management-api/google/config",
       "GET",
     );

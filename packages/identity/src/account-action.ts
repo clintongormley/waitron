@@ -426,6 +426,7 @@ async function findRecoveryCode(
       id: accountActions.id,
       personId: accountActions.personId,
       codeHash: accountActions.codeHash,
+      codeExpiresAt: accountActions.codeExpiresAt,
       email: persons.email,
       status: persons.status,
     })
@@ -511,18 +512,30 @@ async function completeCredentialActionByCode(
   return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, preparedHash);
 }
 
-type ResetInput = RecoveryCode & { totp?: string; recoveryCode?: string };
+type ResetInput = RecoveryCode & {
+  resetCookie?: string;
+  issueCookie?: (value: string, expires: Date) => void;
+  onRefusal?: (reason: string) => void;
+  totp?: string;
+  recoveryCode?: string;
+};
 
-async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, consume: boolean) {
+async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, saving: boolean) {
   const proof = await findRecoveryCode(tx, input, "password_reset");
-  return (await outsideResetProof(
+  const expected = createHmac("sha256", purposeKeys(input.keyRing, "account-action-code")[0]!)
+    .update(JSON.stringify(["outside-reset", dashboardAddress(), proof?.action.id]))
+    .digest("base64url");
+  const supplied = Buffer.from(input.resetCookie ?? "");
+  const accepted = await outsideResetProof(
     tx,
     { ...input, totpKeyRing: input.keyRing },
     proof?.action.personId,
-    consume,
-  ))
-    ? proof
-    : null;
+    saving
+      ? supplied.length === expected.length && timingSafeEqual(supplied, Buffer.from(expected))
+      : undefined,
+  );
+  if (!accepted || !proof) return null;
+  return { ...proof, resetCookie: expected };
 }
 
 export function completeInvitationByCode(
@@ -564,6 +577,8 @@ export async function checkTemporaryPassword(
         ? findRecoveryCode(tx, input)
         : outsideTemporaryPassword(tx, input, false),
     );
+    if (proof && "resetCookie" in proof && typeof proof.resetCookie === "string")
+      input.issueCookie?.(proof.resetCookie, new Date(proof.action.codeExpiresAt));
     return proof?.dashboardPurpose ?? null;
   } catch (error) {
     if (isAppError(error) && error.code === "account_action.rate_limited") return null;

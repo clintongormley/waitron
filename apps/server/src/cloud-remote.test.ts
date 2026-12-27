@@ -212,6 +212,12 @@ it("the staff entrance forwards dashboard requests and marks their source remote
     "/help/en/staff",
     "/legal/declaration",
     "/legal/about",
+    "/legal/declaration.txt",
+    "/legal/declaration.pdf",
+    "/legal/declaration/0.1.0-alpha.1.txt",
+    "/help/gl/backups",
+    "/media/photo.jpg",
+    "/media/photo.png",
     "/media/presentations?ids=logo",
     "/media/renditions/v1/image/cover/center",
     "/media/logo.webp",
@@ -252,6 +258,96 @@ it("the staff entrance forwards dashboard requests and marks their source remote
       .status,
   ).toBe(404);
 });
+it.each([
+  "/help/en/private",
+  "/help/en/staff/more",
+  "/legal/private",
+  "/legal/declaration/file.zip",
+  "/media/private",
+  "/media/renditions/v1/image",
+])("keeps unlisted reads off the staff entrance at %s", async (path) => {
+  const app = new Hono();
+  app.get("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  expect((await staff.request(origin + path)).status).toBe(404);
+});
+
+it("forwards only listed management paths with their Dashboard methods", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, operation, expected] of [
+    ["GET", "new-operation", 404],
+    ["GET", "session", 404],
+    ["PATCH", "session/me", 404],
+    ["POST", "me/attendance/inbox", 404],
+    ["GET", "reports/unlisted", 404],
+    ["POST", "orders/one/unlisted", 404],
+    ["GET", "events", 200],
+    ["HEAD", "me/attendance/inbox", 200],
+    ["POST", "me/schedule/swaps/one/accept", 200],
+    ["GET", "session/me", 200],
+  ] as const) {
+    const reply = await staff.request(origin + "/management-api/" + operation, { method });
+    expect.soft(reply.status, method + " " + operation).toBe(expected);
+  }
+});
+
+it("keeps joining, handover, spare boxes and printer discovery on site", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, operation] of [
+    ["POST", "pairing-mode/holds"],
+    ["GET", "join-requests"],
+    ["POST", "device-join-requests/one/accept"],
+    ["POST", "print-agent-join-requests/one/accept"],
+    ["POST", "handover"],
+    ["POST", "%68andover"],
+    ["GET", "servers"],
+    ["POST", "servers/one/old-box-data"],
+    ["POST", "printer-discovery/probe"],
+    ["GET", "discovered-printers"],
+    ["POST", "print-agents/one/bluetooth/pair"],
+  ] as const) {
+    const reply = await staff.request(origin + "/management-api/" + operation, { method });
+    expect.soft(reply.status, operation).toBe(404);
+  }
+  expect((await staff.request(origin + "/management-api/reports/handover-warning")).status).toBe(
+    200,
+  );
+});
+
+it("keeps local network controls and unlisted box and backup operations off the staff entrance", async () => {
+  const app = new Hono();
+  app.all("*", (c) => c.text("forwarded"));
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(app, async () => origin);
+  for (const [method, path] of [
+    ["POST", "box/shutdown/download/file"],
+    ["GET", "box/shutdown/download/file/extra"],
+    ["GET", "box/network"],
+    ["POST", "box/network/scan"],
+    ["POST", "box/network/join"],
+    ["POST", "box/network/forget"],
+    ["POST", "box/retire"],
+    ["GET", "box/status"],
+    ["POST", "box/health"],
+    ["POST", "backup/upload"],
+    ["POST", "backup/restore"],
+    ["PUT", "backup/download"],
+    ["DELETE", "backup/download/one/file"],
+    ["GET", "backup/download/one/file/extra"],
+  ] as const) {
+    const reply = await staff.request(origin + "/api/" + path, { method });
+    expect.soft(reply.status, method + " " + path).toBe(404);
+  }
+  expect((await staff.request(origin + "/api/box/shutdown/download/archive.zip")).status).toBe(200);
+});
+
 it("the staff entrance answers public availability and no other /public/ path", async () => {
   const app = new Hono();
   let serving = true;
@@ -454,7 +550,7 @@ it("serves marked remote requests over a private TLS socket and can reopen it", 
     ipAddresses: [],
   });
   const app = new Hono();
-  app.get("/management-api/session", (c) =>
+  app.get("/management-api/session/me", (c) =>
     c.json({
       remote: (c.env as { remoteStaff?: boolean } | undefined)?.remoteStaff === true,
       onBox: requestFromBox(c),
@@ -472,7 +568,7 @@ it("serves marked remote requests over a private TLS socket and can reopen it", 
       get(
         {
           socketPath,
-          path: "/management-api/session",
+          path: "/management-api/session/me",
           servername: hostname,
           ca: cert.caCertPem,
           headers: { Host: hostname },
@@ -564,25 +660,6 @@ it("bounds remote sign-in bodies before forwarding either declared or streamed i
   ).toBe(200);
 });
 
-it("limits remote anonymous passkey challenges and allows a later minute", async () => {
-  const app = new Hono();
-  app.post("/management-api/passkey/auth/options", (c) => c.text("challenge created", 201));
-  const staff = createStaffApp(app, async () => "https://staff.example.test");
-  const clock = vi.spyOn(Date, "now").mockReturnValue(100000);
-  const ask = () =>
-    staff.request("https://staff.example.test/management-api/passkey/auth/options", {
-      method: "POST",
-    });
-  try {
-    for (let i = 0; i < 20; i++) expect((await ask()).status).toBe(201);
-    expect((await ask()).status).toBe(429);
-    clock.mockReturnValue(160000);
-    expect((await ask()).status).toBe(201);
-  } finally {
-    clock.mockRestore();
-  }
-});
-
 it("serves dashboard pages and assets directly, never arbitrary main-app root handlers", async () => {
   const root = await mkdtemp(join(tmpdir(), "waitron-staff-pages-"));
   try {
@@ -592,7 +669,14 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
     const local = new Hono();
     local.all("*", (c) => c.text("main handler must not run"));
     const staff = createStaffApp(local, async () => "https://staff.example.test", { root });
-    for (const path of ["/", "/account?token=example", "/private-server-handler"]) {
+    for (const path of [
+      "/",
+      "/account?token=example",
+      "/courses",
+      "/orders/view/open",
+      "/rota",
+      "/fiscal-filing/case/123",
+    ]) {
       const response = await staff.request(`https://staff.example.test${path}`, {
         headers: { Accept: "text/html" },
       });
@@ -607,6 +691,13 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
         })
       ).status,
     ).toBe(200);
+    for (const path of ["/private-server-handler", "/recovery/fiscal-conflict", "/orders-other"]) {
+      const response = await staff.request(`https://staff.example.test${path}`, {
+        headers: { Accept: "text/html" },
+      });
+      expect(await response.text()).not.toContain("main handler must not run");
+      expect.soft(response.status, path).toBe(404);
+    }
     const asset = await staff.request("https://staff.example.test/assets/app-hash.js");
     expect(await asset.text()).toBe("dashboard asset");
     expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
@@ -686,7 +777,7 @@ it("checks current staff admission before parsing a body or forwarding a request
     if (unreadable) throw new Error("state unreadable");
     return admitted ? "https://staff.example.test" : undefined;
   });
-  expect((await staff.request("https://staff.example.test/management-api/session")).status).toBe(
+  expect((await staff.request("https://staff.example.test/management-api/session/me")).status).toBe(
     200,
   );
   admitted = false;
@@ -700,7 +791,7 @@ it("checks current staff admission before parsing a body or forwarding a request
     ).status,
   ).toBe(404);
   unreadable = true;
-  expect((await staff.request("https://staff.example.test/management-api/session")).status).toBe(
+  expect((await staff.request("https://staff.example.test/management-api/session/me")).status).toBe(
     404,
   );
 });

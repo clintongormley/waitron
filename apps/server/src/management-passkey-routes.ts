@@ -1,6 +1,8 @@
+import { requestSocket } from "./encrypted-connection.js";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
+  hasFreshOutsidePasskeyOffer,
   verifyOwnCredentials,
   beginPasskeyRegistration,
   readOwnProfile,
@@ -15,14 +17,15 @@ import {
   requireManagementSession,
   setManagementCookie,
 } from "@waitron/server-kit";
-import { isUuid, AppError } from "@waitron/shared";
+import { isAppError, isUuid, AppError } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { admitsInspector } from "./inspector-admission.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import type { ownPasswordChanges } from "./own-password-ahead.js";
 import { type venuePasskeyOrigins, passkeyVerifySite } from "./passkey-origins.js";
-import type { managementSite } from "./request-from-box.js";
+import type { createOutsidePasswordQueue } from "./account-rate-limit.js";
+import { isRemoteStaffRequest, type managementSite } from "./request-from-box.js";
 
 /** A malformed challenge handle would just miss in the `text` id column, so it is refused here. */
 async function parsePasskeyVerifyBody(
@@ -47,6 +50,7 @@ export function mountManagementPasskeyRoutes(
   passkeyOrigins: ReturnType<typeof venuePasskeyOrigins>,
   secureCookie: (c: Context) => boolean,
   withCredentialChange: ReturnType<typeof ownPasswordChanges>,
+  outside: ReturnType<typeof createOutsidePasswordQueue>,
 ): void {
   // ── Passkeys ──
   // Registration enrols a passkey for the signed-in person, resolved from the session, never a
@@ -63,7 +67,8 @@ export function mountManagementPasskeyRoutes(
           keyRing: credentialKeyRing,
         }),
         async (tx, credentials) => {
-          await verifyOwnCredentials(tx, credentials);
+          if (!(await hasFreshOutsidePasskeyOffer(tx, sessionId)))
+            await verifyOwnCredentials(tx, credentials);
           return beginPasskeyRegistration(tx, {
             managementSessionId: sessionId,
             rpId: site.rpId,
@@ -107,7 +112,10 @@ export function mountManagementPasskeyRoutes(
     run(c, log, async () => {
       const site = passkeySite(c);
       const out = await withTransaction(deps.db, async (tx) => {
-        return beginPasskeyAuthentication(tx, { rpId: site.rpId });
+        return beginPasskeyAuthentication(tx, {
+          rpId: site.rpId,
+          connection: isRemoteStaffRequest(c) ? requestSocket(c) : undefined,
+        });
       });
       return c.json({ ...out, origin: site.origin });
     }),
@@ -123,6 +131,15 @@ export function mountManagementPasskeyRoutes(
           response: response as never,
           ...site,
         });
+      }).catch(async (error: unknown) => {
+        if (
+          isRemoteStaffRequest(c) &&
+          isAppError(error) &&
+          error.code.startsWith("passkey.") &&
+          !(await outside.refuse())
+        )
+          c.header("Connection", "close");
+        throw error;
       });
       setManagementCookie(c, session.token, secureCookie(c));
       return c.json({ personId: session.personId });

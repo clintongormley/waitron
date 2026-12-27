@@ -51,7 +51,8 @@ async function seedSigningPasskey(
     publicKey: passkey.publicKey,
     counter,
   });
-  return (challenge: string, origin = ORIGIN) => passkey.assert(challenge, origin);
+  return (challenge: string, origin = ORIGIN, verified = true) =>
+    passkey.assert(challenge, origin, verified);
 }
 
 const enrol = (token: string, challengeHandle: string, challenge: string) => {
@@ -207,8 +208,43 @@ describe("signing in and checking a passkey", () => {
     );
   });
 
-  it.each([-1, 86400000])(
-    "honours the outside passkey deadline until expiry or clock correction (%i ms)",
+  it("requires user verification even when the outside passkey signature is valid", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const address = "staff.example.org";
+    const sign = await seedSigningPasskey(personId, 0, address);
+    await withOutsideDashboard(address, async () => {
+      const login = async (verified: boolean) => {
+        const { challengeHandle, options } = await run((tx) =>
+          beginPasskeyAuthentication(tx, { rpId: RP_ID }),
+        );
+        return signIn(challengeHandle, sign(options.challenge, ORIGIN, verified));
+      };
+      expect(await codeOf(() => login(false))).toBe("passkey.verification_failed");
+      expect(await sessionCount()).toBe(0);
+      expect((await login(true)).personId).toBe(personId);
+    });
+  });
+
+  it("finishes an outside sign-in after 64 other connections from one address fill their slots", async () => {
+    const personId = await seedPerson(suite.db, "admin");
+    const address = "staff.example.org";
+    const sign = await seedSigningPasskey(personId, 0, address);
+    await withOutsideDashboard(address, async () => {
+      const begin = (connection: object) =>
+        run((tx) => beginPasskeyAuthentication(tx, { rpId: RP_ID, connection }));
+      const first = await begin({});
+      for (let i = 0; i < 64; i++) {
+        const connection = { remoteAddress: "192.0.2.1" };
+        for (let slot = 0; slot < 4; slot++) await begin(connection);
+      }
+      expect((await signIn(first.challengeHandle, sign(first.options.challenge))).personId).toBe(
+        personId,
+      );
+    });
+  });
+
+  it.each([900000, -1, 86400000])(
+    "accepts passkeys during a password block and after expiry or clock correction (%i ms)",
     async (offset) => {
       const personId = await seedPerson(suite.db, "admin");
       const address = "staff.example.org";
@@ -223,13 +259,11 @@ describe("signing in and checking a passkey", () => {
           .update(persons)
           .set({ outsideFailures: { until } })
           .where(eq(persons.id, personId));
-      await deadline(Date.now() + 900000);
-      const outside = () => withOutsideDashboard(address, () => login(remote));
-      expect(await codeOf(outside)).toBe("passkey.verification_failed");
-      expect(await sessionCount()).toBe(0);
-      expect((await login(local)).personId).toBe(personId);
       await deadline(Date.now() + offset);
+      const outside = () => withOutsideDashboard(address, () => login(remote));
       expect((await outside()).personId).toBe(personId);
+      expect(await sessionCount()).toBe(1);
+      expect((await login(local)).personId).toBe(personId);
     },
   );
 

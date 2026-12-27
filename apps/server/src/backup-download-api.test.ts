@@ -153,6 +153,7 @@ it.each([
   ["through the address used from outside", true],
 ])("prepares, cancels, saves and deletes the file %s", async (_where, remote) => {
   const { send, make, stateDir, log, handles } = await box({ remote });
+  if (remote) await suite.db.update(dashboardSessions).set({ outsideAddress: "127.0.0.1" });
   const idle = await send(ann, "GET");
   expect(idle.headers.get("cache-control")).toBe("no-store");
   expect(await idle.json()).toEqual({ status: "idle" });

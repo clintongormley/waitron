@@ -287,13 +287,13 @@ export class LoginScreen extends LitElement {
   private completedLogin: CompletedLogin | null = null;
   @state() private passkeyFactorRequired = false;
   @state() private rememberEmail = this.rememberedLogin?.persistent ?? false;
-  private readonly resetDeadlines = new Map<string, number>();
+  private readonly resetSentAt = new Map<string, number>();
   readonly #resetClock = new TickingClock(
     this,
     1000,
     () => {
       const now = this.#resetClock.now;
-      if (![...this.resetDeadlines.values()].some((deadline) => deadline > now)) {
+      if (![...this.resetSentAt.values()].some((sent) => sent + this.#resendDelay() > now)) {
         this.#resetClock.stop();
       }
       return this.step === "password" && this.recovery !== null;
@@ -321,6 +321,9 @@ export class LoginScreen extends LitElement {
   /** The shown field `errorKey`'s refusal names, if any; the refusal shows under that field. */
   @state() private refusalField: string | null = null;
   readonly #feedback = new FormFeedback(this);
+  @state() private outside = false;
+  #configuration?: Promise<void>;
+  #configurationReady = false;
   @state() private googleConfigured = false;
   @state() private privacyNoticeUrl = "";
 
@@ -377,16 +380,28 @@ export class LoginScreen extends LitElement {
   #prepareWaysToSignIn(): void {
     if (this.noticeCode === "node.reset") return;
     if (this.rememberedLogin === null) void this.#conditionalPasskeyLogin();
-    void this.api
-      .getGoogleConfig()
-      .then(({ configured, privacyNoticeUrl }) => {
-        if (this.isConnected) {
-          this.googleConfigured = configured;
-          if (!configured && this.step === "google") this.#showPasswordStep();
-          this.privacyNoticeUrl = privacyNoticeUrl ?? "";
+    void this.#readConfiguration().catch(() => undefined);
+  }
+
+  #readConfiguration(): Promise<void> {
+    return (this.#configuration ??= this.api.getGoogleConfig().then(
+      ({ configured, outside, privacyNoticeUrl }) => {
+        if (!this.isConnected) {
+          this.#configuration = undefined;
+          return;
         }
-      })
-      .catch(() => undefined);
+        this.outside = outside === true;
+        this.#configurationReady = true;
+        if (!this.outside) this.dispatchEvent(new Event("local-login"));
+        this.googleConfigured = configured;
+        if (!configured && this.step === "google") this.#showPasswordStep();
+        this.privacyNoticeUrl = privacyNoticeUrl ?? "";
+      },
+      (error: unknown) => {
+        this.#configuration = undefined;
+        throw error;
+      },
+    ));
   }
 
   override disconnectedCallback(): void {
@@ -439,6 +454,7 @@ export class LoginScreen extends LitElement {
   #cancelPasskeyCeremony(): void {
     this.#clearConditionalRenewal();
     this.passkeyAttempt += 1;
+    this.#submitting = false;
     this.busy = false;
     cancelPasskeyAuthentication();
   }
@@ -447,8 +463,15 @@ export class LoginScreen extends LitElement {
     return this.step === "setup-account" || this.step === "reset-password";
   }
 
+  #resendDelay(): number {
+    // Outside, the box skips delivery while a ten-minute password is live. Allow for delivery time.
+    return this.outside ? 11 * 60_000 : 60_000;
+  }
+
   #resetSeconds(): number {
-    const deadline = this.resetDeadlines.get(this.email.trim().toLowerCase()) ?? 0;
+    const sent = this.resetSentAt.get(this.email.trim().toLowerCase());
+    if (sent === undefined) return 0;
+    const deadline = sent + this.#resendDelay();
     return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
   }
 
@@ -457,11 +480,11 @@ export class LoginScreen extends LitElement {
       case "email":
         return new Set(["email"]);
       case "password":
-        return new Set(["password"]);
+        return new Set(this.outside ? ["password", "one-time-code"] : ["password"]);
       case "factor":
         return new Set(["one-time-code"]);
       case "reset-password":
-        return new Set(["new-password", "repeat-password"]);
+        return new Set(["new-password", "repeat-password", "one-time-code"]);
       case "setup-account":
         return new Set(["new-password", "new-pin"]);
       case "setup-passkey":
@@ -484,6 +507,8 @@ export class LoginScreen extends LitElement {
       // On the code step the password is not shown, so this reaches the message above the action.
       if (this.password === "") errors.password = t("form.password_required");
     }
+    if (this.outside && this.step === "password" && !this.secondFactor)
+      errors["one-time-code"] = t("form.factor_required");
     if (this.#changingCredentials()) {
       if (this.password === "") errors["new-password"] = t("form.password_required");
       else if (this.password.length < 8) errors["new-password"] = codeMessage("password.too_short");
@@ -530,7 +555,8 @@ export class LoginScreen extends LitElement {
     }
     if (this.errorKey !== null && this.refusalField === null)
       messages.unshift(
-        this.errorKey === "password.invalid" && (this.step === "password" || this.step === "factor")
+        this.errorKey === "password.invalid" &&
+          (this.outside || this.step === "password" || this.step === "factor")
           ? t("login.failed")
           : this.errorKey === "passkey.not_registered"
             ? t(this.passkeyForgotten ? "login.passkey_forgotten" : "login.passkey_unknown")
@@ -619,6 +645,15 @@ export class LoginScreen extends LitElement {
     void this.#conditionalPasskeyLogin();
   }
 
+  #proof() {
+    if (!this.secondFactor) return {};
+    return this.factorMode === "totp"
+      ? { totp: this.secondFactor }
+      : { recoveryCode: this.secondFactor };
+  }
+
+  #submitting = false;
+
   async #submit(): Promise<void> {
     if (this.busy) return;
     this.errorKey = null;
@@ -627,16 +662,15 @@ export class LoginScreen extends LitElement {
     this.#cancelPasskeyCeremony();
     const generation = this.#generation;
     const submittedPassword = this.password;
+    this.#submitting = true;
     this.busy = true;
     try {
+      if (!this.#configurationReady) await this.#readConfiguration();
+      if (!this.#current(generation) || !this.#check()) return;
       const authentication = this.api.login({
         email: this.email,
         password: submittedPassword,
-        ...(this.secondFactor === ""
-          ? {}
-          : this.factorMode === "totp"
-            ? { totp: this.secondFactor }
-            : { recoveryCode: this.secondFactor }),
+        ...this.#proof(),
       });
       this.authenticationSubmitted?.(authentication);
       const result = await authentication;
@@ -669,7 +703,10 @@ export class LoginScreen extends LitElement {
       } else if (code === "password.invalid") this.#loginFailed();
       else this.errorKey = code;
     } finally {
-      if (this.#current(generation)) this.busy = false;
+      if (this.#current(generation)) {
+        this.#submitting = false;
+        this.busy = false;
+      }
     }
   }
 
@@ -677,11 +714,11 @@ export class LoginScreen extends LitElement {
    * details before it were right, and so that the account exists (owner rule, C95). */
   #loginFailed(): void {
     this.errorKey = "password.invalid";
-    if (this.step === "factor") {
+    if (this.outside || this.step === "factor") {
       this.secondFactor = "";
       // The emptied code is not an error the operator made, so it waits for the next Log in.
       this.#feedback.reset();
-      this.#focusField("one-time-code");
+      this.#focusField(this.password === "" ? "password" : "one-time-code");
     } else this.#focusField("password");
   }
 
@@ -690,7 +727,7 @@ export class LoginScreen extends LitElement {
     this.email = email;
     this.#showPasswordStep();
     this.recovery = "sent";
-    this.resetDeadlines.set(email.trim().toLowerCase(), sentAt + 60_000);
+    this.resetSentAt.set(email.trim().toLowerCase(), sentAt);
     this.#resetClock.stop();
     this.#resetClock.start();
   }
@@ -753,14 +790,17 @@ export class LoginScreen extends LitElement {
         if (this.continuation) this.#announceLogin(login);
         else this.#offerPasskey(login);
       } else {
-        this.offerAfterLogin = true;
+        this.offerAfterLogin = !this.outside;
         this.noticeCode = "password.reset_complete";
         this.#focusField("password");
       }
     } catch (error) {
       if (!this.#current(generation)) return;
       const code = codeOf(error);
-      if (code === "account_action.invalid") {
+      if (this.outside && code === "password.invalid") {
+        this.#showPasswordStep();
+        this.#loginFailed();
+      } else if (code === "account_action.invalid") {
         this.#showPasswordStep();
         this.recovery ??= "resend";
         this.#loginFailed();
@@ -782,6 +822,7 @@ export class LoginScreen extends LitElement {
   }
 
   #offerPasskey(detail: CompletedLogin): void {
+    if (this.outside) this.#clearSecrets();
     this.completedLogin = detail;
     this.step = "setup-passkey";
     this.noticeCode = null;
@@ -818,11 +859,12 @@ export class LoginScreen extends LitElement {
     const attempt = ++this.passkeyAttempt;
     const active = () => this.isConnected && attempt === this.passkeyAttempt;
     try {
-      await this.api.confirmFreshSignIn({
-        method: "password",
-        password: this.password,
-        ...(this.secondFactor === "" ? {} : { totp: this.secondFactor }),
-      });
+      if (!this.outside)
+        await this.api.confirmFreshSignIn({
+          method: "password",
+          password: this.password,
+          ...(this.secondFactor === "" ? {} : { totp: this.secondFactor }),
+        });
       if (!active()) return;
       await enrolPasskey(
         this.api,
@@ -1097,6 +1139,38 @@ export class LoginScreen extends LitElement {
     </div>`;
   }
 
+  #factorField(error: string, target: string) {
+    return html`
+      <wt-input
+        class="field"
+        name="one-time-code"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        autocomplete="one-time-code"
+        required
+        label=${
+          this.factorMode === "totp" ? t("login.authenticator_code") : t("login.recovery_code")
+        }
+        error=${error}
+        .value=${this.secondFactor}
+        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>(`[data-test=${target}]`))}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onSecondFactorChange(e)}
+      ></wt-input>
+      ${this.#fieldLink(
+        "switch-factor",
+        this.factorMode === "totp"
+          ? t("login.use_recovery_code")
+          : t("login.use_authenticator_code"),
+        () => {
+          this.factorMode = this.factorMode === "totp" ? "recovery" : "totp";
+          this.secondFactor = "";
+          this.#feedback.reset();
+        },
+      )}
+    `;
+  }
+
   #fieldLink(id: string, label: string, action: () => void) {
     return html`<div class="field-link">
       <a
@@ -1221,6 +1295,7 @@ export class LoginScreen extends LitElement {
     }
     const submitTarget =
       this.step === "email" ? "continue" : this.step === "factor" ? "submit-factor" : "submit";
+    const loggingIn = this.outside && this.#submitting;
     const resetSeconds =
       this.step === "password" && this.recovery !== null ? this.#resetSeconds() : 0;
     const invitation = this.step === "setup-account";
@@ -1337,7 +1412,8 @@ export class LoginScreen extends LitElement {
                           class="method"
                           variant="primary"
                           data-test="passkey-login"
-                          ?disabled=${this.busy}
+                          ?loading=${this.outside && this.busy}
+                          ?disabled=${!this.outside && this.busy}
                           @click=${() => void this.#passkeyLogin()}
                           >${t("login.with_passkey")}</wt-button
                         >`,
@@ -1382,17 +1458,19 @@ export class LoginScreen extends LitElement {
                               )
                             : nothing
                         }
+                        ${this.outside ? this.#factorField(fieldError("one-time-code"), "submit") : nothing}
                         ${this.#methodActions(
                           html`<wt-button
                               class="method"
                               variant="primary"
                               data-test="submit"
-                              ?disabled=${this.busy || form.blocked}
+                              ?loading=${loggingIn}
+                              ?disabled=${(this.busy && !loggingIn) || form.blocked}
                               @click=${() => void this.#submit()}
                               >${t("action.login")}</wt-button
                             >
                             ${
-                              this.recovery === null
+                              this.recovery === null || (this.outside && resetSeconds > 0)
                                 ? nothing
                                 : html` <div class="reset-resend">
                                     <wt-form-actions stacked>
@@ -1414,35 +1492,7 @@ export class LoginScreen extends LitElement {
                       ? html`
                           <h1>${t("login.factor_heading")}</h1>
                           ${this.#renderLoginContext()} ${autofillUsername(this.email, "login")}
-                          <wt-input
-                            class="field"
-                            name="one-time-code"
-                            autocapitalize="none"
-                            autocorrect="off"
-                            spellcheck="false"
-                            autocomplete="one-time-code"
-                            required
-                            label=${
-                              this.factorMode === "totp"
-                                ? t("login.authenticator_code")
-                                : t("login.recovery_code")
-                            }
-                            error=${fieldError("one-time-code")}
-                            .value=${this.secondFactor}
-                            @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=submit-factor]"))}
-                            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onSecondFactorChange(e)}
-                          ></wt-input>
-                          ${this.#fieldLink(
-                            "switch-factor",
-                            this.factorMode === "totp"
-                              ? t("login.use_recovery_code")
-                              : t("login.use_authenticator_code"),
-                            () => {
-                              this.factorMode = this.factorMode === "totp" ? "recovery" : "totp";
-                              this.secondFactor = "";
-                              this.#feedback.reset();
-                            },
-                          )}
+                          ${this.#factorField(fieldError("one-time-code"), "submit-factor")}
                           <wt-form-actions .error=${form.bottom}>
                             <wt-button
                               slot="cancel"
@@ -1482,6 +1532,7 @@ export class LoginScreen extends LitElement {
                               errors: form.fields,
                               error: form.bottom,
                               busy: this.busy,
+                              outside: this.outside,
                               blocked: form.blocked,
                               change: (field, value) => {
                                 if (field === "new-password") this.password = value;

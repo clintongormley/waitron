@@ -1,6 +1,9 @@
+import { outsideManagement } from "./cloud-remote-management.js";
+import { withOutsideDashboard } from "@waitron/identity";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_STAFF_KEY_FILE, CLOUD_STAFF_CERT_FILE } from "@waitron/store";
-import { isDashboardAssetPath, isDashboardPath } from "@waitron/shared";
+import { GUIDE_LANGUAGES, GUIDE_PAGES } from "./guide-catalogue.js";
+import { isDashboardAssetPath, isDashboardPath, isReleaseVersion } from "@waitron/shared";
 import { mountSpa } from "./spa-api.js";
 import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -147,6 +150,126 @@ export async function installStaffCertificate(
   await writeFileDurable(join(stateDir, CLOUD_STAFF_CERT_FILE), chain, 0o600);
 }
 
+// Only named Dashboard screens may use the outside SPA fallback. Child paths
+// belong to the screen, and public recovery pages stay on the box.
+const outsideScreens = new Set([
+  "access-roles",
+  "account",
+  "adjustment-reasons",
+  "adjustment-report",
+  "alerts",
+  "appearance",
+  "approvals",
+  "backup",
+  "bookings",
+  "box-status",
+  "check-card-payments",
+  "cloud",
+  "courses",
+  "demo-printer",
+  "device-profiles",
+  "devices",
+  "diagnostics",
+  "email",
+  "extras",
+  "find",
+  "fiscal-filing",
+  "floor-plan",
+  "floor-plans",
+  "handover-intervals",
+  "hours",
+  "images",
+  "invoices",
+  "login",
+  "menus",
+  "modules",
+  "my-hours",
+  "my-schedule",
+  "opening-hours",
+  "options",
+  "orders",
+  "overview",
+  "payments",
+  "periods",
+  "planned-actual",
+  "prep-stations",
+  "printers",
+  "products",
+  "purchases",
+  "rota",
+  "sales",
+  "servers",
+  "set-menus",
+  "staff",
+  "staff-roles",
+  "time-corrections",
+  "translations",
+  "units",
+  "vat-return",
+  "venue-operations",
+  "venue-settings",
+  "ways-to-order",
+]);
+
+function outsidePage(path: string): boolean {
+  return (
+    path === "/" ||
+    path === "/settings/servers" ||
+    (isDashboardPath(path) && outsideScreens.has(path.split("/")[1]!))
+  );
+}
+
+const outsideGuides = new Set(
+  GUIDE_LANGUAGES.flatMap((language) => GUIDE_PAGES.map((page) => `/help/${language}/${page}`)),
+);
+
+function outsideResource(path: string): boolean {
+  const declaration = /^\/legal\/declaration\/([^/]+)\.txt$/.exec(path);
+  return (
+    outsideGuides.has(path) ||
+    /^\/legal\/(about|declaration(\.(pdf|txt))?)$/.test(path) ||
+    (declaration !== null && isReleaseVersion(declaration[1]!)) ||
+    /^\/media\/(presentations|[^/]+\.(jpg|png|webp)|renditions(\/[^/]+){4})$/.test(path)
+  );
+}
+
+function outsideBoxOrBackup(method: string, path: string): boolean {
+  const operation = path.slice("/api/".length);
+  if (!path.startsWith("/api/")) return false;
+  switch (method) {
+    case "GET":
+    case "HEAD":
+      return (
+        (method === "GET" && /^box\/shutdown\/download\/[^/]+$/.test(operation)) ||
+        /^box\/(health|upgrade-settings|shutdown)$/.test(operation) ||
+        /^backup\/(status|settings-evidence|stream|recovery-pack|download)$/.test(operation) ||
+        /^backup\/download\/[a-f0-9-]+\/file$/.test(operation)
+      );
+    case "POST":
+      return (
+        /^box\/(clock-challenge|clock-set|clock-confirm|free-space|restart|upgrade-settings|shutdown)$/.test(
+          operation,
+        ) ||
+        /^backup\/(apply|run-now|disable|rotate|check|download|recovery-pack)$/.test(operation) ||
+        /^backup\/stream\/(test|restart)$/.test(operation) ||
+        /^backup\/recovery-pack\/(pending|used|[0-9]+\/received)$/.test(operation) ||
+        /^backup\/download\/[a-f0-9-]+\/cancel$/.test(operation)
+      );
+    case "PUT":
+      return operation === "backup/stream";
+    case "PATCH":
+      return operation === "box/shutdown";
+    case "DELETE":
+      return (
+        operation === "box/shutdown" ||
+        operation === "backup/stream" ||
+        /^backup\/download\/[a-f0-9-]+$/.test(operation)
+      );
+    default:
+      return false;
+  }
+}
+
 /** The remote listener forwards an allowlisted set of paths; a header cannot grant a local source. */
 export function createStaffApp(
   app: Hono,
@@ -160,7 +283,7 @@ export function createStaffApp(
     for (const gate of pages.gates ?? []) dashboard.use("*", gate);
     mountSpa(
       dashboard,
-      { root: pages.root, basePath: "", navigationPath: isDashboardPath, frameSelfOnly: true },
+      { root: pages.root, basePath: "", navigationPath: outsidePage, frameSelfOnly: true },
       log,
     );
   }
@@ -182,51 +305,25 @@ export function createStaffApp(
       ? limit(c, next)
       : next(),
   );
-  let challengeWindowEnd = 0;
-  let challenges = 0;
   staff.all("*", (c) => {
     const url = new URL(c.req.url);
     const path = url.pathname;
     if (/%2f|%5c|%00/i.test(path)) return c.notFound();
-    // Joining and machine operations stay off remote access.
-    if (
-      ["membership", "box-joins"].some(
-        (name) => path === `/management-api/${name}` || path.startsWith(`/management-api/${name}/`),
-      )
-    )
-      return c.notFound();
     const read = c.req.method === "GET" || c.req.method === "HEAD";
-    if (read && (isDashboardPath(path) || isDashboardAssetPath(path)))
+    if (read && (outsidePage(path) || isDashboardAssetPath(path)))
       return dashboard.fetch(c.req.raw, c.env);
     const allowed =
-      path.startsWith("/management-api/") ||
-      path.startsWith("/api/box/") ||
-      path.startsWith("/api/backup/") ||
+      outsideManagement(c.req.method, path) ||
+      outsideBoxOrBackup(c.req.method, path) ||
       (read &&
         (path === "/api/theme" ||
           path === "/api/content-languages" ||
           path === "/public/availability" ||
-          path.startsWith("/media/") ||
-          path.startsWith("/help/") ||
-          path.startsWith("/legal/")));
+          outsideResource(path)));
     if (!allowed) return c.notFound();
-    if (path === "/management-api/passkey/auth/options" && c.req.method === "POST") {
-      const now = Date.now();
-      if (now >= challengeWindowEnd) {
-        challengeWindowEnd = now + 60000;
-        challenges = 0;
-      }
-      if (challenges >= 20) {
-        const retryAfterSeconds = Math.ceil((challengeWindowEnd - now) / 1000);
-        c.header("Retry-After", String(retryAfterSeconds));
-        return c.json(
-          { error: { code: "password.throttled", params: { retryAfterSeconds } } },
-          429,
-        );
-      }
-      challenges++;
-    }
-    return app.fetch(c.req.raw, { ...(c.env as object), remoteStaff: true });
+    return withOutsideDashboard(url.hostname, () =>
+      app.fetch(c.req.raw, { ...(c.env as object), remoteStaff: true }),
+    );
   });
   return staff;
 }

@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { generateSync } from "otplib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import { dashboardSessions, withTransaction, withFoldedPersonChanges } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
@@ -32,7 +32,7 @@ vi.mock("@simplewebauthn/server", async (orig) => ({
 
 import { verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { ALL_MODULES } from "./modules.js";
-import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 
 const mockVerifyReg = vi.mocked(verifyRegistrationResponse);
 const mockVerifyAuth = vi.mocked(verifyAuthenticationResponse);
@@ -689,28 +689,55 @@ describe("what the browser's password manager is told", () => {
 });
 
 it("offers staff-host passkey registration and authentication separately from the LAN hostname", async () => {
-  await setupVenue();
+  const { managerId } = await setupVenue();
+  const secret = await enrolAuthenticator(suite.db, managerId, TOTP_KEY_RING);
   const local = mountAppWithMe(),
     staff = createStaffApp(local, async () => "https://staff.example.test");
   const signed = await staff.request("https://staff.example.test/management-api/session", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: MANAGER_EMAIL, password: PASSWORD }),
+    body: JSON.stringify({
+      email: MANAGER_EMAIL,
+      password: PASSWORD,
+      totp: generateSync({ secret }),
+    }),
   });
   expect(signed.status).toBe(200);
   const cookie = signed.headers.get("set-cookie")!.split(";")[0]!;
-  await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
-  const options = await staff.request(
-    "https://staff.example.test/management-api/passkey/register/options",
-    {
+  const register = () =>
+    staff.request("https://staff.example.test/management-api/passkey/register/options", {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({}),
-    },
-  );
+    });
+  const options = await register();
   expect(options.status).toBe(200);
   const registered = (await options.json()) as { options: { rp: { id: string } } };
   expect(registered.options.rp.id).toBe("staff.example.test");
+  const createdAt = new Date(Date.now() - 15 * 60_000).toISOString();
+  await suite.db
+    .update(dashboardSessions)
+    .set({ createdAt })
+    .where(eq(dashboardSessions.outsideAddress, "staff.example.test"));
+  expect(await (await register()).json()).toMatchObject({
+    error: { code: "management_session.proof_required" },
+  });
+  await suite.db
+    .update(dashboardSessions)
+    .set({ createdAt: new Date().toISOString() })
+    .where(eq(dashboardSessions.outsideAddress, "staff.example.test"));
+  expect((await register()).status).toBe(200);
+  const skipped = await staff.request(
+    "https://staff.example.test/management-api/session/me/passkey-offer",
+    {
+      method: "POST",
+      headers: { cookie },
+    },
+  );
+  expect(skipped.status).toBe(204);
+  expect(await (await register()).json()).toMatchObject({
+    error: { code: "management_session.proof_required" },
+  });
   const profile = await staff.request(
     "https://staff.example.test/management-api/session/me/profile",
     { headers: { cookie } },
@@ -727,4 +754,62 @@ it("offers staff-host passkey registration and authentication separately from th
     await local.request("/management-api/passkey/auth/options", { method: "POST" })
   ).json()) as { options: { rpId: string } };
   expect(localOptions.options.rpId).toBe("localhost");
+});
+
+it("replaces only the oldest login from the busiest connection when the box holds 300", async () => {
+  await setupVenue();
+  const local = mountAppWithMe();
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const url = origin + "/management-api/passkey/auth/options";
+  const ask = async (app: Hono, socket = {}) => {
+    const response = await app.request(
+      url,
+      {
+        method: "POST",
+        headers: { origin, "x-forwarded-host": "staff.example.test" },
+      },
+      { incoming: { socket } },
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).challengeHandle as string;
+  };
+  const localId = await ask(local);
+  const outside = [];
+  for (let i = 0; i < 297; i++) outside.push(await ask(staff));
+  const busy = {};
+  const displaced = await ask(staff, busy);
+  for (let i = 0; i < 3; i++) outside.push(await ask(staff, busy));
+  expect(outside).not.toContain(displaced);
+  expect(
+    suite.db.all(sql`select id, outside_address from sign_in_challenges
+    where kind = 'passkey_login' order by rowid`),
+  ).toEqual([
+    { id: localId, outside_address: null },
+    ...outside.map((id) => ({ id, outside_address: "staff.example.test" })),
+  ]);
+});
+
+it("replaces only this connection's oldest unfinished outside passkey login", async () => {
+  await setupVenue();
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(mountAppWithMe(), async () => origin);
+  const ask = async (socket: object) => {
+    const response = await staff.request(
+      origin + "/management-api/passkey/auth/options",
+      { method: "POST", headers: { origin } },
+      { incoming: { socket } },
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()).challengeHandle as string;
+  };
+  const other = await ask({});
+  const socket = {};
+  const ids = [];
+  for (let i = 0; i < 5; i++) ids.push(await ask(socket));
+  expect(
+    suite.db.all(
+      sql`select id from sign_in_challenges where kind = 'passkey_login' order by rowid`,
+    ),
+  ).toEqual([other, ...ids.slice(1)].map((id) => ({ id })));
 });

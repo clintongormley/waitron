@@ -1,4 +1,3 @@
-import { outsideLoginBlocked } from "./manager-login.js";
 import type { KeyRing } from "@waitron/credentials";
 import { insertSignInChallenge } from "./sign-in-challenges.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
@@ -258,25 +257,30 @@ export async function finishPasskeyRegistration(
   return { credentialId: cred.id };
 }
 
+const connectionKeys = new WeakMap<object, symbol>();
+
 /**
  * A DISCOVERABLE (usernameless) login — no `allowCredentials`, so the person is resolved from the
  * returned credential on finish, and the stored challenge carries a null `personId`.
  */
 export async function beginPasskeyAuthentication(
   tx: Transaction,
-  input: { rpId: string },
+  input: { rpId: string; connection?: object | undefined },
 ): Promise<{ challengeHandle: string; options: PublicKeyCredentialRequestOptionsJSON }> {
   // The library default 'preferred' would let a device assert without UV and then fail verify.
   const options = await generateAuthenticationOptions({
     rpID: input.rpId,
     userVerification: "required",
   });
+  const key = input.connection && (connectionKeys.get(input.connection) ?? Symbol());
+  if (input.connection && key) connectionKeys.set(input.connection, key);
   const challengeHandle = await insertSignInChallenge(tx, {
     kind: "passkey_login",
     personId: null,
     challenge: options.challenge,
     outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
+    connectionKey: key,
   });
   return { challengeHandle, options };
 }
@@ -307,7 +311,6 @@ async function verifyAssertion(
       counter: webauthnCredentials.counter,
       status: persons.status,
       totpSecret: persons.totpSecret,
-      outsideFailures: persons.outsideFailures,
     })
     .from(webauthnCredentials)
     .innerJoin(persons, eq(persons.id, webauthnCredentials.personId))
@@ -343,8 +346,6 @@ async function verifyAssertion(
     throw new AppError("passkey.verification_failed", {});
   }
   if (!verification.verified) throw new AppError("passkey.verification_failed", {});
-  if (dashboardAddress() !== null && outsideLoginBlocked(cred.outsideFailures, Date.now()))
-    throw new AppError("passkey.verification_failed", {});
   return {
     id: cred.id,
     personId: cred.personId,

@@ -1,3 +1,4 @@
+import { inTurn } from "./attempt-turns.js";
 import "./errors.js";
 import { createHash } from "node:crypto";
 import { AppError, steadyNow } from "@waitron/shared";
@@ -52,6 +53,31 @@ export function createAccountActionRateLimiter(
       }
       counts.set(key, count + 1);
       globalCount += 1;
+    },
+  };
+}
+
+export function createOutsidePasswordQueue() {
+  const turns = {};
+  const pending = new WeakSet<object>();
+  let waiting = 0;
+  return {
+    async check<T>(work: () => Promise<T>, socket?: { destroyed: boolean }) {
+      if (!socket) return inTurn(turns, "check", work);
+      if (pending.has(socket)) return null;
+      pending.add(socket);
+      try {
+        return await inTurn(turns, "check", async () => (socket.destroyed ? null : work()));
+      } finally {
+        pending.delete(socket);
+      }
+    },
+    async refuse() {
+      if (waiting >= 16) return false;
+      waiting++;
+      await inTurn(turns, "reply", () => new Promise<void>((resolve) => setTimeout(resolve, 2000)));
+      waiting--;
+      return true;
     },
   };
 }

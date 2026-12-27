@@ -13501,6 +13501,22 @@ describe("dashboard-app: About Waitron", () => {
     expect(aboutDialog(el).open).toBe(false);
   });
 
+  it("keeps the release off the sign-in page while checking the address and outside", async () => {
+    const config = deferred<{ configured: boolean; outside: boolean }>();
+    const api = signedOut({
+      getLegalAbout: vi.fn().mockResolvedValue(released),
+      getGoogleConfig: vi.fn(() => config.promise),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await vi.waitFor(() => expect(api.getGoogleConfig).toHaveBeenCalledOnce());
+    await flush(el);
+    expect.soft(foot(el)).toBeNull();
+    config.resolve({ configured: false, outside: true });
+    await flush(el);
+    expect(foot(el)).toBeNull();
+    expect(api.getLegalAbout).not.toHaveBeenCalled();
+  });
+
   it("the sign-in screen's foot names the release and opens the same window", async () => {
     const api = signedOut({ getLegalAbout: vi.fn().mockResolvedValue(released) });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });

@@ -84,7 +84,15 @@ Para confirmar un enderezo de correo novo, introduce o código que recibas nel. 
 
 En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha clave de acceso, escolle **Retira** ao seu carón. Na rede do local, engade e usa as claves de acceso en `https://waitron.local`, non no enderezo IP do servidor.
 
-Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha clave de acceso nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra clave de acceso.
+Configura a aplicación de autenticación no local antes de iniciar sesión desde fóra.
+No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal
+habituais xunto cun código da aplicación de autenticación ou de recuperación. Alí non podes
+iniciar sesión con Google.
+
+Podes engadir unha clave de acceso cando Waitron cho ofreza ao iniciar sesión ou máis tarde en
+**Configuración da conta**. Cada clave só funciona no enderezo onde a engadiches.
+Se cambia o enderezo de acceso desde fóra, inicia sesión no novo co contrasinal e un código
+e engade alí outra clave.
 
 ## Descarga os teus datos {#own-data}
 

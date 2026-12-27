@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -454,15 +455,16 @@ it("sets the clock for an administrator through the staff entrance, even from lo
   const start = startClockState();
   const box = await stoppedBox(0, { start, realSource: true });
   const staff = createStaffApp(box.app, async () => STAFF);
+  const cookie = await outsideCookie(venue.db, mario.id);
   const before = written(box);
 
-  const asked = await postFromStaffPage(staff, "/api/box/clock-challenge", mario.cookie);
+  const asked = await postFromStaffPage(staff, "/api/box/clock-challenge", cookie);
   expect(asked).toEqual({
     status: 200,
     json: { challengeId: expect.any(String), boxAt: expect.any(String) },
   });
   const target = boxTime(box) + 10 * MINUTE;
-  const answer = await postFromStaffPage(staff, "/api/box/clock-set", mario.cookie, {
+  const answer = await postFromStaffPage(staff, "/api/box/clock-set", cookie, {
     challengeId: asked.json.challengeId,
     deviceAt: target,
   });
@@ -494,11 +496,12 @@ it("confirms the time for an administrator through the staff entrance, even from
   const start = startClockState();
   const box = await stoppedBox(0, { start, realSource: true });
   const staff = createStaffApp(box.app, async () => STAFF);
+  const cookie = await outsideCookie(venue.db, mario.id);
   const before = written(box);
 
-  const asked = await postFromStaffPage(staff, "/api/box/clock-challenge", mario.cookie);
+  const asked = await postFromStaffPage(staff, "/api/box/clock-challenge", cookie);
   expect(asked.status).toBe(200);
-  const answer = await postFromStaffPage(staff, "/api/box/clock-confirm", mario.cookie, {
+  const answer = await postFromStaffPage(staff, "/api/box/clock-confirm", cookie, {
     challengeId: asked.json.challengeId,
     asShown: true,
   });

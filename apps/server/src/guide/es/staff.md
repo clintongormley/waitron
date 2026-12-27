@@ -161,9 +161,15 @@ En **Inicio de sesión**, elige **Añadir llave de acceso** junto a **Llaves de 
 Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una llave de acceso, elige **Eliminar** junto a ella.
 En la red del local, añade y usa las llaves de acceso en `https://waitron.local`, no en la dirección IP del servidor.
 
-Si tu local tiene una dirección web para el personal desde fuera, inicia sesión allí con tu
-correo y contraseña habituales. Para usar una llave de acceso en esa dirección, abre allí
-**Configuración de la cuenta** y añade una, aunque ya uses una en la dirección de la red local. Si esa dirección cambia, entra con tu contraseña en la nueva dirección y añade allí una nueva llave de acceso.
+Configura la aplicación de autenticación en el local antes de iniciar sesión desde fuera.
+En la dirección de acceso del personal desde fuera del local, introduce tu correo y contraseña
+habituales junto con un código de la aplicación de autenticación o de recuperación. Allí no
+puedes iniciar sesión con Google.
+
+Puedes añadir una llave de acceso cuando Waitron te lo ofrezca al iniciar sesión o más tarde en
+**Configuración de la cuenta**. Cada llave solo funciona en la dirección donde la añadiste.
+Si cambia la dirección de acceso desde fuera, inicia sesión en la nueva con tu contraseña
+y un código y añade allí otra llave.
 
 ## Descargar tus datos {#own-data}
 

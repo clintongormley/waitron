@@ -806,19 +806,38 @@ async function temporary(email: string) {
   const { code } = await run((tx) =>
     issueAccountAction(tx, { personId, keyRing, purpose: "password_reset" }),
   );
-  const input = { email, code, keyRing };
-  const save = (proof: { totp?: string; recoveryCode?: string }) =>
-    withOutsideDashboard("staff.example", () =>
+  const issueCookie = vi.fn<(value: string) => void>();
+  const input = { email, code, keyRing, issueCookie, onRefusal: vi.fn() };
+  const save = (resetCookie = issueCookie.mock.calls[0]?.[0], address = "staff.example") =>
+    withOutsideDashboard(address, () =>
       completeDashboardPasswordReset(suite.db, {
         ...input,
-        ...proof,
+        resetCookie,
         password: "replacement password",
       }),
     );
   return { personId, secret, recoveryCode, input, save };
 }
 
-it.each(["totp", "recovery"])("checks without spending %s and rechecks at Save", async (kind) => {
+it("commits the factor before issuing a reset cookie", async () => {
+  const { input, recoveryCode, personId, save } = await temporary("commit@x.com");
+  input.issueCookie.mockImplementationOnce(() => {
+    throw new Error("no reply");
+  });
+  const check = () =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, recoveryCode }),
+    );
+  await expect(check()).rejects.toThrow("no reply");
+  expect(await check()).toBeNull();
+  const next = await run((tx) =>
+    issueAccountAction(tx, { personId, keyRing: input.keyRing, purpose: "password_reset" }),
+  );
+  input.code = next.code;
+  expect(await save()).toBeNull();
+});
+
+it.each(["totp", "recovery"])("spends %s once and binds Save to the address", async (kind) => {
   const { personId, secret, recoveryCode, input, save } = await temporary(kind + "-reset@x.com");
   const proof = kind === "totp" ? { totp: generateSync({ secret }) } : { recoveryCode };
   const check = () =>
@@ -826,16 +845,20 @@ it.each(["totp", "recovery"])("checks without spending %s and rechecks at Save",
       checkTemporaryPassword(suite.db, { ...input, ...proof }),
     );
   expect(await checkedWork(check)).toBe("password_reset");
-  expect(await checkedWork(() => save({}))).toBeNull();
-  expect(await checkedWork(check)).toBe("password_reset");
-  expect((await checkedWork(() => save(proof)))?.personId).toBe(personId);
+  expect(await checkedWork(() => save(""))).toBeNull();
+  expect(await checkedWork(check)).toBeNull();
+  const other = await temporary(kind + "-other@x.com");
+  expect(await other.save(input.issueCookie.mock.calls[0]![0])).toBeNull();
+  expect(other.input.onRefusal).toHaveBeenCalledWith("reset_cookie_invalid");
+  expect(await checkedWork(() => save(undefined, "other.example"))).toBeNull();
+  expect((await checkedWork(() => save()))?.personId).toBe(personId);
   expect(
     await outside({ email: input.email, password: "replacement password", ...proof }),
   ).toBeNull();
 });
 
-it("shares the outside limit across checks, saves and login without blocking local reset", async () => {
-  const { recoveryCode, input, save } = await temporary("shared-limit@x.com");
+it("shares the outside limit across checks and login, enforcing it at Save without blocking local reset", async () => {
+  const { recoveryCode, input, save, secret } = await temporary("shared-limit@x.com");
   const check = (code: string, recovery?: string) =>
     withOutsideDashboard("staff.example", () =>
       checkTemporaryPassword(suite.db, { ...input, code, recoveryCode: recovery }),
@@ -843,13 +866,13 @@ it("shares the outside limit across checks, saves and login without blocking loc
   for (let i = 0; i < 5; i++)
     expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
   expect(await check(input.code, recoveryCode)).toBe("password_reset");
-  for (let i = 0; i < 3; i++) expect(await check(input.code)).toBeNull();
-  expect(await checkedWork(() => save({}))).toBeNull();
+  for (let i = 0; i < 4; i++) expect(await check(input.code)).toBeNull();
+  expect(await checkedWork(() => save(""))).toBeNull();
   const login = { email: input.email, password: "correct horse" };
   expect(await outside(login)).toBeNull();
-  expect(await outside({ ...login, recoveryCode })).toBeNull();
+  expect(await outside({ ...login, totp: generateSync({ secret }) })).toBeNull();
   expect(await checkedWork(() => check(input.code, recoveryCode))).toBeNull();
-  expect(await checkedWork(() => save({ recoveryCode }))).toBeNull();
+  expect(await checkedWork(() => save())).toBeNull();
   expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
 });
 

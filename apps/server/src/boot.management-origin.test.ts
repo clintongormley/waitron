@@ -1,3 +1,4 @@
+import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
@@ -13,7 +14,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { serve } from "@hono/node-server";
 import { eq, sql } from "drizzle-orm";
-import type { Hono } from "hono";
+import { Hono } from "hono";
+import { createStaffApp } from "./cloud-remote.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   menus,
@@ -450,6 +452,70 @@ describe("a management change in the running server", () => {
     });
   });
 
+  it("keeps local services private and forwards Dashboard routes on the running server's route list", async () => {
+    await withServer({}, async ({ app }) => {
+      const probe = new Hono();
+      probe.all("*", (c) => c.text("forwarded"));
+      const origin = "https://staff.example.test";
+      const staff = createStaffApp(probe, async () => origin);
+      const local = new Set([
+        "membership",
+        "box-joins",
+        "pairing-mode",
+        "join-requests",
+        "device-join-requests",
+        "print-agent-join-requests",
+        "handover",
+        "servers",
+        "printer-discovery",
+        "discovered-printers",
+      ]);
+      for (const { path, method } of app.routes) {
+        if (method === "ALL") continue;
+        const [, area, operation] = path.split("/");
+        const allowed =
+          area === "management-api"
+            ? !local.has(operation!) &&
+              !path.endsWith("/bluetooth/pair") &&
+              ![
+                "/management-api/google/callback",
+                "/management-api/google/login",
+                "/management-api/session/me/google",
+              ].includes(path)
+            : area === "api"
+              ? (method === "GET" && path === "/api/box/shutdown/download/:name") ||
+                (operation === "backup" && !/\/(upload|restore)/.test(path)) ||
+                (operation === "box" &&
+                  [
+                    "health",
+                    "clock-challenge",
+                    "clock-set",
+                    "clock-confirm",
+                    "free-space",
+                    "restart",
+                    "upgrade-settings",
+                    "shutdown",
+                  ].includes(path.slice(9))) ||
+                ["/api/theme", "/api/content-languages"].includes(path)
+              : !path.endsWith("/*") &&
+                (area === "help" ||
+                  area === "media" ||
+                  path === "/public/availability" ||
+                  path.startsWith("/legal/"));
+        const concrete = path
+          .replace("*", "unlisted")
+          .replace(":lang", "en")
+          .replace(":page", "staff")
+          .replace(":filename", "photo.jpg")
+          .replace(":file", "0.1.0.txt")
+          .replace(":number", "1")
+          .replace(/:[^/]+/g, randomUUID());
+        const response = await staff.request(origin + concrete, { method });
+        expect.soft(response.status, method + " " + path).toBe(allowed ? 200 : 404);
+      }
+    });
+  });
+
   it("refuses the attack on every write route the main app registers", async () => {
     await withServer({}, async ({ app }) => {
       const id = randomUUID();
@@ -518,7 +584,7 @@ it("boots and closes a separate staff entrance over the real dashboard API", asy
       const remote = served.listeners[0]!;
       const response = await remote.fetch(
         new Request("https://staff.example.test/management-api/session/me", {
-          headers: { cookie: venue.managerCookie },
+          headers: { cookie: await outsideCookie(suite.db, venue.managerId) },
         }),
       );
       expect(response.status).toBe(200);
@@ -769,7 +835,8 @@ describe("a session holding invoice.inspect alone, in the running server", () =>
   });
 
   it("is refused the staff roster through the staff entrance, and an absence with a valid body", async () => {
-    let inspector = "";
+    let inspector = "",
+      remoteInspector = "";
     const [port] = await freePorts(1);
     await withServer(
       { WAITRON_STAFF_PORT: String(port) },
@@ -781,11 +848,11 @@ describe("a session holding invoice.inspect alone, in the running server", () =>
               headers: { cookie },
             }),
           );
-        expect(await answerOf(await roster(inspector))).toEqual({
+        expect(await answerOf(await roster(remoteInspector))).toEqual({
           status: 403,
           body: { error: { code: INSPECTOR_REFUSAL.code, params: INSPECTOR_REFUSAL.params } },
         });
-        expect((await roster(venue.managerCookie)).status).toBe(200);
+        expect((await roster(await outsideCookie(suite.db, venue.managerId))).status).toBe(200);
         const absence = await fetch(url("/management-api/me/schedule/absences"), {
           method: "POST",
           headers: { cookie: inspector, "content-type": "application/json" },
@@ -803,7 +870,9 @@ describe("a session holding invoice.inspect alone, in the running server", () =>
         expect(suite.db.all<{ n: number }>(sql`select count(*) as n from absences`)[0]!.n).toBe(0);
       },
       async () => {
-        inspector = (await sessionHolding(suite.db, ["invoice.inspect"])).cookie;
+        const session = await sessionHolding(suite.db, ["invoice.inspect"]);
+        inspector = session.cookie;
+        remoteInspector = await outsideCookie(suite.db, session.personId);
       },
     );
   });
