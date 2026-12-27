@@ -7,6 +7,7 @@ import { join } from "node:path";
 const SHA256 = 0x000b;
 const GRUB_ENTRY = 0x0d;
 const LINUX_ENTRY = 0x06;
+const HEADER_ENTRY = 0x03;
 const RECORD_SIGNATURE = "Spec ID Event03\0";
 
 const MENU_FILE = /^\([^()]+\)\/EFI\/BOOT\/grub\.cfg$/i;
@@ -30,7 +31,7 @@ const START_CFG =
  * @typedef {{register:number, type:number, label:string, digest:string}} Entry
  */
 
-/** @param {'unreadable'|'unknown_entry'|'changed'|'registers'|'start_cfg'} reason */
+/** @param {'unreadable'|'unknown-entry'|'changed'|'registers'|'start-cfg'} reason */
 const refused = (reason) =>
   Object.assign(new Error("start_record.refused"), { code: "start_record.refused", reason });
 
@@ -52,17 +53,16 @@ export async function hashFile(path) {
 function readEntries(record) {
   let offset = 0;
   const bytes = (length) => {
-    const end = offset + length;
-    if (end > record.length) throw refused("unreadable");
-    const part = record.subarray(offset, end);
-    offset = end;
-    return part;
+    offset += length;
+    if (offset > record.length) throw refused("unreadable");
+    return record.subarray(offset - length, offset);
   };
   const uint16 = () => bytes(2).readUInt16LE();
   const uint32 = () => bytes(4).readUInt32LE();
 
   // The first entry has the older layout: a register, a type and one 20-byte hash.
-  bytes(28);
+  if (uint32() !== 0 || uint32() !== HEADER_ENTRY) throw refused("unreadable");
+  bytes(20);
   const header = bytes(uint32());
   if (header.toString("latin1", 0, 16) !== RECORD_SIGNATURE) throw refused("unreadable");
   const afterHeader = offset;
@@ -85,6 +85,8 @@ function readEntries(record) {
     if (register !== 8 && register !== 9) continue;
     // Linux puts a tag and a length of four bytes each before its text.
     const text = type === LINUX_ENTRY ? data.subarray(8) : data;
+    if (type === LINUX_ENTRY && (data.length < 8 || data.readUInt32LE(4) !== text.length))
+      throw refused("unreadable");
     entries.push({
       register,
       type,
@@ -112,18 +114,18 @@ function replay(entries) {
 async function systemEntries(system, { bootRoot, hashFile }) {
   const startCfg = await readFile(join(bootRoot, system, "start.cfg"));
   const template = START_CFG.exec(startCfg.toString("latin1"))?.[1];
-  if (template === undefined) throw refused("start_cfg");
+  if (template === undefined) throw refused("start-cfg");
   const commandLine = template.replaceAll("$start", system);
   const image = `/${system}/initrd.img`;
   const imageHash = await hashFile(join(bootRoot, image));
+  const optionsHash = sha256(Buffer.from(`BOOT_IMAGE=${commandLine}`, "utf16le"));
   const command = (text, kind = "grub_cmd") => ({
     register: 8,
     type: GRUB_ENTRY,
     label: `${kind}: ${text}`,
     digest: sha256(text),
   });
-  const file = (label, digest) => ({ register: 9, type: GRUB_ENTRY, label, digest });
-  const linux = (label, digest) => ({ register: 9, type: LINUX_ENTRY, label, digest });
+  const file = (label, digest, type = GRUB_ENTRY) => ({ register: 9, type, label, digest });
   return [
     command(`source /${system}/start.cfg`),
     file(`/${system}/start.cfg`, sha256(startCfg)),
@@ -133,8 +135,8 @@ async function systemEntries(system, { bootRoot, hashFile }) {
     command(`initrd ${image}`),
     file(image, imageHash),
     command("boot"),
-    linux("LOADED_IMAGE::LoadOptions", sha256(Buffer.from(`BOOT_IMAGE=${commandLine}`, "utf16le"))),
-    linux("Linux initrd", imageHash),
+    file("LOADED_IMAGE::LoadOptions", optionsHash, LINUX_ENTRY),
+    file("Linux initrd", imageHash, LINUX_ENTRY),
   ];
 }
 
@@ -148,7 +150,7 @@ async function checkMenu(entries, { bootRoot, hashFile }) {
       (command === undefined
         ? register === 9 && MENU_FILE.test(label)
         : register === 8 && MENU_COMMANDS.some((pattern) => pattern.test(command)));
-    if (!known) throw refused("unknown_entry");
+    if (!known) throw refused("unknown-entry");
     if (digest !== (command === undefined ? menuHash : sha256(command))) throw refused("changed");
   }
 }
@@ -167,19 +169,19 @@ async function checkedStart(options) {
   };
   const entries = readEntries(await readFile(settings.recordPath));
   const start = entries.findIndex(({ label }) => SYSTEM_START.test(label));
-  if (start === -1) throw refused("unknown_entry");
+  if (start === -1) throw refused("unknown-entry");
   const menu = entries.slice(0, start);
   await checkMenu(menu, settings);
 
   const system = /** @type {'a'|'b'} */ (SYSTEM_START.exec(entries[start].label)[1]);
   const recorded = entries.slice(start);
   const expected = await systemEntries(system, settings);
-  if (recorded.length !== expected.length) throw refused("unknown_entry");
+  if (recorded.length !== expected.length) throw refused("unknown-entry");
   for (const [index, { register, type, label, digest }] of expected.entries()) {
     const entry = recorded[index];
     // The file is recorded before its commands, so a changed start.cfg is found by its own hash.
     if (entry.register !== register || entry.type !== type || entry.label !== label)
-      throw refused("unknown_entry");
+      throw refused("unknown-entry");
     if (entry.digest !== digest) throw refused("changed");
   }
 
