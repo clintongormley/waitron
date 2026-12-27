@@ -58,9 +58,7 @@ beforeEach(() => {
     `#!/bin/sh
 echo "$@" > "$HOME/idle"
 if [ "$FAIL" = touched ]; then sh -c "$5"; fi
-case "$FAIL" in
-  touched|untouched) sh -c "$8" ;;
-esac`,
+case "$FAIL" in touched|untouched) sh -c "$8" ;; esac`,
     { mode: 0o755 },
   );
   stub("sleep", "exit 0");
@@ -278,15 +276,10 @@ it("allows peer boxes and replaces the exact Cloud destination on restart", () =
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.login.example:443"]);
   writeFileSync(env, "export WAITRON_CLOUD_ORIGIN=https://cloud.example\n");
   expect(policy(template, env).URLAllowlist).toEqual([...allowed, "https://.cloud.example:443"]);
-  writeFileSync(
-    env,
-    'WAITRON_CLOUD_ORIGIN=https://cloud.example\nWAITRON_MANAGEMENT_ORIGIN="https://desk.example:9443"\n',
-  );
-  expect(policy(template, env).URLAllowlist).toEqual([
-    ...allowed,
-    "https://.cloud.example:443",
-    "https://.desk.example:9443",
-  ]);
+  const desk = 'WAITRON_MANAGEMENT_ORIGIN="https://desk.example:9443"';
+  writeFileSync(env, `WAITRON_CLOUD_ORIGIN=https://cloud.example\n${desk}\n`);
+  const both = [...allowed, "https://.cloud.example:443", "https://.desk.example:9443"];
+  expect(policy(template, env).URLAllowlist).toEqual(both);
   for (const value of ["", "https://*", "http://example.org", "https://host@other.example"]) {
     writeFileSync(env, `WAITRON_CLOUD_ORIGIN=${value}\nWAITRON_MANAGEMENT_ORIGIN=${value}\n`);
     expect(policy(template, env).URLAllowlist).toEqual(allowed);

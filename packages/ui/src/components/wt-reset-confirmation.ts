@@ -66,25 +66,37 @@ export function resetConfirmation({
     </wt-form-actions>`;
 }
 
-async function setupIsReady(signal: AbortSignal): Promise<boolean> {
-  const response = await fetch("/setup-api/status", {
+async function ready(signal: AbortSignal, api: "setup" | "recovery") {
+  const response = await fetch(`/${api}-api/status`, {
     cache: "no-store",
     signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
   });
-  return response.ok && (await response.json())?.provisioned === false;
+  const body = response.ok && (await response.json());
+  return api === "setup" ? body?.provisioned === false : typeof body?.failures === "number";
 }
 
-export async function waitForSetup(signal: AbortSignal, setupUrl: string, onSlow?: () => void) {
+export async function waitForSetup(
+  signal: AbortSignal,
+  setupUrl: string,
+  onSlow?: () => void,
+  recovery = false,
+) {
+  let slow = false;
   const timer = setTimeout(() => {
+    slow = true;
     if (!signal.aborted) onSlow?.();
   }, 60_000);
   try {
     while (!signal.aborted) {
-      if (await setupIsReady(signal).catch(() => false)) {
+      if (await ready(signal, "setup").catch(() => false)) {
         if (signal.aborted) return;
         // Only this name maps to loopback. After handover the tab can be on a peer.
         const local = isBoxBrowser() && window.origin === "https://waitron.local";
         window.location.assign(local ? "/box-screen" : setupUrl);
+        return;
+      }
+      if (recovery && slow && (await ready(signal, "recovery").catch(() => false))) {
+        if (!signal.aborted) window.location.reload();
         return;
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 1000));
