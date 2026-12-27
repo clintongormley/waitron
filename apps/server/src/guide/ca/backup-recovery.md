@@ -305,6 +305,7 @@ només és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escr
 
 Si el servidor indica que no ha pogut acabar d’arrencar, tria **Torna a provar l’arrencada normal**
 o, si la pàgina ho ofereix, **Descarta aquesta restauració** i torna a restaurar.
+Després de tres intents d’arrencada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú obri la pàgina de recuperació ni hi enviï cap formulari.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obre’n un. Pot ser que
 el navegador et torni a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la

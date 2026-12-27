@@ -285,6 +285,7 @@ bien, o **Este dispositivo** si solo ese reloj está bien. Cuando se abra **Clav
 introduce la clave de la copia elegida y elige **Continuar**. Después la restauración sigue sola. Si en cambio el servidor muestra una página que
 indica que no pudo terminar de arrancar, elige **Reintentar un arranque normal**, o
 **Descartar esta restauración** donde esa página lo ofrece y vuelve a restaurar.
+Tras tres arranques fallidos, el servidor vuelve a intentarlo solo si pasan cinco minutos sin que nadie abra la página de recuperación ni envíe un formulario desde ella.
 
 Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
 Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,

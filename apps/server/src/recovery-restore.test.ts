@@ -39,6 +39,7 @@ const password = "the backup administrator password";
 const hashes = [hashPassword(password)];
 const dirs: string[] = [];
 afterEach(async () => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
@@ -67,11 +68,12 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
     await writeFile(join(stateDir, "flows/restore/record.json"), "broken");
   const state = { ...FRESH, level: "recovery" as const, lastErrorCode: "restore.flow_unreadable" };
   await writeRecoveryState(stateDir, state);
+  const onRetry = vi.fn(() => Promise.resolve());
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
-    onRetry: async () => {},
+    onRetry,
     ...(log === undefined ? {} : { log }),
     restore: {
       roots: { stateDir, venueDir },
@@ -104,8 +106,19 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
       "/recovery-api/restore/discard",
       new URLSearchParams({ choice: "move", password }).toString(),
     );
-  return { stateDir, venueDir, request, discard };
+  return { stateDir, venueDir, request, discard, onRetry, app };
 }
+it("starts five fresh minutes after Stop cancels a discard", async () => {
+  const f = await fixture("staged");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  f.app.startRetry();
+  vi.advanceTimersByTime(299_999);
+  expect((await f.request("/recovery-api/restore/discard", "choice=keep")).status).toBe(200);
+  vi.advanceTimersByTime(299_999);
+  expect(f.onRetry).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(f.onRetry).toHaveBeenCalledOnce();
+});
 it("offers the discard form for unreadable state in both languages, with a safe Stop", async () => {
   const f = await fixture("unreadable");
   for (const locale of ["en-GB", "es-ES"] as const) {
@@ -263,7 +276,12 @@ it("keeps a failed cleanup blocking and can try the same discard again", async (
   const f = await fixture("placing");
   await rm(join(f.venueDir, "venue.db"));
   await mkdir(join(f.venueDir, "venue.db"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  f.app.startRetry();
   expect((await f.discard()).status).toBe(409);
+  await f.request("/");
+  vi.advanceTimersByTime(300_000);
+  expect(f.onRetry).not.toHaveBeenCalled();
   expect(await readFile(join(f.stateDir, "flows/restore/admin-verifiers"), "utf8")).toBe(
     JSON.stringify(hashes),
   );

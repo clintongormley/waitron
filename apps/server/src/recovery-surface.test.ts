@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -37,6 +37,63 @@ const state = afterFailure(
 function joinedDetails(html: string): string {
   return html.replaceAll(/<dt>([^<]*)<\/dt> <dd>([^<]*)<\/dd>/g, "<p>$1 $2</p>");
 }
+
+describe("recovery page idle retry", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function listening(overrides: Partial<RecoveryDeps> = {}) {
+    vi.useFakeTimers();
+    const onRetry = vi.fn(() => Promise.resolve());
+    const logDir = join(tmpdir(), crypto.randomUUID());
+    const app = recoveryApp({ state, logDir, knownSecrets: NO_SECRETS, onRetry, ...overrides });
+    app.startRetry();
+    return { app, onRetry };
+  }
+
+  it.each([{}, { uncounted: true as const }])("ignores probes %j", async (options) => {
+    const { app, onRetry } = listening(options);
+    vi.advanceTimersByTime(299_999);
+    await app.request("/recovery-api/status");
+    await app.request("/favicon.ico");
+    await app.request("/", { method: "HEAD" });
+    await app.request("/api/node/enrol-self", { method: "POST" });
+    expect(onRetry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onRetry).toHaveBeenCalledWith("normal");
+    await app.request("/recovery-api/retry", { method: "POST" });
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it("waits five minutes from the last overlapping form or page finishing", async () => {
+    const { app, onRetry } = listening();
+    const held = new EventEmitter();
+    app.post("/recovery-api/form", async () => Response.json(await once(held, "done")));
+    const form = app.request("/recovery-api/form", { method: "POST" });
+    await app.request("/");
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).not.toHaveBeenCalled();
+    held.emit("done");
+    await form;
+    vi.advanceTimersByTime(299_999);
+    await app.request("/");
+    vi.advanceTimersByTime(299_999);
+    expect(onRetry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { refusedAtStart: true as const },
+    { state: { ...state, refused: true as const }, uncounted: true as const },
+  ])("keeps a refusal manual %j", (options) => {
+    const { onRetry } = listening(options);
+    vi.advanceTimersByTime(600_000);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+});
 
 describe("recoveryApp", () => {
   it("states the count and the last error on the page", async () => {

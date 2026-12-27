@@ -111,7 +111,7 @@ export async function needsConnectionBootstrap(
 
 /** Unusable box TLS admits only public connection routes and `/legal/*`, never the supplied recovery app. */
 export async function serveRecovery(
-  app: Hono,
+  app: Hono & { startRetry?: () => () => void },
   opts: RecoveryServeOptions,
 ): Promise<ReturnType<typeof serve>> {
   // Logged rather than thrown, as at a trading start: a certificate folder left readable is no
@@ -164,6 +164,7 @@ export async function serveRecovery(
         tls,
       ),
       (info) => {
+        if (!bootstrap && app.startRetry) server.once("close", app.startRetry());
         connection.origins = connectionDepsFor(opts, info.port).origins;
         opts.log("warn", "recovery.listening", { port: info.port, tls: tls !== undefined });
         // Best-effort: `startLandingListener` logs its own bind failure rather than throwing, so an

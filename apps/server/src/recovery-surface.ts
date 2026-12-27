@@ -369,8 +369,42 @@ export function startAgainDraw(
  * after the running server stopped itself (`refused`). The action is retry, or on a Start again
  * cut off beside found files, Keep or Move: there is no degraded-but-trading mode.
  */
-export function recoveryApp(deps: RecoveryDeps): Hono {
+export function recoveryApp(deps: RecoveryDeps) {
   const app = new Hono();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let active = 0;
+  let enabled = false;
+  let requested = false;
+  const retry = () => {
+    if (requested) return;
+    requested = true;
+    clearTimeout(timer);
+    return deps.onRetry("normal");
+  };
+  const arm = () => {
+    if (enabled && !requested && !active)
+      timer = setTimeout(() => restartAfterResponse(undefined, retry, deps.log), 300_000);
+  };
+  const startRetry = () => {
+    enabled = !deps.refusedAtStart && !deps.state.refused;
+    arm();
+    return () => {
+      enabled = false;
+      clearTimeout(timer);
+    };
+  };
+  app.use(async ({ req: { method, path } }, next) => {
+    const form = method === "POST" && path.startsWith("/recovery-api/");
+    if (!form && !(method === "GET" && path === "/")) return next();
+    clearTimeout(timer);
+    active++;
+    try {
+      await next();
+    } finally {
+      active--;
+      arm();
+    }
+  });
   const { startAgain } = deps;
   // Kept in-process only: the next start reads the recorded Keep from disk and refuses with it.
   let kept = false;
@@ -401,6 +435,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
     return renderPage(deps, log, view.locale, freeBytes, deps.state, section, answer);
   };
   const drawRestore = async (view: EnvironmentView) => {
+    if (view.message?.kind === "notFinished") enabled = false;
     const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     const section = await renderRestoreDiscard(deps.restore!, view, deps.log);
     if (section === "")
@@ -490,9 +525,9 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
   });
 
   app.post("/recovery-api/retry", (c) => {
-    restartAfterResponse(outgoingOf(c), () => deps.onRetry("normal"), deps.log);
+    restartAfterResponse(outgoingOf(c), retry, deps.log);
     return c.json({ ok: true });
   });
 
-  return app;
+  return Object.assign(app, { startRetry });
 }
