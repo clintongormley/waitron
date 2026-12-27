@@ -53,11 +53,10 @@ async function readManagerQueue(tx: Transaction) {
   return { items, days, entriesByPerson };
 }
 
-export async function readAttendanceManagerQueue(
+export async function addRequestDepartments(
   tx: Transaction,
-  totalsOptions?: { paidBreakPolicy: PaidBreakPolicy | null },
-): Promise<AttendanceManagerQueue> {
-  const { items, days, entriesByPerson } = await readManagerQueue(tx);
+  items: AttendanceManagerQueue["items"],
+) {
   const requests = items.filter(
     (item) => item.tipDepartment !== undefined || item.status === "disputed",
   );
@@ -90,6 +89,14 @@ export async function readAttendanceManagerQueue(
       );
     }
   }
+}
+
+export async function readAttendanceManagerQueue(
+  tx: Transaction,
+  totalsOptions?: { paidBreakPolicy: PaidBreakPolicy | null },
+): Promise<AttendanceManagerQueue> {
+  const { items, days, entriesByPerson } = await readManagerQueue(tx);
+  await addRequestDepartments(tx, items);
   const finishedDays: AttendanceManagerQueue["finishedDays"] = [];
   for (const [personId, own] of days) {
     const pending = [...own].filter(([, day]) => day.approval.status === "pending");

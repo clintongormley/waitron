@@ -1,3 +1,4 @@
+import { addRequestDepartments } from "./attendance-approval-queue.js";
 import {
   correctionDepartments,
   forgottenShiftChoices,
@@ -409,6 +410,10 @@ export async function readAttendanceDay(
     const tipChoices = await forgottenShiftChoices(tx, scope.personId, scope.date);
     return tipChoices.length ? { ...view, tipChoices } : view;
   }
+  await addRequestDepartments(
+    tx,
+    view.items.filter((item) => item.status === "disputed"),
+  );
   const entries = view.record.entries.map(({ entry }) => entry);
   const clock = await readVenueClock(tx);
   const shifts: NonNullable<AttendanceDayView["tipShifts"]> = [];

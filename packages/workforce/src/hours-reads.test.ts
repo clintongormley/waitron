@@ -1601,6 +1601,12 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
       if (decision === "dispute") {
         await send({ action: "disagree", itemId: proposal.commandId, reason: "I stayed" });
         const queue = await f.run((tx) => api.readAttendanceManagerQueue(tx));
+        const day = await f.run((tx) =>
+          api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
+        );
+        expect(day.items.find((i) => i.id === proposal.commandId)?.proposedTips).toEqual([
+          [{ at: 0, departments: ["bar"] }],
+        ]);
         return expect(queue.items[0]).toMatchObject({
           proposedTips: [[{ at: 0, departments: ["bar"] }]],
         });
@@ -1687,40 +1693,41 @@ it("saves departments immediately, waits for time approval and preserves later e
   expect(await minutes()).toBe(540);
 });
 
-it("keeps the published department when a manager adds a shift and the rota changes before acceptance", async () => {
-  await shift("2026-01-04");
-  await listWorker();
-  const date = "2026-01-05";
-  const start = date + "T09:00:00Z";
-  const end = date + "T17:00:00Z";
-  await listWorker(date, "bar", "Bar");
-  const rosterVersionId = await f.run(async (tx) => {
-    await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
-    const id = await insertRosterVersion(tx, {});
-    await tx.run(
-      sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${id}`,
-    );
-    await tx.insert(shifts).values({
-      rosterVersionId: id,
-      personId: f.personId,
-      staffRoleId: "cook",
-      departmentId: "bar",
-      startsAt: start,
-      endsAt: end,
-      startsOffsetMinutes: 60,
-      endsOffsetMinutes: 60,
+it.each([false, true])(
+  "keeps the published department when the rota changes before acceptance (added again: %s)",
+  async (again) => {
+    await shift("2026-01-04");
+    await listWorker();
+    const date = "2026-01-05";
+    const start = date + "T09:00:00Z";
+    const end = date + "T17:00:00Z";
+    await listWorker(date, "bar", "Bar");
+    const rosterVersionId = await f.run(async (tx) => {
+      await tx.insert(staffRoles).values({ id: "cook", name: "Cook" });
+      const id = await insertRosterVersion(tx, {});
+      await tx.run(
+        sql`update roster_versions set status='published', published_at='2026-01-01T00:00:00Z' where id=${id}`,
+      );
+      await tx.insert(shifts).values({
+        rosterVersionId: id,
+        personId: f.personId,
+        staffRoleId: "cook",
+        departmentId: "bar",
+        startsAt: start,
+        endsAt: end,
+        startsOffsetMinutes: 60,
+        endsOffsetMinutes: 60,
+      });
+      return id;
     });
-    return id;
-  });
-  const editor = await f.run((tx) =>
-    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
-  );
-  expect(
-    editor.tipDefaults?.find((d) => d.start <= Date.parse(start) && Date.parse(start) < d.end)
-      ?.changes,
-  ).toEqual([{ at: 0, departments: ["bar"] }]);
-  const proposal = await send(
-    {
+    const editor = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(
+      editor.tipDefaults?.find((d) => d.start <= Date.parse(start) && Date.parse(start) < d.end)
+        ?.changes,
+    ).toEqual([{ at: 0, departments: ["bar"] }]);
+    const added = {
       action: "propose",
       personId: f.personId,
       date,
@@ -1729,16 +1736,32 @@ it("keeps the published department when a manager adds a shift and the rota chan
         { target: { missingKind: "in" }, at: start, offsetMinutes: 60 },
         { target: { missingKind: "out" }, at: end, offsetMinutes: 60 },
       ],
-    },
-    f.manager,
-  );
-  await f.run((tx) => tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId)));
-  await send({ action: "accept", itemId: proposal.commandId });
-  const day = await f.run((tx) =>
-    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
-  );
-  expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["bar"] }]);
-});
+    } as const;
+    let replaces: string | undefined;
+    if (again) {
+      const first = await send(
+        {
+          ...added,
+          changes: [...added.changes],
+          tipEdits: [{ entryId: Date.parse(start), changes: [{ at: 0, departments: ["deli"] }] }],
+        },
+        f.manager,
+      );
+      await send({ action: "disagree", itemId: first.commandId, reason: "Wrong time" });
+      replaces = first.commandId;
+    }
+    const proposal = await send(
+      { ...added, changes: [...added.changes], ...(replaces && { replaces }) },
+      f.manager,
+    );
+    await f.run((tx) => tx.delete(shifts).where(eq(shifts.rosterVersionId, rosterVersionId)));
+    await send({ action: "accept", itemId: proposal.commandId });
+    const day = await f.run((tx) =>
+      api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+    );
+    expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["bar"] }]);
+  },
+);
 
 it.each(["accept", "disagree"] as const)(
   "counts a split in extra time only inside accepted hours (%s)",

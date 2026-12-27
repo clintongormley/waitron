@@ -495,10 +495,14 @@ export async function executeAttendanceCommand(
       pendingTime,
     );
     if (date) {
+      const requested =
+        replacementSource?.direction === "worker_request"
+          ? replacementSource.changes
+          : replacementSource?.workerVersion?.changes;
       const arrivals =
-        replacementSource?.requestEntryIds.filter(
-          (_, i) => targetOf(replacementSource!.changes[i]!) === "in",
-        ) ?? [];
+        replacementSource?.requestEntryIds
+          .filter((_, i) => targetOf(replacementSource!.changes[i]!) === "in")
+          .slice(0, requested?.filter((change) => targetOf(change) === "in").length ?? 0) ?? [];
       const savedAssignments = await savedTipAssignments(tx, arrivals);
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
