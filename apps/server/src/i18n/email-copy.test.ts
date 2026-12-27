@@ -160,3 +160,17 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     );
   },
 );
+
+it("shares the Galician backup failure details with Cloud", () => {
+  const message = email.backupEmailWords(
+    {
+      code: "backup.overdue",
+      failing: [{ place: "folder", failingSince: "2026-12-21", refused: true }],
+      others: [{ place: "spare", upToDate: true }],
+    },
+    "gl-ES",
+    "gl-ES",
+  );
+  expect(message.text).toContain("Denegouse o acceso.");
+  expect(message.text).toContain("Outras copias: Copia no servidor de reserva, ao día.");
+});

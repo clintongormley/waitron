@@ -73,3 +73,10 @@ export function galicianNotice(venue: string, record: boolean, contacts: string)
     "Dereitos e máis información en " + contacts,
   ].join("\n");
 }
+
+export const galicianBackups = {
+  link: "Abrir Copias de seguridade",
+  place: "Almacenamento fóra do servidor",
+  "backup.overdue": "unha copia de seguridade deixou de funcionar",
+  "backup.resumed": "unha copia de seguridade volve funcionar",
+};

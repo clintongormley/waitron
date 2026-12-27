@@ -253,3 +253,5 @@ export function renderNotice(
     html,
   };
 }
+export { backupEmailWords, type BackupState, type BackupEmailFacts } from "./email/backup.js";
+export { BACKUP_STOPPED_EMAIL_WORDS } from "./email/i18n/backup.js";

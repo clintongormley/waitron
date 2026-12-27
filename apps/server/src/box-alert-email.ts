@@ -1,3 +1,4 @@
+import { backupEmailWords } from "@waitron/ui-core/email";
 import type { MailLogo } from "./mail-brand.js";
 import { noticeEmail, readNoticeLogo, type NoticeDetails } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
@@ -19,7 +20,6 @@ import { codeOf } from "@waitron/server-kit";
 import { formatAbsoluteDate, formatBytes, formatDuration } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
 import {
-  backupEmailWords,
   createBackupWatch,
   type BackupEmailFacts,
   type BackupReads,
@@ -136,8 +136,10 @@ function wordsFor(
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string; values?: Record<string, string>; details?: NoticeDetails } {
   if (code === "fiscal.filing_warning") return FILING_WARNING_WORDS[language];
-  if (language === "gl-ES") language = "es";
   const locale = language === "es" ? "es-ES" : language === "en" ? "en-GB" : language;
+  if (code === "backup.overdue" || code === "backup.resumed")
+    return backupEmailWords({ code, ...params } as BackupEmailFacts, language, locale);
+  if (language === "gl-ES") language = "es";
   if (code === "start.shutdown_paused") return mailWords(SHUTDOWN_PAUSED_EMAIL_WORDS, language);
   if (code === "start.shutdown_upload_stalled")
     return mailWords(SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS, language);
@@ -171,8 +173,6 @@ function wordsFor(
       },
     };
   }
-  if (code === "backup.overdue" || code === "backup.resumed")
-    return backupEmailWords({ code, ...params } as BackupEmailFacts, language, locale);
   if (code === UPGRADE_ROLLBACK_EMAIL_CODE) {
     return {
       ...mailWords(UPGRADE_ROLLBACK_EMAIL_WORDS, language),
