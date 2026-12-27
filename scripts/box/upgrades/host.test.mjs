@@ -2831,7 +2831,7 @@ describe("a chosen version that does not open", () => {
       Object.assign(box.docker, { down: () => false, stopping: () => {}, opening: () => {} });
       await box.recover();
       expect(await box.result()).toBe("upgraded");
-      expect(await box.mark()).toBe(moment === "starting" || undefined);
+      expect(await box.mark()).toBe(moment !== "opening" || undefined);
     },
   );
 

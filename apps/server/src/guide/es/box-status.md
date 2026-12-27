@@ -127,8 +127,9 @@ ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Un servi
 reserva todavía no instala versiones nuevas por sí solo.
 
 La campana avisa a los encargados y administradores cuando una actualización automática no ha
-terminado y el servidor ha vuelto a la versión anterior, cuando el servidor funciona con una versión
-nueva que al principio no se abrió, o cuando una versión nueva lleva más de 14 días esperando.
+terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha
+instalado una versión nueva que al principio no arrancó bien, o cuando una versión nueva lleva más
+de 14 días esperando.
 
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y

@@ -136,6 +136,11 @@ async function openOrGoBack(directory, host, marker, resultPath) {
   const opened = await host.open(candidate);
   if (opened === false) return marker;
   if (opened.length > 0) {
+    const serverNotOpened =
+      opened.includes("stopped") ||
+      (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
+    if (serverNotOpened) marker = { ...marker, serverNotOpened };
+    await record(directory, marker).catch(() => {}); // The start matters more.
     const written = () =>
       changeSinceCopy(marker.paths[0], join(directory, "copies", "0")).catch(failureText);
     let notOpened =
@@ -150,11 +155,6 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       const failure = `the new version did not open (${opened.join(", ")})`;
       return restore(directory, host, { ...marker, failure }, resultPath);
     }
-    const serverNotOpened =
-      opened.includes("stopped") ||
-      (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
-    if (serverNotOpened) marker = { ...marker, serverNotOpened };
-    await record(directory, marker).catch(() => {}); // The start matters more.
     marker = { ...marker, notOpened };
   }
   // Before the save: if that fails, the normal restart rules are already back.

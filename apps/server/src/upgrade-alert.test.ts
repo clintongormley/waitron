@@ -66,14 +66,14 @@ describe("upgradeAlertSource", () => {
     expect(await raised({ result: { ...opened, notOpened: undefined } })).toEqual([]);
   });
 
-  it("says for 14 days that the running version did not open at first", async () => {
+  it("says for 14 days that the running version did not start properly at first", async () => {
     const [until, code] = [Date.parse(opened.finishedAt) + 14 * DAY_MS, "upgrade.not_opened"];
     const shared = { severity: "warning", since: opened.finishedAt, screen: "box-status" };
     expect(await raised({ result: opened }, undefined, new Date(until - 1))).toEqual([
       { ...shared, key: code, code, params: { runningVersion: "1.2.2" } },
     ]);
     expect(await codes({ result: opened }, undefined, new Date(until))).toEqual([]);
-    expect(await codes({ result: opened }, { bundled: true, version: "1.2.4" })).toEqual([]);
+    expect(await codes({ result: opened }, { bundled: true, version: "1.2.1" })).toEqual([]);
   });
 
   it.each(["1.2.3", "1.2.10"])("clears both alerts while %s runs", async (version) => {
