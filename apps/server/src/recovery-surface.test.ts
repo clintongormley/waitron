@@ -46,45 +46,36 @@ describe("recovery page idle retry", () => {
   function listening(overrides: Partial<RecoveryDeps> = {}) {
     vi.useFakeTimers();
     const onRetry = vi.fn(() => Promise.resolve());
-    const app = recoveryApp({
-      state,
-      logDir: join(tmpdir(), "wt-absent-log"),
-      knownSecrets: NO_SECRETS,
-      onRetry,
-      ...overrides,
-    });
-    const close = app.startRetry();
-    return { app, close, onRetry };
+    const knownSecrets = NO_SECRETS;
+    const app = recoveryApp({ state, logDir: tmpdir(), knownSecrets, onRetry, ...overrides });
+    app.startRetry();
+    return { app, onRetry };
   }
 
-  it.each([{}, { uncounted: true as const }])(
-    "retries unattended despite probes %j",
-    async (options) => {
-      const { app, onRetry } = listening(options);
-      vi.advanceTimersByTime(299_999);
-      await app.request("/recovery-api/status");
-      await app.request("/favicon.ico");
-      expect(onRetry).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(1);
-      expect(onRetry).toHaveBeenCalledWith("normal");
-      await app.request("/recovery-api/retry", { method: "POST" });
-      vi.advanceTimersByTime(300_000);
-      expect(onRetry).toHaveBeenCalledOnce();
-    },
-  );
+  it.each([{}, { uncounted: true as const }])("ignores probes %j", async (options) => {
+    const { app, onRetry } = listening(options);
+    vi.advanceTimersByTime(299_999);
+    await app.request("/recovery-api/status");
+    await app.request("/favicon.ico");
+    await app.request("/", { method: "HEAD" });
+    await app.request("/api/node/enrol-self", { method: "POST" });
+    expect(onRetry).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onRetry).toHaveBeenCalledWith("normal");
+    await app.request("/recovery-api/retry", { method: "POST" });
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
 
   it("waits five minutes from the last overlapping form or page finishing", async () => {
     const { app, onRetry } = listening();
-    const held = Promise.withResolvers<void>();
-    app.post("/recovery-api/form", async (c) => {
-      await held.promise;
-      return c.text("done");
-    });
+    const held = Promise.withResolvers<string>();
+    app.post("/recovery-api/form", async (c) => c.text(await held.promise));
     const form = app.request("/recovery-api/form", { method: "POST" });
     await app.request("/");
     vi.advanceTimersByTime(300_000);
     expect(onRetry).not.toHaveBeenCalled();
-    held.resolve();
+    held.resolve("done");
     await form;
     vi.advanceTimersByTime(299_999);
     await app.request("/");
@@ -100,13 +91,6 @@ describe("recovery page idle retry", () => {
   ])("keeps a refusal manual %j", (options) => {
     const { onRetry } = listening(options);
     vi.advanceTimersByTime(600_000);
-    expect(onRetry).not.toHaveBeenCalled();
-  });
-
-  it("does not restart after the listener closes", () => {
-    const { close, onRetry } = listening();
-    close();
-    vi.advanceTimersByTime(300_000);
     expect(onRetry).not.toHaveBeenCalled();
   });
 });

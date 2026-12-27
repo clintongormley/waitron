@@ -393,8 +393,9 @@ export function recoveryApp(deps: RecoveryDeps) {
       clearTimeout(timer);
     };
   };
-  app.use(async (c, next) => {
-    if (c.req.path !== "/" && c.req.method !== "POST") return next();
+  app.use(async ({ req: { method, path } }, next) => {
+    const form = method === "POST" && path.startsWith("/recovery-api/");
+    if (!form && !(method === "GET" && path === "/")) return next();
     clearTimeout(timer);
     active++;
     try {
@@ -434,6 +435,7 @@ export function recoveryApp(deps: RecoveryDeps) {
     return renderPage(deps, log, view.locale, freeBytes, deps.state, section, answer);
   };
   const drawRestore = async (view: EnvironmentView) => {
+    if (view.message?.kind === "notFinished") enabled = false;
     const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     const section = await renderRestoreDiscard(deps.restore!, view, deps.log);
     if (section === "")

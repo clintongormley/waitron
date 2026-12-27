@@ -2654,6 +2654,24 @@ describe("serveRecovery and the box's tls folder", () => {
     return new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
+  it.each([true, false])("retries only while listening (closed: %s)", async (closed) => {
+    const stateDir = await mintedStateDir("wt-retry-");
+    const onRetry = vi.fn(() => Promise.resolve());
+    const state = { ...FRESH, failures: 3, level: levelFor(3) };
+    const page = recoveryApp({ state, logDir: stateDir, knownSecrets: NO_SECRETS, onRetry });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const server = await serveRecovery(page, { stateDir, port: 0, log: vi.fn() });
+      if (closed) await closeServer(server);
+      vi.advanceTimersByTime(300_000);
+      if (!closed) await closeServer(server);
+      expect(onRetry).toHaveBeenCalledTimes(closed ? 0 : 1);
+    } finally {
+      vi.useRealTimers();
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  });
+
   function portOf(server: Awaited<ReturnType<typeof serveRecovery>>): number {
     const address = server.address();
     return typeof address === "object" && address !== null ? address.port : 0;
