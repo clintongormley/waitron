@@ -4097,6 +4097,41 @@ describe("a handheld's zones", () => {
     await expect.element(page.getByText("Coffee", { exact: true })).toBeVisible();
   });
 
+  it("touching the list keeps it open when the first orders arrive", async () => {
+    localStorage.removeItem(startKey);
+    const read = deferred<HeldOrderSummary[]>();
+    const listWorkingOrders = vi.fn(() => read.promise);
+    const { el } = await mount(selection(["bar"], "bar"), { listWorkingOrders });
+    await vi.waitFor(() => expect(listWorkingOrders).toHaveBeenCalled());
+    await userEvent.click(counter(el)!.shadowRoot!.querySelector("till-counter-floor")!);
+    read.resolve([parkedOrder]);
+    await expect.element(page.getByRole("button", { name: /^No\. 51\b/ })).toBeVisible();
+  });
+
+  it("a room retry opens Menu when the box answers", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    localStorage.removeItem(startKey);
+    let online = false;
+    const router = new ServerRouter({
+      origin: location.origin,
+      fetchImpl: async () => {
+        if (!online) throw new TypeError("offline");
+        return Response.json({ acceptingSales: true, term: 1 });
+      },
+      storage: { getItem: () => null, setItem: () => {} },
+    });
+    const { el } = await mount(selection(["room"], "room"), {}, { smallScreen: true, router });
+    await router.probeNow();
+    const retry = () =>
+      floor(el)?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+    await vi.waitFor(() => expect(retry()).toBeTruthy());
+    online = true;
+    await userEvent.click(retry()!, { timeout: 1500 });
+    await vi.waitFor(() => expect(router.noBoxAnswering).toBe(false));
+    await expect.element(page.getByText("Coffee", { exact: true })).toBeVisible();
+  });
+
   it("waits for the first list before opening Menu and leaves a new order alone on a later failed list", async () => {
     localStorage.removeItem(startKey);
     const read = deferred<never[]>();

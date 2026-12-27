@@ -1,3 +1,4 @@
+import { eventElement } from "./event-element.js";
 import { FoundBillOpening } from "./screens/found-bill-opening.js";
 import { TillDocumentDelivery } from "./screens/till-document-delivery.js";
 import { PageSignInRestore, type SignInRead } from "./page-sign-in-restore.js";
@@ -121,7 +122,8 @@ export abstract class TillStartup extends LitElement {
 
   #initialMenu?: () => void;
 
-  protected readonly cancelInitialMenu = () => {
+  protected readonly cancelInitialMenu = (event?: Event) => {
+    if (event && eventElement(event, "wt-button")?.hasAttribute("data-first-read-retry")) return;
     this.#initialMenu = undefined;
   };
 
