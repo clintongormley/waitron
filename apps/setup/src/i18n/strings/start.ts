@@ -61,7 +61,7 @@ export const startEn = {
   "connection.join_hint": "Joining or recovering doesn't need the certificate.",
 
   "role.heading": "Join or recover an existing restaurant",
-  "role.mirror.heading": "Add a mirror node",
+  "role.mirror.heading": "Add a spare box",
   "role.mirror.copy": "For a restaurant whose main box is still working.",
   "role.restore.heading": "Restore from backup",
   "role.restore.copy": "A backup file, or a copy in Waitron Cloud.",
@@ -278,7 +278,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connection.join_hint": "Para unirse o recuperar no hace falta el certificado.",
 
   "role.heading": "Unirse a un restaurante existente o recuperarlo",
-  "role.mirror.heading": "Añadir un nodo réplica",
+  "role.mirror.heading": "Añadir un servidor de reserva",
   "role.mirror.copy": "Para un restaurante cuyo servidor principal sigue funcionando.",
   "role.restore.heading": "Restaurar desde una copia de seguridad",
   "role.restore.copy": "Un archivo de copia o una copia de Waitron Cloud.",
@@ -503,7 +503,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connection.join_hint": "No et cal el certificat si vols unir-te a un restaurant o recuperar-lo.",
 
   "role.heading": "Uneix-te a un restaurant existent o recupera’l",
-  "role.mirror.heading": "Afegeix un node rèplica",
+  "role.mirror.heading": "Afegeix un servidor de reserva",
   "role.mirror.copy": "Per a un restaurant amb el servidor principal encara en funcionament.",
   "role.restore.heading": "Restaura des d’una còpia de seguretat",
   "role.restore.copy": "Un fitxer de còpia de seguretat o una còpia de Waitron Cloud.",
@@ -685,7 +685,7 @@ export const startValencia = {
     ", instal·la el certificat d’este servidor abans de continuar.",
   "connection.join": "Unix-te o recupera",
   "role.heading": "Unix-te a un restaurant existent o recupera’l",
-  "role.mirror.heading": "Afig un node rèplica",
+  "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
   "old_box.heading": "Pot ser que el servidor anterior encara funcione",
   "old_box.wrote_at":

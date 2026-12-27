@@ -61,7 +61,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connection.join": "Incorpórate ou recupera",
   "connection.join_hint": "Para incorporarte ou recuperar non fai falta o certificado.",
   "role.heading": "Incorpórate a un restaurante existente ou recupérao",
-  "role.mirror.heading": "Engade un nodo réplica",
+  "role.mirror.heading": "Engade un servidor de reserva",
   "role.mirror.copy": "Para un restaurante co servidor principal aínda en marcha.",
   "role.restore.heading": "Restaura desde unha copia de seguridade",
   "role.restore.copy": "Un ficheiro de copia de seguridade ou unha copia de Waitron Cloud.",

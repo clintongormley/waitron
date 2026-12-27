@@ -116,7 +116,7 @@ recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** 
 propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
-**Añadir un nodo réplica**: este servidor se une al principal y guarda una copia de los datos del
+**Añadir un servidor de reserva**: este servidor se une al principal y guarda una copia de los datos del
 restaurante. Cuando termina de unirse, puede sustituirlo: consulta [Traspasar el local a un servidor
 de reserva](servers.md#hand-over) e [Iniciar aquí si ha fallado el servidor principal](servers.md#emergency).
 Un servidor nuevo no puede unirse a un principal que ya no está: en ese caso, elige una opción de
