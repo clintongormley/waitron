@@ -95,7 +95,6 @@ async function reopened(
       const answer = await cancelItemHttp(venue.db, app, cookie, tabId, lineNo, undefined, {
         reasonId: await inTx(venue, cancelReasonId),
         preparationStarted: false,
-        closeConfirmed: true,
       });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     },

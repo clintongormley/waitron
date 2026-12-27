@@ -198,9 +198,6 @@ type IssueOptions = {
   /** When the meal had ended by, for an invoice issued later: the earlier of it and, with
    * `datedByLatestAcceptance`, the latest acceptance is when the meal ended. */
   mealEndedBy?: string;
-  /** Awaited once the bill is found ready to issue or settle, before anything is written: what it
-   * throws stops both. */
-  beforeClosing?: () => Promise<void>;
 };
 interface IssueOutcome {
   invoice: TillSaleResult | null;
@@ -372,7 +369,6 @@ async function issueOrSettleWhenFullyPaid(
       });
     return found.outcome;
   }
-  await options.beforeClosing?.();
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
     found.ready;
   const { issued } = figures;
@@ -656,7 +652,6 @@ export async function issueIfFullyPaid(
     | "datedByLatestAcceptance"
     | "mealEndedBy"
     | "refundCompletedAt"
-    | "beforeClosing"
   > = {},
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;

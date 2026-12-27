@@ -184,7 +184,6 @@ async function cancelEveryDish(billId: string) {
     ok(
       await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {
         reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
-        closeConfirmed: true,
       }),
     );
 }

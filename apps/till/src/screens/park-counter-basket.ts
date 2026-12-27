@@ -106,10 +106,7 @@ function parkAtLock(options: CounterPlacementOptions) {
       visit,
       answer: options
         .api()
-        .updateWorkingOrder(store.id, {
-          ...basketEdit(options, store.id, sent, store.label),
-          automatic: true,
-        })
+        .updateWorkingOrder(store.id, basketEdit(options, store.id, sent, store.label))
         .then(
           () => true,
           () => false,

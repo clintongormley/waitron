@@ -7,7 +7,6 @@ import {
 import {
   cancelRefusal,
   cancelSaid,
-  closingBill,
   readSelected,
   type CancelSelection,
 } from "./cancel-selected.js";
@@ -342,7 +341,6 @@ export class ItemCancellation {
     if (!this.#cancellationReady(open)) return;
     const choice = event.detail;
     if (open.reasonsLoading === true) open = { ...open, reasonsLoading: false };
-    if (open.stop !== undefined) open = { ...open, stop: undefined };
     if (open.selected) return this.#sendItemCancellation(open, choice);
     if (choice.outcome === "remove_charge") {
       if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
@@ -519,21 +517,6 @@ export class ItemCancellation {
     await this.#applyItemCancellation(open, choice, command);
   }
 
-  async onCancelItemConfirm(event: Event): Promise<void> {
-    event.stopPropagation();
-    const open = this.host.cancellingItem;
-    if (
-      open === null ||
-      open.busy ||
-      open.stop === undefined ||
-      open.approval !== undefined ||
-      !this.#cancellationReady(open)
-    )
-      return;
-    const { command, choice } = open.stop;
-    await this.#applyItemCancellation(open, choice, { ...command, closeConfirmed: true });
-  }
-
   async #applyItemCancellation(
     open: CancellingItem,
     choice: CancelItemChoice,
@@ -595,23 +578,6 @@ export class ItemCancellation {
       }
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;
-      const bill = command.closeConfirmed === true ? null : closingBill(error);
-      if (bill !== null) {
-        this.host.cancellingItem = {
-          ...open,
-          busy: false,
-          approval: undefined,
-          refusal: "",
-          refusalField: null,
-          stop: {
-            bill,
-            command,
-            choice,
-            ...(open.approval === undefined ? {} : { authorizers: open.approval.authorizers }),
-          },
-        };
-        return;
-      }
       await this.#refuseItemCancellation(
         open,
         choice,
@@ -785,11 +751,7 @@ export class ItemCancellation {
     approverId?: string,
   ): Promise<void> {
     if (!this.itemCancellationShown(open)) return;
-    const asked =
-      open.approval ??
-      (open.stop?.authorizers === undefined
-        ? undefined
-        : { choice: open.stop.choice, authorizers: open.stop.authorizers, error: null });
+    const asked = open.approval;
     const refused = error as { code?: string; field?: unknown; reason?: unknown } | undefined;
     const rowRefused =
       open.lineIds !== undefined &&
@@ -881,7 +843,6 @@ export class ItemCancellation {
         const kept: CancellingItem = { ...open };
         delete kept.lineIds;
         delete kept.amounts;
-        delete kept.stop;
         this.host.cancellingItem = {
           ...kept,
           ...row,
@@ -936,10 +897,8 @@ export class ItemCancellation {
         limit.done();
       }
     } else if (approverId !== undefined && APPROVER_REFUSALS.has(code) && asked !== undefined) {
-      const kept: CancellingItem = { ...open };
-      delete kept.stop;
       this.host.cancellingItem = {
-        ...kept,
+        ...open,
         busy: false,
         approval: { ...asked, error: approverRefusal(error, approverId) },
       };

@@ -10,7 +10,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import {
   appliesAtOnce,
   approvalText,
-  billWouldClose,
+  leavesNothingToPay,
   buttonParts,
   cancelStopLines,
   countError,
@@ -757,21 +757,21 @@ describe("appliesAtOnce", () => {
   });
 });
 
-describe("billWouldClose", () => {
+describe("leavesNothingToPay", () => {
   const leaves = (after: string) =>
     preview({ reduction: "1.00", billTotal: { before: "9.50", after } });
 
   it("is true when the new total reaches zero or what the bill has taken", () => {
-    expect(billWouldClose(leaves("0.00"), undefined)).toBe(true);
-    expect(billWouldClose(leaves("8.50"), "8.50")).toBe(true);
-    expect(billWouldClose(leaves("8.50"), "9.00")).toBe(true);
+    expect(leavesNothingToPay(leaves("0.00"), undefined)).toBe(true);
+    expect(leavesNothingToPay(leaves("8.50"), "8.50")).toBe(true);
+    expect(leavesNothingToPay(leaves("8.50"), "9.00")).toBe(true);
   });
 
   it("is false while the new total stays above zero and above what the bill has taken", () => {
-    expect(billWouldClose(leaves("8.50"), "8.49")).toBe(false);
-    expect(billWouldClose(leaves("8.50"), "0.00")).toBe(false);
-    expect(billWouldClose(leaves("8.50"), undefined)).toBe(false);
-    expect(billWouldClose(leaves("8.50"), null)).toBe(false);
+    expect(leavesNothingToPay(leaves("8.50"), "8.49")).toBe(false);
+    expect(leavesNothingToPay(leaves("8.50"), "0.00")).toBe(false);
+    expect(leavesNothingToPay(leaves("8.50"), undefined)).toBe(false);
+    expect(leavesNothingToPay(leaves("8.50"), null)).toBe(false);
   });
 });
 

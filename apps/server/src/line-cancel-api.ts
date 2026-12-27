@@ -8,12 +8,11 @@ import {
   sales,
   workingOrders,
   workingOrderLines,
-  withRecoverableWrite,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
 import { authorize, canUseDeviceProfile, type PinThrottle } from "@waitron/identity";
-import { AppError, stringToThousandths, thousandthsToDecimal, type Decimal } from "@waitron/shared";
+import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
 import { staffPresentationName } from "@waitron/menu";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import {
@@ -31,7 +30,6 @@ import { approverToCheck } from "./adjustments-api.js";
 import { requestLocale } from "./login-locale.js";
 import { invalid } from "./bill-allocation.js";
 import { afterStaffChange } from "./after-staff-change.js";
-import { storedOrderTotal } from "./stored-order-lines.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -65,16 +63,6 @@ import { checkZones, orderZoneCondition } from "./zone-access.js";
 import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
-/** Thrown inside the cancel's savepoint when it would close a reopened bill. */
-class WouldClose extends Error {
-  constructor(
-    readonly billId: string,
-    readonly after: Decimal,
-  ) {
-    super("bill.cancel_would_close");
-  }
-}
-
 export async function admittedSession(
   tx: Transaction,
   session: Awaited<ReturnType<typeof requireSession>>,
@@ -87,47 +75,19 @@ export async function admittedSession(
   return { ...session, device };
 }
 
-/**
- * Runs `cancel`, handing it {@link afterStaffChange}. With `ask`, a cancel that would close a
- * reopened bill is undone and refused `bill.cancel_would_close` instead.
- */
+/** Runs `cancel`, handing it {@link afterStaffChange}. */
 export async function cancelCompletingBill<T>(
   tx: Transaction,
   deps: {
     fiscal: Parameters<typeof afterStaffChange>[1];
     cfg: Parameters<typeof afterStaffChange>[2];
-    operatorId: string;
   },
-  ask: boolean,
   cancel: (complete: (billId: string) => Promise<null>) => Promise<T>,
 ): Promise<T> {
-  const run = () =>
-    cancel(async (billId) => {
-      await afterStaffChange(
-        tx,
-        deps.fiscal,
-        deps.cfg,
-        billId,
-        deps.operatorId,
-        ask
-          ? {
-              beforeClosing: async () => {
-                throw new WouldClose(billId, await storedOrderTotal(tx, billId));
-              },
-            }
-          : {},
-      );
-      await replayPrepayMadeHere(tx, deps.cfg, billId);
-      return null;
-    });
-  if (!ask) return run();
-  // The savepoint undoes the cancel, so the bill's total is read again as it stood.
-  return withRecoverableWrite(tx, run, async (error) => {
-    if (!(error instanceof WouldClose)) throw error;
-    throw new AppError("bill.cancel_would_close", {
-      workingOrderId: error.billId,
-      billTotal: { before: await storedOrderTotal(tx, error.billId), after: error.after },
-    });
+  return cancel(async (billId) => {
+    await afterStaffChange(tx, deps.fiscal, deps.cfg, billId);
+    await replayPrepayMadeHere(tx, deps.cfg, billId);
+    return null;
   });
 }
 
@@ -386,7 +346,6 @@ export function mountLineCancelApi(
       const lineId = requireBodyUuid(c.req.param("lineId"), "lineId").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const ask = parseAsk(body, counter);
-      const closeConfirmed = parseFlag(body, "closeConfirmed") === true;
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const [line] = await deps.db
         .select({ billId: workingOrderLines.workingOrderId })
@@ -439,28 +398,24 @@ export function mountLineCancelApi(
                     attempts,
                   )
                 : undefined;
-            return cancelCompletingBill(
-              tx,
-              { fiscal, cfg, operatorId: session.personId },
-              !closeConfirmed && ask.outcome === "remove_charge",
-              (completeAdjustment) =>
-                cancelItem(
-                  tx,
-                  cfg,
-                  target,
-                  lineId,
-                  {
-                    ...ask,
-                    admission: deps.admission,
-                    approver: withCheckUnder(ask.approver, checked, attempts),
-                    refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
-                  },
-                  session.personId,
-                  deps.attendance === undefined
-                    ? undefined
-                    : { recorder: deps.attendance, clock: deps.clock },
-                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
-                ),
+            return cancelCompletingBill(tx, { fiscal, cfg }, (completeAdjustment) =>
+              cancelItem(
+                tx,
+                cfg,
+                target,
+                lineId,
+                {
+                  ...ask,
+                  admission: deps.admission,
+                  approver: withCheckUnder(ask.approver, checked, attempts),
+                  refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
+                },
+                session.personId,
+                deps.attendance === undefined
+                  ? undefined
+                  : { recorder: deps.attendance, clock: deps.clock },
+                { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+              ),
             );
           },
           log,

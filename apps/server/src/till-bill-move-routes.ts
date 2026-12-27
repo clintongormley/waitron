@@ -134,8 +134,8 @@ export function mountTillBillMoveRoutes(
                 excess: money(excess),
               });
           }
-          await afterStaffChange(tx, fiscal, saleCfg, fromBillId, personId);
-          await afterStaffChange(tx, fiscal, saleCfg, moved.billId, personId);
+          await afterStaffChange(tx, fiscal, saleCfg, fromBillId);
+          await afterStaffChange(tx, fiscal, saleCfg, moved.billId);
           await captureKitchenActivity(tx, attendance, personId, [fromBillId, moved.billId]);
           return moved;
         },
@@ -205,13 +205,7 @@ export function mountTillBillMoveRoutes(
           },
           attendance,
         );
-        await afterStaffChange(
-          tx,
-          fiscal,
-          sendingCfg(cfg, c, session.device),
-          intoBillId,
-          personId,
-        );
+        await afterStaffChange(tx, fiscal, sendingCfg(cfg, c, session.device), intoBillId);
         await captureKitchenActivity(tx, attendance, personId, [intoBillId, fromBillId]);
       };
       await withIssuanceTransaction(deps.db, join, log);

@@ -101,7 +101,6 @@ export interface UpdateHeldOrderRequest {
 }
 /** What {@link updateHeldOrder} needs to close a reopened bill the save leaves fully paid. */
 export interface IssueOnSave {
-  automatic?: boolean;
   fiscal: TillSaleDeps;
   saleCfg: DeviceRequestConfig;
 }

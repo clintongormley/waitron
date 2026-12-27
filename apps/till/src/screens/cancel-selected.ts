@@ -1,6 +1,6 @@
-import type { CancelDish, CancelWouldClose } from "../api/line-cancel-types.js";
+import type { CancelDish } from "../api/line-cancel-types.js";
 import type { PartyBill } from "../api/floor-api.js";
-import { codeMessage, isMoney } from "../i18n/codes.js";
+import { codeMessage } from "../i18n/codes.js";
 import { refusedOnBill } from "../i18n/t.js";
 import type { BillComposition } from "../state/bill-windows.js";
 import {
@@ -115,14 +115,4 @@ export function cancelRefusal(code: string, count?: number) {
   return count !== undefined && count > 1 && code === "tab.cancel_context_changed"
     ? ("cancel.many_changed" as const)
     : { code };
-}
-
-/** The bill's total before and after, when the box refused a cancel because it would close the
- * bill (`CancelWouldClose`). */
-export function closingBill(error: unknown): CancelWouldClose["billTotal"] | null {
-  const refused = error as Partial<CancelWouldClose> | undefined;
-  const bill = refused?.billTotal;
-  return refused?.code === "bill.cancel_would_close" && isMoney(bill?.before) && isMoney(bill.after)
-    ? { before: bill.before, after: bill.after }
-    : null;
 }

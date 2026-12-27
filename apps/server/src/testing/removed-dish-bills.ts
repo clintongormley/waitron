@@ -68,7 +68,6 @@ export function removedDishBills(current: () => AdvanceVenue) {
       await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, "1", {
         reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, CANCEL_REASON)),
         approver: override(),
-        closeConfirmed: true,
         ...more,
       } as never),
       "cancel",

@@ -138,21 +138,7 @@ export async function updateHeldOrder(
           ),
         );
     }
-    if (issue !== undefined)
-      await afterStaffChange(
-        tx,
-        issue.fiscal,
-        issue.saleCfg,
-        id,
-        req.operatorId,
-        issue.automatic
-          ? {
-              beforeClosing: async () => {
-                throw new AppError("working_order.automatic_settlement", {});
-              },
-            }
-          : undefined,
-      );
+    if (issue !== undefined) await afterStaffChange(tx, issue.fiscal, issue.saleCfg, id);
     if (changed) await captureOrderEdit(tx, attendance, id, req.operatorId, revision, "save", at);
     return issue === undefined ? revision : { revision };
   });

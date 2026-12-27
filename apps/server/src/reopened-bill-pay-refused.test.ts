@@ -81,7 +81,7 @@ async function cancel(bill: Bill, dish: string) {
     bill.tabId,
     line!.lineNo,
     undefined,
-    { reasonId, preparationStarted: false, closeConfirmed: true },
+    { reasonId, preparationStarted: false },
   );
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 }

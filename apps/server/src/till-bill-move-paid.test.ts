@@ -67,9 +67,7 @@ it.each(["merge", "move-dishes", "both"])(
     const other = (await split()).json.billId as string;
     if (both) await takeCashContribution(venue, other, "20.00");
     await takeCashContribution(venue, tabId, "30.00");
-    expect(
-      (await cancelItemHttp(db, app, cookie, tabId, 2, undefined, { closeConfirmed: true })).status,
-    ).toBe(200);
+    expect((await cancelItemHttp(db, app, cookie, tabId, 2)).status).toBe(200);
     const act =
       action === "merge"
         ? await request(tabId, action, { fromBillId: other })

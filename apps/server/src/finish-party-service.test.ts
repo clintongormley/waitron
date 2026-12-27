@@ -1455,7 +1455,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
           p.billId,
           1,
           undefined,
-          { reasonId: venue.reasonId.houseVoid, preparationStarted: false, closeConfirmed: true },
+          { reasonId: venue.reasonId.houseVoid, preparationStarted: false },
         );
         expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
       } else {

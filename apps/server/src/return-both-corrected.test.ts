@@ -1126,7 +1126,7 @@ describe("a reopened bill's refund (A2428)", () => {
   async function takeOff(box: BillVenue, billId: string, line = 2) {
     expect((await reopenInPlace(box, billId)).status).toBe(200);
     const reasonId = await inTx(box, cancel.cancelReasonId);
-    const allowed = { reasonId, approver: manager(box), closeConfirmed: true };
+    const allowed = { reasonId, approver: manager(box) };
     ok(await cancel.cancelItemHttp(box.db, box.app, box.cookie, billId, line, undefined, allowed));
   }
 
@@ -1742,7 +1742,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
 
   async function cancelLine(box: BillVenue, billId: string, line: number) {
     const reasonId = await inTx(box, cancel.cancelReasonId);
-    const allowed = { reasonId, approver: manager(box), closeConfirmed: true };
+    const allowed = { reasonId, approver: manager(box) };
     ok(await cancel.cancelItemHttp(box.db, box.app, box.cookie, billId, line, undefined, allowed));
   }
   async function takeOff(box: BillVenue, billId: string, line = 2) {

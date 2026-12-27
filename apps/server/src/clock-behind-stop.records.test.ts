@@ -198,9 +198,7 @@ describe("a kitchen send", () => {
       cashPart("3.00"),
     );
     expect(paid.status).toBe(200);
-    const ask = await cancelItemRequest(venue.db, party.tabId, 1, undefined, {
-      closeConfirmed: true,
-    });
+    const ask = await cancelItemRequest(venue.db, party.tabId, 1);
     const before = settlingSnapshot();
     await venue.db
       .execute(sql`create trigger refuse_completed_submit before insert on service_commands

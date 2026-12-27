@@ -752,7 +752,7 @@ async function adjust(bill: Changed, fields: Record<string, unknown>, lineNo = 2
 }
 
 /** Saves the open bill's whole order as its first `names.length` dishes, one of each. */
-async function saveOrder(billId: string, names: string[], fields: Record<string, unknown> = {}) {
+async function saveOrder(billId: string, names: string[]) {
   const ids = lineIdsOn(billId);
   return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${billId}`, {
     revision: await billRevisionOf(venue, billId),
@@ -763,7 +763,6 @@ async function saveOrder(billId: string, names: string[], fields: Record<string,
       menuItemId: venue.offerFor(name),
       quantity: "1",
     })),
-    ...fields,
   });
 }
 
@@ -937,7 +936,7 @@ describe("a change by staff that leaves a table's bill with nothing to pay", () 
     },
   );
 
-  it("takes the automatic save of a reopened bill that owes nothing, which stays open", async () => {
+  it("takes a save that changes nothing on a reopened bill that owes nothing, then closes it unchanged", async () => {
     const bill = await seatedWith(venue, TORTE, "Croquettes");
     expect((await printBill(venue, bill, bill.tabId, true)).status).toBe(200);
     await takeCashContribution(venue, bill.tabId, "28.00");
@@ -946,9 +945,7 @@ describe("a change by staff that leaves a table's bill with nothing to pay", () 
     const records = fiscalRecordCount(venue);
 
     const names = [TORTE, "Croquettes"];
-    const saved = await changeThenPress(venue, bill.tabId, () =>
-      saveOrder(bill.tabId, names, { automatic: true }),
-    );
+    const saved = await changeThenPress(venue, bill.tabId, () => saveOrder(bill.tabId, names));
 
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     expect(lineIdsOn(bill.tabId)).toEqual(lines);
@@ -1476,15 +1473,6 @@ const COUNTER_CHANGES: Record<
       const id = await heldCounterOrder(venue, payFirst, [TORTE, "Croquettes"]);
       await storeCash(venue, id, "18.00");
       return { id, answer: await saveOrder(id, [TORTE]) };
-    },
-  },
-  "its automatic save": {
-    status: "open",
-    total: "18.00",
-    change: async () => {
-      const id = await heldCounterOrder(venue, payFirst, [TORTE, "Croquettes"]);
-      await storeCash(venue, id, "18.00");
-      return { id, answer: await saveOrder(id, [TORTE], { automatic: true }) };
     },
   },
   "sending its new dish": {

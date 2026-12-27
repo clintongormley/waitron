@@ -216,7 +216,6 @@ async function reopenNextDay(billId: string) {
 async function cancelDish(billId: string, lineNo: number) {
   ok(
     await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
-      closeConfirmed: true,
       reasonId: await inTx(venue(), cancelReasonId),
       approver: settled.ADMIN_PIN(),
     }),

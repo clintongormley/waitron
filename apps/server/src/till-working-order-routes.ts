@@ -228,7 +228,6 @@ export function mountTillWorkingOrderRoutes(
         closedZoneId?: unknown;
         closedOrder?: unknown;
         lateSend?: unknown;
-        automatic?: unknown;
         changedDishDiscounts?: unknown;
         discountApprover?: unknown;
         customItemApproval?: unknown;
@@ -275,7 +274,7 @@ export function mountTillWorkingOrderRoutes(
             dining,
             customItemConfirmation,
           },
-          { fiscal, saleCfg: sendCfg, automatic: body.automatic === true },
+          { fiscal, saleCfg: sendCfg },
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },

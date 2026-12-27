@@ -92,7 +92,6 @@ export async function settleReopenedBill(
     keptAt?: string;
     unattended?: true;
     closeZero?: boolean | "pressed";
-    beforeClosing?: () => Promise<void>;
   },
 ): Promise<{ invoice: null; figures?: BillFigures; closedReopened?: true }> {
   const notYet = { invoice: null, figures: options.figures };
@@ -107,7 +106,6 @@ export async function settleReopenedBill(
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.
   if (cfg.clockUnconfirmed?.() === true || clockUnusableAt(deps.backend, deps.clock.now()))
     return notYet;
-  await options.beforeClosing?.();
   const refused = await withRecoverableWrite(
     tx,
     async () => {

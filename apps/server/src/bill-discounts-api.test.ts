@@ -687,13 +687,9 @@ it("leaves the bill open when removing the discount exactly covers it, for the b
   await letTheTillPrintReceipts(venue);
   const { billId, ten } = await tenOffFifty();
   expect((await payInCash(billId, "25.00")).status).toBe(200);
-  expect(
-    (
-      await cancelItemHttp(venue.db, venue.app, venue.cookie.staff, billId, 2, undefined, {
-        closeConfirmed: true,
-      })
-    ).status,
-  ).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie.staff, billId, 2)).status).toBe(
+    200,
+  );
   const body = await observed(billId);
   for (let attempt = 0; attempt < 2; attempt++) {
     const answer = await remove(billId, ten.id, body);

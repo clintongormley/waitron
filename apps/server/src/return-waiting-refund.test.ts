@@ -79,7 +79,7 @@ type Bill = Awaited<ReturnType<typeof sell>>;
 async function saladOff(on: BillVenue, billId: string, line = 2) {
   ok(await reopenInPlace(on, billId));
   const reasonId = await inTx(on, cancel.cancelReasonId);
-  const allowed = { reasonId, approver: manager(on), closeConfirmed: true };
+  const allowed = { reasonId, approver: manager(on) };
   ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, line, undefined, allowed));
 }
 

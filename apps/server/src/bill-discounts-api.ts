@@ -121,7 +121,7 @@ export function mountBillDiscountsApi(
                   expectedEdit,
                   approver,
                 });
-                await afterStaffChange(tx, fiscal, saleCfg, orderId, personId);
+                await afterStaffChange(tx, fiscal, saleCfg, orderId);
                 return {
                   revision: await readOrderRevision(tx, orderId),
                   party: await partyRevisionOfOrder(tx, orderId),

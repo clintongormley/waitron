@@ -271,7 +271,7 @@ async function removeDish(bill: { billId: string; partyId: string }, name: strin
     venue.cookie,
     "POST",
     `/api/parties/${bill.partyId}/lines/${line!.id}/cancel-item`,
-    { ...ask, quantity: "1", outcome: "remove_charge", closeConfirmed: true },
+    { ...ask, quantity: "1", outcome: "remove_charge" },
   );
 }
 

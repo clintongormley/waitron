@@ -110,7 +110,6 @@ async function cancelDishes(billId: string, ...lineNos: number[]) {
       await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
         reasonId: await inTx(venue(), cancelReasonId),
         approver: { personId: venue().adminId, pin: "1234" },
-        closeConfirmed: true,
       }),
     );
 }

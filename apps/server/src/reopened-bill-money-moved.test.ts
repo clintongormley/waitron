@@ -72,7 +72,6 @@ async function askCancel(bill: Bill, dish: string) {
   return cancelItemHttp(db, corrected.app, corrected.cookie, bill.tabId, line!.lineNo, "1", {
     reasonId: await inTx(venue(), cancelReasonId),
     preparationStarted: false,
-    closeConfirmed: true,
   });
 }
 

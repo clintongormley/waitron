@@ -277,7 +277,6 @@ export function mountTillDraftRoutes(
             fiscal,
             sendingCfg(cfg, c, session.device),
             result.edit.billId,
-            personId,
           );
           return result;
         },
@@ -352,7 +351,7 @@ export function mountTillDraftRoutes(
                     null,
                   )
                 : partyId;
-              await afterStaffChange(tx, fiscal, saleCfg, billId, session.personId);
+              await afterStaffChange(tx, fiscal, saleCfg, billId);
               return { destinationPartyId };
             },
           );
@@ -483,7 +482,7 @@ export function mountTillDraftRoutes(
               draftId,
               { ...input, lateSend: late },
               deps.attendance,
-              (billId) => afterStaffChange(tx, fiscal, sendCfg, billId, personId),
+              (billId) => afterStaffChange(tx, fiscal, sendCfg, billId),
             );
             return result;
           },

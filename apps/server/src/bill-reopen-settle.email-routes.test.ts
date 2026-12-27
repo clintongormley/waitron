@@ -138,7 +138,7 @@ const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
         venue().db,
         tabId,
         [(await dish(tabId, "Croquettes")).id],
-        { closeConfirmed: true, reasonId: await inTx(venue(), cancelReasonId) },
+        { reasonId: await inTx(venue(), cancelReasonId) },
       );
       return changeThenPress({ ...venue(), app: till() }, tabId, () =>
         send(till(), venue().cookie, "POST", path, body),

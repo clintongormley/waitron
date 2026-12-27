@@ -65,7 +65,7 @@ export function parseOutcome(body: Body): CancelItemAsk["outcome"] {
 
 export function parseFlag(
   body: Body,
-  field: "preparationStarted" | "refundHandoff" | "closeConfirmed",
+  field: "preparationStarted" | "refundHandoff",
 ): boolean | undefined {
   const value = body[field];
   if (value !== undefined && typeof value !== "boolean") throw invalid(field);

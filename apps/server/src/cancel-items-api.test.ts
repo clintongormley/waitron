@@ -442,8 +442,6 @@ describe("a request that leaves the bill paid in full", () => {
     const now = await everything();
     expect(now.records).toBe(before.records + 1);
 
-    const confirmed = { ...request, body: { ...request.body, closeConfirmed: true } };
-    expect(await post(confirmed)).toEqual(cancelled);
     expect(await post(request)).toEqual(cancelled);
     expect(await everything()).toEqual(now);
   });
@@ -515,17 +513,6 @@ describe("a request that leaves the bill paid in full", () => {
     } finally {
       await inTx(venue, (tx) => setMadeHere(tx, venue.deviceId, []));
     }
-  });
-
-  it.each([1, "true", null])("refuses closeConfirmed %j", async (closeConfirmed) => {
-    const bill = await sent(["Pizza", "Burger"]);
-    const request = await ask(bill.billId, bill.ids, { closeConfirmed });
-    const before = await everything();
-    expect(await post(request)).toEqual({
-      status: 400,
-      json: { code: "management.request_invalid", params: { field: "closeConfirmed" } },
-    });
-    expect(await everything()).toEqual(before);
   });
 });
 

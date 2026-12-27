@@ -111,7 +111,6 @@ export function mountCancelItemsApi(
       const partyId = requireBodyUuid(c.req.param("id"), "partyId").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const ask = parseAsk(body);
-      const closeConfirmed = parseFlag(body, "closeConfirmed") === true;
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       const fallbackLocale = requestLocale(c, deps);
       const toCheck = await approverAhead(deps.db, ask, session.personId, fallbackLocale);
@@ -122,26 +121,22 @@ export function mountCancelItemsApi(
             const current = await admittedSession(tx, session);
             const cfg = sendingCfg(requestCfg(deps.cfg, current), c, current.device);
             await checkZones(tx, current, [{ partyId }]);
-            return cancelCompletingBill(
-              tx,
-              { fiscal, cfg, operatorId: session.personId },
-              !closeConfirmed && ask.outcome === "remove_charge",
-              (complete) =>
-                cancelItems(
-                  tx,
-                  cfg,
-                  partyId,
-                  {
-                    ...ask,
-                    admission: deps.admission,
-                    approver: withCheckUnder(ask.approver, checked, attempts),
-                  },
-                  session.personId,
-                  deps.attendance === undefined
-                    ? undefined
-                    : { recorder: deps.attendance, clock: deps.clock },
-                  { fallbackLocale, complete },
-                ),
+            return cancelCompletingBill(tx, { fiscal, cfg }, (complete) =>
+              cancelItems(
+                tx,
+                cfg,
+                partyId,
+                {
+                  ...ask,
+                  admission: deps.admission,
+                  approver: withCheckUnder(ask.approver, checked, attempts),
+                },
+                session.personId,
+                deps.attendance === undefined
+                  ? undefined
+                  : { recorder: deps.attendance, clock: deps.clock },
+                { fallbackLocale, complete },
+              ),
             );
           },
           log,

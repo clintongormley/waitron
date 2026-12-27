@@ -150,7 +150,7 @@ it("the order detail keeps a dish taken off at its menu price before the money o
 });
 
 it("the Given free sheet keeps a free dish taken off at its menu price and cost", async () => {
-  const billId = await burgerRemoved({ action: "comp" }, "22.00", { closeConfirmed: true });
+  const billId = await burgerRemoved({ action: "comp" }, "22.00");
   const ids = new Set(
     venue()
       .db.all<{ id: string }>(sql`select id from adjustments where working_order_id = ${billId}`)
