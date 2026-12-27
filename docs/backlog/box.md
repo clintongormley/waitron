@@ -104,8 +104,10 @@ read that anybody who steals its disk can read everything on it.
   disk with neither starts as before.
 - **Open:** run the rehearsal `installed-not-locked` on an emulated PC; it has not been run.
 - **Built:** Box status warns that anyone who steals a disk marked as not locked can read it.
-- **Open:** the installer must ask before it downloads or erases anything (PR 3). A restaurant
-  also needs the installer for real machines (B3-REAL).
+- **Built, not connected:** the installer's page that asks, and the installer's decisions that wait for
+  the answer before anything is downloaded or erased. Nothing opens the page yet.
+- **Open:** connecting that page to the installer, the phone and the writer. A restaurant also needs
+  the installer for real machines (B3-REAL).
 - **Open:** the update of the box's own system (A2412, PR B2) is planned around the chip opening the
   disk. On a disk marked as not locked it must skip the chip key and the chip check, and copy the
   option `rd.waitron.not-locked` to the other system's `start.cfg`. Without the option, a computer
@@ -739,7 +741,7 @@ and progress figures; entering the master key on the reinstall screen to see the
 and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
-**Local installer screen (A2486, row 11).** Wait for A2511 and the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input. Keep the venue name on the local screen. A2511 adds the decision to continue without disk protection.
+**Local installer screen (A2486, row 11).** Wait for A2511 and the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input, and its `installer-choice` event (`continue` or `power-off`) to the policy’s `choice`. Pass the box’s address to `installerScreen` for the code on the page that asks about a disk that is not locked (A2511). For a phone, pass `{ phone: true, language }` to `installerPage`, and accept only `continue` from it. Keep the venue name on the local screen.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
 Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface
@@ -1046,7 +1048,7 @@ client. No screen calls them yet.
 - Slice 3's host service raises an alert on an installed box whose TPM or Secure Boot is off (the
   owner's decision of 2026-11-03).
 - The Linux pull request's translation file words `installer.waitron_found` when its `hardware` is
-  set. Explain which firmware or disk size issue prevents reinstallation while the installed box starts.
+  set. Explain which disk issue prevents reinstallation while the installed box starts.
 - The Linux pull request's translation file sets the erase word (the spec's «BORRAR»), passed as
   `eraseWord`. It is one word for both the Spanish and the English screen: a different English word
   would need the policy's option to change (for example, to a list of accepted words), not only the
