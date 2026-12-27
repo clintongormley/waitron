@@ -80,7 +80,6 @@ import { FULL_DISK_BYTES, startFailureCode } from "./boot-failure.js";
 import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
-import { resumeEnvironmentRecovery } from "./recovery-environment.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
 import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
@@ -88,6 +87,7 @@ import { maskPersonalData } from "./log-personal-data.js";
 import { redactSecrets } from "./redact-secrets.js";
 import "./errors.js";
 import type { EntryDeps, StartedEntryServer } from "./node-entry-deps.js";
+import { resumeBoxMove } from "./node-entry-moves.js";
 import {
   type CountCheck,
   countWritable,
@@ -253,28 +253,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
   let environmentMoveError: AppError | undefined;
-  if (!wiping)
-    try {
-      const resumed = await resumeEnvironmentRecovery(deps);
-      if (resumed !== null)
-        deps = {
-          ...deps,
-          ...resumed,
-          baseEnv: {
-            ...deps.baseEnv,
-            WAITRON_STATE_DIR: resumed.stateDir,
-            WAITRON_VENUE_DIR: resumed.venueDir,
-          },
-        };
-    } catch (error) {
-      environmentMoveError = new AppError(
-        "setup.environment_move_unfinished",
-        {},
-        {
-          reason: isAppError(error) ? error.code : (errnoOf(error) ?? "move_failed"),
-        },
-      );
-    }
+  if (!wiping) ({ deps, environmentMoveError } = await resumeBoxMove(deps));
   const now = deps.now ?? (() => new Date());
   const floor = deps.freeSpaceFloor ?? START_FREE_SPACE_FLOOR;
   const cleanUp = {
