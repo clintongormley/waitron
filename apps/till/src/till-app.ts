@@ -3811,6 +3811,7 @@ export class TillApp extends TillStartup {
 
   readonly #tableReads = new TillTableReads(this.#openingHost, {
     tableSplit: this.#tableSplit,
+    leaveTable: () => this.#leaveTable(),
     tablePrint: this.#tablePrint,
     floorRead: this.#floorRead,
     tableDraftFlow: this.#tableDraftFlow,

@@ -48,13 +48,14 @@ interface ReadHost {
   tableAllergy: Pick<TableAllergy, "request">;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
   payResults: Pick<BillPaymentResults, "pendingReread" | "nextTick" | "showBillPayingBalance">;
-  tableOpener: Pick<TillTableOpening, "writeTableAddress">;
+  tableOpener: Pick<TillTableOpening, "writeTableAddress" | "openTableFromEvent">;
   billRefunding(): BillRefunding | null;
   billPaymentHeld(id: string): boolean;
   setBillGone(value: BillNotice | null): void;
   setBillBalance(value: BillBalance | null): void;
   setFailedBillBalanceFor(value: string | null): void;
   closeBillPaying(): void;
+  leaveTable(): void;
   forgetSeenAnswer(id: string): void;
 }
 
@@ -300,6 +301,39 @@ export class TillTableReads {
     if (current() && groups.groups !== null && orders !== null)
       this.#applyTabGroups(read, partyId, groups, orders);
     await Promise.all([floor, lines]);
+    const table = () => this.nav.tables().find((row) => row.id === this.nav.activeTableId());
+    const canLeave = () =>
+      current() &&
+      !this.host.floorRead.failed &&
+      !this.nav.tableOpening() &&
+      this.nav.orderScreenShown() &&
+      !this.host.billPaying() &&
+      !this.ownBillsChanges &&
+      !this.nav.draftSync()?.store.lines.length;
+    const row = table();
+    if (
+      !floor ||
+      !row ||
+      row.party?.id === partyId ||
+      !canLeave() ||
+      this.nav.partyBills().some((bill) => bill.workingOrderId === billId && bill.status === "open")
+    )
+      return;
+    if (row.party) {
+      const replacement = await this.nav
+        .api()
+        .getPartyBills(row.party.id)
+        .catch(() => null);
+      if (!replacement || !canLeave() || table()?.party?.id !== row.party.id) return;
+      const reopened = replacement.find((bill) => bill.reopenedFrom === billId && owing(bill));
+      if (reopened)
+        return this.host.tableOpener.openTableFromEvent({
+          tableId: row.id,
+          seated: true,
+          billId: reopened.workingOrderId,
+        });
+    }
+    this.host.leaveTable();
   }
 
   /** After a command that moved the party on, or may have: the floor is read again, and its party
