@@ -1,3 +1,4 @@
+import type { ServerEntry } from "./server-router.js";
 import type {
   ProductOrdering,
   ProductAllergens,
@@ -244,8 +245,8 @@ export class MenuApi {
   constructor(request: TillRequest) {
     this.#request = request;
   }
-  getContentLanguages(): Promise<ContentLanguages> {
-    return this.#request<ContentLanguages>("/api/content-languages", "GET");
+  getContentLanguages(): Promise<ContentLanguages & { servers?: ServerEntry[] }> {
+    return this.#request("/api/content-languages?servers=1", "GET");
   }
   async listZoneOffers(zoneId: string, options: ReadOptions = {}): Promise<ZoneOffers> {
     return this.#request<ZoneOffers>(

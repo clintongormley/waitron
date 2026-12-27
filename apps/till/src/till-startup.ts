@@ -25,7 +25,7 @@ import { TillBoxConnection } from "./till-box-connection.js";
 import { TillDepartmentTransferFlow } from "./screens/till-department-transfer-flow.js";
 import { MakeNowController } from "./state/make-now-controller.js";
 import { TillApi, type SessionPerson } from "./api/client.js";
-import { type ServerRouter } from "./api/server-router.js";
+import { type ServerEntry, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
@@ -263,15 +263,20 @@ export abstract class TillStartup extends LitElement {
     const overtaken = () => !this.isConnected || bootGeneration !== this.bootGeneration;
     if (!keepBoard) this.startup.languages.readLocales(overtaken);
     this.startup.counterListRefresh.abandonListRefreshes();
+    const setServers = (servers: ServerEntry[]) => {
+      const router = this.router;
+      // After a switch the page's original address can be the dead box.
+      if (router) router.setServers(servers.length ? servers : [{ url: router.current }]);
+    };
     const contentGeneration = this.startup.languages.resetContent();
     try {
       const asked = ++this.setupAsked;
       const [till] = await Promise.all([
         this.api.getTill(),
-        this.startup.languages.refreshContentLanguages(contentGeneration),
+        this.startup.languages.refreshContentLanguages(contentGeneration, setServers),
       ]);
       if (overtaken()) return;
-      this.router?.setServers(till.servers);
+      setServers(till.servers);
       this.router?.offerChart(till.membership);
       this.startup.languages.setVenue(till.locale);
       this.orderFlow = "prepay";

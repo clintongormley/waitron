@@ -2489,8 +2489,9 @@ Fixed until the till starts again (a reload, or a server switch, which runs `boo
   browser matches no other: "The dashboard and the till match the browser's `Accept-Language`" above.
   A kitchen screen keeps its own pick in `waitron.kitchenDisplayLanguage.<deviceId>`, used while the
   till still offers it.
-- `servers`: the till's router follows the primary on its own among the servers it was given at
-  start (`ServerRouter.setServers`, `apps/till/src/api/server-router.ts`). Each entry's `standing`
+- `servers`: the till refreshes box addresses at start and with each minute’s content language read.
+  An empty list keeps the current box. The router follows the primary among those addresses
+  (`ServerRouter.setServers`, `apps/till/src/api/server-router.ts`). Each entry's `standing`
   names the main server and the spare for the main-server strip. A till shows it after 20 seconds
   of observed main silence when it has a named spare or an open Cloud entrance. Cloud is offered
   to everyone, including locked and device-mode screens; spare permissions stay separate.

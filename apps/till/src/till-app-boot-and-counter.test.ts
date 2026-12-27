@@ -2605,6 +2605,95 @@ describe("till-app content languages", () => {
     delete (navigator as { getBattery?: unknown }).getBattery;
   });
 
+  it("learns, probes and forgets a spare on minute reads with unchanged languages", async () => {
+    const timers = captureMinuteTimers();
+    const main = { url: "https://main.test" };
+    const spare = { url: "https://spare.test" };
+    const languages = { defaultLanguage: "en", languages: ["en"] };
+    const probes: string[] = [];
+    let saved = "";
+    const router = new ServerRouter({
+      origin: main.url,
+      storage: { getItem: () => null, setItem: (_, value) => (saved = value) },
+      fetchImpl: async (url) => {
+        probes.push(String(url));
+        return Response.json({ acceptingSales: String(url).startsWith(main.url) });
+      },
+    });
+    try {
+      const getContentLanguages = vi
+        .fn()
+        .mockResolvedValueOnce(languages)
+        .mockResolvedValueOnce({ ...languages, servers: [main, spare] })
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce(languages)
+        .mockResolvedValueOnce({ ...languages, servers: [main] });
+      const { el } = await mountApp({ getContentLanguages }, { router });
+      await flush(el);
+      router.setLive(true);
+      router.start();
+      const minute = async () => {
+        timers.minuteTimers.shift()!();
+        await flush(el);
+        return JSON.parse(saved).servers;
+      };
+      expect(probes).toEqual([]);
+      expect(await minute()).toEqual([main, spare]);
+      expect(probes).toContain(spare.url + "/api/node");
+      expect(await minute()).toEqual([main, spare]);
+      expect(await minute()).toEqual([main, spare]);
+      expect(await minute()).toEqual([main]);
+      expect(router.statuses().map((s) => s.url)).toEqual([main.url]);
+    } finally {
+      router.stop();
+      timers.restore();
+    }
+  });
+
+  it("keeps the serving box after a switch despite a late old reply and an empty refresh", async () => {
+    const timers = captureMinuteTimers();
+    const main = { url: "https://main.test" };
+    const spare = { url: "https://spare.test" };
+    const languages = { defaultLanguage: "en", languages: ["en"] };
+    const router = new ServerRouter({
+      origin: main.url,
+      storage: { getItem: () => null, setItem: () => {} },
+      fetchImpl: async (url) =>
+        Response.json({ acceptingSales: String(url).startsWith(spare.url) }),
+    });
+    try {
+      const old = Promise.withResolvers<unknown>();
+      const getContentLanguages = vi
+        .fn()
+        .mockResolvedValueOnce(languages)
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValueOnce(languages)
+        .mockResolvedValueOnce({ ...languages, servers: [] });
+      const { el } = await mountApp(
+        {
+          getContentLanguages,
+          getTill: vi.fn().mockResolvedValue({ ...till, servers: [main, spare] }),
+        },
+        { router },
+      );
+      await flush(el);
+      timers.minuteTimers.shift()!();
+      await router.probeNow();
+      await flush(el);
+      expect(router.current).toBe(spare.url);
+      expect(getContentLanguages).toHaveBeenCalledTimes(3);
+      old.resolve({ ...languages, servers: [main] });
+      await flush(el);
+      expect(router.statuses().map((s) => s.url)).toContain(spare.url);
+      timers.minuteTimers.shift()!();
+      await flush(el);
+      expect(getContentLanguages).toHaveBeenCalledTimes(4);
+      expect(router.statuses().map((s) => s.url)).toContain(spare.url);
+    } finally {
+      timers.restore();
+    }
+  });
+
   it("re-reads the content languages every minute and applies the new answer", async () => {
     const timers = captureMinuteTimers();
     try {

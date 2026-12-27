@@ -1,3 +1,4 @@
+import type { ServerEntry } from "../api/server-router.js";
 import { resolveActiveLocale } from "@waitron/shared";
 import { setContentLanguages } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
@@ -169,15 +170,20 @@ export class TillLanguages {
   #contentLanguageGeneration = 0;
   #contentLanguageTimer?: ReturnType<typeof setTimeout>;
 
-  async refreshContentLanguages(generation: number): Promise<void> {
+  async refreshContentLanguages(
+    generation: number,
+    setServers: (servers: ServerEntry[]) => void,
+  ): Promise<void> {
     try {
       const config = await this.host.device.api().getContentLanguages();
-      if (this.host.opening.isConnected() && generation === this.#contentLanguageGeneration)
+      if (this.host.opening.isConnected() && generation === this.#contentLanguageGeneration) {
         setContentLanguages(config);
+        if (Array.isArray(config.servers)) setServers(config.servers);
+      }
     } finally {
       if (this.host.opening.isConnected() && generation === this.#contentLanguageGeneration) {
         this.#contentLanguageTimer = setTimeout(() => {
-          void this.refreshContentLanguages(generation).catch(() => undefined);
+          void this.refreshContentLanguages(generation, setServers).catch(() => undefined);
         }, 60_000);
       }
     }
