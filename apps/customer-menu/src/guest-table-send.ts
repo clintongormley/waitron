@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import { billKey, clearChoice, rememberChoice } from "./guest-first-order.js";
 import { collectionValue } from "./collection-send.js";
 import { postCollection, RetryUnavailable } from "./collection-checkout.js";
@@ -136,7 +137,12 @@ function rememberBill(pass: string, billId?: string) {
   if (billId) sessionStorage.setItem(billKey(), pass + ":" + billId);
 }
 
-type DishCount = { name: string; quantity: number };
+type DishCount = {
+  names: Record<string, string>;
+  quantity: number;
+  hardwareUnit?: HardwareUnit;
+  unitName?: Record<string, string>;
+};
 export type CheckoutChanges = { kept: DishCount[]; unavailable: DishCount[]; held: string };
 export async function tableDecision(action?: "withdraw", approved = false) {
   const pending = pendingTableOrder();

@@ -604,16 +604,22 @@ export async function readBillBalance(
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
   const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inAdvances));
+  // A phone refund is separate from food staff added to the still-open bill.
+  const guestHold =
+    order.status === "open" && !issued
+      ? rows.reduce((sum, row) => sum + (row.source === "customer" ? row.held : 0), 0)
+      : 0;
   const undecided =
     rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
       ? await undecidedPayments(
           tx,
           workingOrderId,
-          order.status === "open" ? liveExcess : undefined,
+          order.status === "open" ? guestHold || liveExcess : undefined,
         )
       : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
-  const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
+  const mealExtra =
+    order.status === "settled" || guestHold > 0 ? liveExcess : liveExcess - heldTotal;
   const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
   const tendered = await tenderedPayments(
     tx,

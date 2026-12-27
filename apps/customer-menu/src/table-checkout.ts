@@ -1,5 +1,5 @@
 import { dishText } from "./customer-menu-dish.js";
-import type { CheckoutChanges, tableDecision } from "./guest-table-send.js";
+import { pendingTableOrder, type CheckoutChanges, type tableDecision } from "./guest-table-send.js";
 import { unavailableDish } from "./customer-menu-page-basket.js";
 import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-price-input.js";
 import {
   decimal,
   subtractDecimal,
+  resolveSnapshotText,
   guestTipAmount,
   formatMoney,
   isValidEmail,
@@ -447,11 +448,26 @@ export class TableCheckout {
     const payment = attempt?.payment;
     const declined = payment?.state === "waiting" && payment.declined && !attempt?.stop;
     const bill = this.bill;
-    const paid = this.paid;
+    const waitingForOrder =
+      this.paid && !!attempt?.orderId && pendingTableOrder()?.waiting === attempt.orderId;
+    const paid = this.paid && !waitingForOrder;
     const changes = attempt?.changes;
     const empty = changes?.kept.length === 0;
     const names = (rows: CheckoutChanges["kept"]) =>
-      rows.map((dish) => dishText(dish, language)).join(", ");
+      rows
+        .map((dish) =>
+          dishText(
+            {
+              ...dish,
+              name: resolveSnapshotText(dish.names, language, language),
+              ...(dish.unitName && {
+                unit: resolveSnapshotText(dish.unitName, language, language),
+              }),
+            },
+            language,
+          ),
+        )
+        .join(", ");
 
     const choose = (rate: typeof this.rate) => {
       this.rate = rate;
@@ -589,7 +605,7 @@ export class TableCheckout {
                     variant="ghost"
                     icon="chevron-left"
                     aria-label=${backToDishes ? text.chooseDishes : backToPay ? text.backToPay : destination}
-                    ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop)}
+                    ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop || waitingForOrder)}
                     @click=${back}
                     >${backToDishes ? text.chooseDishes : backToPay ? text.pay : destination}</wt-button
                   >`
@@ -603,10 +619,10 @@ export class TableCheckout {
                         </h1>
                         ${
                           changes
-                            ? html` ${!empty ? html`<div class="paid-list">${changes.sent ? html`<strong>${text.sentKitchen}</strong>` : nothing}<span>${names(changes.kept)}</span></div>` : nothing}
+                            ? html` ${changes.sent ? html`<div class="paid-list"><strong>${text.sentKitchen}</strong><span>${names(changes.kept)}</span></div>` : nothing}
                                 <div class="paid-list">
                                   <strong
-                                    >${changes.unavailable.length === 1 && changes.unavailable[0]!.quantity === 1 ? text.unavailableOne : text.unavailableMany}</strong
+                                    >${changes.unavailable.length === 1 && (changes.unavailable[0]!.unitName || changes.unavailable[0]!.hardwareUnit || changes.unavailable[0]!.quantity === 1) ? text.unavailableOne : text.unavailableMany}</strong
                                   >
                                   <span>${names(changes.unavailable)}</span>
                                   ${Number(changes.held) > 0 ? html`<span>${text.restaurantWillReturn!.replace("{price}", money(changes.held))}</span>` : nothing}
@@ -754,7 +770,7 @@ export class TableCheckout {
             ${
               this.failure ||
               (!attempt && this.kind) ||
-              (!paid && payment?.payUrl && !attempt?.stop)
+              (!this.paid && payment?.payUrl && !attempt?.stop)
                 ? html`<wt-foot-button-bar class="order-bar">
                     ${formMessage(this.picking && Number(remainder) < 0 ? text.aboveBalance! : this.failure ? (text[this.failure] ?? text.checkFailed!) : "", "message")}
                     ${
@@ -782,7 +798,7 @@ export class TableCheckout {
                             @click=${submit}
                             >${text.pay}${total ? " " + formatMoney(total, language) : ""}</wt-button
                           >`
-                        : !paid && payment?.payUrl && !attempt?.stop
+                        : !this.paid && payment?.payUrl && !attempt?.stop
                           ? html`<wt-button variant="primary" href=${payment.payUrl}
                               >${text.pay}</wt-button
                             >`

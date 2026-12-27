@@ -8,9 +8,12 @@ import {
 } from "@waitron/db";
 import { and, eq, isNotNull } from "drizzle-orm";
 
-import { centsToDecimal, decimalToCents } from "@waitron/shared";
-import { fingerprint } from "./parties.js";
-import { readTabLines, storedOrderTotal } from "./stored-order-lines.js";
+import { centsToDecimal, newCustomerText } from "@waitron/shared";
+import { canonicalJson, fingerprint } from "./parties.js";
+import { type StaffUnit } from "./staff-unit-names.js";
+import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
+import { readBillsSetMenus } from "./set-menu-bill.js";
+import { readTabLines } from "./stored-order-lines.js";
 import { oldPayments } from "./copied-bill-answer.js";
 import { approvedCheckout } from "./guest-approved-checkout.js";
 import { currentGuestMenu } from "./guest-table.js";
@@ -66,6 +69,22 @@ export async function unavailableCheckout(
   const version = offers.menus.find((m) => m.id === menu.running);
   const routing = routingOnce(tx, at);
   const { portions } = checkout.pending as typeof checkout.pending & { portions: string[][] };
+  const available = async (lines: typeof basket.lines) => {
+    if (!version || menu.state !== "open") return false;
+    const { quote } = await quoteGuestBasket(
+      tx,
+      cfg,
+      zone,
+      { ...basket, menuVersionId: version.versionId, lines },
+      version.id,
+      offers,
+      routing,
+      {},
+      "paid",
+    );
+    return quote.differences.every((d) => d.what === "price");
+  };
+  if (await available(basket.lines)) return;
   let index = 0;
   const rejected: string[] = [];
   const dishes = [];
@@ -73,59 +92,84 @@ export async function unavailableCheckout(
     const ids = portions.slice(index, index + line.picks.length).flat();
     index += line.picks.length;
     dishes.push({ ids, set: line.setMenuId !== null });
-    if (version && menu.state === "open") {
-      const { quote } = await quoteGuestBasket(
-        tx,
-        cfg,
-        zone,
-        { ...basket, menuVersionId: version.versionId, lines: [line] },
-        version.id,
-        offers,
-        routing,
-        {},
-        "paid",
-      );
-      if (quote.differences.every((d) => d.what === "price")) continue;
-    }
-    rejected.push(...ids);
+    if (!(await available([line]))) rejected.push(...ids);
   }
   if (!rejected.length) return;
-  const names = new Map((await readTabLines(tx, checkout.bill)).map((l) => [l.id, l.customerName]));
-  const sets = new Map(
-    (
-      await tx
-        .select({ id: workingOrderLines.id, parent: workingOrderLines.setMenuLineId })
-        .from(workingOrderLines)
-        .where(eq(workingOrderLines.workingOrderId, checkout.bill))
-    ).map((l) => [l.id, l.parent]),
+  const guest = await readGuestLanguage(tx, undefined);
+  const lines = new Map((await readTabLines(tx, checkout.bill)).map((row) => [row.id, row]));
+  const { setMenus, setMenuCopies } = (
+    await readBillsSetMenus(tx, [checkout.bill], "recorded")
+  ).get(checkout.bill)!;
+  const parents = new Map(setMenus.dishes.map((d) => [d.lineId, d.setMenuLineId]));
+  const byItem = new Map(
+    [...offers.offers, ...setMenuCopies.flatMap((c) => c.offers)].map((o) => [o.id, o]),
   );
-  const kept = new Map<string, number>(),
-    unavailable = new Map<string, number>();
+  const kept: DishCount[] = [],
+    unavailable: DishCount[] = [];
   for (const { ids, set } of dishes) {
-    const counts = rejected.includes(ids[0]!) ? unavailable : kept;
-    for (const id of set ? [sets.get(ids[0]!)!] : ids) {
-      const name = names.get(id)!;
-      counts.set(name, (counts.get(name) ?? 0) + 1);
+    const list = rejected.includes(ids[0]!) ? unavailable : kept;
+    const parent = set && parents.get(ids[0]!);
+    for (const id of parent ? [parent] : ids) {
+      const row = lines.get(id)!;
+      const copyId = setMenus.setMenus.find((m) => m.lineId === id)?.copyId;
+      const copy = setMenuCopies.find((c) => c.key === copyId);
+      const offer = byItem.get(row.menuItemId ?? "");
+      const names = Object.fromEntries(
+        guest.languages.languages.map((locale) => [
+          locale,
+          copy
+            ? newCustomerText(copy.terms.names, row.customerName, locale, guest.languages)
+            : guestLineNames(offer, { productId: row.productId, name: row.customerName }, [], {
+                ...guest,
+                locale,
+              }).name,
+        ]),
+      );
+      const { unitName, hardwareUnit } = row;
+      const previous =
+        !unitName &&
+        list.find((d) => !d.unitName && canonicalJson(d.names) === canonicalJson(names));
+      if (previous) previous.quantity++;
+      else
+        list.push({
+          names,
+          quantity: unitName ? Number(row.quantity) : 1,
+          ...(unitName && { unitName }),
+          ...(hardwareUnit && { hardwareUnit }),
+        });
     }
   }
-  const list = (counts: Map<string, number>) =>
-    Array.from(counts, ([name, quantity]) => ({ name, quantity }));
-  await deleteDishes(
-    tx,
-    checkout.bill,
-    rejected.map((id) => ({ id, started: false })),
-    undefined,
-  );
-  await regroupBills(tx, [checkout.bill]);
-  return {
-    kept: list(kept),
-    unavailable: list(unavailable),
-    empty: rejected.length === portions.flat().length,
-    meal: decimalToCents(await storedOrderTotal(tx, checkout.bill)),
+  const remove = async (ids: string[]) => {
+    await deleteDishes(
+      tx,
+      checkout.bill,
+      ids.map((id) => ({ id, started: false })),
+      undefined,
+    );
+    await regroupBills(tx, [checkout.bill]);
   };
+  await remove(rejected);
+  const own = new Set(portions.flat().filter((id) => !rejected.includes(id)));
+  const w = workingOrderLines;
+  const rows = await tx
+    .select({ id: w.id, parent: w.parentLineId, set: w.setMenuLineId, total: w.lineTotal })
+    .from(w)
+    .where(eq(w.workingOrderId, checkout.bill));
+  for (const row of rows) if (own.has(row.id) && row.set) own.add(row.set);
+  let meal = 0;
+  let staff = false;
+  for (const row of rows) {
+    if (own.has(row.parent ?? row.id)) meal += row.total;
+    else staff = true;
+  }
+  if (!meal && kept.length) {
+    await remove(portions.flat().filter((id) => own.has(id)));
+    unavailable.push(...kept.splice(0));
+  }
+  return { kept, unavailable, empty: meal === 0, staff, meal };
 }
 
-type DishCount = { name: string; quantity: number };
+type DishCount = Partial<StaffUnit> & { names: Record<string, string>; quantity: number };
 type Changes = { kept: DishCount[]; unavailable: DishCount[]; held: string };
 
 export async function checkoutChanges(tx: Transaction, bill: string) {
@@ -181,7 +225,7 @@ export async function holdGuestCharge(
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
       .where(eq(guestTableOrders.acceptedBillId, bill));
-    await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
+    if (!change.staff) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
   return held!;
 }

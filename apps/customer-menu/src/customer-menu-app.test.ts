@@ -4899,8 +4899,14 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
       state: sent ? "sent" : "paid",
       billId: "first",
       changes: {
-        kept: empty ? [] : [{ name: "Soup", quantity: 1 }],
-        unavailable: [{ name: "Hake", quantity: 2 }],
+        kept: empty ? [] : [{ names: { en: "Soup" }, quantity: 1 }],
+        unavailable: [
+          {
+            names: { en: "Hake", es: "Fish" },
+            quantity: empty ? 0.2 : 2,
+            ...(empty && { hardwareUnit: "kg" }),
+          },
+        ],
         held,
       },
     });
@@ -4910,14 +4916,27 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
       if (reload) reloadBasket();
       const result = page.getByRole("status").filter({ hasText: "No longer available" });
       await expect.element(result, { timeout: 1500 }).toBeVisible();
-      expect(result.element().textContent!.replace(/\s+/g, " ")).toContain("Hake × 2");
+      expect(result.element().textContent!.replace(/\s+/g, " ")).toContain(
+        empty ? "Hake 200 g" : "Hake × 2",
+      );
       expect(result.element().textContent).toContain(empty ? "Order not sent" : "Paid €7.00");
-      expect(result.element().textContent!.includes("Soup")).toBe(!empty);
+      expect(result.element().textContent!.includes("Soup")).toBe(sent);
       expect(result.element().textContent!.includes("Sent to the kitchen")).toBe(sent);
       expect(result.element().textContent!.includes("a@example.org")).toBe(!empty);
       if (held === "0.00") expect(result.element().textContent).not.toContain("will return");
       else
         expect(result.element().textContent).toContain("The restaurant will return €" + held + ".");
+    }
+    if (empty) {
+      const host = document.querySelector("customer-menu-page")!;
+      host.menu = { ...host.menu!, language: "es" };
+      await host.updateComplete;
+      expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain("Fish 200 g");
+      expect(host.shadowRoot!.textContent).toContain(
+        guestMenuWords("es", "en").text.unavailableOne,
+      );
+      host.menu = { ...host.menu!, language: "en" };
+      await host.updateComplete;
     }
     if (empty) {
       await page.getByRole("button", { name: "Back to menu" }).click();
@@ -4943,7 +4962,9 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   await pay.click();
   await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
   await pay.click();
-  await expect.element(page.getByText("Paid €7.00")).toBeVisible();
+  await expect.poll(() => sessionStorage.getItem("guest-pay:signed")).toContain('"paid"');
+  await expect.element(page.getByText("Being paid online"), { timeout: 1000 }).toBeVisible();
+  expect(page.getByText("Paid €7.00").query()).toBeNull();
   expect(charges).toEqual([
     {
       orderId: order.submissionId,

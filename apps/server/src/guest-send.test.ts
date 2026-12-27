@@ -22,7 +22,7 @@ import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
-import { seedNode, seedZone } from "@waitron/db/testing/seed.js";
+import { seedNode, seedZone, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { mergeCheckedBills } from "./bill-actions.js";
 import { readBillEditState } from "./bill-editing.js";
 import { payingPhone } from "./guest-payment.js";
@@ -1902,7 +1902,7 @@ it("requires review when two phones together exceed the limit before either star
 
 async function approvedCheckout(
   expired = false,
-  mixed: boolean | "chosen" | "automatic" | "cheap" = false,
+  mixed: boolean | "weight" | "free" | "separate" | "chosen" | "automatic" | "cheap" = false,
 ) {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   onTestFinished(() => void vi.useRealTimers());
@@ -1918,16 +1918,28 @@ async function approvedCheckout(
     true,
     orderFixture().then(async (fixture) => {
       const { body, v } = fixture;
-      if (mixed === true) {
+      await seedVenueSettings(db, { contentLanguages: ["es", "en"], defaultContentLanguage: "es" });
+      if (mixed === "weight") {
+        body.menuVersionId = await publishFishByWeight(v);
+        Object.assign(body.dishes[0]!, { menuItemId: v.offer("fish"), quantity: 0.2 });
+        body.expectedTotal = "3.60";
+      } else if (mixed === true || mixed === "free") {
         body.menuVersionId = await inTx(async (tx) => {
-          await updateProduct(tx, v.productId.steak, { customerName: { es: "Grilled sirloin" } });
+          if (mixed === "free")
+            await tx
+              .update(menuItems)
+              .set({ grossPrice: 0 })
+              .where(eq(menuItems.id, v.offer("cold")));
+          await updateProduct(tx, v.productId.steak, {
+            customerName: { es: "Grilled sirloin", en: "Sirloin steak" },
+          });
           return publishWorkingMenu(
             tx,
             (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!,
           );
         });
         body.dishes.push({ ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") });
-        body.expectedTotal = "30.00";
+        body.expectedTotal = mixed === "free" ? "22.00" : "30.00";
       } else if (mixed) {
         body.dishes.push({ ...body.dishes[0]!, key: "b", menuItemId: v.offer("cold") });
         body.menuVersionId = await inTx(async (tx) => {
@@ -1935,7 +1947,7 @@ async function approvedCheckout(
           const { id: menuId } = await createMenu(tx, {
             kind: "set_menu",
             name: "Lunch",
-            setPrice: mixed === "cheap" ? "20.00" : "25.00",
+            setPrice: mixed === "separate" ? "40.00" : mixed === "cheap" ? "20.00" : "25.00",
           });
           await addSetMenuDishes(
             tx,
@@ -1946,7 +1958,7 @@ async function approvedCheckout(
             })),
           );
           await addMember(tx, await requireMenuRoot(tx, full), { kind: "set_menu", menuId });
-          if (mixed === "chosen") {
+          if (mixed === "chosen" || mixed === "separate") {
             const items = await tx.select().from(menuItems).where(eq(menuItems.menuId, menuId));
             const picks = items.map(({ id }) => ({
               menuItemId: id,
@@ -1960,7 +1972,7 @@ async function approvedCheckout(
           }
           return publishWorkingMenu(tx, full);
         });
-        body.expectedTotal = mixed === "cheap" ? "20.00" : "25.00";
+        body.expectedTotal = mixed === "separate" ? "30.00" : mixed === "cheap" ? "20.00" : "25.00";
       }
       return fixture;
     }),
@@ -2005,7 +2017,7 @@ async function approvedCheckout(
       }),
     });
   const submissionId = randomUUID();
-  const pay = (pass: string) =>
+  const pay = (pass: string, tip = "1.00") =>
     write(
       pass,
       {
@@ -2014,7 +2026,7 @@ async function approvedCheckout(
           orderId: id,
           what: { kind: "everything" },
           toBill: basket.expectedTotal,
-          tip: "1.00",
+          tip,
           receipt: { kind: "email", email: "guest@example.org", language: "en" },
         },
       },
@@ -2331,7 +2343,16 @@ async function checkGuestHold(
           .where(eq(serviceCommands.scopeId, bill)),
       )
       .toContainEqual({
-        result: { value: expect.objectContaining({ unavailable: [{ name, quantity: 1 }] }) },
+        result: {
+          value: expect.objectContaining({
+            unavailable: [
+              expect.objectContaining({
+                names: expect.objectContaining({ es: name }),
+                quantity: 1,
+              }),
+            ],
+          }),
+        },
       });
   });
   const card = new FakePaymentProvider(db);
@@ -2358,6 +2379,86 @@ async function checkGuestHold(
   expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: confirmed }))).toEqual([]);
 }
 
+it.each(["0.00", "1.00"])(
+  "recovers the charge when only a free dish remains (tip %s)",
+  async (tip) => {
+    const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "free");
+    expect(await pay(visit.pass, tip)).toHaveProperty("payment");
+    await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+    expect(await recover()).toMatchObject({ received: 1, errors: [] });
+    expect(await db.select().from(billPayments)).toMatchObject([
+      { applied: 0, held: tip === "0.00" ? 2200 : 2300, tip: 0, receiptEmail: null },
+    ]);
+    expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+      state: "paid",
+      changes: { kept: [], unavailable: [{ quantity: 1 }, { quantity: 1 }] },
+    });
+    expect(await db.select().from(sales)).toEqual([]);
+    expect(await inTx((tx) => overpaidBillAlertSource().read({ tx, now: at }))).toMatchObject([
+      { code: "bill.overpaid" },
+    ]);
+  },
+);
+
+it("keeps a staff dish owing when the phone dish sells out after Cancel payment", async () => {
+  const { visit, v, pay, recover, paymentDeps } = await approvedCheckout();
+  await pay(visit.pass);
+  const { workingOrderId, billPaymentId } = (await db.select().from(payments).get())!;
+  const order = (await db.select().from(guestTableOrders).get())!;
+  expect(await stopPhonePayment(paymentDeps, workingOrderId, billPaymentId!)).toBe("requested");
+  await db.update(floorZones).set({ tablePayFirst: false });
+  await submit(v, order.pending!.partyId!, [{ release: "fire", lines: [line(v, "cold")] }]);
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  paymentDeps.clock = clockAt(at.getTime() + 60000);
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect
+    .soft(await db.select().from(billPayments))
+    .toMatchObject([{ applied: 0, held: 2300, tip: 0, receiptEmail: null }]);
+  expect
+    .soft(await db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId)))
+    .toMatchObject([{ status: "open" }]);
+  expect(
+    await db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, workingOrderId)),
+  ).toMatchObject([{ productId: v.productId.cold, unitPriceGross: 800 }]);
+  expect
+    .soft(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, workingOrderId)))
+    .toMatchObject({ table: { bill: { owed: "8.00" } } });
+  await checkGuestHold(workingOrderId, "23.00", paymentDeps, v, "Steak");
+  expect(await inTx((tx) => tableSummary(ring)(tx, visit.pass, at, workingOrderId))).toMatchObject({
+    table: { bill: { owed: "8.00" } },
+  });
+  expect(await db.select().from(sales)).toEqual([]);
+});
+
+it("keeps the weight of an unavailable weighed dish during payment", async () => {
+  const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "weight");
+  expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "4.60" } });
+  await inTx((tx) => updateProduct(tx, v.productId.fish, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    changes: { held: "4.60", unavailable: [{ quantity: 0.2, hardwareUnit: "kg" }] },
+  });
+});
+
+it("names the dishes of a chosen set priced separately", async () => {
+  const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "separate");
+  expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "31.00" } });
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+    changes: {
+      held: "31.00",
+      unavailable: expect.arrayContaining([
+        expect.objectContaining({ names: expect.objectContaining({ es: "Steak" }) }),
+        expect.objectContaining({ names: expect.objectContaining({ es: "Croquettes" }) }),
+      ]),
+    },
+  });
+});
+
 it("settles when a cheap automatic set loses a course during payment", async () => {
   const { deps, id, visit, v, pay, recover } = await approvedCheckout(false, "cheap");
   expect(await pay(visit.pass)).toMatchObject({ payment: { amount: "21.00" } });
@@ -2372,8 +2473,8 @@ it("settles when a cheap automatic set loses a course during payment", async () 
     state: "sent",
     changes: {
       held: "0.00",
-      kept: [{ name: "Steak", quantity: 1 }],
-      unavailable: [{ name: "Croquettes", quantity: 1 }],
+      kept: [{ names: { es: "Steak" }, quantity: 1 }],
+      unavailable: [{ names: { es: "Croquettes" }, quantity: 1 }],
     },
   });
   const steak = await db
@@ -2400,14 +2501,18 @@ it.each(["chosen", "automatic"] as const)(
       whole
         ? {
             state: "paid",
-            changes: { held: "26.00", kept: [], unavailable: [{ name: "Lunch", quantity: 1 }] },
+            changes: {
+              held: "26.00",
+              kept: [],
+              unavailable: [{ names: { es: "Lunch" }, quantity: 1 }],
+            },
           }
         : {
             state: "sent",
             changes: {
               held: "17.00",
-              kept: [{ name: "Croquettes", quantity: 1 }],
-              unavailable: [{ name: "Steak", quantity: 1 }],
+              kept: [{ names: { es: "Croquettes" }, quantity: 1 }],
+              unavailable: [{ names: { es: "Steak" }, quantity: 1 }],
             },
           },
     );
@@ -2469,8 +2574,8 @@ it("sends the surviving dish at the agreed price after a menu republication", as
     state: "sent",
     changes: {
       held: "22.00",
-      kept: [{ name: "Croquettes", quantity: 1 }],
-      unavailable: [{ name: "Grilled sirloin", quantity: 1 }],
+      kept: [{ names: { es: "Croquettes" }, quantity: 1 }],
+      unavailable: [{ names: { es: "Grilled sirloin", en: "Sirloin steak" }, quantity: 1 }],
     },
   });
   await checkGuestHold(order.acceptedBillId!, "22.00", paymentDeps, v, "Grilled sirloin");
@@ -2485,13 +2590,13 @@ it("holds the entire phone charge including the tip when the only dish sells out
   expect(await recover()).toMatchObject({ received: 1, errors: [] });
   expect(await recover()).toMatchObject({ received: 0, errors: [] });
   expect(await db.select().from(billPayments)).toMatchObject([
-    { state: "received", applied: 0, tip: 0, held: 2300 },
+    { state: "received", applied: 0, tip: 0, held: 2300, receiptEmail: null },
   ]);
   expect(await ticketsOf(order.pending!.partyId!)).toEqual([]);
   expect(await db.select().from(sales)).toEqual([]);
   expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
     state: "paid",
-    changes: { held: "23.00", kept: [], unavailable: [{ name: "Steak", quantity: 1 }] },
+    changes: { held: "23.00", kept: [], unavailable: [{ names: { es: "Steak" }, quantity: 1 }] },
   });
   await checkGuestHold(order.acceptedBillId!, "23.00", paymentDeps, v, "Steak");
 });

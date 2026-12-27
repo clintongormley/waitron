@@ -121,7 +121,12 @@ export function moneyOf(
         .reduce((sum, refund) => sum + refund.tipAmount, 0);
     return {
       row,
-      netApplied: advance?.left ?? centsToDecimal(net.applied),
+      // Refunding a charge held in full cannot increase the price of staff dishes on the bill.
+      netApplied:
+        advance?.left ??
+        centsToDecimal(
+          row.source === "customer" && row.held > 0 && row.applied === 0 ? 0 : net.applied,
+        ),
       netTip: centsToDecimal(net.tip - tipBackFromTender),
     };
   });
