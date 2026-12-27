@@ -7994,8 +7994,8 @@ it("keeps a cancelled starter ahead of the remaining main on Our order", async (
 });
 
 const moreCases = ["send", "choice", "course", "price", "ask", "sold", "wait", "refused"];
-const moreReplies = ["retry", "limit", "late", "unavailable", "back", "first", "withdraw", "paid"];
-it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone"])(
+const moreReplies = ["retry", "limit", "late", "pick", "back", "first", "withdraw", "paid"];
+it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", "stock"])(
   "orders more of a sent dish: %s",
   async (mode) => {
     const code = crypto.randomUUID();
@@ -8052,7 +8052,9 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone"])
     const edits: unknown[] = [];
     const waiting = ["wait", "refused", "withdraw"].includes(mode);
     const retry = ["retry", "declined", "changed"].includes(mode);
-    const what = { unavailable: "choice", closed: "time_closed", gone: "not_on_menu" }[mode];
+    const what = { pick: "choice", closed: "time_closed", gone: "not_on_menu", stock: "sold_out" }[
+      mode
+    ];
     let release!: () => void;
     const pending = new Promise<void>((resolve) => (release = resolve));
     let updated = false;
@@ -8084,22 +8086,17 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone"])
       if (url === "/_order/api/orders") {
         sends.push(body);
         if (mode === "back") await pending;
-        if (what) {
-          const params = { lines: [], differences: [{ key: "0", what }] };
-          return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+        if (what || (mode === "price" && sends.length === 1)) {
+          const lines = what ? [] : [{ key: "0", price: "9.00" }];
+          const differences = [{ key: what ? "0" : null, what: what ?? "price" }];
+          const error = { code: "order.changed", params: { lines, differences } };
+          return Response.json({ error }, { status: 409 });
         }
         if (retry && sends.length === 1)
           return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
         if (retry && mode !== "retry") {
           const code = mode === "changed" ? "order.changed" : "table.waiting";
           return Response.json({ error: { code } }, { status: 409 });
-        }
-        if (mode === "price" && sends.length === 1) {
-          const params = {
-            lines: [{ key: "0", price: "9.00" }],
-            differences: [{ key: null, what: "price" }],
-          };
-          return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
         }
         if (waiting)
           return Response.json({ state: "waiting", submissionId: JSON.parse(body).submissionId });
@@ -8195,7 +8192,8 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone"])
         paid: "This bill can no longer be changed.",
         closed: "Online orders are closed",
         gone: "The menu has changed",
-        unavailable: "That choice is no longer available.",
+        stock: "The order has changed.",
+        pick: "That choice is no longer available.",
       }[mode]!;
       const alert = page.getByRole("alert").getByText(message);
       await expect.element(alert, { timeout: 600 }).toBeVisible();

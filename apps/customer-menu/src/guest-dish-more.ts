@@ -89,6 +89,7 @@ export function dishChange(
     draft.count = quantity;
     if (rejected === "time_closed") edit.refused = "ordersClosed";
     else if (rejected === "not_on_menu") edit.refused = "menuChanged";
+    else if (rejected === "sold_out") edit.refused = shortage ?? "order.changed";
     else if (rejected) edit.refused = "dish.choice";
     else
       edit.refused =
