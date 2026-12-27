@@ -381,3 +381,20 @@ it("A669 copy operations keep the first original, update only current and read t
     new Map([[ticketId, { originalBlock: original, currentBlock: null }]]),
   );
 });
+
+it("gives a dish's new ticket the allergies on the old one, and copies none that were not recorded", async () => {
+  const [old] = await suite.db.select().from(ticketItems).where(eq(ticketItems.id, ticketId));
+  const [line] = await suite.db.select().from(workingOrderLines);
+  const copyTo = async (id: string, lineNo: number) => {
+    await suite.db.insert(workingOrderLines).values({ ...line!, id, lineNo });
+    await suite.db.insert(ticketItems).values({ ...old!, id, workingOrderLineId: id });
+    await withTransaction(suite.db, (tx) => VENUE_SERVICE.copyTicketAllergy(tx, ticketId, id));
+    return withTransaction(suite.db, (tx) => VENUE_SERVICE.readTicketAllergies(tx, [id]));
+  };
+  expect(await copyTo("before recording", 2)).toEqual(new Map());
+  const corrected = { ...original, who: "Corrected guest" };
+  await putCopy(original, corrected);
+  expect(await copyTo("moved", 3)).toEqual(
+    new Map([["moved", { originalBlock: original, currentBlock: corrected }]]),
+  );
+});
