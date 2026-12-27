@@ -290,8 +290,8 @@ it.each(["device.join_rate_limited", "device.join_full", "device.join_stale"])(
 it.each([
   [
     "copied_bill.unanswered",
-    "This bill came from the copy this box started from, and “Has this table paid?” has not been answered yet.",
-    "Esta cuenta viene de la copia con la que arrancó este servidor y todavía no tiene respuesta a «¿Ha pagado esta mesa?».",
+    "This bill came from the copy this box started from, and nobody has confirmed whether it was paid.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor y nadie ha confirmado si se pagó.",
   ],
   [
     "copied_bill.not_marked",

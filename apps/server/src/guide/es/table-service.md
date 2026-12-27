@@ -1419,7 +1419,7 @@ el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en 
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
-Si registraste una cuenta como pendiente de pago, reábrela si los clientes vuelven para dividirla o si la cerraste por error. Mientras
+Si registraste una cuenta sin pagar, reábrela si los clientes vuelven para dividirla o si la cerraste por error. Mientras
 la mesa siga abierta, abre **⋮** y elige **Reabrir cuenta** bajo esa cuenta. Cuando la mesa ya se ha
 cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y después **El mostrador** o
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre

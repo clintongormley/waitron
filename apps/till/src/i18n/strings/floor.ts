@@ -37,7 +37,7 @@ export const catalanFloor = {
     "El compte té plats sense enviar i no es pot tancar com a pagat al servidor anterior.",
   "copied_bill.number_too_long": "El número de factura no pot superar els {max} caràcters",
   "copied_bill.answered_elsewhere":
-    "Ja s’ha respost en un altre dispositiu o el compte s’ha tancat.",
+    "Ja s’ha indicat en un altre dispositiu si s’ha pagat el compte o el compte s’ha tancat.",
   "counter.floor_ready": "A punt per lliurar",
   "departure.left_unpaid": "Sense pagar",
   "department_transfer.accept_from": "Accepta el traspàs · de {department}",

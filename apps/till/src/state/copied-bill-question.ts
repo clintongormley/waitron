@@ -60,6 +60,7 @@ export interface ShownBillReads {
   } | null;
   waiting: readonly Pick<CounterWaitingOrder, "id" | "invoiceNumber">[];
   partyBills: readonly PartyBill[];
+  payingCounter?: string | undefined;
   found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber" | "counter"> | null;
   knownBillEdit(billId: string): BillEditExpected | null;
 }
@@ -85,7 +86,9 @@ export function shownBill(
   const found = reads.found?.workingOrderId === billId ? reads.found : undefined;
   const edit = surface === "table" && bill !== undefined ? reads.knownBillEdit(billId) : null;
   return {
-    ...(surface === "found" && found?.counter ? { counter: true } : {}),
+    ...(surface === "found" && (found?.counter || reads.payingCounter === billId)
+      ? { counter: true }
+      : {}),
     fromCopy: surface === "table" && bill?.fromCopy === true,
     reopened: surface === "table" && bill?.reopened === true,
     label: bill && billLabel(bill),

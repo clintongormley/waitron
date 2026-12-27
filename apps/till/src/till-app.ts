@@ -5436,7 +5436,6 @@ export class TillApp extends TillStartup {
     await this.#newSaleAfterSettled();
   }
 
-  /** A settled order is no longer held, so reading it again would only say it is gone. */
   async #newSaleAfterSettled(showDocument?: () => void): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
     if (showDocument) showDocument();
@@ -5455,6 +5454,7 @@ export class TillApp extends TillStartup {
       waiting: this.counterWaiting,
       partyBills: this.partyBills,
       found: this.collectionBill,
+      payingCounter: this.billPaying?.found?.counter ? this.billPaying.billId : undefined,
       knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
     });
   }

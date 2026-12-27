@@ -912,6 +912,29 @@ it("a reader send refused because the device no longer holds the reader keeps Pa
     .toBeVisible();
 });
 
+it("asks about the Counter order when Find a bill opens Pay directly", async () => {
+  const row = { ...found, partyId: null, tables: [], pendingReader: true, collectionStatus: null };
+  const { el } = await findBill(
+    [refusal("copied_bill.unanswered", 409, { workingOrderId: "wo-52" })],
+    {},
+    {
+      listOnly: true,
+      retrieveWorkingOrder: copiedOrder,
+      getFindBill: vi.fn().mockResolvedValue(row),
+    },
+  );
+  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
+  await vi.waitFor(() => expect(dialog(el)).toBeTruthy());
+  await takeCash(el, { tendered: "60.00" });
+  await vi.waitFor(() =>
+    expect(
+      el
+        .shadowRoot!.querySelector("till-copied-bill-dialog")
+        ?.shadowRoot?.querySelector("[data-copied-heading]")?.textContent,
+    ).toBe("Has this order been paid?"),
+  );
+});
+
 it("asks about the Counter order when cash is refused in Find a bill", async () => {
   const { el } = await findBill(
     [refusal("copied_bill.unanswered", 409, { workingOrderId: "wo-52" })],

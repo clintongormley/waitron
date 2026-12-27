@@ -9887,6 +9887,7 @@ describe("alerts in the shell", () => {
   });
 
   it("opens the drawer shift's business day from the bell", async () => {
+    history.replaceState(null, "", "/alerts/view/open");
     const api = alertsApi({
       getMe: vi.fn().mockResolvedValue(venueViewer(["report.view"])),
       listAlerts: vi.fn().mockResolvedValue({
@@ -9917,6 +9918,7 @@ describe("alerts in the shell", () => {
     await expect
       .poll(() => el.shadowRoot!.querySelector("dashboard-sales-screen")?.reportDay)
       .toBe("2026-11-20");
+    expect(location.pathname).toBe("/sales/daily-report/2026-11-20");
     const range = () =>
       el
         .shadowRoot!.querySelector("dashboard-sales-screen")!

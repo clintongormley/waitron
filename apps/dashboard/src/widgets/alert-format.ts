@@ -141,13 +141,8 @@ export function alertButtons(alert: AlertView, canOpen: (screen: string) => bool
 export type AlertDestination = { screen: string; orderId?: string; reportDay?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
-  const day = alert.params.businessDay;
-  if (
-    screen === "sales" &&
-    alert.code === "drawer.close_overdue" &&
-    typeof day === "string" &&
-    isCalendarDate(day)
-  )
+  const day = alert.code === "drawer.close_overdue" && alert.params.businessDay;
+  if (screen === "sales" && typeof day === "string" && isCalendarDate(day))
     return { screen, reportDay: day };
   const orderId = alert.params.orderId;
   return screen === "orders" &&

@@ -1190,18 +1190,13 @@ export function drawerCloseAlertSource(): AlertSource {
       return drawers.map(({ id, name, since, needsTill, businessDay }) => {
         const alert = {
           key: `drawer.close_overdue:${id}:${since}`,
-          params: { drawer: name },
+          params: needsTill ? { drawer: name } : { drawer: name, businessDay },
           severity: "warning",
           since,
         } as const;
         return needsTill
           ? { ...alert, code: "drawer.close_overdue_unassigned", screen: "devices" }
-          : {
-              ...alert,
-              code: "drawer.close_overdue",
-              screen: "sales",
-              params: { drawer: name, businessDay },
-            };
+          : { ...alert, code: "drawer.close_overdue", screen: "sales" };
       });
     },
   };

@@ -78,10 +78,10 @@ it("says the question no longer needs answering when the read after a refusal fi
   expect(host.say).toHaveBeenCalledOnce();
   expect(sheet()).toBeNull();
   expect(en["copied_bill.answered_elsewhere"]).toBe(
-    "Someone answered on another device or the bill has closed.",
+    "Someone already said on another device whether this bill was paid, or the bill has closed.",
   );
   expect(es["copied_bill.answered_elsewhere"]).toBe(
-    "Ya se respondió en otro dispositivo o la cuenta se ha cerrado.",
+    "Ya se indicó en otro dispositivo si se pagó esta cuenta o la cuenta se ha cerrado.",
   );
   expect(es["copied_bill.answered_elsewhere"]).not.toBe(en["copied_bill.answered_elsewhere"]);
 });
