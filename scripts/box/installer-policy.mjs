@@ -12,7 +12,7 @@ export const INSTALLER_TIMINGS_MS = Object.freeze({
 
 /**
  * @typedef {import("./name-tag.mjs").VenueTag} VenueTag
- * @typedef {'observing'|'refused'|'waitron-found'|'reinstall-screen'|'awaiting-erase-word'|'loading'|'network'
+ * @typedef {'observing'|'refused'|'waitron-found'|'reinstall-screen'|'awaiting-erase-word'|'not-locked'|'loading'|'network'
  *   |'clock'|'clock-retry'|'downloading'|'download-retry'|'erase-countdown'|'erase-stopped'|'writing'
  *   |'remove-usb'|'booting'|'powering-off'} InstallerPhase
  * @typedef {object} InstallerState  frozen; only states this module made are accepted
@@ -23,12 +23,13 @@ export const INSTALLER_TIMINGS_MS = Object.freeze({
  * @property {boolean} ramReady
  * @property {boolean} usbPresent
  * @property {null|{diskId:string, kind:'waitron'|'recognised-other'|'unknown', recognised:'blank'|'windows'|'bitlocker'|null,
- *   layoutVersion:number|null, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, attachmentUnclear:boolean, venueTag:VenueTag|null}} target
+ *   layoutVersion:number|null, hardware:'disk-too-small'|'observation-invalid'|null, notLocked:'no-tpm'|'secure-boot-off'|null, attachmentUnclear:boolean, venueTag:VenueTag|null}} target
  * @property {null|'unattended'|'typed'} confirmed
  * @property {boolean} clockSet
  * @property {number} requestId  the last find-network, set-clock or download issued; 0 before the first
+ * @property {boolean} heldOnline  the network was found while not-locked waits for Continue
  * @property {number|null} deadlineMs
- * @property {null|{reason:string, hardware:'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null, releaseVersion:string|null, writingStarted?:boolean}} refusal
+ * @property {null|{reason:string, hardware:'disk-too-small'|'observation-invalid'|null, releaseVersion:string|null, writingStarted?:boolean}} refusal
  * @property {{key:string, params:object}} message  the last message, repeated by final phases
  * @typedef {'wait'|'find-network'|'set-clock'|'download'|'confirm-erase'|'write-owned-target'|'boot-installed'|'power-off'|'refuse'} InstallerAction
  * @typedef {object} InstallerDecision  frozen
@@ -44,7 +45,6 @@ export const INSTALLER_TIMINGS_MS = Object.freeze({
 const FINAL_PHASES = ["refused", "booting", "powering-off"];
 const ADAPTER_PHASES = Object.freeze({
   observed: "observing",
-  online: "network",
   "clock-set": "clock",
   "release-checked": "downloading",
   "write-finished": "writing",
@@ -110,6 +110,7 @@ export function createInstallerState(options) {
     confirmed: null,
     clockSet: false,
     requestId: 0,
+    heldOnline: false,
     deadlineMs: null,
     refusal: null,
     message: message("installer.starting"),
@@ -135,7 +136,7 @@ function checkEvent(event) {
           typeof event.venueTag.live === "boolean"));
   else if (kind === "submit") ok = keys("text") && typeof event.text === "string";
   else if (kind === "choice")
-    ok = keys("choice") && ["install-now", "power-off"].includes(event.choice);
+    ok = keys("choice") && ["install-now", "power-off", "continue"].includes(event.choice);
   else if (kind === "clock-set")
     ok =
       answer("ok", "utcMs") &&
@@ -208,16 +209,15 @@ function observe(state, event) {
   } catch {
     return refuse(state, "observation-invalid", null);
   }
-  const { kind, diskId, hardware: chipOrFirmware, layoutVersion, recognised } = classification;
-  if (kind === "none") return refuse(state, "disk-none", chipOrFirmware);
-  if (kind === "multiple") return refuse(state, "disk-multiple", chipOrFirmware);
+  const { kind, diskId, hardware: notLocked, layoutVersion, recognised } = classification;
+  if (kind === "none") return refuse(state, "disk-none", null);
+  if (kind === "multiple") return refuse(state, "disk-multiple", null);
   const hardware =
-    chipOrFirmware ??
-    (event.sizeBytes === null
+    event.sizeBytes === null
       ? "observation-invalid"
       : event.sizeBytes < 121_000_000_000
         ? "disk-too-small"
-        : null);
+        : null;
   const disk = event.observation.disks.find((/** @type {any} */ d) => d.diskId === diskId);
   const attachmentUnclear = disk.attachment === "unknown";
   const target = Object.freeze({
@@ -226,6 +226,7 @@ function observe(state, event) {
     recognised,
     layoutVersion,
     hardware,
+    notLocked,
     attachmentUnclear,
     venueTag: kind === "waitron" ? venueTag : null,
   });
@@ -250,20 +251,33 @@ function observe(state, event) {
       target,
       message: message("installer.unknown_disk", { attachmentUnclear, mismatch: false }),
     });
-  return enterLoading(state, { target, confirmed: "unattended" });
+  return afterConfirmation(makeState({ ...state, target, confirmed: "unattended" }));
 }
 
-/** Spec §5 step 3: the stick may come out only once the installer is wholly in memory. @param {InstallerState} state @param {object} changes */
-function enterLoading(state, changes) {
+/** The disk may be erased as far as its contents go. @param {InstallerState} state */
+function afterConfirmation(state) {
+  const { notLocked } = /** @type {NonNullable<InstallerState["target"]>} */ (state.target);
+  return notLocked === null ? enterLoading(state) : askNotLocked(state, notLocked);
+}
+
+/** Searches while it waits, so that a phone can reach the box. @param {InstallerState} state @param {string|null} reason */
+function askNotLocked(state, reason) {
+  return decide(state, state.ramReady && state.requestId === 0 ? "find-network" : "wait", {
+    phase: "not-locked",
+    deadlineMs: null,
+    message: message("installer.not_locked", { reason }),
+  });
+}
+
+/** Spec §5 step 3: the stick may come out only once the installer is wholly in memory. @param {InstallerState} state */
+function enterLoading(state) {
   if (state.ramReady)
-    return decide(state, "find-network", {
-      ...changes,
+    return decide(state, state.requestId === 0 ? "find-network" : "wait", {
       phase: "network",
       deadlineMs: null,
       message: message("installer.safe_to_remove"),
     });
   return decide(state, "wait", {
-    ...changes,
     phase: "loading",
     deadlineMs: null,
     message: message("installer.loading"),
@@ -332,7 +346,7 @@ function typedMatches(state, text) {
 function typedConfirmation(state) {
   const { hardware } = /** @type {NonNullable<InstallerState["target"]>} */ (state.target);
   if (hardware !== null) return refuse(state, hardware, hardware);
-  return enterLoading(state, { confirmed: "typed" });
+  return afterConfirmation(makeState({ ...state, confirmed: "typed" }));
 }
 
 /** @param {InstallerState} state @param {number} atMs @param {'clock-retry'|'download-retry'} phase */
@@ -357,6 +371,23 @@ function findNetworkAgain(state, event) {
     phase: "network",
     deadlineMs: null,
     message: message("installer.finding_network"),
+  });
+}
+
+/** @param {InstallerState} state */
+function connected(state) {
+  if (state.clockSet) return download(state);
+  return decide(state, "set-clock", {
+    phase: "clock",
+    message: message("installer.setting_clock"),
+  });
+}
+
+/** @param {InstallerState} state */
+function powerOff(state) {
+  return decide(state, "power-off", {
+    phase: "powering-off",
+    message: message("installer.powering_off"),
   });
 }
 
@@ -409,14 +440,13 @@ const PHASE_RULES = {
       message: message("installer.unknown_disk", { attachmentUnclear, mismatch: true }),
     });
   },
-  network: (state, event) => {
-    if (event.kind !== "online") return undefined;
-    if (state.clockSet) return download(state);
-    return decide(state, "set-clock", {
-      phase: "clock",
-      message: message("installer.setting_clock"),
-    });
+  "not-locked": (state, event) => {
+    if (event.kind === "online") return decide(state, "wait", { heldOnline: true });
+    if (event.choice === "power-off") return powerOff(state);
+    if (event.choice !== "continue") return undefined;
+    return state.heldOnline ? connected(state) : enterLoading(state);
   },
+  network: (state, event) => (event.kind === "online" ? connected(state) : undefined),
   clock: (state, event) => {
     if (event.kind !== "clock-set") return undefined;
     if (event.ok && event.utcMs >= state.clockFloorMs) return download(state);
@@ -455,12 +485,8 @@ const PHASE_RULES = {
     return undefined;
   },
   "erase-stopped": (state, event) => {
-    if (event.kind !== "choice") return undefined;
     if (event.choice === "install-now") return writeTarget(state);
-    return decide(state, "power-off", {
-      phase: "powering-off",
-      message: message("installer.powering_off"),
-    });
+    return event.choice === "power-off" ? powerOff(state) : undefined;
   },
   writing: (state, event) => {
     if (event.kind !== "write-finished") return undefined;
@@ -469,6 +495,11 @@ const PHASE_RULES = {
     return decide(state, "wait", { phase: "remove-usb", message: message("installer.remove_usb") });
   },
 };
+
+/** @param {InstallerState} state */
+function searching(state) {
+  return state.phase === "network" || (state.phase === "not-locked" && state.requestId > 0);
+}
 
 /** Pure. @param {unknown} state @param {unknown} event @returns {InstallerDecision} */
 export function nextInstallerStep(state, event) {
@@ -494,12 +525,14 @@ export function nextInstallerStep(state, event) {
   const adapterPhase = ADAPTER_PHASES[/** @type {keyof typeof ADAPTER_PHASES} */ (e.kind)];
   if (adapterPhase !== undefined && adapterPhase !== timed.phase)
     return refuse(timed, "sequence-invalid", null);
+  if (e.kind === "online" && !searching(timed)) return refuse(timed, "sequence-invalid", null);
   if (Object.hasOwn(e, "requestId") && e.requestId !== timed.requestId)
     return refuse(timed, "sequence-invalid", null);
   if (e.kind === "observed") return observe(timed, e);
   if (e.kind === "ram-ready") {
     const ready = makeState({ ...timed, ramReady: true });
-    return ready.phase === "loading" ? enterLoading(ready, {}) : decide(ready, "wait");
+    if (ready.phase === "loading") return enterLoading(ready);
+    return ready.phase === "not-locked" ? afterConfirmation(ready) : decide(ready, "wait");
   }
   if (e.kind === "usb-removed") {
     if (timed.phase === "waitron-found" || timed.phase === "remove-usb")
@@ -517,7 +550,8 @@ export function nextInstallerStep(state, event) {
  * @property {InstallerPhase} stage
  * @property {boolean} safeToRemove  ramReady and a confirmed path, until a final phase
  * @property {string|null} stopReason
- * @property {'no-tpm'|'secure-boot-off'|'disk-too-small'|'observation-invalid'|null} hardware  from the refusal or the target
+ * @property {'disk-too-small'|'observation-invalid'|null} hardware  from the refusal or the target
+ * @property {'no-tpm'|'secure-boot-off'|null} notLocked  while the stage is not-locked
  * @property {string|null} releaseVersion  for installer-too-old only
  */
 
@@ -537,6 +571,7 @@ export function installerStatus(state) {
     stopReason: stop?.reason ?? null,
     hardware:
       stop?.reason === "observation-invalid" ? null : (stop?.hardware ?? target?.hardware ?? null),
+    notLocked: phase === "not-locked" ? (target?.notLocked ?? null) : null,
     releaseVersion: stop?.releaseVersion ?? null,
   });
 }

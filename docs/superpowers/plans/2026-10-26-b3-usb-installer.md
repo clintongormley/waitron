@@ -1,3 +1,5 @@
+> 2026-12-27: [A2511](2026-12-27-a2511-disk-not-locked.md) replaces the refusals for no TPM or Secure Boot off in Tasks 2.1 and 5.1. The installer asks and changes nothing on the disk before Continue.
+
 > 2026-11-12: the watcher cleared the [host-only network read](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-b3-19-network-status.md), with installed-image qualification, ahead of the later interface.
 
 > 2026-11-14: [Wi-Fi host slice 1](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-b3-wifi-host.md) extends the installed executable with scan/join and boot-copy publication/restart repair. The read entry point remains read-only. Its earlier join-refusal control proves only that entry point; canonical scan/join now have positive and malformed/actor-refusal controls. Forget, external-change reconciliation and dashboard controls remain later work.

@@ -590,8 +590,8 @@ The installer cannot seal the key to the box's own start-up — it is a differen
    option makes the startup image open the disk with the empty passphrase without asking the chip
    (§7.2 item 3). The mark makes the first-start service accept that: it makes no chip key and no
    recovery key, and does not restart. That disk is not locked. A disk without the mark still stops
-   here. Built so far: the mark and the option, which only the rehearsal writes, and the start. Not
-   built: the page that asks. [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
+   here. Built so far: the mark and the option, which only the rehearsal writes, the start,
+   the line on Box status, and the page that asks, which nothing opens yet. [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
 
 The window between the install and the first start is the few minutes the person spends taking out
 the stick; the disk then holds Debian and Waitron's images but no venue. Someone who copied the
@@ -601,7 +601,7 @@ first start would close that, at the cost of rewriting every block; **my call: n
 the disk never leaves the box between the two steps. Slice 1 measures what the re-encryption would
 cost, so the call can be revisited with a number.
 **2026-12-27 (A2511):** somebody who adds the mark and the option of item 3 in that same window leaves
-the disk unlocked for good, and nothing says so until Box status shows it, which is not built.
+the disk unlocked for good. Only Box status then says that the disk is not locked.
 
 ### 7.4 Updates that change the start-up
 
@@ -910,6 +910,18 @@ decides nothing, and erasing still needs a person at a keyboard. The venue's nam
 every receipt anyway.
 
 ### 7.7 A box with no security chip, or with Secure Boot off
+
+> **2026-12-27 (A2511):** the refusals below, and in §5 step 2, §13, §16 and §19 item 2, are replaced. The
+> owner decided that the installer says what is missing and that anybody who steals the disk can read
+> everything on it, and then waits, with no time limit, for **Continue** or **Cancel**. For such a box
+> this also replaces §1 goal 1 and §5's "The person's whole job" (with no screen, keyboard or mouse,
+> somebody must press **Continue** on a phone), §1 goal 3 and anti-goal 2 (the disk is not locked, and
+> the installer asks one question), §5.2's "with no question", §5.6's "no action but the Wi-Fi form" (the phone's page also
+> offers **Continue**) and §15's "keeps Secure Boot on". It downloads
+> and erases nothing before **Continue**. **Cancel** switches the box off. A phone on the same network
+> offers only **Continue**. A box that already has Waitron starts as before; the page comes after
+> somebody confirms a reinstall. Built: the decisions and the page. Not connected to the installer yet.
+> [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
 
 **The installer refuses**, before it erases anything (§5 step 2), and says why on the screen and the
 status page:

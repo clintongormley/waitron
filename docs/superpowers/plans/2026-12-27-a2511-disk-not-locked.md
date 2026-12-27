@@ -7,7 +7,7 @@
 - **Current design** — Owner, 27 Dec 2026 11:37. P’s `designs/a2486-2` frames 12, 12b–d and p1 replace A2486 and [B3 §7.7](../specs/2026-10-21-b3-usb-installer-design.md#77-a-box-with-no-security-chip-or-with-secure-boot-off) refusals. Keep DESIGN.md’s Box status row and 23 Dec sheet.
 - **Pieces used** — `installer-page.mts` reuses `guide-pages.ts` (shell, chooser, buttons), `danger-icon-paths.ts` (amber sign) and `qr.ts`. Use P’s six-language `source/words.mts`.
 
-The watcher cleared the plan and the opening method on 27 Dec 2026 at 14:58, with four corrections that are included below. Lane A builds PRs 1 and 3, lane E PR 2. PR 1 adds the emulator case for startup, PR 2 shows the installed state there and PR 3 connects installation. A venue needs all three and K’s real installer.
+The watcher cleared the plan and the opening method on 27 Dec 2026 at 14:58, with four corrections that are included below. Lane A builds PRs 1 and 3, lane E PR 2. PR 1 adds the emulator case for startup, PR 2 shows the installed state there and PR 3 builds the page and the installer's decisions; the connection comes with K's installer program (see the note under PR 3). A venue needs all three and K’s real installer.
 
 ## PR 1 · Start and reset
 
@@ -78,9 +78,11 @@ Coordinate with K before connecting its reader (K1), phone and memory loop. K’
 
 Date B3 §§1, 5 including 5.6, 7.3, 7.5, 7.7, 8, 13, 15 and 16 with the 27 Dec 2026 decision. PR 1 records the opening method in §7.3.
 
+*27 December, later: the pull request holds the page and the installer's decisions. No program on main runs the installer's screen yet, so the connection comes with that program (B3-REAL), together with the unchanged-disk checks and the two `installed-refusals` cases. What it must pass to the page is in [the box backlog](../../backlog/box.md).*
+
 Land-check:
 product: 160-320
-tests: 200-420
+tests: 200-520
 files:
 - scripts/box/installer-policy*.mjs
 - scripts/box/installer-memory*.mjs

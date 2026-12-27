@@ -4,6 +4,8 @@
 
 > 2026-12-27: [A2486](2026-12-27-a2486-installer-screen.md) supersedes Task 3 rule 3 and D12 for removal during the 15-second return. The installed system starts immediately.
 
+> 2026-12-27: [A2511](2026-12-27-a2511-disk-not-locked.md) supersedes Task 1 rule 4 and the refusals for no TPM or Secure Boot off in D2 and D19. The installer asks instead. It also supersedes D2, D15 and D19 where the message, the public status or a disk-count refusal names that setting: the status names it only while the installer asks.
+
 > 2026-11-03: PR 4 made D8's 256 code points the name tag's real limit (`NAME_TAG_MAX_CODE_POINTS`): [2026-11-03-b3-4-name-tag-wifi-copy.md](2026-11-03-b3-4-name-tag-wifi-copy.md), D3.
 
 **Goal:** Build the parts of the USB installer's behaviour that an unprivileged macOS machine and CI's root Vitest project can fully test. The installer is the small system on the stick that downloads a Waitron release and writes it to the box's own disk (spec §3–§5). Two pieces:

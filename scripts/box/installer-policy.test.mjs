@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createNetworkState, nextNetworkStep } from "./installer-network.mjs";
 import { installerScreen } from "./installer-screen.mjs";
+import { installerPage } from "./installer-page.mts";
+import { words } from "./i18n/installer-page.mjs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { MICROSOFT_RESERVED_TYPE, WAITRON_LAYOUTS } from "./disk-state.mjs";
@@ -133,6 +135,7 @@ const initialState = (overrides = {}) => ({
   confirmed: null,
   clockSet: false,
   requestId: 0,
+  heldOnline: false,
   deadlineMs: null,
   refusal: null,
   message: STARTING,
@@ -144,6 +147,7 @@ const target = (overrides = {}) => ({
   recognised: null,
   layoutVersion: null,
   hardware: null,
+  notLocked: null,
   attachmentUnclear: false,
   venueTag: null,
   ...overrides,
@@ -188,7 +192,26 @@ const loading = (recognised) => {
   };
 };
 
-const waitronFound = ({ hardware = null, venueTag = null } = {}) => {
+const asking = (reason, disk, stateOverrides = {}) => {
+  const message = { key: "installer.not_locked", params: { reason } };
+  return {
+    action: "wait",
+    diskId: null,
+    requestId: null,
+    message,
+    deadlineMs: null,
+    state: initialState({
+      phase: "not-locked",
+      atMs: AT,
+      confirmed: "unattended",
+      target: target({ ...disk, notLocked: reason }),
+      message,
+      ...stateOverrides,
+    }),
+  };
+};
+
+const waitronFound = ({ notLocked = null, venueTag = null } = {}) => {
   const deadlineMs = AT + 15_000;
   const message = {
     key: "installer.waitron_found",
@@ -196,7 +219,7 @@ const waitronFound = ({ hardware = null, venueTag = null } = {}) => {
       seconds: 15,
       venueName: venueTag?.name ?? null,
       live: venueTag?.live ?? null,
-      hardware,
+      hardware: null,
     },
   };
   return {
@@ -209,13 +232,18 @@ const waitronFound = ({ hardware = null, venueTag = null } = {}) => {
       phase: "waitron-found",
       atMs: AT,
       deadlineMs,
-      target: target({ kind: "waitron", layoutVersion: 1, hardware, venueTag }),
+      target: target({ kind: "waitron", layoutVersion: 1, notLocked, venueTag }),
       message,
     }),
   };
 };
 
-const unknownDisk = ({ attachmentUnclear = false, recognised = null, kind = "unknown" } = {}) => {
+const unknownDisk = ({
+  attachmentUnclear = false,
+  recognised = null,
+  kind = "unknown",
+  notLocked = null,
+} = {}) => {
   const message = { key: "installer.unknown_disk", params: { attachmentUnclear, mismatch: false } };
   return {
     action: "confirm-erase",
@@ -226,7 +254,7 @@ const unknownDisk = ({ attachmentUnclear = false, recognised = null, kind = "unk
     state: initialState({
       phase: "awaiting-erase-word",
       atMs: AT,
-      target: target({ kind, recognised, attachmentUnclear }),
+      target: target({ kind, recognised, attachmentUnclear, notLocked }),
       message,
     }),
   };
@@ -363,22 +391,28 @@ describe("the path chosen from the disk survey", () => {
     expect(play([observed(survey([]))])).toEqual([refused("disk-none", null)]);
   });
 
-  it('tpm "disabled" with a Windows disk → refuse no-tpm', () => {
+  it('tpm "disabled" with a Windows disk → not-locked, no-tpm', () => {
     expect(play([observed(survey([windowsDisk()], { tpm: "disabled" }))])).toEqual([
-      refused("no-tpm", "no-tpm"),
+      asking("no-tpm", { recognised: "windows" }),
     ]);
   });
 
-  it('secureBoot "setup-mode" → refuse secure-boot-off', () => {
+  it('secureBoot "setup-mode" → not-locked, secure-boot-off', () => {
     expect(play([observed(survey([windowsDisk()], { secureBoot: "setup-mode" }))])).toEqual([
-      refused("secure-boot-off", "secure-boot-off"),
+      asking("secure-boot-off", { recognised: "windows" }),
     ]);
   });
 
-  it("both off → refuse no-tpm", () => {
+  it("both off on an unknown disk → the erase word first, then not-locked, no-tpm", () => {
     expect(
-      play([observed(survey([foreignLuksDisk()], { tpm: "absent", secureBoot: "off" }))]),
-    ).toEqual([refused("no-tpm", "no-tpm")]);
+      play([
+        observed(survey([foreignLuksDisk()], { tpm: "absent", secureBoot: "off" })),
+        submit(OPTIONS.eraseWord, 2_000),
+      ]),
+    ).toEqual([
+      unknownDisk({ notLocked: "no-tpm" }),
+      asking("no-tpm", { kind: "unknown" }, { atMs: 2_000, confirmed: "typed" }),
+    ]);
   });
 
   it('a complete Waitron disk whose attachment is "unknown" → waitron-found with attachmentUnclear true', () => {
@@ -389,17 +423,17 @@ describe("the path chosen from the disk survey", () => {
     );
   });
 
-  it('two internal disks and tpm "absent" → refuse disk-multiple with hardware "no-tpm"', () => {
+  it('two internal disks and tpm "absent" → refuse disk-multiple, saying nothing of the chip', () => {
     expect(
       play([
         observed(survey([blankDisk(), windowsDisk({ diskId: SECOND_ID })], { tpm: "absent" })),
       ]),
-    ).toEqual([refused("disk-multiple", "no-tpm")]);
+    ).toEqual([refused("disk-multiple", null)]);
   });
 
-  it('a Waitron disk with tpm "disabled" → waitron-found with hardware "no-tpm"', () => {
+  it('a Waitron disk with tpm "disabled" → waitron-found with notLocked "no-tpm"', () => {
     expect(play([observed(survey([completeWaitronDisk()], { tpm: "disabled" }))])).toEqual([
-      waitronFound({ hardware: "no-tpm" }),
+      waitronFound({ notLocked: "no-tpm" }),
     ]);
   });
 
@@ -1081,36 +1115,36 @@ describe("the reinstall screen", () => {
   });
 });
 
-describe("hardware off on a box that holds Waitron", () => {
-  it('tpm "disabled", no key → boot-installed at 15 s, the message carries hardware "no-tpm"', () => {
+describe("no chip in a box that holds Waitron", () => {
+  it('tpm "disabled", no key → boot-installed at 15 s, and the message names no disk trouble', () => {
     const decisions = play([waitronSeen(SANTET, { tpm: "disabled" }), tick(16_000)]);
-    expect(decisions[0].message.params.hardware).toBe("no-tpm");
+    expect(decisions[0].message.params.hardware).toBeNull();
     expect(actions(decisions)).toEqual([
       ["wait", null],
       ["boot-installed", INTERNAL_ID],
     ]);
-    expect(decisions[1].state.target.hardware).toBe("no-tpm");
+    expect(decisions[1].state.target).toMatchObject({ hardware: null, notLocked: "no-tpm" });
   });
 
-  it("the same, name typed on the reinstall screen → refuse no-tpm, and nothing is written after it", () => {
+  it("the same, name typed on the reinstall screen → not-locked, and nothing is fetched or written while it waits", () => {
     const decisions = play([
       waitronSeen(SANTET, { tpm: "disabled" }),
       key(5_000),
       submit("Bar Santet", 6_000),
-      online(7_000),
-      released("verified", 8_000),
-      tick(200_000),
-      { kind: "write-finished", atMs: 200_001, ok: true },
+      key(7_000),
+      submit("Bar Santet", 8_000),
+      tick(200_000_000),
     ]);
-    expect(decisions[2]).toMatchObject({
-      action: "refuse",
-      message: {
-        key: "installer.refused",
-        params: { reason: "no-tpm", hardware: "no-tpm", releaseVersion: null },
-      },
-      state: { phase: "refused", confirmed: null },
-    });
-    expect(decisions.slice(3).map((d) => d.action)).toEqual(["wait", "wait", "wait", "wait"]);
+    expect(decisions[2]).toEqual(
+      asking(
+        "no-tpm",
+        { kind: "waitron", layoutVersion: 1, venueTag: SANTET },
+        { atMs: 6_000, confirmed: "typed" },
+      ),
+    );
+    expect(decisions.slice(3).map((d) => d.action)).toEqual(["wait", "wait", "wait"]);
+    expect(last(decisions).state.phase).toBe("not-locked");
+    noWriteNorNetwork(decisions);
   });
 });
 
@@ -2250,6 +2284,133 @@ describe("guard 2: no final restart while the stick is in (Review Focus 4)", () 
   });
 });
 
+describe("asking before the disk is left not locked", () => {
+  const noChip = () => observed(survey([windowsDisk()], { tpm: "absent" }));
+  const go = (atMs) => choice("continue", atMs);
+  const off = (atMs) => choice("power-off", atMs);
+  const steps = (events) =>
+    play(events).map((d) => `${d.action} ${d.requestId ?? "-"} ${d.state.phase}`);
+  const ASKING = "wait - not-locked";
+  const SEARCHING = "find-network 1 not-locked";
+  const OFF = "power-off - powering-off";
+
+  // The events after the question, and what each one gives.
+  it.each([
+    ["one search", [ramReady(2), ramReady(3)], [SEARCHING, ASKING]],
+    ["Continue before memory", [go(2), ramReady(3)], ["wait - loading", "find-network 1 network"]],
+    [
+      "Continue twice while searching",
+      [ramReady(2), go(3), go(3), online(4)],
+      [SEARCHING, "wait - network", "wait - network", "set-clock 2 clock"],
+    ],
+    [
+      "Continue twice with the network found",
+      [ramReady(2), online(3), go(4), go(4)],
+      [SEARCHING, ASKING, "set-clock 2 clock", "wait - clock"],
+    ],
+    ["Cancel before memory", [off(2), go(3)], [OFF, "wait - powering-off"]],
+    ["Cancel with the network found", [ramReady(2), online(3), off(4)], [SEARCHING, ASKING, OFF]],
+    ["another search's result", [ramReady(2), online(3, 2)], [SEARCHING, "refuse - refused"]],
+    ["a result nobody asked for", [online(3, 0)], ["refuse - refused"]],
+    ["the stick out before memory", [usbRemoved(2)], ["refuse - refused"]],
+  ])("%s", (_name, events, expected) => {
+    const later = events.map((e) => ({ ...e, atMs: AT + e.atMs }));
+    expect(steps([noChip(), ...later])).toEqual([ASKING, ...expected]);
+  });
+
+  it("looks for the network at once when the installer is already in memory", () => {
+    expect(steps([ramReady(0), noChip(), ramReady(AT)]).slice(1)).toEqual([SEARCHING, ASKING]);
+  });
+
+  it("downloads nothing before Continue, however long the network has been there", () => {
+    const decisions = play([
+      ...[noChip(), ramReady(2_000), online(3_000), online(4_000), key(5_000)],
+      ...[submit(OPTIONS.eraseWord, 6_000), choice("install-now", 7_000), ramReady(8_000)],
+      ...[...hourOfTicks(9_000), tick(10_000_000_000)],
+    ]);
+    expect(decisions.map((d) => d.action).filter((action) => action !== "wait")).toEqual([
+      "find-network",
+    ]);
+    expect(last(decisions)).toMatchObject({
+      message: { key: "installer.not_locked", params: { reason: "no-tpm" } },
+      deadlineMs: null,
+      state: { phase: "not-locked", requestId: 1, heldOnline: true },
+    });
+  });
+
+  it("a second Continue changes nothing in any later phase", () => {
+    const decisions = play([
+      ...[noChip(), go(1_500), ramReady(2_000), online(3_000), clockSet(false, null, 4_000)],
+      ...[tick(64_000), online(65_000), clockSet(true, FLOOR, 66_000)],
+      ...[released("unavailable", 67_000), tick(127_000), online(128_000)],
+      ...[released("verified", 129_000), key(130_000), choice("install-now", 131_000)],
+      ...[writeFinished(true, 200_000), usbRemoved(201_000)],
+    ]).slice(1);
+    expect([...new Set(decisions.map((d) => d.state.phase))].join(" ")).toBe(
+      "loading network clock clock-retry downloading download-retry erase-countdown erase-stopped writing remove-usb booting",
+    );
+    for (const { state, message, deadlineMs } of decisions)
+      expect(nextInstallerStep(state, go(state.atMs))).toEqual({
+        action: "wait",
+        diskId: null,
+        requestId: null,
+        message,
+        deadlineMs,
+        state,
+      });
+  });
+
+  it("the screen has the installer's Wi-Fi only once it is really open", () => {
+    const { state } = last(play([noChip()]));
+    const waiting = createNetworkState({ atMs: 0 });
+    const network = nextNetworkStep(waiting, { kind: "tick", atMs: 60_000 }).state;
+    const stage = (local, search = network) => installerScreen(state, search, local).network?.stage;
+    expect(stage({ hotspotActive: true })).toBe("hotspot");
+    expect(stage({ hotspotActive: false })).toBeUndefined();
+    expect(stage({})).toBeUndefined();
+    expect(stage({}, waiting)).toBe("probing");
+  });
+
+  it("the status and the screen name the reason only while they ask", () => {
+    const network = nextNetworkStep(createNetworkState({ atMs: 0 }), {
+      kind: "tick",
+      atMs: 60_000,
+    });
+    const address = "http://192.168.1.20/";
+    const [found, , asked, on] = play([
+      waitronSeen(SANTET, { secureBoot: "off" }),
+      key(2_000),
+      submit("Bar Santet", 3_000),
+      go(4_000),
+    ]).map(({ state }) => [
+      installerStatus(state),
+      installerScreen(state, network.state, {
+        keyboardConnected: true,
+        address,
+        hotspotActive: true,
+      }),
+    ]);
+    expect(asked[0]).toEqual({
+      stage: "not-locked",
+      safeToRemove: false,
+      stopReason: null,
+      hardware: null,
+      notLocked: "secure-boot-off",
+      releaseVersion: null,
+    });
+    expect(asked[1]).toMatchObject({
+      notLocked: "secure-boot-off",
+      network: { stage: "hotspot", failure: null },
+      address,
+      showStopKey: true,
+    });
+    for (const [status, screen] of [found, on]) {
+      expect(status.notLocked).toBeNull();
+      expect(screen).toMatchObject({ notLocked: null, network: null, address: null });
+    }
+  });
+});
+
 describe("the public status", () => {
   const stateAfter = (events) => last(play(events)).state;
 
@@ -2260,6 +2421,7 @@ describe("the public status", () => {
       safeToRemove: false,
       stopReason: null,
       hardware: null,
+      notLocked: null,
       releaseVersion: null,
     });
     expect(Object.isFrozen(status)).toBe(true);
@@ -2268,6 +2430,7 @@ describe("the public status", () => {
       "safeToRemove",
       "stopReason",
       "hardware",
+      "notLocked",
       "releaseVersion",
     ]);
   });
@@ -2279,6 +2442,7 @@ describe("the public status", () => {
       safeToRemove: true,
       stopReason: null,
       hardware: null,
+      notLocked: null,
       releaseVersion: null,
     });
     const toRemoveUsb = [...TO_VERIFIED, tick(61_000), writeFinished(true, 100_000)];
@@ -2297,7 +2461,7 @@ describe("the public status", () => {
     expect(status).toMatchObject({ stage: "reinstall-screen", safeToRemove: false });
   });
 
-  it('refuse disk-multiple with tpm "absent" → stopReason and hardware', () => {
+  it('refuse disk-multiple with tpm "absent" → stopReason, and nothing of the chip', () => {
     const state = stateAfter([
       ramReady(0),
       observed(survey([blankDisk(), windowsDisk({ diskId: SECOND_ID })], { tpm: "absent" })),
@@ -2306,24 +2470,27 @@ describe("the public status", () => {
       stage: "refused",
       safeToRemove: false,
       stopReason: "disk-multiple",
-      hardware: "no-tpm",
+      hardware: null,
+      notLocked: null,
       releaseVersion: null,
     });
     expect(installerScreen(state)).toMatchObject({
       stage: "refused",
       stopReason: "disk-multiple",
-      hardware: "no-tpm",
+      hardware: null,
+      notLocked: null,
       returnNotice: null,
       removal: null,
     });
   });
 
-  it('a Waitron disk with tpm "disabled" during its 15 seconds → hardware no-tpm, no stop reason', () => {
+  it('a Waitron disk with tpm "disabled" during its 15 seconds → the public status does not name the chip', () => {
     expect(installerStatus(stateAfter([waitronSeen(SANTET, { tpm: "disabled" })]))).toEqual({
       stage: "waitron-found",
       safeToRemove: false,
       stopReason: null,
-      hardware: "no-tpm",
+      hardware: null,
+      notLocked: null,
       releaseVersion: null,
     });
   });
@@ -2335,6 +2502,7 @@ describe("the public status", () => {
       safeToRemove: false,
       stopReason: "installer-too-old",
       hardware: null,
+      notLocked: null,
       releaseVersion: "1.4.0",
     });
     expect(installerScreen(state)).toMatchObject({
@@ -2405,8 +2573,6 @@ const REASONS = [
   "observation-invalid",
   "disk-none",
   "disk-multiple",
-  "no-tpm",
-  "secure-boot-off",
   "usb-removed-early",
   "sequence-invalid",
   "release-signature",
@@ -2544,16 +2710,16 @@ const RUNS = [
     guard3: true,
   },
   {
-    name: "a Waitron box with the TPM off, the name typed → refuse no-tpm",
-    ends: "refuse:no-tpm",
+    name: "a Waitron box with the TPM off, the name typed, then Continue",
+    ends: "boot-installed",
     events: [
       sweepSeen([completeWaitronDisk()], SANTET, { tpm: "disabled" }),
       key(2_000),
       ramReady(3_000),
       submit("Bar Santet", 4_000),
-      online(5_000),
-      released("verified", 6_000),
       tick(70_000),
+      choice("continue", 80_000),
+      ...toBooted(81_000),
     ],
   },
   {
@@ -2568,9 +2734,17 @@ const RUNS = [
     events: [sweepSeen([blankDisk(), windowsDisk({ diskId: SECOND_ID })]), tick(70_000)],
   },
   {
-    name: "refuse secure-boot-off",
-    ends: "refuse:secure-boot-off",
-    events: [sweepSeen([windowsDisk()], null, { secureBoot: "setup-mode" }), tick(70_000)],
+    name: "Windows with Secure Boot off, Continue pressed once the network is there",
+    ends: "boot-installed",
+    events: [
+      sweepSeen([windowsDisk()], null, { secureBoot: "setup-mode" }),
+      ramReady(2_000),
+      online(3_000),
+      tick(70_000),
+      choice("continue", 80_000),
+      ...toBooted(80_000).slice(1),
+    ],
+    unattended: true,
   },
   {
     name: "refuse usb-removed-early",
@@ -2879,6 +3053,12 @@ describe("minimum installation disk size", () => {
     const decision = last(play([ramReady(0), { ...windowsSeen(), sizeBytes }]));
     expect(decision.action).toBe(reason ? "refuse" : "find-network");
     expect(installerStatus(decision.state).stopReason).toBe(reason);
+    const noChip = observed(survey([windowsDisk()], { tpm: "absent" }));
+    const without = last(play([ramReady(0), { ...noChip, sizeBytes }])).state;
+    expect(installerStatus(without)).toMatchObject({
+      stage: reason ? "refused" : "not-locked",
+      stopReason: reason,
+    });
   });
 
   it.each([
@@ -2956,7 +3136,7 @@ describe("installer inventory", () => {
     expect(last(play([seen])).state.deadlineMs).toBe(24000);
   });
 
-  it("maps a missing size to a read failure unless firmware already prevents installation", async () => {
+  it("maps a missing size to a read failure, with or without a security chip", async () => {
     const rows = [usb, { ...drive, observation: blankDisk(), sizeBytes: undefined }];
     const seen = await observe(rows);
     expect(installerStatus(last(play([seen])).state)).toMatchObject({
@@ -2964,7 +3144,7 @@ describe("installer inventory", () => {
       hardware: null,
     });
     const disabled = await installerObserved(() => AT, { ...hardware, tpm: "disabled" }, rows);
-    expect(installerStatus(last(play([disabled])).state).stopReason).toBe("no-tpm");
+    expect(installerStatus(last(play([disabled])).state).stopReason).toBe("observation-invalid");
   });
 
   it("passes the key on stdin only on the reinstall screen and reads the local result", async () => {
@@ -3010,7 +3190,7 @@ describe("installer inventory", () => {
 
 describe("the local installer screen", () => {
   const screen = (events, local) => installerScreen(last(play(events)).state, null, local);
-  it("keeps the local Live warning and blocked reinstall reason during a return pause", () => {
+  it("keeps the local Live warning and offers Reinstall without Secure Boot during a return pause", () => {
     const tag = { name: "Bar <West>", live: true };
     const events = [waitronSeen(tag, { secureBoot: "setup-mode" })];
     const found = last(play(events)).state;
@@ -3021,20 +3201,23 @@ describe("the local installer screen", () => {
       keyboardConnected: false,
       usbPresent: true,
       stopReason: null,
-      hardware: "secure-boot-off",
+      hardware: null,
+      notLocked: null,
+      address: null,
       releaseVersion: null,
       removal: null,
       remainingSeconds: 15,
       showStopKey: false,
       network: null,
-      returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
+      returnNotice: { tag, reinstallBlockedBy: null },
     });
-    expect(screen([waitronSeen()], { keyboardConnected: true }).showStopKey).toBe(true);
+    for (const seen of [waitronSeen(), ...events])
+      expect(screen([seen], { keyboardConnected: true }).showStopKey).toBe(true);
     const paused = [...events, key(2000)];
     expect(screen([...paused, tick(3000)])).toMatchObject({
       stage: "reinstall-screen",
       remainingSeconds: 119,
-      returnNotice: { tag, reinstallBlockedBy: "secure-boot-off" },
+      returnNotice: { tag, reinstallBlockedBy: null },
     });
     expect(screen([...paused, tick(122000)])).toMatchObject({
       stage: "booting",
@@ -3100,7 +3283,7 @@ describe("the local installer screen", () => {
       network = nextNetworkStep(network, { atMs: 60000, ...event }).state;
     const events = [observed(survey([blankDisk()])), ramReady(AT)];
     const finding = last(play(events)).state;
-    expect(installerScreen(finding, network).network).toEqual({
+    expect(installerScreen(finding, network, { hotspotActive: true }).network).toEqual({
       stage: "hotspot",
       failure: "join-failed",
     });
@@ -3108,6 +3291,16 @@ describe("the local installer screen", () => {
       stage: "clock",
       network: null,
     });
+  });
+
+  it("asks only for a cable while the installer's Wi-Fi is due but not open", () => {
+    const { state } = last(play([observed(survey([blankDisk()])), ramReady(AT)]));
+    const due = { kind: "tick", atMs: 60_000 };
+    const network = nextNetworkStep(createNetworkState({ atMs: 0 }), due).state;
+    const html = installerPage(installerScreen(state, network, { hotspotActive: false }));
+    const t = words("es-ES");
+    expect(html).toContain(`<h1>${t("waitingInternet")}</h1><p class="how">${t("cable")}</p>`);
+    expect(html).not.toContain('<div class="code">');
   });
 
   it("distinguishes Windows disks with a keyboard from a blank disk without one", () => {
