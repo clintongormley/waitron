@@ -264,6 +264,36 @@ async function kitchenDisplay(
   return { el, stream };
 }
 
+it("changes subscriptions when the same device switches between till and kitchen", async () => {
+  const stream = liveReadFixture();
+  const pos = { deviceId: "device-1", formFactor: "pos" };
+  const identity = vi.fn().mockResolvedValue(pos);
+  const setup = vi.fn().mockResolvedValue(till("pos"));
+  const { el } = await mountApp({
+    getDeviceIdentity: identity,
+    getTill: setup,
+    readLiveEvents: stream.read,
+    getDeviceStationScreen: vi.fn().mockResolvedValue({ stations: [] }),
+  });
+  await flush(el);
+  expect(stream.reads.at(-1)!.types).toContain("bill_payments");
+  identity.mockResolvedValue({
+    ...pos,
+    formFactor: "kds",
+    kitchenScreens: [{ kind: "station", available: true, stations: [], zones: null }],
+  });
+  setup.mockResolvedValue(till("kds"));
+  emit(lock(el)!, "kitchen-screen-changed");
+  await flush(el);
+  expect(stream.reads.at(-1)!.types).not.toContain("bill_payments");
+  expect(stream.reads.at(-1)!.types).toContain("ticket_items");
+  identity.mockResolvedValue(pos);
+  setup.mockResolvedValue(till("pos"));
+  emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed");
+  await flush(el);
+  expect(stream.reads.at(-1)!.types).toContain("bill_payments");
+});
+
 it("a kitchen display shows orders and cancellations live and polls through an outage", async () => {
   const station = {
     id: "station-1",

@@ -70,7 +70,9 @@ Both increases exceeded 20 ms. All 34 readings above the 20-till maximum in the 
 group began within 100 ms of each other.
 
 The watcher asked for three more pairs on the shared Mac at `ee1c40e55f`, with the same
-sales schedule. Each pair kept 20 till connections open and added six Station displays
+sales schedule. The connections counted messages. None of these measurements included
+the board reads a display makes in response, including when a device check-in publishes
+a change to `devices`. Each pair kept 20 till connections open and added six Station displays
 for the second group. Each row covers 604 publications.
 
 | Pair | Connections | Median | 95th percentile | Maximum |

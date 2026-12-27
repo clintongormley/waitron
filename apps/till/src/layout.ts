@@ -31,7 +31,7 @@ export function presentationOf(wire: WireFormFactor, smallScreen: boolean): Form
 export type DeviceKind = "pos" | "kds_station";
 export const LIVE_STREAM_KINDS: readonly DeviceKind[] = ["pos", "kds_station"];
 
-/** A value from an unknown device does not opt it in to a POS live stream or a station screen. */
+/** A value from an unknown device does not opt it in to a live stream or a station screen. */
 export function kindOfFormFactor(ff: string): DeviceKind | undefined {
   switch (ff) {
     case "pos":
