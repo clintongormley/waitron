@@ -1,4 +1,4 @@
-import { cancellationOpening } from "./invoice-email-message.js";
+import * as email from "@waitron/ui-core/email";
 import { fillTemplate } from "../fill-template.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
@@ -101,5 +101,16 @@ it.each([
   ["gl-ES", "O teu pedido 42 foi cancelado", "Devolvéronse X á túa tarxeta."],
   ["eu-ES", "Zure 42. eskaera bertan behera utzi da", "X itzuli dira zure txartelera."],
 ] as const)("names the cancelled order and the card refund in %s", (locale, title, sentence) => {
-  expect(cancellationOpening(locale, 42, "X")).toEqual({ title, sentence });
+  expect(email.cancellationOpening(locale, 42, "X")).toEqual({ title, sentence });
+});
+
+it("keeps Valencian in the Ready subject and heading", () => {
+  const ready = email.collectionReadyEmail("ca-ES-valencia", "en", 42, "Sea & Sky");
+  expect(ready.subject).toBe("La teua comanda 42 està a punt");
+  expect(ready.text).toBe(ready.subject + "\nSea & Sky");
+  expect(ready.mail).toMatchObject({
+    language: "ca-ES-valencia",
+    title: "La teua comanda està a punt",
+    highlight: { label: "El teu número", value: "42" },
+  });
 });

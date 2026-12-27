@@ -15,12 +15,13 @@ import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
 import { type CollectionCancellation, formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import {
+  cancellationOpening,
+  invoiceOrderLabel,
   invoicePrivacyNotice,
   renderEmail,
   type InvoiceEmailPrivacy,
 } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
-import { cancellationOpening, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export type { InvoiceEmailPrivacy };
 

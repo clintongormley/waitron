@@ -99,3 +99,8 @@ export { catalanTemplate, catalanPrefix } from "./email/i18n/catalan-mail.js";
 export { mailWords, mailLanguage, type RegionalMailLocale } from "./email/i18n/mail-words.js";
 export { attendanceEmail, monthlyHoursEmail } from "./email/hours.js";
 export { ATTENDANCE_EMAIL_WORDS } from "./email/i18n/attendance-email.js";
+export {
+  cancellationOpening,
+  invoiceOrderLabel,
+  collectionReadyEmail,
+} from "./email/i18n/guest-email.js";

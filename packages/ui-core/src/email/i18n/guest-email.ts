@@ -1,4 +1,4 @@
-import { guestMenuWords } from "@waitron/shared";
+import { guestMenuWords } from "@waitron/shared/src/i18n/guest-menu.js";
 
 export function invoiceOrderLabel(locale: string): string {
   return locale === "eu-ES" ? "Ikusi eskaera" : guestMenuWords(locale, "es").text.viewOrder!;
@@ -23,4 +23,32 @@ export function cancellationOpening(locale: string, number: number, price: strin
     gl: `O teu pedido ${number} foi cancelado`,
   };
   return { title: titles[language]!, sentence: text.cardReturn!.replace("{price}", price) + "." };
+}
+
+export function collectionReadyEmail(
+  language: string,
+  fallback: string,
+  orderNumber: number,
+  sender: string,
+  message?: string,
+) {
+  const words = guestMenuWords(language, fallback);
+  const number = String(orderNumber);
+  const valencian = language === "ca-ES-valencia";
+  const subject =
+    message ??
+    (valencian
+      ? `La teua comanda ${number} està a punt`
+      : words.text.collectionReady!.replace("{number}", number));
+  return {
+    subject,
+    text: subject + "\n" + sender,
+    menuLanguage: words.language,
+    mail: {
+      sender,
+      language: message || valencian ? language : words.language,
+      title: message ?? (valencian ? "La teua comanda està a punt" : words.text.orderReady!),
+      highlight: { label: words.text.yourNumber!, value: number },
+    },
+  };
 }
