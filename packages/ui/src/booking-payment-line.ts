@@ -34,6 +34,7 @@ export const paymentLineStyles = css`
   wt-data-table::part(booking-drawer-failed) {
     display: block;
     color: var(--wt-color-warning);
+    font-size: var(--wt-font-size-sm);
   }
   [part="booking-payment-word"] {
     text-wrap: nowrap;

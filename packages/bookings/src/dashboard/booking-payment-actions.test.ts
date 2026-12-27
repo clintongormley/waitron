@@ -1185,6 +1185,68 @@ describe("signing in for a permission the choice was refused", () => {
     },
   );
 
+  it("Back after a refused refund leaves Keep available without refund rights", async () => {
+    const cancelBooking = vi
+      .fn()
+      .mockRejectedValueOnce({ ...refusal, params: { permission: "sale.refund" } })
+      .mockResolvedValue(NOTHING_CREDITED);
+    const auth = continuation("stopped");
+    const el = await mount(stubApi([ACME], { cancelBooking }), auth);
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €40.00…");
+    expect(button(el, "Cancel and record refund").matches(":focus-within")).toBe(true);
+    await press(el, "Cancel and record refund");
+    await press(el, "Back");
+    expect(await refusalLine(el)).toBeFalsy();
+    await press(el, "Keep €40.00");
+    expect(auth.signIn).not.toHaveBeenCalled();
+    expect(cancelBooking).toHaveBeenLastCalledWith("bk-acme", {
+      payments: [S4_NAMED],
+      deposit: "keep",
+    });
+  });
+
+  it("keeps the selected drawer across a late list and a sign-in that replaces the screen", async () => {
+    const drawers = [
+      { id: "bar", name: "Bar" },
+      { id: "terrace", name: "Terrace" },
+    ];
+    let answer!: (result: { drawers: typeof drawers }) => void;
+    const slow = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const first = continuation("signed-in", () => undefined);
+    let carried: unknown;
+    first.signIn.mockImplementation(async ({ handOver }) => {
+      carried = handOver?.value;
+      return "signed-in";
+    });
+    const api = stubApi([ACME], {
+      readPaymentDelivery: vi.fn().mockReturnValueOnce(slow).mockResolvedValue({ drawers }),
+      cancelBooking: vi.fn().mockRejectedValue(refusal),
+    });
+    const el = await mount(api, first);
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €40.00…");
+    await press(el, "Back");
+    await press(el, "Refund €40.00…");
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Terrace drawer" }).click();
+    answer({ drawers });
+    await flush(el);
+    await press(el, "Cancel and refund €40.00");
+    const body = { payments: [S4_NAMED], deposit: "give_back", place: "terrace" };
+    expect(api.cancelBooking).toHaveBeenCalledWith("bk-acme", body);
+    await press(el, "Cancel and refund €40.00");
+    cleanupWidgets();
+    const next = stubApi([]);
+    await mount(
+      next,
+      continuation("signed-in", () => carried),
+    );
+    await vi.waitFor(() => expect(next.cancelBooking).toHaveBeenCalledWith("bk-acme", body));
+  });
+
   it("a refused Keep on No-show keeps both choices and Back, and Keep then signs in and sends it", async () => {
     const markNoShow = vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(NOTHING_CREDITED);
     const api = stubApi([ACME], { markNoShow });

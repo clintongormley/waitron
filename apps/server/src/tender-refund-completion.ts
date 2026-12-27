@@ -95,7 +95,7 @@ export async function completeRefundReservation(
   return refund;
 }
 
-export async function chosenDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
+async function chosenDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
   if (id === "none") return async () => undefined;
   if (!(await readRefundDrawers(tx)).some((drawer) => drawer.id === id))
     throw new AppError("drawer.assignment_changed", {});

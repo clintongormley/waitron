@@ -262,26 +262,39 @@ export class BookingPaymentActions extends LitElement {
       this.#resume(this.permissionContinuation.takeHandOver(CARRIED_CHOICE));
   }
 
+  #drawerRead = 0;
+
   async #openRefund(active: ClosingBooking): Promise<void> {
+    const read = ++this.#drawerRead;
+    if (!this.refused) this.error = "";
     this.refunding = true;
     this.drawer = "";
     this.attempted = this.unavailable = false;
     this.drawers = null;
     try {
       const { drawers } = await this.api.readPaymentDelivery(active.booking.id);
-      if (this.#active !== active || !this.refunding) return;
+      if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
       this.drawers = drawers;
       this.drawer = drawers.length ? (readRefundDrawer(drawers) ?? "") : "none";
       await this.updateComplete;
-      this.renderRoot.querySelector("wt-combobox")?.focus();
+      this.#focusRefund();
     } catch (error) {
-      if (this.#active === active && this.refunding) this.error = codeMessage(codeOf(error));
+      if (read === this.#drawerRead && this.#active === active && this.refunding)
+        this.error = codeMessage(codeOf(error));
     }
+  }
+
+  #focusRefund() {
+    this.renderRoot
+      .querySelector<HTMLElement>("wt-combobox, wt-form-actions wt-button[variant=primary]")
+      ?.focus();
   }
 
   async #back() {
     if (!this.refunding || this.#active?.action === "refund") return this.#stop();
     this.refunding = false;
+    if (this.refused === "sale.refund") this.refused = null;
+    if (!this.refused) this.error = "";
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>(".answers wt-button:last-child")?.focus();
   }
@@ -476,6 +489,7 @@ export class BookingPaymentActions extends LitElement {
               outsideWaitron: true,
               choose: (id) => {
                 this.drawer = id;
+                if (!this.drawers?.length) void this.updateComplete.then(() => this.#focusRefund());
                 this.unavailable = false;
               },
             })
