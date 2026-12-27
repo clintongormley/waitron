@@ -84,7 +84,7 @@ it("keeps the customer's no-allergies answer when a bill moves to the counter", 
   });
 });
 
-it("keeps a counter order's own answer, and takes none for a table's order or a paid one", async () => {
+it("keeps a counter order's own answer, and refuses one for a table's order, a paid order or an unknown one", async () => {
   const order = await seedWorkingOrder(suite.db);
   const owner = { orderId: order.id };
   const answer = (input: unknown, by: typeof customer | string = customer, id = order.id) =>

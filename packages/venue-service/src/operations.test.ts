@@ -3854,27 +3854,27 @@ describe("a line sent late", () => {
       );
     });
   });
+});
 
-  it("keeps the allergens a dish was sent with, and none for a line sent without them", async () => {
-    const venue = await seedTwoMenuVenue();
-    await scoped(async (tx) => {
-      const orderId = await openOrder(tx, venue, 1);
-      await recordOrderServiceContext(tx, orderId, venue.diningZone);
-      const sent = await addLine(tx, venue, orderId, 1);
-      const unsent = await addLine(tx, venue, orderId, 2);
-      const openPrice = await addLine(tx, venue, orderId, 3);
-      await stampFixtureLineContexts(
-        tx,
-        orderId,
-        [sent, unsent].map((id) => ({ workingOrderLineId: id, menuItemId: venue.menuItemId })),
-        await listZoneOffers(tx, venue.diningZone),
-      );
-      const nutrition = { allergens: { milk: {} }, dietaryDeclarations: ["vegetarian"] };
-      const written = [sent, openPrice].map((lineId) => ({ lineId, nutrition }));
-      await recordSentLineNutrition(tx, written);
-      const read = await readSentLineNutrition(tx, [sent, unsent, openPrice]);
-      expect(read).toEqual(new Map([[sent, nutrition]]));
-    });
+it("keeps the allergens a dish was sent with, and none for a line without any or without a menu item", async () => {
+  const venue = await seedTwoMenuVenue();
+  await scoped(async (tx) => {
+    const orderId = await openOrder(tx, venue, 1);
+    await recordOrderServiceContext(tx, orderId, venue.diningZone);
+    const sent = await addLine(tx, venue, orderId, 1);
+    const unsent = await addLine(tx, venue, orderId, 2);
+    const noMenuItem = await addLine(tx, venue, orderId, 3);
+    await stampFixtureLineContexts(
+      tx,
+      orderId,
+      [sent, unsent].map((id) => ({ workingOrderLineId: id, menuItemId: venue.menuItemId })),
+      await listZoneOffers(tx, venue.diningZone),
+    );
+    const nutrition = { allergens: { milk: {} }, dietaryDeclarations: ["vegetarian"] };
+    const written = [sent, noMenuItem].map((lineId) => ({ lineId, nutrition }));
+    await recordSentLineNutrition(tx, written);
+    const read = await readSentLineNutrition(tx, [sent, unsent, noMenuItem]);
+    expect(read).toEqual(new Map([[sent, nutrition]]));
   });
 });
 

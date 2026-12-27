@@ -575,7 +575,7 @@ it("checks preparation against the pickup station even when the bar still takes 
     expect(await decide("14:46")).toMatchObject({ stopped: true, route });
   }));
 
-it("judges only dishes somebody makes in a period that sells them", async () => {
+it("judges only a dish that is made or needs no preparation, against a period that sells it", async () => {
   const run = (periodId: string, start: number, end: number, minutes = 0) => {
     const offsets = [{ kind: "station" as const, stationId: "bar", minutes }];
     const names = { periodId, periodName: periodId, occurrenceKey: "", menuIds: [periodId] };
