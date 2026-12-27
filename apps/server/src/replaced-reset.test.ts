@@ -196,13 +196,15 @@ it.each([false, true])(
     const { root, deps } = await box(true, setAside);
     const previous = ".venue.db-replaced-Ab12Cd";
     await mkdir(join(deps.venueDir, previous));
-    const files = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
-    for (const file of files) await writeFile(join(deps.venueDir, file), file);
+    const restoreFiles = [previous + "/venue.db", "venue.db.incoming", "node.db.incoming"];
+    for (const file of restoreFiles) await writeFile(join(deps.venueDir, file), file);
     await expect(finishReplacedReset(deps)).resolves.toBe(true);
+    const stems = await newSetAside(root);
+    expect(stems).toHaveLength(setAside ? 1 : 0);
     const saved = setAside
-      ? join(deps.stateDir, "records/set-aside", (await newSetAside(root))[0]!, "venue")
+      ? join(deps.stateDir, "records/set-aside", stems[0]!, "venue")
       : deps.venueDir;
-    for (const file of files) expect(await readFile(join(saved, file), "utf8")).toBe(file);
+    for (const file of restoreFiles) expect(await readFile(join(saved, file), "utf8")).toBe(file);
   },
 );
 
