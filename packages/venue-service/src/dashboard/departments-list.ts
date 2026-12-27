@@ -9,7 +9,7 @@ import {
   encodePathSegment,
   type DataTableColumn,
 } from "@waitron/ui";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { createLabelComparator, formatAbsoluteDate } from "@waitron/shared";
 import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-data-table.js";
 import {
@@ -407,6 +407,7 @@ export class DepartmentsList extends LitElement {
   override render() {
     const model = this.model;
     if (!model) return nothing;
+    const compare = createLabelComparator(currentLocale());
     const rows: DepartmentZoneRow[] = model.departments
       .filter((row) => row.active)
       .flatMap((department) => [
@@ -418,6 +419,7 @@ export class DepartmentsList extends LitElement {
               zone.active !== false &&
               model.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
           )
+          .sort((a, b) => compare(a.name, b.name))
           .map((zone) => ({ ...zone, kind: "zone" as const })),
       ]);
     const columns: DataTableColumn<DepartmentZoneRow>[] = [
@@ -453,7 +455,9 @@ export class DepartmentsList extends LitElement {
         cell: (row) => this.#actions(row),
       },
     ];
-    const unassigned = model.readiness.filter((issue) => issue.code === "zone.department_missing");
+    const unassigned = model.readiness
+      .filter((issue) => issue.code === "zone.department_missing")
+      .sort((a, b) => compare(a.zoneName, b.zoneName));
     return html`
       <div class="toolbar">
         <h2>${t("nav.departments_zones")}</h2>

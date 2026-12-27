@@ -38,7 +38,7 @@ async function setup(request?: DashboardRequest) {
   await table.updateComplete;
   return { el, table };
 }
-it("keeps departments expanded with each active zone indented below its owning row", async () => {
+it("keeps departments expanded with active zones in name order below their owning row", async () => {
   const { table } = await setup();
   expect(table.columns.map(({ key }) => key)).toEqual([
     "name",
@@ -55,9 +55,9 @@ it("keeps departments expanded with each active zone indented below its owning r
     ]),
   ).toEqual([
     ["department:d1", "1"],
-    ["zone:z1", "2"],
     ["zone:z2", "2"],
     ["zone:z3", "2"],
+    ["zone:z1", "2"],
     ["department:d2", "1"],
     ["zone:z4", "2"],
   ]);

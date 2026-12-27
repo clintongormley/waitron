@@ -484,8 +484,8 @@ describe("department list", () => {
     const lines = [...list.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")];
     expect(lines.map((row) => row.dataset.rowKey)).toEqual([
       "department:d1",
-      "zone:z1",
       "zone:z2",
+      "zone:z1",
       "department:d2",
       "zone:z4",
     ]);
@@ -726,19 +726,22 @@ describe("department list", () => {
     expect(menu.querySelector('[data-test="move-to-department-z1"]')).toBeNull();
   });
 
-  it("gives each unassigned zone its own assignment action", async () => {
+  it("lists unassigned zones by name with their own assignment actions", async () => {
     const el = await setup({
       ...model,
       floorZones: [...model.floorZones, { id: "z5", name: "Roof" }],
       readiness: [
-        { code: "zone.department_missing", zoneId: "z4", zoneName: "Patio" },
         { code: "zone.department_missing", zoneId: "z5", zoneName: "Roof" },
+        { code: "zone.department_missing", zoneId: "z4", zoneName: "Patio" },
       ],
     });
     const line = find(el, '[data-test="unassigned-zones"]')!;
     expect(line.textContent).toContain("Zones in no department: Patio");
     expect(line.textContent).toContain(", Roof");
-    expect(line.querySelectorAll("wt-button")).toHaveLength(2);
+    expect([...line.querySelectorAll("wt-button")].map((button) => button.dataset.test)).toEqual([
+      "add-zone-to-department-z4",
+      "add-zone-to-department-z5",
+    ]);
     const listener = vi.fn();
     el.addEventListener("add-to-department", listener);
     await action(el, "add-zone-to-department-z4");
@@ -927,7 +930,7 @@ it("retains alphabetical department sorting without changing the supplied displa
     [...table(el).shadowRoot!.querySelectorAll<HTMLElement>('tr[data-row-key^="zone:"]')].map(
       (row) => row.dataset.rowKey,
     ),
-  ).toEqual(["zone:z1", "zone:z2"]);
+  ).toEqual(["zone:z2", "zone:z1"]);
   expect(el.model.departments.map((row) => row.name)).toEqual(["Restaurant and bar", "Deli"]);
 });
 
