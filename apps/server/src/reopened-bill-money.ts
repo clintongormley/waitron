@@ -21,7 +21,8 @@ import {
 } from "./closed-bill-money.js";
 
 /** A reopened bill's price after advances and give-backs, or the total
- * left by the other box's returned corrections. Negative owed means overpaid. */
+ * left by the other box's returned corrections. `kept` includes a deferred payment, and a lower
+ * total comes off that part first. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
   /** Apply the difference to the whole meal so its deposit stays in the displayed total. */
   returnedAdjustment?: number;

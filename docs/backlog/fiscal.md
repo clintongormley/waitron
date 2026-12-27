@@ -1335,6 +1335,9 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - On a bill closed as a deferred payment, what comes off lowers the deferred part first. Only money received over the
   rest is overpaid. When the bill also took other payments, the corrected receipt still prints, as **Remaining**, the
   amount deferred at the close.
+- A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
+  paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
+  department's receipt printer, or is listed as not delivered when there is none.
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.
@@ -1442,7 +1445,7 @@ the old day's sales, money or bills closed, unless the box itself then closes th
   receipt's day. A drawer's list still shows when the card was confirmed.
 - Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
   card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
-  1 January drops from €10.00 received to €0.00. A printed bill does it too (A2397): a €40.00 bill of 31 December
+  1 January drops from €10.00 received to €0.00. A printed or paid bill does it too (A2397): a €40.00 bill of 31 December
   holds a €10.00 dish never sent, and a card under way keeps it open until 2 January. The box then takes the dish off,
   and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
   separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.

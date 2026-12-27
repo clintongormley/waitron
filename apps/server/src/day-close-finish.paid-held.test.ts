@@ -184,6 +184,9 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         "print_jobs",
         "invoice_deliveries",
         "ticket_items",
+        "parties",
+        "order_events",
+        "incidents",
       ].map((table) => [table, venue().db.all(sql.raw(`select * from ${table} order by rowid`))]),
     );
 
@@ -671,7 +674,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     });
 
     it.each([
-      ["10.00 of it, which closes it", "20.00", "0.00", "settled", [F2, TO_20]],
+      ["10.00 of it, which closes it until A2369's PR 2", "20.00", "0.00", "settled", [F2, TO_20]],
       ["5.00 of it", "25.00", "5.00", "open", [F2]],
     ])(
       "a bill staff reopen and lower takes it off that part first: %s",

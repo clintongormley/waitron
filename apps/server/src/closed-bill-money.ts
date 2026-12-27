@@ -107,8 +107,8 @@ export async function undecidedPayments(tx: Transaction, billId: string, liveExc
   });
 }
 
-/** A closed bill's money, in cents: the applied money its sale has kept, and what it owes
- * (negative when overpaid). */
+/** A closed bill's money, in cents: the applied money its sale has kept, a deferred payment included,
+ * and what it owes ({@link beforeHeldSql}; negative when overpaid). */
 export interface ClosedBillMoney {
   kept: number;
   owed: number;

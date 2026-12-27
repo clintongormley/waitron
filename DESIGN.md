@@ -3585,7 +3585,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the next day, here, in Alerts and in Sales & takings: owner, 23 Dec 2026 11:22, "Wait for the
   missing part", and 24 Dec 2026 10:13, "Yes, land all four (Recommended)". Which open bills, and
   the date filter: lane L's plan and lane P's reads, not owner decisions; #7029. Bills closed again,
-  and the words for one that has been reopened: not owner decisions; A1950, #7166.) Paid is less any
+  and the words for one that has been reopened: not owner decisions; A1950, #7166.
+  A closed bill the day close reopened, listed at once, and deferred money not extra: lane L's plan and
+  the watcher, not owner decisions; A2397.) Paid is less any
   refund. A refused Keep shows why on the red line and leaves any choices that still apply.
   When someone else has already dealt with the money, the window stays open with its title, the date
   and receipt line, "What this bill was paid over its total has changed." on the red line and Close,
