@@ -9,6 +9,9 @@ import {
 } from "@waitron/db";
 import { isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
+// Staff keep the order link for the phone’s payment result, without holding the bill for checkout.
+export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff'`;
+
 export function awaitingReview() {
   const { pending } = guestTableOrders;
   return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);

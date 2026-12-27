@@ -53,6 +53,7 @@ import {
   strandedPending,
   takeContribution,
   refundAsManager,
+  partyRevisionOf,
   provisionBillVenue,
   seatedWith,
   takeCashContribution,
@@ -219,31 +220,36 @@ it.each(["till", "phone"])(
   },
 );
 
-it("keeps checkout and its floor status with the moved party", async () => {
-  const { db, venue, deps, orderId, partyId, tableId, write, pass, press, origin } =
+it.each([true, false])("moves the party with online checkout active: %s", async (online) => {
+  const { venue, deps, orderId, billId, partyId, tableId, write, pass, press, origin } =
     await readyToPay();
-  const first = await write(pass, press, origin);
-  expect(first).toMatchObject({
-    payment: { paymentId: expect.any(String), payUrl: expect.any(String) },
-  });
+  const first = online ? await write(pass, press, origin) : null;
   const other = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
-  await db
-    .update(partyTables)
-    .set({ leftAt: new Date().toISOString() })
-    .where(eq(partyTables.partyId, partyId));
-  await db.insert(partyTables).values({ partyId, tableId: other.id });
-  expect.soft(await write(pass, press, origin)).toEqual(first);
   const app = venue.appWith({ guestRing: deps.ring });
+  const moved = await send(app, venue.cookie, "POST", `/api/parties/${partyId}/move`, {
+    toTableId: other.id,
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    expectedPartyRevision: await partyRevisionOf(venue, billId),
+    otherPartyId: null,
+  });
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+  if (online) {
+    expect(first).toMatchObject({
+      payment: { paymentId: expect.any(String), payUrl: expect.any(String) },
+    });
+    expect(await write(pass, press, origin)).toEqual(first);
+  }
   const floor = await send(app, venue.cookie, "GET", "/api/tables/state");
   if (!Array.isArray(floor.json)) throw new Error("Expected tables");
   const rows = new Map(floor.json.map((row) => [row.id, row]));
-  expect.soft(rows.get(other.id)).toMatchObject({ guestPayment: "online" });
+  if (online) expect(rows.get(other.id)).toMatchObject({ guestPayment: "online" });
+  else expect(rows.get(other.id)).not.toHaveProperty("guestPayment");
   expect(rows.get(tableId)).not.toHaveProperty("guestPayment");
-  expect(
-    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
-      submissionId: orderId,
-    }),
-  ).toMatchObject({ status: 410 });
+  const stale = await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+    submissionId: orderId,
+  });
+  if (online) expect(stale).toMatchObject({ status: 410 });
+  else expect(stale).toMatchObject({ status: 409, json: { code: "order.not_waiting" } });
 });
 
 it("counts a staff takeover for ten minutes and permits a dish during a fixed phone payment", async () => {

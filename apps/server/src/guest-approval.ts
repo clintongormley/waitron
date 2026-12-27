@@ -1,4 +1,4 @@
-import { abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import { abandonUnusedSeat, awaitingReview, guestControlsPayment } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
 import { endedGuestVisit } from "./guest-visit.js";
@@ -20,7 +20,7 @@ export function recentTableOrders(tx: Transaction, tableId: string, at: Date) {
     where ((sent_at > ${cutoff} and sent_at <= ${at.toISOString()})
            or (sent_at is null and pending is not null
                and pending ->> '$.approved' = 1
-               and ((accepted_bill_id is not null and reason is not 'staff')
+               and ((accepted_bill_id is not null and ${guestControlsPayment})
                     or (pending ->> '$.details.arrivedAt' > ${cutoff}
                         and pending ->> '$.details.arrivedAt' <= ${at.toISOString()}))))
       and table_id in ${approvalTables(tableId)}`)!;
