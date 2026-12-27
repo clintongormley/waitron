@@ -43,7 +43,7 @@ commands. Use only regular files and links under `mktemp -d`.
   Only that disk is `installer`. Reject missing or ambiguous ancestry. Return one
   `{path, partitionPaths, maker, model, sizeBytes, contents, observation}` per whole drive.
   Key actual children by partition number, checking `partitionPath` and preserving gaps.
-  Exclude eMMC boot areas. Pass the first sorted `/dev/disk/by-id` basename resolving to
+  Pass the first sorted `/dev/disk/by-id` basename resolving to
   each disk as `diskId` to row 1's `readInstallerDrive`. **Missing or retargeted link**
   must reject the survey. Recheck chosen links after probing. Never omit an unidentified disk.
 - [ ] **inventory — Fixed USB and unclear second drive.** Prove a USB bridge stays external

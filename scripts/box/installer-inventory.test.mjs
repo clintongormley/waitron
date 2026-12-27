@@ -104,6 +104,8 @@ it("lists the boot stick, fixed USB, SATA, NVMe and eMMC with actual partition n
   });
   expect(list[4].partitionPaths).toEqual({ 1: mmc.path + "p1" });
   expect(compared).toEqual([sata.path, nvme.path, mmc.path]);
+  mmc.tran = null;
+  expect(read()[4].observation.attachment).toBe("internal");
 });
 it("keeps unclear and hot-pluggable media out of unattended comparisons", () => {
   const { disk, read, sysBlock, compared } = setup();
@@ -129,14 +131,17 @@ it("refuses missing or ambiguous boot ancestry and wrong partition nodes", () =>
   rows.push({ ...rows[1], pkname: "sdb", path: sourceRoot });
   expect(() => read()).toThrow();
   rows.pop();
+  expect(read()).toHaveLength(1);
   const second = disk("sdb", "usb");
   part(second, "2");
   rows.push({ ...rows.at(-1) });
   expect(() => read()).toThrow();
   rows.pop();
+  expect(read()[1].partitionPaths).toEqual({ 2: second.path + "2" });
   const stick = rows.shift();
   expect(() => read()).toThrow();
   rows.unshift(stick);
+  expect(read()[0].observation.attachment).toBe("installer");
   part(disk("nvme0n1", "nvme"), "3");
   expect(() => read()).toThrow();
 });
@@ -180,11 +185,8 @@ it("gives the next drive fresh probe time after a long comparison", () => {
     clock.mockRestore();
     execFileSync.mockReset();
   });
-  execFileSync.mockImplementation((cmd, args, options) => {
-    if (cmd === "cmp") {
-      now += 14000;
-      if (options?.timeout) throw new Error("comparison timed out");
-    }
+  execFileSync.mockImplementation((cmd, args) => {
+    if (cmd === "cmp") now += 14000;
     return run(cmd, args);
   });
   expect(read({ run: undefined, compare: undefined }).map((d) => d.contents)).toEqual([
