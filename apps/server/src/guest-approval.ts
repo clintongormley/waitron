@@ -1,3 +1,4 @@
+import { survivingParty } from "./party-allergy.js";
 import { abandonUnusedSeat, awaitingReview, guestControlsPayment } from "./guest-reservations.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { DeviceBinding } from "./device-session.js";
@@ -57,7 +58,8 @@ export async function waitingForPayment(tx: Transaction, partyId: string, now: n
   for (const row of rows)
     if (
       row.pending?.approved &&
-      row.pending.partyId === partyId &&
+      row.pending.partyId &&
+      (await survivingParty(tx, row.pending.partyId)) === partyId &&
       !(await endedGuestVisit(tx, row.pending.visit, now))
     )
       waiting.push({
@@ -72,8 +74,12 @@ export async function waitingForPayment(tx: Transaction, partyId: string, now: n
 export async function floorGuestPayments(tx: Transaction, seated: Set<string>, now: number) {
   const { pending, acceptedBillId } = guestTableOrders;
   const rows = await tx
-    .select({ pending, acceptedBillId, phone: billPayments.phoneId })
+    .select({ pending, acceptedBillId, phone: billPayments.phoneId, seatedAt: partyTables.partyId })
     .from(guestTableOrders)
+    .leftJoin(
+      partyTables,
+      and(eq(partyTables.tableId, guestTableOrders.tableId), isNull(partyTables.leftAt)),
+    )
     .leftJoin(
       billPayments,
       and(
@@ -82,23 +88,20 @@ export async function floorGuestPayments(tx: Transaction, seated: Set<string>, n
         isNotNull(billPayments.phoneId),
       ),
     )
-    .where(
-      and(
-        inArray(sql`${pending} ->> '$.partyId'`, [...seated]),
-        isNull(guestTableOrders.sentAt),
-        isNotNull(pending),
-      ),
-    );
+    .where(and(isNull(guestTableOrders.sentAt), isNotNull(pending)));
   const states = new Map<string, "waiting" | "online">();
   for (const row of rows) {
     if (!row.pending?.approved || !row.pending.partyId) continue;
-    if (row.phone) states.set(row.pending.partyId, "online");
+    const partyId = await survivingParty(tx, row.pending.partyId);
+    if (!seated.has(partyId)) continue;
+    if (row.phone) states.set(partyId, "online");
     else if (
       !row.acceptedBillId &&
-      !states.has(row.pending.partyId) &&
+      row.seatedAt === partyId &&
+      !states.has(partyId) &&
       !(await endedGuestVisit(tx, row.pending.visit, now))
     )
-      states.set(row.pending.partyId, "waiting");
+      states.set(partyId, "waiting");
   }
   return states;
 }

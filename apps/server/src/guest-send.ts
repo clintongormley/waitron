@@ -1,3 +1,4 @@
+import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
 import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
@@ -591,7 +592,8 @@ export async function reserveApprovedOrder(
   if (!row.pending?.approved) refuse(409, "order.not_waiting", {});
   if (tillTableId && visit.tableId !== tillTableId) refuse(410, "visit.ended", {});
   if (row.acceptedBillId) return row.acceptedBillId;
-  const { partyId, body } = row.pending;
+  const { body } = row.pending;
+  const partyId = row.pending.partyId && (await survivingParty(tx, row.pending.partyId));
   if (!partyId || visit.partyId !== partyId || visit.tableId !== row.tableId)
     refuse(410, "visit.ended", {});
   const seat = await tx

@@ -22,7 +22,8 @@ import {
   requestStaffCancellation,
   releaseCheckout,
   leaveCollection,
-  ONLINE_PAYMENT_HOLD_MS,
+  approvedCheckout,
+  stopTime,
   onlinePaymentDue,
   saveCheckoutResult,
 } from "./online-payment-result.js";
@@ -697,6 +698,7 @@ function paymentMoney(row: { amount: number; applied: number; tip: number }) {
 }
 
 const paymentFields = {
+  approvedCheckout,
   state: payments.state,
   resolutionOutcome: payments.resolutionOutcome,
   checkoutId: payments.checkoutId,
@@ -735,10 +737,6 @@ function paymentStatus(
   };
 }
 
-function stopTime(createdAt: string) {
-  return new Date(Date.parse(createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
-}
-
 export async function phonePayments(
   tx: Transaction,
   db: Database,
@@ -766,13 +764,13 @@ export async function phonePayments(
   );
   return rows.map((row) => {
     const status = paymentStatus(db, row);
-    const stopsAt = stopTime(row.createdAt);
+    const stopsAt = stopTime(row);
     const canPay =
       status.state === "waiting" &&
       row.state === "initiated" &&
       !row.externalRef &&
       !row.stopping &&
-      now.getTime() < Date.parse(stopsAt);
+      (stopsAt === null || now.getTime() < Date.parse(stopsAt));
     return {
       paymentId: row.paymentRef,
       ...status,
@@ -847,6 +845,7 @@ export function collectionPaymentWriter(
           ...paymentAmounts,
           createdAt: payments.createdAt,
           phoneId: billPayments.phoneId,
+          approvedCheckout,
         })
         .from(payments)
         .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
@@ -992,7 +991,7 @@ export function collectionPaymentWriter(
         ...status,
         payUrl: status.state === "waiting" ? (pending?.url ?? null) : null,
         ...paymentMoney(row),
-        stopsAt: row.phoneId ? stopTime(row.createdAt) : payBy,
+        stopsAt: row.phoneId ? stopTime(row) : payBy,
       },
     };
   };

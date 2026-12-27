@@ -1,7 +1,7 @@
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { newId, workingOrderLines, workingOrders } from "@waitron/db";
+import { guestTableOrders, newId, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { frozenLinesOf } from "@waitron/orders-sales/set-menu-grouping-plan.js";
 import { AppError } from "@waitron/shared";
@@ -222,6 +222,12 @@ export async function mergeCheckedBills(
     .update(workingOrders)
     .set({ status: "abandoned", mergedIntoBillId: intoBillId })
     .where(eq(workingOrders.id, fromBillId));
+  await tx
+    .update(guestTableOrders)
+    .set({ acceptedBillId: intoBillId })
+    .where(
+      and(eq(guestTableOrders.acceptedBillId, fromBillId), eq(guestTableOrders.reason, "staff")),
+    );
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [fromBillId]);
   await enqueueMovedSlips(tx, cfg, before, intoBillId);
 }

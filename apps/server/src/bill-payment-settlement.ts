@@ -402,6 +402,11 @@ async function issueOrSettleWhenFullyPaid(
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
+      await completePaidGuestOrder(
+        tx,
+        workingOrderId,
+        notSent === null ? (lastReceipt ?? deps.clock.now().instant.toISOString()) : null,
+      );
       await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
       if (notSent !== null)
         await raiseDishesNotSent(

@@ -1,3 +1,5 @@
+import { insertPartyBill } from "./parties.js";
+import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
 import { recentTableOrders } from "./guest-approval.js";
 import { createTable } from "./testing/live-table.js";
 import { requestCheckoutCancellation } from "./online-payment-result.js";
@@ -16,10 +18,11 @@ import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { setPhonePaymentForTest, setTipsForTest } from "./testing/payment-settings.js";
 import { readBillEditState } from "./bill-editing.js";
 import { guestBillBalance } from "./guest-table.js";
-import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import { mergeBills, observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   dishesOf,
   printed,
+  printBill,
   printReopened,
   reopenInPlace,
   revisionOf,
@@ -135,6 +138,105 @@ async function readyToPay() {
     press,
   };
 }
+
+it("keeps the approved checkout and its link after eleven minutes", async () => {
+  const { db, venue, deps, billId, pass, write, provider, origin, press } = await readyToPay();
+  const first = await write(pass, press, origin);
+  const reading = venue.clock.now();
+  const instant = new Date(reading.instant.getTime() + 660000);
+  vi.spyOn(venue.clock, "now").mockReturnValue({ ...reading, instant });
+  await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider });
+  const [hold] = await db.select().from(billPayments);
+  expect(hold?.state).toBe("pending");
+  const link = { stopsAt: null, payUrl: expect.any(String) };
+  expect(first).toMatchObject({ payment: link });
+  expect(await write(pass, press, origin)).toEqual(first);
+  expect(
+    await inTx(venue, (tx) => phonePayments(tx, db, billId, hold!.phoneId!, instant)),
+  ).toMatchObject([link]);
+  expect(await db.select().from(ticketItems)).toEqual([]);
+});
+
+it.each([
+  ["business day", "03:56", 6],
+  ["visit", "12:00", 720],
+] as const)("stops an approved checkout at the end of the %s", async (_, cutover, minutes) => {
+  vi.setSystemTime(new Date(`2026-12-22T${cutover}:00Z`));
+  const { db, venue, deps, pass, write, provider, origin, press } = await readyToPay();
+  await write(pass, press, origin);
+  const reading = venue.clock.now();
+  const instant = new Date(reading.instant.getTime() + minutes * 60000);
+  vi.spyOn(venue.clock, "now").mockReturnValue({ ...reading, instant });
+  await settlePendingBillPayments({ ...deps, onlineProvider: async () => provider });
+  expect(await db.select().from(billPayments)).toMatchObject([{ state: "failed" }]);
+  expect(await db.select().from(ticketItems)).toEqual([]);
+});
+
+it("clears the floor label when the scanned table splits off", async () => {
+  const { db, venue, partyId, tableId, billId } = await readyToPay();
+  const other = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
+  const post = observedRelocationSender(() => db, send);
+  expect(
+    await post(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/join`, {
+      tableId: other.id,
+      otherPartyId: null,
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(
+    await post(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/split-table`, {
+      tableId,
+      selection: oneBill(null),
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    }),
+  ).toMatchObject({ status: 200 });
+  const floor = await send(venue.app, venue.cookie, "GET", "/api/tables/state");
+  if (!Array.isArray(floor.json)) throw new Error("Expected tables");
+  for (const id of [tableId, other.id]) {
+    const row = floor.json.find((r) => r.id === id);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty("guestPayment");
+  }
+});
+
+it.each(["till", "phone"])(
+  "allows %s Pay when another party joins the waiting table",
+  async (payer) => {
+    const { db, venue, deps, orderId, billId, partyId, tableId, write, pass, press, origin } =
+      await readyToPay();
+    const other = await seatedWith(venue);
+    const app = venue.appWith({ guestRing: deps.ring });
+    const post = observedRelocationSender(() => db, send);
+    expect(
+      await post(app, venue.cookie, "POST", `/api/parties/${other.partyId}/join`, {
+        tableId,
+        otherPartyId: partyId,
+        expectedOtherPartyRevision: await partyRevisionOf(venue, billId),
+        expectedPartyRevision: await partyRevisionOf(venue, other.tabId),
+      }),
+    ).toMatchObject({ status: 200 });
+    const floor = await send(app, venue.cookie, "GET", "/api/tables/state");
+    expect(floor.json).toContainEqual(
+      expect.objectContaining({ id: tableId, guestPayment: "waiting" }),
+    );
+    expect(
+      await send(app, venue.cookie, "GET", `/api/parties/${other.partyId}/current-orders`),
+    ).toMatchObject({
+      json: { waitingForPayment: [{ submissionId: orderId, tableId }] },
+    });
+    if (payer === "till")
+      expect(
+        await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+          submissionId: orderId,
+        }),
+      ).toMatchObject({ status: 200 });
+    else
+      expect(await write(pass, press, origin)).toMatchObject({
+        payment: { payUrl: expect.any(String) },
+      });
+    expect(await db.select().from(workingOrderLines)).toHaveLength(1);
+  },
+);
 
 it("shows the approved dishes in Current orders only until the bill has them", async () => {
   const { venue, partyId, orderId, tableId, write, pass, press, origin } = await readyToPay();
@@ -279,6 +381,32 @@ it("counts a staff takeover for ten minutes and permits a dish during a fixed ph
     lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }],
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+});
+
+it.each(["printing", "merging"])("finishes the order on staff payment after %s", async (action) => {
+  const { venue, deps, orderId, billId, pass, partyId, tableId } = await readyToPay();
+  const app = venue.appWith({ guestRing: deps.ring });
+  expect(
+    await send(app, venue.cookie, "POST", `/api/tables/${tableId}/guest-job/pay`, {
+      submissionId: orderId,
+    }),
+  ).toMatchObject({ status: 200 });
+  let target = billId;
+  if (action === "printing")
+    expect(await printBill(venue, { partyId }, billId, true)).toMatchObject({ status: 200 });
+  else {
+    target = await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, partyId));
+    const command = {
+      operatorId: venue.operatorId,
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    };
+    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, target, billId, command));
+  }
+  expect(await cashPayment(venue, venue.cookie, target, "20.00")).toMatchObject({ status: 200 });
+  expect(await tableOrderStatus(deps, pass, orderId)).toMatchObject({
+    state: "sent",
+    billId: target,
+  });
 });
 
 it("staff cash after stopping checkout finishes the phone order only on full payment", async () => {
