@@ -138,7 +138,10 @@ export class TableOrderTopBar {
       shownOwes: hideAmount ? null : this.options.pay().payAmount(draft),
       shownCardsTakeAll: this.options.pay().cardsTakePay(draft),
       newBillBusy: this.options.host.newBillBusy,
-      place: () => this.options.placeOrderPanels(),
+      place: () => {
+        this.options.host.requestUpdate();
+        this.options.placeOrderPanels();
+      },
       onSwitch: this.switchBill,
       orders: this.options.host.currentOrders,
       onNewBill: () =>

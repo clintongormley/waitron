@@ -1133,6 +1133,14 @@ describe("a reopened bill in the picker", () => {
     el.orderId = "wo-2";
     await el.updateComplete;
     expect(mark(el, "wo-2")).toEqual(["check", "Receipt to correct"]);
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("Reopened");
+  });
+
+  it("keeps what a reopened bill was paid over", async () => {
+    const el = await mountReopened();
+    el.bills = [bills[0]!, { ...bills[1]!, overpaid: "5.00" }, bills[2]!];
+    await el.updateComplete;
+    expect(billChoiceText(row(el, "wo-2"), "value")).toBe("€5.00 overpaid");
   });
 
   it("keeps the amount of a reopened bill with saved dishes the box could not price", async () => {
@@ -1181,5 +1189,19 @@ describe("a reopened bill in the picker", () => {
     const el = await mountReopened(new Date().toISOString());
     expect(mark(el, "wo-2")).toEqual(["check", undefined]);
     expect(mark(el, "wo-3")).toEqual(["floor-bill", "Invoice to correct"]);
+  });
+
+  it("marks a bill a colleague reopened over a minute ago when the picker opens", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const el = await mountReopened(new Date().toISOString());
+      vi.setSystemTime(Date.now() + 120_000);
+      expect(mark(el, "wo-2")).toEqual(["check", undefined]);
+      await openBillSwitcher(el);
+      await el.updateComplete;
+      expect(mark(el, "wo-2")).toEqual(["floor-bill", "Receipt to correct"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
