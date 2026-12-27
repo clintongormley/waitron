@@ -122,7 +122,10 @@ export function paymentLine(
 }
 
 /** What became of the payment, or null while it still waits. */
-export function paymentState(payment: BookingPaymentFacts, locale: string): string | null {
+export function paymentState(
+  payment: BookingPaymentFacts,
+  locale: string,
+): string | TemplateResult | null {
   const said = words(locale);
   if (payment.usedOn !== null) {
     const { table, refunded, refundedOutside } = payment.usedOn;
@@ -141,10 +144,18 @@ export function paymentState(payment: BookingPaymentFacts, locale: string): stri
   if (outcome === null) return null;
   if (outcome.kind === "kept") return said["payment.state_kept"];
   const date = formatAbsoluteDate(outcome.on, locale);
-  if (outcome.place === "outside_waitron") return fill(said["payment.state_outside"], { date });
-  if (outcome.place)
-    return fill(said["payment.state_drawer"], { date, printer: outcome.place.name });
-  return fill(said["payment.state_given_back"], { date });
+  const place = outcome.place;
+  const pattern =
+    place === "outside_waitron"
+      ? said["payment.state_outside"]
+      : place
+        ? said["payment.state_drawer"]
+        : said["payment.state_given_back"];
+  const [before, after] = pattern.split("{date}");
+  const printer = typeof place === "object" ? place.name : "";
+  return html`${before!.replace("{printer}", () => printer)}<span part="booking-payment-word"
+      >${date}</span
+    >${after}`;
 }
 
 export function waitingForDrawer(payment: BookingPaymentFacts) {

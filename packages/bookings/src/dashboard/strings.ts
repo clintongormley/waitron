@@ -90,6 +90,7 @@ const en = {
   "payment.receipt_no_way": "The receipt cannot be printed or emailed.",
   "payment.invoice_no_way": "The invoice cannot be printed or emailed.",
   "payment.ways_changed": "The payment was not recorded because the printers or email changed.",
+  "payment.drawers_load_failed": "The drawers could not be loaded.",
   "payment.printers_load_failed": "The printers could not be loaded.",
   "invoice.tax_id": "Customer NIF, NIE or CIF",
   "invoice.document_number": "Document number",
@@ -238,6 +239,7 @@ const es: Record<keyof typeof en, string> = {
   "payment.receipt_no_way": "El ticket no se puede imprimir ni enviar por correo.",
   "payment.invoice_no_way": "La factura no se puede imprimir ni enviar por correo.",
   "payment.ways_changed": "El pago no se registró porque cambiaron las impresoras o el correo.",
+  "payment.drawers_load_failed": "No se pudieron cargar los cajones.",
   "payment.printers_load_failed": "No se pudieron cargar las impresoras.",
   "invoice.tax_id": "NIF, NIE o CIF del cliente",
   "invoice.document_number": "Número de documento",
@@ -387,6 +389,7 @@ const gl: Record<keyof typeof en, string> = {
   "payment.invoice_no_way": "A factura non se pode imprimir nin enviar por correo.",
   "payment.ways_changed":
     "O pagamento non se rexistrou porque cambiaron as impresoras ou o correo.",
+  "payment.drawers_load_failed": "Non se puideron cargar os caixóns.",
   "payment.printers_load_failed": "Non se puideron cargar as impresoras.",
   "invoice.tax_id": "NIF, NIE ou CIF do cliente",
   "invoice.document_number": "Número de documento",
@@ -534,6 +537,7 @@ const eu: Record<keyof typeof en, string> = {
   "payment.invoice_no_way": "Ezin da faktura inprimatu edo posta elektronikoz bidali.",
   "payment.ways_changed":
     "Ez da ordainketa erregistratu, inprimagailuak edo posta elektronikoa aldatu direlako.",
+  "payment.drawers_load_failed": "Ezin izan dira tiraderak kargatu.",
   "payment.printers_load_failed": "Ezin izan dira inprimagailuak kargatu.",
   "invoice.tax_id": "Bezeroaren IFZ, AIZ edo IFK",
   "invoice.document_number": "Agiriaren zenbakia",
@@ -685,6 +689,7 @@ const ca = {
   "payment.invoice_no_way": "La factura no es pot imprimir ni enviar per correu electrònic.",
   "payment.ways_changed":
     "El pagament no s’ha registrat perquè han canviat les impressores o el correu electrònic.",
+  "payment.drawers_load_failed": "No s’han pogut carregar els calaixos.",
   "payment.printers_load_failed": "No s’han pogut carregar les impressores.",
   "payment.no_show_heading": "Marcar que {name} no s’ha presentat?",
   "payment.cancel_heading": "Cancel·lar la reserva de {name}?",

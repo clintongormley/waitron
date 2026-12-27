@@ -5,6 +5,10 @@ import {
   readRefundDrawer,
   rememberRefundDrawer,
 } from "@waitron/ui/src/bill-money/cash-from.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -22,6 +26,7 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
+  readFailure,
   refusedPermission,
   signInInPlace,
   type DashboardPermissionContinuation,
@@ -199,6 +204,7 @@ function notSentOf(
 export class BookingPaymentActions extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 15);
@@ -206,7 +212,15 @@ export class BookingPaymentActions extends LitElement {
       p {
         margin: 0 0 var(--wt-space-2);
       }
-      wt-combobox {
+      wt-placeholder {
+        block-size: var(--wt-field-height);
+      }
+      .refund-place {
+        color: var(--wt-color-text-muted);
+      }
+      wt-combobox,
+      wt-placeholder,
+      .refund-place {
         margin-block-start: var(--wt-space-4);
       }
       .answers {
@@ -263,6 +277,28 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #drawerRead = 0;
+  @state() private drawerFailure?: ReturnType<typeof readFailure>;
+  readonly #loading = new FirstListRead(
+    this,
+    () => !!this.#active && this.refunding && !this.drawers && !this.drawerFailure,
+    { locale: currentLocale },
+  );
+
+  #readNotice() {
+    const copy = readStateCopy(currentLocale());
+    if (this.drawerFailure) {
+      const { message, unreachable } = this.drawerFailure;
+      return firstReadNotice(
+        unreachable ? "unreachable" : { failed: message },
+        copy,
+        () => this.#openRefund(this.#active!),
+        true,
+      );
+    }
+    const { view } = this.#loading;
+    return html`${view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+    ${firstReadNotice(view, copy, undefined, true)}`;
+  }
 
   async #openRefund(active: ClosingBooking): Promise<void> {
     const read = ++this.#drawerRead;
@@ -270,6 +306,7 @@ export class BookingPaymentActions extends LitElement {
     this.refunding = true;
     this.drawer = "";
     this.attempted = this.unavailable = false;
+    this.drawerFailure = undefined;
     this.drawers = null;
     try {
       const { drawers } = await this.api.readPaymentDelivery(active.booking.id);
@@ -279,14 +316,8 @@ export class BookingPaymentActions extends LitElement {
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {
-      if (
-        read === this.#drawerRead &&
-        this.#active === active &&
-        this.refunding &&
-        !this.refused &&
-        !this.#paymentsChanged
-      )
-        this.error = codeMessage(codeOf(error));
+      if (read === this.#drawerRead && this.#active === active && this.refunding)
+        this.drawerFailure = readFailure(error, t("payment.drawers_load_failed"));
     }
   }
 
@@ -387,6 +418,7 @@ export class BookingPaymentActions extends LitElement {
         this.drawers = this.drawers!.filter(({ id }) => id !== this.drawer);
         this.drawer = "";
         this.attempted = this.unavailable = true;
+        void this.updateComplete.then(() => this.#focusRefund());
         return;
       }
       this.error = codeMessage(codeOf(error));
@@ -407,6 +439,7 @@ export class BookingPaymentActions extends LitElement {
       }
       if (!this.drawer) {
         this.attempted = true;
+        this.#focusRefund();
         return;
       }
     }
@@ -450,7 +483,7 @@ export class BookingPaymentActions extends LitElement {
     return html`<wt-button
       variant=${variant}
       ?loading=${busy === choice}
-      ?disabled=${busy !== null && busy !== choice}
+      ?disabled=${(busy !== null && busy !== choice) || (this.refunding && this.attempted && !this.drawer)}
       @click=${() => this.#press(choice)}
       >${label}</wt-button
     >`;
@@ -484,21 +517,23 @@ export class BookingPaymentActions extends LitElement {
 
       ${
         this.refunding
-          ? this.drawers &&
-            cashFrom({
-              locale: currentLocale(),
-              drawers: this.drawers,
-              value: this.drawer,
-              attempted: this.attempted,
-              unavailable: this.unavailable,
-              busy: !!(this.sending || this.signingIn),
-              outsideWaitron: true,
-              choose: (id) => {
-                this.drawer = id;
-                if (!this.drawers?.length) void this.updateComplete.then(() => this.#focusRefund());
-                this.unavailable = false;
-              },
-            })
+          ? !this.drawers
+            ? this.#readNotice()
+            : cashFrom({
+                locale: currentLocale(),
+                drawers: this.drawers,
+                value: this.drawer,
+                attempted: this.attempted,
+                unavailable: this.unavailable,
+                busy: !!(this.sending || this.signingIn),
+                outsideWaitron: true,
+                choose: (id) => {
+                  this.drawer = id;
+                  if (!this.drawers?.length)
+                    void this.updateComplete.then(() => this.#focusRefund());
+                  this.unavailable = false;
+                },
+              })
           : html`<div class="answers">
               ${this.#choice("keep", tf("payment.keep", { amount }))}
               ${this.#choice("give_back", tf("payment.refund_choice", { amount }))}

@@ -51,8 +51,8 @@ export function cashFrom({
   const label = words[outsideWaitron ? "give_back.money_from" : "give_back.cash_from"];
   const last = words[outsideWaitron ? "tender.outside_waitron" : "give_back.no_drawer"];
   if (outsideWaitron && !drawers.length && !unavailable)
-    return html`<div>${label}</div>
-      <div>${last}</div>`;
+    return html`<div class="refund-place">${label}</div>
+      <strong>${last}</strong>`;
   const missing = words[outsideWaitron ? "give_back.choose_place" : "give_back.choose_drawer"];
   const options: ComboboxOption[] = drawers.map(({ id, name }) => ({
     value: id,

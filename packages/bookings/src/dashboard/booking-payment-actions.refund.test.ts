@@ -208,6 +208,7 @@ describe("the refund dialog", () => {
     expect(text(el)).not.toContain("The corrected receipt will be emailed to the customer.");
     expect(text(el)).not.toContain("Find a bill");
     expect(text(el)).toContain("Outside Waitron");
+    expect(dialog.querySelector("strong")?.textContent).toBe("Outside Waitron");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     const [back, cash] = buttons(el);
     expect(back!.getAttribute("slot")).toBe("cancel");
@@ -309,6 +310,24 @@ describe("the refund dialog", () => {
 });
 
 describe("a refund refused", () => {
+  it("retries a failed drawer read and focuses the missing choice", async () => {
+    const readPaymentDelivery = vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] });
+    const el = await mount(stubApi([ANA], { readPaymentDelivery }));
+    await openRefund(el);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await press(el, "Refund €40.00");
+    const field = openDialog(el)!.querySelector("wt-combobox")!;
+    expect(field.error).toBe("Choose where the money comes from.");
+    expect(field.matches(":focus-within")).toBe(true);
+    expect(buttons(el).at(-1)!.disabled).toBe(true);
+    await page.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Bar drawer" }).click();
+    expect(buttons(el).at(-1)!.disabled).toBe(false);
+  });
+
   it("clears a lost drawer and keeps Outside Waitron available", async () => {
     const api = stubApi([ANA], {
       readPaymentDelivery: vi
@@ -327,6 +346,8 @@ describe("a refund refused", () => {
     const field = openDialog(el)!.querySelector("wt-combobox")!;
     expect(field.value).toBe("");
     expect(field.error).toBe("That drawer is unavailable.");
+    expect(buttons(el).at(-1)!.disabled).toBe(true);
+    expect(field.matches(":focus-within")).toBe(true);
     expect(field.options.map((option) => option.value)).toEqual(["none"]);
     await page.getByRole("combobox").click();
     await page.getByRole("option", { name: "Outside Waitron" }).click();

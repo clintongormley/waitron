@@ -113,3 +113,9 @@ it("retries a failed table read and clears the old party when the table changes"
   expect(drawn.textContent).not.toContain("Ron");
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+it("keeps the refund date together", () => {
+  lines({ ...deposit, outcome: { kind: "given_back", on: "2026-12-14" } }, "en-GB");
+  const refund = drawn.querySelectorAll('[part="booking-payment-line"]')[1]!;
+  expect(refund.querySelector('[part="booking-payment-word"]')?.textContent).toBe("14 Dec 2026");
+});

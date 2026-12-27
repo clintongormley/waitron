@@ -95,7 +95,7 @@ la data que tenia quan vas registrar el pagament. Si l’import supera el límit
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirme l’hora, no es registra res.
 
 La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja no
-està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat en efectiu o s’ha fet servir en
+està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a
 **Factures**, obri el número per veure el document sobre la llista del dia d’emissió. Pots obrir-lo
@@ -107,8 +107,7 @@ Si falta el correu de contacte i pots canviar la configuració del local, tria *
 
 Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
 **Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
-per a conservar els diners, o **Retornar** l’import **en efectiu** per a registrar-lo com a retornat
-en efectiu. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
+per a conservar els diners, o **Retornar…** per a triar d’on ixen els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Arrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és
 **Cancel·la la reserva**, al menú de la fila de la reserva.
 
@@ -119,10 +118,15 @@ Waitron aplica eixa opció.
 
 Un pagament pendent té **Retornar…**, siga quin siga l’estat de la reserva. Al mòbil, és al
 menú de la fila de la reserva, per exemple **Retornar el senyal de 40,00 €…**. Obri un diàleg que diu
-quant retornar al client. **Retornar** l’import **en efectiu** registra com a retornat en
-efectiu tot el que queda, i Waitron rectifica a zero el tiquet o la factura del pagament al
+quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.
+
+Per a tots dos retorns també necessites **Fes devolucions en efectiu**. A **D’on ixen els diners**,
+tria el calaix d’on traus l’efectiu. Comprova la selecció abans de confirmar. Waitron recorda
+l’últim calaix utilitzat en este navegador. Si has retornat els diners per un altre mitjà,
+tria **Fora de Waitron** per a registrar-ho sense obrir cap calaix. Si no hi ha calaixos,
+només veuràs **Fora de Waitron**.
 
 El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
 l’original no es va enviar per correu, s’imprimixen a la impressora de tiquets del local (un tiquet)
