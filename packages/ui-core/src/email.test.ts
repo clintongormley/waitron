@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
-import { renderEmail } from "./email.js";
+import { renderEmail, renderNotice } from "./email.js";
 
 const facts = {
   language: "en-GB",
@@ -151,4 +151,20 @@ it("keeps the bank label in one piece next to a named account on a phone", () =>
   } finally {
     phone.remove();
   }
+});
+
+it("shows a notice heading without the sender and keeps the action address in plain text", () => {
+  const subject = "Bistro: backups stopped";
+  const { html, text } = renderNotice(WAITRON_DEFAULTS, {
+    sender: "Bistro",
+    language: "en-GB",
+    subject,
+    text: "Last backup on Monday.",
+    details: { body: "Backups stopped.", rows: [["Last backup", "Monday"]], notice: [] },
+    action: { label: "Open Backups", url: "https://example.org/backup" },
+  });
+  expect(html).toMatch(
+    /<h3[^>]*>Backups stopped<\/h3>.*Backups stopped\..*Last backup<\/th>.*Monday<\/td>.*>Open Backups<\/a>/s,
+  );
+  expect(text).toBe("Last backup on Monday.\n\nOpen Backups: https://example.org/backup");
 });

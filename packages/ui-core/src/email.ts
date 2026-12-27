@@ -213,3 +213,43 @@ export {
 export { EMAIL_CHANGED_WORDS } from "./email/i18n/email-changed-email.js";
 export { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./email/i18n/role-membership-email.js";
 export { SECURITY_CHANGE_EMAIL_WORDS } from "./email/i18n/security-change-email.js";
+
+export interface NoticeDetails {
+  body: string;
+  rows: [string, string][];
+  notice: string[];
+}
+
+export function renderNotice(
+  defaults: WaitronDefaults,
+  {
+    sender,
+    language,
+    subject,
+    text,
+    details,
+    action,
+    logo,
+  }: Pick<Email, "sender" | "language" | "action" | "logo"> & {
+    subject: string;
+    text: string;
+    details?: NoticeDetails;
+  },
+) {
+  const heading = subject.startsWith(sender + ": ") ? subject.slice(sender.length + 2) : subject;
+  const title = heading.charAt(0).toUpperCase() + heading.slice(1);
+  const { html } = renderEmail(defaults, {
+    sender,
+    language,
+    title,
+    body: text,
+    ...details,
+    action,
+    logo,
+  });
+  return {
+    subject,
+    text: action ? text + "\n\n" + action.label + ": " + action.url : text,
+    html,
+  };
+}
