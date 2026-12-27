@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import type { BuiltRelease } from "@waitron/shared";
+import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
+import { upgradeAlertSource } from "./upgrade-alert.js";
+
+const NOW = new Date("2026-12-27T10:00:00.000Z");
+const DAY_MS = 86_400_000;
+
+const wentBack: UpgradeStatus["result"] = {
+  attemptId: "attempt-1",
+  finishedAt: "2026-12-27T03:10:00.000Z",
+  fromVersion: "1.2.1",
+  toVersion: "1.2.3",
+  status: "rolled-back",
+};
+const waitingFor = (days: number, version = "1.2.3"): WaitingUpgrade => ({
+  version,
+  since: new Date(NOW.getTime() - days * DAY_MS).toISOString(),
+  reason: "busy",
+});
+
+async function raised(
+  status: Partial<UpgradeStatus>,
+  release: BuiltRelease = { bundled: true, version: "1.2.2" },
+  now = NOW,
+) {
+  const source = upgradeAlertSource({
+    status: async () => ({ result: null, waiting: null, ...status }),
+    release,
+  });
+  return source.read({ tx: {} as never, now });
+}
+const codes = async (...args: Parameters<typeof raised>) =>
+  (await raised(...args)).map((alert) => alert.code);
+
+describe("upgradeAlertSource", () => {
+  it("says nothing at 13 days and warns at 14", async () => {
+    expect(await raised({ waiting: waitingFor(13) })).toEqual([]);
+    expect(await raised({ waiting: waitingFor(14) })).toEqual([
+      {
+        key: "upgrade.waiting",
+        code: "upgrade.waiting",
+        severity: "warning",
+        since: "2026-12-13T10:00:00.000Z",
+        screen: "box-status",
+        params: { reason: "busy" },
+      },
+    ]);
+  });
+
+  it("names the version that went back and the one really running", async () => {
+    expect(await raised({ result: wentBack })).toEqual([
+      {
+        key: "upgrade.failed",
+        code: "upgrade.failed",
+        severity: "warning",
+        since: "2026-12-27T03:10:00.000Z",
+        screen: "box-status",
+        params: { toVersion: "1.2.3", runningVersion: "1.2.2" },
+      },
+    ]);
+  });
+
+  it("says nothing about an upgrade that succeeded", async () => {
+    expect(await raised({ result: { ...wentBack, status: "upgraded" } })).toEqual([]);
+  });
+
+  it.each(["1.2.3", "1.2.10"])("clears both alerts while %s runs", async (version) => {
+    const running = { bundled: true, version } as const;
+    expect(await codes({ result: wentBack }, running)).toEqual([]);
+    expect(await codes({ waiting: waitingFor(20) }, running)).toEqual([]);
+  });
+
+  it("a version that went back alerts once, not also as waiting", async () => {
+    expect(await codes({ result: wentBack, waiting: waitingFor(20) })).toEqual(["upgrade.failed"]);
+    const earlier = { ...wentBack, finishedAt: "2026-12-10T03:10:00.000Z" };
+    expect(await codes({ result: earlier, waiting: waitingFor(20, "1.2.4") })).toEqual([
+      "upgrade.failed",
+      "upgrade.waiting",
+    ]);
+  });
+
+  describe("another version waiting after one went back on 21 November", () => {
+    const finishedAt = "2026-11-21T03:10:00.000Z";
+    const waitingSince = async (firstNight: string, now: string) =>
+      (
+        await raised(
+          {
+            result: { ...wentBack, finishedAt },
+            waiting: { version: "1.2.4", since: firstNight, reason: "busy" },
+          },
+          undefined,
+          new Date(now),
+        )
+      )
+        .filter((alert) => alert.code === "upgrade.waiting")
+        .map((alert) => alert.since);
+
+    it("counts the 14 days from the failure when the first night was earlier", async () => {
+      const firstNight = "2026-11-01T02:30:00.000Z";
+      expect(await waitingSince(firstNight, "2026-12-04T03:10:00.000Z")).toEqual([]);
+      expect(await waitingSince(firstNight, "2026-12-05T03:10:00.000Z")).toEqual([finishedAt]);
+    });
+
+    it("counts them from the first night when that was later", async () => {
+      const firstNight = "2026-11-25T02:30:00.000Z";
+      expect(await waitingSince(firstNight, "2026-12-08T02:30:00.000Z")).toEqual([]);
+      expect(await waitingSince(firstNight, "2026-12-09T02:30:00.000Z")).toEqual([firstNight]);
+    });
+  });
+
+  it.each([{ bundled: false }, { bundled: true, version: null }] as const)(
+    "says nothing on a build without a release version: %j",
+    async (release) => {
+      expect(await codes({ result: wentBack, waiting: waitingFor(20, "1.2.4") }, release)).toEqual(
+        [],
+      );
+    },
+  );
+});

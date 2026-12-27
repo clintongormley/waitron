@@ -685,7 +685,7 @@ export class BoxStatusScreen extends LitElement {
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
     const disk = row.id === "disk";
     const outbox = row.id === "tax" ? health.outbox : null;
-    const historical = row.id === "upgrade";
+    const historical = row.id === "upgrade" && row.alerts.length === 0;
     return html`<li data-test="row-${row.id}" data-state=${historical ? nothing : row.state}>
       ${
         historical

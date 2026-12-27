@@ -696,6 +696,34 @@ describe("dashboard-box-status-screen", () => {
     expect(text(row?.querySelector(".line") ?? null)).toBe(line);
     expect(text(row?.querySelector(".detail") ?? null)).toBe(formatRecentMinute(finishedAt));
     expect(row?.querySelector(".dot")).toBeNull();
+    expect(row?.hasAttribute("data-state")).toBe(false);
+  });
+
+  it("shows the last upgrade and, once, that a version waits", async () => {
+    const waiting = alert("upgrade.waiting", "box", { params: { reason: "busy" } });
+    const { el } = await mount(
+      stubApi(
+        {},
+        health({
+          lastOfferedUpgrade: {
+            attemptId: "attempt-1",
+            finishedAt: "2026-10-21T03:45:00.000Z",
+            fromVersion: "1.2.1",
+            toVersion: "1.2.2",
+            status: "upgraded",
+          },
+        }),
+        [waiting],
+      ),
+    );
+    const row = q(el, "[data-test=row-upgrade]")!;
+    expect([...row.querySelectorAll(".line, .alert")].map(text)).toEqual([
+      "Upgraded from 1.2.1 to 1.2.2",
+      alertMessage(waiting.code, waiting.params),
+    ]);
+    expect(row.getAttribute("data-state")).toBe("attention");
+    expect(row.querySelector(".dot")?.classList.contains("attention")).toBe(true);
+    expect(text(row.querySelector(".dot .state-words"))).toBe(t("box_status.state.attention"));
   });
 
   it("wraps a long release version inside the upgrade row on a phone", async () => {

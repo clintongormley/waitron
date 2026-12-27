@@ -334,6 +334,8 @@ const UNMARKED_SLOTS: readonly string[] = [
   "seconds",
   "station",
   "wallClockDeltaSeconds",
+  "toVersion",
+  "runningVersion",
 ];
 
 it("counts outstanding bills without naming them and only mentions receipts if all were issued", () => {
@@ -1617,6 +1619,43 @@ describe("the box's time service not keeping its clock right", () => {
     const text = alertMessage("clock.sync_off", { reason: "not_a_reason" }, "en");
     expect(text).not.toContain("not_a_reason");
     expect(text).toBe("The box's clock is not being kept right.");
+  });
+});
+
+describe("an upgrade that went back or keeps waiting", () => {
+  it("says which version failed and which one runs", () => {
+    const params = { toVersion: "1.3.0", runningVersion: "1.2.2" };
+    expect(alertMessage("upgrade.failed", params, "en")).toBe(
+      "Waitron could not be upgraded to 1.3.0. This box still runs 1.2.2. A power cut can also cause this.",
+    );
+    for (const locale of ["es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"]) {
+      const text = alertMessage("upgrade.failed", params, locale);
+      expect(text).toContain("1.3.0");
+      expect(text).toContain("1.2.2");
+      expect(text).not.toContain("This box");
+    }
+  });
+
+  it("words every reason for waiting in every language", () => {
+    const reasons = {
+      busy: "A bill, payment or refund was unfinished or had just finished.",
+      off: "Automatic installation was off or had no hours.",
+      space: "There was not enough free space on the disk.",
+      checks: "The new version did not pass its checks.",
+      other: "It could not be installed.",
+    };
+    const inEvery = ["en", "es", "eu-ES", "gl-ES", "ca-ES"].flatMap((locale) =>
+      Object.keys(reasons).map((reason) => alertMessage("upgrade.waiting", { reason }, locale)),
+    );
+    expect(inEvery.slice(0, 5)).toEqual(
+      Object.values(reasons).map(
+        (reason) => `A newer version of Waitron has been waiting for more than 14 days. ${reason}`,
+      ),
+    );
+    expect(new Set(inEvery).size).toBe(25);
+    expect(alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES-valencia")).toBe(
+      alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES"),
+    );
   });
 });
 

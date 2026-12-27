@@ -1962,6 +1962,9 @@ declare module "@waitron/shared" {
      * running but not synchronised (`unsynchronised`), or the box's clock service did not answer in
      * production (`unreachable`). Built as data by the clock-sync alert source, never thrown. */
     "clock.sync_off": { reason: "off" | "stopped" | "unsynchronised" | "unreachable" };
+    /** Built as data by the upgrade alert source, never thrown, like the next one. */
+    "upgrade.failed": { toVersion: string; runningVersion: string };
+    "upgrade.waiting": { reason: "busy" | "off" | "space" | "checks" | "other" };
     /** Built as data by the customer-menu alert source, never thrown, like the next two. */
     "customer_menu.unreachable": Record<string, never>;
     "customer_menu.cloud_ended": Record<string, never>;

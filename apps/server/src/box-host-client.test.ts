@@ -87,7 +87,7 @@ describe("boxHostClient().powerOff", () => {
   });
 });
 
-describe("boxHostClient().lastOfferedUpgrade", () => {
+describe("boxHostClient().upgradeStatus", () => {
   const result = {
     attemptId: "attempt-1",
     finishedAt: "2026-11-21T03:45:00.000Z",
@@ -98,7 +98,7 @@ describe("boxHostClient().lastOfferedUpgrade", () => {
 
   it("asks for the last offered upgrade with a fixed request", async () => {
     const h = await host(answer({ ok: true, result }));
-    expect(await boxHostClient({ socketPath: h.path }).lastOfferedUpgrade()).toEqual(result);
+    expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toEqual(result);
     expect(h.lines).toEqual(["upgrade.status"]);
   });
 
@@ -113,7 +113,27 @@ describe("boxHostClient().lastOfferedUpgrade", () => {
     { ok: true, result: { ...result, attemptId: "" } },
   ])("omits an absent or invalid result %j", async (reply) => {
     const h = await host(answer(reply));
-    expect(await boxHostClient({ socketPath: h.path }).lastOfferedUpgrade()).toBeNull();
+    expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).result).toBeNull();
+  });
+
+  const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
+
+  it.each([
+    [waiting, waiting],
+    [
+      { ...waiting, reason: "moon" },
+      { ...waiting, reason: "other" },
+    ],
+    [undefined, null],
+    [null, null],
+    [{ ...waiting, version: "main" }, null],
+    [{ ...waiting, since: "2026" }, null],
+  ])("reads what waits, %j, as %j", async (sent, read) => {
+    const h = await host(answer({ ok: true, result: null, waiting: sent }));
+    expect(await boxHostClient({ socketPath: h.path }).upgradeStatus()).toEqual({
+      result: null,
+      waiting: read,
+    });
   });
 });
 

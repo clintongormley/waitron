@@ -128,6 +128,10 @@ instal·la les versions noves a soles durant este horari, però només si ningú
 en els últims deu minuts i no hi ha cap compte obert.
 Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
 
+La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
+completat i el servidor ha tornat a la versió anterior, o quan fa més de 14 dies que una versió nova
+està en espera.
+
 Per a suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació
 automàtica**
 i tria **Guarda**. Per a ometre la instal·lació de les actualitzacions ofertes, deixa les dos hores

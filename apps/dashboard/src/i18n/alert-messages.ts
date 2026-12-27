@@ -928,6 +928,28 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "{reason:clock_sync_off}",
     "ca-ES": "{reason:clock_sync_off}",
   },
+  "upgrade.failed": {
+    en: "Waitron could not be upgraded to {toVersion}. This box still runs {runningVersion}. A power cut can also cause this.",
+    es: "Waitron no se ha podido actualizar a la versión {toVersion}. Este servidor sigue con la versión {runningVersion}. Un corte de luz también puede causarlo.",
+    "eu-ES":
+      "Ezin izan da Waitron {toVersion} bertsiora eguneratu. Waitron zerbitzari honek {runningVersion} bertsioarekin jarraitzen du. Argindarraren etenaldi batek ere eragin dezake hori.",
+    "gl-ES":
+      "Non se puido actualizar Waitron á versión {toVersion}. Este servidor segue coa versión {runningVersion}. Un corte de luz tamén pode causalo.",
+    "ca-ES":
+      "No s’ha pogut actualitzar Waitron a la versió {toVersion}. Aquest servidor continua amb la versió {runningVersion}. Un tall de corrent també ho pot causar.",
+    "ca-ES-valencia":
+      "No s’ha pogut actualitzar Waitron a la versió {toVersion}. Este servidor continua amb la versió {runningVersion}. Un tall de corrent també ho pot causar.",
+  },
+  "upgrade.waiting": {
+    en: "A newer version of Waitron has been waiting for more than 14 days. {reason:upgrade_waiting}",
+    es: "Una versión más reciente de Waitron lleva más de 14 días esperando. {reason:upgrade_waiting}",
+    "eu-ES":
+      "Waitronen bertsio berriago batek 14 egun baino gehiago daramatza zain. {reason:upgrade_waiting}",
+    "gl-ES":
+      "Unha versión máis recente de Waitron leva máis de 14 días en espera. {reason:upgrade_waiting}",
+    "ca-ES":
+      "Una versió més recent de Waitron fa més de 14 dies que està en espera. {reason:upgrade_waiting}",
+  },
   "customer_menu.unreachable": {
     en: "Customers may be unable to open your online menu.",
     es: "Es posible que los clientes no puedan abrir tu carta en línea.",
@@ -2866,6 +2888,46 @@ export const ALERT_WORDS: Readonly<
       "eu-ES": "Waitron zerbitzariaren erlojua ez da orduan mantentzen ari.",
       "gl-ES": "O reloxo do servidor non se mantén en hora.",
       "ca-ES": "El rellotge del servidor no es manté en hora.",
+    },
+  },
+  upgrade_waiting: {
+    words: {
+      busy: {
+        en: "A bill, payment or refund was unfinished or had just finished.",
+        es: "Una cuenta, un pago o una devolución estaba sin terminar o acababa de terminar.",
+        "eu-ES": "Kontu, ordainketa edo itzulketa bat amaitu gabe zegoen edo amaitu berri zen.",
+        "gl-ES":
+          "Unha conta, un pagamento ou unha devolución estaba sen rematar ou acababa de rematar.",
+        "ca-ES": "Un compte, un pagament o una devolució estava pendent o s’acabava de completar.",
+      },
+      off: {
+        en: "Automatic installation was off or had no hours.",
+        es: "La instalación automática estaba desactivada o no tenía horario.",
+        "eu-ES": "Instalazio automatikoa desaktibatuta zegoen edo ez zuen ordutegirik.",
+        "gl-ES": "A instalación automática estaba desactivada ou non tiña horario.",
+        "ca-ES": "La instal·lació automàtica estava desactivada o no tenia horari.",
+      },
+      space: {
+        en: "There was not enough free space on the disk.",
+        es: "No había suficiente espacio libre en el disco.",
+        "eu-ES": "Diskoan ez zegoen behar adina leku libre.",
+        "gl-ES": "Non había suficiente espazo libre no disco.",
+        "ca-ES": "No hi havia prou espai lliure al disc.",
+      },
+      checks: {
+        en: "The new version did not pass its checks.",
+        es: "La versión nueva no ha superado sus comprobaciones.",
+        "eu-ES": "Bertsio berriak ez ditu egiaztapenak gainditu.",
+        "gl-ES": "A versión nova non superou as comprobacións.",
+        "ca-ES": "La versió nova no ha superat les comprovacions.",
+      },
+    },
+    otherwise: {
+      en: "It could not be installed.",
+      es: "No se ha podido instalar.",
+      "eu-ES": "Ezin izan da instalatu.",
+      "gl-ES": "Non se puido instalar.",
+      "ca-ES": "No s’ha pogut instal·lar.",
     },
   },
   clock_unconfirmed: {

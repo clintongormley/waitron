@@ -126,6 +126,10 @@ servidor instala las versiones nuevas por sí solo durante ese horario, pero sol
 ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
+La campana avisa a los encargados y administradores cuando una actualización automática no ha
+terminado y el servidor ha vuelto a la versión anterior, o cuando una versión nueva lleva más de 14
+días esperando.
+
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y
 guarda. Elige **Cancelar** para conservar los ajustes guardados.

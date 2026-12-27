@@ -259,8 +259,8 @@ async function installVenueZone(state) {
   }
 }
 
-async function quietNight(result) {
-  const f = await offerFixture();
+async function quietNight(result = null, onCheck) {
+  const f = await offerFixture(onCheck);
   await installVenueZone(f.state);
   const database = new DatabaseSync(join(f.state, "venue/venue.db"));
   database.exec(`create table payments (state, created_at, updated_at);
@@ -278,11 +278,28 @@ async function quietNight(result) {
   );
   const run = (command, args) =>
     args.includes("{{.State.Running}}") ? { stdout: "true\n" } : f.run(command, args);
-  return async (version, verb = "check-offered-upgrade") => {
+  let serial = 3;
+  const check = async (version, verb = "check-offered-upgrade", installed = "1.2.2", output) => {
     const stagedOffer = join(f.box, "..", "offer");
-    await fs.writeFile(stagedOffer, f.offer(4, version));
-    return runUpgradeCli([verb, f.box, "1.2.2", f.link, stagedOffer], { run });
+    await fs.writeFile(stagedOffer, f.offer(++serial, version));
+    const args = [verb, f.box, installed, f.link, stagedOffer];
+    return output ? runUpgradeCliMain(args, { ...output, run }) : runUpgradeCli(args, { run });
   };
+  return Object.assign(check, {
+    openBill() {
+      const venue = new DatabaseSync(join(f.state, "venue/venue.db"));
+      venue.exec("insert into working_orders values ('open', '2026-11-20T19:00:00.000Z', null)");
+      venue.close();
+    },
+    settings: (saved) =>
+      fs.writeFile(
+        `${f.box}.upgrade-settings.json`,
+        JSON.stringify({ version: 1, revision: 1, ...saved }),
+      ),
+    waitingPath: `${f.box}.upgrade-waiting.json`,
+    waiting: async () =>
+      JSON.parse(await fs.readFile(`${f.box}.upgrade-waiting.json`, "utf8").catch(() => "null")),
+  });
 }
 const wentBack = { fromVersion: "1.2.2", toVersion: "1.2.3", status: "rolled-back" };
 
@@ -309,6 +326,127 @@ it.each(['{"status":', "null"])("an unreadable result blocks nothing (%s)", asyn
 it("check-upgrade-offer still names a version that went back", async () => {
   const check = await quietNight(wentBack);
   expect(await check("1.2.3", offerVerb)).toEqual({ status: "offered", version: "1.2.3" });
+});
+
+const firstNight = "2026-11-21T02:30:00.000Z";
+const tradingActivity = "venue has recent or unresolved trading activity";
+const waits = (reason, rest) => ({
+  installed: "1.2.2",
+  version: "1.2.3",
+  since: firstNight,
+  reason,
+  ...rest,
+});
+async function busyNight(onCheck) {
+  const check = await quietNight(null, onCheck);
+  check.openBill();
+  expect(await check("1.2.3")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).not.toBeNull();
+  return check;
+}
+
+it("a busy night records the version, the first night and the reason", async () => {
+  const check = await busyNight();
+  expect(await check.waiting()).toEqual(waits("busy"));
+});
+
+it("a second night keeps the first date and changes the reason", async () => {
+  const check = await busyNight();
+  await check.settings({ automatic: false, start: "03:00", end: "05:00" });
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  expect(await check("1.2.3")).toEqual(deferred("automatic upgrades are paused"));
+  expect(await check.waiting()).toEqual(waits("off"));
+});
+
+it("a newer version keeps the first date", async () => {
+  const check = await busyNight();
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  await check("1.2.4");
+  expect(await check.waiting()).toEqual(waits("busy", { version: "1.2.4" }));
+});
+
+it("the last tick of the night keeps the reason", async () => {
+  const check = await busyNight();
+  vi.setSystemTime(new Date("2026-11-21T03:45:00Z"));
+  const late = deferred("outside the offered upgrade start window in the venue time zone");
+  expect(await check("1.2.3")).toEqual(late);
+  expect(await check.waiting()).toEqual(waits("busy"));
+  await fs.rm(check.waitingPath);
+  expect(await check("1.2.3")).toEqual(late);
+  expect(await check.waiting()).toBeNull();
+});
+
+it("a check that begins before the hours stays refused when its lookup would end inside them", async () => {
+  const lookup = vi.fn(() => {
+    vi.setSystemTime(new Date("2026-11-21T02:00:01Z"));
+    return { stdout: JSON.stringify([{ name: "release-held", ok: true, details: false }]) };
+  });
+  const check = await quietNight(null, lookup);
+  vi.setSystemTime(new Date("2026-11-21T01:59:59Z"));
+  expect(await check("1.2.3")).toEqual(
+    deferred("outside the offered upgrade start window in the venue time zone"),
+  );
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+it("nothing offered removes the record", async () => {
+  const check = await busyNight();
+  expect(await check("none")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).toBeNull();
+});
+
+it("a release we paused removes the record", async () => {
+  const check = await busyNight((args) => ({
+    stdout: JSON.stringify([{ name: "release-held", ok: true, details: args.at(-1) === "1.2.4" }]),
+  }));
+  expect(await check("1.2.4")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).toBeNull();
+});
+
+it("another installed version starts the date again", async () => {
+  const check = await busyNight();
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  await check("1.2.4", undefined, "1.2.3");
+  expect(await check.waiting()).toEqual(
+    waits("busy", { installed: "1.2.3", version: "1.2.4", since: "2026-11-22T02:30:00.000Z" }),
+  );
+});
+
+it("cleared hours give the reason off", async () => {
+  const check = await quietNight();
+  await check.settings({ automatic: true, start: null, end: null });
+  expect(await check("1.2.3")).toEqual(deferred("automatic upgrade hours are cleared"));
+  expect(await check.waiting()).toEqual(waits("off"));
+});
+
+it("an open bill does not hide that a version is offered", async () => {
+  const check = await quietNight();
+  check.openBill();
+  const output = { stdout: { write: vi.fn() }, stderr: { write: vi.fn() } };
+  expect(await check("1.2.3", undefined, undefined, output)).toBe(75);
+  expect(output.stdout.write).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify(deferred(tradingActivity)) + "\n",
+  );
+  expect(await check.waiting()).toMatchObject({ version: "1.2.3" });
+});
+
+it("a record that cannot be written stops no upgrade", async () => {
+  const check = await quietNight();
+  await fs.mkdir(check.waitingPath);
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+  expect(await check("none")).toEqual({ status: "none" });
+});
+
+it.each([
+  '{"installed":',
+  "null",
+  '{"installed":"1.2.2","version":"1.2.3"}',
+  '{"installed":"1.2.2","version":"1.2.3","since":"2026","reason":"busy"}',
+])("a malformed record counts as none (%s)", async (bytes) => {
+  const check = await quietNight();
+  await fs.writeFile(check.waitingPath, bytes);
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+  expect(await check.waiting()).toEqual(waits("other"));
 });
 
 it.each([

@@ -246,6 +246,118 @@ describe("quiet before an offered upgrade", () => {
     },
   );
 
+  async function offeredApply(box, answer) {
+    await clockAndZone();
+    await mountVenue(suite, box.root);
+    await writeFile(join(box.root, "state", "trading.env"), "WAITRON_NODE_ID=one\n");
+    const { link, offer } = await offerTrustFixture(box.root, "one");
+    const waitingPath = box.root + ".upgrade-waiting.json";
+    onTestFinished(() => rm(waitingPath, { force: true }));
+    const run = async (file, args, ...rest) => {
+      const special = await answer(file, args, offer);
+      if (special) return special;
+      if (file === "prepare-fixture")
+        return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
+      if (file === "curl") return { stdout: offer(1, "1.2.3") };
+      return box.run(file, args, ...rest);
+    };
+    return {
+      check: async () => {
+        await writeFile(join(box.root, "offer"), offer(1, "1.2.3"));
+        const args = ["check-offered-upgrade", box.root, "1.2.2", link, join(box.root, "offer")];
+        return runUpgradeCli(args, { run });
+      },
+      apply: () =>
+        runUpgradeCli(
+          ["apply-offered-upgrade", box.root, "1.2.2", "1.2.3", link, "prepare-fixture"],
+          { run },
+        ),
+      applyByHand: () => runUpgradeCli(["apply", box.root, "prepare-fixture"], { run }),
+      waiting: async () => JSON.parse(await readFile(waitingPath, "utf8").catch(() => "null")),
+    };
+  }
+  const waits = (reason) => ({
+    installed: "1.2.2",
+    version: "1.2.3",
+    since: new Date(now).toISOString(),
+    reason,
+  });
+
+  it.each([
+    ["not enough room for the copy", "space"],
+    ["disk full during the download", "space"],
+    ["Disk full in a Linux tool's words", "space"],
+    ["failed trial", "checks"],
+    ["failed capture", "other"],
+  ])("not enough room and a failed trial record their reasons (%s)", async (scenario, reason) => {
+    const box = await imageFixture({
+      prepare: false,
+      beforeAutomaticStop: async () => {},
+      onlineTrial: scenario === "failed trial" ? "failed" : "pass",
+    });
+    const night = await offeredApply(box, (file, args) => {
+      if (scenario === "not enough room for the copy" && file === "du")
+        return { stdout: "9000000000000 /fixture\n" };
+      if (scenario === "disk full during the download" && args[0] === "pull")
+        throw new Error("Command failed: docker pull\nwrite /layer: no space left on device");
+      if (scenario === "Disk full in a Linux tool's words" && args[0] === "pull")
+        throw new Error("Command failed: cp\ncp: write error: No space left on device");
+      if (scenario === "failed capture" && args.includes("capture"))
+        throw new Error("capture refused");
+    });
+    await expect(night.apply()).rejects.toThrow();
+    expect(await night.waiting()).toEqual(waits(reason));
+  });
+
+  it.each([
+    ["nothing offered", "none", "offer-changed", null],
+    ["the release paused", "1.2.3", "release-unavailable", null],
+    ["another version offered", "1.2.4", "offer-changed", "1.2.4"],
+    ["the download failing", null, "offer-download-failed", "1.2.3"],
+    ["an invalid offer", "invalid", "invalid-offer", "1.2.3"],
+  ])("the last check before closing finds %s", async (scenario, target, reason, version) => {
+    const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
+    let closing = false;
+    const night = await offeredApply(box, (file, args, offer) => {
+      if (closing && scenario === "the release paused" && args.includes("release-held"))
+        return { stdout: JSON.stringify([{ name: "release-held", ok: true, details: true }]) };
+      if (file !== "curl") return;
+      closing = true;
+      if (target === null) throw new Error("no network");
+      return { stdout: target === "invalid" ? "{}" : offer(2, target) };
+    });
+    await night.check();
+    expect(await night.waiting()).toEqual(waits("other"));
+    expect(await night.apply()).toEqual({ status: "deferred", reason });
+    expect(await night.waiting()).toEqual(version && { ...waits("other"), version });
+  });
+
+  it("a bill opened while Waitron closes records the reason busy", async () => {
+    const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
+    await suite.db
+      .insert(workingOrders)
+      .values({ source: "dashboard", orderNumber: 1, dining: "eat_in" });
+    const night = await offeredApply(box, () => undefined);
+    expect(await night.apply()).toMatchObject({ status: "deferred-at-stop" });
+    expect(await night.waiting()).toEqual(waits("busy"));
+  });
+
+  it("a run cut off during the download leaves the record", async () => {
+    const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
+    let duringDownload;
+    const night = await offeredApply(box, async (file) => {
+      if (file !== "prepare-fixture") return;
+      duringDownload = await night.waiting();
+      throw new Error("download cut off");
+    });
+    expect(await night.check()).toEqual({ status: "offered", version: "1.2.3" });
+    await expect(night.apply()).rejects.toThrow("download cut off");
+    expect(duringDownload).toEqual(waits("other"));
+    expect(await night.waiting()).toEqual(waits("other"));
+    await expect(night.applyByHand()).rejects.toThrow("download cut off");
+    expect(await night.waiting()).toEqual(waits("other"));
+  });
+
   it("defers for a card payment without an open order", async () => {
     const box = await imageFixture({ onlineTrial: "pass", prepare: false });
     const old = "2026-11-20T19:00:00.000Z";

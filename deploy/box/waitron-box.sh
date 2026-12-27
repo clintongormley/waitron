@@ -30,6 +30,7 @@ END_TARGET_MS=4102444800000
 UNIT_NAME='^[A-Za-z0-9@._:-]+$'
 TARGET='^[1-9][0-9]{12}$'
 REQUESTER='^\{[ -~]*\}$'
+UPGRADE_WAITING='^\{"installed":"[0-9A-Za-z.-]+","version":"[0-9A-Za-z.-]+","since":"[0-9TZ:.-]+","reason":"[a-z]+"\}$'
 
 answer() { printf '%s\n' "$1"; }
 refuse() { answer "{\"ok\":false,\"reason\":\"$1\"}"; }
@@ -95,16 +96,16 @@ restore() {
 }
 
 upgrade_status() {
-  local file="${WAITRON_DIR:-/opt/waitron}.upgrade-result.json" result
-  if [ ! -f "$file" ]; then
-    answer '{"ok":true,"result":null}'
-    return
-  fi
-  if ! result="$(head -c 2049 -- "$file")" || [ -z "$result" ] || [ "${#result}" -gt 2048 ]; then
+  local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting
+  local file="$box.upgrade-result.json"
+  if [ -f "$file" ] \
+    && { ! result="$(head -c 2049 -- "$file")" || [ -z "$result" ] || [ "${#result}" -gt 2048 ]; }; then
     refuse host_failed
     return
   fi
-  answer "{\"ok\":true,\"result\":$result}"
+  waiting="$(head -c 512 -- "$box.upgrade-waiting.json" 2> /dev/null)"
+  [[ $waiting =~ $UPGRADE_WAITING ]] || waiting=null
+  answer "{\"ok\":true,\"result\":$result,\"waiting\":$waiting}"
 }
 
 # deploy/waitron.sh names the drives only when one of these exists; keep the two in step.

@@ -1,11 +1,13 @@
 import { createConnection } from "node:net";
-import { isReleaseVersion } from "@waitron/shared";
+import { type ErrorParams, isReleaseVersion } from "@waitron/shared";
 import {
   formatHostRequest,
   HOST_REPLY_MAX,
   parseHostReply,
 } from "../../../scripts/box/host-protocol.mjs";
 import { isUnset } from "./env-value.js";
+import "./errors.js";
+import { isIsoTime } from "./mirror-bundle-fetch.js";
 
 /**
  * The server's side of the box's host service: one request line to the host's socket, one JSON
@@ -45,6 +47,18 @@ export interface LastOfferedUpgrade {
   status: "upgraded" | "rolled-back";
 }
 
+/** An offered version this box has not installed, and the time it first saw one. */
+export interface WaitingUpgrade {
+  version: string;
+  since: string;
+  reason: ErrorParams["upgrade.waiting"]["reason"];
+}
+
+export interface UpgradeStatus {
+  result: LastOfferedUpgrade | null;
+  waiting: WaitingUpgrade | null;
+}
+
 export interface UpgradeSettingsEdit {
   revision: number;
   automatic: boolean;
@@ -78,7 +92,7 @@ export interface BoxHostClient {
   powerOff?(actor: PersonActor): Promise<HostActionAnswer>;
   readUpgradeSettings?(): Promise<UpgradeSettingsAnswer>;
   saveUpgradeSettings?(edit: UpgradeSettingsEdit): Promise<UpgradeSettingsAnswer>;
-  lastOfferedUpgrade?(): Promise<LastOfferedUpgrade | null>;
+  upgradeStatus?(): Promise<UpgradeStatus>;
   clockStatus(): Promise<ClockServiceStatus>;
   /** Switches the host's automatic time back on (`clock.sync-on`); test fakes may leave it out. */
   timeServiceOn?(): Promise<TimeServiceOnAnswer>;
@@ -197,6 +211,19 @@ const isMs = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DATE_MS;
 const SERVICES: ReadonlySet<unknown> = new Set(["on", "off", "stopped"]);
 
+function waitingUpgrade(value: unknown): WaitingUpgrade | null {
+  const { version, since, reason } = (value ?? {}) as Record<string, unknown>;
+  if (
+    typeof version !== "string" ||
+    !isReleaseVersion(version) ||
+    version.includes("-") ||
+    !isIsoTime(since)
+  )
+    return null;
+  const known = (["busy", "off", "space", "checks"] as const).find((name) => name === reason);
+  return { version, since, reason: known ?? "other" };
+}
+
 function requesterJson(requester: Record<string, string | null>): string {
   // The host accepts printable ASCII, so other characters travel as JSON escapes.
   return JSON.stringify(requester).replace(
@@ -268,15 +295,17 @@ export function boxHostClient(
         lastSyncAt: lastSyncAt === null ? null : new Date(lastSyncAt).toISOString(),
       };
     },
-    async lastOfferedUpgrade() {
+    async upgradeStatus() {
       const response = await exchange(
         socketPath,
         "upgrade.status",
         deps.statusMs ?? DEFAULT_STATUS_MS,
       );
-      if (!response.ok) return null;
+      if (!response.ok) return { result: null, waiting: null };
+      const waiting = waitingUpgrade(response.reply.waiting);
       const value = response.reply.result;
-      if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+      if (value === null || typeof value !== "object" || Array.isArray(value))
+        return { result: null, waiting };
       const { attemptId, finishedAt, fromVersion, toVersion, status } = value as Record<
         string,
         unknown
@@ -294,8 +323,8 @@ export function boxHostClient(
         toVersion.includes("-") ||
         (status !== "upgraded" && status !== "rolled-back")
       )
-        return null;
-      return { attemptId, finishedAt, fromVersion, toVersion, status };
+        return { result: null, waiting };
+      return { result: { attemptId, finishedAt, fromVersion, toVersion, status }, waiting };
     },
     async setClock({ targetMs, requester }) {
       const json = requesterJson(requester);
