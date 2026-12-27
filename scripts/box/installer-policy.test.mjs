@@ -613,7 +613,16 @@ describe("events", () => {
     ["write-finished", { kind: "write-finished", atMs: AT, ok: true }],
     ["online", { kind: "online", atMs: AT, requestId: 0 }],
   ])("accepts the shape of %s and refuses it out of sequence", (_name, event) => {
-    expect(play([event])).toEqual([refused("sequence-invalid", null)]);
+    expect(play([event])).toEqual([
+      refused("sequence-invalid", null, {
+        refusal: {
+          reason: "sequence-invalid",
+          hardware: null,
+          releaseVersion: null,
+          writingStarted: false,
+        },
+      }),
+    ]);
   });
 
   it("throws time-backwards for an event before the state's time", () => {
@@ -726,7 +735,12 @@ describe("sequence", () => {
         ...found.state,
         phase: "refused",
         deadlineMs: null,
-        refusal: { reason: "sequence-invalid", hardware: null, releaseVersion: null },
+        refusal: {
+          reason: "sequence-invalid",
+          hardware: null,
+          releaseVersion: null,
+          writingStarted: false,
+        },
         message,
       },
     });
@@ -1358,15 +1372,27 @@ describe("early removal", () => {
     expect(decisions.slice(2).map((d) => d.action)).toEqual(["wait", "wait"]);
   });
 
-  it("the same on the Waitron path during the 15 seconds → refuse usb-removed-early, and no boot-installed follows", () => {
-    const decisions = play([waitronSeen(), usbRemoved(2_000), tick(16_000), tick(200_000)]);
-    expect(decisions[1]).toMatchObject({
-      action: "refuse",
-      message: early,
-      state: { phase: "refused" },
-    });
-    expect(decisions.slice(2).map((d) => d.action)).toEqual(["wait", "wait"]);
-  });
+  it.each([false, true])(
+    "removal during return boots the installed disk once (RAM ready %s)",
+    (ready) => {
+      const decisions = play([
+        waitronSeen(),
+        ...(ready ? [ramReady(1_500)] : []),
+        usbRemoved(2_000),
+        tick(16_000),
+        tick(200_000),
+      ]);
+      expect(decisions.at(-3)).toMatchObject({
+        action: "boot-installed",
+        diskId: INTERNAL_ID,
+        deadlineMs: null,
+        message: STARTING_INSTALLED,
+        state: { phase: "booting", usbPresent: false },
+      });
+      expect(decisions.slice(-2).map((d) => d.action)).toEqual(["wait", "wait"]);
+      noWriteNorNetwork(decisions);
+    },
+  );
 
   it("usb-removed before the survey → refuse usb-removed-early", () => {
     expect(play([usbRemoved(AT)])[0]).toMatchObject({ action: "refuse", message: early });
@@ -1937,7 +1963,12 @@ describe("the 60 seconds before an unattended erase", () => {
       action: "refuse",
       state: {
         phase: "refused",
-        refusal: { reason: "sequence-invalid", hardware: null, releaseVersion: null },
+        refusal: {
+          reason: "sequence-invalid",
+          hardware: null,
+          releaseVersion: null,
+          writingStarted: false,
+        },
       },
     });
     expect(writes(decisions)).toEqual([]);

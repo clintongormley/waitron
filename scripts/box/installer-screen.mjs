@@ -26,6 +26,9 @@ export function installerScreen(
     usbPresent,
     hardware,
     stopReason: failed ? "boot-failed" : stopReason,
+    ...(stopReason === "sequence-invalid" && {
+      writingStarted: state.refusal?.writingStarted !== false,
+    }),
     releaseVersion,
     remainingMs: state.deadlineMs === null ? null : Math.max(0, state.deadlineMs - state.atMs),
     returnNotice: returning

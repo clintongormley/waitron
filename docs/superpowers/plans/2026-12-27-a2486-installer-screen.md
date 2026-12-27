@@ -12,11 +12,12 @@ Use lane P's `designs/a2486/source/shoot.mts` and builder notes for [B3 §§5 an
 ## Pieces used
 
 - Build one local page with `renderBoxPage` from `apps/server/src/guide-pages.ts`, `qrSvg` from `packages/shared/src/qr.ts` and `dangerIconMarkup("warning")` from `packages/ui-core/src/danger-icon-paths.ts`. Use P's bilingual layout for progress, countdown, protection, return and stops.
-- At stick build time bundle the renderer with the installer using `scripts/bundle-node.mjs`. K supplies the real decisions and starts the page in F's A2481 Chromium session. Confirm the launcher with both lanes. For views naming the last sale or unsent invoices call G's A2487 command, packed by K in row 14.
+- At stick build time bundle the renderer with the installer using `scripts/bundle-node.mjs`. K supplies the real decisions and starts the page in F's A2481 Chromium session. The watcher confirmed the launcher on December 27 at 01:21 CET. For views naming the last sale or unsent invoices call G's A2487 command, packed by K in row 14.
 
 ## Finish and checks
 
 - [x] In `installer-screen.mjs` use the public policy and current network status. Keep the venue tag local. Include blank or Windows (including BitLocker), keyboard presence and a failed start. Check real decisions, removal, retries, deadlines, hardware refusals and return with reinstall blocked. Keep timing rules in policy.
+- [x] Watcher, December 27 at 01:22 CET. Removing the stick during the 15-second return starts the installed disk immediately. For an internal stop, use picture 24 unless the policy confirms writing had yet to begin.
 - [ ] In `installer-screen.test.mjs` check a table of states against the approved words, venue name escaping, Live and the USB line. Run `pnpm exec vitest run --maxWorkers=2 scripts/box/installer-screen.test.mjs`. Inspect both themes at 1920×1080, 1280×800 and 1280×720 and obtain P's read.
 
 No language switch, phone layout, erase word, typed name, stopped choices, disk writes or launcher changes. Update both B3 backlog entries separately after landing if another PR touches them.
@@ -29,6 +30,8 @@ files:
 - docs/backlog/box.md
 - docs/superpowers/plans/2026-12-27-a2486-installer-screen.md
 - docs/superpowers/specs/2026-10-21-b3-usb-installer-design.md
+- scripts/box/installer-policy.mjs
+- scripts/box/installer-policy.test.mjs
 - scripts/box/installer-screen.mjs
 - scripts/box/installer-screen.test.mjs
 - scripts/box/installer-page.mts

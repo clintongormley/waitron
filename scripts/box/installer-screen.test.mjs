@@ -103,6 +103,22 @@ function release(outcome, releaseVersion = null) {
   });
 }
 
+it("distinguishes internal stops before, during and after writing", () => {
+  const countdown = release("verified");
+  const writing = step(countdown, "tick", { atMs: countdown.deadlineMs });
+  const written = step(writing, "write-finished", { ok: true });
+  for (const [state, writingStarted] of [
+    [countdown, false],
+    [writing, true],
+    [written, true],
+  ]) {
+    expect(installerScreen(online(state))).toMatchObject({
+      stopReason: "sequence-invalid",
+      writingStarted,
+    });
+  }
+});
+
 it("only offers removal while the stick is present, and requires it after writing", () => {
   const loading = observe([blank]);
   expect(installerScreen(loading)).toMatchObject({ stage: "loading", removal: null });
