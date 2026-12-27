@@ -179,6 +179,13 @@ export class StreamSettingsPanel extends LitElement {
         gap: var(--wt-space-2);
         flex-wrap: wrap;
       }
+      .confirm > wt-button:only-child {
+        margin-inline-start: calc(-1 * var(--wt-space-4));
+      }
+      h2 {
+        margin: 0;
+        font-size: var(--wt-font-size-md);
+      }
       .passed {
         color: var(--wt-color-text);
       }
@@ -575,7 +582,12 @@ export class StreamSettingsPanel extends LitElement {
                     ? html`<wt-button
                         variant="ghost"
                         data-test="cancel"
-                        @click=${() => this.#clearMessages()}
+                        @click=${() => {
+                          this.#clearMessages();
+                          this.renderRoot
+                            .querySelector<HTMLElement>("[data-test=turn-off]")!
+                            .focus({ preventScroll: true });
+                        }}
                         >${t("stream.form.cancel")}</wt-button
                       >`
                     : nothing
@@ -696,7 +708,7 @@ export class StreamSettingsPanel extends LitElement {
     const saveAction = saveActionState(this.#scope);
     return html`
       <div class="box form" @keydown=${(event: KeyboardEvent) => submitOnEnter(event, save())}>
-        <strong>${t("backup.destination.title")}</strong>
+        <h2>${t("backup.destination.title")}</h2>
         ${BUCKET_FIELDS.map((f) => this.#renderField(f, errors[f.field] ?? ""))}
         ${
           this.testPassed

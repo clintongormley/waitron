@@ -688,6 +688,27 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it("names the spare when a stopped copy has no confirmed time but reports waiting changes", async () => {
+    const { el } = await mount(
+      stubApi(
+        {},
+        withStatus({
+          ...STREAMING,
+          state: "refused",
+          reason: "pointer_missing",
+          toSpare: true,
+          lagMs: 90 * 60_000,
+          lastConfirmedUploadAt: null,
+        }),
+      ),
+    );
+    expect(text(el, "[data-test=stream-state]")).toContain(
+      "New changes are not reaching the spare box.",
+    );
+    expect(q(el, "[data-test=stream-last]")).toBeNull();
+    expect(q(el, "[data-test=stream-lag]")).toBeNull();
+  });
+
   it("keeps the confirmed copy and Cancel when a replacement location fails its test", async () => {
     const api = stubApi(
       {
@@ -704,6 +725,7 @@ describe("stream-settings-panel: once set up", () => {
     const last = text(el, "[data-test=stream-last]");
     expect(last).toBeTruthy();
     await press(el, "change");
+    expect(text(el, "h2")).toBe(t("backup.destination.title"));
     type(el, "bucket-name", "new-copy");
     type(el, "bucket-secret-access-key", "example-secret");
     await press(el, "test");
@@ -734,7 +756,9 @@ describe("stream-settings-panel: once set up", () => {
     const api = stubApi({}, ON);
     const { el } = await mount(api);
     await press(el, "turn-off");
+    q(el, "[data-test=cancel]")!.focus();
     await press(el, "cancel");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=turn-off]"));
     await press(el, "turn-off");
     expect(api.turnOffStream).not.toHaveBeenCalled();
     expect(text(el, "[data-test=turn-off]")).toBe(t("stream.turn_off_confirm"));
@@ -852,6 +876,7 @@ describe("stream-settings-panel: once set up", () => {
   it("names the bucket check that is failing, in words", async () => {
     const bucketProblem = { reason: "access_denied", since: STREAMING.stateSince };
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, bucketProblem })));
+    expect(text(el, "[data-test=bucket-problem] wt-lozenge")).toBe(t("backup.front.failed"));
     expect(text(el, "[data-test=bucket-problem]")).toBe(t("stream.probe.access_denied"));
   });
 
@@ -1385,7 +1410,7 @@ describe("stream-settings-panel: Start the copy again", () => {
       );
       const [retry, change, off] = actions.map((button) => button.getBoundingClientRect());
       expect(change!.top).toBeGreaterThan(retry!.bottom);
-      expect(off!.left).toBeLessThan(change!.left);
+      expect(off!.left).toBeLessThan(q(el, "[data-test=location]")!.getBoundingClientRect().left);
       expect(off!.top).toBeGreaterThan(change!.bottom);
       expect(actions[2]!.getAttribute("variant")).toBe("ghost");
     } finally {
@@ -1448,6 +1473,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     );
     expect(invalidate).not.toHaveBeenCalled();
     const alert = q(el, "[data-error][role=alert]")!;
+    expect(el.shadowRoot!.querySelectorAll("[data-error][role=alert]")).toHaveLength(1);
     const statusBottom = q(el, "[data-test=stream-status]")!.getBoundingClientRect().bottom;
     expect(alert.getBoundingClientRect().top - statusBottom).toBeCloseTo(16, 0);
     const buttonTop = q(el, "[data-test=restart]")!.getBoundingClientRect().top;
