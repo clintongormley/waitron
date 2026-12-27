@@ -186,16 +186,34 @@ export async function reprintOrderTickets(
   const copies = await enqueueKitchenJobs(tx, orderId, jobs, true);
   if (!copies.length) return;
   // One ticket can span bills. Earlier Reprints of the other bills still count, even if they failed.
-  const covered = tx.execute<{ id: string; createdAt: string }>(sql`
+  const covered = tx.execute<{ id: string; createdAt: string; unseen: number }>(sql`
     with sources as (
       select distinct old.print_job_id as id from kitchen_print_job_lines fresh
       join kitchen_print_job_lines old on old.working_order_line_id = fresh.working_order_line_id
       where fresh.print_job_id in (select value from json_each(${JSON.stringify(copies)}))
     )
-    select j.id, j.created_at as createdAt from sources s join print_jobs j on j.id = s.id or j.resend_of = s.id
+    select j.id, j.created_at as createdAt,
+      j.status = 'queued' and json_extract(j.reprint_document, '$.mayHavePrinted') is null
+        and (j.claimed_at is null or j.last_delivery_failure in
+        ('print_job.could_not_connect', 'print_job.connection_refused')) as unseen
+    from sources s join print_jobs j on j.id = s.id or j.resend_of = s.id
     where (j.status = 'queued' or (j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}))
       and j.id not in (select value from json_each(${JSON.stringify(copies)}))
       and ${coveredByReprint()}`);
+  const unseen = covered.rows.filter((row) => row.unseen).map((row) => row.id);
+  if (unseen.length)
+    tx.run(sql`
+      with unseen(id) as (select value from json_each(${JSON.stringify(unseen)}))
+      update print_jobs set status = 'skipped', next_attempt_at = null
+      where printer_id in (select printer_id from print_jobs where id in unseen)
+        and status = 'queued' and resend_of is null
+        and json_extract(reprint_document, '$.builder') = 'correction_slip'
+        and json_extract(reprint_document, '$.changedLines') is null
+        and json_array_length(reprint_document, '$.sourceIds') > 0
+        and not exists (
+          select 1 from json_each(print_jobs.reprint_document, '$.sourceIds') source
+          where source.value not in unseen
+        )`);
   // Keep an existing warning until the copy prints, without raising one for fresh paper.
   for (const { id, createdAt } of covered.rows) {
     if (reprintedAt.getTime() - Date.parse(createdAt) > JOBS_WAITING_MS)

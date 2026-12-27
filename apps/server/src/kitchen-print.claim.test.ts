@@ -475,3 +475,39 @@ it.each(["Reprint", "move", "printed"])(
     expect((await pull()).map((j) => j.id)).toEqual(kind === "printed" ? [copy!.id] : []);
   },
 );
+
+it.each(["could_not_connect", "stopped_answering", "lost"])(
+  "Reprint of three portions reduced to two keeps the void only if paper may have printed (%s then refused)",
+  async (first) => {
+    const { order, cfg, pull, agent, deliver } = await kitchen();
+    const bill = await order("3");
+    const id = (await pull())[0]!.id;
+    const past = "2025-01-01T00:00:00.000Z";
+    for (const error of [first, "connection_refused"]) {
+      await asApp(async (tx) => {
+        if (error !== "lost")
+          expect(
+            await reportPrintJob(tx, {
+              jobId: id,
+              agentId: agent,
+              outcome: { status: "failed", error: `print_job.${error}` },
+            }),
+          ).toEqual({ updated: true });
+        await tx
+          .update(printJobs)
+          .set({ claimedAt: past, nextAttemptAt: past })
+          .where(eq(printJobs.id, id));
+      });
+      if (error === first) expect((await pull())[0]?.id).toBe(id);
+    }
+    await asApp(async (tx) => {
+      await cancelLine(tx, cfg, bill, 1);
+      await reprintOrderTickets(tx, cfg, bill);
+    });
+    const [, slip, copy] = await asApp(printJobsFor);
+    if (first !== "could_not_connect")
+      expect((await deliver()).map((j) => j.id)).toEqual([slip!.id]);
+    expect((await deliver()).map((j) => j.id)).toEqual([copy!.id]);
+    expect(await pull()).toEqual([]);
+  },
+);
