@@ -35,7 +35,7 @@ export {
   rowsAddedByCorrections,
   standsAtCents,
 } from "./correction-target.js";
-export { standingCredit } from "./standing-credit.js";
+export { returnedCredit, standingCredit, type StandingCredit } from "./standing-credit.js";
 export { readReceiptStanding, setMenuPartsLeft } from "./receipt-standing.js";
 export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";

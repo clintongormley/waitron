@@ -81,7 +81,12 @@ import {
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
-import { linesMismatch, standingCredit, type StandingCredit } from "./standing-credit.js";
+import {
+  linesMismatch,
+  returnedCredit,
+  standingCredit,
+  type StandingCredit,
+} from "./standing-credit.js";
 
 const ZERO = decimal("0");
 
@@ -308,7 +313,11 @@ export async function recordCorrection(
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
-        ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
+        ? await authorizeReopening(tx, {
+            reopeningId: input.authz.reopeningId,
+            correctsSaleId,
+            wholeInvoice: input.wholeInvoice === true,
+          })
         : "reopenedBillId" in input.authz
           ? await authorizeReopenedCredit(tx, {
               saleId: correctsSaleId,
@@ -378,6 +387,7 @@ export async function recordCorrection(
           totalCents,
           lines: input.lines,
           keepDeductions: input.keepDeductions === true,
+          closesReopening: "reopeningId" in input.authz,
         })
       : null;
   const lines = standing?.lines ?? input.lines;
@@ -772,7 +782,8 @@ function assertReversesLineForLine(
  * `standingCredit`'s answer for an invoice holding corrections, whose lines are stored in place of
  * the caller's; null for an invoice nothing corrects yet. Refused with
  * `sale.correction_not_whole` unless the credit's total is minus what the invoice stands at
- * (`standsAt`, in cents) and that is not zero; then as `standingCredit` refuses; then as
+ * (`standsAt`, in cents) and that is not zero, unless it closes a reopening and `returnedCredit`
+ * answers in place of `standingCredit`; then as `standingCredit` refuses; then as
  * `refuseMovedFigures` refuses filed figures that moved from the stored ones; then with
  * `sale.correction_not_whole` unless its lines match that answer's in the fields compared below.
  */
@@ -787,6 +798,7 @@ async function standingFor(
     totalCents: number;
     lines: readonly RecordSaleLine[];
     keepDeductions: boolean;
+    closesReopening: boolean;
   },
 ): Promise<StandingCredit | null> {
   const { stored, standsAt, totalCents } = read;
@@ -799,13 +811,17 @@ async function standingFor(
       correctionCount,
       correction: centsToDecimal(totalCents),
     });
-  if (totalCents !== -standsAt || standsAt === 0) throw notWhole();
-  const standing = await standingCredit(
-    tx,
-    saleId,
-    { stored, latest: read.latest },
-    { keepDeductions: read.keepDeductions },
-  );
+  const returned = read.closesReopening ? await returnedCredit(tx, saleId, stored) : null;
+  // Two boxes' corrections can come to nothing in all and not at each rate.
+  if (totalCents !== -standsAt || (standsAt === 0 && returned === null)) throw notWhole();
+  const standing =
+    returned ??
+    (await standingCredit(
+      tx,
+      saleId,
+      { stored, latest: read.latest },
+      { keepDeductions: read.keepDeductions },
+    ));
   await refuseMovedFigures(tx, backend, [stored.sale, ...stored.corrections]);
   const facts = (rows: readonly RecordSaleLine[]) =>
     saleLineRows("", rows, { corrective: true })

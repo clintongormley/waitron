@@ -1455,6 +1455,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte s’ha corregit a zero.",
     "gl-ES": "Corrixiuse esta conta e o seu total quedou en cero.",
   },
+  "bill.changed_on_both_boxes": {
+    "eu-ES": "Bi Waitron zerbitzariek erregistro desberdinak dituzte kontu berari buruz.",
+    en: "The two boxes hold different records of the same bill.",
+    es: "Los dos servidores tienen registros distintos de una misma cuenta.",
+    "ca-ES": "Els dos servidors tenen registres diferents d’un mateix compte.",
+    "gl-ES": "Os dous servidores teñen rexistros distintos dunha mesma conta.",
+  },
   "bill.changed_since_last_close": {
     "eu-ES": "Kontu hau aldatu egin da itxi zenetik",
     en: "This bill has changed since it was closed",

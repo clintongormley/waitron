@@ -1871,10 +1871,11 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     expect(given[already]).toBe(`${await latest(box, bill)} ${total.toFixed(2)}`);
   }
   const REFUSED = expect.stringMatching(/^sale\.correction_(breakdown|reopening)_invalid$/);
-  async function refusedFilingNothing(box: BillVenue, billId: string, code: string = REFUSED) {
+  const BOTH = "bill.changed_on_both_boxes";
+  async function refusedFilingNothing(box: BillVenue, billId: string, code: string = BOTH) {
     const before = corrections(box);
     const answer = await printReopened(box, billId);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(400);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(code === BOTH ? 409 : 400);
     expect(answer.json).toMatchObject({ code });
     expect(corrections(box)).toEqual(before);
     expect(isOpen(box, billId)).toBe(true);
@@ -2014,7 +2015,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await answerNotPaid(spare, bill.billId);
       await closesFilingNothing(spare, bill, ["-14.50"], 22.5);
       ok(await reopenInPlace(spare, bill.billId));
-      await refusedFilingNothing(spare, bill.billId, "sale.correction_breakdown_invalid");
+      await refusedFilingNothing(spare, bill.billId);
       expect(corrections(spare)).toEqual(["old -14.50"]);
     });
 
@@ -2142,7 +2143,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       );
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
-      await refusedFilingNothing(spare, bill.billId);
+      await refusedFilingNothing(spare, bill.billId, REFUSED);
     });
 
     it("no box corrects the bill's money while it is reopened", async () => {
@@ -2278,14 +2279,16 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await refusedFilingNothing(spare, bill.billId);
     });
 
-    it("stays open and files nothing: the old box sold a steak, the first one taken off here", async () => {
+    it("closes at 0.00: the old box sold a steak, the first one, the last dish, taken off here", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(bill, async () => void (await AFTER["sold a steak"]![0](bill)));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       await cancelLine(spare, bill.billId, 1);
-      await refusedFilingNothing(spare, bill.billId);
+      ok(await printReopened(spare, bill.billId));
+      expect(corrections(spare)).toEqual(["old 13.00", "new -50.00"]);
+      expect(documentsTotal(spare, bill)).toBe(0);
     });
 
     it.each(["", ", with a restore's mark answered there"])(

@@ -122,7 +122,14 @@ export function standInAgency() {
   const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
   // Two days on, past the day close that dates a correction.
   let at = Date.now() + 2 * 86_400_000;
+  const keyOf = (db: Database, id: string) => {
+    const { issuerTaxId, number, issuedOn } = records.filedInvoiceOf(db, id);
+    return `${issuerTaxId}|${number}|${issuedOn}`;
+  };
   return {
+    /** Refuses the invoice `saleId` as dated in the future. */
+    refuse: ({ venue: { db } }: AdvanceVenue, saleId: string) =>
+      aeat.reject(keyOf(db, saleId), 1112, "future"),
     async file({ venue: { db } }: AdvanceVenue) {
       at += 120_000;
       aeat.setServerNow(new Date(at));
@@ -135,8 +142,8 @@ export function standInAgency() {
       const held = new Set(aeat.stored().map(({ key }) => key));
       return db
         .all<{ id: string }>(sql`select id from sales`)
+        .filter(({ id }) => held.has(keyOf(db, id)))
         .map(({ id }) => records.filedInvoiceOf(db, id))
-        .filter((r) => held.has(`${r.issuerTaxId}|${r.number}|${r.issuedOn}`))
         .reduce(
           (sum, { total, rectifiedAmount: off }) =>
             sum + Number(total) - Number(off?.base ?? 0) - Number(off?.vat ?? 0),

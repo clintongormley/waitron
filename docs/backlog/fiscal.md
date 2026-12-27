@@ -1242,8 +1242,9 @@ watcher's choice, 26 December 2026).** Closing it then files nothing. A dish tha
 beer a set menu covers, counts as added when it was sent or moved since the switch, or has no sent time. What
 stays open:
 
-- Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
-  stays taken and the till does not say why.
+- Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes and the table
+  stays taken. **Print** says "The two boxes hold different records of the same bill."; the payment does not.
+  Staff end it by taking every dish off (A2483, below).
 - A dish change that was then undone, such as a beer ordered by mistake and taken off again, leaves it refused
   too, as does a receipt's discount taken off and given again. A new discount given and removed does not: the
   bill is as it was. On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
@@ -1256,7 +1257,7 @@ stays open:
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
   no alert; reopened after that, the bill is refused.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back: refused, and the
-  tax agency keeps 33.00 where 30.00 is right. A second dish taken off then is refused too.
+  tax agency keeps 33.00 where 30.00 is right, until every dish is off.
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
   staff choose **Leave unpaid**.
 - Until it is closed, the bill shows what its own dishes come to. After 5.00 the old box gave back it asks for
@@ -1284,6 +1285,29 @@ stays open:
   earlier emergency switch and this one, or if a restore had marked it and it was closed before the switch.
 - Of a full invoice corrected twice there, Print gives the latest correction. The earlier papers the guest
   never got are listed as not delivered.
+
+**A bill both boxes changed closes once staff take every dish off (A2483, the watcher's choice, 27 December
+2026).** The close files one correction for all that both boxes' records say the agency still holds on the
+receipt, at each VAT rate, or nothing when that is nothing. A payment on account has to be given back first,
+as on any reopened bill. The correction names the receipt's number, not the dishes; the Cancellations report
+names those. Limits:
+
+- **A full invoice made on one box before the other box's records came back.** The old box takes 10.00 off a
+  42.00 receipt, and this box makes it a full invoice before that is back. With every dish off, the full invoice
+  would come to 0.00 and the receipt to -10.00, so the close is refused, nothing is filed and the bill stays
+  open. The same when the old box made the full invoice while the bill was open here. A cure files two
+  corrections.
+- The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
+  take payment again.
+- What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
+  dishes the bill shows here.
+- When the agency refused the old box's correction, the close counts it all the same, so the agency holds
+  that amount, 10.00 in the example, until somebody issues the refused one again. If both boxes had taken all
+  42.00 off, the close files +42.00, and the agency holds 42.00 until then.
+- A record that comes back after the close moves the receipt from 0.00 again. **Reopen bill** and **Print**
+  put it right. A bill the old box left at 0.00 cannot be reopened.
+- Sales by category still counts what the old box took off, 10.00 in the example, and shows this box's -32.00
+  as not recorded. Top sellers gains a row named by the receipt's number.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
@@ -1392,7 +1416,7 @@ producer, whatever staff answered about it: after an emergency switch the old bo
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way, and has no alert of its own. The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
-refused (`sale.correction_breakdown_invalid`)._
+refused (`bill.changed_on_both_boxes`) until every dish is off._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._

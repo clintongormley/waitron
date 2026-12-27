@@ -4,6 +4,7 @@ import {
   correctionTargetNamesACustomer,
   recordCorrection,
   type RecordCorrectionInput,
+  type StandingCredit,
 } from "@waitron/core";
 import {
   billAdvances,
@@ -26,7 +27,6 @@ import {
   centsToDecimal,
   decimalToCents,
   diskFullIn,
-  hasCode,
   isAppError,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
@@ -66,6 +66,11 @@ import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
+import {
+  leftWithEveryDishOff,
+  refusedClose,
+  refuseSomethingLeft,
+} from "./bill-changed-on-both-boxes.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -155,23 +160,28 @@ export async function closeReopenedBill(
       operator.personId,
       isDeviceConfig(cfg) ? cfg.origin : null,
     );
+  const left = await leftWithEveryDishOff(tx, billId);
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
-  const change = (await holdsADish(tx, billId))
-    ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
-    : null;
-  const changed = change === null || change.changed;
+  const change =
+    left === null && (await holdsADish(tx, billId))
+      ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked }).catch(
+          refusedClose(tx, billId),
+        )
+      : null;
+  const changed = change?.changed ?? left?.vatBreakdown.length !== 0;
   const how = typeof closing === "function" ? await closing(changed) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
   const correctiveSaleId =
     change === null
-      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
+      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id, left).catch(
+          refusedClose(tx, billId),
+        )
       : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
-            if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
-            throw new AppError(error.code, { ...error.params, workingOrderId: billId });
-          })
+        ? await fileChange(tx, deps, cfg, change, reopening.id).catch(refusedClose(tx, billId))
         : null;
+
+  await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -451,7 +461,10 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return undefined;
+      const left = await leftWithEveryDishOff(tx, billId);
+      if (left?.vatBreakdown.length === 0) return undefined;
       if (
+        left === null &&
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )
@@ -668,25 +681,25 @@ async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
   return dish !== undefined;
 }
 
+/** Files the credit of all that is left of the bill's invoice, `left` when given; nothing when that
+ * is nothing. */
 async function fileWholeCredit(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   billId: string,
   reopeningId: string,
-): Promise<SaleId> {
+  left: StandingCredit | null,
+): Promise<SaleId | null> {
+  if (left?.vatBreakdown.length === 0) return null;
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
+  const { total, lines } = left ?? (await wholeCreditOf(tx, target, invoice));
   return fileCorrection(
     tx,
     deps,
     cfg,
-    {
-      correctsSaleId: target,
-      ...(await wholeCreditOf(tx, target, invoice)),
-      wholeInvoice: true,
-      authz: { reopeningId },
-    },
+    { correctsSaleId: target, total, lines, wholeInvoice: true, authz: { reopeningId } },
     { saleId: invoice.id, target },
     false,
   );
