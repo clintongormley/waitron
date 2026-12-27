@@ -71,7 +71,7 @@ are relative to this file.
   the buttons saying what failed, such as “1 field is not valid.” (owner, 2026-12-06, “Short: none;
   long: say what”, long-form rollout planned for A1888 cut 2). For an in-page form, use the 390 px
   check in Forms. Staff details is a long form, as the owner named it. Keypads, sign-in steps and
-  single-field settings use short-form feedback. Keep the action disabled until local checks pass.
+  single-field settings use short-form feedback. After a first invalid press, keep the action disabled until local checks pass.
   A field refusal appears beside its field. A field’s own message may say what to enter there
   (owner, 2026-12-06).
   Use the shared form message for a request refusal above the buttons. Guard:
