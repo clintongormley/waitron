@@ -201,6 +201,7 @@ export async function readListedBooking(
 
 export interface RecordBookingAdvanceInput {
   amount: Decimal;
+  place: string;
   receivedOn: string;
   invoice: IssueBookingAdvanceRequest["invoice"];
   /** Absent or null: no way was chosen. */
@@ -235,6 +236,7 @@ function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): strin
       JSON.stringify([
         id,
         input.amount,
+        input.place,
         input.receivedOn,
         invoice.kind,
         recipient,
@@ -294,6 +296,7 @@ export async function recordBookingAdvance(
     bookingId: id,
     tableId: booking.tableId,
     amount: input.amount,
+    place: input.place,
     receivedOn: input.receivedOn,
     bookingDate: booking.bookingDate,
     partySize: booking.partySize,

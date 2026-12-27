@@ -41,6 +41,7 @@ export interface IssueBookingAdvanceRequest {
   bookingId: string;
   tableId: string | null;
   amount: Decimal;
+  place: string;
   /** The venue day the money arrived, `YYYY-MM-DD`. */
   receivedOn: string;
   bookingDate: string;

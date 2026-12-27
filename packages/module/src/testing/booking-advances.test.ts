@@ -14,6 +14,7 @@ it("refuses every booking payment verb and describes no payments", async () => {
       bookingId: "b",
       tableId: null,
       amount: decimal("1.00"),
+      place: "outside_waitron",
       receivedOn: "2026-12-07",
       bookingDate: "2026-12-08",
       partySize: 2,

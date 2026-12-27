@@ -1068,6 +1068,7 @@ describe("recordBookingAdvance", () => {
         id,
         {
           amount: decimal("1000.00"),
+          place: "outside_waitron",
           receivedOn: "2026-12-05",
           invoice: { kind: "full", recipient: ACME },
           recordedBy,
@@ -1082,6 +1083,7 @@ describe("recordBookingAdvance", () => {
         bookingId: id,
         tableId,
         amount: "1000.00",
+        place: "outside_waitron",
         receivedOn: "2026-12-05",
         bookingDate: "2026-12-14",
         partySize: 40,
@@ -1107,6 +1109,7 @@ describe("recordBookingAdvance", () => {
     const id = await acmeBooking(createdBy);
     const input = {
       amount: decimal("1000.00"),
+      place: "outside_waitron",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
@@ -1116,6 +1119,11 @@ describe("recordBookingAdvance", () => {
     const first = await scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
     await db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
     const again = await scoped((tx) => recordBookingAdvance(tx, id, input, core.bookingAdvances));
+    await expect(
+      scoped((tx) =>
+        recordBookingAdvance(tx, id, { ...input, place: randomUUID() }, core.bookingAdvances),
+      ),
+    ).rejects.toMatchObject({ code: "submission.id_reused" });
     expect(again).toEqual(first);
     expect(core.issued).toHaveLength(1);
     await expect(
@@ -1147,6 +1155,7 @@ describe("recordBookingAdvance", () => {
     const id = await acmeBooking(createdBy);
     const input = {
       amount: decimal("1000.00"),
+      place: "outside_waitron",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
@@ -1172,6 +1181,7 @@ describe("recordBookingAdvance", () => {
     const id = await acmeBooking(createdBy);
     const input = {
       amount: decimal("1000.00"),
+      place: "outside_waitron",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" } as const,
       recordedBy,
@@ -1194,6 +1204,7 @@ describe("recordBookingAdvance", () => {
         id,
         {
           amount: decimal("1000.00"),
+          place: "outside_waitron",
           receivedOn: "2026-12-05",
           invoice: { kind: "ticket" },
           recordedBy,
@@ -1218,6 +1229,7 @@ describe("recordBookingAdvance", () => {
             id,
             {
               amount: decimal("1000.00"),
+              place: "outside_waitron",
               receivedOn: "2026-12-05",
               invoice: { kind: "ticket" },
               recordedBy,
@@ -1243,6 +1255,7 @@ describe("recordBookingAdvance", () => {
           id,
           {
             amount: decimal("1000.00"),
+            place: "outside_waitron",
             receivedOn: "2026-12-05",
             invoice: { kind: "ticket" },
             recordedBy,
@@ -1266,6 +1279,7 @@ describe("recordBookingAdvance", () => {
         paid,
         {
           amount: decimal("1000.00"),
+          place: "outside_waitron",
           receivedOn: "2026-12-05",
           invoice: { kind: "full", recipient: ACME },
           recordedBy,
@@ -1310,6 +1324,7 @@ describe("recordBookingAdvance", () => {
           id,
           {
             amount: decimal("40.00"),
+            place: "outside_waitron",
             receivedOn: "2026-12-05",
             invoice: { kind: "ticket" },
             recordedBy,
@@ -1417,6 +1432,7 @@ describe("no-show and cancel with a booking's payments", () => {
           id,
           {
             amount: decimal("40.00"),
+            place: "outside_waitron",
             receivedOn: "2026-08-10",
             invoice: { kind: "ticket" },
             recordedBy: createdBy,

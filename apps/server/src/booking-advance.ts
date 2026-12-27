@@ -1,8 +1,11 @@
 import "./errors.js";
+import { recordBookingCash } from "./booking-drawer.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { refundDrawers } from "./refund-drawers.js";
 import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
+  advancePlaces,
   billAdvances,
   diningTables,
   orderTableLabels,
@@ -103,9 +106,17 @@ export async function issueBookingAdvance(
   const reading = clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   deps.backend.assertRecordableAt(reading);
-  if (req.receivedOn > localCalendarDate(reading.instant, reading.offsetMinutes)) {
+  const today = localCalendarDate(reading.instant, reading.offsetMinutes);
+  if (req.receivedOn > today) {
     throw new AppError("management.request_invalid", { field: "receivedOn" });
   }
+
+  const printerId = req.place === "outside_waitron" ? null : req.place;
+  if (
+    printerId !== null &&
+    !(await readRefundDrawers(tx)).some((drawer) => drawer.id === printerId)
+  )
+    throw new AppError("drawer.assignment_changed", {});
 
   const language = await saleLanguageFor(tx, undefined, {
     log: deps.log,
@@ -162,6 +173,18 @@ export async function issueBookingAdvance(
       ],
     },
   });
+  await tx.insert(advancePlaces).values({ advanceSaleId: saleId, printerId });
+  if (printerId !== null)
+    await recordBookingCash(tx, {
+      printerId,
+      saleId,
+      nodeId: cfg.nodeId,
+      personId: req.operatorId,
+      amount: req.amount,
+      receivedOn: req.receivedOn,
+      today,
+      recordedAt: reading.instant.toISOString(),
+    });
   if (req.delivery?.medium === "email")
     await sendFiledInvoice(
       tx,

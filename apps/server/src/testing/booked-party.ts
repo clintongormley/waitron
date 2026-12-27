@@ -76,6 +76,7 @@ export async function bookedParty(
   at: AdvanceVenue,
   dinner: GroupDinner,
   opts: {
+    place?: string;
     quantity?: string;
     dishes?: readonly string[];
     dining?: "takeaway";
@@ -127,7 +128,7 @@ export async function bookedParty(
 export async function issueBookingPayment(
   at: { venue: Pick<AdvanceVenue["venue"], "cfg" | "db" | "backend" | "clock" | "adminId"> },
   booking: { bookingId: string; tableId: string; day: string },
-  opts: { invoice?: "full" | "ticket"; amount?: string } = {},
+  opts: { place?: string; invoice?: "full" | "ticket"; amount?: string } = {},
 ): Promise<string> {
   const { venue } = at;
   const { bookingId, tableId, day } = booking;
@@ -143,6 +144,7 @@ export async function issueBookingPayment(
       bookingId,
       tableId,
       amount: decimal(opts.amount ?? "1000.00"),
+      place: opts.place ?? "outside_waitron",
       receivedOn: day,
       bookingDate: day,
       partySize: 40,

@@ -5,6 +5,10 @@ import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import {
+  advancePlaces,
+  drawerOpens,
+  finishDrawerClose,
+  saveDrawerCount,
   departments,
   invoiceDeliveries,
   printers,
@@ -40,6 +44,8 @@ import { filedDescriptions } from "./testing/department-description.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
+import { drawerJobs } from "./testing/venue-printing.js";
 import "./errors.js";
 
 // Worked example E1: Acme SL's €1,000.00 transfer for its booking of 14/12/2026 (40 guests) arrived
@@ -139,6 +145,7 @@ async function booking(tableId: string | null): Promise<string> {
 function payment(invoice: unknown, amount = "1000.00", submissionId: string = randomUUID()) {
   return {
     amount,
+    place: "outside_waitron",
     receivedOn: "2026-12-05",
     invoice,
     delivery: { medium: "email", recipient: "ana@example.com" },
@@ -653,5 +660,75 @@ describe("a retried booking payment", () => {
       json: { error: { code: "management.request_invalid", params: { field: "submissionId" } } },
     });
     expect(written()).toEqual(before);
+  });
+});
+
+describe("where booking money went", () => {
+  it("refuses an unavailable drawer without filing the payment", async () => {
+    const id = await booking(null);
+    const before = written();
+    expect(await record(id, { ...payment({ kind: "ticket" }), place: randomUUID() })).toMatchObject(
+      { status: 409, json: { error: { code: "drawer.assignment_changed" } } },
+    );
+    expect(written()).toEqual(before);
+  });
+
+  it("credits only cash outside the saved count and opens once for today's cash", async () => {
+    const id = await booking(null);
+    const [drawer] = await inTx(venue, readRefundDrawers);
+    const printerId = drawer!.id;
+    const actor = {
+      printerId,
+      nodeId: venue.cfg.nodeId,
+      personId: venue.adminId,
+      deviceId: null,
+      recordedAt: "2026-12-06T00:30:00.000Z",
+    };
+    const counted = await inTx(venue, (tx) =>
+      saveDrawerCount(tx, actor, {
+        counted: decimal("100.00"),
+        startSequence: 0,
+      }),
+    );
+    const jobs = await drawerJobs(venue);
+    async function receive(receivedOn: string, place = printerId) {
+      const body = { ...payment({ kind: "ticket" }, "50.00"), receivedOn, place };
+      const res = await record(id, body);
+      expect(res.status).toBe(201);
+      const { saleId } = res.json as { saleId: string };
+      expect(
+        await venue.db.select().from(advancePlaces).where(eq(advancePlaces.advanceSaleId, saleId)),
+      ).toEqual([{ advanceSaleId: saleId, printerId: place === "outside_waitron" ? null : place }]);
+      return { body, res, saleId };
+    }
+    await receive("2026-12-05");
+    const finished = await inTx(venue, (tx) =>
+      finishDrawerClose(tx, actor, {
+        firstCountId: counted.first.id,
+        confirmSequence: counted.confirmSequence,
+        amountLeft: decimal("100.00"),
+      }),
+    );
+    expect(finished.bankWithdrawal).toBe("0.00");
+    await receive("2026-12-07", "outside_waitron");
+    await receive("2026-12-06");
+    expect(await drawerJobs(venue)).toBe(jobs);
+    const today = await receive("2026-12-07");
+    expect(await record(id, today.body)).toEqual(today.res);
+    expect(await drawerJobs(venue)).toBe(jobs + 1);
+    expect(
+      await venue.db.select().from(drawerOpens).where(eq(drawerOpens.saleId, today.saleId)),
+    ).toMatchObject([{ printerId, deviceId: null, reason: "cash_sale", personId: venue.adminId }]);
+    const next = await inTx(venue, (tx) =>
+      saveDrawerCount(
+        tx,
+        { ...actor, recordedAt: RECORDED_AT },
+        {
+          counted: decimal("200.00"),
+          startSequence: counted.confirmSequence + 1,
+        },
+      ),
+    );
+    expect(next.first.expected).toBe("200.00");
   });
 });

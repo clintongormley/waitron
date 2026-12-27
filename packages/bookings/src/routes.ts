@@ -203,7 +203,7 @@ function requireGiveBack(saleId: string, body: Record<string, unknown>): Confirm
   return { saleId, amount: decimal(amount), invoiceNumber };
 }
 
-function requireRefundPlace(value: unknown): string {
+function requirePaymentPlace(value: unknown): string {
   return value === "outside_waitron" ? value : requireBodyUuid(value, "place").toLowerCase();
 }
 
@@ -376,6 +376,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const body = await readJsonBody<Record<string, unknown>>(c);
         const input = {
           amount: requireAmount(body.amount),
+          place: requirePaymentPlace(body.place),
           receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
           invoice: requireInvoice(body.invoice),
           delivery: requireDelivery(body.delivery),
@@ -439,7 +440,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = requireBodyObject(await readJsonBody<unknown>(c));
         const payment = requireGiveBack(saleId, body);
-        const place = requireRefundPlace(body.place);
+        const place = requirePaymentPlace(body.place);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>
@@ -471,7 +472,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const body = requireBodyObject(await readJsonBody<unknown>(c));
           const payments = requirePayments(body.payments);
           const deposit = requireDeposit(body.deposit, payments.length > 0);
-          const place = deposit === "give_back" ? requireRefundPlace(body.place) : undefined;
+          const place = deposit === "give_back" ? requirePaymentPlace(body.place) : undefined;
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>

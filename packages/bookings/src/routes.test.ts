@@ -599,6 +599,7 @@ describe("Bookings API: a booking's payments", () => {
   };
   const E1 = {
     amount: "1000.00",
+    place: "outside_waitron",
     receivedOn: "2026-12-05",
     invoice: { kind: "full", recipient: ACME },
     purpose: "deposit",
@@ -628,6 +629,7 @@ describe("Bookings API: a booking's payments", () => {
       expect.objectContaining({
         bookingId: id,
         amount: "1000.00",
+        place: "outside_waitron",
         receivedOn: "2026-12-05",
         invoice: { kind: "full", recipient: ACME },
         operatorId: managerId,
@@ -709,6 +711,8 @@ describe("Bookings API: a booking's payments", () => {
     ["amount", { amount: "-5.00" }],
     ["amount", { amount: "10.5" }],
     ["amount", { amount: 1000 }],
+    ["place", { place: undefined }],
+    ["place", { place: "none" }],
     ["receivedOn", { receivedOn: "5/12/2026" }],
     ["invoice", { invoice: { kind: "receipt" } }],
     ["invoice.recipient", { invoice: { kind: "full" } }],
@@ -1059,6 +1063,7 @@ describe("Bookings API: a booking's payments", () => {
 describe("Bookings API: no-show and cancel with a waiting payment", () => {
   const ticket = () => ({
     amount: "40.00",
+    place: "outside_waitron",
     receivedOn: "2026-08-10",
     invoice: { kind: "ticket" },
     purpose: "deposit",
