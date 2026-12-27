@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyValues } from "lit";
+import { leaveCoordinatorFor } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
 import { LIVE_STREAM_KINDS, type DeviceKind } from "./layout.js";
@@ -15,7 +16,8 @@ import type { HoldReloadDetail } from "./screens/till-station-screen.js";
 type Host = Pick<
   TillApp,
   "api" | "router" | "reload" | "navigate" | "isConnected" | "requestUpdate" | "cloudEmergency"
->;
+> &
+  HTMLElement;
 
 interface Options {
   resetSession(): void;
@@ -76,6 +78,16 @@ export class TillBoxConnection {
     this.#newBuild = false;
     this.host.reload();
   }
+
+  #venueChanged = false;
+
+  /** What this page holds was typed for another venue: it goes at once, with no question asked. */
+  readonly #onVenueChanged = (): void => {
+    if (this.#venueChanged) return;
+    this.#venueChanged = true;
+    leaveCoordinatorFor(this.host)?.forceReset();
+    this.host.reload();
+  };
 
   /** A box in setup mode, or one refusing this device, has its own screen, which a reload would
    * leave and the bar would cover. */
@@ -289,6 +301,7 @@ export class TillBoxConnection {
   willUpdate(changed: PropertyValues): void {
     // `router` may be assigned after `connectedCallback`.
     if (changed.has("router")) this.subscribeRouter();
+    if (changed.has("api")) this.host.api.venueChanged = this.#onVenueChanged;
     if (changed.has("cloudEmergency")) {
       this.#watchMainSilence();
       this.#closeCloudEmergency();
