@@ -518,6 +518,7 @@ export class BookingActions {
         .open=${this.formOpen}
         .booking=${this.editingBooking}
         .tables=${this.tables}
+        .dayBookings=${this.page.day() ? this.page.bookings() : undefined}
         .listBookings=${(date: string) => this.api.listBookings(date)}
         .defaultDate=${this.page.day()}
         .busy=${this.busy}

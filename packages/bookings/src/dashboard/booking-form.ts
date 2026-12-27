@@ -80,6 +80,7 @@ export class BookingForm extends LitElement {
 
   @property({ attribute: false }) tables: DashboardTable[] = [];
 
+  @property({ attribute: false }) dayBookings?: readonly Booking[];
   @property({ attribute: false }) listBookings?: (date: string) => Promise<Booking[]>;
   @property() defaultDate = "";
 
@@ -323,8 +324,9 @@ export class BookingForm extends LitElement {
   #otherBookings() {
     const { date, tableId, booking, listBookings } = this;
     if (!this.open || !listBookings) return "";
+    const day = this.dayBookings?.[0]?.bookingDate === date ? this.dayBookings : undefined;
     const others = async () =>
-      (await listBookings(date))
+      (day ?? (await listBookings(date)))
         .filter((b) => b.tableId === tableId && b.id !== booking?.id && b.status === "booked")
         .map(({ contactName, bookingTime, partySize }) => ({
           guestName: contactName,
@@ -332,7 +334,7 @@ export class BookingForm extends LitElement {
           partySize,
         }));
     return alsoBooked(
-      [date, tableId, booking?.id],
+      [date, tableId, booking?.id, day],
       currentLocale(),
       others,
       guestsText,

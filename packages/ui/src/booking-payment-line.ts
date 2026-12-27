@@ -39,23 +39,21 @@ function words(locale: string): BookingPaymentWords {
 export type TableBooking = { time: string; guestName: string; partySize: number };
 
 export function alsoBooked(
-  [date, table, id]: [string, string, string | undefined],
+  [date, table, id, day]: [string, string, string | undefined, (readonly unknown[])?],
   locale: string,
   read: () => Promise<TableBooking[]>,
   guests: (row: { partySize: number }) => string,
   failed: string,
 ) {
   if (!date || !table) return nothing;
-  return guard([date, table, id, locale], () =>
+  const line = (row: TableBooking) =>
+    html`<div part="also-booked">
+      ${words(locale)["booking.also"]} ${row.time} ${row.guestName}, ${guests(row)}
+    </div>`;
+  return guard([date, table, id, day, locale], () =>
     until(
       read().then(
-        (rows) =>
-          rows.map(
-            (row) =>
-              html`<div part="also-booked">
-                ${words(locale)["booking.also"]} ${row.time} ${row.guestName}, ${guests(row)}
-              </div>`,
-          ),
+        (rows) => rows.map(line),
         () => failed,
       ),
       nothing,
