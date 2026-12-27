@@ -581,9 +581,7 @@ it.each(["en-GB", "es-ES"] as const)(
       await expect.poll(() => q(app, "screen-first-owner")).not.toBeNull();
       await expect
         .poll(() => readErrors(app))
-        .toEqual([
-          locale === "en-GB" ? "The box's disk is full." : "El disco del servidor está lleno.",
-        ]);
+        .toEqual([shellText(locale)["shell.configuration.disk_full"]]);
       cleanupWidgets();
     }
   },
