@@ -14,6 +14,10 @@ import { composeAccountEmail, type AccountEmail } from "./account-email.js";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
+function accountLabel(value: string, max: number) {
+  return cloudNoticeLabel(value.replace(/[<>\p{Cf}]/gu, ""), "?", max);
+}
+
 export function accountActionMail(deps: {
   log?: Logger;
   keyRing: KeyRing;
@@ -99,8 +103,8 @@ export function accountActionMail(deps: {
                   : {}),
               }),
           recipient: issued.email,
-          displayName: sender,
-          greetingName: cloudNoticeLabel(issued.displayName.replace(/[<>\p{Cf}]/gu, "")),
+          displayName: accountLabel(sender, 200),
+          greetingName: accountLabel(issued.displayName, 80),
           ...(roles && { roles: roles.flatMap(({ builtInKey }) => builtInKey ?? []) }),
           ...(issued.purpose === "password_reset" && {
             dashboardOrigin: deps.emailChangeUrl.replace(/\/$/, ""),
