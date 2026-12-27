@@ -229,7 +229,7 @@ export class WtSelectingHeader extends LitElement {
 
       :host([data-tight]) .rest {
         /* A basis, not a least width: that would hold the room even once this has left the line. */
-        flex: 1 1 max(var(--wt-space-5), 1em);
+        flex: 1 1 max(var(--wt-space-5), var(--wt-font-size-md));
         contain: inline-size;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -248,7 +248,7 @@ export class WtSelectingHeader extends LitElement {
       /* It takes the room its words need before the number does, and leaves the line where a few
          letters of large text would not fit. */
       :host([data-tight]) .actions:not([data-folded]) {
-        flex: 9999 0 calc(4 * var(--wt-font-size-md));
+        flex: 9999 0 calc(5 * var(--wt-font-size-md));
         max-inline-size: max-content;
       }
 

@@ -446,7 +446,7 @@ describe("a bar too tight for its number", () => {
     const button = () => place(el, '[data-test="download"]');
     const whole = button();
     const beside = await narrowest(el, () => !under());
-    expect(button().width).toBeGreaterThanOrEqual(4 * 28);
+    expect(button().width).toBeGreaterThanOrEqual(5 * 28);
     expect(button().width).toBeLessThan(whole.width);
     await resize(el, beside - 1);
     expect(under()).toBe(true);
