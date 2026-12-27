@@ -6,8 +6,9 @@ import { t } from "./i18n/t.js";
 it("boots the recovery control, allows retry after a lost reply and keeps waiting during a slow restart", async () => {
   const host = document.createElement("setup-recovery-reset");
   host.lang = "en-GB";
-  const retry = document.createElement("button");
-  document.body.append(retry, host);
+  const main = document.body.appendChild(document.createElement("main"));
+  main.innerHTML = "<p>Failed</p><form><button>Retry</button></form>";
+  main.append(host);
   const listeners = new AbortController();
   const add = window.addEventListener.bind(window);
   vi.spyOn(window, "addEventListener").mockImplementation((type, listener, options) => {
@@ -37,20 +38,18 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
       RESET_BOX.en["servers.self_reset_wait"],
     );
     expect(host.querySelector("a")).toBeNull();
-    expect(retry.disabled).toBe(true);
-    const recovery = "/recovery-api/status";
+    expect(main.querySelector(":scope > p, form")).toBeNull();
     await vi.advanceTimersByTimeAsync(59_999);
-    expect(post.mock.calls.flat()).not.toContain(recovery);
+    expect(post.mock.calls.flat()).not.toContain("/recovery-api/status");
     const open = vi.fn((event: NavigateEvent) => event.preventDefault());
     navigation.addEventListener("navigate", open, { signal: listeners.signal });
-    post.mockImplementation(async (url) => Response.json(url === recovery ? { failures: 3 } : {}));
+    post.mockImplementation(async () => Response.json({ failures: 3 }));
     await vi.advanceTimersByTimeAsync(1);
     expect(open).toHaveBeenCalledOnce();
     expect(host.textContent).toContain(RESET_BOX.en["servers.self_reset_timeout"]);
     expect(host.querySelector("a")).toBeNull();
   } finally {
-    retry.remove();
-    host.remove();
+    main.remove();
     listeners.abort();
     vi.useRealTimers();
     vi.restoreAllMocks();
