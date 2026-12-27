@@ -104,8 +104,8 @@ read that anybody who steals its disk can read everything on it.
   disk with neither starts as before.
 - **Open:** run the rehearsal `installed-not-locked` again. On 27 December it installed on an emulated PC
   without a chip and started once, up to setup. It then failed because the box could not read its own
-  network, which [#7576](https://github.com/clintongormley/waitron/pull/7576) has since cured. The
-  second start and the setup screens have not been tried.
+  network. [#7576](https://github.com/clintongormley/waitron/pull/7576) holds the cure, which this
+  rehearsal has not yet confirmed. The second start and the setup screens have not been tried.
 - **Built:** Box status warns that anyone who steals a disk marked as not locked can read it.
 - **Built, not connected:** the installer's page that asks, and the installer's decisions that wait for
   the answer before anything is downloaded or erased. Nothing opens the page yet.
@@ -703,7 +703,10 @@ and the real screen, network and disk adapters come with the Linux pull request.
   composed and decomposed spellings of an accented letter equal), or the erase word, compared
   exactly as typed, when the tag cannot be read. A disk it cannot classify, or a blank or Windows
   disk whose attachment is unclear, also needs the erase word. A box whose TPM (the security chip) or Secure Boot is off
-  still starts an installed Waitron, but any install or reinstall on it is refused. The same applies when the disk size is unknown or below 121,000,000,000 bytes. The stick may
+  still starts an installed Waitron. Before any install or reinstall on it, the installer asks, with no
+  time limit, and downloads and erases nothing until the answer is Continue (A2511). When the disk size
+  is unknown or below 121,000,000,000 bytes, an installed Waitron still starts, but any install or
+  reinstall is refused. The stick may
   come out only once the installer is wholly in memory; taken out earlier, the installer stops. The
   clock is set from the network before anything is downloaded; a failed setting, or a time earlier
   than the floor the installer is started with (`clockFloorMs`), is tried again a minute later, as
@@ -714,8 +717,8 @@ and the real screen, network and disk adapters come with the Linux pull request.
   back; an answer with any other number stops the installer as out of order (`sequence-invalid`), so
   a late answer to an earlier download cannot lead to an erase. After the write the installer restarts into the box only once the stick is
   out. `installerStatus` gives the public status page the step, whether the stick can come out, the
-  stop reason, the firmware or disk size problem and, for a too-old installer, the release's
-  version; never a disk id, the venue's name or typed text. The four waits are the spec's calls, in
+  stop reason, the disk size problem, the missing chip or Secure Boot only while the installer asks
+  about it and, for a too-old installer, the release's version; never a disk id, the venue's name or typed text. The four waits are the spec's calls, in
   one constant (`INSTALLER_TIMINGS_MS`).
 - `installer-network.mjs`: the network fallback's decisions. `nextNetworkStep` opens the
   installer's own Wi-Fi network (a hotspot) when no internet has been found after one minute, and
@@ -744,7 +747,7 @@ and progress figures; entering the master key on the reinstall screen to see the
 and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
-**Local installer screen (A2486, row 11).** Wait for A2511 and the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input, and its `installer-choice` event (`continue` or `power-off`) to the policy’s `choice`. Pass the box’s address to `installerScreen` for the code on the page that asks about a disk that is not locked (A2511). Pass `hotspotActive()` to `installerScreen` too: without it the installer's Wi-Fi code never appears. Draw the page again when an attempt to open the Wi-Fi ends. For a phone, pass `{ phone: true, language }` to `installerPage`, and accept only `continue` from it. Keep the venue name on the local screen.
+**Local installer screen (A2486, row 11).** Wait for the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input, and its `installer-choice` event (`continue` or `power-off`) to the policy’s `choice`. Pass the full web address of the box’s page, for example `http://192.168.1.20/`, to `installerScreen` as `address`, for the code on the page that asks about a disk that is not locked (A2511). Pass `hotspotActive()` to `installerScreen` too: without it the installer's Wi-Fi code never appears. Draw the page again when an attempt to open the Wi-Fi ends. For a phone, pass `{ phone: true, language }` to `installerPage`, and accept only `continue` from it. Keep the venue name on the local screen. Draw the row of language names with the shared `boxLanguageRow` (`apps/server/src/guide-pages.ts`), which needs Basque and the arrows’ hint first.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
 Row 8 supplies `createInstallerWifi({probe})` with an internet check returning the working interface
@@ -1049,7 +1052,8 @@ client. No screen calls them yet.
   `remove-usb`, `disk-write-cut` and `network-fallback` join `RIG_CASES` with the runner that can
   run them.
 - Slice 3's host service raises an alert on an installed box whose TPM or Secure Boot is off (the
-  owner's decision of 2026-11-03).
+  owner's decision of 2026-11-03). A disk marked as not locked gets no alert, only the line on Box
+  status (A2511).
 - The Linux pull request's translation file words `installer.waitron_found` when its `hardware` is
   set. Explain which disk issue prevents reinstallation while the installed box starts.
 - The Linux pull request's translation file sets the erase word (the spec's «BORRAR»), passed as
@@ -1588,7 +1592,7 @@ The owner's four answers: no reserved
 
 **Full-disk write stop (owner, 2026-10-21, A798-B slice 3, #1950):** refusing before the card reader on a full disk or a clock before 28-10-2024, and every till write once a save has failed for a full disk or the box started with less than 16 MiB free — the design's wider stop, which the owner chose on 2026-10-21.
 
-- **A box that already holds Waitron but has its TPM or Secure Boot switched off still starts (owner, 2026-11-03).** The stick starts the installed Waitron after 15 seconds so the venue keeps selling; the installer's message and the status page carry the setting that is off; slice 3's host service raises the alert; a reinstall on that box stays refused. Built as the installer's decision D2 in B3 PR 3 (`scripts/box/installer-policy.mjs`, #2426) and kept as built. The 15 seconds, two minutes, 60 seconds and one minute stay the spec's proposals; the owner was not asked about them. ([B3 PR 4's plan](../superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md), D13.)
+- **A box that already holds Waitron but has its TPM or Secure Boot switched off still starts (owner, 2026-11-03).** The stick starts the installed Waitron after 15 seconds so the venue keeps selling; the installer's message and the status page no longer name the setting that is off (lane P's drawing notes, 27 December 2026, not an owner decision); slice 3's host service raises the alert. A reinstall on that box was refused until 27 December 2026. Now the installer asks first, once the reinstall is confirmed ([A2511](#a2511-a-box-without-a-security-chip)). Built as the installer's decision D2 in B3 PR 3 (`scripts/box/installer-policy.mjs`, #2426) and kept as built. The 15 seconds, two minutes, 60 seconds and one minute stay the spec's proposals; the owner was not asked about them. ([B3 PR 4's plan](../superpowers/plans/2026-11-03-b3-4-name-tag-wifi-copy.md), D13.)
 - **B3 keeps slice 9b's clock requests on their wire and shell handler (B3 PR 7's D1; the lane's decision of 2026-11-05; kept by the watcher 2026-11-24, not asked).** They have landed, the start's time check and the clock set use them, and a box installed by `waitron.sh` has no Node on its host. B3's requests will share the socket, the one-line framing and `apps/server/src/box-host-client.ts`; the shell handler is to forward them to the Node host in slice 3's Linux pull request. The host knows its caller by the socket alone (D2): only root and the app's group can connect, one request per connection, so there is no token to replay; the server is to mint an ids-only actor from a session it authorised, and the host checks its form and logs it, and a compromised server can send any actor, as with slice 9b's requester. ([PR 7's plan](../superpowers/plans/2026-11-05-b3-7-host-protocol.md), D1, D2.)
 - **The box's network and screen routes send at most two requests to the host service at once, and refuse a third with `box_host.busy` rather than queue it (B3 PR 9's D7; the lane's decision of 2026-11-06; kept by the watcher 2026-11-24, not asked).** The host's socket serves four connections (`deploy/box/waitron-box.socket`, `MaxConnections=4`) and how many the clock side holds at once is not measured (PR 9's plan, finding 11). Two rather than one, so a page's read is not refused while a scan runs; refused rather than queued, so no request waits behind a change, which can hold its place for up to 20 seconds. Two places do not hold the total to four; what is still to measure on Linux is in [PR 9's plan](../superpowers/plans/2026-11-06-b3-9-host-routes.md), D7.
 - **The server-wide page check looks only at whether a change carries the dashboard's sign-in cookie, not at whether its session is live (A1371, 2026-11-06).** Checking the session would cost a database read on every change, and nothing but a browser sends that cookie: outside tests, its name appears only in `packages/server-kit/src/management-cookie.ts` and that package's index (a search of `apps`, `packages` and `scripts`, 2026-11-06), and `git grep` for it in Waitron Cloud's repository at `6eeb0d953` printed nothing. A change without the cookie passes, so a till on another server, Stripe's webhook and the print agent keep working. [Detail](../developers/conventions-data.md#a-change-carrying-the-dashboards-sign-in-cookie-is-checked-for-the-page-that-sent-it)

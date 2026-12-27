@@ -601,7 +601,7 @@ first start would close that, at the cost of rewriting every block; **my call: n
 the disk never leaves the box between the two steps. Slice 1 measures what the re-encryption would
 cost, so the call can be revisited with a number.
 **2026-12-27 (A2511):** somebody who adds the mark and the option of item 3 in that same window leaves
-the disk unlocked for good, and nothing says so until Box status shows it, which is not built.
+the disk unlocked for good. Only Box status then says that the disk is not locked.
 
 ### 7.4 Updates that change the start-up
 
@@ -913,7 +913,10 @@ every receipt anyway.
 
 > **2026-12-27 (A2511):** the refusals below, and in §5 step 2, §13, §16 and §19 item 2, are replaced. The
 > owner decided that the installer says what is missing and that anybody who steals the disk can read
-> everything on it, and then waits, with no time limit, for **Continue** or **Cancel**. It downloads
+> everything on it, and then waits, with no time limit, for **Continue** or **Cancel**. For such a box
+> this also replaces §1 goal 3 and anti-goal 2 (the installer asks one question, and the disk is not
+> locked), §5.2's "with no question", §5.6's "no action but the Wi-Fi form" (the phone's page also
+> offers **Continue**) and §15's "keeps Secure Boot on". It downloads
 > and erases nothing before **Continue**. **Cancel** switches the box off. A phone on the same network
 > offers only **Continue**. A box that already has Waitron starts as before; the page comes after
 > somebody confirms a reinstall. Built: the decisions and the page. Not connected to the installer yet.
