@@ -1347,6 +1347,7 @@ describe("menu-screen", () => {
       const confirmation = deleteRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-test=delete-confirm]",
       )!;
+      expect(deleteBody(el)).toBe("");
       expect(confirmation.disabled).toBe(true);
       expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
       expect(api.updateProductEditor).toHaveBeenCalledOnce();

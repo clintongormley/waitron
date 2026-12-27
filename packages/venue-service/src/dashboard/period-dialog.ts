@@ -41,6 +41,7 @@ import {
   rememberedColourChoices,
   type ColourUser,
 } from "./calendar-colours.js";
+import { menuWarning } from "./period-menu-warning.js";
 import { format } from "./hours-view.js";
 import { guideHref } from "./help-guide.js";
 import { t } from "./strings.js";
@@ -878,6 +879,7 @@ export class PeriodDialog extends LitElement {
             if (current()) this.changed("menuId", event.detail.value);
           }}
         ></wt-combobox>
+        ${menuWarning(this.menus, this.draft.menuId)}
         ${
           this.collectionAvailable
             ? html`<wt-combobox
@@ -903,6 +905,7 @@ export class PeriodDialog extends LitElement {
               ></wt-combobox>`
             : nothing
         }
+        ${menuWarning(this.menus, this.collectionAvailable ? this.draft.onlineMenu?.menuId : null)}
         <wt-combobox
           name="staffMenuIds"
           label=${t("opening.staff_menus")}

@@ -545,7 +545,7 @@ export class ProductsScreen extends LitElement {
                 : "product.delete_keeps_sales_and_name",
             ),
             offMenusSentence("product.off_menus", this.deletingMenus),
-          ].filter(Boolean),
+          ].filter((line) => line && !this.#liveMenuBlocksDelete),
           irreversible: this.#liveMenuBlocksDelete
             ? undefined
             : t("folders.delete_contents_warning"),
@@ -566,7 +566,7 @@ export class ProductsScreen extends LitElement {
         event.stopPropagation();
         if (!this.busy) this.#closeDelete();
       }}
-      >${deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
+      >${this.#liveMenuBlocksDelete ? nothing : deleteExtraListWarning(this.products, [target.id], this.extraLists)}</wt-delete-dialog
     >`;
   }
 

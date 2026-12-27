@@ -79,7 +79,14 @@ export interface OpeningHoursModel extends BusinessDayScheduleStatus {
   timeZone: string;
   clockReadable: boolean;
   dayCutover: string;
-  menus: readonly { id: string; name: string; active: boolean; includes: readonly string[] }[];
+  menus: readonly {
+    id: string;
+    name: string;
+    active: boolean;
+    /** Omitted once live, null without a scheduled release. */
+    firstSaleDay?: string | null;
+    includes: readonly string[];
+  }[];
   /** Ordered by `startsOn`. */
   seasons: readonly Season[];
   /** The season of the business day `at` falls in; null when the clock cannot be read or the venue has no seasons. */

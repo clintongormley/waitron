@@ -24,6 +24,7 @@ import {
   menuDocumentHash,
   NO_LIVE_FIELDS,
   publishMenu,
+  queueMenuPublication,
 } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
@@ -3785,5 +3786,20 @@ it("reports the counter's closed times alongside its collection hours", async ()
         menuId: v.menus["Deli takeaway"],
       },
     ]);
+  });
+});
+
+it("reports the first sale day in venue time until the queued release takes effect", async () => {
+  const v = await venue({ unpublished: ["Dinner", "Lunch"] });
+  await scoped(async (tx) => {
+    const id = v.menus.Dinner;
+    const { document } = await buildMenuDocument(tx, id);
+    const start = madrid("2027-06-01", "00:30");
+    await queueMenuPublication(tx, id, menuDocumentHash(document), start, "person-1", { at: AT });
+    const before = await readOpeningHoursModel(tx, AT);
+    expect(before.menus.find((m) => m.id === id)).toMatchObject({ firstSaleDay: "2027-06-01" });
+    expect(before.menus.find((m) => m.id === v.menus.Lunch)).toMatchObject({ firstSaleDay: null });
+    const due = await readOpeningHoursModel(tx, start);
+    expect(due.menus.find((m) => m.id === id)).not.toHaveProperty("firstSaleDay");
   });
 });

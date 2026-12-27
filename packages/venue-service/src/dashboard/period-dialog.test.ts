@@ -1554,3 +1554,34 @@ it("saves only zones still in the department after a live update", async () => {
   save(el).click();
   expect(writes.at(-1)).toMatchObject({ zoneMenus: [{ zoneId: "counter", menuId: "drinks" }] });
 });
+
+it("warns under each unpublished menu without preventing a seasonal save", async () => {
+  const el = await mount(true, (dialog) => {
+    dialog.period = { ...period, staffMenuIds: [] };
+    dialog.departmentId = dialog.collectionDepartmentId = "shop";
+    dialog.menus = [
+      menus[0]!,
+      { ...menus[1]!, firstSaleDay: null },
+      { ...menus[2]!, firstSaleDay: "2027-06-01" },
+    ];
+  });
+  const warnings = () =>
+    [...el.shadowRoot!.querySelectorAll("wt-banner[tone=warning]")].map((b) =>
+      b.textContent!.trim(),
+    );
+  expect(warnings()).toEqual([]);
+  await change(el, "menuId", { value: "deli" });
+  await change(el, "onlineMenu", { value: "drinks" });
+  expect(warnings()).toEqual([
+    "Deli is not on sale until 1 Jun 2027. Until then nothing can be ordered in this period.",
+    "Drinks is not published. Nothing can be ordered in this period until it is.",
+  ]);
+  expect(save(el).disabled).toBe(false);
+  const writes: unknown[] = [];
+  el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
+  save(el).click();
+  expect(writes).toMatchObject([{ menuId: "deli", onlineMenu: { menuId: "drinks" } }]);
+  await change(el, "onlineMenu", { value: "off" });
+  await change(el, "menuId", { value: "lunch" });
+  expect(warnings()).toEqual([]);
+});
