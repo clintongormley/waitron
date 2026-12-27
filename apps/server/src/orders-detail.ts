@@ -531,7 +531,25 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
     .innerJoin(latest, eq(latest.id, latestVersionIdSql(sql`${sales.id}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(persons, eq(persons.id, sales.operatorId))
-    .where(eq(sales.id, saleId));
+    .where(
+      or(
+        eq(sales.id, saleId),
+        // The standing invoice already has its own line with its credit.
+        inArray(
+          sales.id,
+          tx
+            .select({ id: saleReissues.invoiceSaleId })
+            .from(saleReissues)
+            .where(
+              and(
+                eq(saleReissues.originalSaleId, saleId),
+                sql`${saleReissues.invoiceSaleId} <> ${standingDocumentId(sql`${saleId}`, "invoice")}`,
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(desc(eq(sales.id, saleId)), sales.issuedAt, sales.id);
   const correctives = await tx
     .select({
       id: sales.id,
