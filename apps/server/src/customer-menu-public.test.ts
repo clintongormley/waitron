@@ -1884,6 +1884,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     tips: null,
     printed: false,
     split: null,
+    history: { payments: [], tips: "0.00" },
     payments: [],
     link: expect.stringMatching(/^[A-Za-z0-9_-]{88}\.[A-Za-z0-9_-]{43}$/),
   });
