@@ -1,3 +1,4 @@
+import { isBoxBrowser } from "@waitron/ui/src/box-browser.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
@@ -98,6 +99,7 @@ export class ResetThisBoxDialog extends LitElement {
       this.waiting = true;
       await waitForSetup(signal, this.setupUrl, () => {
         this.waiting = false;
+        if (!isBoxBrowser()) this.busy = false;
       });
     } catch (error) {
       if (signal.aborted) return;

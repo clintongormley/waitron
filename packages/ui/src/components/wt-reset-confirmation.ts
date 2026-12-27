@@ -1,3 +1,4 @@
+import { isBoxBrowser } from "../box-browser.js";
 import { html, nothing } from "lit";
 import type { RESET_BOX } from "@waitron/shared";
 import "./wt-input.js";
@@ -67,9 +68,7 @@ export function resetConfirmation({
 
 // Only this name is mapped to loopback by the launcher. After handover the tab can be on a peer.
 export function resetDestination(setupUrl: string, origin: string): string {
-  return navigator.userAgent === "WaitronBox" && origin === "https://waitron.local"
-    ? "/box-screen"
-    : setupUrl;
+  return isBoxBrowser() && origin === "https://waitron.local" ? "/box-screen" : setupUrl;
 }
 
 async function setupIsReady(signal: AbortSignal): Promise<boolean> {

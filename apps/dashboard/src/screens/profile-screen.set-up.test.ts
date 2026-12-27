@@ -127,6 +127,15 @@ it("starts a new authenticator each time, and hands the focus back when its wind
   expect(api.beginTotp).toHaveBeenCalledTimes(2);
 });
 
+it("on the box only an existing Google link can be removed", async ({ onTestFinished }) => {
+  const agent = vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue("WaitronBox");
+  onTestFinished(() => agent.mockRestore());
+  const { el } = await mount();
+  expect($(el, "[data-test=setup-google]")).toBeNull();
+  const linked = await mount({}, { ...PROFILE, hasGoogle: true });
+  expect(button(linked.el, "unlink-google").disabled).toBe(false);
+});
+
 it("goes straight to Google, with no window first", async () => {
   const { el, api, navigate } = await mount();
   await press(el, "setup-google");

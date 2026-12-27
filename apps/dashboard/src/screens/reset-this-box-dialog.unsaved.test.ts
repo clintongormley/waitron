@@ -64,7 +64,8 @@ it("leaves a refused reset in the dialog with the reason and lets the operator t
   });
 });
 
-it("keeps waiting without a manual link during a slow restart", async () => {
+it.each(["Chrome", "WaitronBox"])("waits through a slow reset on %s", async (agent) => {
+  vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
   const setupUrl = "/setup";
   const send = vi.fn<DashboardApi["resetThisBox"]>().mockResolvedValue({ setupUrl });
   const { el, root, field, confirm } = await mount(send);
@@ -79,6 +80,8 @@ it("keeps waiting without a manual link during a slow restart", async () => {
   expect(root.querySelector("[role=status]")?.textContent).toContain("restarting");
   expect(root.querySelector("a")).toBeNull();
 
+  const dialog = root.querySelector("wt-dialog")!;
+  expect(dialog.dismissible).toBe(false);
   await vi.advanceTimersByTimeAsync(60_000);
   await el.updateComplete;
   expect(statusRead.mock.calls.length).toBeGreaterThan(1);
@@ -92,6 +95,7 @@ it("keeps waiting without a manual link during a slow restart", async () => {
   expect(root.querySelector("a")).toBeNull();
   expect(root.querySelector("wt-input")).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
+  expect(dialog.dismissible).toBe(agent !== "WaitronBox");
 });
 
 it.each([

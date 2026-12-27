@@ -63,6 +63,7 @@ case "$FAIL" in
 esac`,
     { mode: 0o755 },
   );
+  stub("sleep", "exit 0");
   stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
   stub("chromium", 'cat "$HOME/.pki/nssdb/cert9.db"; [ "$FAIL" != crash ]');
 });
@@ -94,6 +95,7 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   expect(calls[1]).toContain("--cacert ");
   expect(calls[1]).toContain("https://waitron.local/box-screen");
   expect(calls[1]).toContain("Accept: text/html");
+  expect(calls.at(-3)).toContain("sleep 1");
   expect(calls.at(-2)).toContain("chromium --ozone-platform=wayland --kiosk");
   expect(calls.at(-2)).toContain("--hide-crash-restore-bubble");
   expect(calls.at(-2)).toContain(

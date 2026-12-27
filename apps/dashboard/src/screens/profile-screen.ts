@@ -1,3 +1,4 @@
+import { isBoxBrowser } from "@waitron/ui/src/box-browser.js";
 import { ProfileRead } from "./profile-read.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -110,7 +111,7 @@ export class ProfileScreen extends LitElement {
       this.#announceTab();
     },
     (value) => {
-      this.googleConfigured = value.configured;
+      this.googleConfigured = value.configured && !isBoxBrowser();
       this.privacyNoticeUrl = value.privacyNoticeUrl ?? "";
     },
   );
