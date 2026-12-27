@@ -64,9 +64,7 @@ it.each([
 async function outside(
   enabled: boolean,
   remoteAccessEnabled: boolean,
-  isRemote = false,
-  hasAuthenticator = true,
-  admin = true,
+  { isRemote = false, hasAuthenticator = true, admin = true, failSave = false } = {},
 ) {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
@@ -109,6 +107,9 @@ async function outside(
       return Response.json({ codes: ["RECOVERY"] });
     }
     if (url.endsWith("/outside-dashboard")) {
+      if (failSave && isRemote) throw new TypeError("Connection closed");
+      if (failSave)
+        return Response.json({ error: { code: "cloud.tunnel_unavailable" } }, { status: 422 });
       enabled = JSON.parse(String(options?.body)).enabled;
       writes.push(enabled);
       return Response.json({ outsideDashboardEnabled: enabled, isRemote });
@@ -151,7 +152,7 @@ it("shows people without an app before enabling, links the address and turns off
 });
 
 it("asks before closing the Dashboard used from outside", async () => {
-  const { root, button, writes, el } = await outside(true, true, true);
+  const { root, button, writes, el } = await outside(true, true, { isRemote: true });
   button.click();
   await el.updateComplete;
   expect(writes).toEqual([]);
@@ -164,7 +165,7 @@ it("asks before closing the Dashboard used from outside", async () => {
 });
 
 it("requests administrator sign-in here before revealing names", async () => {
-  const { root, button, el, writes } = await outside(false, true, false, true, false);
+  const { root, button, el, writes } = await outside(false, true, { admin: false });
   let asked = false;
   el.addEventListener("admin-sign-in", () => {
     asked = true;
@@ -176,7 +177,7 @@ it("requests administrator sign-in here before revealing names", async () => {
 });
 
 it("returns from authenticator setup on cancel and after recovery codes without enabling automatically", async () => {
-  const { root, button, writes } = await outside(false, true, false, false);
+  const { root, button, writes } = await outside(false, true, { hasAuthenticator: false });
   button.click();
   const setup = () => root.getElementById("outside-setup");
   const account = () => root.querySelector("dashboard-profile-screen")?.shadowRoot;
@@ -199,4 +200,17 @@ it("returns from authenticator setup on cancel and after recovery codes without 
   }
   await expect.poll(() => root.getElementById("outside-confirm")).not.toBeNull();
   expect(writes).toEqual([]);
+});
+
+it.each([true, false])("shows the switch error (closing %s)", async (closing) => {
+  const { root, button } = await outside(closing, true, { isRemote: closing, failSave: true });
+  button.click();
+  const confirm = () => root.getElementById("outside-confirm");
+  await expect.poll(confirm).not.toBeNull();
+  confirm()!.click();
+  const error = () =>
+    root.getElementById("outside-question")?.querySelector("wt-form-actions")?.error;
+  await expect
+    .poll(error)
+    .toBe(closing ? "The connection has closed." : codeMessage("cloud.tunnel_unavailable"));
 });

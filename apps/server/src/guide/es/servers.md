@@ -497,6 +497,10 @@ y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
+Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Configura tu aplicación de autenticación si se te pide. Revisa quién sigue sin aplicación y confirma. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
+
+Si desactivas **Panel fuera del restaurante**, se cierran las sesiones externas y la carta en línea sigue disponible. Si desactivas **Acceso remoto**, se desactivan ambos. Cuando vuelvas a activar el acceso remoto, activa el panel por separado.
+
 En un servidor en modo Preparación, abre **Sistema → Servicios
 Cloud** y elige **Iniciar sesión en Waitron Cloud**. Usa tu cuenta de Cloud. La misma pestaña
 vuelve al servidor para conectar tu local. Deja esa pestaña abierta. Si la conexión se interrumpe,
@@ -539,8 +543,7 @@ En el servidor principal, abre **Sistema → Servicios Cloud**, desactiva **Acce
 y confirma con **Desactivar**. Elige **Cancelar** para mantenerlo activado.
 Los demás servicios de Cloud siguen conectados.
 
-El estado bajo **Acceso remoto** es la opción que has guardado. Abre la dirección del personal para
-comprobar si puedes conectarte; esta página no prueba esa conexión. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
+El estado bajo **Acceso remoto** es la opción que has guardado. Si un cambio falla, revisa la opción guardada y elige **Actualizar estado** para volver a intentar la conexión. **Más → Detener el acceso a Cloud** es la opción aparte
 que detiene todos los servicios de Cloud.
 
 Si durante cinco minutos el servidor detecta que es posible que los clientes no puedan abrir tu carta en línea, la campana te avisa e **Ir a Servicios Cloud** abre esta página.

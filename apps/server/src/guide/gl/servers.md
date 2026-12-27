@@ -211,6 +211,10 @@ Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, 
 
 ## Activa ou desactiva o acceso remoto do persoal {#remote-access}
 
+Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Configura a túa aplicación de autenticación se cha pide. Revisa quen segue sen aplicación e confirma. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
+
+Se desactivas **Panel fóra do restaurante**, péchanse as sesións externas e a carta en liña segue dispoñible. Se desactivas **Acceso remoto**, desactívanse ambos. Cando volvas activar o acceso remoto, activa o panel por separado.
+
 Nun servidor en modo Preparación, abre **Sistema → Servizos na nube** e escolle **Inicia sesión en Waitron Cloud**. Inicia sesión coa conta de Cloud que xa tes. A mesma pestana volve ao servidor para conectar o teu local. Déixaa aberta. Se se interrompe a conexión, volve escoller **Inicia sesión en Waitron Cloud** na mesma pestana. Se a pechaches e Waitron indica que a solicitude anterior segue activa, agarda a que caduque antes de volver intentalo.
 
 Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local**. Revisa o nome e o enderezo gardados en **Local** e os datos fiscais en **Negocio**. Despois volve intentalo.
@@ -237,7 +241,7 @@ No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso
 e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.
 Os demais servizos de Cloud seguen conectados.
 
-O estado baixo **Acceso remoto** indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
+O estado baixo **Acceso remoto** indica a opción que gardaches. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
 Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
 

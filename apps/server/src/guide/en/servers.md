@@ -447,6 +447,10 @@ same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 
+To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Set up your authenticator app if asked. Check who still needs an app and confirm. Open the address under the switch to sign in.
+
+Turning off **Dashboard outside the restaurant** ends outside sessions but leaves the online menu available. Turning off **Remote access** turns off both. When you turn remote access back on, turn the Dashboard on separately.
+
 On a Preparation box, open **System → Cloud services** and choose **Sign in to
 Waitron Cloud**. Sign in with your existing Cloud account. The same browser tab returns to the
 box to connect your venue. Keep that tab open. If the connection stops, choose **Sign in to
@@ -485,8 +489,7 @@ the Dashboard will close here too. Keep the box’s local address handy.
 On the main box, open **System → Cloud services**, switch off **Remote access** and confirm
 with **Turn off**. Choose **Cancel** to keep it on. Your other Cloud services stay connected.
 
-The state under **Remote access** is your saved choice. Open your staff address to check whether
-you can connect; this page does not test that connection. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
+The state under **Remote access** is your saved choice. If a change fails, check the saved choice and choose **Refresh status** to retry the connection. **More → Stop Cloud access** is the separate stop for all Cloud services.
 
 If the box finds for five minutes that customers may be unable to open your online menu, the bell warns you and **Go to Cloud services** opens this page.
 
