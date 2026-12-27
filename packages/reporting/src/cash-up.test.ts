@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import {
+  billAdvances,
   billKeptTips,
+  billPayments,
   CORE_MIGRATIONS,
   invoiceSeries,
   tenders,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { NodeId, SeriesId } from "@waitron/shared";
@@ -654,5 +658,95 @@ describe("computeCashUp — bill payments and their refunds", () => {
         cashTakings: "20.00",
       },
     ]);
+  });
+});
+
+describe("a card asked for one day and received the next", () => {
+  const asked = "2026-08-04T20:00:00.000Z";
+  const received = "2026-08-05T10:00:00.000Z";
+
+  async function lateCard(openedAt = "2026-08-04T18:00:00.000Z") {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    await suite.db
+      .update(workingOrders)
+      .set({ trustedOpenedAt: openedAt })
+      .where(eq(workingOrders.id, orderId));
+    const id = await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "card", applied: "10.00", state: "received", at: received, askedAt: asked },
+    );
+    return { orderId, id };
+  }
+  const closedByTheBox = (workingOrderId: string, issuedAt: string) =>
+    seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      source: "business_day_close",
+      issuedAt,
+      total: "40.00",
+      lines: [{ vatRate: "10.00", lineTotal: "40.00" }],
+      workingOrderId,
+    });
+  const days = async () => [
+    (await run()).tenderTotal,
+    (await run({ businessDay: "2026-08-05" })).tenderTotal,
+  ];
+
+  it("counts on the day it was received", async () => {
+    await lateCard();
+    expect(await days()).toEqual(["0.00", "10.00"]);
+  });
+
+  it("counts on the day it was asked for once the box closes its bill", async () => {
+    const { orderId } = await lateCard();
+    await closedByTheBox(orderId, received);
+    expect(await days()).toEqual(["10.00", "0.00"]);
+  });
+
+  it("counts on the day it was received when the box had closed its bill before", async () => {
+    const { orderId } = await lateCard();
+    await closedByTheBox(orderId, "2026-08-05T03:01:00.000Z");
+    expect(await days()).toEqual(["0.00", "10.00"]);
+  });
+
+  it("counts on the day it was received when the box closes a bill opened after it was asked for", async () => {
+    const { orderId } = await lateCard("2026-08-05T09:00:00.000Z");
+    await closedByTheBox(orderId, "2026-08-06T03:01:00.000Z");
+    expect(await days()).toEqual(["0.00", "10.00"]);
+  });
+
+  it("counts on the day it was asked for on a copy of a copy of the bill the box closed", async () => {
+    const { orderId, id } = await lateCard();
+    await closedByTheBox(orderId, received);
+    const change = (id: string, set: Partial<typeof workingOrders.$inferInsert>) =>
+      suite.db.update(workingOrders).set(set).where(eq(workingOrders.id, id));
+    let from = orderId;
+    for (const number of [2, 3]) {
+      const { orderId: copy } = await seedOpenOrder(suite.db, venue, number);
+      await change(from, { status: "placed" });
+      await change(copy, { reopenedFrom: from });
+      await change(from, { status: "abandoned" });
+      await suite.db
+        .update(billPayments)
+        .set({ workingOrderId: copy })
+        .where(eq(billPayments.id, id));
+      from = copy;
+    }
+    expect(await days()).toEqual(["10.00", "0.00"]);
+  });
+
+  it("counts on the day it was received when it has its own receipt", async () => {
+    const { orderId, id } = await lateCard();
+    await closedByTheBox(orderId, received);
+    const advanceSaleId = await seedSale(suite.db, venue, {
+      invoiceNumber: 2,
+      issuedAt: received,
+      total: "10.00",
+      lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+    });
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: orderId, advanceSaleId, billPaymentId: id });
+    expect(await days()).toEqual(["0.00", "10.00"]);
   });
 });

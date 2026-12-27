@@ -23,7 +23,7 @@ export const galicianSales = {
   "sales.outside_source": "Orixe",
   "sales.outside_machine": "Datáfono",
   "sales.outside_operation": "Número de operación",
-  "sales.outside_state": "Estado actual",
+  "sales.outside_state": "Estado",
   "sales.outside_refund_total": "Devolucións completadas",
   "sales.outside_refunded": "Devolto",
   "sales.outside_connected_account": "Esta conta de SumUp",

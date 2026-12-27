@@ -1490,14 +1490,22 @@ describe("POST /management-api/payments/bill-payments/:id/attest", () => {
     });
   });
 
-  it("dates a confirmed receipt at the provider row's settled time", async () => {
+  it("reports a receipt confirmed on a later day when it is confirmed, and lists the provider row's settled time", async () => {
     const v = await setup();
-    const id = await strandBillPayment(v, await openOrder(v), { kind: "captured", amount: "1.20" });
+    const orderId = await openOrder(v);
+    const id = await strandBillPayment(v, orderId, { kind: "captured", amount: "1.20" });
+    const before = Date.now();
 
     const res = await post(v, attestPath(id), { outcome: "received", note: NOTE, pin: "1234" });
 
     expect(res.status).toBe(200);
-    expect(await receivedAtOf(id)).toBe("2026-09-27T10:00:00.000Z");
+    const receivedAt = Date.parse((await receivedAtOf(id))!);
+    expect(receivedAt).toBeGreaterThanOrEqual(before);
+    expect(receivedAt).toBeLessThanOrEqual(Date.now());
+    const { payments: listed } = await withTransaction(suite.db, (tx) =>
+      readBillBalance(tx, orderId, { now: null }),
+    );
+    expect(listed.map((payment) => payment.receivedAt)).toEqual(["2026-09-27T10:00:00.000Z"]);
   });
 
   it("dates a confirmed receipt at the attestation when the provider row carries no settled time", async () => {

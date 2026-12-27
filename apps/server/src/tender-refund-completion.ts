@@ -59,6 +59,7 @@ export async function completeRefundReservation(
       paymentRef: await steps.manualPaymentRef!(refund),
       amount: centsToDecimal(refund.appliedAmount + refund.tipAmount),
       authorizedBy: refund.authorizedBy!,
+      at: reading.instant,
     });
   }
   if (refund.method !== "card" || refund.manual) {

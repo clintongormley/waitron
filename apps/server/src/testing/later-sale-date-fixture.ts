@@ -73,6 +73,14 @@ export function closeBillOnNextDay(
   });
 }
 
+/** The dates of the invoice record filed for the sale. */
+export function recordDates(venue: Pick<BillVenue, "db">, saleId: string) {
+  const [record] = venue.db.all<{ operationDate: string | null; issueDate: string }>(sql`
+    select fecha_operacion as operationDate, fecha_expedicion_factura as issueDate
+    from verifactu_records where sale_id = ${saleId}`);
+  return record!;
+}
+
 /** What the order's sale stored, printed and filed, and the VAT rate of each of its lines. */
 export async function filedFor(venue: BillVenue, orderId: string) {
   const [sale] = await venue.db
@@ -82,22 +90,25 @@ export async function filedFor(venue: BillVenue, orderId: string) {
   const ticket = await withTransaction(venue.db, (tx) =>
     readTransactionReceipt(venue.backend, tx, venue.cfg, sale!.id),
   );
-  const [record] = venue.db.all<{ operationDate: string | null; issueDate: string }>(sql`
-    select fecha_operacion as operationDate, fecha_expedicion_factura as issueDate
-    from verifactu_records where sale_id = ${sale!.id}`);
   const rates = (
     await venue.db
       .select({ rate: saleLines.vatRate })
       .from(saleLines)
       .where(eq(saleLines.saleId, sale!.id))
   ).map((line) => line.rate);
-  return { supplyDay: sale!.supplyDay, issuedAt: sale!.issuedAt, ticket, record: record!, rates };
+  return {
+    supplyDay: sale!.supplyDay,
+    issuedAt: sale!.issuedAt,
+    ticket,
+    record: recordDates(venue, sale!.id),
+    rates,
+  };
 }
 
 /** A pending card bill payment whose provider row captured it, each row dated as given: the card
  * row created at `card`, settled at `settled` (default `card`), carrying the provider's checkout
  * start `checkoutStartedAt` when given, and, when `resolved`, the resolution Stripe's check writes
- * for a card it found later. */
+ * for a card it found later. With `ownReceipt`, the payment asks for its own simplified invoice. */
 export async function capturedPending(
   venue: BillVenue,
   billId: string,
@@ -108,6 +119,7 @@ export async function capturedPending(
     settled?: string;
     checkoutStartedAt?: string;
     resolved?: boolean;
+    ownReceipt?: boolean;
   },
 ): Promise<{ billPaymentId: string; paymentId: string }> {
   const paymentRef = `captured-${randomUUID()}`;
@@ -127,6 +139,7 @@ export async function capturedPending(
         source: "device",
         deviceId: venue.deviceId,
         createdAt: dated.bill,
+        ...(dated.ownReceipt === true ? { ownReceipt: true, invoiceType: "F2" as const } : {}),
       })
       .returning({ id: billPayments.id });
     await insertCapturedPayment(tx, {

@@ -12,6 +12,7 @@ import type { GrossLines } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { civilDateOf } from "@waitron/reporting";
 import { closeOfDayEnd } from "./close-of-day.js";
+import { receivedOnEarlierDay } from "./trading-day.js";
 import { issueMoment, type IssueAdvances, type IssueMoment } from "./issue-moment.js";
 
 /** The card row's columns {@link cardSaleMoment} reads. */
@@ -40,6 +41,13 @@ export function cardSaleMoment(card: CardTiming): string | null {
   if (card.providerCheckoutStartedAt !== null) return card.providerCheckoutStartedAt;
   if (card.settledAt === null) return null;
   return card.resolutionOutcome === null ? card.settledAt : card.createdAt;
+}
+
+/** The `received_at` of a card payment taken at `movedAt` and completed at `now`: then, or `now` when
+ * that business day is over, so that confirming it leaves a finished day's report as written. */
+export async function reportedAt(tx: Transaction, movedAt: Date, now: Date): Promise<string> {
+  const moved = movedAt.toISOString();
+  return (await receivedOnEarlierDay(tx, moved, now)) ? now.toISOString() : moved;
 }
 
 /**

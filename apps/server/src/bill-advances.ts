@@ -119,12 +119,14 @@ export async function issueAdvance(
   const applied = centsToDecimal(payment.applied);
   const tip = centsToDecimal(payment.tip);
   const receivedAt = new Date(payment.receivedAt!);
+  const card = await findPaymentByBillPayment(tx, payment.id);
+  const movedAt = new Date(card?.settledAt ?? receivedAt);
 
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const reading = clock.now();
   deps.backend.assertRecordableAt(reading);
   const zone = await readIssueZone(tx, cfg);
-  const paidOn = localCalendarDate(receivedAt, timeZoneOffsetMinutes(zone, receivedAt));
+  const paidOn = localCalendarDate(movedAt, timeZoneOffsetMinutes(zone, movedAt));
 
   const [order] = await tx
     .select({
@@ -188,15 +190,12 @@ export async function issueAdvance(
   await tx
     .insert(billAdvances)
     .values({ workingOrderId, advanceSaleId: saleId, billPaymentId: payment.id, orderLabel });
-  if (payment.method === "card") {
-    const card = await findPaymentByBillPayment(tx, payment.id);
-    if (card !== undefined)
-      await associatePaymentWithSale(tx, {
-        provider: card.provider,
-        paymentRef: card.paymentRef,
-        saleId,
-      });
-  }
+  if (card !== undefined)
+    await associatePaymentWithSale(tx, {
+      provider: card.provider,
+      paymentRef: card.paymentRef,
+      saleId,
+    });
   if ("customerPayment" in cfg) {
     await deliverCustomerReceipt(tx, deps, cfg, saleId);
     return { saleId };

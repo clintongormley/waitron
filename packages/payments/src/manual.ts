@@ -71,12 +71,13 @@ export async function recordManualCardPayment(
  */
 export async function recordManualRefund(
   tx: Transaction,
-  params: { paymentRef: string; amount: Decimal; authorizedBy?: string },
+  params: { paymentRef: string; amount: Decimal; authorizedBy?: string; at: Date },
 ): Promise<PaymentRow> {
   return recordRefund(tx, {
     provider: MANUAL_PROVIDER,
     paymentRef: params.paymentRef,
     amount: params.amount,
     authorizedBy: params.authorizedBy,
+    at: params.at,
   });
 }

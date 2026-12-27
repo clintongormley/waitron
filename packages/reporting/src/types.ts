@@ -227,7 +227,7 @@ export interface CloseCounts {
   voids: number;
 }
 
-/** Bills whose order was settled in the business day; `total` sums their invoices as issued. */
+/** Bills whose order was settled in the business day, one reopened since included; `total` sums their invoices as issued. */
 export interface ClosedBills {
   count: number;
   total: Decimal;

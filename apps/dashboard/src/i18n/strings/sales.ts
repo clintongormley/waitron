@@ -13,7 +13,7 @@ export const catalanSales = {
   "sales.outside_source": "Origen",
   "sales.outside_machine": "Terminal",
   "sales.outside_operation": "Número d’operació",
-  "sales.outside_state": "Estat actual",
+  "sales.outside_state": "Estat",
   "sales.outside_refund_total": "Devolucions completades",
   "sales.outside_refunded": "Retornat",
   "sales.outside_connected_account": "Aquest compte de SumUp",

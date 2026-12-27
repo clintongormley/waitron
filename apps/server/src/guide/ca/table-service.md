@@ -158,8 +158,8 @@ Per a un cobrament ordinari al Taulell, introdueix el nom del terminal a mà. Fe
 quin compte ha rebut el pagament si el local té SumUp connectat.
 
 Pots consultar aquests detalls a **Vendes i cobraments** quan selecciones un sol dia. **Altres terminals de
-pagament** mostra l’estat actual dels pagaments i els reemborsaments efectuats, encara que hagin canviat més tard.
-**Descarrega per a la gestoria (XLSX)** inclou un full separat amb aquests pagaments, seleccionats per
+pagament** mostra l’estat de cada pagament i els reemborsaments efectuats tal com eren al final d’aquell dia.
+**Descarrega per a la gestoria (XLSX)** inclou un full separat amb aquests pagaments tal com són ara, seleccionats per
 data del calendari i segons el dia natural.
 
 A **Comprova els pagaments amb targeta**, dins de **Vendes i impostos**, selecciona la capçalera **Comparació de SumUp** per comprovar un dia natural en el

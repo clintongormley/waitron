@@ -18,14 +18,15 @@ export async function computeDepartmentClosedBills(tx: Transaction, input: Daily
     from working_orders wo
     join sales s on s.working_order_id = wo.id
     left join departments d on d.id = s.receipt_department_id
-    where wo.settled_at is not null
+    left join bill_reopenings open on open.working_order_id = wo.id and open.closed_at is null
+    where coalesce(wo.settled_at, open.settled_at_before) is not null
       and ${window(sql`case
         when s.source = 'business_day_close' and s.total = 0 and not exists (
           select 1 from bill_payments p
           join refunds r on r.bill_payment_id = p.id
           where p.working_order_id = wo.id and r.state = 'completed' and r.completed_at > s.issued_at
         ) then wo.trusted_opened_at
-        else wo.settled_at
+        else coalesce(wo.settled_at, open.settled_at_before)
       end`)}
       ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
     group by s.receipt_department_id

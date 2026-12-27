@@ -144,6 +144,8 @@ describe("a bill payment completed on a later day files the day it was accepted"
     });
 
     expect(retained.status).toBe(200);
+    const [{ receivedAt }] = await venue.db.select().from(billPayments);
+    expect(receivedAt).toBe(COMPLETED);
     expect(await statusOf(venue, billId)).toBe("settled");
     const { supplyDay, ticket, record } = await filedFor(venue, billId);
     expect(supplyDay).toBe("2026-03-14");

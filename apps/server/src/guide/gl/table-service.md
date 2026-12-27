@@ -173,8 +173,8 @@ Nun pagamento normal de Mostrador, escribe o nome do datáfono. Se o local ten S
 indica en **Tarxeta cobrada en (opcional)** en que conta se recibiu o pagamento.
 
 Para consultar estes datos, escolle un só día en **Vendas e cobramentos**. En **Outros datáfonos**
-ves o estado actual do pagamento e as devolucións realizadas, aínda que cambiasen despois.
-**Descarga para a asesoría (XLSX)** inclúe unha folla á parte con estes pagamentos. A selección
+ves o estado de cada pagamento e as devolucións realizadas tal como estaban ao final dese día.
+**Descarga para a asesoría (XLSX)** inclúe unha folla á parte con estes pagamentos tal como están agora. A selección
 faise por día natural, sen aplicar a hora de cambio de xornada.
 
 En **Vendas e impostos**, abre **Comproba os pagamentos con tarxeta** e escolle a cabeceira

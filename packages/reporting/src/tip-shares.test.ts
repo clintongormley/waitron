@@ -1,6 +1,13 @@
 import { seedRefundableSale, seedTenderRefund } from "../test/tender-refund-fixtures.js";
 import { expect, it } from "vitest";
-import { billKeptTips, CORE_MIGRATIONS, workingOrderLines, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import {
+  billKeptTips,
+  CORE_MIGRATIONS,
+  workingOrderLines,
+  workingOrders,
+  withTransaction,
+} from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { centsToDecimal } from "@waitron/shared";
@@ -8,6 +15,7 @@ import {
   seedBillPayment,
   seedBillRefund,
   seedOpenOrder,
+  seedSale,
   seedVenueWithSeries,
 } from "../test/fixtures.js";
 import { computeDailyClose } from "./daily-close.js";
@@ -244,4 +252,77 @@ it("traces a refund after invoicing to the bill payment before cutover", async (
     }),
   );
   expect(rows).toMatchObject([{ tip: -200, refundId, orderId, paidAt }]);
+});
+
+it("counts a late card's tip, and its return, by the day its payment counts on once the box closes the bill", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const askedAt = "2026-08-04T20:00:00.000Z";
+  const received = "2026-08-05T10:00:00.000Z";
+  await db
+    .update(workingOrders)
+    .set({ trustedOpenedAt: "2026-08-04T18:00:00.000Z" })
+    .where(eq(workingOrders.id, orderId));
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method: "card", applied: "10.00", tip: "2.00", state: "received", at: received, askedAt },
+  );
+  await seedBillRefund(
+    db,
+    { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+    { applied: "0.00", tip: "2.00", state: "completed", at: "2026-08-06T10:00:00.000Z" },
+  );
+  const tips = (businessDay: string) =>
+    withTransaction(db, async (tx) =>
+      (
+        await tipMovements(tx, {
+          businessDay,
+          timeZone: "Europe/Madrid",
+          dayCutover: "05:00",
+          cutoverChanges: [],
+          nodeIds: [venue.nodeId],
+        })
+      ).map(({ tip, movedAt, paidAt }) => ({ tip, movedAt, paidAt })),
+    );
+  expect(await tips("2026-08-05")).toEqual([{ tip: 200, movedAt: received, paidAt: received }]);
+  await seedSale(db, venue, {
+    invoiceNumber: 1,
+    source: "business_day_close",
+    issuedAt: received,
+    total: "40.00",
+    lines: [{ vatRate: "10.00", lineTotal: "40.00" }],
+    workingOrderId: orderId,
+  });
+  expect(await tips("2026-08-04")).toEqual([{ tip: 200, movedAt: askedAt, paidAt: askedAt }]);
+  expect(await tips("2026-08-05")).toEqual([]);
+  expect(await tips("2026-08-06")).toEqual([
+    { tip: -200, movedAt: "2026-08-06T10:00:00.000Z", paidAt: askedAt },
+  ]);
+});
+
+it("traces a tip given back after the box's invoice to the day its late card counts on", async () => {
+  const { db } = suite;
+  const venue = await seedVenueWithSeries(db);
+  const { orderId } = await seedOpenOrder(db, venue, 1);
+  const askedAt = "2026-08-04T20:00:00.000Z";
+  const at = "2026-08-05T10:00:00.000Z";
+  await db.update(workingOrders).set({ trustedOpenedAt: "2026-08-04T18:00:00.000Z" });
+  const card = { method: "card", applied: "10.00", tip: "5.00", at } as const;
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { ...card, state: "received", askedAt },
+  );
+  const closed = { ...card, invoiceNumber: 1, billPaymentId, closedOrderId: orderId };
+  const sale = await seedRefundableSale(db, venue, closed);
+  const back = "2026-08-06T10:00:00.000Z";
+  const refund = { applied: "0.00", tip: "5.00", state: "completed" } as const;
+  await seedTenderRefund(db, sale, { ...refund, createdAt: back, at: back });
+  const input = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
+  const rows = await withTransaction(db, (tx) =>
+    tipMovements(tx, { ...input, businessDay: "2026-08-06" }),
+  );
+  expect(rows).toMatchObject([{ tip: -500, movedAt: back, paidAt: askedAt }]);
 });

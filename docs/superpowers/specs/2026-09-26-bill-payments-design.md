@@ -275,6 +275,9 @@ whose net applied plus net tip is above zero (`tenders_amount_ck` refuses a zero
 | `settled_at` | `received_at`: when the money moved, not when the invoice was issued |
 | `bill_payment_id` | `id` |
 
+(2026-12-26, A2458: for a card confirmed after its business day ended, `received_at`, and so
+`settled_at`, is when it was confirmed; see §9a.)
+
 The coverage trigger then holds by construction: the tenders sum to the sum of net applied plus the
 net tips, and the sum of net applied equals the bill's total (§7). The reviewer of this design
 checked the tender shapes with a `node:sqlite` probe that copied the three tender checks and the
@@ -1073,6 +1076,10 @@ moved, an invoice issued the NEXT day would add the €50.00 retroactively to a 
 | `tenders` with `bill_payment_id` NULL (today's single-payment sales) | `tenders.settled_at` | the sale's | `amount` | `tip_amount` |
 | `bill_payments` `received` | `received_at` | the payment's `till_id` | `applied + tip` | `tip` |
 | `bill_payment_refunds` `completed` | `completed_at` | the refund's `till_id` | −(`applied_amount + tip_amount`) | −`tip_amount` |
+
+(2026-12-26, A2458: `received_at` is now the day a card payment is reported. One confirmed after its
+business day ended counts when it is confirmed. If the day close then issues its bill's sale, it
+counts by `created_at`, the day the card was asked for. See `docs/backlog/fiscal.md`.)
 
 - **No double counting:** a tender with `bill_payment_id` set is NOT counted; its money was counted
   when the bill payment was received. Issuing the invoice therefore changes no day's cash-up.

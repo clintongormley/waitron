@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { CORE_MIGRATIONS, withTransaction, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  billReopenings,
+  CORE_MIGRATIONS,
+  sales,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedBillPayment,
@@ -110,6 +117,32 @@ describe("department closed bills", () => {
 
     expect(await run()).toEqual({ count: 0, total: "0.00" });
     expect(await run({ businessDay: NEXT_DAY })).toEqual({ count: 1, total: "100.00" });
+  });
+
+  it("keeps a bill reopened the next day on the day it was first settled", async () => {
+    const orderId = await bill(venue, 1, { total: "100.00", issuedAt: noon, settledAt: noon });
+    await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "cash", applied: "100.00", state: "received", at: noon },
+    );
+    const [payment] = await suite.db.select().from(billPayments);
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
+    await suite.db.insert(billReopenings).values({
+      workingOrderId: orderId,
+      reopenedBy: payment!.requestedBy!,
+      reopenedAt: nextNoon,
+      reopenedVersionId: sale!.id,
+      statusBefore: "settled",
+      settledAtBefore: noon,
+    });
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "open", settledAt: null })
+      .where(eq(workingOrders.id, orderId));
+
+    expect(await run()).toEqual({ count: 1, total: "100.00" });
+    expect(await run({ businessDay: NEXT_DAY })).toEqual({ count: 0, total: "0.00" });
   });
 
   it("counts a zero-total bill settled by the automatic close on its opening day", async () => {

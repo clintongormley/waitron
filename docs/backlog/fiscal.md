@@ -1307,6 +1307,28 @@ refused (`sale.correction_breakdown_invalid`, A2463)._
   list until staff refund the extra. The day close will correct it once lane F's
   [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md) piece 3c lands._
 
+**A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
+written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
+VAT return still counts each invoice in the period it belongs to. A day counts as written when it ends (the plan's
+reading, cleared by the watcher, as is the rule below). A card payment of the night before that is confirmed the
+next day, a bill reopened the next day and money given back the next day on a separate card terminal no longer change
+the old day's sales, money or bills closed, unless the box itself then closes the bill.
+
+- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill, whose
+  sale counts on the day the bill was opened, the payment counts on the day it was asked for: beside the sale, unless that
+  was a day between the two. The report decides this as it is read (`packages/reporting/src/cash-up.ts`). A payment with its own receipt stays on that
+  receipt's day. A drawer's list still shows when the card was confirmed.
+- Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
+  card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
+  1 January drops from €10.00 received to €0.00. The box closing a bill also puts the invoice number on the old day's
+  separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
+- Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
+  So can Best sellers, when a bill is reopened again on a later day
+  ([limit](dashboard.md#decisions-and-deliberate-limits)).
+- Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the
+  new rate. The watcher (26 December, 16:42) wants the rate of the day the guest paid, which articles 75.Dos and 90.Dos
+  of the VAT law say.
+
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 
 **A corrective or credit that takes a bill to zero prints one line per VAT rate (A1884; owner,

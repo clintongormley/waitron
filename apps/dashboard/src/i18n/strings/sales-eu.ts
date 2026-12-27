@@ -13,7 +13,7 @@ export const basqueSales = {
   "sales.outside_source": "Jatorria",
   "sales.outside_machine": "Datafonoa",
   "sales.outside_operation": "Eragiketa-zenbakia",
-  "sales.outside_state": "Uneko egoera",
+  "sales.outside_state": "Egoera",
   "sales.outside_refund_total": "Egindako itzulketak",
   "sales.outside_refunded": "Itzulita",
   "sales.outside_connected_account": "SumUp kontu hau",

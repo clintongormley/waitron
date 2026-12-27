@@ -99,6 +99,23 @@ function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
   }
 }
 
+/** When payment `bp` counts: when it was received. Where the close of day then issued its bill's sale,
+ * which counts on the day the bill was opened, when it was asked for instead; not one with its own
+ * receipt, whose sale is that receipt. Reopening a bill can carry its payments to a copy, so the sale
+ * is looked for on the bills this one was reopened from too; a copy's own sale counts on the day the
+ * copy was opened, so it moves no payment asked for before. Slow: ask only when needed. */
+const COUNTED_AT = sql`case when exists (
+    with recursive bills(id) as (
+      select bp.working_order_id
+      union select o.reopened_from from working_orders o join bills on o.id = bills.id
+        where o.reopened_from is not null)
+    select 1 from bills join sales closed on closed.working_order_id = bills.id
+      join working_orders opened on opened.id = bills.id
+      where closed.source = 'business_day_close' and closed.issued_at >= bp.received_at
+        and opened.trusted_opened_at <= bp.created_at
+  ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
+  then bp.created_at else bp.received_at end`;
+
 export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
   const window = businessDayRangeWindow({
     ...input,
@@ -117,12 +134,13 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
       union all
       select bp.source, bp.device_id, bp.method, ${receivedBeforeTip(sql`bp`)} + bp.tip,
         bp.tip - (select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = bp.id),
-        null, bp.working_order_id, 0, bp.id, null, bp.received_at, bp.requested_by, bp.received_at
+        null, bp.working_order_id, 0, bp.id, null, ${COUNTED_AT}, bp.requested_by, ${COUNTED_AT}
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and bp.method <> 'booking_advance'
-        and ${window(sql`bp.received_at`)}
+        and (${window(sql`bp.received_at`)} or ${window(sql`bp.created_at`)})
+        and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
       select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at
@@ -134,7 +152,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
       select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, null, bp.working_order_id,
-        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end, bp.id, r.id, bp.received_at, bp.requested_by, r.completed_at
+        case when r.method = 'cash' and bp.method = 'card' then r.applied_amount + r.tip_amount else 0 end, bp.id, r.id, ${COUNTED_AT}, bp.requested_by, r.completed_at
       from refunds r
       join bill_payments bp on bp.id = r.bill_payment_id
       join working_orders wo on wo.id = bp.working_order_id
@@ -144,7 +162,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
       union all
       select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount, r.sale_id, bp.working_order_id,
         case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
-        coalesce(bp.id, t.id), r.id, coalesce(bp.received_at, t.settled_at), coalesce(bp.requested_by, original.operator_id), r.completed_at
+        coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), r.completed_at
       from refunds r
       left join tenders t on t.id = r.tender_id
       left join bill_payments bp on bp.id = t.bill_payment_id

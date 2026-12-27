@@ -17,6 +17,8 @@ export async function seedRefundableSale(
     at: string;
     invoiceNumber: number;
     billPaymentId?: string;
+    /** The bill whose sale this is, issued by the close of day. */
+    closedOrderId?: string;
     vatRate?: string;
     base?: string;
     receipt?: Parameters<typeof seedSale>[2]["receipt"];
@@ -25,6 +27,10 @@ export async function seedRefundableSale(
   const saleId = await seedSale(db, venue, {
     invoiceNumber: input.invoiceNumber,
     ...(input.receipt && { receipt: input.receipt }),
+    ...(input.closedOrderId && {
+      source: "business_day_close",
+      workingOrderId: input.closedOrderId,
+    }),
     issuedAt: input.at,
     total: input.applied,
     lines: [{ vatRate: input.vatRate ?? "0.00", lineTotal: input.base ?? input.applied }],

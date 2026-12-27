@@ -113,6 +113,7 @@ describe("recordManualRefund", () => {
         paymentRef: paid.paymentRef,
         amount: decimal("20.00"),
         authorizedBy,
+        at: new Date("2026-12-31T19:00:00.000Z"),
       }),
     );
     expect(refunded.state).toBe("refunded");
@@ -121,8 +122,9 @@ describe("recordManualRefund", () => {
       provider: string;
       amount: number;
       authorized_by: string | null;
+      created_at: string;
     }>(sql`
-      select payments.provider, payment_refunds.amount, authorized_by from payment_refunds
+      select payments.provider, payment_refunds.amount, authorized_by, payment_refunds.created_at from payment_refunds
       join payments on payments.id = payment_refunds.payment_id where payments.payment_ref = ${paid.paymentRef}
     `);
     expect(rows.rows).toHaveLength(1);
@@ -130,6 +132,7 @@ describe("recordManualRefund", () => {
       provider: "manual",
       amount: 2000,
       authorized_by: authorizedBy,
+      created_at: "2026-12-31T19:00:00.000Z",
     });
   });
 
