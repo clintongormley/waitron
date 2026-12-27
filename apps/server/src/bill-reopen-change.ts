@@ -152,8 +152,10 @@ export async function changeSinceLastClose(
   options: { dishesOnly?: true; asked?: boolean } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
-  const advances = options.dishesOnly ? noAdvances() : await advancesAtClose(tx, cfg, billId);
   const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
+  const advances = options.dishesOnly
+    ? noAdvances()
+    : await advancesAtClose(tx, cfg, billId, returned.closedThere);
   const invoice = await priceForIssuance(tx, deps.clock, deps.backend, cfg, billId, {
     asked: options.asked ?? !options.dishesOnly,
     offSaleToo: options.dishesOnly,

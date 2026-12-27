@@ -244,6 +244,7 @@ files:
 - apps/server/src/give-back-read.ts
 - apps/server/src/overpaid-bills*.ts
 - apps/server/src/party-bill-reopen.ts
+- apps/server/src/return-both-corrected.test.ts
 - apps/server/src/sale-payments.ts
 - apps/server/src/till-party-bills.ts
 - apps/till/src/api/floor-api.ts

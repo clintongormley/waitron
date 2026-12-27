@@ -29,15 +29,18 @@ export function advancesWithin(
 
 export const noAdvances = (): BillAdvances => ({ credits: new Map(), payments: new Map() });
 
-/** What closing the reopened bill takes off for its advances: all of them, or at the day close no
- * more than the meal comes to, less the goodwill given on the bill, which stays given. */
+/** What closing the reopened bill takes off for its advances: all of them, or at the day close, or
+ * when another box already closed it (`closedThere`), as its own day close may have, no more than the
+ * meal comes to, less the goodwill given on the bill, which stays given. */
 export async function advancesAtClose(
   tx: Transaction,
   cfg: TradingContext & Partial<Pick<SaleOriginConfig, "origin">>,
   billId: string,
+  closedThere = false,
 ): Promise<BillAdvances> {
   const advances = await readBillAdvances(tx, [billId]);
-  if (cfg.origin?.source !== "business_day_close" || !advances.credits.has(billId)) return advances;
+  const cut = closedThere || cfg.origin?.source === "business_day_close";
+  if (!cut || !advances.credits.has(billId)) return advances;
   const { meal } = await readBillFigures(tx, billId, advances);
   const charged = Math.max(0, decimalToCents(meal) - goodwillCents(tx, billId));
   return advancesWithin(advances, billId, centsToDecimal(charged));
