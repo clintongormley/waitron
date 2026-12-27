@@ -524,6 +524,24 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
   }
 
   if (admission.kind === "resolution") {
+    if (admission.retry) {
+      const retry = await changeState(rooted, (state) =>
+        state.level === "normal" ? { ...state, setupRetried: true } : state,
+      ).catch(() => undefined);
+      if (retry?.after.setupRetried && !retry.before.setupRetried) {
+        (deps.exit ?? DEFAULT_EXIT)(0);
+        return;
+      }
+    } else if (
+      admission.retry === false &&
+      (await deps.readRecoveryState(rooted.stateDir)).setupRetried
+    ) {
+      await persistState(rooted, (state) => {
+        const next = { ...state };
+        delete next.setupRetried;
+        return next;
+      });
+    }
     const port = httpPortFrom(deps.baseEnv);
     await deps.serveRecovery(admission.app, {
       stateDir: admission.roots.stateDir,

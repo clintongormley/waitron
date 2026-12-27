@@ -9,6 +9,7 @@ import { writeFileDurable } from "./fs-atomic.js";
 export type RecoveryLevel = "normal" | "recovery";
 
 export interface RecoveryState {
+  setupRetried?: true;
   failures: number;
   level: RecoveryLevel;
   lastErrorCode: string | null;
@@ -102,6 +103,7 @@ export async function readRecoveryState(stateDir: string): Promise<RecoveryState
     // The page turns the kind into wording through a closed table, so only a member of the set
     // is kept.
     const kind = VENUE_HOLDER_KINDS.find((known) => known === raw.holderKind);
+    if (raw.setupRetried === true) state.setupRetried = true;
     if (kind !== undefined) state.holderKind = kind;
     if (refused) {
       state.refused = true;
@@ -182,6 +184,7 @@ export function stayedUpClear(current: RecoveryState): RecoveryState {
 
 function sameState(a: RecoveryState, b: RecoveryState): boolean {
   return (
+    a.setupRetried === b.setupRetried &&
     a.failures === b.failures &&
     a.clears === b.clears &&
     a.lastErrorCode === b.lastErrorCode &&

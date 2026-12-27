@@ -1,3 +1,8 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
@@ -27,22 +32,59 @@ import { readBoxPublicCa } from "./box-tls-repair.js";
 import type { Statfs } from "./free-bytes.js";
 import { START_FREE_SPACE_FLOOR, lowestFreeBytes } from "./start-space.js";
 
-async function needsResolution(host: ReturnType<typeof createFirstSetupModuleHost>) {
+async function canOpen(file: string) {
+  if (!(await lstat(file)).isFile()) return false;
+  // Even a readable rollback journal can belong to an older copy of this database.
+  const journal = await lstat(file + JOURNAL_SUFFIX).catch((error: unknown) => {
+    if (errnoOf(error) !== "ENOENT") throw error;
+  });
+  if (journal && (!journal.isFile() || journal.size > 0)) return false;
+  return true;
+}
+
+async function needsResolution(
+  host: ReturnType<typeof createFirstSetupModuleHost>,
+  roots: FirstSetupRoots,
+  held = false,
+) {
   const pair = await host.store.readResumable();
   if (pair === null) return { claimed: false, unresolved: false };
-  const inspection = await host.resolution.inspectFirstSetupDatabase();
-  const unresolved = pair.publicationComplete
-    ? inspection.database !== "occupied"
-    : inspection.database !== "no-venue-rows" ||
-      [
-        "activation-started",
-        "committed",
-        "publication",
-        "complete",
-        "uncertain",
-        "abandoned",
-      ].includes(pair.state.status);
-  return { claimed: true, unresolved };
+  const file = join(roots.venueDir, VENUE_FILE);
+  const unresolvedSetup = { claimed: true, unresolved: true };
+  if (!(await canOpen(file))) return unresolvedSetup;
+  if (pair.publicationComplete) return { claimed: true, unresolved: false };
+  const inspect = () => host.resolution.inspectFirstSetupDatabase();
+  let inspection = await inspect();
+  if (["unknown", "unreadable", "corrupt"].includes(inspection.database)) {
+    const hold = held ? undefined : await lockVenueDatabase(roots.venueDir);
+    try {
+      if (!held && !(await canOpen(file))) return unresolvedSetup;
+      const url = pathToFileURL(file);
+      url.searchParams.set("mode", "rw");
+      const db = new DatabaseSync(url);
+      try {
+        db.prepare("select name from sqlite_schema limit 1").get();
+      } finally {
+        db.close();
+      }
+      inspection = await inspect();
+    } catch {
+      return { ...unresolvedSetup, retry: true };
+    } finally {
+      hold?.release();
+    }
+  }
+  const unresolved =
+    inspection.database !== "no-venue-rows" ||
+    [
+      "activation-started",
+      "committed",
+      "publication",
+      "complete",
+      "uncertain",
+      "abandoned",
+    ].includes(pair.state.status);
+  return { claimed: true, unresolved, retry: false };
 }
 
 export async function resolveFirstSetupEntry(
@@ -204,7 +246,8 @@ async function resolveLegacyFirstSetupEntry(
     };
   }
   const canonical = roots;
-  const resolution = async () => ({
+  const resolution = async (retry?: boolean) => ({
+    retry,
     kind: "resolution" as const,
     ...(await resolutionApp(canonical, environment, requestRestart, log, spare)),
     roots: canonical,
@@ -212,9 +255,9 @@ async function resolveLegacyFirstSetupEntry(
   const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
   let claimed = false;
   try {
-    const admission = await needsResolution(host);
+    const admission = await needsResolution(host, roots);
     claimed = admission.claimed;
-    if (admission.unresolved) return resolution();
+    if (admission.unresolved) return resolution(admission.retry);
   } catch {
     return resolution();
   }
@@ -226,7 +269,7 @@ async function resolveLegacyFirstSetupEntry(
       if (!claimed) return body(false);
       const hold = await lockVenueDatabase(roots.venueDir);
       try {
-        if ((await needsResolution(host)).unresolved)
+        if ((await needsResolution(host, roots, true)).unresolved)
           throw new AppError("setup.attempt_uncertain", {});
         return await body(true);
       } finally {
