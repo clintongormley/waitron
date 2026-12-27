@@ -32,6 +32,8 @@ import {
   saleId as brandSaleId,
   thousandthsToDecimal,
 } from "@waitron/shared";
+import { OLD_BOX_DATA_WORDS } from "../../src/i18n/old-box-data.js";
+import { readRefundableTenders } from "../../src/tender-refund-balance.js";
 import { listOrders } from "../../src/orders-list.js";
 import { readOrderDetail } from "../../src/orders-detail.js";
 import { nodeBackend, seedSales } from "./seed-sales.js";
@@ -327,6 +329,13 @@ describe("seedSales", () => {
           .from(saleLines)
           .where(eq(saleLines.saleId, row.saleId!))
           .orderBy(saleLines.lineNo);
+        const cards = detail.payments.filter((p) => p.method === "card");
+        if (cards.length) {
+          const tenders = await readRefundableTenders(tx, row.saleId!);
+          expect(tenders.filter((t) => t.method === "card")).toMatchObject(
+            cards.map((p) => ({ manual: true, appliedRemaining: p.applied })),
+          );
+        }
         orders.push({ row, detail, filed });
       }
       return orders;
@@ -352,8 +361,17 @@ describe("seedSales", () => {
     `),
     ).toEqual([]);
     expect(suite.db.all(sql`select id from drawer_entries`)).toEqual([]);
+    expect(
+      suite.db.all(sql`
+      select r.id from refunds r join bill_payments p on p.id = r.bill_payment_id
+      join sales s on s.working_order_id = p.working_order_id
+      where r.completed_at is not s.issued_at
+    `),
+    ).toEqual([]);
     const returns = histories.flat().flatMap((payment) => payment.refunds);
-    expect(returns).toMatchObject([{ method: "cash", state: "completed" }]);
+    expect(returns).toMatchObject([
+      { method: "cash", state: "completed", reason: OLD_BOX_DATA_WORDS.es.paymentKinds.refund },
+    ]);
     expect(decimalToCents(returns[0]!.applied)).toBeGreaterThan(0);
     for (const { row, detail } of read) {
       let kept = 0;

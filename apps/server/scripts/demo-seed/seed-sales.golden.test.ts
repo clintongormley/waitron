@@ -8,7 +8,7 @@ process.env.TZ = "Europe/Madrid";
  * its bill, method and amount. Stop on a mismatch. Never re-record to make it pass.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -237,9 +237,6 @@ describe("seedSales on a Spanish venue", () => {
     vi.useRealTimers();
 
     const actual = await readPracticeSales();
-    if (process.env["WAITRON_WRITE_GOLDEN"] === "1") {
-      writeFileSync(FIXTURE, `${JSON.stringify(actual, null, 2)}\n`);
-    }
     const golden = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
       sales: { invoice_number: string }[];
       tenders: { method: string; amount: number; bill_payment_id: null }[];

@@ -1006,19 +1006,28 @@ describe("the box that started a card payment", () => {
     expect(await nodeOf(row!.id)).toEqual([{ nodeId: venue.cfg.nodeId }]);
   });
 
-  it("records a hand-keyed card under this box's node id", async () => {
+  it("records the hand-keyed card on this box and ignores a demo source sent by a till", async () => {
     const billId = await tabWithDishes("Seafood rice");
     const paid = await pay(billId, {
       kind: "contribution",
       amount: "10.00",
       method: "card",
       entry: "manual",
+      ...{ source: "demo_seed", deviceId: null },
       applied: "10.00",
       tip: "0.00",
     });
     expect(paid.status).toBe(200);
     const [row] = await paymentRows(venue, billId);
     expect(await nodeOf(row!.id)).toEqual([{ nodeId: venue.cfg.nodeId }]);
+    expect(
+      await inTx(venue, (tx) =>
+        tx
+          .select({ source: payments.source, deviceId: payments.deviceId })
+          .from(payments)
+          .where(eq(payments.billPaymentId, row!.id)),
+      ),
+    ).toEqual([{ source: "device", deviceId: venue.deviceId }]);
   });
 });
 

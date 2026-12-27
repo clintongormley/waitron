@@ -12,10 +12,16 @@ import { withIssuanceTransaction } from "@waitron/core";
 // the past.
 
 import { listAdminHolders } from "@waitron/identity";
-import { storeBillPayment, readHeld, partPaymentTenders } from "../../src/bill-payment-rows.js";
+import {
+  linkBillCardPaymentsToSale,
+  storeBillPayment,
+  readHeld,
+  partPaymentTenders,
+} from "../../src/bill-payment-rows.js";
 import { insertRefundReservation } from "../../src/tender-refund-reservation.js";
 import { completeRefundReservation } from "../../src/tender-refund-completion.js";
-import { overpaidRefundReason } from "../../src/i18n/bill-refund.js";
+import { OLD_BOX_DATA_WORDS } from "../../src/i18n/old-box-data.js";
+import { recordManualCardPayment } from "@waitron/payments";
 import { billPaymentFingerprint } from "../../src/bill-payment-fingerprint.js";
 import { fingerprint } from "../../src/parties.js";
 import { eq } from "drizzle-orm";
@@ -58,6 +64,7 @@ import {
   nodeId as brandNodeId,
   seriesId as brandSeriesId,
   jobOrigin,
+  outputLanguage,
   workingOrderId as brandWorkingOrderId,
   type DatedRate,
 } from "@waitron/shared";
@@ -340,7 +347,7 @@ export async function seedSales(
 
       const createdAt = instant.toISOString();
       const requestedBy = admin!.id;
-      const pay = (method: "cash" | "card", cents: number) => {
+      const pay = async (method: "cash" | "card", cents: number) => {
         const applied = centsToDecimal(cents);
         const req = {
           kind: "contribution" as const,
@@ -351,7 +358,7 @@ export async function seedSales(
           tendered: method === "cash" ? applied : undefined,
         };
         const allocation = { applied, tip: decimal("0.00") };
-        return storeBillPayment(tx, req, allocation, {
+        const payment = await storeBillPayment(tx, req, allocation, {
           ...origin,
           workingOrderId,
           requestedBy,
@@ -360,6 +367,18 @@ export async function seedSales(
           state: "received",
           fingerprint: billPaymentFingerprint({ ...req, ...allocation }),
         });
+        if (method === "card") {
+          await recordManualCardPayment(tx, {
+            origin,
+            workingOrderId,
+            requestedBy,
+            nodeId,
+            amount: applied,
+            settledAt: instant,
+            billPaymentId: payment.id,
+          });
+        }
+        return payment;
       };
       const cents = decimalToCents(total);
       const half = Math.floor(cents / 2);
@@ -368,13 +387,12 @@ export async function seedSales(
         await pay("card", cents - half);
       } else if (half > 0 && index === inputs.length - 2) {
         const payment = await pay("cash", half);
-        await pay("card", cents);
         const fields = {
           billPaymentId: payment.id,
           method: "cash" as const,
           submissionId: newRowId(),
           appliedAmount: half,
-          reason: overpaidRefundReason(invoiceLocale),
+          reason: OLD_BOX_DATA_WORDS[outputLanguage(invoiceLocale)].paymentKinds.refund,
           requestedBy,
           authorizedBy: requestedBy,
           createdAt,
@@ -385,6 +403,7 @@ export async function seedSales(
           { ...fields, fingerprint: fingerprint(fields) },
         );
         await completeRefundReservation(tx, {}, clock.now(), refund);
+        await pay("card", cents);
       } else await pay(method, cents);
 
       const input: RecordSaleInput = {
@@ -405,7 +424,8 @@ export async function seedSales(
         clock,
       };
 
-      await recordSale(tx, backend, input);
+      const { saleId } = await recordSale(tx, backend, input);
+      await linkBillCardPaymentsToSale(tx, workingOrderId, saleId);
       await tx
         .update(workingOrders)
         .set({ status: "settled", settledAt: instant.toISOString() })

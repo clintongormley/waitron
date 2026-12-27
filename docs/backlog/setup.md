@@ -614,9 +614,10 @@ DONE (#1324, 2026-10-07).** A pack's `demo.dataSet` is optional; a pack whose id
 `casa-delgado-es` under its own identity, with English the default content language and English
 staff names (`demoDataSetFor`, `demoLanguagesFor`, `apps/server/scripts/demo-seed/data-set.ts`).
 `seedSales` takes its backend from the composition's fiscal seat (`fiscalSlot(...).makeBackend`)
-instead of building `VerifactuBackend` itself; a Spanish demo's practice sales are pinned row for
-row by `apps/server/scripts/demo-seed/seed-sales.golden.test.ts`, and a United Kingdom venue's
-are ordinary sales with no fiscal record. No real pack reaches the fallback today. Known limits,
+instead of building `VerifactuBackend` itself. A United Kingdom venue's practice sales have no
+fiscal record. Since A2525 (2026-12-27), `apps/server/scripts/demo-seed/seed-sales.golden.test.ts`
+compares Spanish invoices, lines, fiscal records and submissions row for row. It derives the
+expected payments from the captured totals and checks each link to the bill. Known limits,
 not built: practice sales sit at fixed hours chosen for a Madrid business day, stamped with the
 host's offset; they carry Spain's VAT rates, as every till sale does whatever the country
 (`packages/shared/src/menu-document/vat-rates.ts`); and the guard holds a pack offered for Prepare or Live to
