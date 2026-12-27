@@ -229,7 +229,8 @@ describe("till-schedule-screen", () => {
   );
 
   it("stops accepting and offering a selected shift when it starts", async () => {
-    const api = stubApi();
+    const gift = { ...swaps[0], fromShift: shifts[0], toShiftId: null, toShift: null };
+    const api = stubApi({ listMySwaps: vi.fn().mockResolvedValue([gift]) });
     const { el } = await mount(api);
     await setSelect(el, 'wt-combobox[name="cover-shift"]', "s1");
     vi.mocked(Date.now).mockReturnValue(Date.parse(shifts[0]!.startsAt));
@@ -243,7 +244,7 @@ describe("till-schedule-screen", () => {
   it.each([
     ["swap.shift_unavailable", [{ ...swaps[0], toShift: null }]],
     ["swap.started", []],
-    ["swap.suspended", []],
+    ["swap.not_acceptable", []],
     ["swap.not_found", []],
   ] as const)("refreshes a stale offer after %s", async (code, refreshed) => {
     const api = stubApi({

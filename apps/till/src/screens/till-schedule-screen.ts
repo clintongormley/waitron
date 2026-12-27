@@ -400,12 +400,7 @@ export class TillScheduleScreen extends LitElement {
       async (error) => {
         const code = (error as { code?: string }).code ?? "server.internal";
         this.noticeCode = code;
-        if (
-          ["swap.shift_unavailable", "swap.not_found", "swap.started", "swap.suspended"].includes(
-            code,
-          )
-        )
-          await this.#reload();
+        if (code.startsWith("swap.")) await this.#reload();
       },
     );
   }
