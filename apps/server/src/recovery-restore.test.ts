@@ -230,6 +230,7 @@ it("answers the discard's own page in the person's language when its answer fail
   expect(body).toContain('<html lang="es-ES">');
   expect(body).toContain(`<title>${words.move}`);
   expect(body).toContain(`<p>${words.done}</p>`);
+  expect(body).toContain('history.replaceState(null, "", "/")');
   expect(render).toHaveBeenCalledOnce();
   expect(onFinished).toHaveBeenCalledOnce();
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_draw_failed", {});

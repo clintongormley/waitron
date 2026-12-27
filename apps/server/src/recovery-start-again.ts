@@ -294,10 +294,14 @@ export function movedFolder(setAside: { state: string; venue: string }): string 
 
 /** Drawn without the page's `render`, for a recorded Move whose answer page failed to draw. */
 export function movedPage(locale: SupportedLocale, folder: string): Promise<string> {
-  return renderBoxFormAnswer(locale, (lang) => ({
-    title: RECOVERY_PAGE_WORDS[lang].heading,
-    body: `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[lang].moved(folder))}</p>\n`,
-  }));
+  return renderBoxFormAnswer(
+    locale,
+    (lang) => ({
+      title: RECOVERY_PAGE_WORDS[lang].heading,
+      body: `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[lang].moved(folder))}</p>\n`,
+    }),
+    true,
+  );
 }
 
 function keptPage(locale: SupportedLocale): Promise<string> {

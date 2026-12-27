@@ -155,6 +155,10 @@ async function failedLive() {
 }
 const BACK = "https://box.test/recovery-api/go-live/back";
 const right = { body: { choice: "move", password: PASSWORD } };
+const CAUSE = "<p>Waitron could not start.</p>";
+const OWN_ADDRESS = 'history.replaceState(null, "", "/")';
+/** The value of the control that takes the focus. */
+const focused = (html: string) => / value="([^"]*)"[^>]* autofocus/.exec(html)?.[1];
 
 /** The invoice name of the restaurant in `folder`, and its records in the order of their chain. */
 async function records(folder = "") {
@@ -219,7 +223,12 @@ it(
     const [kept, first] = [await records(), await records(NEW)];
     const { ask, restarted } = await failedLive();
 
-    expect(await ask(BACK, right)).toMatchObject({ status: 200 });
+    const done = await ask(BACK, right);
+    expect(done.status).toBe(200);
+    expect(done.html).toContain("Waitron is starting again in Preparation");
+    expect(done.html).not.toContain("<h2>Go back to Preparation</h2>");
+    expect(done.html).not.toContain(CAUSE);
+    expect(done.html).toContain(OWN_ADDRESS);
     await vi.waitFor(() => expect(restarted).toHaveBeenCalledWith(0));
     expect((await start()).files).toEqual(practice);
     expect(existsSync(at("go-live"))).toBe(false);
@@ -370,13 +379,20 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   const lostPack = "The new recovery pack stops working.";
   expect((await ask(form)).html).not.toContain(lostPack);
   await removePackNote(box.stateDir);
-  expect((await ask(form)).html).toContain(lostPack);
+  const opened = (await ask(form)).html;
+  expect(opened).toContain(`going live.</p><p>${lostPack}</p>`);
+  expect(opened).toContain(`${CAUSE}\n<h2>Go back to Preparation</h2>`);
+  expect(focused(opened)).toBe("keep");
+  expect(focused((await ask(home)).html)).toBeUndefined();
 
   const wrong = { body: { choice: "move", password: "not hers" } };
-  expect(await ask(BACK, wrong)).toEqual({
-    status: 403,
-    html: expect.stringContaining("The administrator password could not be verified."),
-  });
+  const { status, html } = await ask(BACK, wrong);
+  expect(status).toBe(403);
+  expect(html).toContain("That password does not belong to an active administrator.");
+  expect(html).toContain(CAUSE);
+  expect(html.match(/ autofocus/g)).toHaveLength(1);
+  expect(html).toMatch(/<input[^>]* autofocus/);
+  expect(html).not.toContain(OWN_ADDRESS);
   expect((await ask(BACK.replace("https", "http"), right)).status).toBe(403);
   expect((await ask(BACK, { ...right, origin: "https://elsewhere.test" })).status).toBe(403);
   expect(await ask(BACK, { body: { choice: "keep" } })).toMatchObject({ status: 200 });

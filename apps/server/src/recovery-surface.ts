@@ -258,6 +258,10 @@ function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string 
   return detailRow(page.freeSpace(amount));
 }
 
+const causeLine = (title: string) => `<p>${escapeHtml(title)}</p>\n`;
+const shownTime = (at: string, locale: SupportedLocale) =>
+  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
+
 function renderPage(
   deps: RecoveryDeps,
   log: LogView,
@@ -281,9 +285,7 @@ function renderPage(
         : page.status(state.level, state.failures);
   const lastError = page.lastError(
     state.lastErrorCode ?? page.noCode,
-    state.lastFailureAt !== null && Number.isFinite(Date.parse(state.lastFailureAt))
-      ? formatAbsoluteTime(state.lastFailureAt, locale)
-      : (state.lastFailureAt ?? page.noTime),
+    state.lastFailureAt === null ? page.noTime : shownTime(state.lastFailureAt, locale),
   );
   const tail = log.hidden
     ? `<p>${escapeHtml(page.logHidden)}</p>`
@@ -295,15 +297,14 @@ function renderPage(
   const lastFailure =
     log.lastFailure === null
       ? ""
-      : `<h2>${escapeHtml(page.lastFailure(log.lastFailure.at))}</h2>
+      : `<h2>${escapeHtml(page.lastFailure(shownTime(log.lastFailure.at, locale)))}</h2>
 <pre>${escapeHtml(log.lastFailure.detail)}</pre>
 `;
   // The retry form sits above the details section: the operator's action is the point of the page.
   // A settled `answer` (a finished Move) takes the place of the operator text and the retry form.
   const lead =
     answer ??
-    `<p>${escapeHtml(text.title)}</p>
-<p>${escapeHtml(text.action)}</p>
+    `${causeLine(text.title)}<p>${escapeHtml(text.action)}</p>
 ${section}${RETRY_FORM}
 <button${secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
 </form>
@@ -486,7 +487,11 @@ export function recoveryApp(deps: RecoveryDeps) {
   };
   const draw = async (view: EnvironmentView) => addBookings(await drawBase(view), view);
   const drawGoBack = async (view: EnvironmentView) => {
-    const drawn = await renderGoBack(failedStart!, view);
+    const drawn = await renderGoBack(
+      failedStart!,
+      view,
+      causeLine(operatorText(deps.state)[view.locale].title),
+    );
     if ("line" in drawn) {
       const base = await draw({ locale: view.locale, secure: view.secure });
       return { ...base, body: base.body.replace(RETRY_FORM, `${drawn.line}${RETRY_FORM}`) };
@@ -498,9 +503,15 @@ export function recoveryApp(deps: RecoveryDeps) {
     (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: EnvironmentView) =>
       addBookings(await render(view), { locale: view.locale, secure: view.secure });
   const formAnswer =
-    <View extends { locale: SupportedLocale }>(render: (view: View) => Promise<BoxMessage>) =>
+    <View extends { locale: SupportedLocale; message?: StartAgainView["message"] }>(
+      render: (view: View) => Promise<BoxMessage>,
+    ) =>
     (view: View) =>
-      renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
+      renderBoxFormAnswer(
+        view.locale,
+        (locale) => render({ ...view, locale }),
+        view.message?.kind === "moved",
+      );
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
   if (failedStart) {
     mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);

@@ -131,10 +131,14 @@ export function mountRestoreDiscard(
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
       completedPage: (locale: SupportedLocale) =>
-        renderBoxFormAnswer(locale, (lang) => ({
-          title: RESTORE_DISCARD_WORDS[lang].move,
-          body: `<p>${escapeHtml(RESTORE_DISCARD_WORDS[lang].done)}</p>`,
-        })),
+        renderBoxFormAnswer(
+          locale,
+          (lang) => ({
+            title: RESTORE_DISCARD_WORDS[lang].move,
+            body: `<p>${escapeHtml(RESTORE_DISCARD_WORDS[lang].done)}</p>`,
+          }),
+          true,
+        ),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

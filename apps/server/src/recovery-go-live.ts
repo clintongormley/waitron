@@ -13,7 +13,11 @@ import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
 import { BOX_LANGUAGE, formLine, renderBoxFormAnswer } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS, GO_BACK_WORDS } from "./i18n/recovery-actions.js";
+import {
+  BOOKINGS_RECOVERY_WORDS,
+  ENVIRONMENT_RECOVERY_WORDS,
+  GO_BACK_WORDS,
+} from "./i18n/recovery-actions.js";
 import { GENERIC_WORDS } from "./i18n/recovery-page.js";
 import type { Logger } from "./logger.js";
 import {
@@ -48,14 +52,16 @@ export async function renderGoBackOpener(
 ): Promise<string> {
   if (!(await offered(roots, secure))) return "";
   const href = escapeHtml(`/?${BOX_LANGUAGE}=${locale}&${GO_BACK_QUERY}`);
-  return `<p><a class="box-button danger" href="${href}">${escapeHtml(GO_BACK_WORDS[locale].move)}</a></p>
+  return `<p class="reset-offer"><a class="box-button danger" href="${href}">${escapeHtml(GO_BACK_WORDS[locale].move)}</a></p>
 `;
 }
 
-/** `lead` takes the place of the page's forms; `line` is drawn above them. */
+/** `lead` takes the place of the page's forms and starts with `cause`, the line naming why the
+ * start failed, until the choice is made; `line` is drawn above the forms. */
 export async function renderGoBack(
   { roots }: FailedStartDeps,
   view: AdministratorView,
+  cause: string,
 ): Promise<{ lead: string } | { line: string }> {
   const { locale, message } = view;
   const text = GO_BACK_WORDS[locale];
@@ -72,10 +78,13 @@ export async function renderGoBack(
     ...view,
     path: PATH,
     passwordId: "go-back-password",
-    text: { ...shared, ...text, detail: packGiven ? `${text.detail} ${text.pack}` : text.detail },
+    text: { ...shared, ...text, wrong: BOOKINGS_RECOVERY_WORDS[locale].wrong },
+    ...(packGiven ? { secureDetail: text.pack } : {}),
+    focusStop: true,
     completed: text.done,
   });
-  return { lead: `<h2>${escapeHtml(text.move)}</h2>\n${section}` };
+  if (message?.kind === "moved") return { lead: section };
+  return { lead: `${cause}<h2>${escapeHtml(text.move)}</h2>\n${section}` };
 }
 
 export function mountGoBack(
@@ -95,10 +104,14 @@ export function mountGoBack(
       unexpectedFailure: "failed",
       onFinished,
       completedPage: (locale) =>
-        renderBoxFormAnswer(locale, (lang) => ({
-          title: GO_BACK_WORDS[lang].move,
-          body: `<p>${escapeHtml(GO_BACK_WORDS[lang].done)}</p>`,
-        })),
+        renderBoxFormAnswer(
+          locale,
+          (lang) => ({
+            title: GO_BACK_WORDS[lang].move,
+            body: `<p>${escapeHtml(GO_BACK_WORDS[lang].done)}</p>`,
+          }),
+          true,
+        ),
       choose: async (authorize) => {
         await goBackToPractice(roots, hasSold(roots), async () =>
           authorize(await readRestoreAdminVerifiers(practice).catch(() => [])),

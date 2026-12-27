@@ -161,6 +161,8 @@ export function renderEnvironmentSection(input: {
   passwordId?: string;
   secureDetail?: string;
   variant?: "secondary" | "danger";
+  /** Gives Stop the focus when the form opens. */
+  focusStop?: boolean;
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
@@ -203,7 +205,7 @@ export function renderEnvironmentSection(input: {
 <p>${passwordInput(passwordError === "" ? "" : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
 ${error === "" ? "" : formLine(error)}
-<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate>${escapeHtml(text.stop)}</button>
+<p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;
 }

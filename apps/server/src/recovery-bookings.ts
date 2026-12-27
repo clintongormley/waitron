@@ -102,10 +102,14 @@ export function mountBookingsRecovery(
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
       completedPage: (locale) =>
-        renderBoxFormAnswer(locale, (lang) => ({
-          title: BOOKINGS_RECOVERY_WORDS[lang].move,
-          body: `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[lang].done)}</p>`,
-        })),
+        renderBoxFormAnswer(
+          locale,
+          (lang) => ({
+            title: BOOKINGS_RECOVERY_WORDS[lang].move,
+            body: `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[lang].done)}</p>`,
+          }),
+          true,
+        ),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {
