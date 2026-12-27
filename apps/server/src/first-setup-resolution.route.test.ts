@@ -564,17 +564,15 @@ it.each([
       const recovery = join(f.stateDir, RECOVERY_STATE_FILE);
       if (scenario === "interrupted") await mkdir(recovery);
       if (scenario === "full" || scenario === "copy error") {
-        using _copy = vi
-          .spyOn(copies, "copyVenueFiles")
-          .mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+        using copy = vi.spyOn(copies, "copyVenueFiles");
+        copy.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
         expect(await (await send()).json()).toMatchObject({
           error: { code: scenario === "full" ? "storage.disk_full" : "setup.not_ready" },
         });
       }
       if (scenario === "retry") {
-        using _move = vi
-          .spyOn(provisioning, "beginSetupMove")
-          .mockRejectedValueOnce(new Error("blocked"));
+        using move = vi.spyOn(provisioning, "beginSetupMove");
+        move.mockRejectedValueOnce(new Error("blocked"));
         expect((await send()).ok).toBe(false);
         expect(await reports.list()).toHaveLength(1);
       }
