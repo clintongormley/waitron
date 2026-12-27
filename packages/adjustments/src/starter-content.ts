@@ -78,4 +78,5 @@ export const DAY_CLOSE_NAMES = {
   ca: "Tancat al final de la jornada",
   "ca-ES-valencia": "Tancat al final de la jornada",
   gl: "Pechada ao final do día",
+  eu: "Eguna amaitzean itxia",
 } as const satisfies Partial<Record<StarterContentLanguage, string>>;

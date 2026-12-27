@@ -435,7 +435,7 @@ describe("DAY_CLOSE_REASON", () => {
       en: "Closed at the end of the day",
       ...DAY_CLOSE_NAMES,
     });
-    expect(Object.keys(DAY_CLOSE_NAMES).sort()).toEqual(["ca", "ca-ES-valencia", "es", "gl"]);
+    expect(Object.keys(DAY_CLOSE_NAMES).sort()).toEqual(["ca", "ca-ES-valencia", "es", "eu", "gl"]);
     expect([LEFT_WITHOUT_PAYING_REASON.id, BILL_CANCELLED_REASON.id]).not.toContain(
       DAY_CLOSE_REASON.id,
     );

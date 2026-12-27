@@ -201,7 +201,7 @@ describe("incidents — chain verification failure", () => {
 
   it("aggregates multiple issues from one failed check into a SINGLE incident", async () => {
     // Two issues for one sale. `incidents_open_dedup` allows one open incident per
-    // (source, device, code, sale), so one row per issue would lose the second; both must be carried in the
+    // (source, device, code, sale, bill), so one row per issue would lose the second; both must be carried in the
     // one incident's `params.issues`.
     const backend = new FakeFiscalBackend(suite.db);
     backend.breakIntegrity(nodeId, {

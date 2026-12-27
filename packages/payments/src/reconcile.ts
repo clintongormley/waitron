@@ -56,7 +56,7 @@ export interface SettlementReportSource {
 export type ReversalFn = (paymentRef: string) => Promise<void | "unconfirmed">;
 
 /**
- * Raise an incident, deduplicated per open `(source, device, code, sale)`, reporting whether it
+ * Raise an incident, deduplicated per open `(source, device, code, sale, bill)`, reporting whether it
  * actually inserted. Typed structurally rather than imported so this package keeps `@waitron/core`
  * a DEV dependency; `recordIncidentOnce` is assignable to it verbatim.
  */
@@ -485,8 +485,8 @@ export async function reconcilePayments(
 const PAYMENT_CHECK = jobOrigin("payment_check");
 
 /** One aggregate incident per class, returning how many were really inserted. Aggregate because
- * the open-incident dedup keys on `(source, device, code, sale_id)` and these rows share the payment
- * check's source and a null sale_id, so per-payment incidents would collapse into one. A held
+ * the open-incident dedup keys on `(source, device, code, sale_id, working_order_id)` and these rows
+ * share the payment check's source and name no sale or bill, so per-payment incidents would collapse into one. A held
  * payment is named by the held alert instead of the orphan and drift ones. */
 async function raiseRowIncidents(
   tx: Transaction,
