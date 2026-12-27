@@ -124,11 +124,13 @@ export async function quoteGuestBasket(
     extras: { name: string; quantity: number }[];
     allergens: AllergenMap;
   })[] = [];
+  const groups: { keys: string[]; cents: number }[] = [];
   const beforeGrouping = new Map<string, number>();
   const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
     return {
       quote: refused("not_on_menu"),
+      groups,
       beforeGrouping,
       requested: [],
       staffLines: [],
@@ -297,7 +299,10 @@ export async function quoteGuestBasket(
       if (group) {
         // A missing main can break up a set without changing the starter's menu price.
         if (!collection) lines.forEach(({ key }, i) => beforeGrouping.set(key, amounts[i]!));
-        await groupCollectionPrices(tx, billId, priced, parents, amounts);
+        const sets = await groupCollectionPrices(tx, billId, priced, parents, amounts);
+        if (!collection)
+          for (const { indices, cents } of sets)
+            groups.push({ keys: indices.map((i) => lines[i]!.key).sort(), cents });
       }
       // A set has one quoted price for all its picks.
       if (requested === basketLines)
@@ -353,7 +358,15 @@ export async function quoteGuestBasket(
 
   const quote = await price(lines, basketLines, true);
   if (!quote.differences.some((d) => d.what !== "price"))
-    return { quote, beforeGrouping, requested: basketLines, staffLines, dishCount, courses };
+    return {
+      quote,
+      groups,
+      beforeGrouping,
+      requested: basketLines,
+      staffLines,
+      dishCount,
+      courses,
+    };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -376,6 +389,7 @@ export async function quoteGuestBasket(
   }
   return {
     quote: { ...result, differences },
+    groups,
     beforeGrouping,
     requested: [],
     staffLines: [],

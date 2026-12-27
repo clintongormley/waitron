@@ -287,6 +287,7 @@ export async function quoteTableOrder(
     menu === null
       ? {
           quote: refused("time_closed"),
+          groups: [],
           beforeGrouping: new Map<string, number>(),
           requested: [],
           staffLines: [],
@@ -410,7 +411,10 @@ export function placeTableOrder(
             body,
             partyId,
             details,
-            ...(order.header.payFirst && { beforeGrouping: [...order.beforeGrouping] }),
+            ...(order.header.payFirst && {
+              groups: order.groups,
+              beforeGrouping: [...order.beforeGrouping],
+            }),
           };
           if (!amounts.reason) {
             const prepared = await prepareParty(tx, deps, order, at);
@@ -633,8 +637,8 @@ export function payGuestOrder(
           expectedTotal: body.expectedTotal,
           menuVersionId,
         });
-        const { quote, beforeGrouping } = !menu
-          ? { quote: refused("time_closed"), beforeGrouping: new Map<string, number>() }
+        const { quote, groups, beforeGrouping } = !menu
+          ? { quote: refused("time_closed"), groups: [], beforeGrouping: new Map<string, number>() }
           : await quoteGuestBasket(
               tx,
               deps.cfg,
@@ -653,6 +657,12 @@ export function payGuestOrder(
             (d) => d.key === null && d.what !== "time_closed" && d.what !== "price",
           )
         )
+          refuse(409, "order.changed", quote);
+        const surviving =
+          row.pending.groups?.filter((g) => !g.keys.some((k) => removed.has(k))) ?? [];
+        const prices = (sets: typeof surviving) =>
+          JSON.stringify(sets.map((g) => JSON.stringify([g.keys, g.cents])).sort());
+        if (quote.total !== "0.00" && prices(surviving) !== prices(groups))
           refuse(409, "order.changed", quote);
         const agreed = new Map(row.pending.beforeGrouping);
         let index = 0;

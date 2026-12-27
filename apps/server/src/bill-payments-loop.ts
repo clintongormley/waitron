@@ -107,7 +107,8 @@ export async function settleFromProviderRow(
       await releaseGuestReservations(tx, {
         cancelledBill: payment.workingOrderId,
         staffBillEmpty: async () =>
-          (await preparePaidGuestOrder(tx, deps.cfg, billPaymentId, now))?.change?.empty === true,
+          (await preparePaidGuestOrder(tx, deps.cfg, billPaymentId, now, true))?.change?.empty ===
+          true,
       });
     }
     return result;

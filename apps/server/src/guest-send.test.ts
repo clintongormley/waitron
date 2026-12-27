@@ -10,7 +10,15 @@ import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { restoredCardIds } from "./find-bill-bills.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { addMember, addSetMenuDishes, createMenu, menuItems, requireMenuRoot } from "@waitron/menu";
+import {
+  listMenus,
+  updateMenuDetails,
+  addMember,
+  addSetMenuDishes,
+  createMenu,
+  menuItems,
+  requireMenuRoot,
+} from "@waitron/menu";
 import { CheckoutCreationRefused, payments } from "@waitron/payments";
 import {
   refreshOnlinePayment,
@@ -1906,7 +1914,8 @@ it("requires review when two phones together exceed the limit before either star
 
 async function approvedCheckout(
   expired = false,
-  mixed: boolean | "weight" | "free" | "separate" | "chosen" | "automatic" | "cheap" = false,
+  mixed:
+    boolean | "weight" | "free" | "separate" | "chosen" | "automatic" | "third" | "cheap" = false,
 ) {
   vi.useFakeTimers({ toFake: ["Date"], now: at });
   onTestFinished(() => void vi.useRealTimers());
@@ -1976,7 +1985,16 @@ async function approvedCheckout(
           }
           return publishWorkingMenu(tx, full);
         });
-        body.expectedTotal = mixed === "separate" ? "30.00" : mixed === "cheap" ? "20.00" : "25.00";
+        if (mixed === "third")
+          body.dishes.push({ ...body.dishes[0]!, key: "c", menuItemId: v.offer("fish") });
+        body.expectedTotal =
+          mixed === "third"
+            ? "43.00"
+            : mixed === "separate"
+              ? "30.00"
+              : mixed === "cheap"
+                ? "20.00"
+                : "25.00";
       }
       return fixture;
     }),
@@ -3512,4 +3530,18 @@ it("charges the remaining starter alone after an automatic set breaks up at staf
   const result = await payGuestOrder(deps, table.id, id, async () => {});
   if (!("billId" in result) || !result.billId) throw new Error(JSON.stringify(result));
   expect(await inTx((tx) => storedOrderTotal(tx, result.billId!))).toBe("8.00");
+});
+
+it("refuses a repriced automatic set when an unrelated dish sells out", async () => {
+  const { deps, id, table, v } = await approvedCheckout(false, "third");
+  await inTx(async (tx) => {
+    await updateProduct(tx, v.productId.fish, { available: false });
+    await updateMenuDetails(tx, (await listMenus(tx)).find((m) => m.name === "Lunch")!.id, {
+      setPrice: "28.00",
+    });
+    await publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  expect(await payGuestOrder(deps, table.id, id, async () => {})).toMatchObject({
+    error: { code: "order.changed" },
+  });
 });

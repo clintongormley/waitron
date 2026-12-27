@@ -243,6 +243,18 @@ it.each([true, false])(
       expect(await db.select().from(ticketItems)).toEqual([]);
       return;
     }
+    const retry = phoneCheckout(venue, deps.ring, { orderId }, "10.00", "0.00");
+    expect(await retry.write(pass, retry.press, origin)).toMatchObject({
+      payment: { payUrl: expect.any(String) },
+    });
+    const again = await venue.app.request(
+      `/api/working-orders/${billId}/payments/${retry.press.submissionId}/cancel`,
+      { method: "POST", headers: { cookie: venue.cookie } },
+    );
+    expect(await again.json()).toEqual({ outcome: "requested" });
+    expect(
+      await settlePendingBillPayments({ ...deps, onlineProvider: async () => retry.provider }),
+    ).toMatchObject({ failed: 1, errors: [] });
     expect(await cashPayment(venue, venue.cookie, billId, "10.00")).toMatchObject({ status: 200 });
     expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }]);
     expect(await db.select().from(ticketItems)).toHaveLength(1);

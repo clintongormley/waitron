@@ -50,13 +50,16 @@ files:
 
 The watcher cleared these fixes on 27 December at 18:47 and 18:53. Refuse a changed dish price even when another dish has gone. Compare prices before automatic grouping so a broken set can still leave a starter. Repeat the missing names when staff reopen the waiting bill. Check the empty bill closes and recheck availability when phone cancellation completes.
 
+On 27 December at 19:50 the watcher cleared comparing the price of each surviving automatic set and removing deleted dishes and portions from the saved order on cancellation.
+
 Keep rooms closed until both changes land. Reuse the dish check when staff open Pay. Show unavailable staff names, remaining dishes and the revised amount in bill-payments-list.ts, or only the list if empty. Test the changed order in guest-payment.test.ts and the list and reopening in till-app-current-bill-pay.test.ts.
 
 ```
 Land-check:
-product: 60-260
-tests: 80-310
+product: 60-310
+tests: 80-340
 files:
+- apps/server/src/collection-grouping.ts
 - apps/server/src/bill-payments-loop.ts
 - apps/server/src/guest-*.ts
 - packages/db/src/schema/parties.ts

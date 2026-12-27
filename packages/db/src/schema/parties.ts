@@ -175,6 +175,7 @@ export const guestTableOrders = table(
     reason: label("reason"),
     pending: json<{
       approved?: true;
+      groups?: { keys: string[]; cents: number }[];
       beforeGrouping?: [string, number][];
       unavailable?: {
         name: string;
