@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -1630,6 +1631,39 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       await inView(el);
     },
   );
+
+  it("at 390 × 640 brings the keys back into view once a reason is chosen", async () => {
+    await pageAt(390, 640);
+    const el = await mount({ payment: cardWithTip, takesCash: true });
+    const reason = field(el, "reason")!.shadowRoot!;
+    await userEvent.click(reason.querySelector<HTMLElement>("[role=combobox], button")!);
+    await userEvent.click(reason.querySelectorAll<HTMLElement>("[role=option]")[1]!);
+    await settled(el);
+    const body = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!;
+    const pad = root(el).querySelector("till-numeric-pad")!;
+    const bottom = body.getBoundingClientRect().bottom;
+    expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+    body.scrollTop = 0;
+    expect(pad.getBoundingClientRect().bottom).toBeGreaterThan(bottom);
+    field(el, "amount")!.focus();
+    await settled(el);
+    expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+  });
+
+  it("keeps the keys still when a smaller amount leaves some of the excess to refund", async () => {
+    await pageAt(390, 844);
+    const offer = { method: "cash" as const, maximum: "20.00", available: true, reason: null };
+    const over = { excess: "20.00", bill: "Bill 1", payments: [cardWithTip] };
+    const overpaid = { ...over, destinations: [{ ...offer, paymentId: cardWithTip.id }] };
+    const el = await mount({ payment: cardWithTip, takesCash: true, suggested: "20.00", overpaid });
+    const top = () => root(el).querySelector("till-numeric-pad")!.getBoundingClientRect().top;
+    await slidIn(slideOf(root(el).querySelector("wt-step-sheet")!).sheet);
+    const opened = top();
+    await type(el, "amount", "5");
+    await settled(el);
+    expect(text(root(el).querySelector("[data-left]"))).toBe("€15.00 left to refund.");
+    expect(top()).toBe(opened);
+  });
 
   it.each([
     { reason: "much", note: "no" },

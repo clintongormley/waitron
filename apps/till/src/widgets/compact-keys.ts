@@ -27,9 +27,11 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
  * buttons, with as much of the body's padding under it as is left over its heading but never less
  * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
- * window keeps its size; a resized window measures again from full-size keys. A form sheet
- * keeps the first rows in view on opening and scrolls to the keys when the amount or keypad takes
- * focus.
+ * window keeps its size; a resized window measures again from full-size keys. Choosing from a
+ * dropdown scrolls to the keys again, since the dropdown took focus and may have scrolled them away.
+ * A dialog does so when its amount takes focus. A form sheet keeps the first rows in view on opening,
+ * unless only the space around them is hidden by scrolling to the keys, and scrolls to the keys when
+ * the amount or keypad takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
@@ -52,8 +54,12 @@ export class DialogKeysFit implements ReactiveController {
     this.#frame = requestAnimationFrame(() => this.#fit());
   };
   readonly #observer = new ResizeObserver(this.#scheduleFit);
-  readonly #onFocus = () => {
-    if (this.#dialog?.localName === "wt-step-sheet") this.#scheduleFit();
+  readonly #onFocus = ({ target }: Event) => {
+    if (this.#dialog?.localName === "wt-step-sheet" || target === this.#amount())
+      this.#scheduleFit();
+  };
+  readonly #onChange = ({ target }: Event) => {
+    if ((target as Element).localName === "wt-combobox") this.#scheduleFit();
   };
   readonly #windowResized = () => {
     if (!this.#compact) return;
@@ -82,11 +88,14 @@ export class DialogKeysFit implements ReactiveController {
   hostConnected(): void {
     window.addEventListener("resize", this.#windowResized);
     this.#host.renderRoot.addEventListener("focusin", this.#onFocus);
+    // Capturing: a form's fields stop their change events at themselves.
+    this.#host.renderRoot.addEventListener("wt-change", this.#onChange, true);
   }
 
   hostDisconnected(): void {
     window.removeEventListener("resize", this.#windowResized);
     this.#host.renderRoot.removeEventListener("focusin", this.#onFocus);
+    this.#host.renderRoot.removeEventListener("wt-change", this.#onChange, true);
     this.#watch(null);
   }
 
@@ -138,15 +147,16 @@ export class DialogKeysFit implements ReactiveController {
     }
     const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
     if (pad === null) return;
+    const style = getComputedStyle(scroller);
+    const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
+    const overflow = scroller.scrollHeight - scroller.clientHeight;
     if (
+      overflow > padding[0]! + padding[1]! &&
       this.#dialog?.localName === "wt-step-sheet" &&
       !pad.matches(":focus-within") &&
       !this.#amount()?.matches(":focus-within")
     )
       return;
-    const style = getComputedStyle(scroller);
-    const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
-    const overflow = scroller.scrollHeight - scroller.clientHeight;
     const shared = Math.min(padding[1]!, (padding[0]! + padding[1]! - overflow) / 2);
     const gap = Math.max(padding[1]! / 4, shared);
     const below =

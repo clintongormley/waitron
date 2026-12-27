@@ -53,6 +53,7 @@ import { refundFooter } from "./give-back-lines.js";
 import { BillRefundWays } from "./bill-refund-ways.js";
 import {
   cashPayoutRefusal,
+  leftToRefund,
   refundAmount,
   refundAmountInvalid,
   RefundDrawer,
@@ -234,7 +235,7 @@ export class TillBillRefundDialog extends LitElement {
         color: var(--wt-color-text-muted);
       }
 
-      [data-left] {
+      [data-left-room] {
         margin: 0 0 var(--wt-space-2);
         text-align: center;
       }
@@ -846,12 +847,8 @@ export class TillBillRefundDialog extends LitElement {
     >
       ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
       ${
-        this.overpaid?.destinations &&
-        giving &&
-        compareDecimal(decimal(giving), decimal(this.overpaid.excess)) < 0
-          ? html`<p slot="above" class="muted" data-left>
-              ${fill(t("give_back.uw_left"), { amount: this.#money(subtractDecimal(decimal(this.overpaid.excess), decimal(giving))) })}
-            </p>`
+        this.overpaid?.destinations
+          ? leftToRefund(giving && subtractDecimal(decimal(this.overpaid.excess), decimal(giving)))
           : nothing
       }
       ${payRefusal(this.devices?.notice ?? null, "above")} ${recoveryLink(this.shownRefusal)}

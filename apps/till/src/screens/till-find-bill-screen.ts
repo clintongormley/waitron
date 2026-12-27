@@ -171,7 +171,8 @@ export class TillFindBillScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
-      [data-tip] [data-left] {
+      [data-tip] [data-left-room] {
+        font-size: var(--wt-font-size-md);
         text-wrap: balance;
         text-align: center;
         color: var(--wt-color-text-muted);

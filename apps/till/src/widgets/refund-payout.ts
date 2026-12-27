@@ -7,6 +7,7 @@ import {
   compareDecimal,
   decimal,
   formatMoney,
+  isZeroDecimal,
   MONEY_SCALE,
   stringToCents,
   toScale,
@@ -27,6 +28,15 @@ export function cashPayoutRefusal(code: string): string | undefined {
 export function refundText(amount: string, method?: RefundDestination["method"]) {
   const key = method === "outside_waitron" ? "bill_refund.record_outside" : "give_back.submit";
   return fill(t(key), { amount });
+}
+
+/** What stays to refund, its room kept while that is nothing, so typing never moves a key. */
+export function leftToRefund(left: string | null) {
+  const some = left !== null && !isZeroDecimal(decimal(left));
+  const amount = formatMoney(left ?? "0", currentLocale());
+  return html`<p slot="above" class="muted" data-left-room ?data-left=${some}>
+    ${some ? fill(t("give_back.uw_left"), { amount }) : "\u00a0"}
+  </p>`;
 }
 
 export function missingRefundRight(

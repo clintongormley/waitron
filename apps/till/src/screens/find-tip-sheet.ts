@@ -3,6 +3,7 @@ import { refundFooter } from "../widgets/give-back-lines.js";
 import {
   RefundDrawer,
   missingRefundRight,
+  leftToRefund,
   payoutParts,
   refundAmount,
   refundAmountInvalid,
@@ -584,7 +585,7 @@ export function tipSheet(
         </div>
         ${refundFooter(
           html`<wt-form-actions .error=${refusal ?? (cash ? refund.drawer.error : "")}>
-            ${left && !isZeroDecimal(left) ? html`<p slot="above" data-left>${fill(t("give_back.uw_left"), { amount: money(left) })}</p>` : nothing}
+            ${leftToRefund(left)}
             <wt-button
               variant="primary"
               data-refund-continue

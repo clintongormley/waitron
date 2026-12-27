@@ -13,6 +13,7 @@ import {
   pageAt,
   PHONE_FONT,
   resetPage,
+  measured,
   textRects,
   tokenColour,
 } from "../widgets/test-helpers.js";
@@ -4575,6 +4576,7 @@ async function refundKeptTip(
   overpaid = false,
   drawers: { id: string; name: string }[] | null = null,
   keys = "",
+  openOnly = false,
 ) {
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
@@ -4602,6 +4604,9 @@ async function refundKeptTip(
                 available: true,
                 reason: null,
               },
+              ...(openOnly
+                ? [{ method: "card", paymentId: "card", maximum: "5.00", available: true }]
+                : []),
             ],
           },
           payments: shares.map(({ paymentId, amount }, i) => ({
@@ -4649,6 +4654,7 @@ async function refundKeptTip(
   await userEvent.click(refund());
   await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
   expect(amountField(sheet())).toMatchObject({ label: "Amount to refund", value: "5.00" });
+  if (openOnly) return { sheet, fetcher, refund };
   if (keys) {
     const pad = sheet().querySelector("till-numeric-pad")!;
     const press = (key: string) =>
@@ -4672,6 +4678,28 @@ async function refundKeptTip(
   await userEvent.click(refund());
   return { sheet, fetcher, refund };
 }
+
+it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", async (height) => {
+  onTestFinished(resetPage);
+  await pageAt(height === 800 ? 1280 : 390, height);
+  const held = [{ paymentId: "card", amount: "5.00" }];
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [], "", true);
+  await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
+  const pad = sheet().querySelector("till-numeric-pad")!;
+  const places = async () => {
+    await slidIn(slideOf(sheet()).sheet);
+    await measured();
+    const rows = sheet().shadowRoot!.querySelector("[part=rows]")!.getBoundingClientRect();
+    const { top } = amountField(sheet())!.getBoundingClientRect();
+    const { bottom } = pad.getBoundingClientRect();
+    expect([top >= rows.top, bottom <= rows.bottom]).toEqual([true, true]);
+    return [top, bottom];
+  };
+  const opened = await places();
+  pad.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+  await vi.waitFor(() => expect(words(sheet())).toContain("€3.00 left to refund."));
+  expect(await places()).toEqual(opened);
+});
 
 const one = { card: "5.00" };
 const two = { card: "2.00", cash: "3.00" };
