@@ -1749,6 +1749,37 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES":
       "Cancelouse o pedido {orderNumber}. En SumUp xa constan devoltos {amount:money}. Este servidor non ten rexistrada esa devolución.",
   },
+  "bill.refund_found": {
+    en: "{provider:card_provider} refunded {amount:money} on order {orderNumber}.",
+    es: "{provider:card_provider} devolvió {amount:money} del pedido {orderNumber}.",
+    "ca-ES": "{provider:card_provider} ha retornat {amount:money} de la comanda {orderNumber}.",
+    "ca-ES-valencia":
+      "{provider:card_provider} ha retornat {amount:money} de la comanda {orderNumber}.",
+    "eu-ES": "{orderNumber}. eskaeraren {amount:money} itzuli dira {provider:card_provider} bidez.",
+    "gl-ES": "{provider:card_provider} devolveu {amount:money} do pedido {orderNumber}.",
+    variants: {
+      receipt: {
+        mode: "replace",
+        en: "{provider:card_provider} refunded {amount:money} on receipt {invoice}.",
+        es: "{provider:card_provider} devolvió {amount:money} del ticket {invoice}.",
+        "ca-ES": "{provider:card_provider} ha retornat {amount:money} del tiquet {invoice}.",
+        "ca-ES-valencia":
+          "{provider:card_provider} ha retornat {amount:money} del tiquet {invoice}.",
+        "eu-ES": "{invoice} tiketaren {amount:money} itzuli dira {provider:card_provider} bidez.",
+        "gl-ES": "{provider:card_provider} devolveu {amount:money} do tícket {invoice}.",
+      },
+      fullInvoice: {
+        mode: "replace",
+        en: "{provider:card_provider} refunded {amount:money} on invoice {invoice}.",
+        es: "{provider:card_provider} devolvió {amount:money} de la factura {invoice}.",
+        "ca-ES": "{provider:card_provider} ha retornat {amount:money} de la factura {invoice}.",
+        "ca-ES-valencia":
+          "{provider:card_provider} ha retornat {amount:money} de la factura {invoice}.",
+        "eu-ES": "{invoice} fakturaren {amount:money} itzuli dira {provider:card_provider} bidez.",
+        "gl-ES": "{provider:card_provider} devolveu {amount:money} da factura {invoice}.",
+      },
+    },
+  },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",

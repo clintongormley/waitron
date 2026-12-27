@@ -2896,3 +2896,49 @@ it("leaves clock advice out of disagreement alerts", () => {
     alertMessage("clock.disagrees", { count: 2, deviceAt: at, boxAt: at }, "en"),
   ).not.toContain("Check the box");
 });
+
+it.each([
+  ["en", "SumUp refunded €25.00 on ", "order 42", "receipt A/12", "invoice A/12"],
+  ["es", "SumUp devolvió 25,00 € ", "del pedido 42", "del ticket A/12", "de la factura A/12"],
+  [
+    "ca-ES",
+    "SumUp ha retornat 25,00 € ",
+    "de la comanda 42",
+    "del tiquet A/12",
+    "de la factura A/12",
+  ],
+  [
+    "ca-ES-valencia",
+    "SumUp ha retornat 25,00 € ",
+    "de la comanda 42",
+    "del tiquet A/12",
+    "de la factura A/12",
+  ],
+  ["gl-ES", "SumUp devolveu 25,00 € ", "do pedido 42", "do tícket A/12", "da factura A/12"],
+])("says what the card provider refunded (%s)", (locale, start, order, receipt, invoice) => {
+  const said = (more: Record<string, unknown>) =>
+    alertMessage(
+      "bill.refund_found",
+      { provider: "sumup", amount: "25.00", orderNumber: 42, ...more },
+      locale,
+    ).replaceAll("\u00a0", " ");
+  expect(said({})).toBe(`${start}${order}.`);
+  expect(said({ invoice: "A/12", receipt: true })).toBe(`${start}${receipt}.`);
+  expect(said({ invoice: "A/12", fullInvoice: true })).toBe(`${start}${invoice}.`);
+});
+
+it("says what the card provider refunded in Basque", () => {
+  const said = (more: Record<string, unknown>) =>
+    alertMessage(
+      "bill.refund_found",
+      { provider: "sumup", amount: "25.00", orderNumber: 42, ...more },
+      "eu-ES",
+    ).replaceAll("\u00a0", " ");
+  expect(said({})).toBe("42. eskaeraren 25,00 € itzuli dira SumUp bidez.");
+  expect(said({ invoice: "A/12", receipt: true })).toBe(
+    "A/12 tiketaren 25,00 € itzuli dira SumUp bidez.",
+  );
+  expect(said({ invoice: "A/12", fullInvoice: true })).toBe(
+    "A/12 fakturaren 25,00 € itzuli dira SumUp bidez.",
+  );
+});

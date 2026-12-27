@@ -53,7 +53,7 @@ export async function completeRefundReservation(
 ): Promise<RefundRow> {
   await steps.beforeCompletion?.(refund);
   const source = refund.source;
-  if (source === "customer") return refund;
+  if (source === "customer" || source === "payment_check") return refund;
   if (refund.manual) {
     await recordManualRefund(tx, {
       paymentRef: await steps.manualPaymentRef!(refund),

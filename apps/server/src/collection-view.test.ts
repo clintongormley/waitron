@@ -32,6 +32,7 @@ import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { storeFoundRefunds } from "./found-refunds.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { createOrderKey } from "./collection-key.js";
 import { cancelGuestCollection, reserveGuestCancellation } from "./collection-cancel-guest.js";
@@ -1195,6 +1196,27 @@ it.each(["partial", "mixed"])(
     ).toBeUndefined();
   },
 );
+
+it("owes a cancelled order's guest nothing once the payment check has found the refund", async () => {
+  const { db, cfg } = lunch.venue;
+  const { id, client, box } = await paidThroughSumUp();
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  expect(await box().says()).toMatchObject({
+    alerts: [{ code: "bill.collection_refund_owed", params: { orderId: id, amount: "25.00" } }],
+  });
+  const [payment] = await db.select().from(payments);
+  const now = new Date();
+  const refund = { providerRefundRef: "in-app", amount: decimal("25.00"), at: now };
+  await withTransaction(db, (tx) =>
+    storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, payment!.id, [refund]),
+  );
+  expect(await box().says()).toEqual({
+    alerts: [],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
+  expect(await box().corrections()).toEqual([]);
+});
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {
   const { id, client, box, outside, give } = await paidThroughSumUp();

@@ -113,6 +113,36 @@ export async function raisePendingRefundUnresolved(
   });
 }
 
+/** Its open alert is the mark that nobody has decided what a refund found at the provider was for. */
+export function raiseRefundFound(
+  tx: Transaction,
+  refund: RefundRow,
+  orderId: string,
+  now: Date,
+): Promise<boolean> {
+  type Row = { order: number; code: string | null; number: number; receipt: number };
+  const { order, code, number, receipt } = tx.get<Row>(sql`
+    select o.order_number as "order", i.code, s.invoice_number as number,
+      s.counterparty_tax_id is null as receipt
+    from working_orders o left join sales s on s.id = ${refund.saleId}
+    left join invoice_series i on i.id = s.series_id where o.id = ${orderId}`)!;
+  return recordIncidentOnce(tx, {
+    origin: jobOrigin("payment_check"),
+    ...(refund.saleId === null ? { workingOrderId: orderId } : { saleId: saleId(refund.saleId) }),
+    error: new AppError("bill.refund_found", {
+      foundRefundId: refund.id,
+      provider: refund.provider!,
+      amount: refundAmountOf(refund),
+      orderId,
+      orderNumber: order,
+      ...(code === null ? {} : { invoice: formatInvoiceNumber(code, number) }),
+      ...(code === null ? {} : receipt ? { receipt: true } : { fullInvoice: true }),
+    }),
+    severity: "warning",
+    detectedAt: now,
+  });
+}
+
 /** Checked after every failed refund, not only one that sees the return: the return may have been
  * seen before the order was cancelled. One fixed origin keeps a guest's and staff's attempts to one alert. */
 export async function raiseCollectionReturned(

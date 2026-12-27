@@ -1,5 +1,5 @@
-import { AppError, deviceOrigin, readOrigin, readSaleOrigin } from "@waitron/shared";
-import type { DeviceOrigin, Origin, SaleSource } from "@waitron/shared";
+import { AppError, deviceOrigin, readOrigin } from "@waitron/shared";
+import type { DeviceOrigin, Origin, Source } from "@waitron/shared";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 
 /** The venue's configuration, recording as the given device. */
@@ -31,7 +31,7 @@ export type AlertOrigin = Origin | "stored";
 
 export function alertOrigin(
   raisedBy: AlertOrigin,
-  row: { source: SaleSource; deviceId: string | null },
+  row: { source: Source; deviceId: string | null },
 ): Origin {
-  return raisedBy === "stored" ? readSaleOrigin(row.source, row.deviceId) : raisedBy;
+  return raisedBy === "stored" ? readOrigin(row.source, row.deviceId) : raisedBy;
 }
