@@ -109,16 +109,7 @@ export const backupScreenStyles = css`
     gap: var(--wt-space-2);
     color: var(--wt-color-text);
   }
-  .turn-off-actions {
-    display: flex;
-    justify-content: space-between;
-    align-items: end;
-    gap: var(--wt-space-2);
-  }
   p + .turn-off-actions {
     margin-block-start: var(--wt-space-3);
-  }
-  .turn-off-actions > wt-button:only-child {
-    margin-inline-start: calc(-1 * var(--wt-space-4));
   }
 `;

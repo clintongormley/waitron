@@ -1,3 +1,4 @@
+import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import {
   BUCKET_FIELDS,
   missingBucketField,
@@ -208,6 +209,7 @@ export class BackupScreen extends LitElement {
     pageTitleStyles,
     parentLinkStyles,
     copyRowStyles,
+    turnOffStyles,
     backupScreenStyles,
   ];
 
@@ -1375,30 +1377,15 @@ export class BackupScreen extends LitElement {
           ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
           : nothing
       }
-      <div class="turn-off-actions">
-        ${
-          armed
-            ? html`<wt-button
-                variant="ghost"
-                data-test="turn-off-cancel"
-                ?disabled=${this.submitting}
-                @click=${() => {
-                  this.turnOffArmed = false;
-                  this.#button("turn-off")!.focus({ preventScroll: true });
-                }}
-                >${t("backup.turn_off.cancel")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          variant=${armed ? "danger" : "ghost"}
-          data-armed=${armed ? "true" : nothing}
-          data-test="turn-off"
-          ?disabled=${this.submitting}
-          @click=${() => void this.#turnOff()}
-          >${t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button")}</wt-button
-        >
-      </div>
+      ${turnOffActions({
+        armed,
+        disabled: this.submitting,
+        label: t(armed ? "backup.turn_off.confirm" : "backup.turn_off.button"),
+        cancel: () => {
+          this.turnOffArmed = false;
+        },
+        press: () => void this.#turnOff(),
+      })}
     `;
   }
 }

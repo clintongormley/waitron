@@ -756,8 +756,9 @@ describe("stream-settings-panel: once set up", () => {
     const api = stubApi({}, ON);
     const { el } = await mount(api);
     await press(el, "turn-off");
-    q(el, "[data-test=cancel]")!.focus();
-    await press(el, "cancel");
+    expect(text(el, "[data-test=turn-off-cancel]")).toBe(t("backup.turn_off.cancel"));
+    q(el, "[data-test=turn-off-cancel]")!.focus();
+    await press(el, "turn-off-cancel");
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=turn-off]"));
     await press(el, "turn-off");
     expect(api.turnOffStream).not.toHaveBeenCalled();
@@ -790,6 +791,8 @@ describe("stream-settings-panel: once set up", () => {
     expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.streaming"));
     expect(text(el, "[data-test=stream-lag]")).toBe(t("stream.status.lag_none"));
     expect(text(el, "[data-test=stream-last]")).toBe(label);
+    expect(q(el, "[data-test=stream-state]")!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(q(el, "wt-lozenge")).toBeNull();
   });
 
   it.each([
@@ -1410,7 +1413,10 @@ describe("stream-settings-panel: Start the copy again", () => {
       );
       const [retry, change, off] = actions.map((button) => button.getBoundingClientRect());
       expect(change!.top).toBeGreaterThan(retry!.bottom);
-      expect(off!.left).toBeLessThan(q(el, "[data-test=location]")!.getBoundingClientRect().left);
+      const label = document.createRange();
+      label.selectNodeContents(actions[2]!);
+      const left = q(el, "[data-test=location]")!.getBoundingClientRect().left;
+      expect(Math.abs(label.getBoundingClientRect().left - left)).toBeLessThan(3);
       expect(off!.top).toBeGreaterThan(change!.bottom);
       expect(actions[2]!.getAttribute("variant")).toBe("ghost");
     } finally {

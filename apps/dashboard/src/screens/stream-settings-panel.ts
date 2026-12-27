@@ -1,3 +1,4 @@
+import { turnOffActions, turnOffStyles } from "./backup-turn-off.js";
 import { BUCKET_FIELDS, missingBucketField, renderBucketField } from "./backup-bucket-fields.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -119,6 +120,7 @@ export class StreamSettingsPanel extends LitElement {
     formMessageStyles,
     dashboardReadNoticeStyles,
     copyRowStyles,
+    turnOffStyles,
     css`
       :host {
         display: block;
@@ -173,14 +175,8 @@ export class StreamSettingsPanel extends LitElement {
       .end {
         align-self: flex-end;
       }
-      .confirm {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
+      .turn-off-actions {
         flex-wrap: wrap;
-      }
-      .confirm > wt-button:only-child {
-        margin-inline-start: calc(-1 * var(--wt-space-4));
       }
       h2 {
         margin: 0;
@@ -576,31 +572,13 @@ export class StreamSettingsPanel extends LitElement {
                 ${t("backup.front.change_location")}</wt-button
               >
               ${retry && this.failure?.restart ? nothing : formMessage(refusal)}
-              <div class="confirm">
-                ${
-                  this.turnOffArmed
-                    ? html`<wt-button
-                        variant="ghost"
-                        data-test="cancel"
-                        @click=${() => {
-                          this.#clearMessages();
-                          this.renderRoot
-                            .querySelector<HTMLElement>("[data-test=turn-off]")!
-                            .focus({ preventScroll: true });
-                        }}
-                        >${t("stream.form.cancel")}</wt-button
-                      >`
-                    : nothing
-                }
-                <wt-button
-                  variant=${this.turnOffArmed ? "danger" : "ghost"}
-                  data-armed=${this.turnOffArmed ? "true" : nothing}
-                  data-test="turn-off"
-                  ?disabled=${this.busy}
-                  @click=${() => void this.#turnOff()}
-                  >${t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off")}</wt-button
-                >
-              </div>
+              ${turnOffActions({
+                armed: this.turnOffArmed,
+                disabled: this.busy,
+                label: t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off"),
+                cancel: () => this.#clearMessages(),
+                press: () => void this.#turnOff(),
+              })}
             </div>`
       }
     `;
