@@ -668,6 +668,8 @@ describe("till-app: paying a table from a handheld", () => {
         onPhone({ [read]: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
       );
       await pressPaySheet(el, await openPhoneTable(el));
+      await expect.poll(() => inDialog(el, "[data-floor-retry]")).not.toBeNull();
+      expect.soft(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(true);
       await disconnect(el);
       await expect.poll(() => inDialog(el, "[data-floor-retry]")).not.toBeNull();
       expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();

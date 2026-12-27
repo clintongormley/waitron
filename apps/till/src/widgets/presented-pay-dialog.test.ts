@@ -884,6 +884,9 @@ describe("till-presented-pay-dialog: locked on a payment with no answer", () => 
     expect(text(root(el).querySelector('[role="status"]'))).toBe(t("sale.unconfirmed"));
     expect(text(resend(el))).toBe(t("action.confirm_payment"));
     expect(resend(el)!.disabled).toBe(false);
+    el.boxOffline = true;
+    await el.updateComplete;
+    expect(resend(el)!.disabled).toBe(false);
   });
 
   it("its one action asks to send the payment again, and nothing else", async () => {

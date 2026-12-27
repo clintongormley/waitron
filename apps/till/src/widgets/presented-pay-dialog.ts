@@ -783,7 +783,7 @@ export class TillPresentedPayDialog extends LitElement {
         data-presented-pay-resend
         ${ignoreEarlyPress()}
         .loading=${this.busy}
-        .disabled=${this.busy || this.boxOffline}
+        .disabled=${this.busy}
         @click=${() => this.#resend()}
       >
         ${t("action.confirm_payment")}
