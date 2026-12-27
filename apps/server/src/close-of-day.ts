@@ -695,11 +695,23 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             queryAgain = true;
           } else
             await withTransactionUndone(deps.db, (tx) =>
-              closeReopenedBill(tx, { ...deps, log: undefined }, cfg, billId, "day_close", {
-                personId: null,
-              }),
+              closeReopenedBill(
+                tx,
+                { ...deps, log: undefined },
+                cfg,
+                billId,
+                "day_close",
+                { personId: null },
+                undefined,
+                { asked: false },
+              ),
             ).catch((refusal: unknown) => {
               if (codeOf(refusal) === "bill.changed_on_both_boxes") changedTwice.push(billId);
+              else if (!isAppError(refusal))
+                deps.log("warn", "close_of_day.try_failed", {
+                  workingOrderId: billId,
+                  errorCode: codeOf(refusal),
+                });
             });
           continue;
         }

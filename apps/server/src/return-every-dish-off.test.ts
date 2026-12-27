@@ -676,6 +676,37 @@ describe("a receipt the old box made a full invoice while this box took 10.00 of
     expect(await agencyHolds(now)).toBe("38.00");
   });
 
+  it("names a refused bill whose discount no longer applies", async () => {
+    const { now, id } = await switched({ there: toFull, before: TEN });
+    await on(now).reopen(id);
+    on(now).ok(await on(now).settled.billDiscount(id, "25.00"));
+    await takeOff(now, id, [1]);
+    const { at } = await on(now).nextDayClose();
+    const stuckBills = { current: [] };
+    expect(await newDayCloseJob(now.venue, { at, stuckBills }).pass()).toBeNull();
+    expect(stuckBills.current).toEqual([id]);
+  });
+
+  it("logs a failure while finding out whether a bill can be closed, and closes the next bill", async () => {
+    const { now, id } = await switched({ there: async () => {} });
+    await takeOff(now, id, [2]);
+    const next = await cashPaid("6.00", (box) => on(box).advances.seated("Side"))(now);
+    await on(now).reopen(next);
+    now.venue.db.run(sql`create trigger power_cut before insert on sales
+      begin select raise(abort, 'power cut'); end`);
+    const { at } = await on(now).nextDayClose();
+    const stuckBills = { current: [] };
+    const job = newDayCloseJob(now.venue, { at, stuckBills });
+    expect(await job.pass()).toBeNull();
+    expect(job.logged.slice(0, 3)).toEqual([
+      { event: "close_of_day.left_open", fields: { workingOrderId: id, reason: "reopened" } },
+      { event: "close_of_day.try_failed", fields: { workingOrderId: id, errorCode: "unknown" } },
+      { event: "close_of_day.reopened_closed", fields: { workingOrderId: next } },
+    ]);
+    expect(stuckBills.current).toEqual([]);
+    expect(await statusOf(now.venue, next)).toBe("settled");
+  });
+
   it("refuses the dish charged again at the price that came off", async () => {
     const { now, id } = await switched({ there: toFull, before: TEN });
     await on(now).reopen(id);

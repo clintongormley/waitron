@@ -1312,6 +1312,8 @@ names those. Limits:
 - The old box gave 10.00 of 42.00 back as goodwill, the full invoice was made here before its records came
   back, and staff then take a 10.00 dish off: nothing is filed, and the agency holds 32.00 where 22.00 is right.
   A returned goodwill correction looks the same as a returned dish. Very rare.
+- A bill both boxes changed is not named in the alert for bills the day close could not close when it holds a
+  dish from another reopened bill whose receipt the old box issued. Very rare.
 - The money the guests paid cannot be carried to the new bill: staff give it back or keep it as a tip, and
   take payment again.
 - What the old box sold on the bill after its last copy goes too: it is on the receipt, but not among the
