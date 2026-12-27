@@ -1284,6 +1284,7 @@ que s’ha mogut i que encara no havies enviat no passen al compte que es mostra
 no s’han desat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un compte cobrat en una altra
 caixa es queda a la pantalla marcat **Pagat**. Mantén el compte obert per veure els plats que hi enviï
 una altra caixa.
+Quan algú tanca la taula en una altra caixa, tornes a **Taules**.
 
 Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per enviar, tria
 **Tanca la taula** al peu de la comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en

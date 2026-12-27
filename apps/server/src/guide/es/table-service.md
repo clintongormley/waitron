@@ -1341,6 +1341,7 @@ añadido a la cuenta que se fue y no habías enviado no pasan a la cuenta que ah
 aparecen bajo **Tus cambios no se han guardado.**, con **Descartar cambios** y **Actualizar el
 pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **Pagada**. Deja la
 cuenta abierta para ver los platos que envía otra caja.
+Cuando alguien cierra la mesa en otra caja, vuelves a **Mesas**.
 
 Si todas las cuentas con platos están pagadas por completo y cerradas, y no quedan platos por enviar,
 elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o

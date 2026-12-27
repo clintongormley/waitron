@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -752,6 +753,22 @@ it("takes the order column on a wide till, the menu side dimmed", async () => {
 describe("a receipt that was neither printed nor emailed", () => {
   const answering = (state: "open" | "closed", receiptPrint?: object) =>
     vi.fn().mockResolvedValue({ state, departures: [], ...(receiptPrint && { receiptPrint }) });
+
+  it("keeps the print warning when the free floor arrives before Close answers", async () => {
+    const reply = deferred<unknown>();
+    const closeWithoutPaying = vi.fn(() => reply.promise);
+    const { el, api } = await openClose(closeApi({ closeWithoutPaying }));
+    await press(el);
+    expect(api.closeWithoutPaying).toHaveBeenCalledOnce();
+    vi.mocked(api.getTablesState).mockResolvedValue([
+      { ...heldTable(), party: null, state: "free", condition: "free", hasOpenTab: false },
+    ]);
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 8);
+    const receiptPrint = { status: "failed", thisDevice: true };
+    reply.resolve({ state: "closed", departures: [], receiptPrint });
+    await expect.poll(() => said(el)).toEqual(["Receipt could not print."]);
+  });
 
   it.each(
     causes.flatMap((cause) =>

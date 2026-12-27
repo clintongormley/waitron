@@ -23,6 +23,7 @@ import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 import type { TillTableDraft } from "./till-table-draft.js";
 import type { TillTableSplit } from "./till-table-split.js";
+import type { CounterError } from "./counter-error.js";
 
 interface ReadHost {
   tableSplit: TillTableSplit;
@@ -33,7 +34,8 @@ interface ReadHost {
   billPaying(): BillPaying | null;
   settlementDocument(): SettlementDocument | null;
   operatorName(): string;
-  hasError(): boolean;
+  closing(): boolean;
+  error(): CounterError | undefined;
   requestUpdate(): void;
   setLines(lines: TabLine[]): void;
   setRevision(revision: number): void;
@@ -314,6 +316,10 @@ export class TillTableReads {
   async followFloor(): Promise<void> {
     const partyId = this.nav.orderParty()?.id;
     if (partyId === undefined) return;
+    const printingFailed = () => {
+      const error = this.host.error();
+      return typeof error === "object" && "unprintedReceipt" in error;
+    };
     const sent = this.host.sentNow();
     const billId = this.nav.activeTabId();
     const visit = this.nav.orderVisit();
@@ -328,6 +334,9 @@ export class TillTableReads {
       !this.nav.tableOpening() &&
       this.nav.orderScreenShown() &&
       !this.host.billPaying() &&
+      !this.host.closing() &&
+      !this.host.billRefunding() &&
+      !printingFailed() &&
       !this.host.tableSplit.panel &&
       !this.ownBillsChanges &&
       !this.nav.draftSync()?.ownEditWaiting &&
@@ -397,7 +406,7 @@ export class TillTableReads {
         outstanding: toScale(outstanding, MONEY_SCALE),
       });
     }
-    if ((!floorRead || bills.bills === null) && !this.host.hasError())
+    if ((!floorRead || bills.bills === null) && this.host.error() === undefined)
       this.nav.setErrorKey("table.reread_failed");
   }
 

@@ -3789,7 +3789,6 @@ export class TillApp extends TillStartup {
     else void this.#floorRead.refresh();
     if (zones === true) void this.#floorRead.refreshZones();
   }
-
   readonly #floorRead = new FloorRead(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
@@ -3820,7 +3819,8 @@ export class TillApp extends TillStartup {
     billPaying: () => this.billPaying,
     settlementDocument: () => this.settlementDocument,
     operatorName: () => this.operatorName,
-    hasError: () => this.errorKey !== undefined,
+    closing: () => !!this.finishingTable || this.#closeWithoutPaying.isOpen,
+    error: () => this.errorKey,
     requestUpdate: () => this.requestUpdate(),
     setLines: (lines) => (this.tabLines = lines),
     setRevision: (revision) => (this.tabRevision = revision),

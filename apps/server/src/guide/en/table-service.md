@@ -1284,6 +1284,7 @@ that went and not sent are not moved onto the bill now shown: they are listed un
 have not been saved.**, with **Discard changes** and **Update the order**. A bill paid on another
 till stays on your screen, marked **Paid**. Keep the bill open to see dishes another till sends
 to it.
+When someone finishes the table on another till, your screen goes back to **Tables**.
 
 When every bill with dishes is paid in full and closed, and there are no dishes to send, choose
 **Finish table** below the order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
