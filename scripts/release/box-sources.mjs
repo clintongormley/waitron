@@ -151,7 +151,7 @@ function download(url) {
   return execFileSync("curl", ["-fsSL", url], { maxBuffer: 256 * 1024 * 1024 });
 }
 
-export async function collect(folder, name, pin) {
+async function collect(folder, name, pin) {
   const { deb, sha256, sources } = pin[3];
   const texts = sources.map((source) => sourceNotices(source, download(source.url)));
   const archive = download(deb);
@@ -181,11 +181,12 @@ export async function collect(folder, name, pin) {
   writeFileSync(join(folder, `${name}.json`), JSON.stringify({ pin, text: texts.join("\n") }));
 }
 
-if (isMainScript(import.meta.url)) {
-  const [, , root, output, folder] = process.argv;
+export async function main([root, output, folder], pins = docker) {
   if (root === "--docker") {
     mkdirSync(output, { recursive: true });
-    for (const name of folder ? [folder] : Object.keys(docker))
-      await collect(output, name, docker[name]);
+    for (const name of folder ? [folder] : Object.keys(pins))
+      await collect(output, name, pins[name]);
   } else stage(root, output, folder);
 }
+
+if (isMainScript(import.meta.url)) await main(process.argv.slice(2));

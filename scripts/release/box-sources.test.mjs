@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { sourceNotices, stage } from "./box-sources.mjs";
+import { main, sourceNotices, stage } from "./box-sources.mjs";
 
 let root, output;
 function put(file, content) {
@@ -106,7 +106,7 @@ it("refuses to stage the host without its Node notice", () => {
   expect(() => stage(root, output)).toThrow(/node-host-LICENSE/);
 });
 
-it("supplies notices for the box recipe's Docker packages without requesting Debian sources", () => {
+it("supplies notices for the box recipe's Docker packages without requesting Debian sources", async () => {
   const recipe = readFileSync(join(import.meta.dirname, "../../deploy/box/build.sh"), "utf8");
   const pins = Array.from(recipe.matchAll(/--package='((?:docker-|containerd\.)[^=]+)=([^']+)'/g));
   expect(pins.length).toBeGreaterThan(0);
@@ -128,6 +128,7 @@ it("supplies notices for the box recipe's Docker packages without requesting Deb
   const save = (name, pin, text) => put(`docker/${name}.json`, JSON.stringify({ pin, text }));
   const first = pins[0][1];
   const pin = list[first];
+  await expect(main([root, output])).rejects.toThrow(/Missing amd64 notices/);
   expect(() => stage(root, output, folder)).toThrow(/ENOENT/);
   save(first, pin, " ");
   expect(() => stage(root, output, folder)).toThrow(/Invalid notices/);
@@ -139,7 +140,7 @@ it("supplies notices for the box recipe's Docker packages without requesting Deb
   expect(() => stage(root, output, folder)).toThrow(/Invalid notices/);
   for (const [, name] of pins) save(name, list[name], `dependency notices for ${name}`);
   put("usr/share/doc/containerd.io/copyright", "package copyright");
-  stage(root, output, folder);
+  await main([root, output, folder]);
   expect(read("doc/containerd.io/copyright")).toContain("package copyright");
   expect(read("sources.txt")).toBe("glibc=2.41-1\n");
   for (const [, name, version] of pins) {
@@ -217,7 +218,6 @@ it("collects vendored Docker CLI notices and rejects a different source archive"
 });
 
 it("checks the package digest and collects notices for all four containerd programs", async () => {
-  const { collect } = await import("./box-sources.mjs");
   const { vi } = await import("vitest");
   const go = await import("../go-binary-notices.mjs");
   const { pathToFileURL } = await import("node:url");
@@ -233,7 +233,17 @@ it("checks the package digest and collects notices for all four containerd progr
     sources: [{ url: local("tar.gz/project"), sha256: digest(archive) }],
   };
   const pin = ["1", "containerd", "local", inputs];
-  const run = () => collect(root, "containerd.io", pin);
+  const licence = { url: local("project/LICENSE"), sha256: digest("project text") };
+  const pins = {
+    "docker-ce-cli": [
+      "1",
+      "cli",
+      "local",
+      { ...inputs, sources: [licence], sha256: digest("package bytes") },
+    ],
+    "containerd.io": pin,
+  };
+  const run = () => main(["--docker", output, "containerd.io"], pins);
   await expect(run()).rejects.toThrow(/checksum.*package.deb/);
   inputs.sha256 = digest("package bytes");
   const tool = (name, body) =>
@@ -246,11 +256,14 @@ it("checks the package digest and collects notices for all four containerd progr
     .mockImplementation(async ({ buildinfos }) => "modules for " + buildinfos[0].trim());
   try {
     await run();
-    const result = JSON.parse(readFileSync(join(root, "containerd.io.json")));
+    expect(() => read("docker-ce-cli.json")).toThrow(/ENOENT/);
+    const result = JSON.parse(read("containerd.io.json"));
     expect(result.pin).toEqual(pin);
     expect(result.text).toContain("project text");
     for (const program of ["containerd", "containerd-shim-runc-v2", "ctr", "runc"])
       expect(result.text.split("\n")).toContain("modules for " + program);
+    await main(["--docker", output], pins);
+    expect(JSON.parse(read("docker-ce-cli.json")).text).toBe("project text");
   } finally {
     dependency.mockRestore();
     vi.unstubAllEnvs();
