@@ -209,7 +209,7 @@ it("the owner's tab is refused after another page stopped the setup", async () =
 it.each([true, false])(
   "Stop on an empty setup offers Start again after reconnect (bare claim %s)",
   async (claimed) => {
-    const s = await ordinaryServer({ claimed });
+    const s = await ordinaryServer(claimed ? { claimed: true } : {});
     expect((await s.stop(await s.ids())).status).toBe(200);
     await vi.waitFor(() => expect(s.requestRestart).toHaveBeenCalledOnce());
     const app = await repairEntry(s);
