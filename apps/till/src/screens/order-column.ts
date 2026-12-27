@@ -1,3 +1,4 @@
+import { fill, t } from "../i18n/t.js";
 import type { LitElement, ReactiveController } from "lit";
 import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import { html, nothing, type TemplateResult } from "lit";
@@ -22,8 +23,39 @@ interface OrderColumn {
   dialogs?: Content;
 }
 
-export function orderTopBar(options: { inert: boolean; title: TemplateResult; actions: Content }) {
-  return html`<wt-top-bar data-order-top-bar single-line part="top-bar" ?inert=${options.inert}>
+export function orderBack(place: string, disabled: boolean, open: () => void) {
+  return {
+    label: fill(t("paid.back_to"), { place: place || t("floor.all_zones") }),
+    disabled,
+    open,
+  };
+}
+
+export function counterTopBar(noteMenu: Content, back?: ReturnType<typeof orderBack>) {
+  return orderTopBar({
+    inert: false,
+    back,
+    title: html`<slot name="counter-title" slot="title"></slot>`,
+    actions: html`<div slot="action">${noteMenu}</div>`,
+  });
+}
+
+export function orderTopBar(options: {
+  back?: ReturnType<typeof orderBack> | undefined;
+  inert: boolean;
+  title: TemplateResult;
+  actions: Content;
+}) {
+  return html`<wt-top-bar
+    data-order-top-bar
+    single-line
+    part="top-bar"
+    back-icon="chevron-left"
+    back-label=${options.back?.label ?? ""}
+    ?back-disabled=${options.back?.disabled}
+    @wt-back=${options.back?.open}
+    ?inert=${options.inert}
+  >
     ${options.title} ${options.actions}
   </wt-top-bar>`;
 }

@@ -12,7 +12,7 @@ import { billRequestOf } from "../state/table-signals.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import { billActionRow } from "./order-bill-sheet.js";
-import { orderTopBar } from "./order-column.js";
+import { orderBack, orderTopBar } from "./order-column.js";
 import { billSwitcher } from "./table-bill-controls.js";
 import {
   orderShortTableHeading,
@@ -216,7 +216,12 @@ export class TableOrderTopBar {
       },
     });
     const picker = this.#billPicker();
+    const { host } = this.options;
+    const place = host.orderingAllowed ? host.zoneName : "";
     return orderTopBar({
+      back: orderBack(place, host.busy || host.sendPending || host.sendingTender !== null, () =>
+        this.options.dispatch("order-to-room", { zone: place ? host.zoneId : undefined }),
+      ),
       inert,
       title:
         picker === nothing

@@ -383,7 +383,12 @@ describe("A803 no tab panel", () => {
     const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
       "wt-top-bar[data-order-top-bar]",
     )!;
-    expect(bar.backLabel).toBe("");
+    el.zoneName = "Dining room";
+    await el.updateComplete;
+    expect(bar.backLabel).toBe("Back to Dining room");
+    const arrow = bar.shadowRoot!.querySelector("wt-button")!;
+    expect(arrow.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    expect(arrow.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(q(el, "[data-draft-pane] [data-order-top-bar]")).toBeNull();
     expect(
       head.map((node) =>

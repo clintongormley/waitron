@@ -1,7 +1,7 @@
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
-import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
+import { leaveCounterBasket, parksOnLeave, showsQueue } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
@@ -42,7 +42,7 @@ import { DraftDrag } from "./draft-drag.js";
 import "../widgets/drag-bin.js";
 import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
-import { OrderFootPresses, orderColumn } from "./order-column.js";
+import { OrderFootPresses, orderBack, orderColumn } from "./order-column.js";
 import { menuReason, menuReasonStyles } from "../widgets/service-period.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
@@ -344,7 +344,7 @@ export class TillCounterScreen extends LitElement {
     const reopen = this.counterFloor && !this.floorBasket && this.store.persisted;
     if (reopen && !this.orderInFlight && parksOnLeave(this)) this.openBasket("basket");
     this.#paidOrder.sync();
-    const list = this.#showsQueue() && !this.#paidOrder.order;
+    const list = showsQueue(this, this.floorBasket) && !this.#paidOrder.order;
     const live = !this.paidPane && !list;
     const listChanged = list !== this.hasAttribute("data-counter-floor");
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
@@ -739,6 +739,11 @@ export class TillCounterScreen extends LitElement {
       onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
     });
     const narrow = !this.wide;
+    const place =
+      this.serviceZones.find((zone) => zone.id === this.selectedServiceZoneId)?.name ?? "";
+    const back = orderBack(place, this.busy || this.orderInFlight || this.payHeld, () =>
+      this.#emit("order-to-counter", { counter: this, placed: !!place }),
+    );
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
       menuUp && draftItems > 0 && !unpriced
@@ -810,6 +815,7 @@ export class TillCounterScreen extends LitElement {
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
             .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? label : undefined}
+            .counterBack=${back}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
@@ -962,20 +968,8 @@ export class TillCounterScreen extends LitElement {
 
   readonly backToCounter = () => leaveCounterBasket(this);
 
-  #showsQueue(): boolean {
-    return (
-      !this.paidPane &&
-      this.counterFloor &&
-      !this.floorBasket &&
-      !this.orderInFlight &&
-      this.stage === "order" &&
-      !this.store.persisted &&
-      this.store.lineCount === 0
-    );
-  }
-
   override render() {
-    if (this.#showsQueue()) {
+    if (showsQueue(this, this.floorBasket)) {
       const paid = this.#paidOrder.render(this.#refusals.lines);
       return paid ?? counterFloorView(this, () => this.openBasket("basket"));
     }

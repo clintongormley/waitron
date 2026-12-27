@@ -1,3 +1,4 @@
+import { expectRefusal } from "../test/order-refusal.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
@@ -28,6 +29,7 @@ import {
   draft,
   emit,
   flush,
+  floor,
   lock,
   menu,
   mountApp,
@@ -1661,4 +1663,32 @@ describe("till-app: the till's own moves with a window open over a phone's order
       expect(windowSteps()).toBe(0);
     },
   );
+});
+
+async function pressRoomArrow(order: TillTableOrderScreen) {
+  const bar = order.shadowRoot!.querySelector("wt-top-bar[data-order-top-bar]")!;
+  const arrow = bar.shadowRoot!.querySelector('wt-button[aria-label="Back to Dining room"]');
+  expect(arrow).not.toBeNull();
+  await userEvent.click(arrow!);
+}
+
+it("returns to the table's room with the draft saved", async () => {
+  const { el, order } = await orderOnPhone();
+  await pressRoomArrow(order);
+  await expect
+    .poll(() => floor(el)?.shadowRoot?.querySelector("h1")?.textContent?.trim())
+    .toBe("Dining room");
+  expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
+  expect(tableOrder(el)).toBeNull();
+  expect(server.saveDraft).toHaveBeenCalled();
+});
+
+it("stays at the table with the unsaved dish when the room arrow cannot save", async () => {
+  const saveDraft = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const { el, order } = await orderOnPhone({ saveDraft });
+  await pressRoomArrow(order);
+  await expectRefusal(el, t("table.draft_save_failed"));
+  await expect.poll(() => order.retainedDraft?.lines.length).toBe(1);
+  expect(tableOrder(el)).toBe(order);
+  expect(shownView(order)).toBe("order");
 });

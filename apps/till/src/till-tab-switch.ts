@@ -193,15 +193,40 @@ export function beforeFloor(
   };
 }
 
-export function leaveCounterBasket(counter: TillCounterScreen, toFloor?: () => void): void {
+export interface CounterReturn {
+  counter: TillCounterScreen;
+  placed: boolean;
+}
+
+export function returnFromCounter(
+  { counter, placed }: CounterReturn,
+  list: () => void,
+  all: () => void,
+) {
+  leaveCounterBasket(
+    counter,
+    () => {
+      counter.returnToOverview();
+      if (placed) list();
+      else all();
+    },
+    placed ? "counter" : "floor",
+  );
+}
+
+export function leaveCounterBasket(
+  counter: TillCounterScreen,
+  after?: () => void,
+  destination: "floor" | "counter" = after ? "floor" : "counter",
+): void {
   const name = parksOnLeave(counter) ? "park-order" : "new-sale";
   counter.dispatchEvent(
     new CustomEvent(name, {
       bubbles: true,
       composed: true,
       detail: {
-        returnToCounter: toFloor ?? (() => counter.returnToOverview()),
-        toFloor: !!toFloor,
+        returnToCounter: after ?? (() => counter.returnToOverview()),
+        toFloor: destination === "floor",
       },
     }),
   );
@@ -265,4 +290,26 @@ export function basketBack(
       return "kept";
     },
   };
+}
+
+export function showRoom(host: LitElement, navigation: TillNavigation, zone: string): void {
+  navigation.writeUrl({ "till-zone": zone }, true);
+  // A wide till keeps its floor mounted behind the order. Replacing the URL does not notify it.
+  const floor = host.renderRoot.querySelector("till-floor-screen");
+  if (floor)
+    void host.updateComplete.then(() => {
+      if (floor.isConnected) floor.selectedZoneId = zone;
+    });
+}
+
+export function showsQueue(screen: TillCounterScreen, floorBasket: boolean): boolean {
+  return (
+    !screen.paidPane &&
+    screen.counterFloor &&
+    !floorBasket &&
+    !screen.orderInFlight &&
+    screen.stage === "order" &&
+    !screen.store.persisted &&
+    screen.store.lineCount === 0
+  );
 }
