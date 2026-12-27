@@ -208,12 +208,10 @@ export function parseRefundSource(body: Record<string, unknown>, req: BillRefund
   if (body.split !== undefined) {
     if (
       body.split !== true ||
-      (!req.outside &&
-        (req.drawer === undefined ||
-          req.manualConfirmed ||
-          (req.keptTip
-            ? req.overpaid || Number(req.appliedAmount)
-            : !req.overpaid || Number(req.tipAmount))))
+      (!req.outside && (req.drawer === undefined || req.manualConfirmed)) ||
+      (req.keptTip
+        ? req.overpaid || Number(req.appliedAmount)
+        : !req.overpaid || Number(req.tipAmount))
     )
       throw invalid("split");
     req.split = true;
