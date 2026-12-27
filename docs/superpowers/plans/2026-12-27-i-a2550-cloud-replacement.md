@@ -15,18 +15,21 @@
 | Box or owner revokes, including portal removal, R/`installations.ts:167,206,266–288` | Plain `revoked` without a successor, or saved revoke result. Keep selling. |
 | Close/delete, R/`data-lifecycle.ts:160–174`. Revoke support, R/`support-grants.ts:125`. Disable account or refuse plan, H/`worldwide/auth.ts:50–53`, R/`installations.ts:92–104,130` | None alone sets a successor. Keep selling. No separate staff installation revocation found. |
 
-**Dependency · Cloud first.** The flag conflates recovery and pairing. Add `reason:"backup_restored"` to that refusal only for confirmed recovery. Preserve the reason on the old installation because R/`history-cleanup.ts:307` deletes completed recovery rows. Cover pairing, repeated recovery and cleanup in `account-http/test/installations.test.ts`. Lane L reads before build.
+**Cloud first, separate assignment.** Pairing and recovery give the same answer. Only a confirmed Live backup replacement should add `reason:"backup_restored"` to that refusal. Store that fact on the predecessor in the same transaction (registration migration, backups/src/replacement.ts, R and H installations.ts). R/history-cleanup.ts:307 deletes completed recoveries. Estimate 25–50 product and 60–100 test lines including pairing, successive restores and cleanup in account-http/test/installations.test.ts. Lane L checks the table.
 
-## One Waitron PR after Cloud · 120–200 product lines, 180–300 test lines
+**Limits.** Until confirmation reaches the old box, both boxes could sell. Pairing by code, a missing or unknown reason, a previously disconnected box and an older Cloud leave that risk open. Never infer recovery from a saved revocation.
 
-1. **Reproduce.** Extend `cloud-installation-fixture.ts` and `cloud-installation.replaced.test.ts` for renew, configuration, report, revoke and the controls above. In `boot.stop-mark.test.ts` watch the old box admit J’s payment without a live copy. Require refusal, no filing and unchanged payments, invoices (six) and fiscal records.
-2. **Boot.** Honour `replaced.json` offline first. `cloud-installation.ts:477–496,602` saves Live `replaced`, practice `wentLive` and skips revoked refreshes. Keep these notices. Require the Live refusal plus reason. In `cloud-client.ts` use a fresh signed renewal to check the current registration, even if saved as revoked, without restoring access. In `startup-wait.ts` ask alongside the bucket on unexpected starts, sharing 60 seconds. Either confirmation enters `replacementHold` before sales or filing. Cloud silence, errors or absence never veto trade. Preserve peer, restore and immediate planned restart rules.
-3. **Running.** Connect manual and background replies through `cloud-boot-connection.ts`. Retry silence via `cloud-worker.ts`. Share `boot.ts:4583–4589` in `replacement-hold.ts`. Call `stepDownForReplacement` to close admissions and signal filing before disk writes. Retry locally until `stop-mark.ts` writes the installation ID to `replaced.json`, then restart once. After successful restore retire only the matching old connection before clearing the mark (`restore.ts:584`). Keep helpers outside capped files.
-4. **Verify before and after** with `pnpm --filter @waitron/server exec vitest run cloud-installation.replaced cloud-went-live boot.stop-mark restore-command.file`. Check offline sale, late stop before a stalled write, offline restart, existing page, one alert and failed versus successful restore. Update A1418 and the data guide. Owner lands.
+## Waitron after Cloud · owner lands
+
+1. **Start.** Keep the offline mark first. For A1418 §3’s solo unexpected start, even without a bucket, use the saved connection reader and signed renewal in cloud-startup.ts before normal client creation. Ask only an active Live registration. Ask alongside the bucket. Either replacement wins immediately, a definite refusal counts as an answer, and any configured source still silent gets the balance of the same minute. Then sell, email once and keep checking through existing jobs. Preserve peer and restore checks. A planned restart asks in the background.
+2. **Running.** In exchange, pass the exact Live recovery refusal for the current registration to one stop shared with the bucket before saving anything. In replacement-hold.ts latch the first answer, call stepDownForReplacement immediately and retry its write outside the request and stopped jobs until one restart. Use only replaced.json for the stop, never save a second reason in connection.json. Boot uses the same mark and page.
+3. **Moving back (decision needed).** On every successful full restore, before clearing the mark, retire the previous connection and completed replacement via cloud-replacement.ts:395, even without a mark or after a bucket stop. Keep pending recovery. Otherwise resume can import the old identity and stop service again. This requires reconnecting to Cloud.
+4. **Words.** Keep existing layouts. In all languages say the box checks whether it is still main in the waiting page, till notice, Dashboard alert and email. Update recovery and till guides, A1418 and the data guide. Watcher to arrange CLAUDE.md §5. Send pictures to P.
+5. **Red then green.** Run `pnpm --filter @waitron/server exec vitest run cloud-installation.replaced cloud-went-live boot.stop-mark restore-command.file --maxWorkers=2`. Fixture covers renew, configuration, report, revoke and controls above. Boot must refuse J’s paired €3.50 without a bucket, leave counts unchanged and file nothing. Check silence then late stop, both answers, stalled or failed writes, offline restart, one alert and the existing page. Restore tests cover all three prior states and preserve access on failed restore. Check guide-content and box-emails.
 
 Land-check:
-product: 120-200
-tests: 180-300
+product: 160-250
+tests: 220-350
 files:
 - apps/server/src/boot.ts
 - apps/server/src/boot.stop-mark.test.ts
@@ -35,13 +38,21 @@ files:
 - apps/server/src/cloud-client-types.ts
 - apps/server/src/cloud-installation.ts
 - apps/server/src/cloud-installation.replaced.test.ts
-- apps/server/src/cloud-worker.ts
+- apps/server/src/cloud-startup.ts
+- apps/server/src/cloud-replacement.ts
 - apps/server/src/replacement-hold.ts
 - apps/server/src/restore.ts
 - apps/server/src/restore-command.file.test.ts
 - apps/server/src/startup-wait.ts
 - apps/server/src/stop-mark.ts
 - apps/server/test/cloud-installation-fixture.ts
+- apps/server/src/i18n/waiting-page.ts
+- apps/server/src/guide/*/backup-recovery.md
+- apps/server/src/guide/*/till-notices.md
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/recovery.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- packages/ui-core/src/email/i18n/box-emails*.ts
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 - docs/developers/conventions-data.md
