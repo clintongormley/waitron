@@ -68,6 +68,7 @@ if (
   caseName === "installed-refusals" ||
   caseName === "installed-usb-drive" ||
   caseName === "existing-stick" ||
+  caseName === "installer-memory" ||
   upgradeCase
 ) {
   await installedRun();
@@ -371,9 +372,6 @@ function readyDisk(serial) {
 
 async function installedDiskRun(stick, tpmRoot, startTpm) {
   const output = dirname(stick);
-  const target = join(runDir, "target.img");
-  await writeFile(target, "");
-  await truncate(target, 12 * 1024 ** 3);
   const diskHash = async (path) => {
     const digest = createHash("sha256");
     for await (const bytes of createReadStream(path)) digest.update(bytes);
@@ -392,11 +390,17 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
     "2",
     "-nographic",
     "-no-reboot",
-    "-monitor",
-    "none",
     "-smbios",
     "type=1,product=Waitron-B3-dev",
   ];
+  if (caseName === "installer-memory") {
+    const { rehearseMemory } = await import("./installer-memory.mjs");
+    return rehearseMemory({ stick, runDir, common, diskHash, startTpm });
+  }
+  common.push("-monitor", "none");
+  const target = join(runDir, "target.img");
+  await writeFile(target, "");
+  await truncate(target, 12 * 1024 ** 3);
   const vars = join(runDir, "persistent-vars.fd");
   await copyFile("/usr/share/OVMF/OVMF_VARS_4M.ms.fd", vars);
   async function retainedKeyProof(target, proof, root, diskUuid) {

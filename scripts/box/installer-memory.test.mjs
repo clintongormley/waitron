@@ -27,7 +27,7 @@ function boot(overrides = {}) {
     sourceRoot,
     uuid,
     epoch,
-    clockFloorMs: epoch,
+    clockFloorMs: epoch + 192,
     rootType: "tmpfs",
     hardware: { tpm: "enabled", secureBoot: "user-mode" },
     inventory: async () => [disk("usb-stick", "installer"), disk("nvme-target", "internal")],
@@ -86,12 +86,15 @@ it.each([
 
 it("tracks the boot filesystem across an unrelated unplug, a read failure and a new device name", async () => {
   const { state } = await boot();
-  const stillHere = await updateStick(state, async () => [stick]);
+  const stillHere = await updateStick(state, uuid, async () => [stick]);
   expect(stillHere.usbPresent).toBe(true);
-  const removed = await updateStick(stillHere, async () => [other]);
+  const removed = await updateStick(stillHere, uuid, async () => [other]);
   expect(removed.usbPresent).toBe(false);
-  expect((await updateStick(removed, failedRead)).usbPresent).toBe(true);
+  expect((await updateStick(removed, uuid, failedRead)).usbPresent).toBe(true);
   expect(
-    (await updateStick(removed, async () => [{ ...stick, path: "/dev/sdb2" }])).usbPresent,
+    (await updateStick(removed, uuid, async () => [{ ...stick, uuid: null }])).usbPresent,
+  ).toBe(true);
+  expect(
+    (await updateStick(removed, uuid, async () => [{ ...stick, path: "/dev/sdb2" }])).usbPresent,
   ).toBe(true);
 });

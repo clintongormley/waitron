@@ -46,6 +46,7 @@ export const RIG_CASES = Object.freeze([
   "installed-refusals",
   "installed-usb-drive",
   "existing-stick",
+  "installer-memory",
   "upgrade-manual",
   "upgrade-power-cut",
 ]);
