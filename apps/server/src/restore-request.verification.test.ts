@@ -286,6 +286,23 @@ it("matching v2 stages the complete descriptor and fresh request key", async () 
   });
 });
 
+it("a blank box uses the staged Live environment at restart", async () => {
+  const f = await fixture(undefined, "production");
+  await stageRestoreRequest(f.stateDir, f.request);
+  const restore = vi.fn(async () => {});
+  const onManagedCloudRestored = vi.fn(async () => {});
+  await runStagedRestore(
+    {
+      ...f.deps,
+      readEnvironment: async (fallback) => fallback ?? "preproduction",
+      onManagedCloudRestored,
+    },
+    restore,
+  );
+  expect(restore).toHaveBeenCalledWith(expect.objectContaining({ environment: "production" }));
+  expect(onManagedCloudRestored).toHaveBeenCalledWith({ requestId, pointId }, "production");
+});
+
 it("resumes a matching production snapshot after restart and records its placement", async () => {
   const f = await fixture(undefined, "production");
   await stageRestoreRequest(f.stateDir, f.request);

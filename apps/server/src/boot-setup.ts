@@ -121,7 +121,7 @@ export function mountSetupRoutes({
     ? createCloudRecoveryClient({
         stateDir: config.stateDir,
         origin: cloudOrigin,
-        environment: config.environment,
+        environment: config.configuredEnvironment ?? "copy",
         snapshotProtocol: 2,
         target: () => (cloudRecoveryTarget ??= currentBackupVerificationTarget()),
       })

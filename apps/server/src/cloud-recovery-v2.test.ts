@@ -1,3 +1,4 @@
+import { stageRestoreRequest } from "./restore-request.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
@@ -490,6 +491,33 @@ describe("target-bound snapshot recovery v2", () => {
       phase: "reported",
     });
   });
+  it.each(["production", "preproduction"] as const)(
+    "a blank box stages and reports the verified copy as %s",
+    async (environment) => {
+      const f = await fixture();
+      vi.spyOn(verificationRuntime, "currentBackupVerificationTarget").mockImplementation(target);
+      const options = { ...f.options, environment: "copy" } as const;
+      await createCloudRecoveryClient(options).start();
+      const client = createCloudRecoveryClient(options);
+      await client.select(point.id, point.venueId);
+      expect(await client.preview(async (request) => request.environment, point.id)).toBe("copy");
+      await client.restore(
+        (request) =>
+          stageRestoreRequest(f.stateDir, request, async () => ({
+            environment,
+            adminVerifiers: [],
+            masterKeyName: null,
+          })),
+        point.id,
+      );
+      const saved = await f.saved();
+      expect(saved).toMatchObject({ environment, phase: "staged" });
+      const restarted = createCloudRecoveryClient({ ...f.options, environment });
+      await restarted.markRestored({ requestId: String(saved.requestId), pointId: point.id });
+      await restarted.reportRestored();
+      expect(await f.saved()).toMatchObject({ environment, phase: "reported" });
+    },
+  );
   it("restarts production recovery in the same environment and stages a production archive", async () => {
     const f = await fixture();
     const options = { ...f.options, environment: "production" } as const;
