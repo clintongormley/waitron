@@ -54,6 +54,7 @@ import {
   stillOwedOf,
 } from "./bill-payment-rows.js";
 import { readBillChoices } from "./party-bill-choices.js";
+import type { InvoiceChoiceRow } from "./working-order-invoice.js";
 import { allowTableOrders } from "./guest-approval.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
@@ -88,24 +89,20 @@ export function billInvoiceDelivery(choice: StagedInvoiceDelivery): BillInvoiceD
 }
 
 /** The customer a bill's stored choice names; null unless every required column holds a value. */
-export function storedBillRecipient(row: {
-  taxId: string | null;
-  identifierType: string | null;
-  identifierCountryCode: string | null;
-  legalName: string | null;
-  address: string | null;
-  countryCode: string | null;
-}): PartyBill["recipient"] {
-  return row.taxId !== null &&
-    row.legalName !== null &&
-    row.address !== null &&
-    row.countryCode !== null
+export function storedBillRecipient(row: InvoiceChoiceRow): PartyBill["recipient"] {
+  return row.recipientTaxId !== null &&
+    row.recipientLegalName !== null &&
+    row.recipientAddress !== null &&
+    row.recipientCountryCode !== null
     ? {
-        taxId: row.taxId,
-        ...storedRecipientIdentifier(row.identifierType, row.identifierCountryCode),
-        legalName: row.legalName,
-        address: row.address,
-        countryCode: row.countryCode,
+        taxId: row.recipientTaxId,
+        ...storedRecipientIdentifier(
+          row.recipientIdentifierType,
+          row.recipientIdentifierCountryCode,
+        ),
+        legalName: row.recipientLegalName,
+        address: row.recipientAddress,
+        countryCode: row.recipientCountryCode,
       }
     : null;
 }

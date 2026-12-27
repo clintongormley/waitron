@@ -7,7 +7,9 @@ import { invalid } from "./bill-allocation.js";
 import type { InvoiceChoiceDeliveryContext } from "./invoice-choice-delivery.js";
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { readReopenedChoices } from "./reopened-choices.js";
 import {
+  INVOICE_CHOICE_SELECT,
   invoiceChoiceColumns,
   type InvoiceChoiceColumns,
   type InvoiceChoiceRequest,
@@ -75,17 +77,19 @@ export async function itemsStartAsFullInvoice(
 }
 
 async function readItemsBillFacts(tx: Transaction, billId: string): Promise<ItemsBillFacts[]> {
-  return tx
+  const bills = await tx
     .select({
       id: workingOrders.id,
       status: workingOrders.status,
       reopenedFrom: workingOrders.reopenedFrom,
-      invoiceType: workingOrders.invoiceType,
+      ...INVOICE_CHOICE_SELECT,
       saleId: sales.id,
     })
     .from(workingOrders)
     .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
     .where(eq(workingOrders.id, billId));
+  const reopened = await readReopenedChoices(tx, bills);
+  return bills.map((bill) => ({ ...bill, ...reopened.get(bill.id) }));
 }
 
 /**

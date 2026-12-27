@@ -1,5 +1,6 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { readReopenedChoices } from "./reopened-choices.js";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
@@ -542,14 +543,17 @@ function requestedChoice(request: CloseDeferredRequest): string {
   });
 }
 
-/** The bill's staged invoice choice, or what its issued invoice froze. */
+/** The bill's staged invoice choice, or what its issued invoice froze; of a bill once reopened, what
+ * its reads name ({@link readReopenedChoices}). */
 async function deferredCloseChoice(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,
   issued: typeof sales.$inferSelect | undefined,
 ) {
+  const reopened = (await readReopenedChoices(tx, [order])).get(order.id);
+  const choice = reopened ?? order;
   const recipient =
-    issued !== undefined
+    issued !== undefined && reopened === undefined
       ? issued.counterpartyTaxId === null
         ? null
         : {
@@ -562,16 +566,16 @@ async function deferredCloseChoice(
             address: issued.counterpartyAddress,
             countryCode: issued.counterpartyCountryCode,
           }
-      : order.invoiceType === "F1"
+      : choice.invoiceType === "F1"
         ? {
-            taxId: order.recipientTaxId,
+            taxId: choice.recipientTaxId,
             ...storedRecipientIdentifier(
-              order.recipientIdentifierType,
-              order.recipientIdentifierCountryCode,
+              choice.recipientIdentifierType,
+              choice.recipientIdentifierCountryCode,
             ),
-            legalName: order.recipientLegalName,
-            address: order.recipientAddress,
-            countryCode: order.recipientCountryCode,
+            legalName: choice.recipientLegalName,
+            address: choice.recipientAddress,
+            countryCode: choice.recipientCountryCode,
           }
         : null;
   const language =
@@ -583,11 +587,11 @@ async function deferredCloseChoice(
       })
     ).locale;
   return {
-    invoiceType: order.invoiceType,
+    invoiceType: choice.invoiceType,
     recipient,
     language,
     delivery: normalisedDelivery(
-      order.invoiceDelivery === null ? null : billInvoiceDelivery(order.invoiceDelivery),
+      choice.invoiceDelivery === null ? null : billInvoiceDelivery(choice.invoiceDelivery),
     ),
   };
 }

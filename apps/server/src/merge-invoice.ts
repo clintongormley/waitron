@@ -4,6 +4,7 @@ import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { ORDER_INVOICE_CHOICE } from "./invoice-selection.js";
+import { readReopenedChoices } from "./reopened-choices.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
@@ -110,12 +111,18 @@ export async function refuseChangedInvoice(
   shown: InvoiceIdentity | null | undefined,
 ): Promise<void> {
   if (shown === undefined) return;
-  const [bill] = await tx
-    .select(INVOICE_COLUMNS)
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
+  const [bill] = await readBillInvoices(tx, [billId]);
   if (bill !== undefined && !sameIdentity(identityOf(bill), shown))
     throw new AppError("invoice.choice_changed", { workingOrderId: billId });
+}
+
+async function readBillInvoices(tx: Transaction, billIds: string[]): Promise<BillInvoice[]> {
+  const bills = await tx
+    .select(INVOICE_COLUMNS)
+    .from(workingOrders)
+    .where(inArray(workingOrders.id, billIds));
+  const reopened = await readReopenedChoices(tx, bills);
+  return bills.map((bill) => ({ ...bill, ...reopened.get(bill.id) }));
 }
 
 async function readMergeInvoices(
@@ -123,10 +130,7 @@ async function readMergeInvoices(
   intoBillId: string,
   fromBillId: string,
 ): Promise<{ into: BillInvoice; from: BillInvoice }> {
-  const rows = await tx
-    .select(INVOICE_COLUMNS)
-    .from(workingOrders)
-    .where(inArray(workingOrders.id, [intoBillId, fromBillId]));
+  const rows = await readBillInvoices(tx, [intoBillId, fromBillId]);
   return {
     into: rows.find((row) => row.id === intoBillId)!,
     from: rows.find((row) => row.id === fromBillId)!,

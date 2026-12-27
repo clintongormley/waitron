@@ -54,6 +54,8 @@ import {
   billInvoiceDelivery,
 } from "./parties.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
+import { readReopenedChoices } from "./reopened-choices.js";
+import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
 import { soldProduct } from "./stored-order-lines.js";
 import { readBillKitchen, type CounterPreparationTiming } from "./table-signals.js";
 import { paysAfterSending, type WorkingOrderDeps } from "./working-order-context.js";
@@ -338,14 +340,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
       billName: workingOrders.billName,
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
-      invoiceType: workingOrders.invoiceType,
-      invoiceDelivery: workingOrders.invoiceDelivery,
-      taxId: workingOrders.recipientTaxId,
-      identifierType: workingOrders.recipientIdentifierType,
-      identifierCountryCode: workingOrders.recipientIdentifierCountryCode,
-      legalName: workingOrders.recipientLegalName,
-      address: workingOrders.recipientAddress,
-      countryCode: workingOrders.recipientCountryCode,
+      ...INVOICE_CHOICE_SELECT,
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
       collectedAt: workingOrders.collectedAt,
@@ -563,6 +558,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
   const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
   const fromCopy = isUnansweredCopy(order);
+  const invoice = (await readReopenedChoices(tx, [order])).get(order.id) ?? order;
   const canAddRound =
     order.status === "placed" &&
     order.collectedAt === null &&
@@ -592,13 +588,13 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
     total: rawCentsToDecimal(total!),
     kitchenNote,
     ...(order.receiptLocale === null ? {} : { receiptLanguage: order.receiptLocale }),
-    invoiceType: order.invoiceType,
-    ...(order.invoiceType === "F1"
-      ? optional("recipient", storedBillRecipient(order) ?? undefined)
+    invoiceType: invoice.invoiceType,
+    ...(invoice.invoiceType === "F1"
+      ? optional("recipient", storedBillRecipient(invoice) ?? undefined)
       : {}),
-    ...(order.invoiceDelivery === null
+    ...(invoice.invoiceDelivery === null
       ? {}
-      : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
+      : { invoiceDelivery: billInvoiceDelivery(invoice.invoiceDelivery) }),
     ...(order.invoiced ? { invoiced: true as const } : {}),
     ...(fromCopy ? { fromCopy: true as const } : {}),
     ...(canAddRound ? { canAddRound: true as const } : {}),
