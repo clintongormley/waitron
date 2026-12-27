@@ -323,6 +323,7 @@ files:
 - apps/server/src/advance-final.test.ts
 - apps/server/src/alert-sources.ts
 - apps/server/src/by-day-close.test.ts
+- apps/server/src/guest-bill-link.test.ts
 - apps/server/src/guest-dish.ts
 - apps/server/src/line-cancel.test.ts
 - apps/server/src/line-service-removal.test.ts
