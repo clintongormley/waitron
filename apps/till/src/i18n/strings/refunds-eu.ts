@@ -327,8 +327,7 @@ export const basqueRefunds = {
   "copied_bill.refused_unsent":
     "Kontu honek bidali gabeko platerak ditu. Ezin da aurreko Waitron zerbitzarian ordaindutako kontu gisa itxi.",
   "copied_bill.number_too_long": "Erabili gehienez {max} karaktere",
-  "copied_bill.answered_elsewhere":
-    "Kontu honetan jada ez dago «Mahai honek ordaindu du?» galderari erantzun beharrik. Beste gailu batean erantzun dute edo kontua itxi da.",
+  "copied_bill.answered_elsewhere": "Beste gailu batean erantzun dute edo kontua itxi da.",
   "copied_bill.guest": "Bezeroak aurreko Waitron zerbitzarian ordaindu du?",
   "copied_bill.sumup": "Bezeroak linean ordaindu badu, ordainketa SumUp-en dago.",
   "copied_bill.answer_late": "Eskaera aldatu da. Zure erantzuna beranduegi iritsi da.",

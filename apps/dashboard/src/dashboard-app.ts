@@ -2690,13 +2690,14 @@ export class DashboardApp extends LitElement {
     const { screen, orderId: order, reportDay } = event.detail;
     if (screen === "orders" && order && this.#permittedScreen(screen) === screen)
       void this.#url.write({ dashboard: screen, order }, false, this.#departingViewQuery(screen));
-    else if (screen === "sales" && reportDay && this.#permittedScreen(screen) === screen)
+    else if (screen === "sales" && reportDay && this.#permittedScreen(screen) === screen) {
+      if (this.salesReportDay === reportDay) this.salesVisit++;
       void this.#url.write(
-        { dashboard: screen, "daily-report": reportDay },
+        { dashboard: screen, "daily-report": reportDay, view: null },
         false,
         this.#departingViewQuery(screen),
       );
-    else if (screen === "handover-intervals" && this.screen === screen)
+    } else if (screen === "handover-intervals" && this.screen === screen)
       void this.#focusDifferences();
     else if (screen === "handover-intervals")
       this.#selectScreen(screen, () => void this.#focusDifferences());
@@ -2881,6 +2882,7 @@ export class DashboardApp extends LitElement {
       : (this.#activeScreens.get(this.screen)?.screen.viewQueryKeys ?? []);
   }
 
+  @state() private salesVisit = 0;
   @state() private salesReportDay: string | null = null;
 
   #requestedSalesReportDay(): string | null {
@@ -3600,7 +3602,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-my-hours-panel>`;
       case "sales":
         return html`${keyed(
-          this.salesReportDay,
+          `${this.salesVisit}:${this.salesReportDay}`,
           html`<dashboard-sales-screen
             .api=${this.api}
             .reportDay=${this.salesReportDay}

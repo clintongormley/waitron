@@ -1478,7 +1478,7 @@ pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea des
 Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
 
-Se pechaches unha conta sen cobrala, reábrea se os clientes volven para repartila ou se a pechaches por erro. Se a mesa segue aberta,
+Se rexistraches unha conta como non pagada, reábrea se os clientes volven para repartila ou se a pechaches por erro. Se a mesa segue aberta,
 abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, abre a conta en
 **Busca unha conta**, escolle **Reabre a conta** e en **Reabre en** escolle **O mostrador**
 ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador

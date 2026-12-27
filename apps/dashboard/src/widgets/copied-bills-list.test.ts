@@ -235,6 +235,7 @@ it("wraps the answer and its time inside How it ended", async () => {
   );
   el.style.width = "390px";
   expect(mark.clientWidth).toBeGreaterThanOrEqual(120);
+  expect(mark.clientWidth).toBeLessThanOrEqual(160);
   expect(mark.scrollWidth).toBeLessThanOrEqual(mark.clientWidth + 1);
 });
 

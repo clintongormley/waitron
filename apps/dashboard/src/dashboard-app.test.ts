@@ -9917,6 +9917,18 @@ describe("alerts in the shell", () => {
     await expect
       .poll(() => el.shadowRoot!.querySelector("dashboard-sales-screen")?.reportDay)
       .toBe("2026-11-20");
+    const range = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-sales-screen")!
+        .shadowRoot!.querySelector("wt-date-range-filter")!;
+    range().dispatchEvent(
+      new CustomEvent("wt-date-edit", { detail: { field: "from", value: "2026-11-10" } }),
+    );
+    await expect.poll(() => range().from?.value).toBe("2026-11-10");
+    (bell(el) as AlertsBell).open();
+    await flush(el);
+    firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-go-to]")!.click();
+    await expect.poll(() => range().from?.value).toBe("2026-11-20");
   });
 
   it.each([

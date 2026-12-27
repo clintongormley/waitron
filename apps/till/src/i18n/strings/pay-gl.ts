@@ -1,8 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianPay = {
-  "copied_bill.answered_elsewhere":
-    "Xa non hai que responder «Pagou esta mesa?» para esta conta. Respondeuse noutro dispositivo ou a conta xa está pechada.",
+  "copied_bill.answered_elsewhere": "Respondeuse noutro dispositivo ou a conta xa está pechada.",
   "copied_bill.back": "Volve á conta",
   "copied_bill.body":
     "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",

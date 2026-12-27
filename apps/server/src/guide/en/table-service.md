@@ -1359,7 +1359,7 @@ from the bills strip at the top of **Find a bill** and take the rest there. The 
 or paid food still needs serving. Serve the remaining food, then choose **Finish table** when
 everyone has finished.
 
-If you closed a bill without payment, reopen it if the guests return to split it or you closed it by mistake. While the table
+If you recorded a bill as unpaid, reopen it if the guests return to split it or you recorded it that way by mistake. While the table
 is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
 the bill in **Find a bill**, choose **Reopen bill**, then pick **The counter** or a free or seated
 table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order

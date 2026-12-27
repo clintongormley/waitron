@@ -46,6 +46,7 @@ function foundCollectionBill(
   return (
     pending?.bill ?? {
       workingOrderId: row.workingOrderId,
+      ...(row.partyId === null ? { counter: true } : {}),
       orderNumber: row.orderNumber,
       billNumber: row.billNumber,
       label: row.label,

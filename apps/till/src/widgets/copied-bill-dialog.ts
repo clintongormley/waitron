@@ -293,15 +293,10 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   override render() {
+    const question = this.bill.counter ? "copied_bill.counter" : "copied_bill.heading";
     const heading = this.bill.collection
       ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
-      : t(
-          this.step === "number"
-            ? "copied_bill.paid"
-            : this.bill.counter
-              ? "copied_bill.counter"
-              : "copied_bill.heading",
-        );
+      : t(this.step === "number" ? "copied_bill.paid" : question);
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
     return html`<wt-step-sheet
       ${trackDialog()}

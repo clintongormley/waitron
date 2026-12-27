@@ -36,6 +36,7 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 
 /** What this till shows of a bill. */
 export interface ShownBill {
+  counter?: true;
   /** This till's own read says the bill came from the copy and awaits its answer. */
   fromCopy: boolean;
   collection?: NonNullable<CopiedBill["collection"]> & { refresh(): void };
@@ -59,7 +60,7 @@ export interface ShownBillReads {
   } | null;
   waiting: readonly Pick<CounterWaitingOrder, "id" | "invoiceNumber">[];
   partyBills: readonly PartyBill[];
-  found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber"> | null;
+  found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber" | "counter"> | null;
   knownBillEdit(billId: string): BillEditExpected | null;
 }
 
@@ -84,6 +85,7 @@ export function shownBill(
   const found = reads.found?.workingOrderId === billId ? reads.found : undefined;
   const edit = surface === "table" && bill !== undefined ? reads.knownBillEdit(billId) : null;
   return {
+    ...(surface === "found" && found?.counter ? { counter: true } : {}),
     fromCopy: surface === "table" && bill?.fromCopy === true,
     reopened: surface === "table" && bill?.reopened === true,
     label: bill && billLabel(bill),
@@ -251,7 +253,7 @@ export class CopiedBillQuestion {
   async #ask(
     billId: string,
     surface: CopiedBillSurface,
-    { label, invoiceNumber, reopened, sent, collection }: ShownBill,
+    { label, invoiceNumber, reopened, sent, collection, counter }: ShownBill,
     current: () => boolean,
     refused = false,
   ): Promise<boolean> {
@@ -275,7 +277,7 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
-    if (surface === "counter") target.counter = true;
+    if (surface === "counter" || counter) target.counter = true;
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
     const readInsets =

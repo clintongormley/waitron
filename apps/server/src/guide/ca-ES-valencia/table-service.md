@@ -1429,7 +1429,7 @@ compte** i cobra-hi la resta. La taula continua oberta mentre un altre compte s�
 tancar o quede menjar pagat per servir. Servix el menjar que queda i després tria **Tanca la taula**
 quan tots hagen acabat.
 
-Si vas tancar un compte sense cobrar-lo, torna’l a obrir si els clients tornen per a dividir-lo o si el vas tancar per error. Mentre
+Si vas registrar un compte com a impagat, torna’l a obrir si els clients tornen per a dividir-lo o si el vas tancar per error. Mentre
 la taula encara està oberta, obri **⋮** i tria **Reobri el compte** davall d’eixe compte. Quan la
 taula ja s’ha tancat, obri el compte en **Busca un compte**, tria **Reobri el compte** i
 després tria **El taulell** o una taula lliure o ocupada en **Reobri a**: el compte reobert va allí.

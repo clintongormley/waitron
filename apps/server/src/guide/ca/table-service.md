@@ -1361,7 +1361,7 @@ des de la franja de comptes a dalt de **Cerca un compte** i cobra-hi la resta. L
 o plats pagats pendents de servir. Serveix els plats que queden i tria **Tanca la taula** quan
 tothom hagi acabat.
 
-Si vas tancar un compte sense cobrar-lo, torna’l a obrir si els clients tornen per repartir-lo o si el vas tancar per error. Mentre la taula
+Si vas registrar un compte com a impagat, torna’l a obrir si els clients tornen per repartir-lo o si el vas tancar per error. Mentre la taula
 continuï oberta, obre **⋮** i tria **Reobre el compte** sota aquell compte. Si la taula ja està tancada, obre
 el compte a **Cerca un compte**, tria **Reobre el compte** i selecciona **El taulell** o una taula lliure o ocupada
 a **Reobre a**. El compte es torna a obrir allà. Al taulell s’obre com una comanda de Taulell i
