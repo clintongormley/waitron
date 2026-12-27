@@ -1,5 +1,7 @@
-import { expect, it } from "vitest";
-import { guidePageHref, localGuideHref } from "./guide-page-href.js";
+import { expect, it, vi } from "vitest";
+import { mount, cleanup } from "./test-helpers.js";
+import "./components/wt-help-tooltip.js";
+import { captureGuideLink, guidePageHref, localGuideHref } from "./guide-page-href.js";
 
 it.each([
   ["es", "/help/es/products#course"],
@@ -29,4 +31,17 @@ it("recognises local guide pages and preserves the search and section", () => {
     "http://[",
   ])
     expect(localGuideHref(other)).toBeUndefined();
+});
+
+it("identifies the help button as the guide opener", async ({ onTestFinished }) => {
+  onTestFinished(cleanup);
+  const badge = await mount(
+    '<wt-help-tooltip guide-href="/help/en/email" guide-label="Email"></wt-help-tooltip>',
+  );
+  const capture = vi.fn(captureGuideLink);
+  badge.addEventListener("click", capture, true);
+  badge.shadowRoot!.querySelector("a")!.click();
+  const result = capture.mock.results[0]!.value;
+  expect(result?.href).toBe("/help/en/email");
+  expect(result?.opener).toBe(badge.shadowRoot!.querySelector("button"));
 });

@@ -54,7 +54,8 @@ startWithPopover(
         sheet.locale = currentLocale();
         sheet.addEventListener("guide-close", () => {
           sheet.remove();
-          guide.opener?.focus();
+          if (guide.opener?.isConnected) guide.opener.focus();
+          else app.querySelector("setup-handover-screen")?.shadowRoot?.querySelector("h1")?.focus();
         });
         document.body.append(sheet);
       };

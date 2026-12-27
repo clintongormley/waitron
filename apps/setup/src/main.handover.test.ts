@@ -39,4 +39,15 @@ it("opens the literal emergency entry without reading an operation named emergen
     expect(screen.shadowRoot!.querySelector("[data-test=start-switching]")).not.toBeNull(),
   );
   expect(requests).toEqual(["/api/node/main"]);
+  const link = document.createElement("a");
+  link.href = "/help/en/servers#emergency";
+  host.append(link);
+  let cancelled = true;
+  link.onclick = (event) => {
+    cancelled = event.defaultPrevented;
+    event.preventDefault();
+  };
+  link.click();
+  expect(cancelled).toBe(false);
+  expect(document.querySelector("waitron-guide-sheet")).toBeNull();
 });

@@ -39,6 +39,7 @@ it("keeps the Setup draft and returns focus after reading a guide on the box", a
       const sheet = document.querySelector("waitron-guide-sheet")!;
       expect(sheet.href).toBe("/help/gl/email#test-results");
       expect(sheet.locale).toBe("gl-ES");
+      expect(open("click", {})).toBe(true);
       expect(document.querySelectorAll("waitron-guide-sheet")).toHaveLength(1);
       sheet.dispatchEvent(new CustomEvent("guide-close"));
       expect(sheet.isConnected).toBe(false);

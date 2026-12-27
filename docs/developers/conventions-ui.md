@@ -442,9 +442,10 @@ The page's own words (the "Waitron guide" trail, each guide's short name, the mi
 boot and every trading boot (primary, read-only mirror, fenced) serve it, ahead of the built apps'
 catch-alls. The cases that fetch a guide are in `apps/server/src/boot.test.ts` (a setup box, a
 trading box, and a trading box whose till catch-all would otherwise answer) and
-`apps/server/src/boot.mirror.test.ts`. Only `bootServer`'s main app serves the guides. The other
-listeners build their own apps without them, among them the failed-start recovery page
-(`recoveryApp`, started from `apps/server/src/node-entry.ts`), the waiting start and the plain-HTTP
+`apps/server/src/boot.mirror.test.ts`. The waiting start also serves guides
+(`apps/server/src/startup-wait.ts`, checked by `boot.start-check.test.ts`).
+Two listeners with their own apps leave them out, the failed-start recovery page
+(`recoveryApp`, started from `apps/server/src/node-entry.ts`), and the plain-HTTP
 landing listener (`apps/server/src/landing-app.ts`, certificate help and the `/legal/*` pages).
 
 ### How the dashboard links a guide
@@ -477,7 +478,7 @@ and fills in `guide-href` and the words for “Read more in the guide”.
 In a browser running on the box itself, Dashboard, Setup and handover open local guide links in the same sheet as the till.
 Links to a guide inside the sheet replace the page in the frame so Back can still close the dialog underneath. The server marks
 the entry pages for Dashboard, normal Setup and handover with `data-box-guides` when `requestProvenFromBox` recognises the loopback
-connection. The separate remote staff site and the initial setup resolution page stay unmarked. The waiting server serves the public guide pages too. Without the marker each link keeps
+connection. The separate remote staff site and the initial setup resolution page stay unmarked. Without the marker each link keeps
 its usual target. See `apps/server/src/spa-api.test.ts` and `apps/dashboard/src/dashboard-app.help.test.ts`.
 
 A till opens a guide in a sheet over the till,
@@ -604,9 +605,7 @@ and recovery listeners, the page has no list and every `/legal/declaration/<vers
 "Page not found".
 
 The plain-HTTP page, in both forms (`trust-page.ts`, `connection-bootstrap-page.ts`), and the
-recovery page (`recovery-surface.ts`) link to `/legal/declaration` at their foot. The guides are
-still mounted only in `bootServer`, so the waiting start, plain-HTTP and recovery listeners do not
-serve `/help/…`.
+recovery page (`recovery-surface.ts`) link to `/legal/declaration` at their foot. Neither listener serves `/help/…`.
 
 ## A refusal reaches a field by what the error carries, not by one parameter name
 

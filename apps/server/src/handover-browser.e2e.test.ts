@@ -199,6 +199,13 @@ it("opens the built handover page and its relative assets, including after a rel
     await sheet.waitFor({ state: "detached" });
     expect(page.url()).toBe(`${origin}/handover/${OP}`);
     expect(await link.evaluate((a) => a.matches(":focus"))).toBe(true);
+    await link.click();
+    await guide.locator("#emergency").waitFor();
+    waitingReason = null;
+    await link.waitFor({ state: "detached" });
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+    expect(await page.locator("h1").evaluate((h) => h.matches(":focus"))).toBe(true);
     expect(unexpected).toEqual([]);
   } finally {
     await page.close();
