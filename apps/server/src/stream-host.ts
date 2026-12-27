@@ -57,6 +57,7 @@ import type { SealedStateOutcome } from "./sealed-state.js";
 import { deriveStreamKey } from "./stream-key.js";
 import { BACKUP_SETTINGS, cloudBackupEnabled } from "./backup-settings-document.js";
 import { fileBytes } from "./free-bytes.js";
+import { unrefTimer, type Timer } from "./unref-timer.js";
 import "./errors.js";
 
 export const STREAM_PURPOSE = "backup.stream";
@@ -344,6 +345,22 @@ export class StreamHost {
   #reloading = false;
   #reloadCount = 0;
   #stopped = false;
+  #cloudRetry?: Timer;
+  #cloud = false;
+
+  keepVenueLog(): boolean {
+    const view = this.status();
+    return (
+      this.copyingToCloud() &&
+      view.state === "streaming" &&
+      !("toSpare" in view) &&
+      !view.bucketProblem
+    );
+  }
+
+  copyingToCloud(): boolean {
+    return this.#cloud;
+  }
   #stopping: Promise<void> | undefined;
   #observerAbort: AbortController | undefined;
   #observer: Promise<void> | undefined;
@@ -546,6 +563,7 @@ export class StreamHost {
           sentPointers: this.#sentPointers,
           onStateChange: () => this.#publish(),
         });
+        this.#cloud = cloud;
         this.#supervisor = supervisor;
         await supervisor.start();
         return supervisor;
@@ -565,6 +583,9 @@ export class StreamHost {
             if (superseded()) return;
             log("error", "stream.start_failed", { errorCode: codeOf(error) });
             this.#notStartedFor("start_failed");
+            this.#cloudRetry = unrefTimer(60000, () => {
+              if (!superseded()) void this.#start(freshCloud);
+            });
           });
         return;
       }
@@ -715,6 +736,8 @@ export class StreamHost {
     const pipe = this.#pipe;
     const at = supervisor?.status().lastConfirmedUploadAt;
     if (at) this.#lastCopy = { place: this.#place, at };
+    this.#cloudRetry?.cancel();
+    this.#cloud = false;
     this.#supervisor = undefined;
     this.#pipe = undefined;
     this.#pairedTarget = undefined;

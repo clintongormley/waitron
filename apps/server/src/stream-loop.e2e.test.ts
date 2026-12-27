@@ -182,20 +182,24 @@ describe("the stream loop: stream, rebuild from the bucket, sell under a fresh c
   );
 });
 
-it("resumes the Cloud copy after a clean stop and restores the later sale", async (ctx) => {
-  if (!litestream.ok || !versitygw.ok) {
-    if (REQUIRED) throw new Error(missing.join("; "));
-    return ctx.skip(missing.join("; "));
-  }
-  const folder = await mkdtemp(join(tmpdir(), "waitron-cloud-loop-"));
-  try {
-    const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
-    try {
-      await runCloudRestart(folder, litestream.bin, server);
-    } finally {
-      await server.stop();
+it.for([false, true])(
+  "resumes Cloud and restores the sale with immediate stop %s",
+  { timeout: 120000 },
+  async (immediate, ctx) => {
+    if (!litestream.ok || !versitygw.ok) {
+      if (REQUIRED) throw new Error(missing.join("; "));
+      return ctx.skip(missing.join("; "));
     }
-  } finally {
-    await rm(folder, { recursive: true, force: true });
-  }
-}, 120_000);
+    const folder = await mkdtemp(join(tmpdir(), "waitron-cloud-loop-"));
+    try {
+      const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
+      try {
+        await runCloudRestart(folder, litestream.bin, server, immediate);
+      } finally {
+        await server.stop();
+      }
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  },
+);

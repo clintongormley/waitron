@@ -34,7 +34,8 @@ function readGrant(
     !location.endpoint?.startsWith("https://") ||
     typeof sessionToken !== "string" ||
     !sessionToken ||
-    !(expiry > Date.now() && expiry <= Date.now() + 901000)
+    // Allow the same five seconds as the device check at startup.
+    !(expiry > Date.now() && expiry <= Date.now() + 905000)
   )
     unavailable();
   return {
@@ -89,6 +90,7 @@ export function streamConfigurator(
     }
     const { streamId, location, access } = await issue();
     let current = access;
+    let retryAt = 0;
     let pending: Promise<typeof access> | undefined;
     const bucket: BucketConfig = {
       ...location,
@@ -96,11 +98,16 @@ export function streamConfigurator(
       secretAccessKey: "",
       async credentials() {
         if (current.expiration.getTime() > Date.now() + 60000) return current;
+        if (Date.now() < retryAt) unavailable();
         pending ??= issue()
           .then((next) => {
             if (!isDeepStrictEqual(next.location, location)) unavailable();
             current = next.access;
             return current;
+          })
+          .catch(() => {
+            retryAt = Date.now() + 60000;
+            return unavailable();
           })
           .finally(() => {
             pending = undefined;

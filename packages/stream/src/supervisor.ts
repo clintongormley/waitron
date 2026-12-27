@@ -503,6 +503,8 @@ export class StreamSupervisor {
           }
           if (opening === "resume") {
             const { body } = previous.pointer;
+            // A shutdown may have left changes that no upload has confirmed yet.
+            this.#commits.record(this.#monotonic());
             this.#skewMs = offset;
             this.#bucketClockRead = true;
             await this.#startChild(body.generation, false, signal);

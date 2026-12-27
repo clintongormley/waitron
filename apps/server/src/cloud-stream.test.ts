@@ -2,7 +2,7 @@ import { generateNodeKeyPair } from "@waitron/membership";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 
 const source = {
@@ -78,10 +78,19 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     );
     bucket = "another";
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(attempts).toBe(4);
+    bucket = "venue-one";
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 61000);
     refusal = 403;
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(attempts).toBe(5);
+    vi.setSystemTime(Date.now() + 60000);
+    expect((await credentials()).sessionToken).toBe("session-6");
   } finally {
+    vi.useRealTimers();
     await f.close();
   }
 });
@@ -104,6 +113,12 @@ it("keeps a valid fifteen-minute grant in memory and rejects a different venue o
       code: "cloud.unavailable",
     });
     patch = {};
+    expiresAt = new Date(Date.now() + 905000).toISOString();
+    await expect(f.client.configureStream(source)).resolves.toMatchObject({ streamId: f.venueId });
+    expiresAt = new Date(Date.now() + 920000).toISOString();
+    await expect(f.client.configureStream(source)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
     expiresAt = new Date(0).toISOString();
     await expect(f.client.configureStream(source)).rejects.toMatchObject({
       code: "cloud.unavailable",

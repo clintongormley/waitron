@@ -735,23 +735,30 @@ describe("a start that fails after the venue folder is opened gives the folder b
   }, 60_000);
 
   it.each([
-    ["streaming", false, true],
+    ["streaming", false, true, true, false],
+    ["streaming", false, false, false, false],
+    ["streaming", false, false, true, true],
     ["streaming", true, false],
     ["off", false, false],
     ["refused", false, false],
   ] as const)(
     "closes with copy %s and spare %s",
-    async (state, spare, keep) => {
+    async (state, spare, keep, rehearsal = true, refused = false) => {
       const dir = await seededVenueDir();
       const server = await startServer(
         await tradingEnv(dir, await stateDir(undefined, { leaf: true })),
+        {},
+        rehearsal ? { stream: { cloud: true } } : {},
       );
+      const cloud = vi.spyOn(StreamHost.prototype, "copyingToCloud").mockReturnValue(true);
       const view = vi.spyOn(StreamHost.prototype, "status").mockReturnValue({
         state,
         generation: "current",
         stateSince: new Date().toISOString(),
         reason: null,
-        bucketProblem: null,
+        bucketProblem: refused
+          ? { reason: "access_denied", since: new Date().toISOString() }
+          : null,
         lastConfirmedUploadAt: null,
         lagMs: 0,
         ...(spare ? { toSpare: true as const } : {}),
@@ -760,6 +767,7 @@ describe("a start that fails after the venue folder is opened gives the folder b
         await server.close();
         expect(existsSync(join(dir, "venue.db-wal"))).toBe(keep);
       } finally {
+        cloud.mockRestore();
         view.mockRestore();
       }
     },
@@ -821,12 +829,18 @@ describe("a start that fails after the venue folder is opened gives the folder b
       const { dir } = await cloudBackupVenue(enabled);
       const log = join(dir, "venue.db-wal");
       expect(existsSync(log)).toBe(true);
-      await assertNotAhead(dir, migrationsRoot);
+      await assertNotAhead(dir, migrationsRoot, true);
       expect(existsSync(log)).toBe(enabled);
     },
   );
 
-  it("keeps the active backup log across the installed schema check", async () => {
+  it("drains the log on installed boxes even with scheduled Cloud backups", async () => {
+    const { dir } = await cloudBackupVenue(true);
+    await assertNotAhead(dir, migrationsRoot);
+    expect(existsSync(join(dir, "venue.db-wal"))).toBe(false);
+  });
+
+  it("drains the personal backup log at the installed schema check", async () => {
     const dir = await seededVenueDir();
     const store = await openVenueDatabase(dir);
     try {
@@ -844,28 +858,36 @@ describe("a start that fails after the venue folder is opened gives the folder b
     const log = join(dir, "venue.db-wal");
     expect(existsSync(log)).toBe(true);
     await assertNotAhead(dir, migrationsRoot);
-    expect(existsSync(log)).toBe(true);
+    expect(existsSync(log)).toBe(false);
   });
 
-  it("keeps the venue held across migrations and releases it on migration failure", async () => {
-    const venueDir = await seededVenueDir();
-    const env = await tradingEnv(venueDir, await stateDir());
-    const migrate = migrations.applyMigrations;
-    let holder: number | undefined;
-    const failure = new Error("migration interrupted");
-    const spy = vi.spyOn(migrations, "applyMigrations").mockImplementationOnce(async (...args) => {
-      await migrate(...args);
-      holder = readVenueHolder(venueDir)?.pid;
-      throw failure;
-    });
-    try {
-      await expect(startServer(env)).rejects.toBe(failure);
-      expect(holder).toBe(process.pid);
-      expect(readVenueHolder(venueDir)).toBeNull();
-    } finally {
-      spy.mockRestore();
-    }
-  }, 60_000);
+  it.each([true, false])(
+    "holds the venue across migrations only in the Cloud rehearsal (%s)",
+    async (cloud) => {
+      const venueDir = await seededVenueDir();
+      const env = await tradingEnv(venueDir, await stateDir());
+      const migrate = migrations.applyMigrations;
+      let holder: number | undefined;
+      const failure = new Error("migration interrupted");
+      const spy = vi
+        .spyOn(migrations, "applyMigrations")
+        .mockImplementationOnce(async (...args) => {
+          await migrate(...args);
+          holder = readVenueHolder(venueDir)?.pid;
+          throw failure;
+        });
+      try {
+        await expect(startServer(env, {}, cloud ? { stream: { cloud: true } } : {})).rejects.toBe(
+          failure,
+        );
+        expect(holder).toBe(cloud ? process.pid : undefined);
+        expect(readVenueHolder(venueDir)).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+    60_000,
+  );
 
   it("when the pending-adoption file cannot be read", async () => {
     const venueDir = await seededVenueDir();

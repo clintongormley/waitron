@@ -885,10 +885,7 @@ async function bootServer(
   }
   // Before either placement and any open of venue.db, which would switch a file not in WAL mode.
   await refuseUnactivatedEmergencyCopy(config.venueDir, config.node?.nodeId);
-  // Both placements run here and not in entry so that `startServer`-based starts and the dev entry
-  // place too. It follows entry's ahead check, whose close drains the old file's -wal before placing
-  // removes it (pinned in `boot.place-copy.test.ts`). A box with no identity has no node id to read
-  // an operation by, and nothing is placed.
+  // Place here so starts outside the installed entry point also place a waiting copy.
   if (config.node !== undefined)
     await placeFirstCopy({
       stateDir: config.stateDir,
@@ -905,9 +902,13 @@ async function bootServer(
           nodeId: config.node.nodeId,
           log,
         });
-  // Keep the venue held from the environment check until the regular store takes over.
+  // The Cloud rehearsal holds the log across migrations so the writer can resume.
   const stampProbe = await openVenueDatabase(config.venueDir);
   const closeProbe = () => stampProbe.close();
+  const releaseProbe = async () => {
+    undoOnFailure.splice(undoOnFailure.indexOf(closeProbe), 1);
+    await closeProbe();
+  };
   undoOnFailure.push(closeProbe);
   let migrationModules: readonly WaitronModule[] = availableModules;
   let letGoOfCheckedAddresses: () => Promise<void>;
@@ -955,6 +956,7 @@ async function bootServer(
     );
   }
 
+  if (!seams.stream?.cloud) await releaseProbe();
   const firstPass = migrationOptionsFor(
     config.node === undefined
       ? []
@@ -1002,8 +1004,7 @@ async function bootServer(
   );
   const store = await openVenueDatabase(config.venueDir);
   undoOnFailure.push(() => store.close());
-  undoOnFailure.splice(undoOnFailure.indexOf(closeProbe), 1);
-  await closeProbe();
+  if (seams.stream?.cloud) await releaseProbe();
   // Again, because undoing runs newest first: saving stops before the store gives up the venue folder.
   undoOnFailure.push(letGoOfCheckedAddresses);
   const released = () => spareReleased(config.stateDir, log);
@@ -3290,8 +3291,7 @@ async function bootServer(
   let keepVenueWal = false;
   let streamStopTimer: Timer | undefined;
   const stopStream = () => {
-    const view = streamHost.status();
-    keepVenueWal ||= view.state === "streaming" && !("toSpare" in view) && !view.bucketProblem;
+    keepVenueWal ||= !!seams.stream?.cloud && streamHost.keepVenueLog();
     streamStopping = true;
     streamStopTimer?.cancel();
     return streamHost.stop();

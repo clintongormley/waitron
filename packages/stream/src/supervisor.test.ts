@@ -2645,62 +2645,86 @@ describe("freshness", () => {
     masterKeyId: "0123456789abcdef",
   };
 
-  it("resumes the signed Cloud copy and measures stalled sales against the storage clock again", async () => {
-    const h = await streaming({ cloud: true, recovery, bucketAheadMs: 30 * MINUTE });
-    await h.supervisor.stop();
-    const before = await readPointer(h.store, VENUE);
-    const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
-    mkdirSync(meta, { recursive: true });
-    writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
-    h.clock.advance(5 * MINUTE);
-    const next = h.successor();
-    await next.start();
-    await h.clock.until(() => h.litestream.running() !== undefined);
-    expect(next.status()).toMatchObject({ state: "streaming", generation: h.generation });
-    expect(existsSync(meta)).toBe(true);
-    expect(await readPointer(h.store, VENUE)).toEqual(before);
-    h.commit();
-    for (let i = 0; i < 16; i++) await h.clock.next();
-    await h.clock.asleep();
-    expect(next.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
-  });
-
-  it.each(["explicit restart", "missing state", "empty state", "new key", "changed destination"])(
-    "keeps the previous Cloud pointer during a fresh upload on %s",
-    async (reason) => {
-      const h = await streaming({ cloud: true, recovery });
+  it.each([true, false])(
+    "measures stalled sales after Cloud resume with a later commit %s",
+    async (later) => {
+      const h = await streaming({ cloud: true, recovery, bucketAheadMs: 30 * MINUTE });
       await h.supervisor.stop();
+      const before = await readPointer(h.store, VENUE);
       const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
-      if (reason !== "missing state") {
-        mkdirSync(meta, { recursive: true });
-        if (reason !== "empty state")
-          writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
-      }
-      h.clock.advance(MINUTE);
-      const next = h.successor({
-        freshCloud: reason === "explicit restart",
-        recovery: reason === "new key" ? { ...recovery, keyNumber: 3 } : recovery,
-        bucket: reason === "changed destination" ? { ...BUCKET, bucket: "new-bucket" } : BUCKET,
-      });
+      mkdirSync(meta, { recursive: true });
+      writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+      h.clock.advance(5 * MINUTE);
+      const next = h.successor();
       await next.start();
       await h.clock.until(() => h.litestream.running() !== undefined);
-      expect(next.status().generation).not.toBe(h.generation);
-      expect((await readPointer(h.store, VENUE))?.pointer.body.generation).toBe(h.generation);
+      expect(next.status()).toMatchObject({ state: "streaming", generation: h.generation });
+      expect(existsSync(meta)).toBe(true);
+      expect(await readPointer(h.store, VENUE)).toEqual(before);
+      if (later) h.commit();
+      for (let i = 0; i < 16; i++) await h.clock.next();
+      await h.clock.asleep();
+      expect(next.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
     },
   );
 
-  it("refuses a Cloud pointer signed by a different writer", async () => {
+  it.each([
+    "explicit restart",
+    "missing state",
+    "empty state",
+    "new key",
+    "changed destination",
+    "new term",
+  ])("keeps the previous Cloud pointer during a fresh upload on %s", async (reason) => {
     const h = await streaming({ cloud: true, recovery });
     await h.supervisor.stop();
+    const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+    if (reason !== "missing state") {
+      mkdirSync(meta, { recursive: true });
+      if (reason !== "empty state")
+        writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+    }
+    h.clock.advance(MINUTE);
     const next = h.successor({
-      recovery: { ...recovery, signerPublicKey: generateNodeKeyPair().publicKey },
+      term: reason === "new term" ? 3 : 2,
+      freshCloud: reason === "explicit restart",
+      recovery: reason === "new key" ? { ...recovery, keyNumber: 3 } : recovery,
+      bucket: reason === "changed destination" ? { ...BUCKET, bucket: "new-bucket" } : BUCKET,
     });
     await next.start();
-    await h.clock.until(
-      () => next.status().state === "refused" || h.litestream.running() !== undefined,
-    );
-    expect(next.status()).toMatchObject({ state: "refused", reason: "pointer_changed" });
+    await h.clock.until(() => h.litestream.running() !== undefined);
+    expect(next.status().generation).not.toBe(h.generation);
+    expect((await readPointer(h.store, VENUE))?.pointer.body.generation).toBe(h.generation);
   });
+
+  it.each(["wrong signer", "bad signature", "other box"])(
+    "refuses a Cloud pointer with %s",
+    async (problem) => {
+      const h = await streaming({ cloud: true, recovery });
+      await h.supervisor.stop();
+      if (problem === "bad signature") {
+        const current = (await readPointer(h.store, VENUE))!;
+        await writePointer(
+          h.store,
+          VENUE,
+          { ...current.pointer, signature: "invalid" },
+          current.etag,
+        );
+      }
+      const next = h.successor({
+        nodeId: problem === "other box" ? "node-b" : NODE,
+        recovery:
+          problem === "wrong signer"
+            ? { ...recovery, signerPublicKey: generateNodeKeyPair().publicKey }
+            : recovery,
+      });
+      await next.start();
+      await h.clock.until(
+        () => next.status().state === "refused" || h.litestream.running() !== undefined,
+      );
+      expect(next.status()).toMatchObject({ state: "refused", reason: "pointer_changed" });
+    },
+  );
 
   it("checks pending Cloud writes every five minutes and retries a failed read the next minute", async () => {
     const h = await streaming({ cloud: true, bucketAheadMs: 30 * MINUTE });
