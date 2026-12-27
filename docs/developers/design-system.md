@@ -1250,7 +1250,7 @@ What each element sends, and what its code does not show at a glance:
   `--wt-form-actions-button-height` and `--wt-form-actions-button-font-size`. The till app sets them
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
-  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui`). `wt-form-error` — `{ message }`.
+  in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui` or `@waitron/ui-core`). `wt-form-error` — `{ message }`.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
@@ -3599,7 +3599,9 @@ Cancel while the panel offers another read. Set `confirmDescription` to the visi
 an unfinished choice holds Delete disabled, then clear it once the choice is complete.
 The dialog draws `irreversible` in bold, so give it only the "can't be undone" sentence; any other
 closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight
-just before it. The words of the title and of the bold sentence are in
+just before it. Its buttons wrap as one row, Cancel first (`choicesBesideClose`), so a Delete that does
+not fit goes on the next line; a lone Cancel or Close stands at the right. The words of the title and
+of the bold sentence are in
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs), "A Delete window's words".
 A `DeleteDialogCopy` whose title names the record sets `nameInHeading`, which
 stops the dialog drawing the name again under the title (a summary copy never draws that line). The

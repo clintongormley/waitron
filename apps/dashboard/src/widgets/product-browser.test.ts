@@ -2938,7 +2938,8 @@ const operationConfirm = (el: ProductBrowser) =>
   deleteRoot(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]") ??
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm]");
 const operationCancel = (el: ProductBrowser) =>
-  (deleteRoot(el) ?? el.shadowRoot!).querySelector<HTMLElement>("wt-button[slot=cancel]")!;
+  deleteRoot(el)?.querySelector<HTMLElement>("[data-test=delete-cancel]") ??
+  el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
 const operationAlert = (el: ProductBrowser) =>
   operationModal(el)?.shadowRoot?.querySelector(".footer [role=alert]") ??
   el.shadowRoot!.querySelector("[role=alert]");

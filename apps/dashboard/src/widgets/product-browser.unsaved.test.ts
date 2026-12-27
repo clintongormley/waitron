@@ -98,7 +98,7 @@ const confirm = (f: Fixture) =>
   )!;
 const cancelButton = (f: Fixture) =>
   (f.operation === "delete" ? f.modal.shadowRoot! : f.modal).querySelector<HTMLElement>(
-    "wt-button[slot=cancel]",
+    f.operation === "delete" ? "[data-test=delete-cancel]" : "wt-button[slot=cancel]",
   )!;
 const alert = (f: Fixture) =>
   f.modal.shadowRoot?.querySelector("wt-modal")?.shadowRoot?.querySelector("[role=alert]") ??

@@ -94,6 +94,22 @@ function inner(el: WtDeleteDialog, name: string): HTMLButtonElement {
   return button(el, name).shadowRoot!.querySelector<HTMLButtonElement>("button")!;
 }
 
+/** These are the row's only buttons, on one line: the first at its left edge, the others together at
+ * its right edge. */
+function expectOneLine(el: WtDeleteDialog, ...names: string[]): void {
+  const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+  expect(actions.querySelectorAll("wt-button")).toHaveLength(names.length);
+  const row = actions.getBoundingClientRect();
+  const boxes = names.map((name) => button(el, name).getBoundingClientRect());
+  expect(boxes[0]!.left).toBeCloseTo(row.left, 0);
+  expect(boxes.at(-1)!.right).toBeCloseTo(row.right, 0);
+  expect(boxes[1]!.left).toBeGreaterThan(boxes[0]!.right + 8);
+  for (const [at, box] of boxes.entries()) {
+    expect(box.top).toBeCloseTo(boxes[0]!.top, 0);
+    if (at > 1) expect(box.left).toBeCloseTo(boxes[at - 1]!.right + 8, 0);
+  }
+}
+
 function deepActiveElement(): Element | null {
   let focused = document.activeElement;
   while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
@@ -436,8 +452,7 @@ test("a blocked delete can offer an action alongside Close", async () => {
 
   const actions = record(el, "wt-delete-secondary");
   expect(button(el, "confirm")).toBeNull();
-  expect(button(el, "cancel").slot).toBe("cancel");
-  expect(button(el, "secondary").slot).toBe("");
+  expectOneLine(el, "cancel", "secondary");
   expect(button(el, "secondary")?.textContent?.trim()).toBe("Add a replacement");
   await userEvent.click(inner(el, "secondary"));
   expect(actions).toHaveLength(1);
@@ -448,12 +463,15 @@ test("the failed preview offers its own Retry and keeps the secondary action", a
   const el = await openDialog({ impact: refusedImpact(), readError: "Could not load." });
   el.copy = { ...copy, secondary: "Show products" };
   await settle(el);
-  const secondary = () => el.shadowRoot!.querySelectorAll('wt-form-actions [slot="secondary"]');
+  const secondary = () =>
+    el.shadowRoot!.querySelectorAll('wt-form-actions [data-test="delete-secondary"]');
   expect(el.shadowRoot!.querySelector(".first-read-notice [data-first-read-retry]")).not.toBeNull();
   expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Show products"]);
+  expectOneLine(el, "cancel", "secondary", "confirm");
   el.readError = "";
   await settle(el);
   expect([...secondary()].map((button) => button.textContent!.trim())).toEqual(["Show products"]);
+  expectOneLine(el, "cancel", "secondary", "confirm");
 });
 
 test("an empty irreversible message leaves no paragraph in the dialog", async () => {
@@ -996,7 +1014,7 @@ test("a refused copy shows its own heading and lines, with Cancel and a primary 
   ).toEqual(["It's in the middle of a payment.", "It can't be deleted yet."]);
   expect(root.querySelector("[data-group], [data-target], [data-irreversible]")).toBeNull();
   expect(button(el, "confirm")).toBeNull();
-  expect(button(el, "cancel").slot).toBe("cancel");
+  expectOneLine(el, "cancel", "refused-retry");
   expect(button(el, "refused-retry").variant).toBe("primary");
   expect(button(el, "refused-retry").textContent!.trim()).toBe("Try again");
   expect(inner(el, "refused-retry").disabled).toBe(false);
