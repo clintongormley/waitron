@@ -913,7 +913,6 @@ export class TillApp extends TillStartup {
   @state() private tableOpening = false;
   @state() private tableMenuFirstRead?: FirstReadView;
   @state() private openingTableId?: string;
-  /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
   /** The last floor read that answered: a failed {@link TillTableReads.reloadTables} empties `tables` while the offline floor keeps this copy. */
   @state() private barFloor: TableState[] = [];
@@ -1471,7 +1470,6 @@ export class TillApp extends TillStartup {
     this.lateSendApproval = null;
   }
   #orderVisitNumber = 0;
-  /** The last visit that showed the active tab’s order. */
   #shownOnVisit = 0;
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
@@ -2456,22 +2454,16 @@ export class TillApp extends TillStartup {
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
    * no `activeTableId`, and sign-out clears the return zone. */
   #rememberFloorReturnZone(placed = false): void {
-    if (
-      this.activeTableId === undefined ||
-      (!placed && (this.formFactor === "till" || this.floorAllZones))
-    )
-      return;
+    if (this.activeTableId === undefined) return;
+    if (!placed && (this.formFactor === "till" || this.floorAllZones)) return;
     this.floorReturnZoneId =
       this.barFloor.find((table) => table.id === this.activeTableId)?.zoneId ?? undefined;
   }
 
   #floorReturnZone(): string | undefined {
     const zoneId = this.floorReturnZoneId;
-    const navigation = this.#deviceNavigation();
-    return zoneId !== undefined &&
-      (navigation?.floorZoneIds ?? this.zones.map((zone) => zone.id)).includes(zoneId)
-      ? zoneId
-      : undefined;
+    const ids = this.#deviceNavigation()?.floorZoneIds ?? this.zones.map((zone) => zone.id);
+    return zoneId !== undefined && ids.includes(zoneId) ? zoneId : undefined;
   }
 
   #allowsDestination(destination: TillDestination): boolean {
@@ -4605,18 +4597,7 @@ export class TillApp extends TillStartup {
       return true;
     }
     this.#rememberFloorReturnZone(true);
-    const zone = this.#floorReturnZone();
-    if (zone) this.floorAllZones = false;
-    this.#leaveTable();
-    if (zone) {
-      this.#navigation.writeUrl({ "till-zone": zone }, true);
-      // A wide till keeps its floor mounted behind the order. Replacing the URL does not notify it.
-      const floor = this.renderRoot.querySelector("till-floor-screen");
-      if (floor)
-        void this.updateComplete.then(() => {
-          if (floor.isConnected) floor.selectedZoneId = zone;
-        });
-    }
+    this.#leaveTable(this.#floorReturnZone());
     return true;
   });
   readonly #tableSentLineChange = new TableSentLineChange(this.#tableOrderActionHost);
@@ -5210,9 +5191,11 @@ export class TillApp extends TillStartup {
     this.startNewOrder(counter);
   }
 
-  #leaveTable(): void {
+  #leaveTable(zone?: string): void {
+    if (zone) this.floorAllZones = false;
     this.#forgetParty();
     this.#returnToFloor();
+    if (zone) tabs.showRoom(this, this.#navigation, zone);
   }
 
   #forgetParty(): void {
@@ -5473,7 +5456,6 @@ export class TillApp extends TillStartup {
     return typeof said === "string" ? { code: "draft_unsaved", text: said } : null;
   }
 
-  /** The basket lets order `billId` go, unless it holds another order or one still being sent. */
   #releaseCounterOrder(billId: string): void {
     if (this.#counterOrderInFlight() || this.#store.id !== billId) return;
     this.#stationChoices.dismiss();
@@ -5703,16 +5685,13 @@ export class TillApp extends TillStartup {
   }
 
   #canOpenCounterFloor(): boolean {
-    return (
-      this.counterServiceZoneId !== "" &&
-      (this.formFactor === "till" || this.#canOpenCounterZone(this.counterServiceZoneId))
-    );
+    const zone = this.counterServiceZoneId;
+    return zone !== "" && (this.formFactor === "till" || this.#canOpenCounterZone(zone));
   }
 
   readonly #setFloorAllZones = (all: boolean): void => {
     this.floorAllZones = all;
   };
-
   readonly #floorZoneChosen = (): void => {
     this.#floorZoneChoice += 1;
   };
@@ -6424,6 +6403,28 @@ export class TillApp extends TillStartup {
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}
         @counter-keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onCounterKeepAsTip(event.detail)}
+        @order-to-counter=${({ detail }: CustomEvent<tabs.CounterReturn>) =>
+          this.#requestLeave(() =>
+            tabs.returnFromCounter(
+              detail,
+              () => this.#onTabSelect("counter", false, true, true),
+              () => {
+                this.billsMode = false;
+                tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
+                this.#onTabSelect("floor", false, true);
+              },
+            ),
+          )}
+        @order-to-room=${({ detail }: CustomEvent<tabs.RoomReturn>) =>
+          this.#requestLeave(async () => {
+            const visit = this.#orderVisit;
+            const saved = await tabs.saveBeforeRoom(this, this.#tableDraftFlow, detail);
+            if (!saved || visit !== this.#orderVisit || detail.blocked()) return;
+            this.billsMode = false;
+            this.#leaveTable(detail.zone);
+            if (!detail.zone)
+              tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
+          })}
         @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}
         @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
         @open-equipment=${() => void this.#equipmentFlow.open()}

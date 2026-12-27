@@ -23,6 +23,7 @@ import { menuSwitcher } from "./menu-switcher.js";
 import type { CountWords } from "./menu-tiles.js";
 
 interface OrderMenuBrowserOptions {
+  back?: Parameters<typeof menuSwitcher>[4];
   hasMenuBox: boolean;
   menus: readonly OfferedMenu[];
   service: MenuState["service"] | null;
@@ -94,7 +95,7 @@ export class OrderMenuBrowser {
       ?mergeUnitDishes=${options.mergeUnitDishes}
       ?wrap-dish-names=${options.wrapDishNames}
     >
-      ${hasMenuBox ? menuSwitcher(menus, menuId, options.service, true) : nothing}
+      ${hasMenuBox ? menuSwitcher(menus, menuId, options.service, true, options.back) : nothing}
       ${
         menu === undefined
           ? nothing

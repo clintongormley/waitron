@@ -1,5 +1,8 @@
+import { deviceZonesFixture } from "../test/device-zones.js";
+import { expectRefusal } from "../test/order-refusal.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import type { PartyAllergyRead } from "@waitron/module";
+import { holdNext } from "../test/clock-app.js";
+import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
 import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -28,6 +31,7 @@ import {
   draft,
   emit,
   flush,
+  floor,
   lock,
   menu,
   mountApp,
@@ -1392,13 +1396,30 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect([earlierOnPage!.open, laterOnPage!.open]).toEqual([false, true]);
   });
 
-  it("moving the guests from the move window stays at the new table, and Back lands on no window step", async () => {
+  it.each(["Back", "Arrow"])("after moving guests, %s skips the old table", async (exit) => {
     let moved = false;
+    const across = exit === "Arrow";
+    const destination = () => ({
+      ...table("t7", "7", moved ? party({ tableIds: ["t7"] }) : null),
+      zoneId: across ? "z2" : "z1",
+    });
     const shown = await orderOnPhone({
+      ...(across && {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
+        listZones: vi.fn().mockResolvedValue(
+          ["Dining room", "Terrace"].map((name, i) => ({
+            id: "z" + (i + 1),
+            name,
+            displayOrder: i,
+            active: true,
+            serviceMode: "table_tab",
+          })),
+        ),
+      }),
       getTablesState: vi.fn(async () =>
         moved
-          ? [table("t4", "4", null), table("t7", "7", party({ tableIds: ["t7"] }))]
-          : [table("t4", "4", party()), table("t7", "7", null)],
+          ? [table("t4", "4", null), destination()]
+          : [table("t4", "4", party()), destination()],
       ),
       moveGuests: vi.fn(async () => {
         moved = true;
@@ -1420,7 +1441,10 @@ describe("till-app: every window over a phone's order takes one history step", (
     expect(shownTable()).toBe("t7");
     expect(tableOrder(el)).not.toBeNull();
     expect(location.pathname).toMatch(/\/table\/t7\/bill\/wo-4$/);
-    await pressBack(el);
+    if (across) {
+      await page.getByRole("button", { name: "Back to Terrace" }).click({ timeout: 2000 });
+      await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z2");
+    } else await pressBack(el);
     await expect.poll(() => guard().hasPendingNavigation).toBe(false);
     await flush(el, 6);
     expect(windowSteps()).toBe(0);
@@ -1661,4 +1685,110 @@ describe("till-app: the till's own moves with a window open over a phone's order
       expect(windowSteps()).toBe(0);
     },
   );
+});
+
+async function pressRoomArrow(order: TillTableOrderScreen) {
+  const bar = order.shadowRoot!.querySelector("wt-top-bar[data-order-top-bar]")!;
+  const arrow = bar.shadowRoot!.querySelector('wt-button[aria-label="Back to Dining room"]');
+  expect(arrow).not.toBeNull();
+  await userEvent.click(arrow!);
+}
+
+it("returns to the table's room with the draft saved", async () => {
+  const { el, order } = await orderOnPhone();
+  await pressRoomArrow(order);
+  await expect
+    .poll(() => floor(el)?.shadowRoot?.querySelector("h1")?.textContent?.trim())
+    .toBe("Dining room");
+  expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
+  expect(tableOrder(el)).toBeNull();
+  expect(server.saveDraft).toHaveBeenCalled();
+});
+
+it("stays at the table with the unsaved dish when the room arrow cannot save", async () => {
+  const saveDraft = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const { el, order } = await orderOnPhone({ saveDraft });
+  await pressRoomArrow(order);
+  await expectRefusal(el, t("table.draft_save_failed"));
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(false);
+  await expect.poll(() => order.retainedDraft?.lines.length).toBe(1);
+  expect(tableOrder(el)).toBe(order);
+  expect(shownView(order)).toBe("order");
+});
+
+it.each(["leave", "add"])("empty phone Menu at a table can %s", async (action) => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const { el } = await mountApp({}, undefined, "light", true);
+  const order = await openTable(el);
+  await showView(order, "menu");
+  await flush(el);
+  await slidIn(browser(el)!.closest("[data-menu-sheet]")!);
+  const arrow = () =>
+    order
+      .shadowRoot!.querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector('wt-icon-button[label="Back to Dining room"]');
+  expect(arrow()).not.toBeNull();
+  if (action === "leave") {
+    await userEvent.click(arrow()!);
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
+    expect(tableOrder(el)).toBeNull();
+  } else {
+    const top = () => browser(el)!.shadowRoot!.querySelector(".name")!.getBoundingClientRect().top;
+    const before = top();
+    await tapDish(el, "Steak");
+    expect(arrow()).toBeNull();
+    expect(top()).toBe(before);
+  }
+});
+
+it("returns from a direct bill link to the room without a preceding floor visit", async () => {
+  await pageAt(1180, 844);
+  onTestFinished(resetPage);
+  history.replaceState(null, "", "/app/tabs/floor/table/t4/bill/wo-4");
+  const { el } = await mountApp();
+  await signIn(el);
+  await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+  await pressRoomArrow(tableOrder(el)!);
+  await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
+  await expect.poll(() => floor(el)?.selectedZoneId).toBe("z1");
+});
+
+it("Send during the room arrow's save keeps the order open and sends once", async () => {
+  const save = holdNext(server.saveDraft);
+  const { el, order } = await orderOnPhone({
+    previewPartyAllergy: vi.fn(async (_id: string, target: AllergySendTarget) =>
+      allergyView("none", target),
+    ),
+  });
+  await pressRoomArrow(order);
+  await save.asked;
+  await order.updateComplete;
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(true);
+  pastEarlyPress();
+  await userEvent.click(
+    order.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+  );
+  save.release();
+  await expect.poll(() => server.submitDraft.mock.calls.length).toBe(1);
+  expect(tableOrder(el)).toBe(order);
+});
+
+it("Pay during the room arrow's save of a removed dish opens the bill", async () => {
+  const { el, order } = await orderOnPhone();
+  await expect.poll(() => server.saveDraft.mock.settledResults.at(-1)?.type).toBe("fulfilled");
+  const save = holdNext(server.saveDraft);
+  draft(el).removeLine(0);
+  await flush(el);
+  await pressRoomArrow(order);
+  await save.asked;
+  await order.updateComplete;
+  expect(order.shadowRoot!.querySelector("wt-top-bar")!.backDisabled).toBe(true);
+  pastEarlyPress();
+  const paying = vi.fn();
+  order.addEventListener("bill-pay", paying);
+  await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!);
+  expect(paying).toHaveBeenCalledOnce();
+  save.release();
+  await expect.poll(() => payDialog(el)).not.toBeNull();
 });

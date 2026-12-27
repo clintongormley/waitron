@@ -1,4 +1,4 @@
-import { orderTopBar } from "../screens/order-column.js";
+import { counterTopBar, type orderBack } from "../screens/order-column.js";
 import {
   type BillDiscountsView,
   discountFoot,
@@ -91,6 +91,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
   @property({ type: Boolean }) compactRows = false;
   @property() counterClose?: string;
+  @property({ attribute: false }) counterBack?: ReturnType<typeof orderBack>;
   @property() counterHeading = "";
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
   @property({ type: Boolean }) canDefer = false;
@@ -561,11 +562,7 @@ export class TillBasket extends LitElement {
           )
         : nothing;
     const beforeLines = this.counterTicket
-      ? html`${orderTopBar({
-          inert: false,
-          title: html`<slot name="counter-title" slot="title"></slot>`,
-          actions: html`<div slot="action">${noteMenu}</div>`,
-        })}`
+      ? counterTopBar(noteMenu, this.counterBack)
       : billLabel
         ? noteMenu
         : kitchenNote;

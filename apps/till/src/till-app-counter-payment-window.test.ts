@@ -2421,7 +2421,7 @@ it("keeps a sent order read-only when the dish list belongs to a different revis
   expect(screen.shadowRoot!.querySelector("till-menu-browser")?.locked).toBe(true);
 });
 
-it.each(["ready", "preparing", "returning", "moving"] as const)(
+it.each(["ready", "preparing", "returning", "moving", "arrow"] as const)(
   "keeps additions on a sent Counter order (%s)",
   async (entry) => {
     const additions = { saved: false };
@@ -2458,7 +2458,11 @@ it.each(["ready", "preparing", "returning", "moving"] as const)(
         }),
         sendCounterRound,
       },
-      entry === "moving" ? "ready" : entry === "returning" ? "preparing" : entry,
+      entry === "moving" || entry === "arrow"
+        ? "ready"
+        : entry === "returning"
+          ? "preparing"
+          : entry,
       false,
       false,
       additions,
@@ -2528,6 +2532,12 @@ it.each(["ready", "preparing", "returning", "moving"] as const)(
       expect(screen().store.lines).toHaveLength(3);
       expect(location.pathname).toContain("/collect/");
       home();
+    } else if (entry === "arrow") {
+      const basket = screen().shadowRoot!.querySelector("till-basket")!;
+      const bar = basket.shadowRoot!.querySelector("wt-top-bar[data-order-top-bar]")!;
+      const arrow = bar.shadowRoot!.querySelector("wt-button");
+      expect(arrow).not.toBeNull();
+      await userEvent.click(arrow!);
     } else {
       if (entry === "returning") {
         emit(shell(el), "screen-select", { screen: "floor" });

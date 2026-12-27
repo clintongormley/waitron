@@ -1,7 +1,7 @@
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
-import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
+import { leaveCounterBasket, parksOnLeave, showsQueue } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
@@ -42,7 +42,7 @@ import { DraftDrag } from "./draft-drag.js";
 import "../widgets/drag-bin.js";
 import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
-import { OrderFootPresses, orderColumn } from "./order-column.js";
+import { OrderFootPresses, orderBack, orderColumn } from "./order-column.js";
 import { menuReason, menuReasonStyles } from "../widgets/service-period.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
@@ -267,7 +267,7 @@ export class TillCounterScreen extends LitElement {
     return menusOffered(this.service, this.menus);
   }
 
-  #menu(mergeableIds: ReadonlySet<string>): TemplateResult | typeof nothing {
+  #menu(mergeableIds: ReadonlySet<string>, back?: ReturnType<typeof orderBack>) {
     const hasMenuBox = this.#menusOn();
     const copies =
       this.stage === "order" && (this.service?.open === true || hasMenuBox)
@@ -275,6 +275,7 @@ export class TillCounterScreen extends LitElement {
         : NO_ORDERING_COPIES;
     if (!hasMenuBox && copies.length === 0) return nothing;
     return this.#menuBrowser.render({
+      back,
       hasMenuBox,
       menus: this.menus,
       service: this.service,
@@ -344,7 +345,7 @@ export class TillCounterScreen extends LitElement {
     const reopen = this.counterFloor && !this.floorBasket && this.store.persisted;
     if (reopen && !this.orderInFlight && parksOnLeave(this)) this.openBasket("basket");
     this.#paidOrder.sync();
-    const list = this.#showsQueue() && !this.#paidOrder.order;
+    const list = showsQueue(this, this.floorBasket) && !this.#paidOrder.order;
     const live = !this.paidPane && !list;
     const listChanged = list !== this.hasAttribute("data-counter-floor");
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
@@ -739,7 +740,14 @@ export class TillCounterScreen extends LitElement {
       onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
     });
     const narrow = !this.wide;
+    const place =
+      this.serviceZones.find((zone) => zone.id === this.selectedServiceZoneId)?.name ?? "";
+    const fromMenu = this.menuOpen && this.floorBasket;
+    const back = orderBack(place, this.busy || this.orderInFlight, () =>
+      this.#emit("order-to-counter", { counter: this, placed: !!place, menu: fromMenu }),
+    );
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
+    const menuBack = menuUp && !this.store.lineCount ? back : undefined;
     const menuAmount =
       menuUp && draftItems > 0 && !unpriced
         ? menuAmountOf(draftLines, placedPrice, this.store.lines.length, paymentTotal)
@@ -776,10 +784,10 @@ export class TillCounterScreen extends LitElement {
         hidden: narrow && !menuUp,
         embedded: false,
         header: nothing,
-        body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
+        body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false, menuBack)}
         ${reason}
         ${lastOrdersEnded && this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}
-        ${this.#menu(mergeableIds)}`,
+        ${this.#menu(mergeableIds, menuBack)}`,
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
@@ -810,6 +818,7 @@ export class TillCounterScreen extends LitElement {
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
             .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? label : undefined}
+            .counterBack=${back}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}
@@ -946,8 +955,10 @@ export class TillCounterScreen extends LitElement {
     if (view === "menu" && !this.wide) void this.#showMenu(true);
   }
 
+  afterMenu: (() => void) | undefined;
+
   returnToOverview(): void {
-    if (this.floorBasket) this.#emit("counter-pane", { pane: null });
+    if (this.floorBasket || this.afterMenu) this.#emit("counter-pane", { pane: null });
     this.floorBasket = false;
   }
 
@@ -962,20 +973,8 @@ export class TillCounterScreen extends LitElement {
 
   readonly backToCounter = () => leaveCounterBasket(this);
 
-  #showsQueue(): boolean {
-    return (
-      !this.paidPane &&
-      this.counterFloor &&
-      !this.floorBasket &&
-      !this.orderInFlight &&
-      this.stage === "order" &&
-      !this.store.persisted &&
-      this.store.lineCount === 0
-    );
-  }
-
   override render() {
-    if (this.#showsQueue()) {
+    if (showsQueue(this, this.floorBasket)) {
       const paid = this.#paidOrder.render(this.#refusals.lines);
       return paid ?? counterFloorView(this, () => this.openBasket("basket"));
     }

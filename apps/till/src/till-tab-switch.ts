@@ -1,3 +1,4 @@
+import type { TillTableDraft } from "./state/till-table-draft.js";
 import type { ItemCancellation } from "./screens/item-cancellation.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { LitElement } from "lit";
@@ -111,6 +112,13 @@ export async function restoreTabPage(
   const counter = host.renderRoot.querySelector("till-counter-screen");
   if (counter?.wide && read("till-pane") === "menu")
     navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
+  // Skip the empty basket step too, so browser Back cannot reopen it.
+  if (counter?.afterMenu) {
+    if (read("till-pane") === "basket") return counter.returnToOverview();
+    const leave = counter.afterMenu;
+    counter.afterMenu = undefined;
+    leave();
+  }
   if (counter?.restorePane(read("till-pane")) === false)
     navigation.writeUrl({ "till-pane": null }, true);
 }
@@ -193,15 +201,47 @@ export function beforeFloor(
   };
 }
 
-export function leaveCounterBasket(counter: TillCounterScreen, toFloor?: () => void): void {
+export interface CounterReturn {
+  counter: TillCounterScreen;
+  placed: boolean;
+  menu: boolean;
+}
+
+export function returnFromCounter(
+  { counter, placed, menu }: CounterReturn,
+  list: () => void,
+  all: () => void,
+) {
+  const leave = () =>
+    leaveCounterBasket(
+      counter,
+      placed
+        ? () => {
+            counter.returnToOverview();
+            list();
+          }
+        : all,
+      placed ? "counter" : "floor",
+    );
+  if (menu) {
+    counter.afterMenu = leave;
+    counter.returnToOverview();
+  } else leave();
+}
+
+export function leaveCounterBasket(
+  counter: TillCounterScreen,
+  after?: () => void,
+  destination: "floor" | "counter" = after ? "floor" : "counter",
+): void {
   const name = parksOnLeave(counter) ? "park-order" : "new-sale";
   counter.dispatchEvent(
     new CustomEvent(name, {
       bubbles: true,
       composed: true,
       detail: {
-        returnToCounter: toFloor ?? (() => counter.returnToOverview()),
-        toFloor: !!toFloor,
+        returnToCounter: after ?? (() => counter.returnToOverview()),
+        toFloor: destination === "floor",
       },
     }),
   );
@@ -265,4 +305,52 @@ export function basketBack(
       return "kept";
     },
   };
+}
+
+export interface RoomReturn {
+  zone?: string;
+  blocked(): boolean;
+  screen: { savingForRoom: boolean };
+}
+
+// Pay waits for the same draft save before its window opens.
+export async function saveBeforeRoom(
+  host: HTMLElement,
+  draft: TillTableDraft,
+  { screen }: RoomReturn,
+) {
+  screen.savingForRoom = true;
+  let paying = false;
+  const pay = () => {
+    paying = true;
+  };
+  host.addEventListener("bill-pay", pay);
+  try {
+    return (await draft.flushForFloor()) && !paying;
+  } finally {
+    screen.savingForRoom = false;
+    host.removeEventListener("bill-pay", pay);
+  }
+}
+
+export function showRoom(host: LitElement, navigation: TillNavigation, zone: string): void {
+  navigation.writeUrl({ "till-zone": zone }, true);
+  // A wide till keeps its floor mounted behind the order. Replacing the URL does not notify it.
+  const floor = host.renderRoot.querySelector("till-floor-screen");
+  if (floor)
+    void host.updateComplete.then(() => {
+      if (floor.isConnected) floor.selectedZoneId = zone;
+    });
+}
+
+export function showsQueue(screen: TillCounterScreen, floorBasket: boolean): boolean {
+  return (
+    !screen.paidPane &&
+    screen.counterFloor &&
+    !floorBasket &&
+    !screen.orderInFlight &&
+    screen.stage === "order" &&
+    !screen.store.persisted &&
+    screen.store.lineCount === 0
+  );
 }

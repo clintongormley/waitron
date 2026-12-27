@@ -72,7 +72,7 @@ lector conectado o **Efectivo** para indicar cuánto te han entregado. Consulta 
 **Queda por pagar** debajo del pedido antes de volver a cobrar. El total incluye lo que añadas.
 Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero por pagar.
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
-usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.
+toca la flecha junto al título del pedido para guardar los cambios y vuelve a abrir el pedido.
 
 Para terminar un menú del mostrador de 0,00 €, [cierra su cuenta](table-service.md#close-paid-bill).
 
@@ -904,6 +904,7 @@ platos para después.
 En el móvil, toca **Pedido** al pie de **Carta** para volver a la misma cuenta. También puedes
 usar el botón o el gesto Atrás del navegador. **Mesas** en el pedido te lleva siempre a las mesas,
 la abrieras desde donde la abrieras.
+Toca la flecha junto al título del pedido para abrir la sala de la mesa.
 
 En el móvil o en la caja, con una ventana abierta sobre el pedido, Atrás la cierra y te deja en el
 pedido.
@@ -2050,7 +2051,9 @@ Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arri
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,
 y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
-Usa el botón Atrás del navegador para volver a la lista. Si la cesta tiene platos sin cobrar
+Toca la flecha junto al título del pedido para volver a la lista del mostrador.
+En el móvil, la flecha también aparece junto al nombre de la carta mientras el pedido está vacío.
+Si la cesta tiene platos sin cobrar
 que aún no has enviado, Waitron aparca el pedido automáticamente.
 Si cierras la sesión o la caja se bloquea mientras tomas un pedido de mostrador,
 Waitron también intenta aparcarlo. Si la caja no puede guardar los datos de la factura o el idioma

@@ -138,7 +138,7 @@ export const orderLayoutStyles = css`
 
   /* Reserve the Back button's room on both sides, so a long name and its subtitle stay centred. */
   [data-order-top-bar]::part(heading) {
-    max-inline-size: calc(100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-5)));
+    max-inline-size: calc(100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-3)));
   }
 
   /* The subtitle shares the bottom of the table name's tap area. */

@@ -838,6 +838,8 @@ in place and ignore input. Pass `nothing` as the column label when there is no z
 `columnInsets` and `placeColumnPanels` with the screen's render root and width flag.
 On a wide order, the shell’s `order-controls` part uses `orderColumnWidth` to fit the bar below the order.
 Pass the title and bill actions to `orderTopBar`. Set `inert` while the menu covers the order.
+For the arrow, pass `back: orderBack(place, disabled, open)`. Use the destination’s name or an
+empty string for All zones. Pass the same `back` to `menuSwitcher` on a phone while the order is empty.
 Set `CounterFoot.menuInSheet` when you edit a Counter order with the menu in a sheet so the payment panel leaves weighing to the sheet.
 A `RefusalFoot`'s `steps` option names the container holding the screen's next step: the lowest
 primary button shown in it is scrolled clear of the refusal. A foot given `drawsLine: true` draws

@@ -993,6 +993,12 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
     await expect.element(cake.getByText("× 2", { exact: true })).toBeVisible();
     expect(dish()!.querySelector(".row-name")?.textContent?.trim()).toBe("Cake\u00a0×\u00a02");
+    await page.getByRole("button", { name: "Back to Bar", exact: true }).click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
+      .toBeVisible();
+    await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
+    await expect.poll(dish).not.toBeNull();
     const returnToBar = async () => {
       const overview = await allZones(el);
       await userEvent.click(
@@ -2110,6 +2116,26 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)?.selectedServiceZoneId).toBe("bar");
   });
 
+  it("leaves an unplaced order from Bills on All zones", async () => {
+    const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+    const { el } = await mount(selection(["room", "shop", "bar"], "room"), {
+      listWorkingOrders: vi.fn().mockResolvedValue([park]),
+      retrieveWorkingOrder: vi
+        .fn()
+        .mockResolvedValue({ ...heldOrder, zoneId: "room", unplaced: true }),
+    });
+    await navigate(el, "Bills");
+    const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
+    await expect.poll(() => floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeTruthy();
+    await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
+    await expect.poll(() => counter(el)?.store.id).toBe(heldOrder.id);
+    await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
+    await expect
+      .poll(() => floor()?.shadowRoot?.querySelector("[data-floor-overview]"))
+      .toBeTruthy();
+    expect(floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeNull();
+  });
+
   it.each([
     { smallScreen: true, ids: ["room", "garden"] },
     { smallScreen: false, ids: ["room", "garden"] },
@@ -2187,6 +2213,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(page.getByRole("button", { name: /Lunch/ }).query()).toBeNull();
     await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(counter(el)?.store?.id).toBe(heldOrder.id));
+    await page.getByRole("button", { name: "Back to Bar", exact: true }).click({ timeout: 2000 });
+    await expect
+      .poll(() => counter(el)?.shadowRoot?.querySelector("till-counter-floor"))
+      .toBeTruthy();
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
   });
 
   it("returns a retrieved order to Parked on All zones once", async () => {
@@ -6467,6 +6498,17 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(savedLines(opened.drafts)).toHaveLength(1));
       return opened;
     }
+    it("the arrow opens All zones when the table's room leaves the device profile", async () => {
+      const { el, screen, drafts } = await openRoomTable();
+      await takeRoomOffProfile(el);
+      await showView(screen, "order");
+      await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
+      await expect
+        .poll(() => floor(el)?.shadowRoot?.querySelector("[data-floor-overview]"))
+        .toBeTruthy();
+      expect(savedLines(drafts)).toHaveLength(1);
+    });
+
     const tableWaiting = "This zone can't be hidden while this table has unsent dishes.";
 
     it.each(["phone-portrait", "till"])(
@@ -8205,3 +8247,85 @@ it.each(["bar", "shop"])(
     await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledWith(id, null));
   },
 );
+
+it.each([["shop"], ["bar", "shop"]])(
+  "empty phone Menu returns directly on a %s start",
+  async (...zones) => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    localStorage.removeItem(startKey);
+    const parkOrder = vi.fn();
+    const { el } = await mount(
+      selection(["room", ...zones], "room"),
+      { parkOrder },
+      { smallScreen: true },
+    );
+    const shop = zones.length === 1;
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-switcher")).toBeTruthy(),
+    );
+    await slidIn(counter(el)!.shadowRoot!.querySelector("[data-menu-sheet]")!);
+    const menuIndex = navigationGuardFor(window)!.position.index;
+    const arrow = counter(el)!
+      .shadowRoot!.querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector(
+        shop ? 'wt-icon-button[label="Back to Shop"]' : 'wt-icon-button[label="Back to All zones"]',
+      );
+    expect(arrow).not.toBeNull();
+    await userEvent.click(arrow!);
+    await vi.waitFor(() =>
+      expect(
+        shop
+          ? counter(el)?.shadowRoot?.querySelector("till-counter-floor")
+          : el.shadowRoot
+              ?.querySelector("till-floor-screen")
+              ?.shadowRoot?.querySelector('[data-floor-overview-counter="shop"]'),
+      ).toBeTruthy(),
+    );
+    await expect.poll(() => location.pathname).not.toContain("/pane/");
+    await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(menuIndex - 2);
+    expect(parkOrder).not.toHaveBeenCalled();
+  },
+);
+
+it("the first room dish keeps the tiles still and the order arrow parks it under All zones", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  localStorage.removeItem(startKey);
+  const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
+  const { el } = await mount(
+    selection(["room", "bar", "shop"], "room"),
+    { parkOrder },
+    { smallScreen: true },
+  );
+  await vi.waitFor(() =>
+    expect(counter(el)?.shadowRoot?.querySelector("till-menu-switcher")).toBeTruthy(),
+  );
+  const root = counter(el)!.shadowRoot!;
+  await slidIn(root.querySelector("[data-menu-sheet]")!);
+  const arrow = () =>
+    root
+      .querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector('wt-icon-button[label="Back to All zones"]');
+  expect(arrow()).toBeTruthy();
+  const tile = () => root.querySelector("till-menu-browser")!.shadowRoot!.querySelector(".name")!;
+  const top = tile().getBoundingClientRect().top;
+  await userEvent.click(tile());
+  await expect.poll(arrow).toBeNull();
+  expect(tile().getBoundingClientRect().top).toBe(top);
+  await userEvent.click(root.querySelector("[data-menu-foot]")!);
+  await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
+  await expect
+    .poll(() =>
+      el.shadowRoot
+        ?.querySelector("till-floor-screen")
+        ?.shadowRoot?.querySelector("[data-floor-overview]"),
+    )
+    .toBeTruthy();
+  expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      unplaced: true,
+      lines: [expect.objectContaining({ quantity: "1" })],
+    }),
+  );
+});

@@ -2,12 +2,14 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-icon-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   actionChoiceCheck,
   actionChoiceStyles,
   type WtRowActions,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import type { orderBack } from "../screens/order-column.js";
 import type { MenuState } from "../api/client.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
@@ -76,15 +78,27 @@ export class TillMenuSwitcher extends LitElement {
     actionChoiceStyles,
     dropdownBoxStyles,
     css`
-      :host {
-        display: block;
-        min-inline-size: 0;
-      }
       /* With the menu browser's own gap of --wt-space-2, the frame's 10 above search. */
       :host([slot="menu-picker"]) {
         margin-block-end: calc(var(--wt-space-1) / 2);
       }
+      :host {
+        min-inline-size: 0;
+        display: flex;
+        align-items: center;
+      }
+      wt-icon-button {
+        margin-inline-start: calc(-1 * var(--wt-space-3));
+      }
+      wt-icon-button::part(button) {
+        --wt-font-size-md: calc(var(--wt-space-4) + var(--wt-space-1));
+        color: var(--wt-color-primary-text);
+        background: transparent;
+        border: none;
+      }
       .menu-box {
+        flex: 1;
+        min-inline-size: 0;
         display: block;
         --dropdown-box-padding-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
       }
@@ -166,6 +180,7 @@ export class TillMenuSwitcher extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) back?: ReturnType<typeof orderBack>;
   @property({ attribute: false }) menus: readonly SwitcherMenu[] = [];
 
   @property() selectedId = "";
@@ -266,7 +281,7 @@ export class TillMenuSwitcher extends LitElement {
         : (menus.find((menu) => menu.id === this.selectedId)?.name ?? t("menu.switcher"));
     const period = menuPeriod(this.service);
     const many = menus.length > 1;
-    return html`<wt-row-actions
+    const box = html`<wt-row-actions
       class="menu-box dropdown-box"
       opens-below
       stays-below
@@ -323,6 +338,16 @@ export class TillMenuSwitcher extends LitElement {
         }
       </div>
     </wt-row-actions>`;
+    return html`${
+      this.back
+        ? html`<wt-icon-button
+            icon="chevron-left"
+            label=${this.back.label}
+            ?disabled=${this.back.disabled}
+            @click=${this.back.open}
+          ></wt-icon-button>`
+        : nothing
+    }${box}`;
   }
 }
 
@@ -332,9 +357,11 @@ export function menuSwitcher(
   selectedId: string,
   service: MenuState["service"] | null,
   slotted: boolean,
+  back?: ReturnType<typeof orderBack>,
 ): TemplateResult {
   return html`<till-menu-switcher
     slot=${slotted ? "menu-picker" : nothing}
+    .back=${back}
     .menus=${menus}
     .selectedId=${selectedId}
     .service=${service}

@@ -597,7 +597,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
-  expect(top.shadowRoot!.querySelector(".back wt-button")).toBeNull();
+  expect(top.shadowRoot!.querySelector(".back wt-button")).toBeVisible();
   expect(top.querySelector(".bill-menu")).toBeVisible();
   expect(screen.shadowRoot!.querySelector("[data-service-zone]")).toBeNull();
   const title = screen.shadowRoot!.querySelector("#counter-title")!;

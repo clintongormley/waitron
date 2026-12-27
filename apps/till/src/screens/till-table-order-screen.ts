@@ -371,7 +371,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The visible half of the app's single-flight fiscal guard. */
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
-  /** The shown draft's order is not going out yet, so it is not said to be sending. */
+  @state() savingForRoom = false;
   @property({ type: Boolean }) sendPending = false;
   /** The allergy question for the shown draft's send is open. */
   @property({ type: Boolean }) allergyAsking = false;
@@ -401,7 +401,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
   @property({ attribute: false }) activeTableId?: string;
-  /** The floor's zones, whose service mode decides whether a free table there may take guests. */
+  @property({ attribute: false }) returnRoom?: Pick<FloorZone, "id" | "name">;
   @property({ attribute: false }) zones: FloorZone[] = [];
   /** The area Move this bill's counter destination puts the bill in; empty when the till has none
    * or has not read it. */

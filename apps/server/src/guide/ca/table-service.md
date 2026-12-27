@@ -68,7 +68,7 @@ sobre el tiquet. Tria **Cobra** per activar el lector connectat o **Efectiu** pe
 donat el client. Abans del cobrament següent, comprova **Pagat** i **Queda per pagar** a sota de la comanda.
 El total inclou tot el que hi afegeixis. Si has cobrat de més per una comanda, **Cobra** torna a aparèixer quan hi ha
 un import pendent. Per retornar un excés de cobrament o quedar-te’l com a propina després d’editar la comanda,
-fes servir el botó de tornar enrere del navegador per desar els canvis i torna a obrir la comanda.
+toca la fletxa al costat del títol de la comanda per desar els canvis i torna a obrir la comanda.
 
 Per acabar un menú de 0,00 € al Taulell, [tanca’n el compte](table-service.md#close-paid-bill).
 
@@ -875,6 +875,7 @@ deixes plats en espera per a més tard.
 En un mòbil, toca **Comanda** al peu de **Carta** per tornar al mateix compte. També pots fer servir
 el botó o el gest de tornar enrere del navegador. **Taules**, a la comanda, sempre et torna a les taules,
 sigui com sigui que hagis obert el compte.
+Toca la fletxa al costat del títol de la comanda per obrir la sala de la taula.
 
 En un mòbil o una caixa, si hi ha una finestra oberta damunt de la comanda, Enrere tanca la finestra i et deixa a la
 comanda.
@@ -1964,7 +1965,8 @@ Si ja hi ha una devolució en curs, obre-la a la franja de devolucions de dalt p
 Per reprendre una comanda d’algú de l’equip, cerca-la a **Aparcades** aquí o a **Totes les zones**.
 Comprova qui la va aparcar i quan,
 i toca la comanda per reprendre-la.
-**Comanda nova**, al peu, obre una cistella. Fes servir el botó de tornar enrere del navegador per tornar a la llista.
+**Comanda nova**, al peu, obre una cistella. Toca la fletxa al costat del títol de la comanda per tornar a la
+llista del taulell. Al mòbil, la fletxa també apareix al costat del nom de la carta mentre la comanda és buida.
 Si a la cistella hi ha plats que no has cobrat ni enviat, Waitron aparca la comanda automàticament.
 Si tanques la sessió o es bloqueja la caixa mentre prens una comanda del Taulell, Waitron també intenta aparcar-la.
 Si la caixa no pot desar amb la comanda l’opció de factura o la llengua del tiquet, conserva la cistella

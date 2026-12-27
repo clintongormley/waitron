@@ -74,8 +74,8 @@ artigos. Comproba o importe **Por pagar** e responde ás preguntas sobre o tíck
 para poñer en marcha o lector conectado ou **Efectivo** para introducir canto che entregou o
 cliente. Comproba **Pagado** e **Por pagar** debaixo do pedido antes do seguinte cobramento. O total
 inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparecer cando quede algo por
-pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
-casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.
+pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a frecha ao
+lado do título do pedido para gardar os cambios e volve abrir o pedido.
 
 Para finalizar un menú pechado de Mostrador de 0,00 €, [pecha a súa conta](table-service.md#close-paid-bill).
 
@@ -967,7 +967,8 @@ deixes pratos en espera para máis tarde.
 
 No móbil, toca **Pedido** ao pé da **Carta** para volver á mesma conta. Tamén podes usar o botón
 ou o xesto de retroceso do navegador. Desde o pedido, **Mesas** sempre te leva ás mesas, abras
-como abras a conta. **Mostrador** devólvete á pantalla desde a que o abriches.
+como abras a conta.
+Toca a frecha ao lado do título do pedido para abrir a sala da mesa.
 
 Se tes unha xanela aberta sobre o pedido, tanto no móbil coma no punto de venda, ao volver atrás
 pechas a xanela e segues no pedido.
@@ -1139,8 +1140,8 @@ Nun pedido enviado de Mostrador, escolle **⋮** → **Pecha sen cobrar**. Compr
 quedan na conta. Se algún conta como servido, podes rexistrar o importe pendente de cobramento.
 Se ningún conta como servido, podes cancelar o pedido.
 
-Se enviaches o pedido antes de cobrar, podes engadir máis pratos. Tanto o botón de inicio coma
-o de retroceso do navegador gárdanos sen envialos á cociña. Busca **sen enviar** en **En preparación**.
+Se enviaches o pedido antes de cobrar, podes engadir máis pratos. Tanto a frecha ao lado do
+título do pedido coma o botón de retroceso do navegador gárdanos sen envialos á cociña. Busca **sen enviar** en **En preparación**.
 Envía ou retira os pratos engadidos antes de cobrar. Toca **Envía** para enviar a nova rolda á
 cociña. Se xa rexistraches as alerxias dun comensal, selecciona os seus novos pratos cando se che pida.
 Se acabas de cobrar algúns pratos, nun punto de venda con pantalla ancha podes escoller o seguinte
@@ -1362,8 +1363,8 @@ unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra cont
 Co teclado, preme Intro para abrir a lista, usa as frechas arriba e abaixo para chegar a unha
 conta e preme Intro para vela. Inicio e Fin lévante á primeira e á última opción. Esc pecha a lista.
 
-Se tes a carta aberta nun dispositivo de man, toca primeiro **Pedido**. Toca a icona da casa na
-parte superior do pedido para volver a Mesas ou ao Mostrador se abriches alí o pedido.
+Se tes a carta aberta nun dispositivo de man, toca primeiro **Pedido**. Toca a frecha ao lado
+do título do pedido para abrir a sala da mesa ou volver á lista do mostrador.
 
 Toca **⋮** e logo o nome da mesa na primeira fila para abrir o menú da mesa. Na cabeceira verás
 a mesa e a hora á que sentou o grupo. **Comensais** indica cantos son e **Ponlle un nome ao grupo**
@@ -2104,8 +2105,9 @@ Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte s
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.
-**Novo pedido**, na parte inferior, abre unha cesta. Toca a casa ou preme **Atrás** para volver
-á lista. Se na cesta hai pratos sen pagar que aínda non enviaches, Waitron aparca o pedido
+**Novo pedido**, na parte inferior, abre unha cesta. Toca a frecha ao lado do título do pedido para volver
+á lista do mostrador. No móbil, a frecha tamén aparece ao lado do nome da carta mentres o pedido está baleiro.
+Se na cesta hai pratos sen pagar que aínda non enviaches, Waitron aparca o pedido
 automaticamente. Se pechas a sesión ou o punto de venda se bloquea mentres tomas un pedido de
 mostrador, Waitron tamén tenta aparcalo. Se non pode gardar co pedido a opción de factura ou o
 idioma do tícket, conserva a cesta nese punto de venda. Tamén a conserva se non pode confirmar

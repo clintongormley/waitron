@@ -12,7 +12,7 @@ import { billRequestOf } from "../state/table-signals.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import { billActionRow } from "./order-bill-sheet.js";
-import { orderTopBar } from "./order-column.js";
+import { orderBack, orderTopBar } from "./order-column.js";
 import { billSwitcher } from "./table-bill-controls.js";
 import {
   orderShortTableHeading,
@@ -42,6 +42,20 @@ export interface TopBarOptions extends TableOrderActionWindowOptions {
   selecting(): boolean;
   selected(): OrderSelection;
   draftDishes(): TableOrderDraftDishes;
+}
+
+export function roomBack(host: TopBarOptions["host"]) {
+  const room = host.returnRoom;
+  const blocked = () => host.busy || host.sendPending || host.sendingTender !== null;
+  return orderBack(room?.name ?? "", host.savingForRoom || blocked(), () =>
+    host.dispatchEvent(
+      new CustomEvent("order-to-room", {
+        bubbles: true,
+        composed: true,
+        detail: { zone: room?.id, blocked, screen: host },
+      }),
+    ),
+  );
 }
 
 export class TableOrderTopBar {
@@ -216,7 +230,9 @@ export class TableOrderTopBar {
       },
     });
     const picker = this.#billPicker();
+    const { host } = this.options;
     return orderTopBar({
+      back: roomBack(host),
       inert,
       title:
         picker === nothing
