@@ -465,6 +465,7 @@ async function guestBills(
         onlyBill === undefined ? undefined : eq(workingOrders.id, onlyBill),
         ne(workingOrders.status, "abandoned"),
         sql`not exists (select 1 from bill_departures where bill_id = ${workingOrders.id}
+          and ${workingOrders.status} = 'settled'
           and kind = 'settlement' and number <= ${departureNumber})`,
         sql`(${workingOrders.itemsPaidFrom} is null or (
           ${workingOrders.status} <> 'settled' and not exists (

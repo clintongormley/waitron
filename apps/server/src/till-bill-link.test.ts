@@ -14,12 +14,14 @@ import { deviceCookieForTest } from "./testing/enrol.js";
 import {
   inTx,
   orderForParty,
+  pay,
   seat,
   setupPartyVenue,
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { seedSessionDevice } from "./testing/session-device.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -122,6 +124,25 @@ it("refuses with one answer, never kept, whatever stops the link", async () => {
   await refuses();
   publicOrigin.mockImplementation(publicSite);
   expect((await ask(partyId, billId)).status).toBe(200);
+});
+
+it("gives a link that opens once a paid bill is reopened", async () => {
+  const { partyId, billId } = await eating();
+  await pay(v, billId, "12.00");
+  expect(await (await ask(partyId, billId)).json()).toEqual(refused);
+  const reopened = await app.request(`/api/working-orders/${billId}/reopen`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: `${session}; ${device}` },
+    body: JSON.stringify({
+      expectedRevision: await inTx(v, (tx) => readOrderRevision(tx, billId)),
+    }),
+  });
+  expect(reopened.status, await reopened.text()).toBe(200);
+  const answer = await ask(partyId, billId);
+  expect(answer.status).toBe(200);
+  const link = ((await answer.json()) as { url: string }).url.split("/").at(-1)!;
+  const now = v.clock.now().instant.getTime();
+  expect(await inTx(v, (tx) => openBillLink(tx, ring, link, now))).toMatchObject({ billId });
 });
 
 it("refuses without a sign-in", async () => {
