@@ -512,7 +512,14 @@ export async function recoverInstalledUpgrade({
     releaseState?.();
     releaseState = undefined;
   };
-  const hold = async () => (releaseState ??= await holdUpgradeState(recorded.paths[0]));
+  // A restore cut part way leaves live files that say nothing true; the copy still names the boxes.
+  const hold = async () =>
+    (releaseState ??= await holdUpgradeState(
+      recorded.paths[0],
+      recorded.phase === "restoring" && recorded.copied
+        ? join(directory, "copies", "0")
+        : undefined,
+    ));
   let marker;
   try {
     marker = await recoverUpgrade({
@@ -572,7 +579,7 @@ async function discardAttempt(directory) {
 }
 
 // The host has no workspace runtime; these paths match the store's default-layout locks.
-export async function holdUpgradeState(stateDirectory) {
+export async function holdUpgradeState(stateDirectory, membershipDirectory = stateDirectory) {
   const locks = [];
   const release = () => {
     for (const lock of locks.splice(0).reverse()) lock.close();
@@ -600,7 +607,7 @@ export async function holdUpgradeState(stateDirectory) {
       locks.push(lock);
       lock.exec("pragma busy_timeout = 0; begin immediate");
     }
-    await assertSingleBox(stateDirectory);
+    await assertSingleBox(membershipDirectory);
     return release;
   } catch (error) {
     release();

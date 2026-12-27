@@ -2,7 +2,9 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { URL } from "node:url";
 import { Buffer } from "node:buffer";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import fsPromises from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { DatabaseSync } from "node:sqlite";
 import {
   lstat,
@@ -23,7 +25,7 @@ import { clearInterval, setInterval } from "node:timers";
 import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { promisify } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 import { checkInstalledUpgradeQuiet, installedVenueTimeZone, stopUpgradeWriters } from "./host.mjs";
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
 import { RECOVERY_LOCK_FILE, VENUE_DIR_NAME } from "../../../packages/store/src/state-layout.js";
@@ -2810,6 +2812,124 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(oldAgain);
     expect(await box.result()).toBe("rolled-back");
     expect(await box.attempts()).toEqual([]);
+  });
+
+  /** A box that went back, and the files a power cut can leave after each step of putting back. */
+  async function cutsWhilePuttingBack(backwards) {
+    const box = await night();
+    const venue = join(box.root, "state/venue/venue.db");
+    const FOLDER = null;
+    const read = () => {
+      const files = new Map();
+      for (const top of [box.root, `${box.root}.upgrades`])
+        for (const name of readdirSync(top, { recursive: true }).sort()) {
+          // SQLite makes the "-shm" file again when it opens the database.
+          if (/trust|-shm$/.test(name)) continue;
+          const found = statSync(join(top, name));
+          const bytes = found.isFile() && !name.includes(".lock");
+          const content = bytes ? readFileSync(join(top, name), "latin1") : "";
+          files.set(join(top, name), found.isDirectory() ? FOLDER : content);
+        }
+      return files;
+    };
+    const place = (files) => {
+      for (const path of read().keys()) rmSync(path, { recursive: true, force: true });
+      for (const path of [...files.keys()].sort())
+        if (files.get(path) === FOLDER) mkdirSync(path);
+        else writeFileSync(path, files.get(path), "latin1");
+      Object.assign(box.docker.app, { image: "sha256:app:new", running: false });
+    };
+    const data = () =>
+      [...read()].filter(([path, bytes]) => bytes && /[/](state[/].*|[.]env)$/.test(path));
+
+    box.sql(
+      "insert into box values ('one', 'primary', 'primary')",
+      join(dirname(venue), "node.db"),
+    );
+    // Left open, so that the list of machines is only in the write-ahead file.
+    const open = new DatabaseSync(venue);
+    onTestFinished(() => open.close());
+    open.exec(`create table node_membership (id, document); insert into node_membership values
+      (1, '{"body":{"nodes":[{"nodeId":"one","standing":"serving-primary"}]}}')`);
+    const [old, now, cuts] = [data(), read(), []];
+    box.docker.opening = (container) => {
+      crashes(container);
+      box.sql("create table extra (id)");
+    };
+    // What changed since the last look: a cut for each file removed, half written and written.
+    const look = () => {
+      const files = read();
+      const cut = (path, bytes) => {
+        if (bytes === undefined) now.delete(path);
+        else now.set(path, bytes);
+        const attempt = [...now].find(([name]) => name.endsWith("/attempt.json"));
+        if (attempt?.[1].includes('"phase":"restoring"')) cuts.push(new Map(now));
+      };
+      for (const path of [...now.keys()].reverse()) if (!files.has(path)) cut(path);
+      const changed = [...files].filter(([path, bytes]) => now.get(path) !== bytes);
+      const folders = changed.filter(([, bytes]) => bytes === FOLDER);
+      const written = changed.filter(([, bytes]) => bytes !== FOLDER);
+      for (const [path, bytes] of [...folders, ...(backwards ? written.reverse() : written)]) {
+        // The attempt's own files appear whole, by a rename.
+        if (bytes && !path.endsWith(".json")) cut(path, bytes.slice(0, bytes.length / 2));
+        cut(path, bytes);
+      }
+    };
+    for (const step of "lstat open rm mkdir rename chmod chown utimes".split(" ")) {
+      const real = fsPromises[step];
+      vi.spyOn(fsPromises, step).mockImplementation(async (...args) => {
+        look();
+        return real(...args).finally(look);
+      });
+    }
+    const unwatch = () => (vi.restoreAllMocks(), syncBuiltinESMExports());
+    onTestFinished(unwatch);
+    syncBuiltinESMExports();
+    expect((await box.apply()).status).toBe("rolled-back");
+    unwatch();
+    // Hundreds of flushes to a real disk would take most of the test's time.
+    const handle = await fsPromises.open(venue);
+    vi.spyOn(Object.getPrototypeOf(handle), "sync").mockResolvedValue();
+    await handle.close();
+    return { ...box, place, data, old, cuts };
+  }
+
+  it.each([false, true])(
+    "goes back exactly after a power cut at any step of putting back (backwards: %s)",
+    async (backwards) => {
+      const box = await cutsWhilePuttingBack(backwards);
+      const wrong = [];
+      for (const [index, files] of box.cuts.entries()) {
+        box.place(files);
+        try {
+          await box.recover("offline-recovery");
+          expect(isDeepStrictEqual(box.data(), box.old)).toBe(true);
+          await box.recover();
+          expect(box.docker.app).toMatchObject(oldAgain);
+        } catch (error) {
+          wrong.push(`${index} of ${box.cuts.length}: ${error.message}`);
+        }
+      }
+      expect(wrong).toEqual([]);
+      expect(box.cuts.length).toBeGreaterThan(20);
+    },
+    120_000,
+  );
+
+  it("puts nothing back from a copy that names a partner", async () => {
+    const box = await cutsWhilePuttingBack();
+    box.place(box.cuts[0]);
+    const copy = join(await box.attempt(), "copies/0/venue/venue.db");
+    box.sql(
+      `update node_membership set document =
+      json_insert(document, '$.body.nodes[#]', json('{"nodeId":"two","standing":"serving-secondary"}'))`,
+      copy,
+    );
+    const before = box.data();
+    await expect(box.recover("offline-recovery")).rejects.toThrow(
+      "paired upgrades are not available",
+    );
+    expect(isDeepStrictEqual(box.data(), before)).toBe(true);
   });
 
   it.each(["opening", "stopping", "starting"])(
