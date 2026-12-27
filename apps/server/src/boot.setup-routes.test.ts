@@ -663,6 +663,37 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }
 
+  it("the box display shows its own address only on the box and follows a restore", async () => {
+    const venue = await freshVenue();
+    await venue.store.close();
+    let local = true;
+    await withSetupBoot(
+      venue.directory,
+      { WAITRON_HTTP_HOST: "127.0.0.1", WAITRON_BOX_ADDRESSES: "192.168.1.20" },
+      async ({ get, stateDir }) => {
+        const page = await get("/box-screen");
+        expect(page.status).toBe(200);
+        expect(await page.text()).toContain("192.168.1.20");
+        expect(page.headers.get("cache-control")).toBe("no-store");
+        const refresh = () => get("/box-screen?refresh");
+        const { createSetupOperationStore } = await import("./setup-operation.js");
+        await expect(
+          createSetupOperationStore(stateDir).run("restore", "hash", async () => {
+            expect(await (await refresh()).text()).toContain("This box is being set up");
+            throw new Error("cancel restore");
+          }),
+        ).rejects.toThrow("cancel restore");
+        expect(await (await refresh()).text()).toContain(
+          "Set up this box from a phone or computer",
+        );
+        local = false;
+        expect((await get("/box-screen")).status).toBe(404);
+        expect((await refresh()).status).toBe(404);
+      },
+      { seams: { requestProvenFromBox: () => local } },
+    );
+  }, 60_000);
+
   it("warns on the plain-HTTP landing and connection pages that the box is not set up yet", async () => {
     const venue = await freshVenue();
     const directory = venue.directory;
