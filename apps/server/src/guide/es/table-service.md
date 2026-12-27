@@ -1741,6 +1741,9 @@ Busca **Retraso** en ámbar para saber qué mesa o pedido de mostrador revisar. 
 plato alcanza el límite de su estación (**Demora a partir de**). **Platos en camino** en gris
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
+**Corregir el ticket** o **Corregir la factura** en ámbar indica que se ha reabierto una cuenta de
+la mesa. El aviso sigue ahí hasta que esa cuenta se vuelve a cerrar.
+
 Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en
 **Todas las zonas**. Si hay un pedido con retraso, verás el aviso en lugar
 del número de pedidos listos. Toca el mostrador para ver qué pedido lleva **Retraso** en ámbar

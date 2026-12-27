@@ -1767,6 +1767,9 @@ Busca **Retard** en ambre per a saber quina taula o comanda de taulell has de re
 plat arriba al temps de **Demora a partir de** de la seua estació. **Plats de camí** en gris vol dir
 que la taula ha esperat almenys cinc minuts i que cap plat va amb retard.
 
+**Corregix el tiquet** o **Corregix la factura** en ambre vol dir que s’ha reobert un compte de la
+taula. L’avís s’hi queda fins que eixe compte es torna a tancar.
+
 Si també treballes en un taulell, mira en **Taulells**, en el selector de zones, quantes comandes té
 a punt. En **Totes les zones**, una comanda amb retard ocupa el lloc del nombre de comandes a punt.
 Toca el taulell per a vore quina comanda està en **Retard** en ambre o com a **Oblidat** en roig i

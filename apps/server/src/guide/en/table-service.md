@@ -1661,6 +1661,9 @@ Look for **Late** in amber to see which table or counter order to check. It appe
 reaches its station’s **Late after** time. Grey **Food on its way** means the table has waited
 at least five minutes and no dish is late.
 
+**Receipt to correct** or **Invoice to correct** in amber means a bill at the table has been
+reopened. It stays until that bill is closed again.
+
 If you also work at a counter, look under **Counters** on **All zones** for its ready-order count.
 In **All zones**, a late order takes the place of the ready count. Tap the counter to see
 which order is **Late** in amber or **Forgotten** in red and how long it has been preparing.

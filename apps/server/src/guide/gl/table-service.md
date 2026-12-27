@@ -1795,6 +1795,9 @@ cando un prato chega ao tempo indicado en **Demora aos** na súa estación de pr
 **Pratos de camiño** en gris indica que a mesa leva polo menos cinco minutos agardando e
 que ningún prato leva atraso.
 
+**Corrixe o tícket** ou **Corrixe a factura** en ámbar indica que se reabriu unha conta da mesa.
+O aviso segue aí ata que esa conta se volve pechar.
+
 Se tamén traballas nun mostrador, en **Todas as zonas**, baixo **Mostradores**, verás cantos
 pedidos están listos para entregar. Se hai algún con atraso, o aviso substitúe esa cifra.
 Toca o mostrador para ver que pedido figura con **Atraso** en ámbar ou **Esquecido** en
