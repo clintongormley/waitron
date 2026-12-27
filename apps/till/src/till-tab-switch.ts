@@ -111,6 +111,13 @@ export async function restoreTabPage(
   const counter = host.renderRoot.querySelector("till-counter-screen");
   if (counter?.wide && read("till-pane") === "menu")
     navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
+  // Finish both phone steps before clearing the order. A room start needs its unplaced basket to stay mounted.
+  if (counter?.afterMenu) {
+    if (read("till-pane") === "basket") return counter.returnToOverview();
+    const leave = counter.afterMenu;
+    counter.afterMenu = undefined;
+    leave();
+  }
   if (counter?.restorePane(read("till-pane")) === false)
     navigation.writeUrl({ "till-pane": null }, true);
 }
@@ -196,22 +203,28 @@ export function beforeFloor(
 export interface CounterReturn {
   counter: TillCounterScreen;
   placed: boolean;
+  menu: boolean;
 }
 
 export function returnFromCounter(
-  { counter, placed }: CounterReturn,
+  { counter, placed, menu }: CounterReturn,
   list: () => void,
   all: () => void,
 ) {
-  leaveCounterBasket(
-    counter,
-    () => {
-      counter.returnToOverview();
-      if (placed) list();
-      else all();
-    },
-    placed ? "counter" : "floor",
-  );
+  const leave = () =>
+    leaveCounterBasket(
+      counter,
+      () => {
+        counter.returnToOverview();
+        if (placed) list();
+        else all();
+      },
+      placed ? "counter" : "floor",
+    );
+  if (menu) {
+    counter.afterMenu = leave;
+    counter.returnToOverview();
+  } else leave();
 }
 
 export function leaveCounterBasket(

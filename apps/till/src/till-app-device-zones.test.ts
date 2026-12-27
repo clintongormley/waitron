@@ -8205,3 +8205,41 @@ it.each(["bar", "shop"])(
     await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledWith(id, null));
   },
 );
+
+it.each([["shop"], ["bar", "shop"]])(
+  "empty phone Menu returns directly on a %s start",
+  async (...zones) => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    localStorage.removeItem(startKey);
+    const parkOrder = vi.fn();
+    const { el } = await mount(
+      selection(["room", ...zones], "room"),
+      { parkOrder },
+      { smallScreen: true },
+    );
+    const shop = zones.length === 1;
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-switcher")).toBeTruthy(),
+    );
+    await slidIn(counter(el)!.shadowRoot!.querySelector("[data-menu-sheet]")!);
+    const arrow = counter(el)!
+      .shadowRoot!.querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector(
+        shop ? 'wt-icon-button[label="Back to Shop"]' : 'wt-icon-button[label="Back to All zones"]',
+      );
+    expect(arrow).not.toBeNull();
+    await userEvent.click(arrow!);
+    await vi.waitFor(() =>
+      expect(
+        shop
+          ? counter(el)?.shadowRoot?.querySelector("till-counter-floor")
+          : el.shadowRoot
+              ?.querySelector("till-floor-screen")
+              ?.shadowRoot?.querySelector('[data-floor-overview-counter="shop"]'),
+      ).toBeTruthy(),
+    );
+    await expect.poll(() => location.pathname).not.toContain("/pane/");
+    expect(parkOrder).not.toHaveBeenCalled();
+  },
+);

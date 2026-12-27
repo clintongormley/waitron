@@ -9,6 +9,7 @@ import { newOrderItems } from "../state/new-order-count.js";
 import { newOrderRise } from "../state/table-set-menu-bill.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
+import { roomBack } from "./till-table-order-top-bar.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { menuReason, servicePeriod, zoneClosed } from "../widgets/service-period.js";
@@ -78,7 +79,7 @@ export class TableOrderMenuPane {
     });
   }
 
-  #menuBrowser(store: WorkingOrderStore): TemplateResult {
+  #menuBrowser(store: WorkingOrderStore, back?: ReturnType<typeof roomBack>): TemplateResult {
     const { screen, options } = this;
     const hasMenuBox = screen.menus.some((each) => each.orderable);
     const paid =
@@ -89,6 +90,7 @@ export class TableOrderMenuPane {
     const copies = next?.copies ?? screen.setMenuCopies;
     if (!hasMenuBox && copies.length === 0) return html``;
     return this.#browser.render({
+      back,
       hasMenuBox,
       menus: screen.menus,
       service: screen.service,
@@ -157,9 +159,11 @@ export class TableOrderMenuPane {
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
     const { screen } = this;
     if (screen.service === null) return nothing;
+    const back =
+      !screen.wide && !screen.lines.length && !draft.lineCount ? roomBack(screen) : undefined;
     if (menusOffered(screen.service, screen.menus))
-      return html`${keyed(screen.orderId, this.#menuBrowser(draft))}`;
-    return html`${menuSwitcher(screen.menus, "", screen.service, false)}
+      return html`${keyed(screen.orderId, this.#menuBrowser(draft, back))}`;
+    return html`${menuSwitcher(screen.menus, "", screen.service, false, back)}
     ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor, screen.continueOrder)}
     ${screen.service.open && screen.setMenuCopies.length > 0 ? keyed(screen.orderId, this.#menuBrowser(draft)) : nothing}`;
   }

@@ -966,7 +966,8 @@ deixes pratos en espera para máis tarde.
 
 No móbil, toca **Pedido** ao pé da **Carta** para volver á mesma conta. Tamén podes usar o botón
 ou o xesto de retroceso do navegador. Desde o pedido, **Mesas** sempre te leva ás mesas, abras
-como abras a conta. **Mostrador** devólvete á pantalla desde a que o abriches.
+como abras a conta.
+Toca a frecha ao lado do título do pedido para abrir a sala da mesa.
 
 Se tes unha xanela aberta sobre o pedido, tanto no móbil coma no punto de venda, ao volver atrás
 pechas a xanela e segues no pedido.
@@ -2074,8 +2075,9 @@ Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte s
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
 Comproba quen o aparcou e hai canto tempo e toca o pedido para retomalo.
-**Novo pedido**, na parte inferior, abre unha cesta. Toca a casa ou preme **Atrás** para volver
-á lista. Se na cesta hai pratos sen pagar que aínda non enviaches, Waitron aparca o pedido
+**Novo pedido**, na parte inferior, abre unha cesta. Toca a frecha ao lado do título do pedido para volver
+á lista do mostrador. No móbil, a frecha tamén aparece ao lado do nome da carta mentres o pedido está baleiro.
+Se na cesta hai pratos sen pagar que aínda non enviaches, Waitron aparca o pedido
 automaticamente. Se pechas a sesión ou o punto de venda se bloquea mentres tomas un pedido de
 mostrador, Waitron tamén tenta aparcalo. Se non pode gardar co pedido a opción de factura ou o
 idioma do tícket, conserva a cesta nese punto de venda. Tamén a conserva se non pode confirmar

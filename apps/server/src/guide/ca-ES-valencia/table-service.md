@@ -897,6 +897,7 @@ també quan deixes plats en espera per a més tard.
 En un telèfon, toca **Comanda** al peu de **Carta** per a tornar al mateix compte. També pots
 utilitzar el botó o el gest Enrere del navegador. **Taules** en la comanda sempre et porta a les
 taules, l’hages oberta des d’on l’hages oberta.
+Toca la fletxa al costat del títol de la comanda per a obrir la sala de la taula.
 
 En un telèfon o en una caixa, amb una finestra oberta sobre la comanda, Enrere tanca la finestra i
 et deixa en la comanda.
@@ -2062,8 +2063,9 @@ Si ja hi ha una devolució en curs, obri-la en la franja de devolucions de dalt 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.
 Comprova qui l’ha aparcada i fa quant de temps,
 i després toca la comanda per a reprendre-la.
-**Comanda nova**, a la part de baix, comença una cistella. Usa el botó Enrere del navegador
-per a tornar a la llista.
+**Comanda nova**, a la part de baix, comença una cistella. Toca la fletxa al costat del títol de la
+comanda per a tornar a la llista del taulell. En el telèfon, la fletxa també apareix al costat del
+nom de la carta mentres la comanda està buida.
 Si la cistella té plats sense cobrar que no has enviat, Waitron aparca la comanda automàticament.
 Si tanques la sessió o la caixa es bloqueja mentre prens una comanda de **Taulell**, Waitron també
 intenta aparcar-la.

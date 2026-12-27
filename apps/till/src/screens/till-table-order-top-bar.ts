@@ -44,6 +44,19 @@ export interface TopBarOptions extends TableOrderActionWindowOptions {
   draftDishes(): TableOrderDraftDishes;
 }
 
+export function roomBack(host: TopBarOptions["host"]) {
+  const place = host.orderingAllowed ? host.zoneName : "";
+  return orderBack(place, host.busy || host.sendPending || host.sendingTender !== null, () =>
+    host.dispatchEvent(
+      new CustomEvent("order-to-room", {
+        bubbles: true,
+        composed: true,
+        detail: { zone: place ? host.zoneId : undefined },
+      }),
+    ),
+  );
+}
+
 export class TableOrderTopBar {
   constructor(private readonly options: TopBarOptions) {}
 
@@ -217,11 +230,8 @@ export class TableOrderTopBar {
     });
     const picker = this.#billPicker();
     const { host } = this.options;
-    const place = host.orderingAllowed ? host.zoneName : "";
     return orderTopBar({
-      back: orderBack(place, host.busy || host.sendPending || host.sendingTender !== null, () =>
-        this.options.dispatch("order-to-room", { zone: place ? host.zoneId : undefined }),
-      ),
+      back: roomBack(host),
       inert,
       title:
         picker === nothing

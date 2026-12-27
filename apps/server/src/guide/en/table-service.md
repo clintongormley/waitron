@@ -873,6 +873,7 @@ you hold dishes for later.
 On a phone, tap **Order** at the bottom of **Menu** to return to the same bill. You can also use
 your browser’s Back button or gesture. **Tables** on the order always takes you to the tables,
 however you opened the bill.
+Tap the arrow beside the order title to open the table’s room.
 
 On a phone or a till, with a window open over the order, Back closes the window and keeps you on the
 order.
@@ -1925,7 +1926,8 @@ If a refund is already under way, open it from the refunds strip at the top of t
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,
 then tap the order to resume it.
-**New order** at the bottom starts a basket. Use your browser’s Back button to return to the list.
+**New order** at the bottom starts a basket. Tap the arrow beside the order title to return to
+the counter’s list. On a phone, the arrow also appears beside the menu name while the order is empty.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
 If you sign out or the till locks while you’re taking a Counter order, Waitron tries to park it too.
 If the till can’t save your invoice choice or receipt language with the order, it keeps the basket

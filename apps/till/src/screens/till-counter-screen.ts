@@ -267,7 +267,7 @@ export class TillCounterScreen extends LitElement {
     return menusOffered(this.service, this.menus);
   }
 
-  #menu(mergeableIds: ReadonlySet<string>): TemplateResult | typeof nothing {
+  #menu(mergeableIds: ReadonlySet<string>, back?: ReturnType<typeof orderBack>) {
     const hasMenuBox = this.#menusOn();
     const copies =
       this.stage === "order" && (this.service?.open === true || hasMenuBox)
@@ -275,6 +275,7 @@ export class TillCounterScreen extends LitElement {
         : NO_ORDERING_COPIES;
     if (!hasMenuBox && copies.length === 0) return nothing;
     return this.#menuBrowser.render({
+      back,
       hasMenuBox,
       menus: this.menus,
       service: this.service,
@@ -741,10 +742,12 @@ export class TillCounterScreen extends LitElement {
     const narrow = !this.wide;
     const place =
       this.serviceZones.find((zone) => zone.id === this.selectedServiceZoneId)?.name ?? "";
+    const fromMenu = this.menuOpen && this.floorBasket;
     const back = orderBack(place, this.busy || this.orderInFlight || this.payHeld, () =>
-      this.#emit("order-to-counter", { counter: this, placed: !!place }),
+      this.#emit("order-to-counter", { counter: this, placed: !!place, menu: fromMenu }),
     );
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
+    const menuBack = menuUp && !this.store.lineCount ? back : undefined;
     const menuAmount =
       menuUp && draftItems > 0 && !unpriced
         ? menuAmountOf(draftLines, placedPrice, this.store.lines.length, paymentTotal)
@@ -781,10 +784,10 @@ export class TillCounterScreen extends LitElement {
         hidden: narrow && !menuUp,
         embedded: false,
         header: nothing,
-        body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false)}
+        body: html`${this.service === null || menusOn ? nothing : menuSwitcher(this.menus, "", this.service, false, menuBack)}
         ${reason}
         ${lastOrdersEnded && this.service?.zoneOpen && this.#takesCustomItems() ? menuGrid(customItemTile(this)) : nothing}
-        ${this.#menu(mergeableIds)}`,
+        ${this.#menu(mergeableIds, menuBack)}`,
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
@@ -952,8 +955,10 @@ export class TillCounterScreen extends LitElement {
     if (view === "menu" && !this.wide) void this.#showMenu(true);
   }
 
+  afterMenu: (() => void) | undefined;
+
   returnToOverview(): void {
-    if (this.floorBasket) this.#emit("counter-pane", { pane: null });
+    if (this.floorBasket || this.afterMenu) this.#emit("counter-pane", { pane: null });
     this.floorBasket = false;
   }
 

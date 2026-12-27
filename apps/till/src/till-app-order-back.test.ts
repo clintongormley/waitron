@@ -1692,3 +1692,29 @@ it("stays at the table with the unsaved dish when the room arrow cannot save", a
   expect(tableOrder(el)).toBe(order);
   expect(shownView(order)).toBe("order");
 });
+
+it.each(["leave", "add"])("empty phone Menu at a table can %s", async (action) => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const { el } = await mountApp({}, undefined, "light", true);
+  const order = await openTable(el);
+  await showView(order, "menu");
+  await flush(el);
+  await slidIn(browser(el)!.closest("[data-menu-sheet]")!);
+  const arrow = () =>
+    order
+      .shadowRoot!.querySelector("till-menu-switcher")!
+      .shadowRoot!.querySelector('wt-icon-button[label="Back to Dining room"]');
+  expect(arrow()).not.toBeNull();
+  if (action === "leave") {
+    await userEvent.click(arrow()!);
+    await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/z1");
+    expect(tableOrder(el)).toBeNull();
+  } else {
+    const top = () => browser(el)!.shadowRoot!.querySelector(".name")!.getBoundingClientRect().top;
+    const before = top();
+    await tapDish(el, "Steak");
+    expect(arrow()).toBeNull();
+    expect(top()).toBe(before);
+  }
+});
