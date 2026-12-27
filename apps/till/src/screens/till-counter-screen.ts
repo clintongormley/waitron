@@ -200,6 +200,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) sentBalance?: BillBalance | null;
   /** What a part-paid order owes as listed; undefined while not read since the order changed. */
   @property() payRest: string | null | undefined = null;
+  @property({ attribute: false }) paymentHistory?: BillBalance;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
@@ -726,10 +727,11 @@ export class TillCounterScreen extends LitElement {
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
     const sendsAlone = this.paidBill?.sendsAlone(this, sendCount, displayed);
     const payOffered = mayPay && !sendsAlone;
+    const history = !balance && !sent && !closes?.balance ? this.paymentHistory : undefined;
     const totals = billOrderTotals({
       sentBalance: sent,
-      balance: balance ?? closes?.balance ?? (sendsAlone && sent ? sent : null),
-      draftTotal,
+      balance: balance ?? closes?.balance ?? history ?? (sendsAlone && sent ? sent : null),
+      draftTotal: history ? null : draftTotal,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,

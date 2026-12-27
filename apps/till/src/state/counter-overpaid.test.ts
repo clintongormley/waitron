@@ -31,9 +31,24 @@ describe("CounterBillBalanceRead", () => {
       expect(read).toHaveBeenCalledExactlyOnceWith("wo-1", expect.any(AbortSignal));
 
       expect(counter.balanceFor(row(outstanding))).toBeUndefined();
+      expect(counter.paymentHistory).toBeUndefined();
       expect(read).toHaveBeenCalledTimes(2);
     },
   );
+
+  it.each([undefined, row("2.00", "wo-2")])("clears history for %j", (next) => {
+    const reader = new CounterBillBalanceRead(async (id) => balance("2.00", id), vi.fn());
+    const first = row("5.00");
+    reader.balanceFor(first, balance("5.00"));
+    reader.refresh("dishes");
+    reader.balanceFor(first);
+    expect(reader.paymentHistory?.workingOrderId).toBe(first.id);
+    reader.refresh("dishes");
+    reader.balanceFor(first);
+    expect(reader.paymentHistory?.workingOrderId).toBe(first.id);
+    reader.balanceFor(next);
+    expect(reader.paymentHistory).toBeUndefined();
+  });
 
   it("answers null once the read fails", async () => {
     const answered = vi.fn();

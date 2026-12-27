@@ -1015,6 +1015,25 @@ async function openAtCounter(over: Record<string, unknown> = {}, excess: string 
   return el;
 }
 
+it("drops the amount paid before the Counter refund while waiting for the balance", async () => {
+  const held = deferred<BillBalance>();
+  const getBillBalance = answers(cashOverpaid());
+  const el = await openAtCounter({
+    getBillBalance,
+    refundBillPayment: (request: BillRefundRequest, id: string) => {
+      getBillBalance.mockReturnValue(held.promise);
+      return refunded(request, id, { status: "open", received: "120.00", outstanding: "0.00" });
+    },
+  });
+  const paid = () => text(counter(el).shadowRoot!.querySelector("[data-bill-received]"));
+  await expect.poll(paid).toContain("€130.00");
+  await pressRefund(el);
+  await expect.poll(() => counter(el).refundOutcome).toBe(done);
+  expect(paid()).toBe("");
+  held.resolve(balanceOf({ received: "120.00", outstanding: "0.00" }));
+  await expect.poll(paid).toContain("€120.00");
+});
+
 async function refundAtCounter(
   receipt: BillRefundResult["receipt"],
   over: Record<string, unknown> = {},

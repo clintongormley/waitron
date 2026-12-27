@@ -106,6 +106,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     align=${options.nested ? "start" : "end"}
     slot=${options.nested ? nothing : "action"}
     class="party-menu table-action-sheet"
+    iconSize="lg"
     data-party-menu
     data-move-split
     ?data-keep-open=${options.nested}

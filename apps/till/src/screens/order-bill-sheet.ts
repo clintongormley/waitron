@@ -84,6 +84,7 @@ export const billMenuStyles = css`
   .bill-menu {
     flex: none;
   }
+  .party-menu::part(trigger),
   .bill-menu::part(trigger) {
     box-sizing: border-box;
     width: var(--wt-tap-min);

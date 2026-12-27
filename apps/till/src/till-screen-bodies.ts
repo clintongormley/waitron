@@ -167,6 +167,7 @@ export class TillScreenBodies {
         .payHeld=${this.options.basketHeld()}
         .payRest=${this.options.placement.counterBillBalance.restOf(this.options.basketPaidInPart())}
         .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
+        .paymentHistory=${this.options.placement.counterBillBalance.paymentHistory}
         .overpaidBusy=${this.options.overpaidBusy()}
         .refundOutcome=${shownRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}
         .keepsTips=${this.options.bill.permissions.includes("payment.take")}

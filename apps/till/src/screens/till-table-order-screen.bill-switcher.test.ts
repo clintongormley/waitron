@@ -79,6 +79,19 @@ afterEach(() => {
 });
 
 describe("A803 switcher: the table screen's bill switcher", () => {
+  it("frames the table menu just like the bill menu before the first bill", async () => {
+    const frame = (menu: Element) =>
+      getComputedStyle(menu.shadowRoot!.querySelector('[part="trigger"]')!).border;
+    const dots = (menu: Element) =>
+      menu.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect().width;
+    const table = await mountScreen([], undefined);
+    const menu = table.shadowRoot!.querySelector("[data-party-menu]")!;
+    const bill = billMenu(await mountScreen(one, "wo-1"));
+    expect(frame(bill)).toContain("solid");
+    expect(frame(menu)).toBe(frame(bill));
+    expect(dots(menu)).toBe(dots(bill));
+  });
+
   it("one bill has no picker and its menu shows what it owes and New bill", async () => {
     const el = await mountScreen(one, "wo-1");
     expect(switcher(el)).toBeNull();

@@ -6,6 +6,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 /** A held-list refresh can reflect new payments, so each row gets its own balance read. */
 export class CounterBillBalanceRead {
   #request: { row: { id: string } } | undefined;
+  #history: { row: { id: string }; balance: BillBalance } | undefined;
   #balance: BillBalance | null | undefined = null;
   /** Rows listed before their order was changed. */
   readonly #outdated = new WeakSet<object>();
@@ -40,6 +41,7 @@ export class CounterBillBalanceRead {
   ): BillBalance | null | undefined {
     if (row === undefined) {
       this.#request = undefined;
+      this.#history = undefined;
       return null;
     }
     if (fresh?.workingOrderId === row.id) {
@@ -49,6 +51,7 @@ export class CounterBillBalanceRead {
     if (row !== this.#request?.row) {
       const request = { row };
       this.#request = request;
+      if (row !== this.#history?.row) this.#history = undefined;
       this.#balance = undefined;
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       this.read(row.id, limit.signal)
@@ -68,19 +71,28 @@ export class CounterBillBalanceRead {
     return this.balanceFor(row) || !this.#outdated.has(row) ? row.outstanding : undefined;
   }
 
-  retry(): void {
-    if (this.#balance === null) this.refresh(false);
+  /** For the payments list only. A changed order needs a new total. */
+  get paymentHistory(): BillBalance | undefined {
+    return this.#balance === undefined ? this.#history?.balance : undefined;
   }
 
-  refresh(changed = true): void {
+  retry(): void {
+    if (this.#balance === null) this.refresh("retry");
+  }
+
+  refresh(reason: "changed" | "dishes" | "retry" = "changed"): void {
+    if (reason !== "dishes") this.#history = undefined;
     if (this.#request === undefined) return;
-    if (changed) this.#outdated.add(this.#request.row);
+    if (reason === "dishes" && this.#balance)
+      this.#history = { row: this.#request.row, balance: this.#balance };
+    if (reason !== "retry") this.#outdated.add(this.#request.row);
     this.#request = undefined;
     this.answered();
   }
 
   #answer(request: { row: { id: string } }, balance: BillBalance | null): void {
     if (request !== this.#request) return;
+    this.#history = undefined;
     this.#balance = balance;
     this.answered();
   }
