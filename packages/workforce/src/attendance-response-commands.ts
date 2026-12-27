@@ -503,8 +503,24 @@ export async function executeAttendanceCommand(
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
         const source = arrivals.shift();
-        const changes =
-          addedTips.get(Date.parse(change.at)) ?? (source && savedAssignments.get(source));
+        const prior = source ? savedAssignments.get(source) : undefined;
+        let changes = addedTips.get(Date.parse(change.at));
+        if (prior && changes) {
+          changes = changes.map(
+            (row) =>
+              prior.find(
+                (p) =>
+                  p.at === row.at &&
+                  p.departments?.length === row.departments?.length &&
+                  row.departments?.every((id) => p.departments?.includes(id)),
+              ) ?? row,
+          );
+        } else if (prior) {
+          const day = businessDayAt(await readVenueClock(tx), new Date(change.at));
+          const active = new Set((await correctionDepartments(tx, day)).map((d) => d.id));
+          if (prior.every((row) => row.departments?.every((id) => active.has(id)) ?? true))
+            changes = prior;
+        }
         if (changes) {
           // Keep the original assignment for the worker's version if they disagree.
           await tx.insert(tipAssignments).values({ entryId: entryIds[index]!, changes });

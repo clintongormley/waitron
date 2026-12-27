@@ -83,9 +83,13 @@ function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
     (row) => row.kind === "in" && (shiftId(view, row.target) || addedId(row)) === shift.entryId,
   );
   const end = start && draft.rows.find((row) => row.shift === start.shift && row.kind === "out");
-  const times = start && end && draftChanges([start, end], view.timeZone);
-  return times?.length === 2
-    ? { ...shift, start: Date.parse(times[0]!.at), end: Date.parse(times[1]!.at) }
+  const times = start && draftChanges(end?.time ? [start, end] : [start], view.timeZone);
+  return times?.[0]
+    ? {
+        ...shift,
+        start: Date.parse(times[0].at),
+        end: times[1] ? Date.parse(times[1].at) : shift.end,
+      }
     : shift;
 }
 
@@ -101,6 +105,7 @@ export function departmentFields(
   if (!draft.tips || !view.tipDepartments || row.kind !== "in") return nothing;
   const id = "entryId" in row.target ? shiftId(view, row.target) : addedId(row);
   if (!id) return nothing;
+  if ("missingKind" in row.target && !row.time) return nothing;
   const saved = draft.tips.find((s) => s.entryId === id);
   if (!saved && "entryId" in row.target) return nothing;
   const shift = proposedShift(
@@ -108,18 +113,19 @@ export function departmentFields(
     draft,
     saved ?? { entryId: id, start: Date.parse(view.date), end: Infinity, changes: [] },
   );
-  if (!saved) {
-    const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
-    const choice = row.original.at && item?.tipDepartment;
-    shift.changes = choice
-      ? [{ at: 0, departments: [choice] }]
-      : (defaults?.changes.filter((c) => c.at < shift.end) ?? [{ at: 0, departments: [] }]);
-  }
   const departments =
     view.beforeCutover && shift.start < view.beforeCutover.end
       ? view.beforeCutover.departments
       : view.tipDepartments;
   if (departments.length < 2) return nothing;
+  if (!saved) {
+    const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
+    const choice = row.original.at && item?.tipDepartment;
+    shift.changes =
+      choice && departments.some((d) => d.id === choice)
+        ? [{ at: 0, departments: [choice] }]
+        : (defaults?.changes.filter((c) => c.at < shift.end) ?? [{ at: 0, departments: [] }]);
+  }
   const options = departments.map(({ id, name }) => ({ value: id, label: name }));
   const zone = view.timeZone;
   const edit = (change: (rows: Shift["changes"]) => void) => {

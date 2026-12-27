@@ -1049,12 +1049,13 @@ describe("attendance correction Cancel", () => {
   });
 });
 
+const tipDepartments = [
+  { id: "bar", name: "Bar" },
+  { id: "deli", name: "Deli" },
+];
 async function departmentDialog(early = false, selected = ["bar"]) {
   const view = dayWithShifts();
-  view.tipDepartments = [
-    { id: "bar", name: "Bar" },
-    { id: "deli", name: "Deli" },
-  ];
+  view.tipDepartments = tipDepartments;
   if (early)
     view.beforeCutover = {
       end: Date.parse(view.record.entries[1]!.entry.eventAt),
@@ -1176,16 +1177,14 @@ it("marks a change on the following day visually and in its spoken label", async
 
 it("splits a manager-added shift starting with the rota department", async () => {
   const view = dayWithShifts();
-  view.tipDepartments = [
-    { id: "bar", name: "Bar" },
-    { id: "deli", name: "Deli" },
-  ];
+  view.tipDepartments = tipDepartments;
   view.tipShifts = [];
   const start = Date.parse("2026-01-05T20:00Z");
   view.tipDefaults = [{ start, end: start + 7200000, changes: [{ at: 0, departments: ["bar"] }] }];
   const { el } = await mount({ managerDay: { name: "Javier", view } });
   const sent = watch(el);
   await page.getByRole("button", { name: "Add a shift" }).click();
+  expect(el.shadowRoot!.querySelector("wt-combobox")).toBeNull();
   await fill(el, "attendanceTime4", "21:00");
   await fill(el, "attendanceTime5", "23:00");
   expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
@@ -1217,10 +1216,7 @@ it("opens a requested shift with the worker's department on the earlier trading 
   view.tipDepartments = [];
   view.beforeCutover = {
     end: Date.parse("2026-01-05T05:00Z"),
-    departments: [
-      { id: "bar", name: "Bar" },
-      { id: "deli", name: "Deli" },
-    ],
+    departments: tipDepartments,
   };
   const item = dayRequest({
     direction: "worker_request",
