@@ -326,7 +326,6 @@ export const valencianCloudAndEmail = {
   "cloud.translation": "Traduïx-ho tot",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’esta demostració. Pots continuar usant la demostració al servidor.",
-  "cloud.stop_question": "Vols parar l’accés a Cloud?",
   "cloud.stop_help":
     "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":

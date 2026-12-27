@@ -412,7 +412,7 @@ async function openWith(
     api,
     canManageEmergency,
   });
-  const read = async (service: string, answer: () => Response) => {
+  const read = async (service: string, answer: () => Response | Promise<Response>) => {
     answers[service] = answer;
     const count = () => reads.filter((part) => part === service).length;
     const before = count();
@@ -487,6 +487,29 @@ it("keeps one Open Cloud account link in More while details load, fail and retur
 const failures = (el: CloudServicesScreen) =>
   el.shadowRoot!.querySelectorAll("[data-first-read-failed]").length;
 const unreachable = () => Promise.reject(new TypeError("offline"));
+
+it("keeps the last address and check time without claiming availability when the open window loses the box", async () => {
+  let offline = false;
+  const { el, read } = await openWith({
+    people: () => (offline ? unreachable() : Response.json([])),
+    billing: () => Response.json(plan),
+    emergency: () => Response.json(facts()),
+  });
+  await expect
+    .poll(() => section(el)?.querySelector("time")?.dateTime)
+    .toBe("2026-11-10T12:00:00.000Z");
+  await openEmergency(el, "Available");
+  offline = true;
+  await read("emergency", unreachable);
+  const card = section(el)!;
+  expect(card.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  expect(card.querySelector("dd a")?.getAttribute("href")).toBe("https://emergency.example.test/");
+  expect(card.querySelector("time")?.dateTime).toBe("2026-11-10T12:00:00.000Z");
+  expect(card.textContent).not.toContain(t("cloud.emergency_open"));
+  expect(el.shadowRoot!.querySelector("#emergency-row")?.getAttribute("value")).toBe("");
+  await read("emergency", down);
+  expect(section(el)!.querySelector("dd a")).toBeNull();
+});
 
 it("stops reading who can start while emergency start is not offered, and reads it again once it is", async () => {
   let release!: (response: Response) => void;

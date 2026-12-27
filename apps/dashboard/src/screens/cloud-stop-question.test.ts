@@ -2,12 +2,13 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { catalogues } from "../i18n/strings.js";
 import { DashboardApi } from "../api/client.js";
 import "./cloud-services-screen.js";
 import type { CloudServicesScreen } from "./cloud-services-screen.js";
 afterEach(cleanupWidgets);
 
-it.each(["en", "es-ES"])(
+it.each(["en", "es-ES", "ca-ES-valencia"])(
   "shows the whole question before stopping Cloud access on a phone, and moves focus with it (%s)",
   async (locale) => {
     const previous = [window.innerWidth, window.innerHeight] as const;
@@ -51,6 +52,8 @@ it.each(["en", "es-ES"])(
     await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
     expect(find("#stop-access").checkVisibility()).toBe(true);
     const dialog = find("wt-modal#stop-dialog[open][size=compact]");
+    if (locale === "ca-ES-valencia")
+      expect(dialog.getAttribute("heading")).toBe(catalogues["ca-ES"]!["cloud.stop_question"]);
     expect(dialog.getAttribute("heading")).toBe(
       locale === "en" ? "Stop Cloud access?" : t("cloud.stop_question"),
     );

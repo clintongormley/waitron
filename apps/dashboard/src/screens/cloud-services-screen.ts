@@ -458,7 +458,8 @@ export class CloudServicesScreen extends LitElement {
   readonly #emergencyQueries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
+    (error) => {
+      if (dashboardReadError(error).unreachable) return;
       if (this.emergency !== null) this.emergency = undefined;
     },
   );
@@ -778,10 +779,10 @@ export class CloudServicesScreen extends LitElement {
   #emergency() {
     const answer = this.emergency;
     if (answer === null || (!answer && !this.#emergencyFailure)) return nothing;
-    const facts = answer?.emergency,
-      prices = answer?.prices;
+    const current = this.#emergencyFailure ? undefined : answer;
+    const { emergency: facts, prices } = current ?? {};
     const { money, vat } = priceDisplay(prices);
-    const address = facts?.status === "ready" ? facts.address : null;
+    const address = answer?.emergency.status === "ready" ? answer.emergency.address : null;
     const people =
       this.canManageEmergency && this.peopleError !== "authorization.not_permitted"
         ? this.emergencyPeople
@@ -803,7 +804,7 @@ export class CloudServicesScreen extends LitElement {
       html`
         ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
         ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
-        ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
+        ${current?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
         ${
           facts?.status === "ready"
             ? html`<p>
@@ -837,11 +838,11 @@ export class CloudServicesScreen extends LitElement {
             : nothing
         }
         ${
-          facts?.status === "ready"
+          answer?.emergency.status === "ready"
             ? html`<p class="muted">
                 ${t("cloud.emergency_checked")}:
-                <time datetime=${answer!.asOf}
-                  >${formatRecentMinute(answer!.asOf, currentLocale())}</time
+                <time datetime=${answer.asOf}
+                  >${formatRecentMinute(answer.asOf, currentLocale())}</time
                 >
               </p>`
             : nothing
