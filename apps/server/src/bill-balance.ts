@@ -560,7 +560,7 @@ export async function readBillBalance(
   if (order === undefined) {
     throw new AppError("working_order.not_found", { workingOrderId });
   }
-  const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
+  const { rows, advanced, returned } = await readPaymentRows(tx, [workingOrderId]);
   const refunds = await refundsOfPayments(
     tx,
     rows.map((row) => row.id),
@@ -588,7 +588,11 @@ export async function readBillBalance(
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const inAdvances = advanced.size ? advanceExcessCents(tx, workingOrderId) : 0;
   const inAdvance = centsToDecimal(inAdvances);
-  const funds = fundsOf(workingOrderId, issued ? subtractDecimal(meal, inAdvance) : meal, held);
+  const funds = fundsOf(
+    workingOrderId,
+    issued ? subtractDecimal(meal, inAdvance) : meal,
+    held.filter(({ row }) => !returned.has(row.id)),
+  );
   const reopened =
     order.status === "open" &&
     issued !== undefined &&

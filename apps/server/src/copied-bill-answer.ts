@@ -137,6 +137,7 @@ export async function refuseEndingCopiedBill(
   const filed = oldPayments(tx, billId);
   const money = await readHeld(tx, [billId]);
   if (
+    filed.some((p) => !p.matches) ||
     money.held.some((p) => p.row.state === "pending") ||
     settlingPayments(money).some((p) => !filed.some((f) => f.id === p.row.id && f.matches))
   )

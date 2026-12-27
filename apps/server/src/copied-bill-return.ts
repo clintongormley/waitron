@@ -4,6 +4,7 @@ import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   billPayments,
+  correctivesOf,
   withRecoverableWrite,
   workingOrders,
   type Database,
@@ -97,7 +98,9 @@ async function billsWithSales(
           (select held.total from sales held where held.working_order_id = wo.id),
           (select coalesce(sum(l.line_total), 0) from working_order_lines l
             where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)}
-            - (select coalesce(sum(a.total), 0) from bill_payments bp
+            - (select coalesce(sum(min(bp.applied, a.total + coalesce(
+                (select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`a.id`)}), 0))), 0)
+              from bill_payments bp
               join bill_advances ba on ba.bill_payment_id = bp.id
               join sales a on a.id = ba.advance_sale_id where bp.working_order_id = wo.id)
         ) as owed
@@ -235,6 +238,8 @@ async function linkReturnedAdvance(tx: Transaction, payment: PaymentRow): Promis
   const [advance] = tx.all<{ id: string }>(sql`select s.id from tenders t
     join sales s on s.id = t.sale_id
     where t.bill_payment_id = ${payment.id} and s.working_order_id is null
+      and t.amount = ${payment.applied + payment.tip} and t.tip_amount = ${payment.tip}
+      and ${oldBoxPaid(sql`s.id`)}
       and not exists (select 1 from returned_sale_bills r where r.sale_id = s.id)`);
   if (advance === undefined) return false;
   const { id: billPaymentId, workingOrderId } = payment;
