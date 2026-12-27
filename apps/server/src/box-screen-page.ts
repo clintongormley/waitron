@@ -35,9 +35,9 @@ const REFRESH = `
 let last;
 async function update() {
   try {
-    const response = await fetch("?refresh", { headers: { accept: "text/html" } });
+    const response = await fetch("?refresh", { headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
     if (response.status === 204 || response.headers.has("${WAITING_HEADER}")) return location.replace("/");
-    if (response.ok) {
+    if (response.ok && response.headers.has("X-Waitron-Box-Screen")) {
       const body = await response.text();
       if (body !== last) {
         document.querySelector(".screen").outerHTML = body;
@@ -47,9 +47,9 @@ async function update() {
   } catch {
     // Keep the last screen while the server restarts.
   }
-  setTimeout(update, 1500);
+  setTimeout(update, 5000);
 }
-setTimeout(update, 1500);`;
+setTimeout(update, 5000);`;
 
 function heading([es, en]: readonly [string, string]) {
   return `<h1>${es}</h1><p class="other" lang="en">${en}</p>`;
@@ -61,19 +61,21 @@ export function mountBoxScreen(
   fromBox: (c: Context) => boolean,
   listIpv4: () => string[],
   name: () => VenueNameState,
-  store: Pick<FirstSetupStore, "read">,
+  store: Pick<FirstSetupStore, "read"> | "resolution",
 ) {
   const operations = createSetupOperationStore(config.stateDir);
   async function held() {
-    if (await operations.read()) return true;
-    const state = await store.read();
     try {
-      assertOtherSetupAllowed(state);
+      if (store === "resolution" || (await operations.read())) return true;
+      assertOtherSetupAllowed(await store.read());
       return false;
     } catch (error) {
       if (
         isAppError(error) &&
-        (error.code === "setup.attempt_conflict" || error.code === "setup.attempt_uncertain")
+        (error.code === "setup.operation_conflict" ||
+          error.code === "setup.attempt_invalid" ||
+          error.code === "setup.attempt_conflict" ||
+          error.code === "setup.attempt_uncertain")
       )
         return true;
       throw error;
@@ -104,7 +106,10 @@ export function mountBoxScreen(
     const refresh = c.req.query("refresh") !== undefined;
     if (config.node !== undefined) return refresh ? c.body(null, 204) : c.redirect("/");
     const body = await content();
-    if (refresh) return c.html(body);
+    if (refresh) {
+      c.header("X-Waitron-Box-Screen", "1");
+      return c.html(body);
+    }
     return boxPageAnswer(
       c,
       renderBoxPage("es", "Waitron", body, STYLE, {

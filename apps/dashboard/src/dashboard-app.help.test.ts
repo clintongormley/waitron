@@ -883,4 +883,11 @@ it("keeps a guide on the new Dashboard after following the old box's handover li
   expect(guideClick(link)).toBe(true);
   await flush(el);
   expect(frameOf(el)?.src).toBe(link.href);
+  el.remove();
+  history.replaceState(null, "", "/overview");
+  document.documentElement.removeAttribute("data-box-guides");
+  const again = await signedIn();
+  again.el.shadowRoot!.prepend(link);
+  expect(guideClick(link)).toBe(true);
+  expect(document.documentElement.hasAttribute("data-box-guides")).toBe(true);
 });

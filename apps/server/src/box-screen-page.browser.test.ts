@@ -1,6 +1,8 @@
+import { mkdir, writeFile, unlink } from "node:fs/promises";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { chromium } from "playwright";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { FirstSetupState } from "@waitron/provisioning";
 import { qrSvg } from "@waitron/shared/src/qr.js";
 import { mountBoxScreen } from "./box-screen-page.js";
@@ -27,11 +29,18 @@ it("keeps the display through network changes and restart, then opens Dashboard"
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     let restarting = false;
+    let stalled = false;
+    let server = app;
+    const local = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      if (stalled) {
+        stalled = false;
+        return;
+      }
       if (restarting) return route.abort();
       if (url.pathname === "/") return route.fulfill({ body: "Dashboard" });
-      const answer = await app.request(url.href);
+      const answer = await server.request(url.href, {}, local);
       await route.fulfill({
         status: answer.status,
         headers: Object.fromEntries(answer.headers),
@@ -43,7 +52,7 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect(await text()).toContain("Connect this box to the network");
     expect(await page.locator(".code").count()).toBe(0);
     addresses = ["192.168.1.20", "10.0.0.1"];
-    const updated = (part: string) => expect.poll(text, { timeout: 5000 }).toContain(part);
+    const updated = (part: string) => expect.poll(text, { timeout: 8500 }).toContain(part);
     await updated("192.168.1.20");
     expect(await text()).toContain("waitron.local");
     expect(await page.locator(".code svg").evaluate((el) => el.innerHTML)).toBe(
@@ -62,21 +71,48 @@ it("keeps the display through network changes and restart, then opens Dashboard"
     expect(await text()).toContain("10.0.0.2");
     claim = { status: "abandoned", consumptionIntent: false } as FirstSetupState;
     await updated("Set up this box from a phone or computer");
+    const dir = join(stateDir, "flows/setup");
+    await mkdir(dir, { recursive: true });
+    const operation = join(dir, "operation.json");
+    await writeFile(operation, "{}");
+    await updated("This box is being set up");
+    expect(await text()).toContain("10.0.0.2");
+    await unlink(operation);
+    await updated("Set up this box from a phone or computer");
+    const { resolveFirstSetupEntry } = await import("./first-setup-entry.js");
+    const reach = await import("./box-reach.js");
+    const ips = vi.spyOn(reach, "listBoxIpv4").mockReturnValue(addresses);
+    const venueDir = join(stateDir, "venue");
+    await mkdir(venueDir);
+    await writeFile(join(dir, "record.json"), "{}");
+    const entry = await resolveFirstSetupEntry({ stateDir, venueDir }, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    server = entry.app;
+    expect((await server.request("/box-screen")).status).toBe(404);
+    await updated("This box is being set up");
+    expect(await text()).toContain("10.0.0.2");
+    server = app;
+    ips.mockRestore();
+    await updated("Set up this box from a phone or computer");
+    stalled = true;
+    await page.waitForRequest("**/box-screen?refresh");
+    addresses = ["10.0.0.3"];
+    await expect.poll(text, { timeout: 13000 }).toContain("10.0.0.3");
     restarting = true;
     await page.waitForEvent("requestfailed", {
       predicate: (r) => r.url().includes("refresh"),
-      timeout: 5000,
+      timeout: 8500,
     });
-    expect(await text()).toContain("10.0.0.2");
+    expect(await text()).toContain("10.0.0.3");
     config.node = {} as NonNullable<ServerConfig["node"]>;
     restarting = false;
-    await page.waitForURL("https://waitron.local/", { timeout: 5000 });
+    await page.waitForURL("https://waitron.local/", { timeout: 8500 });
   } finally {
     await browser.close();
   }
-}, 40_000);
+}, 95_000);
 
-it("opens the waiting page when the restored server needs a peer before Dashboard", async () => {
+it("leaves recovery for setup, then waits for a peer before Dashboard", async () => {
   const { waitingPageRoute } = await import("./waiting-page.js");
   const waiting = new Hono();
   waitingPageRoute(
@@ -95,10 +131,24 @@ it("opens the waiting page when the restored server needs a peer before Dashboar
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
+    const { recoveryApp } = await import("./recovery-surface.js");
+    const { FRESH } = await import("./recovery-state.js");
+    const { NO_SECRETS } = await import("./testing/no-secrets.js");
+    const recovery = recoveryApp({
+      state: FRESH,
+      knownSecrets: NO_SECRETS,
+      logDir: stateDir,
+      onRetry: vi.fn(),
+    });
+    const local = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    expect((await recovery.request("/box-screen")).status).toBe(404);
+    const landing = await recovery.request("/box-screen", {}, local);
+    expect(landing.headers.get("location")).toBe("/");
+    let next = setup;
     await page.route("**/*", async (route) => {
       const request = route.request();
-      const server = request.url().endsWith("/box-screen") ? setup : waiting;
-      const response = await server.request(request.url(), { headers: request.headers() });
+      const server = next;
+      const response = await server.request(request.url(), { headers: request.headers() }, local);
       await route.fulfill({
         status: response.status,
         headers: Object.fromEntries(response.headers),
@@ -106,7 +156,14 @@ it("opens the waiting page when the restored server needs a peer before Dashboar
       });
     });
     await page.goto("https://waitron.local/box-screen");
-    await page.waitForURL("https://waitron.local/", { timeout: 5000 });
+    next = recovery;
+    await page.waitForURL("https://waitron.local/", { timeout: 8500 });
+    expect(await page.locator("main").count()).toBe(1);
+    next = setup;
+    await page.waitForURL("https://waitron.local/box-screen", { timeout: 8500 });
+    expect(await page.locator("main").innerText()).toContain("Connect this box to the network");
+    next = waiting;
+    await page.waitForURL("https://waitron.local/", { timeout: 8500 });
     expect(await page.locator("main").innerText()).toContain("North");
     await page.goto("https://waitron.local/#box-guides");
     await page.route("https://waitron.local/", (route) =>
@@ -117,4 +174,4 @@ it("opens the waiting page when the restored server needs a peer before Dashboar
   } finally {
     await browser.close();
   }
-}, 15_000);
+}, 35_000);

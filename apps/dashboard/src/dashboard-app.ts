@@ -1182,10 +1182,16 @@ export class DashboardApp extends LitElement {
     this.narrow = this.#breakpoint.matches;
     this.sidebarFolded = readStoredFold() ?? window.matchMedia(FOLDED_BY_DEFAULT).matches;
     this.#breakpoint.addEventListener("change", this.#onBreakpointChange);
-    if (
-      document.documentElement.hasAttribute("data-box-guides") ||
-      location.hash === "#box-guides"
-    ) {
+    const guides = "data-box-guides";
+    if (location.hash === "#box-guides") document.documentElement.setAttribute(guides, "");
+    try {
+      if (location.hash === "#box-guides") sessionStorage.setItem(guides, "1");
+      else if (sessionStorage.getItem(guides) === "1")
+        document.documentElement.setAttribute(guides, "");
+    } catch {
+      // The address still works for this page when tab storage is unavailable.
+    }
+    if (document.documentElement.hasAttribute(guides)) {
       for (const type of ["click", "auxclick"]) this.addEventListener(type, this.#openGuide, true);
     }
     this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);

@@ -26,6 +26,7 @@ paths:
   - "apps/server/src/recovery-bookings*.ts"
   - "apps/server/src/recovery-restore*.ts"
   - "apps/server/src/recovery-start-again*.ts"
+  - "apps/server/src/box-screen-page*.ts"
   - "apps/server/src/recovery-surface*.ts"
   - "apps/server/src/removed-spare-page*.ts"
   - "apps/server/src/restricted-page*.ts"
