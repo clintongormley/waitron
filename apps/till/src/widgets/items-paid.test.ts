@@ -416,9 +416,7 @@ it.each([false, true])(
         id: "d2",
         holds: "yes" as const,
         target: { kind: "bill" as const },
-        action: "discount_amount" as const,
         lines: [],
-        percentBp: null,
         amount: "0.90",
         takes: "0.90",
       },
@@ -488,23 +486,16 @@ it.each([false, true])(
     const dishes = [...host.querySelectorAll("wt-dish-pick-row")];
     await Promise.all([...dishes, ...discountsShown].map((row) => row.updateComplete));
     const rows = [...host.querySelectorAll("wt-dish-pick-row, till-bill-discount-row")];
-    const edges = rows.map(
-      (row) =>
-        row
-          .shadowRoot!.querySelector("#dish-amount, [data-discount-amount]")!
-          .getBoundingClientRect().right,
-    );
+    const amount = "#dish-amount, [data-discount-amount]";
+    const amounts = rows.map((row) => row.shadowRoot!.querySelector(amount)!);
+    const edges = amounts.map((node) => node.getBoundingClientRect().right);
     expect(Math.max(...edges) - Math.min(...edges)).toBeLessThan(1);
-    const shown = rows.map((row) =>
-      row.matches("wt-dish-pick-row")
-        ? (row as HTMLElementTagNameMap["wt-dish-pick-row"]).amount
-        : row.shadowRoot?.querySelector("[data-discount-amount]")?.textContent?.trim(),
-    );
+    const shown = amounts.map((node) => node.textContent!.trim());
     expect(shown).toEqual(
       ["22.00", "-1.10", "15.00", "-5.00", "-3.00", "-4.00", "-0.90"].map(money),
     );
     const cents = shown.reduce(
-      (sum, value) => sum + (value!.includes("−") ? -1 : 1) * Number(value!.replace(/\D/g, "")),
+      (sum, value) => sum + (value.includes("−") ? -1 : 1) * Number(value.replace(/\D/g, "")),
       0,
     );
     expect(cents).toBe(Number(balance.outstanding) * 100);

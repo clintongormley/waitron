@@ -754,6 +754,21 @@ describe("a receipt that was neither printed nor emailed", () => {
   const answering = (state: "open" | "closed", receiptPrint?: object) =>
     vi.fn().mockResolvedValue({ state, departures: [], ...(receiptPrint && { receiptPrint }) });
 
+  it("leaves a finished table as soon as its print warning closes", async () => {
+    const closeWithoutPaying = answering("open", { status: "failed", thisDevice: true });
+    const { el, api } = await openClose(closeApi({ closeWithoutPaying }));
+    await press(el);
+    vi.mocked(api.getTablesState).mockResolvedValue([
+      { ...heldTable(), party: null, state: "free", condition: "free", hasOpenTab: false },
+    ]);
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 8);
+    expect(said(el)).toEqual(["Receipt could not print"]);
+    Object.assign(el, { errorKey: undefined });
+    await expect.poll(() => said(el)).toEqual([]);
+    await expect.poll(() => tableOrder(el)).toBeNull();
+  });
+
   it("keeps the print warning when the free floor arrives before Close answers", async () => {
     const reply = deferred<unknown>();
     const closeWithoutPaying = vi.fn(() => reply.promise);

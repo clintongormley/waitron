@@ -573,31 +573,25 @@ describe("till-app: Pay for items on a bill of their own", () => {
         paid = true;
         return paidOnWo9();
       }),
-      getPartyBills: vi.fn(async () =>
-        paid
-          ? [
-              billOf({
-                total: "35.90",
-                outstanding: "30.90",
-                discounts: [
-                  {
-                    ...heldMenu,
-                    holds: "yes",
-                    target: { kind: "bill" },
-                    takes: stale ? "12.00" : "1.10",
-                  },
-                ],
-              }),
-              billOf({
-                workingOrderId: "wo-9",
-                billNumber: 3,
-                status: "settled",
-                outstanding: "0.00",
-                hasPayments: true,
-              }),
-            ]
-          : [billOf()],
-      ),
+      getPartyBills: vi.fn(async () => {
+        if (!paid) return [billOf()];
+        const discount = {
+          ...heldMenu,
+          holds: "yes" as const,
+          target: { kind: "bill" as const },
+          takes: stale ? "12.00" : "1.10",
+        };
+        return [
+          billOf({ total: "35.90", outstanding: "30.90", discounts: [discount] }),
+          billOf({
+            workingOrderId: "wo-9",
+            billNumber: 3,
+            status: "settled",
+            outstanding: "0.00",
+            hasPayments: true,
+          }),
+        ];
+      }),
       getBillBalance: vi.fn(async () =>
         paid
           ? balanceOf({
@@ -628,12 +622,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await expect
       .poll(() => ticket.shadowRoot!.querySelector("till-paid-screen")?.subtitle)
       .toContain(money("30.90"));
+    const rows = "wt-dish-pick-row, till-bill-discount-row";
+    const amount = "#dish-amount, [data-discount-amount]";
     const amounts = () =>
-      [...ticket.shadowRoot!.querySelectorAll("wt-dish-pick-row, till-bill-discount-row")].map(
-        (row) =>
-          row.shadowRoot
-            ?.querySelector("#dish-amount, [data-discount-amount]")
-            ?.textContent?.trim(),
+      [...ticket.shadowRoot!.querySelectorAll(rows)].map((row) =>
+        row.shadowRoot?.querySelector(amount)?.textContent?.trim(),
       );
     const expected = ["37.00", "-5.00", "-1.10"].map(money);
     await expect.poll(amounts).toEqual(expected);
