@@ -236,7 +236,10 @@ export class AttendanceCorrectionDialog extends LitElement {
     );
     if (!row) return;
     const time = offsetChoices(row, this.#zone).find((c) => String(c.offset) === row.offset);
-    if (!time) return choices.at(-1)?.departments;
+    if (!time)
+      return this.rotaShift || this.workerDay?.rotaShifts?.length
+        ? undefined
+        : choices.at(-1)?.departments;
     const at = Date.parse(time.at);
     return choices.find((c) => c.start <= at && at < c.end)?.departments;
   }
