@@ -13,7 +13,8 @@ waitron_master_unlock() (
     sleep infinity
     exit 1
   }
-  slots=$(cryptsetup luksDump --dump-json-metadata "$device" 2>/dev/null | jq -r '
+  header=$(cryptsetup luksDump --dump-json-metadata "$device" 2>/dev/null) || exit 1
+  slots=$(printf '%s\n' "$header" | jq -r '
     select(all(.tokens[]; .type != "waitron-disk-not-locked")) |
     . as $header | .tokens[] | select(.type == "waitron-master-key") |
     select(.boxId | strings | test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")) |

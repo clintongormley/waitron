@@ -978,6 +978,7 @@ function runConsole(codes, header = JSON.stringify(masterHeader), refusal = 2) {
     }
     cryptsetup() {
       if [ "$1" = luksDump ]; then
+        [ -n "$HEADER" ] || return 3
         printf '%s\n' "$HEADER"
       elif [ "$*" = 'open --type luks --key-slot 3 --key-file - fixture waitron-data' ]; then
         [ "$(cat)" = 'rdflcfut-rvdkftbg-unechrdh-rulfbgbu-vfgefjrn-blijtfjd-etfvccjl-lcvgukvj' ] && return 0
@@ -987,6 +988,7 @@ function runConsole(codes, header = JSON.stringify(masterHeader), refusal = 2) {
         return 44
       fi
     }
+    stty() { echo "stty $*" >&3; }
     sleep() { echo "sleep $*" >&3; exit 45; }
     . "$1"
     waitron_master_unlock fixture "$2"
@@ -1038,7 +1040,8 @@ it.each([
 ])("leaves only the disk failure on screen for %s metadata", (_, header) => {
   const child = runConsole([groupedMaster], header);
   expect(child.stdout).toBe(
-    clearConsole +
+    "stty -echo\n" +
+      clearConsole +
       "Waitron\nWaitron no puede abrir el disco. / Waitron cannot open the disk.\nsleep infinity\n",
   );
   expect(child.status).toBe(45);
@@ -1056,4 +1059,10 @@ it("returns to the startup hook for a tool failure instead of declaring the disk
   expect(child.status).toBe(1);
   expect(child.stdout.endsWith("Master key:" + clearConsole)).toBe(true);
   expect(child.stderr).toBe("");
+});
+
+it("returns to the startup hook if the header command itself fails", () => {
+  const child = runConsole([], "");
+  expect(child.status).toBe(1);
+  expect(child.stdout).toBe("");
 });
