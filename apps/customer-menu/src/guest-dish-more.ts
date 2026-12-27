@@ -1,7 +1,7 @@
 import { orderBill } from "./guest-first-order.js";
 import { availability } from "./guest-modifiers.js";
 import type { GuestTable } from "./guest-table.js";
-import type { TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import {
   decimalToCents,
   type Decimal,
@@ -13,10 +13,26 @@ import { editPrice, type DishEdit, type DishRequest } from "./guest-dish.js";
 import { GuestBasket } from "./guest-basket.js";
 import type { DishDraft } from "./guest-amount.js";
 
-export type MoreEdit = DishEdit & { extra?: GuestBasket; saved?: (current: MoreEdit) => void };
+// Keep the stepper mounted when the count crosses the number already sent.
+export function orderBar(
+  language: string,
+  row: boolean,
+  controls: TemplateResult | undefined,
+  button: TemplateResult,
+  message: TemplateResult | typeof nothing = nothing,
+) {
+  return html`<wt-foot-button-bar
+    class="order-bar"
+    layout=${row ? "row" : nothing}
+    lang=${language}
+  >
+    ${message}${controls}${button}
+  </wt-foot-button-bar>`;
+}
+
+export type MoreEdit = DishEdit & { extra?: GuestBasket };
 
 export type More = {
-  send: (next: () => void) => void;
   amount: Decimal;
   counter: TemplateResult;
   disabled: boolean;
@@ -43,8 +59,7 @@ export function dishChange(
     n,
     decimalToCents(line.amount) - decimalToCents(original.amount),
   );
-  const submit = (cancel = false, next?: MoreEdit["saved"]) => {
-    edit.saved = next;
+  const submit = (cancel = false) => {
     const change: DishRequest["change"] = cancel
       ? { kind: "cancel" }
       : {
@@ -59,22 +74,11 @@ export function dishChange(
     refresh();
     edit.send({ lineId, billId, change: { ...change, saved: { quantity, options, extras } } });
   };
-  const send = (next: () => void) => {
-    if (original.id === line.id && !edit.selectedCourse) return next();
-    const course = edit.selectedCourse;
-    submit(false, (current) => {
-      Object.assign(current, line.selection, { price: price.amount });
-      if (course) {
-        current.currentCourse = course;
-        current.state = course === "now" ? "not_started" : "held";
-        delete current.selectedCourse;
-      }
-      next();
-    });
-  };
   const bill = table?.payFirst === false && pass ? orderBill(table, pass) : undefined;
   const { soldOut, dishSoldOut, unavailable } = availability(menu);
   const allow =
+    original.id === line.id &&
+    !edit.selectedCourse &&
     bill?.billId === billId &&
     !dishSoldOut(dish) &&
     !soldOut({ variantId: picks.variant }) &&
@@ -111,7 +115,7 @@ export function dishChange(
       bill,
       table,
       undefined,
-      { send, amount: price.amount, counter, disabled, remove },
+      { amount: price.amount, counter, disabled, remove },
     ).foot;
   };
   if (count <= quantity) {
@@ -119,13 +123,4 @@ export function dishChange(
     delete edit.extra;
   }
   return { ...price, submit, allow, extra };
-}
-
-export function resumeMore(edit: MoreEdit) {
-  if (!edit.saved) return false;
-  edit.saved(edit);
-  delete edit.saved;
-  delete edit.result;
-  delete edit.progress;
-  return true;
 }

@@ -1,4 +1,4 @@
-import { dishChange, type More, type MoreEdit } from "./guest-dish-more.js";
+import { dishChange, orderBar, type More, type MoreEdit } from "./guest-dish-more.js";
 import { cutLabel, basketDraft, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
@@ -701,7 +701,7 @@ export class GuestBasket {
       return {
         field: measured?.field,
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
-        courses: courseChoices(edit, radio, text, language),
+        courses: courseChoices(extra ? undefined : edit, radio, text, language),
         editTotal: measured && price && editTotal,
         missingVariant,
         missing: line.missing,
@@ -715,20 +715,16 @@ export class GuestBasket {
             },
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
-        ...controls(picks, excluded, "", pending),
+        ...controls(picks, excluded, "", pending || !!extra),
         foot:
           edit?.result === "retry"
             ? edit.progress?.notice(text)
             : (extra ??
-              html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
-                ${
-                  edit
-                    ? controlsForEdit
-                    : measured
-                      ? removeCut(draft, text, remove(close))
-                      : counter
-                }
-                <wt-button
+              orderBar(
+                language,
+                true,
+                edit ? controlsForEdit : measured ? removeCut(draft, text, remove(close)) : counter,
+                html`<wt-button
                   variant="primary"
                   ?loading=${edit?.progress?.busy && (removing || edit.progress.request.change.kind === "edit")}
                   ?disabled=${measured?.invalid || blocked || disabled}
@@ -765,8 +761,8 @@ export class GuestBasket {
                     close();
                   }}
                   >${removing ? text.removeDishAtZero : (prompt ?? html`<span class="order-summary"><span>${edit || draft.id ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
-                >
-              </wt-foot-button-bar>`),
+                >`,
+              )),
       };
     };
     const missing = this.#removed
@@ -867,17 +863,13 @@ export class GuestBasket {
           if (shown && shown.length && basket.table)
             Object.assign(basket.table, { warnings: shown });
           const body = pay ? { ...basket, collection } : basket;
-          const send = () =>
-            void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
-          if (more) more.send(send);
-          else send();
+          void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
         >${combined && !sheet ? html`<span class="order-summary"><span>${text.save}</span> <span>${combined}</span></span>` : pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot =
       !!(pass || pay) && !closed && availableLines.length > 0 && result?.what !== "noBill";
-    const layout = more ? "row" : nothing;
     const foot =
       hasFoot || more
         ? sheet
@@ -892,10 +884,15 @@ export class GuestBasket {
               result?.warnings ?? this.#party.remaining,
               more?.remove ?? ((id) => this.#set(id, 0)),
             )
-          : html`<wt-foot-button-bar class="order-bar" layout=${layout} lang=${language}>
-              ${!target && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
-              ${more?.counter}${button}
-            </wt-foot-button-bar>`
+          : orderBar(
+              language,
+              !!more,
+              more?.counter,
+              button,
+              !target && !pay && sameBasket && result?.what === "checked"
+                ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>`
+                : formMessage(message ?? "", "message"),
+            )
         : nothing;
     return {
       foot,
