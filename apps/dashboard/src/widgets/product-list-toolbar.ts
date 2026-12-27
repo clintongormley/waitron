@@ -196,3 +196,18 @@ export function productSelectionBar(options: {
     }}
   ></wt-selecting-header>`;
 }
+
+export function focusSelectionExit(
+  root: ParentNode,
+  selecting: boolean,
+  options?: FocusOptions,
+): void {
+  if (!selecting || !root.querySelector("wt-selecting-header")?.focusCancel())
+    root.querySelector<HTMLElement>('[data-test="select"]')?.focus(options);
+}
+
+// Select can be scrolled out of sight above the row the person acted on.
+export function keepSelectionFocus(root: ParentNode, selecting: boolean): void {
+  if (document.activeElement === document.body)
+    focusSelectionExit(root, selecting, { preventScroll: true });
+}
