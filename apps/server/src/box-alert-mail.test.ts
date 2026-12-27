@@ -1,3 +1,4 @@
+import { FILING_WARNING_WORDS } from "./i18n/box-emails.js";
 import { setMailLogo } from "./testing/mail-logo.js";
 import * as brand from "./mail-brand.js";
 import { expected as mailText } from "./testing/i18n/account-mail-words.js";
@@ -593,6 +594,8 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
     const language = locale === "en-GB" ? "en" : locale === "es-ES" ? "es" : locale;
     const words = boxEmailMessage("fiscal.filing_warning", language, "Corner Bistro");
     const message = vi.mocked(deps.send!).mock.calls[0]![1];
+    if (language === "en") expect(message.text).toContain("Check Alerts in the dashboard.");
+    expect(message.html).toContain(FILING_WARNING_WORDS[language].link);
     expect(message.text).toContain("https://waitron.local/alerts");
     expect(message.html).toContain('href="https://waitron.local/alerts"');
     expect(deps.send).toHaveBeenCalledWith(

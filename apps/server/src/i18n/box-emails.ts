@@ -389,7 +389,7 @@ export const FILING_WARNING_WORDS = {
   en: {
     link: "Open Alerts",
     subject: "{venue}: the tax agency may not have some invoices",
-    text: "Some invoices from {venue} may not be registered with the tax agency (AEAT). The reason is in Alerts, in the dashboard.",
+    text: "Some invoices from {venue} may not be registered with the tax agency (AEAT). Check Alerts in the dashboard.",
   },
   es: {
     link: "Abre Avisos",
