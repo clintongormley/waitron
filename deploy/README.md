@@ -679,10 +679,12 @@ The installer checks the signed offer and requires ten minutes without trading a
 An open order or unresolved payment or refund puts off the attempt. The installer checks the
 offer again after the migration trial. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. If the candidate fails its checks, Waitron restores the
-old version automatically.
+old version automatically. It does the same when the candidate passes its checks but does not open,
+unless anything was written to the databases since the copy: then the box stays on the new version.
 
-The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back` or `upgraded`.
-A deferral or rollback includes a reason. If a copy fails partway and the previous release
+The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
+`not-opened` means that the new version did not open and the box stays on it. Every result except `none`
+and `upgraded` includes a reason. If a copy fails partway and the previous release
 reopens, the result is `rolled-back`. If the installer cannot prepare or complete an attempt,
 it prints an error. Check **Last offered upgrade** in **Box status** for the most recent
 completed offered upgrade or rollback.
