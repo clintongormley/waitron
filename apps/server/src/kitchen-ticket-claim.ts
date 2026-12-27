@@ -7,6 +7,7 @@ import { inIds } from "./in-ids.js";
 import { coveredByReprint, kitchenWork } from "./kitchen-ticket-state.js";
 
 export async function skipFinished(tx: Transaction, ids: string[]) {
+  const warningCutoff = new Date(Date.now() - JOBS_WAITING_MS).toISOString();
   // A bill transfer can replace the reprint link. The saved paper keeps its timestamp.
   const skipped = tx.execute<{ id: string }>(sql`
     with papers as materialized (
@@ -45,7 +46,7 @@ export async function skipFinished(tx: Transaction, ids: string[]) {
       last_error = case when keep_warning then ${PRINT_JOB_MOVED} else last_error end,
       next_attempt_at = null
     from (
-      select id as ended_id, created_at < ${new Date(Date.now() - JOBS_WAITING_MS).toISOString()} as keep_warning
+      select id as ended_id, created_at < ${warningCutoff} as keep_warning
       from print_jobs where id in replaced
       union all
       select id, 0 from finished where id not in replaced

@@ -30,7 +30,7 @@
 - **Current design.** No separate print queue frame found in DESIGN.md. Keep the queue on main, including its phone rows and the saved printer name (Formats, Device, box and printer names, 8 December). Keep the queued status and show the existing attempt sentence once. A replacement can use the same printer.
 - **Pieces used.** Searching for `jobHasFailedSend` and `print_job.moved` found the existing badge and details in `apps/dashboard/src/screens/printer-queue-view.ts`, the status helper in `widgets/printer-job-status.ts` and the reason in `i18n/codes.ts`. Reuse those and the existing printer screen tests for both widths.
 
-Lane P passed the Dashboard at 464f99cfac on 27 December. Only the backlog and this note changed afterwards.
+Lane P passed the Dashboard at 464f99cfac on 27 December. Since then, the documentation changed and the server now calculates the kitchen warning cutoff before building the SQL query. The Dashboard is unchanged.
 
 Land-check:
 product: 100-360
