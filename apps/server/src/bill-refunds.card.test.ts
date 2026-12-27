@@ -403,15 +403,27 @@ const otherPhonePayments = (billId: string) =>
         .payments,
   );
 
-it.each<{ earlier: string; way?: Partial<RefundAsk>; left: string; tips: string }>([
+it.each<{
+  earlier: string;
+  way?: Partial<RefundAsk>;
+  method?: string;
+  left: string;
+  tips: string;
+}>([
   { earlier: "none", left: "2.50", tips: "0.00" },
   { earlier: "to the card", way: {}, left: "1.50", tips: "0.00" },
-  { earlier: "in cash", way: { cashInstead: true }, left: "2.50", tips: "-1.00" },
-  { earlier: "outside Waitron", way: { outside: true }, left: "2.50", tips: "-1.00" },
+  { earlier: "in cash", way: { cashInstead: true }, method: "cash", left: "2.50", tips: "-1.00" },
+  {
+    earlier: "outside Waitron",
+    way: { outside: true },
+    method: "outside_waitron",
+    left: "2.50",
+    tips: "-1.00",
+  },
 ])(
-  "keeps the tip private when the provider already returned the whole payment (€1.00 of tip before: $earlier)",
-  async ({ way, left, tips }) => {
-    // An open bill refuses a refund of the tip alone.
+  "keeps the tip private when the provider already returned the whole payment (earlier €1.00 tip refund: $earlier)",
+  async ({ way, method, left, tips }) => {
+    // An open bill refuses part of an ordinary tip on its own.
     const billId = way
       ? (await seatedWith(venue, "Croquettes")).tabId
       : await bill("Octopus", "Croquettes");
@@ -425,7 +437,7 @@ it.each<{ earlier: string; way?: Partial<RefundAsk>; left: string; tips: string 
     await inTx(venue, async (tx) => {
       const balance = await readBillBalance(tx, billId, { now: null });
       for (const [viewer, tip, tipAmount, total, first] of [
-        ["collection", "2.50", left, tips, way ? [{ tipAmount: "1.00" }] : []],
+        ["collection", "2.50", left, tips, way ? [{ tipAmount: "1.00", method }] : []],
         [{}, "0.00", "0.00", "0.00", []],
       ] as const) {
         expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
