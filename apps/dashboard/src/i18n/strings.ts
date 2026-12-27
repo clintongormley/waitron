@@ -5595,6 +5595,7 @@ export const en = {
   "box_status.disk.unreadable": "The box can't measure its disk",
   "box_status.disk.database": "Database {size}",
   "box_status.disk.backups": "backups on this box {size}",
+  "box_status.disk.not_locked": "Disk not locked: anybody who steals it can read everything on it.",
   "box_status.disk.logs": "logs {size}",
   "box_status.disk.other": "rest of the disk {size}",
   "box_status.free": "Free {size}",
@@ -11300,6 +11301,8 @@ export const es: Record<StringKey, string> = {
   "box_status.disk.unreadable": "El servidor no puede medir su disco",
   "box_status.disk.database": "Base de datos {size}",
   "box_status.disk.backups": "copias en este servidor {size}",
+  "box_status.disk.not_locked":
+    "Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.",
   "box_status.disk.logs": "registros de actividad {size}",
   "box_status.disk.other": "resto del disco {size}",
   "box_status.free": "Liberar {size}",

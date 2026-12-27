@@ -910,7 +910,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   [Detail](backlog/box.md#a2412-security-fixes-for-the-boxs-own-system)
 
 - **A2511. A box without a security chip (owner, 2026-12-27).** Its disk is not locked, once a person
-  has accepted that. Open: the line on Box status, the installer's page that asks, and the rehearsal.
+  has accepted that. The installer's confirmation page and the rehearsal remain open.
   [Detail](backlog/box.md#a2511-a-box-without-a-security-chip)
 
 - **A1050. A "can this venue trade?" check for a hosted server (2026-10-24).** Cloud's outside

@@ -1,6 +1,6 @@
 import { Buffer } from "node:buffer";
 import { expect, it, vi } from "vitest";
-import { handleTagWrite, tagCommand } from "./name-tag-host.mjs";
+import { handleDiskRequest, tagCommand } from "./name-tag-host.mjs";
 
 const device = "/dev/disk/by-uuid/aa-bb";
 const line =
@@ -14,6 +14,21 @@ const wanted = {
   live: false,
 };
 const inspect = async () => ({ diskUuid: "aa-bb" });
+it("reads only the installed disk mark on every status request", async () => {
+  const tokens = { 0: foreign, 2: { type: "waitron-disk-not-locked-extra" } };
+  const run = vi.fn(async () => JSON.stringify({ tokens }));
+  const read = async () => JSON.parse(await handleDiskRequest("disk.status", { inspect, run }));
+  expect(await read()).toEqual({ ok: true });
+  tokens[5] = { type: "waitron-disk-not-locked", keyslots: [] };
+  expect(await read()).toEqual({ ok: true, notLocked: true });
+  expect(run.mock.calls).toEqual([
+    ["cryptsetup", ["luksDump", "--dump-json-metadata", device]],
+    ["cryptsetup", ["luksDump", "--dump-json-metadata", device]],
+  ]);
+  run.mockResolvedValueOnce("unreadable");
+  expect(await read()).toEqual({ ok: false, reason: "header_unreadable" });
+});
+
 it("executes the tag plan on the inspected device, preserving the chip token", async () => {
   const tokens = { 0: foreign };
   const run = vi.fn(async (command, args, input) => {
@@ -24,10 +39,10 @@ it("executes the tag plan on the inspected device, preserving the chip token", a
     tokens[1] = JSON.parse(Buffer.from(input).toString());
     return "";
   });
-  expect(await handleTagWrite(line, { inspect, run })).toBe('{"ok":true,"tag":"written"}\n');
+  expect(await handleDiskRequest(line, { inspect, run })).toBe('{"ok":true,"tag":"written"}\n');
   expect(tokens).toEqual({ 0: foreign, 1: wanted });
   run.mockClear();
-  expect(await handleTagWrite(line, { inspect, run })).toBe('{"ok":true,"tag":"unchanged"}\n');
+  expect(await handleDiskRequest(line, { inspect, run })).toBe('{"ok":true,"tag":"unchanged"}\n');
   expect(run).toHaveBeenCalledTimes(1);
 });
 it("executes removal of its existing tag without naming a keyslot", async () => {
@@ -35,7 +50,7 @@ it("executes removal of its existing tag without naming a keyslot", async () => 
     args[0] === "luksDump" ? JSON.stringify({ tokens: { 0: foreign, 2: wanted } }) : "",
   );
   expect(
-    await handleTagWrite('tag.write {"tag":null,"actor":{"source":"server"}}', { inspect, run }),
+    await handleDiskRequest('tag.write {"tag":null,"actor":{"source":"server"}}', { inspect, run }),
   ).toBe('{"ok":true,"tag":"removed"}\n');
   expect(run.mock.calls[1][1]).toEqual(["token", "remove", "--token-id", "2", device]);
 });
@@ -45,7 +60,7 @@ it("refuses a full token area without issuing a write", async () => {
       tokens: Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i, foreign])),
     }),
   );
-  expect(await handleTagWrite(line, { inspect, run })).toBe(
+  expect(await handleDiskRequest(line, { inspect, run })).toBe(
     '{"ok":false,"reason":"no_free_token"}\n',
   );
   expect(run).toHaveBeenCalledTimes(1);
@@ -53,7 +68,7 @@ it("refuses a full token area without issuing a write", async () => {
 it("refuses an unverified host before any disk command", async () => {
   const run = vi.fn();
   expect(
-    await handleTagWrite(line, {
+    await handleDiskRequest(line, {
       inspect: async () => {
         throw new Error("wrong root");
       },
@@ -64,7 +79,7 @@ it("refuses an unverified host before any disk command", async () => {
 });
 it("keeps request validation ahead of inspection", async () => {
   const inspect = vi.fn();
-  expect(await handleTagWrite(line.replace('"server"', '"person"'), { inspect })).toBe(
+  expect(await handleDiskRequest(line.replace('"server"', '"person"'), { inspect })).toBe(
     '{"ok":false,"reason":"actor_invalid"}\n',
   );
   expect(inspect).not.toHaveBeenCalled();

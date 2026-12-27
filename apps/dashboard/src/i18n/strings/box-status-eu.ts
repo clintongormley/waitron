@@ -216,6 +216,8 @@ export const basqueBoxStatus = {
   "box_status.disk.unreadable": "Zerbitzariak ezin du diskoa neurtu",
   "box_status.disk.database": "Datu-basea: {size}",
   "box_status.disk.backups": "Zerbitzari honetako segurtasun-kopiak: {size}",
+  "box_status.disk.not_locked":
+    "Diskoa blokeatu gabe: hura lapurtzen duenak bertan dagoen guztia irakurri ahal izango du.",
   "box_status.disk.logs": "Erregistro teknikoak: {size}",
   "box_status.disk.other": "Diskoaren gainerakoa: {size}",
   "box_status.free": "Askatu {size}",

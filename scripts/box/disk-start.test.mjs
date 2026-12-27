@@ -5,7 +5,7 @@ import { mkdtempSync, lstatSync, realpathSync, readdirSync, rmSync } from "node:
 import * as fs from "node:fs/promises";
 import { TextDecoder } from "node:util";
 import { createDiskRecoveryStore } from "./disk-key.mjs";
-import { handleTagWrite } from "./name-tag-host.mjs";
+import { handleDiskRequest } from "./name-tag-host.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -474,7 +474,7 @@ function changeMasterSlot(f, retire = false, change = {}, host = {}) {
     ...change,
     actor: { source: "server" },
   })}`;
-  return handleTagWrite(line, {
+  return handleDiskRequest(line, {
     run: async (name, args, input) => (await f.deps.command(name, args, input)).stdout,
     disk: f.deps,
     ...host,

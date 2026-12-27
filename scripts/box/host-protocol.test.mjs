@@ -118,6 +118,7 @@ describe("the lists", () => {
       "storage.release",
     ]);
     expect(SHELL_VERBS).toEqual([
+      "disk.status",
       "clock.status",
       "clock.set",
       "clock.sync-on",

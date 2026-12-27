@@ -256,6 +256,7 @@ export interface BoxHealth {
   readers: { id: string; name: string }[] | null;
   canFree: boolean;
   disk: {
+    notLocked?: true;
     freeBytes: number | null;
     totalBytes: number | null;
     databaseBytes: number | null;

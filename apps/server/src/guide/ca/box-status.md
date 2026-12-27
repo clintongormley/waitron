@@ -107,6 +107,7 @@ Quan tot va bé, veuràs aquestes dades.
   per poder arrencar amb el disc ple i eliminar fitxers innecessaris. Si els ha fet servir per
   arrencar, les caixes queden aturades fins que hi ha uns 24 MB lliures i el servidor torna a
   reservar els 8 MB.
+  Si veus **Disc sense bloquejar**, qui robi el disc podrà llegir tot el que hi ha.
 
 Consulta **Última actualització oferta** per saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior. Si reps un correu que t’avisa que s’ha

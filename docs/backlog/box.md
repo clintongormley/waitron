@@ -107,9 +107,9 @@ read that anybody who steals its disk can read everything on it.
   `rd.waitron.not-locked` on the kernel command line; only the rehearsal can choose that so far. A
   disk with neither starts as before.
 - **Open:** run the rehearsal `installed-not-locked` on an emulated PC; it has not been run.
-- **Open:** the line on Box status that says the disk is not locked (PR 2), and the installer's page
-  that asks before it downloads or erases anything (PR 3). A restaurant needs both, and the installer
-  for real machines (B3-REAL).
+- **Built:** Box status warns that anyone who steals a disk marked as not locked can read it.
+- **Open:** the installer must ask before it downloads or erases anything (PR 3). A restaurant
+  also needs the installer for real machines (B3-REAL).
 - **Open:** the update of the box's own system (A2412, PR B2) is planned around the chip opening the
   disk. On a disk marked as not locked it must skip the chip key and the chip check, and copy the
   option `rd.waitron.not-locked` to the other system's `start.cfg`. Without the option, a computer

@@ -736,6 +736,7 @@ export class BoxStatusScreen extends LitElement {
             ? html`<p class="aside" data-test="read-only">${t("box_status.free_read_only")}</p>`
             : nothing
         }
+        ${disk && health.disk.notLocked ? html`<p class="detail">${t("box_status.disk.not_locked")}</p>` : nothing}
         ${
           outbox?.awaitingCertificate === true &&
           !row.alerts.some((alert) => alert.code === "fiscal.awaiting_certificate")

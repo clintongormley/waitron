@@ -129,6 +129,18 @@ describe("collectBoxHealth", () => {
     });
   });
 
+  it("reports a disk installed without a lock only when the host confirms it", async () => {
+    const read = (diskNotLocked: () => Promise<boolean>) =>
+      collectBoxHealth(suite.db, stubReaders({ diskNotLocked }));
+    const normal = await read(async () => false);
+    expect(normal.disk).not.toHaveProperty("notLocked");
+    expect((await read(async () => true)).disk).toEqual({ ...normal.disk, notLocked: true });
+    const unavailable = await read(async () => {
+      throw new Error("host unavailable");
+    });
+    expect(unavailable.disk).toEqual(normal.disk);
+  });
+
   it("answers a waiting start with the box's time, the devices agreeing and whether its host answers", async () => {
     const health = await collectBoxHealth(
       suite.db,

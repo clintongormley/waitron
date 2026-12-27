@@ -97,6 +97,7 @@ async function start(
   // A stand-in clock service, so a host where `waitron.sh install` has run answers the same.
   const server: StartedServer = await startServer(env, env, {
     boxHost: {
+      diskNotLocked: async () => true,
       clockStatus: async () => ({ available: false, reason: "missing", detail: "ENOENT" }),
       setClock: async () => ({ available: false, reason: "missing", detail: "ENOENT" }),
     },
@@ -134,6 +135,7 @@ describe("the running server's Box status read and free-space deletion", () => {
     const box = await start();
 
     const first = await box.get();
+    expect(first.disk.notLocked).toBe(true);
     expect(first.disk.reclaimable.bytes).toBeGreaterThanOrEqual(1500);
     expect(first.disk.reclaimable.backupRunning).toBe(false);
     expect(Array.isArray(first.printers)).toBe(true);

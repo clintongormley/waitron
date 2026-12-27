@@ -87,6 +87,39 @@ describe("boxHostClient().powerOff", () => {
   });
 });
 
+it.each([
+  [{ ok: true, notLocked: true }, true],
+  [{ ok: true }, false],
+  [{ ok: true, notLocked: "true" }, false],
+  [{ ok: false, reason: "header_unreadable" }, false],
+] as const)("reads the installed disk warning from %j", async (reply, expected) => {
+  const h = await host(answer(reply));
+  expect(await boxHostClient({ socketPath: h.path }).diskNotLocked()).toBe(expected);
+  expect(h.lines).toEqual(["disk.status"]);
+});
+
+it("keeps a confirmed disk warning through failed reads and logs once until recovery", async () => {
+  const failed = { ok: false, reason: "header_unreadable" };
+  const replies = [
+    { ok: true, notLocked: true },
+    failed,
+    { ok: true, notLocked: "true" },
+    { ok: true },
+    failed,
+  ];
+  const h = await host((line, socket) => answer(replies.shift())(line, socket));
+  const events: unknown[] = [];
+  const client = boxHostClient({ socketPath: h.path, log: (...args) => events.push(args) });
+  const warning = ["warn", "disk.status_unavailable", { reason: "header_unreadable" }];
+  expect(await client.diskNotLocked()).toBe(true);
+  expect(await client.diskNotLocked()).toBe(true);
+  expect(await client.diskNotLocked()).toBe(true);
+  expect(events).toEqual([warning]);
+  expect(await client.diskNotLocked()).toBe(false);
+  expect(await client.diskNotLocked()).toBe(false);
+  expect(events).toEqual([warning, warning]);
+});
+
 describe("boxHostClient().upgradeStatus", () => {
   const result = {
     attemptId: "attempt-1",

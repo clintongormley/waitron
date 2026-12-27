@@ -21,8 +21,9 @@ export const HOST_VERBS = Object.freeze([
   "storage.list",
   "storage.release",
 ]);
-/** Answered by the shell handler; this module refuses them as unknown. */
+/** Dispatched by the shell handler; this module refuses them as unknown. */
 export const SHELL_VERBS = Object.freeze([
+  "disk.status",
   "clock.status",
   "clock.set",
   "clock.sync-on",
