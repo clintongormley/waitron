@@ -135,6 +135,32 @@ async function open(
 }
 
 describe("Record a payment: how the receipt goes", () => {
+  it("requires a place even with one drawer and clears a lost drawer before retry", async () => {
+    const { el, sent } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR] }))
+        .mockResolvedValue(paymentWays()),
+    );
+    const place = () => find(el, "wt-combobox", "[name=drawer]")!;
+    expect(place()?.label).toBe("Where the money went");
+    expect(place().options.map((o) => o.label)).toEqual(["Bar drawer", "Outside Waitron"]);
+    await press(el, record(el));
+    expect(sent).toHaveLength(0);
+    expect(place().error).toBe("Choose where the money went.");
+    await change(el, "drawer", "bar");
+    await press(el, record(el));
+    expect(sent[0]?.place).toBe("bar");
+    el.refusal = { code: "drawer.assignment_changed" };
+    await settle(el);
+    expect(place().value).toBe("");
+    expect(place().error).toBe("That drawer is unavailable.");
+    expect(place().options.map((o) => o.label)).toEqual(["Outside Waitron"]);
+    await change(el, "drawer", "none");
+    await press(el, record(el));
+    expect(sent[1]).toEqual({ ...sent[0], place: "outside_waitron" });
+  });
+
   it("offers the receipt printers with their paper, starting on the venue's own", async () => {
     const { el, sent, readPaymentDelivery } = await open(
       paymentWays({ receipt: { printers: [BAR, TERRACE], startsOn: "terrace" } }),
@@ -148,6 +174,7 @@ describe("Record a payment: how the receipt goes", () => {
     expect(printer(el)!.value).toBe("terrace");
     await press(el, record(el));
     expect(sent).toHaveLength(1);
+    expect(sent[0]?.place).toBe("outside_waitron");
     expect(sent[0]).toMatchObject({
       invoice: { kind: "ticket" },
       delivery: { medium: "print", printerId: "terrace" },

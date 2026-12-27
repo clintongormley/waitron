@@ -59,7 +59,7 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 
 ## Registrar el pago de una reserva {#booking-payment-record}
 
-Cuando una empresa paga su reserva antes del día, por transferencia, registra el pago en la
+Cuando una empresa paga su reserva antes del día, registra el pago en la
 reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime o lo
 envía por correo, según elijas. La noche de la reserva el personal descuenta el pago de la cuenta de
 la mesa en lugar de volver a cobrarlo
@@ -68,9 +68,11 @@ reservas**, que los encargados tienen por defecto.
 
 En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
 móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
-en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Señal** para el dinero
+en que recibiste el dinero, que no puede ser posterior a hoy. Elige **Señal** para el dinero
 que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
 ninguno está elegido hasta que eliges uno.
+
+En **Dónde entró el dinero**, elige el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida

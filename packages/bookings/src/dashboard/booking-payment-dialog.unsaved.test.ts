@@ -206,3 +206,13 @@ it("refuses a close asked for in the moment the payment starts recording", async
   expect(dialog.open).toBe(true);
   expect(modal.open).toBe(true);
 });
+
+it("asks before Escape discards a drawer choice alone", async () => {
+  const { dialog } = await openDialog(paymentWays({ drawers: [{ id: "bar", name: "Bar" }] }));
+  const drawer = dialog.shadowRoot!.querySelector("wt-combobox[name=drawer]");
+  expect(drawer).not.toBeNull();
+  drawer!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(async () => (await question()).open).toBe(true);
+});

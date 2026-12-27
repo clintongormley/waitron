@@ -12,6 +12,7 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import { cashFrom } from "@waitron/ui/src/bill-money/cash-from.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import {
   firstReadNotice,
@@ -71,6 +72,7 @@ type Purpose = BookingPaymentInput["purpose"];
 interface PaymentDraft {
   /** Empty until the person chooses; there is no default. */
   purpose: Purpose | "";
+  drawer: string;
   amount: string;
   receivedOn: string;
   kind: InvoiceKind;
@@ -198,6 +200,8 @@ export class BookingPaymentDialog extends LitElement {
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
 
   @state() private purpose: Purpose | "" = "";
+  @state() private drawer = "";
+  @state() private unavailable = false;
   @state() private amount = "";
   @state() private receivedOn = "";
   @state() private kind: InvoiceKind = "ticket";
@@ -250,7 +254,10 @@ export class BookingPaymentDialog extends LitElement {
     this.reading = true;
     try {
       const ways = await this.api.readPaymentDelivery(this.booking!.id);
-      if (read === this.#reads) this.ways = ways;
+      if (read !== this.#reads) return;
+      this.ways = ways;
+      if (this.drawer && this.drawer !== "none" && !ways.drawers.some((d) => d.id === this.drawer))
+        this.#lostDrawer();
     } catch (error) {
       if (read === this.#reads) this.readError = { error };
     } finally {
@@ -307,9 +314,21 @@ export class BookingPaymentDialog extends LitElement {
       : { by: "print", printer: this.#startPrinter(document) };
   }
 
+  #lostDrawer() {
+    this.drawer = "";
+    this.unavailable = true;
+    this.#scope?.changed();
+  }
+
+  get #place() {
+    if (!this.unavailable && this.ways?.drawers.length === 0) return "outside_waitron";
+    return this.drawer === "none" ? "outside_waitron" : this.drawer;
+  }
+
   #value(): PaymentDraft {
     return {
       purpose: this.purpose,
+      drawer: this.drawer,
       amount: this.amount,
       receivedOn: this.receivedOn,
       kind: this.kind,
@@ -318,6 +337,7 @@ export class BookingPaymentDialog extends LitElement {
 
   #restore(value: PaymentDraft): void {
     this.purpose = value.purpose;
+    this.drawer = value.drawer;
     this.amount = value.amount;
     this.receivedOn = value.receivedOn;
     this.kind = value.kind;
@@ -372,7 +392,14 @@ export class BookingPaymentDialog extends LitElement {
       this.#submissionId = crypto.randomUUID();
       this.#submitted = undefined;
       this.#baseline = undefined;
-      this.#restore({ purpose: "", amount: "", receivedOn: localToday(), kind: "ticket" });
+      this.unavailable = false;
+      this.#restore({
+        drawer: "",
+        purpose: "",
+        amount: "",
+        receivedOn: localToday(),
+        kind: "ticket",
+      });
       this.#feedback.reset();
       this.#reads += 1;
       this.ways = null;
@@ -389,7 +416,11 @@ export class BookingPaymentDialog extends LitElement {
         this.carried = undefined;
       }
       if (refused?.field === "email") this.emailRefused = true;
-      if (refused) void this.#readWaysAfterRefusal();
+      if (this.refusal?.code === "drawer.assignment_changed") {
+        this.#lostDrawer();
+        this.#feedback.dismiss("refusal");
+        void this.#readWaysAfterRefusal();
+      } else if (refused) void this.#readWaysAfterRefusal();
     }
     if (!this.open) this.#disposeDraft();
     else if (this.isConnected && !this.#scope) {
@@ -400,6 +431,7 @@ export class BookingPaymentDialog extends LitElement {
         snapshot: (value) => ({ ...value }),
         equal: (a, b) =>
           a.purpose === b.purpose &&
+          a.drawer === b.drawer &&
           a.kind === b.kind &&
           a.receivedOn === b.receivedOn &&
           (wireAmount(a.amount) ?? a.amount) === (wireAmount(b.amount) ?? b.amount),
@@ -543,7 +575,7 @@ export class BookingPaymentDialog extends LitElement {
     const fields = this.#drawnForm();
     void fields?.updateComplete.then(() => this.requestUpdate());
     const purpose = this.purpose;
-    if (Object.keys(this.#ownErrors()).length > 0 || purpose === "") {
+    if (Object.keys(this.#ownErrors()).length > 0 || purpose === "" || !this.#place) {
       fields?.checkSend(false);
       void this.updateComplete.then(() => {
         if (this.isConnected && this.open && opening === this.#opening)
@@ -570,6 +602,7 @@ export class BookingPaymentDialog extends LitElement {
           bookingId: booking.id,
           body: {
             amount: wireAmount(this.amount)!,
+            place: this.#place,
             receivedOn: this.receivedOn,
             invoice,
             delivery: wireDelivery(send),
@@ -712,7 +745,9 @@ export class BookingPaymentDialog extends LitElement {
     const fieldKeys = new Set<string>(Object.keys(shown));
     const form = this.#invalidFormFields();
     // How the document goes sits just above the buttons, so alone it needs no line there.
-    const others = fieldKeys.size + form.company + (purposeError === "" ? 0 : 1);
+    const missingPlace = !this.#place && (this.#feedback.attempted || this.unavailable);
+    const others =
+      Number(missingPlace) + fieldKeys.size + form.company + (purposeError === "" ? 0 : 1);
     const message = [
       this.#requestMessage(),
       this.kind === "full" && others > 0
@@ -766,6 +801,26 @@ export class BookingPaymentDialog extends LitElement {
             @focusout=${() => this.#feedback.leaveNumber("amount")}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("amount", e, opening)}
           ></wt-price-input>
+          ${
+            this.ways
+              ? html`<div class="field">
+                  ${cashFrom({
+                    locale,
+                    receiving: true,
+                    drawers: this.ways.drawers,
+                    value: this.drawer,
+                    busy: this.busy || this.reading,
+                    attempted: missingPlace,
+                    unavailable: this.unavailable,
+                    choose: (id) => {
+                      this.drawer = id;
+                      this.unavailable = false;
+                      this.#scope?.changed();
+                    },
+                  })}
+                </div>`
+              : nothing
+          }
           <wt-input
             class="field"
             type="date"
@@ -803,6 +858,7 @@ export class BookingPaymentDialog extends LitElement {
                 this.ways === null ||
                 this.reading ||
                 !ownValid ||
+                missingPlace ||
                 purposeError !== "" ||
                 failed
               }

@@ -56,6 +56,7 @@ export interface PaymentDeliveryWays {
 }
 
 export interface BookingPaymentInput {
+  place: string;
   /** Two decimals, such as `1000.00`. */
   amount: string;
   /** `YYYY-MM-DD`. */

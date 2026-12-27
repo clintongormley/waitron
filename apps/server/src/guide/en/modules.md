@@ -58,7 +58,7 @@ An administrator without a password cannot use that recovery action.
 
 ## Record a booking's payment {#booking-payment-record}
 
-When a company pays for its booking before the day, by bank transfer, record the payment against
+When a company pays for its booking before the day, record the payment against
 the booking. Waitron issues the company its receipt or full invoice straight away and prints or
 emails it, as you choose. On the night staff take the payment off the table's bill instead of
 charging it again ([Take off a booking's payment](table-service.md#booking-payment)).
@@ -67,9 +67,11 @@ You need **Manage bookings**, which managers have by default.
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
 You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
-on**, the day the transfer arrived, which cannot be after today. Choose **Deposit** for money that
+on**, the day you received the money, which cannot be after today. Choose **Deposit** for money that
 holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
 you pick one.
+
+In **Where the money went**, choose the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set

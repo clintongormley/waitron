@@ -112,7 +112,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     const readPaymentDelivery = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue({ receipt: none, invoice: none, emailAvailable: false });
+      .mockResolvedValue({ drawers: [], receipt: none, invoice: none, emailAvailable: false });
     el.api = { readPaymentDelivery } as unknown as BookingApi;
     el.booking = ACME;
     el.open = true;

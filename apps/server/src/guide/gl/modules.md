@@ -66,7 +66,7 @@ Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
 
-Se unha empresa paga a reserva por transferencia antes do día reservado, rexistra o pagamento
+Se unha empresa paga a reserva antes do día reservado, rexistra o pagamento
 na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo ou
 envíao por correo, segundo escollas. O día da reserva, o persoal desconta
 o pagamento da conta da mesa para non cobralo outra vez
@@ -75,9 +75,11 @@ Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 
 En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
 Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
-en **Data de cobramento**, o día en que chegou a transferencia, que non pode ser posterior a hoxe.
+en **Data de cobramento**, o día en que recibiches os cartos, que non pode ser posterior a hoxe.
 Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
 do custo da comida. Ningún dos dous vén marcado.
+
+En **Onde entraron os cartos**, escolle o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia.
 
 Escolle **Imprime o tícket** e unha **Impresora de tíckets**, ou **Envía por correo** e introduce
 o enderezo. A lista ábrese coa impresora do propio local se hai unha escollida

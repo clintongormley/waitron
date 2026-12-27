@@ -62,7 +62,7 @@ Un administrador sense contrasenya no pot usar esta opció de recuperació.
 
 ## Registra el pagament d’una reserva {#booking-payment-record}
 
-Quan una empresa paga la reserva per transferència abans del dia reservat, registra el pagament
+Quan una empresa paga la reserva abans del dia reservat, registra el pagament
 a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
 l’imprimix o l’envia per correu, segons el que tries.
 El dia de la reserva, el personal descompta el pagament del compte de la taula per no tornar-lo
@@ -71,10 +71,12 @@ Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentres la reserva estiga **Reservada**.
-Introduïx l’**Import** i, a **Data de cobrament**, la data en què va arribar la transferència.
+Introduïx l’**Import** i, a **Data de cobrament**, la data en què vas rebre els diners.
 No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la reserva, o
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
 en tries un.
+
+A **On han entrat els diners**, tria el calaix on vas guardar l’efectiu. Waitron l’obri si has rebut el pagament hui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia.
 
 Tria **Imprimix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introduïx
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
