@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-menu-row.js";
 import { html, render, nothing } from "lit";
 import { shortLanguageCode } from "@waitron/ui/src/i18n/language-chooser.js";
 import { applyTokens } from "@waitron/ui/src/tokens/index.js";
@@ -19,6 +20,7 @@ export type MenuFront = (Timing | { ordering?: never }) & {
   languages: readonly string[];
   defaultLanguage: string;
   readyAt?: string;
+  firstTime?: string;
   menus: { address: string; name: string }[];
   cloudOrigin?: string;
 };
@@ -71,17 +73,25 @@ export function showFront(main: HTMLElement, front: MenuFront) {
           "{time}",
           formatClockTime(front.readyAt, front.timeZone, words.language),
         )
-      : (collectionOpening(front, words) ??
-        (front.ordering.state === "paused"
-          ? text.ordersPaused
-          : front.ordering.state === "closed"
-            ? text.ordersClosed
-            : undefined));
+      : front.firstTime
+        ? text.readyAt!.replace(
+            "{time}",
+            formatClockTime(front.firstTime, front.timeZone, words.language),
+          )
+        : (collectionOpening(front, words) ??
+          (front.ordering.state === "paused"
+            ? text.ordersPaused
+            : front.ordering.state === "closed"
+              ? text.ordersClosed
+              : undefined));
   const row = (path: string, label: string, lang: string, hint?: string) =>
-    html` <a lang=${lang} class="front-row" href=${path}
-      ><span><strong>${label}</strong>${hint ? html`<small>${hint}</small>` : nothing}</span>
-      <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
-    </a>`;
+    html`<wt-menu-row
+      lang=${lang}
+      href=${path}
+      label=${label}
+      description=${hint ?? ""}
+      chevron
+    ></wt-menu-row>`;
   render(
     html` <article class="menu-front">
       <header>

@@ -2570,6 +2570,17 @@ it("offers collection beside published menus or by itself and keeps embedding re
     saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
   );
   expect(await front("/")).toContain('"menus":[]');
+  const later = await make({
+    ...collection,
+    live: async () => ({
+      ...(await live()),
+      now: null,
+      times: [{ at: "2026-12-27T14:00:00Z" }, { at: "2026-12-27T15:00:00Z" }],
+    }),
+  });
+  const before = await (await ask(later, "/")).text();
+  expect(before).toContain("2026-12-27T14:00:00Z");
+  expect(before).not.toContain("2026-12-27T15:00:00Z");
   expect((await ask(app, "/menu")).status).toBe(404);
   const off = await make();
   const missing = await off.request("/", { method: "HEAD" });

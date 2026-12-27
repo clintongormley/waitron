@@ -913,8 +913,7 @@ export function createCustomerMenuApp(
         if (signal && [200, 302, 404].includes(response.status)) {
           response.headers.set("X-Waitron-Collection", availability ? "1" : "0");
           const phone = availability?.venue.phone?.trim();
-          if (phone && /^[+0-9 ().-]+$/.test(phone))
-            response.headers.set("X-Waitron-Collection-Phone", phone);
+          if (phone) response.headers.set("X-Waitron-Collection-Phone", phone);
         }
         return response;
       })

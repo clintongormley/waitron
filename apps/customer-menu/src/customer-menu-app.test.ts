@@ -8457,15 +8457,22 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   data.textContent = JSON.stringify({ front });
   mountCustomerMenu(document);
   expect(main.querySelector("h1")?.textContent).toBe("Terrace");
-  expect(main.querySelector('a[href="/en/order"]')?.textContent).toContain("Order to collect");
-  expect(main.textContent).toContain("13:20");
+  const link = (name: RegExp) => page.getByRole("link", { name });
+  await expect.element(link(/Order to collect.*13:20/)).toHaveAttribute("href", "/en/order");
   expect(main.textContent).toContain("Main Street");
-  expect(main.querySelector('a[href="/en/menu/en"]')?.textContent).toContain("Lunch");
-  expect(main.querySelector('a[href="/en/menu/comida"]')?.textContent).toContain("Dinner");
+  await expect.element(link(/Lunch/)).toHaveAttribute("href", "/en/menu/en");
+  await expect.element(link(/Dinner/)).toHaveAttribute("href", "/en/menu/comida");
   expect(main.querySelector<HTMLAnchorElement>('a[href="/es"]')?.hreflang).toBe("es");
   expect(main.querySelector('a[href="/en"]')?.getAttribute("aria-current")).toBe("page");
   expect(main.textContent).toContain("Report illegal content");
   expect(main.scrollWidth).toBeLessThanOrEqual(390);
+  data.textContent = JSON.stringify({
+    front: { ...front, readyAt: null, firstTime: "2026-12-27T14:00:00Z" },
+  });
+  mountCustomerMenu(document);
+  await expect
+    .element(link(/Order to collect.*Ready at 15:00/))
+    .toHaveAttribute("href", "/en/order");
   data.textContent = JSON.stringify({
     front: {
       ...front,
@@ -8476,22 +8483,22 @@ it("keeps English ordering, menus named en and comida, and the language root dis
     },
   });
   mountCustomerMenu(document);
-  expect(main.querySelector('a[href="/es/pedir"]')?.textContent).toContain("09:00");
+  await expect.element(link(/09:00/)).toHaveAttribute("href", "/es/pedir");
   expect(main.querySelectorAll("h2")).toHaveLength(1);
   data.textContent = JSON.stringify({
     front: { ...front, language: "eu", languages: ["eu", "es"], menus: [] },
   });
   mountCustomerMenu(document);
   expect(main.querySelector("h2")?.closest("[lang]")?.getAttribute("lang")).toBe("es");
-  expect(main.querySelector('a[href*="/carta/"]')).toBeNull();
+  expect(link(/Lunch|Dinner/).query()).toBeNull();
   data.textContent = JSON.stringify({
     front: { ...front, language: "es", ordering: undefined, readyAt: undefined },
   });
   mountCustomerMenu(document);
   expect(main.querySelectorAll("h2")).toHaveLength(1);
-  expect(main.querySelector('a[href="/es/carta/en"]')?.textContent).toContain("Lunch");
+  await expect.element(link(/Lunch/)).toHaveAttribute("href", "/es/carta/en");
   expect(main.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/en/menu");
-  expect(main.querySelector('a[href="/es/pedir"]')).toBeNull();
+  expect(link(/Pedir/).query()).toBeNull();
 });
 
 it("uses the same collection basket from a translated ordering address", async () => {

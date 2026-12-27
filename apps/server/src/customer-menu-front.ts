@@ -20,6 +20,7 @@ export function frontSnapshot(
     address: live ? live.venue.address : address,
     ordering: live?.ordering,
     readyAt: live?.now?.readyAt,
+    firstTime: live?.now ? undefined : live?.times?.[0]?.at,
     at: live?.at,
     timeZone: live?.timeZone,
     menus: entries.map(({ address, menu }) => ({ address, name: menu.name })),
