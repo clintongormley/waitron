@@ -408,14 +408,17 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
       const response = await (action === "select" ? send().catch(send) : send()).catch(() => {
         throw new ConnectionFailure();
       });
-      if (response.status >= 500) throw new ConnectionFailure();
+      if (response.status >= 500 || response.status === 408 || response.status === 429)
+        throw new ConnectionFailure();
       if (response.status === 410 && (choosing || action === "status" || action === "info"))
         throw new ExpiredRequest();
       if (!response.ok && !choosing && !checkingInitialChoice) unavailable();
       const replyBytes = await readCloudResponseBytes(
         response,
         state.version === 2 ? 65536 : 16384,
-      );
+      ).catch(() => {
+        throw new ConnectionFailure();
+      });
       const raw = replyBytes.toString();
       result = state.version === 2 ? parseBackupVerificationJson(raw, 65536) : JSON.parse(raw);
       if (!response.ok) {
@@ -623,8 +626,7 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         held.until <= Date.now())
     )
       await discard();
-    const scratchFromReview = slot?.take()?.scratch;
-    let scratch = scratchFromReview;
+    let scratch = slot?.take()?.scratch;
     let deadline = 0;
     try {
       if (!scratch) {
@@ -650,7 +652,11 @@ export function createCloudRecoveryClient(options: CloudRecoveryOptions) {
         (await recoveryArchiveFileSourceId(artifactPath)) !== p.digest
       )
         unavailable();
-      const after = await approvedInfo(state);
+      const after = await approvedInfo(state).catch((error: unknown) => {
+        if (error instanceof ConnectionFailure)
+          deadline = Date.parse(result.operationExpiresAt as string);
+        throw error;
+      });
       if (
         !record(after) ||
         JSON.stringify(point(after.point)) !== JSON.stringify(p) ||

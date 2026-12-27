@@ -537,7 +537,15 @@ export function createSetupRecoveryPreparation(
       return file;
     },
     async keep(cloud) {
-      await replace({ id: randomUUID(), cloud, usedAt: Date.now(), users: 0, retired: false });
+      cloud.until = Math.min(cloud.until, Date.now() + STAGED_RECOVERY_UNUSED_MS);
+      // The new slot already owns the file when releasing the previous copy fails.
+      await replace({
+        id: randomUUID(),
+        cloud,
+        usedAt: Date.now(),
+        users: 0,
+        retired: false,
+      }).catch(() => {});
     },
   });
   const keepDownload = async (file: ArchiveUpload) => {

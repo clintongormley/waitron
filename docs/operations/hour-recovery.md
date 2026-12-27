@@ -194,8 +194,10 @@ refusal %s returns to the check page asking for that key at once, its words unde
 ### From your backup location or Waitron Cloud
 
 When you review a copy from your backup location again, the box downloads it again.
-For Waitron Cloud, the box can reuse the encrypted file while approval lasts. It checks
-with Cloud and verifies the file again before using it.
+For Waitron Cloud, the box can reuse the encrypted file for up to an hour between reviews,
+until approval expires or you replace or clear the copy. It checks with Cloud and verifies
+the file again before using it (see “the approved Cloud download” in
+`apps/server/src/cloud-recovery-v2.test.ts`).
 
 The page repeats the review automatically when the box asks
 about the old box or its replacement, cannot reserve a minute, or needs another key for a
