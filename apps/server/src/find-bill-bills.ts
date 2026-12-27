@@ -2,6 +2,7 @@ import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { collectionPreview } from "./collection-view.js";
+import { leftUnpaidPartyClosed } from "./bill-reopen-state.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
@@ -44,7 +45,6 @@ type RawBill = {
   party_id: string | null;
   bill_name: string | null;
   departed_tables: string | null;
-  party_state?: string | null;
   place?: string | null;
   zone_id: string | null;
   zone_name: string | null;
@@ -119,7 +119,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
+    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -457,7 +457,7 @@ export async function readFindBill(
       latest_customer_tax_id: string | null;
     }
   >(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
+    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.bill_number,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
@@ -491,10 +491,8 @@ export async function readFindBill(
       : { ...projected, latestCustomer, latestCustomerTaxId }),
   };
   if (rows[0]!.pending_reader) return { ...bill, pendingReader: true };
-  const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
-    partyState != null &&
-    partyState !== "open"
+    (await leftUnpaidPartyClosed(tx, workingOrderId, bill.partyId))
     ? { ...bill, partyClosed: true }
     : bill;
 }

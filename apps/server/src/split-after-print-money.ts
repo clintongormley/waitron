@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, not, sql } from "drizzle-orm";
 import { billPayments, type Transaction } from "@waitron/db";
 import { carryProviderRows } from "@waitron/payments";
 import { AppError } from "@waitron/shared";
 import { paidNoAdvance } from "./bill-advances.js";
+import { onOldReceipt } from "./bill-payment-rows.js";
 import { ordersWithUnfiledPayment } from "./till-sale.js";
 import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -25,7 +26,7 @@ export async function refuseSplitMoney(tx: Transaction, id: string): Promise<voi
  * reopened from it, where its money now counts, and the provider row of a card that paid no
  * advance with it, unlinked from the credited ticket; an advance's card stays linked to the
  * advance's own sale. A failed or declined payment holds no money and stays as the printed bill's
- * history.
+ * history, and so does one on the receipt the old box closed the bill with.
  */
 export async function carryReceivedPayments(
   tx: Transaction,
@@ -35,6 +36,7 @@ export async function carryReceivedPayments(
   const received = and(
     eq(billPayments.workingOrderId, fromBillId),
     eq(billPayments.state, "received"),
+    not(onOldReceipt(sql`${billPayments}`)),
   );
   const plain = await tx
     .select({ id: billPayments.id })

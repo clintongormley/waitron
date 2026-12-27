@@ -132,7 +132,7 @@ interface BillFromDishSplit {
 /** The bill Reopen bill opened earlier in this transaction, in its party `partyId`, which may have
  * closed: no till has read the bill, so there is no party revision of its own to check. */
 interface ReopenedSource {
-  partyId: string;
+  partyId: string | null;
 }
 
 /** Where the bill goes: the counter, a free table, or a table another party holds. */

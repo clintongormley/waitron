@@ -123,6 +123,11 @@ export function standInAgency() {
   // Two days on, past the day close that dates a correction.
   let at = Date.now() + 2 * 86_400_000;
   return {
+    /** Refuse the receipt `saleId` when it is filed. */
+    refuse({ venue: { db } }: AdvanceVenue, saleId: string) {
+      const { issuerTaxId, number, issuedOn } = records.filedInvoiceOf(db, saleId);
+      aeat.reject(`${issuerTaxId}|${number}|${issuedOn}`, 1100, "refused");
+    },
     async file({ venue: { db } }: AdvanceVenue) {
       at += 120_000;
       aeat.setServerNow(new Date(at));

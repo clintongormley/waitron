@@ -17,7 +17,7 @@ import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { billReopenRefusal } from "./bill-reopen-state.js";
+import { billReopenRefusal, isSoldElsewhere } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
@@ -68,10 +68,10 @@ export interface UnservedStop {
 
 const KEEP_UNSERVED: UnservedStop = { stopUnserved: false, mayStop: true };
 
-/** A printed bill reopened: its new open bill and its party, the corrective filed, and each dish's
+/** A printed bill reopened: its new open bill and its party (null for a Counter order), the corrective filed, and each dish's
  * copy. */
 export interface ReopenedBill extends Omit<SplitAfterPrint, "invoice"> {
-  party: { id: string; revision: number };
+  party: { id: string; revision: number } | null;
   /** Each dish of the printed bill, by id, to its copy on the new bill. */
   lineCopies: Map<string, string>;
   /** When the printed bill's meal had ended by ({@link mealEndOf}). */
@@ -114,11 +114,13 @@ export async function refuseReopen(
   cfg: DeviceRequestConfig,
   id: string,
   { read, stop = KEEP_UNSERVED, placeNamed = false }: ReopenOptions = {},
-): Promise<{ partyId: string; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
+): Promise<{ partyId: string | null; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
   const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice, placeNamed);
   await refuseSplitMoney(tx, id);
-  return { ...refused, unserved: await refuseUnservedDishes(tx, id, stop) };
+  // The old box's receipt holds the dishes of a double left unpaid, whatever was marked here.
+  const covered = placeNamed && isSoldElsewhere(tx, id);
+  return { ...refused, unserved: covered ? [] : await refuseUnservedDishes(tx, id, stop) };
 }
 
 /**
@@ -153,7 +155,8 @@ export async function reopenToSplitIn(
   // whose set menu is gone only puts its dishes back at full price.
   if (unserved.length > 0 && (await readBillExcess(tx, opened.billId)).excess !== undefined)
     await refuseDiscountsCutDown(tx, opened.billId);
-  const revision = (await bumpPartyRevision(tx, partyId))!;
+  const party =
+    partyId === null ? null : { id: partyId, revision: (await bumpPartyRevision(tx, partyId))! };
   await recordOrderCancelled(
     tx,
     deps,
@@ -165,7 +168,7 @@ export async function reopenToSplitIn(
   return {
     billId: opened.billId,
     correctiveNumber: await readInvoiceNumber(tx, correctiveId),
-    party: { id: partyId, revision },
+    party,
     lineCopies: opened.lineCopies,
     mealEndedBy: await mealEndOf(tx, invoice.id),
   };
@@ -201,10 +204,10 @@ export interface ReopenDestination {
 
 /**
  * {@link reopenToSplitIn}, then {@link moveBill} of the new bill to `to`: a free table seats a new
- * party, a seated one takes it in, and the counter takes it as a Counter order. Only a bill left
- * unpaid whose party has closed is taken; any other is `management.request_invalid` on `to`. The
- * kitchen is not told of the move, through `kitchenBefore: null`: no "moved" slip prints, and the
- * departed party's kitchen note stays with it rather than joining the destination's.
+ * party, a seated one takes it in, and the counter takes it as a Counter order. Only a bill
+ * `leftUnpaidPartyClosed` admits is taken; any other table's bill is `management.request_invalid`
+ * on `to`. The kitchen is not told of the move, through `kitchenBefore: null`: no "moved" slip
+ * prints, and the departed party's kitchen note stays with it rather than joining the destination's.
  */
 export async function reopenOnto(
   tx: Transaction,
@@ -216,6 +219,9 @@ export async function reopenOnto(
   { to, read, expectedEdits, zoneConfirmation }: ReopenDestination,
 ): Promise<SplitAfterPrint> {
   const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop, placeNamed: true });
+  // A Counter order's copy is at the counter already.
+  if (reopened.party === null && "counter" in to)
+    return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
   await moveBill(
     tx,
     cfg,
@@ -232,7 +238,7 @@ export async function reopenOnto(
     },
     deps.attendance === undefined ? undefined : { recorder: deps.attendance, clock: deps.clock },
     { kitchenBefore: null },
-    { partyId: reopened.party.id },
+    { partyId: reopened.party?.id ?? null },
   );
   return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
 }
@@ -260,11 +266,11 @@ async function refuseSplitBill(
   partyId: string | null,
   invoice: IssuedInvoice | undefined,
   placeNamed: boolean,
-): Promise<{ partyId: string; invoice: IssuedInvoice }> {
+): Promise<{ partyId: string | null; invoice: IssuedInvoice }> {
   const place = placeNamed ? "named" : "unnamed";
   const refusal = await billReopenRefusal(tx, id, partyId, invoice?.id, place);
   if (refusal !== undefined) throw refusal;
-  return { partyId: partyId!, invoice: invoice! };
+  return { partyId, invoice: invoice! };
 }
 
 async function refuseUnservedDishes(
@@ -455,10 +461,10 @@ async function openSplitBill(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   fromBillId: string,
-  partyId: string,
+  partyId: string | null,
   invoiceId: SaleId,
   closedOff: ReadonlyMap<string, number>,
-): Promise<{ billId: string; billNumber: number; lineCopies: Map<string, string> }> {
+): Promise<{ billId: string; billNumber: number | null; lineCopies: Map<string, string> }> {
   const [from] = await tx
     .select({
       receiptLocale: workingOrders.receiptLocale,
@@ -491,7 +497,7 @@ async function openSplitBill(
     })
     .where(eq(workingOrders.id, billId));
   const lineCopies = await copyBillDishes(tx, fromBillId, billId, closedOff);
-  return { billId, billNumber: billNumber!, lineCopies };
+  return { billId, billNumber, lineCopies };
 }
 
 /**

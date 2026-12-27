@@ -589,7 +589,7 @@ async function reopenedAsCopy(
   return {
     fromBillId: billId,
     picks,
-    party: { partyId: party.id, expectedPartyRevision: party.revision },
+    party: { partyId: party!.id, expectedPartyRevision: party!.revision },
     expectedEdits: [await readBillEditState(tx, billId)],
     sentOrder: false,
     mealEndedBy,

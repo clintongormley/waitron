@@ -1,7 +1,8 @@
-import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { correctionTargetsFor } from "@waitron/core";
-import { billReopenings, parties, sales, unpaidDepartures, type Transaction } from "@waitron/db";
+import { billReopenings, sales, unpaidDepartures, type Transaction } from "@waitron/db";
 import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "@waitron/shared";
+import { soldElsewhere } from "./taken-over-correction.js";
 import "./errors.js";
 
 /**
@@ -24,9 +25,10 @@ export async function billReopenRefusal(
   invoiceId: SaleId | undefined,
   place: ReopenPlace,
 ): Promise<AppError | undefined> {
-  if (partyId === null) return new AppError("bill.not_at_table", { workingOrderId });
   const leftClosed =
-    place !== "either" && (await leftUnpaidPartyClosed(tx, workingOrderId, partyId));
+    (place !== "either" || partyId === null) &&
+    (await leftUnpaidPartyClosed(tx, workingOrderId, partyId));
+  if (partyId === null && !leftClosed) return new AppError("bill.not_at_table", { workingOrderId });
   if (place === "unnamed" && leftClosed)
     return new AppError("bill.left_unpaid", { workingOrderId });
   if (invoiceId === undefined) return new AppError("bill.not_issued", { workingOrderId });
@@ -35,20 +37,29 @@ export async function billReopenRefusal(
   return undefined;
 }
 
-/** Whether the bill `workingOrderId` was left unpaid and its party `partyId` has since closed: the
- * one bill Reopen bill takes onto a table or the counter the request names. */
+/** Whether the bill `workingOrderId` was left unpaid and its party `partyId` has since closed, or,
+ * for a Counter order, another box's receipt for it still stands ({@link soldElsewhere}): the bills
+ * Reopen bill takes onto a table or the counter the request names. */
 export async function leftUnpaidPartyClosed(
   tx: Transaction,
   workingOrderId: string,
-  partyId: string,
+  partyId: string | null,
 ): Promise<boolean> {
   const [departure] = await tx
-    .select({ partyState: parties.state })
+    .select({
+      closed:
+        partyId === null
+          ? soldElsewhere(workingOrderId)
+          : sql<boolean>`(select state <> 'open' from parties where id = ${partyId})`,
+    })
     .from(unpaidDepartures)
-    .innerJoin(parties, eq(parties.id, partyId))
     .where(eq(unpaidDepartures.workingOrderId, workingOrderId));
-  return departure !== undefined && departure.partyState !== "open";
+  return Boolean(departure?.closed);
 }
+
+/** {@link soldElsewhere} for the bill `billId`. */
+export const isSoldElsewhere = (tx: Transaction, billId: string): boolean =>
+  Boolean(tx.get<{ sold: number }>(sql`select ${soldElsewhere(billId)} as sold`)!.sold);
 
 /** Whether an unpaid departure was recorded for the bill. */
 export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boolean> {

@@ -36,6 +36,17 @@ export const correctedByBothBoxes = (tx: Transaction) =>
 export const SOLD_BY_BOTH = sql`returned_sale_bills back
   join sales own on own.working_order_id = back.working_order_id`;
 
+/** Whether another box's receipt for the bill, or for one it was reopened from, came back and still
+ * stands. */
+export const soldElsewhere = (billId: string) => sql<boolean>`exists (
+  with recursive bills(id) as (select ${billId} union
+    select w.reopened_from from bills join working_orders w on w.id = bills.id)
+  select 1 from bills join returned_sale_bills back on back.working_order_id = bills.id
+    join sales sold on sold.id = back.sale_id
+  where not exists (select 1 from sale_voids v where v.sale_id = sold.id)
+    and sold.total + coalesce((select sum(c.total) from sales c
+      where ${correctivesOf(sql`c`, sql`sold.id`)}), 0) > 0)`;
+
 /** One of another box's sales for each bill both sold, whose payments differ, where no alert speaks
  * of the bill: too few of its sales still stood at the check. */
 export const differsUnsaid = (tx: Transaction) =>
