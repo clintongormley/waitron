@@ -15,7 +15,7 @@ import { outstandingBills } from "../overpaid-bills.js";
 import { lineIdOf } from "./adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./advance-bills.js";
 import { observedBillActionBody } from "./bill-action-fixture.js";
-import { inTx, partyRevisionOf, seatedWith, send } from "./bill-venue.js";
+import { inTx, partyRevisionOf, seatedWith, send, type BillVenue } from "./bill-venue.js";
 import { reopenedAdvanceSteps } from "./reopened-advance-steps.js";
 import { reopenedSettleSteps } from "./reopened-settle-venue.js";
 import { settledBillSteps } from "./settled-bill-fixture.js";
@@ -30,6 +30,17 @@ export async function provisionDayCloseVenue(db: Database): Promise<AdvanceVenue
     set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'receipts@example.test')`);
   return provisioned;
 }
+
+/** For each time the day close closed the bill, the names of the dishes it took off. */
+export const closedByBox = ({ db }: Pick<BillVenue, "db">, billId: string) =>
+  db
+    .all<{ detail: string }>(
+      sql`select detail from order_events where kind = 'bill.closed' and from_order_id = ${billId}
+        order by rowid`,
+    )
+    .map(({ detail }) =>
+      (JSON.parse(detail) as { takenOff: { name: string }[] }).takenOff.map(({ name }) => name),
+    );
 
 /** The steps the suites of the day close's reopened bills share, on the venue `current()` answers. */
 export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
@@ -200,20 +211,10 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return over.find(({ bill }) => bill === billId)?.cents ?? 0;
   }
 
-  /** The dishes each of the bill's day close alerts names. */
-  const alertsOn = (billId: string) =>
-    venue()
-      .db.all<{ params: string }>(
-        sql`select params from incidents where code = 'bill.closed_at_day_end' order by rowid`,
-      )
-      .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
-      .filter(({ orderId }) => orderId === billId)
-      .map(({ takenOff, notServed }) => ({ takenOff, notServed }));
-
   return {
     dailyReportEmails,
     listed,
-    alertsOn,
+    closedByBox: (billId: string) => closedByBox(venue(), billId),
     settled,
     advances,
     onAdvance,

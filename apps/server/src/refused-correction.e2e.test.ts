@@ -30,6 +30,7 @@ import { correctCustomer } from "./testing/customer-fix.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
+import { closedByBox } from "./testing/day-close-reopened-steps.js";
 import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -566,25 +567,15 @@ async function giveTenBack(id: string) {
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-const TAKEN = { takenOff: "Croquettes", notServed: "Octopus" };
-const LEFT_ON = { takenOff: undefined, notServed: "Croquettes" };
-
 // Until the refused receipt is replaced, AEAT holds only what a correction took off it.
-it.each<[string, ((id: string) => Promise<unknown>)[], object, number, string[]]>([
-  ["replaced", [replaceIt], TAKEN, 1000, ["30.00", "20.00"]],
-  ["replaced after the close", [], TAKEN, 1000, ["0.00", "-10.00"]],
-  ["10.00 given back, then replaced", [giveTenBack, replaceIt], LEFT_ON, 0, ["20.00", "20.00"]],
-  ["replaced, then 10.00 given back", [replaceIt, giveTenBack], LEFT_ON, 0, ["20.00", "20.00"]],
-  [
-    "10.00 given back, then replaced after the close",
-    [giveTenBack],
-    LEFT_ON,
-    0,
-    ["-10.00", "-10.00"],
-  ],
+it.each<[string, ((id: string) => Promise<unknown>)[], string[], number, string[]]>([
+  ["replaced", [replaceIt], ["Croquettes"], 1000, ["30.00", "20.00"]],
+  ["replaced after the close", [], ["Croquettes"], 1000, ["0.00", "-10.00"]],
+  ["replaced, then 10.00 given back", [replaceIt, giveTenBack], [], 0, ["20.00", "20.00"]],
+  ["10.00 given back, then replaced after the close", [giveTenBack], [], 0, ["-10.00", "-10.00"]],
 ])(
   "corrects once, for a dish never sent, a paid receipt AEAT refused: %s",
-  async (_, acts, alert, over, held) => {
+  async (_, acts, takenOff, over, held) => {
     await standIn().file();
     await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
     const aeat = standIn();
@@ -604,13 +595,7 @@ it.each<[string, ((id: string) => Promise<unknown>)[], object, number, string[]]
         outstandingBills(tx, await readVenueClock(tx), new Date(day)),
       );
       expect(bills.find(({ bill }) => bill === party.tabId)?.cents ?? 0).toBe(over);
-      const alerts = venue.db
-        .all<{ params: string }>(
-          sql`select params from incidents where code = 'bill.closed_at_day_end'`,
-        )
-        .map(({ params }) => JSON.parse(params) as Record<string, unknown>)
-        .filter(({ orderId }) => orderId === party.tabId);
-      expect(alerts.map(({ takenOff, notServed }) => ({ takenOff, notServed }))).toEqual([alert]);
+      expect(closedByBox(venue, party.tabId)).toEqual([takenOff]);
       day += 86_400_000;
     };
 

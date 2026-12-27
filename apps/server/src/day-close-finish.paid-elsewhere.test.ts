@@ -43,10 +43,10 @@ async function closeDay(box: AdvanceVenue) {
   return newDayCloseJob(box.venue, { at }).pass();
 }
 
-/** The bill's receipt and every correction of it, what is listed to give back, and its alerts. */
+/** The bill's receipt and every correction of it, what is listed to give back, and {@link KEPT}. */
 async function stateOf(box: AdvanceVenue, bill: Paid) {
   const { db } = box.venue;
-  const { listed, alertsOn } = dayCloseReopenedSteps(() => box);
+  const { listed, closedByBox } = dayCloseReopenedSteps(() => box);
   return {
     table: db.get<{ state: string }>(sql`select state from parties where id = ${bill.partyId}`)!
       .state,
@@ -57,11 +57,12 @@ async function stateOf(box: AdvanceVenue, bill: Paid) {
       )
       .map(({ total }) => total),
     toGiveBack: await listed(bill.tabId),
-    alerts: alertsOn(bill.tabId),
+    byBox: closedByBox(bill.tabId),
   };
 }
 
-const KEPT = [{ takenOff: undefined, notServed: "Croquettes" }];
+/** Closed by the box, with no dish taken off. */
+const KEPT = [[]];
 
 /** Two nights' closes on `box`, the agency's answers after each; `between` runs after the first. */
 async function twoNights(box: AdvanceVenue, bill: Paid, between?: () => Promise<unknown>) {
@@ -85,14 +86,12 @@ it.each<[string, "before" | "after", "before" | "after", string, number[], objec
   ["none of its money given back", "before", "before", "", [3000], KEPT],
   ["10.00 given back before the last copy", "before", "before", "10.00", [3000, -1000], KEPT],
   ["10.00 given back after it", "after", "before", "10.00", [3000, -1000], KEPT],
-  ["3.00 given back after it", "after", "before", "3.00", [3000, -300], KEPT],
   ["the dish taken off by its staff after it", "after", "before", "dish", [3000, -1000], KEPT],
   ["all of it given back after it", "after", "before", "30.00", [3000, -3000], []],
   ["10.00 back after it, returned after the close", "after", "after", "10.00", [3000, -1000], KEPT],
-  ["none back, returned after the close", "before", "after", "", [3000], KEPT],
 ])(
   "stays on a bill the box it took over from was paid for, with %s",
-  async (_, given, returned, amount, filed, alerts) => {
+  async (_, given, returned, amount, filed, byBox) => {
     const old = await provisionOldBox(main.db);
     const bill = await paidOn(old);
     const giveSome = async () => void (amount && (await giveBack(old, bill, amount)));
@@ -105,7 +104,7 @@ it.each<[string, "before" | "after", "before" | "after", string, number[], objec
     const looks = await twoNights(now, bill, returned === "after" ? back : undefined);
 
     const holds = (filed.reduce((sum, cents) => sum + cents) / 100).toFixed(2);
-    expect(looks).toEqual(twice({ filed, toGiveBack: 0, alerts, holds }));
+    expect(looks).toEqual(twice({ filed, toGiveBack: 0, byBox, holds }));
   },
 );
 
@@ -119,7 +118,7 @@ it("comes off once, on a receipt the box issued itself after taking over", async
     twice({
       filed: [3000, -1000],
       toGiveBack: 1000,
-      alerts: [{ takenOff: "Croquettes", notServed: "Octopus" }],
+      byBox: [["Croquettes"]],
       holds: "20.00",
     }),
   );

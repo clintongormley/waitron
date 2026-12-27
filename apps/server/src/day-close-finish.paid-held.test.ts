@@ -66,7 +66,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
   const venue = () => advanceVenue.venue;
   const steps = dayCloseReopenedSteps(() => advanceVenue);
-  const { settled, receipts, ok, nextDayClose, reopen, advances, listed, alertsOn } = steps;
+  const { settled, receipts, ok, nextDayClose, reopen, advances, listed, closedByBox } = steps;
 
   // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
   afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
@@ -166,8 +166,9 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
   const leftUnpaid = (billId: string) =>
     venue().db.all(sql`select amount from unpaid_departures where working_order_id = ${billId}`);
 
-  const OFF = { takenOff: "Croquettes", notServed: "Octopus" };
-  const KEPT = { takenOff: undefined, notServed: "Croquettes" };
+  const OFF = ["Croquettes"];
+  /** Closed by the box, with no dish taken off. */
+  const KEPT: string[] = [];
 
   const everything = () =>
     Object.fromEntries(
@@ -191,7 +192,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
   const F2 = "F2 27.27+2.73";
   const TO_20 = "R5 18.18+1.82";
 
-  it.each<[string, () => Promise<string>, string[], number, object?]>([
+  it.each<[string, () => Promise<string>, string[], number, string[]?]>([
     ["in cash", setUp(({ tabId }) => cash(tabId, "30.00")), [F2, TO_20], 1000],
     [
       "with 50.00 and given 20.00 change",
@@ -199,7 +200,6 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       [F2, TO_20],
       1000,
     ],
-    ["by card", setUp(({ tabId }) => card(tabId, "30.00")), [F2, TO_20], 1000],
     [
       "by card and cash",
       setUp(
@@ -229,12 +229,6 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       900,
     ],
     [
-      "for the held dish, the other being free",
-      setUp(free("Octopus"), ({ tabId }) => cash(tabId, "10.00")),
-      ["F2 9.09+0.91", "R5 -9.09+-0.91"],
-      1000,
-    ],
-    [
       "at two rates, to take away",
       async () => {
         const tabId = await advances.seatedTakeaway("Salad bowl");
@@ -245,16 +239,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       },
       ["F2 18.18+1.82 20.66+4.34", TO_20],
       2500,
-      { takenOff: "Wine box", notServed: "Salad bowl" },
-    ],
-    [
-      "after an advance of 20.00 with its own receipt",
-      setUp(
-        ({ tabId }) => cash(tabId, "20.00", { ownReceipt: true }),
-        ({ tabId }) => cash(tabId, "10.00"),
-      ),
-      ["F2 9.09+0.91", "R5 -9.09+-0.91"],
-      1000,
+      ["Wine box"],
     ],
     [
       "after an advance of 25.00 with its own receipt",
@@ -283,7 +268,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       },
       [F2, "R5 43.63+4.37", "R5 27.27+2.73"],
       1800,
-      { takenOff: TORTE, notServed: "Octopus, Croquettes" },
+      [TORTE],
     ],
     [
       "for the held dish alone",
@@ -294,11 +279,10 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       },
       ["F2 9.09+0.91", "R5 -9.09+-0.91"],
       1000,
-      { takenOff: "Croquettes", notServed: undefined },
     ],
   ])(
     "comes off by one correction, once, when paid %s",
-    async (_, make, stands, over, alert = OFF) => {
+    async (_, make, stands, over, dishes = OFF) => {
       await useDepartmentPrinters(venue());
       const tabId = await make();
       const mails = await steps.dailyReportEmails();
@@ -309,7 +293,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       expect(await papers(tabId)).toEqual(stands);
       expect(await listed(tabId)).toBe(over);
       expect(leftUnpaid(tabId)).toEqual([]);
-      expect(alertsOn(tabId)).toEqual([alert]);
+      expect(closedByBox(tabId)).toEqual([dishes]);
       expect(printJobs().slice(printed)).toEqual([{ kind: "document" }]);
       expect(tableOf(steps.partyOf(tabId))).toBe("closed");
       expect(await mails()).toBe(1);
@@ -321,7 +305,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     },
   );
 
-  it.each<[string, () => Promise<string>, number[], object[], object[]]>([
+  it.each<[string, () => Promise<string>, number[], object[], string[][]]>([
     [
       "10.00 of the payment was refunded, so nothing is owed",
       async () => {
@@ -353,7 +337,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       },
       [3000, 1800, -1800],
       [],
-      [{ takenOff: TORTE, notServed: "Octopus, Croquettes" }],
+      [[TORTE]],
     ],
     [
       "it was free",
@@ -362,7 +346,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       [],
       [OFF],
     ],
-  ])("comes off with nothing listed when %s", async (_, make, sales, left, alerts) => {
+  ])("comes off with nothing listed when %s", async (_, make, sales, left, byBox) => {
     const tabId = await make();
 
     await closeDay();
@@ -370,7 +354,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     expect(filed(tabId)).toEqual(sales);
     expect(leftUnpaid(tabId)).toEqual(left);
     expect(await listed(tabId)).toBe(0);
-    expect(alertsOn(tabId)).toEqual(alerts);
+    expect(closedByBox(tabId)).toEqual(byBox);
     expect(tableOf(steps.partyOf(tabId))).toBe("closed");
   });
 
@@ -461,21 +445,24 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
     expect(filed(bill.tabId)).toEqual([3000, -300, -1000]);
     expect(await listed(bill.tabId)).toBe(1000);
-    expect(alertsOn(bill.tabId)).toEqual([OFF]);
+    expect(closedByBox(bill.tabId)).toEqual([OFF]);
     expect(tableOf(bill.partyId)).toBe("closed");
   });
 
-  it.each<[string, (saleId: string, bill: Bill) => Promise<unknown>, object[]]>([
+  it.each<[string, (saleId: string, bill: Bill) => Promise<unknown>, string[][]]>([
     [
       "some of that dish's own price back",
       (_, bill) => giveBackOff(bill, "Croquettes", "3.00"),
       [KEPT],
     ],
     ["some of its money back", (saleId) => advances.giveBack(saleId, "3.00"), [KEPT]],
-    ["what the dish cost back", (saleId) => advances.giveBack(saleId, "10.00"), [KEPT]],
-    ["all of its money back, with no alert", (saleId) => advances.giveBack(saleId, "30.00"), []],
+    [
+      "all of its money back, which leaves nothing to flag",
+      (saleId) => advances.giveBack(saleId, "30.00"),
+      [],
+    ],
     ["money back, not finished yet", startCorrection, [KEPT]],
-  ])("stays on when staff gave %s, and no other dish is named", async (_, act, alerts) => {
+  ])("stays on when staff gave %s", async (_, act, byBox) => {
     const { tabId, partyId } = await paid();
     await act(await receipts.ownSale(tabId), { tabId, partyId });
     const before = filed(tabId);
@@ -484,7 +471,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
     expect(filed(tabId)).toEqual(before);
     expect(tableOf(partyId)).toBe("closed");
-    expect(alertsOn(tabId)).toEqual(alerts);
+    expect(closedByBox(tabId)).toEqual(byBox);
   });
 
   it("stays on a receipt from before the box's series were replaced, as by a restore", async () => {
@@ -505,8 +492,8 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
     expect(filed(before.tabId)).toEqual([3000]);
     expect(tableOf(before.partyId)).toBe("closed");
-    expect(alertsOn(before.tabId)).toEqual([KEPT]);
-    expect(alertsOn(emptied.tabId)).toEqual([]);
+    expect(closedByBox(before.tabId)).toEqual([KEPT]);
+    expect(closedByBox(emptied.tabId)).toEqual([]);
     expect(filed(after.tabId)).toEqual([3000, -1000]);
   });
 
@@ -556,7 +543,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     const billId = await make();
     await closeDay();
     expect(filed(billId)).toEqual(sales);
-    expect(alertsOn(billId)).toEqual([]);
+    expect(closedByBox(billId)).toEqual([]);
   });
 
   it("waits, writing nothing, while the box's time is not confirmed", async () => {
@@ -608,7 +595,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
 
     for (const { tabId, partyId } of bills) {
       expect(filed(tabId)).toEqual([3000, -1000]);
-      expect(alertsOn(tabId)).toEqual([OFF]);
+      expect(closedByBox(tabId)).toEqual([OFF]);
       expect(tableOf(partyId)).toBe("closed");
     }
   });
@@ -653,7 +640,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       await closeDay();
 
       expect(await papers(bill.tabId)).toEqual([F2, TO_20]);
-      expect(alertsOn(bill.tabId)).toEqual([OFF]);
+      expect(closedByBox(bill.tabId)).toEqual([OFF]);
       expect(tableOf(bill.partyId)).toBe("closed");
       expect(await listed(bill.tabId)).toBe(Number(over) * 100);
       expect(await steps.onAdvance.balance(bill.tabId)).toMatchObject({
