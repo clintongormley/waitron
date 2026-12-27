@@ -12,7 +12,10 @@ import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { runDiskCommand } from "../../scripts/box/disk-start.mjs";
 import { findNameTag, decodeNameTag } from "../../scripts/box/name-tag.mjs";
-import { diskRecoveryKeyPassphrase } from "../../scripts/box/disk-recovery-key.mjs";
+import {
+  diskRecoveryKeyPassphrase,
+  parseDiskRecoveryKey,
+} from "../../scripts/box/disk-recovery-key.mjs";
 import { parseRigArgs } from "../../scripts/box/rig-contract.mjs";
 import {
   recipeFailures,
@@ -58,6 +61,7 @@ const liftLimits = liftedLimits
   .join("; ");
 const started = Date.now();
 if (
+  caseName === "preboot-local" ||
   caseName === "installed-setup" ||
   caseName === "installed-refusals" ||
   caseName === "installed-usb-drive" ||
@@ -307,17 +311,19 @@ async function installedRun() {
   const stopTpm = () => {
     if (tpm && tpm.exitCode === null && tpm.signalCode === null) tpm.kill("SIGTERM");
   };
-  async function startTpm() {
+  async function startTpm(replace = false) {
     stopTpm();
     if (tpm && tpm.exitCode === null && tpm.signalCode === null)
       await new Promise((done) => tpm.once("exit", done));
+    const state = replace ? join(tpmRoot, "replacement") : tpmRoot;
+    if (replace) await mkdir(state, { mode: 0o700 });
     tpm = spawn(
       "swtpm",
       [
         "socket",
         "--tpm2",
         "--tpmstate",
-        `dir=${tpmRoot}`,
+        `dir=${state}`,
         "--ctrl",
         `type=unixio,path=${tpmSocket}`,
         "--flags",
@@ -350,6 +356,15 @@ async function installedRun() {
     stopTpm();
     process.removeListener("exit", stopTpm);
   }
+}
+
+function readyDisk(serial) {
+  return serial
+    .split(/\r?\n/)
+    .map((line) => rigLine(`${line}\n`, "B3_DISK_START:"))
+    .filter((text) => text !== undefined)
+    .map((text) => JSON.parse(text))
+    .find((record) => record.action === "ready");
 }
 
 async function installedDiskRun(stick, tpmRoot, startTpm) {
@@ -521,7 +536,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
-    const tpmSocket = await startTpm();
+    const tpmSocket = await startTpm(name === "keyboard");
     const phaseStarted = Date.now();
     const monitor = join(runDir, `${name}-monitor.sock`);
     const args = [
@@ -567,6 +582,22 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       "utf8",
     );
     observedUnit += `${serialOutput}ExecStartPre=/bin/sh -ec '${pcrRead}${source ? "; stty -F /dev/ttyS0 115200" : `; ${bootRead}`}'\n`;
+    if (name === "enrol") {
+      // The public groupedMaster fixture in disk-start.test.mjs, for this virtual disk only.
+      const parsed = parseDiskRecoveryKey(
+        "rdflcfut-rvdkftbg-unechrdh-rulfbgbu-vfgefjrn-blijtfjd-etfvccjl-lcvgukvj",
+      );
+      if (!parsed.ok) throw new Error("Invalid rehearsal key");
+      const key = Buffer.from(parsed.key).toString("hex");
+      const enrol = `import { changeDiskMasterSlot } from "/opt/waitron-host/box/disk-start.mjs";
+        import { execFileSync } from "node:child_process";
+        import { tagCommand } from "/opt/waitron-host/box/name-tag-host.mjs";
+        await changeDiskMasterSlot({boxId:"00000000-0000-4000-8000-000000000001",
+          masterKeyId:"0000000000000001",diskKey:"${key}",retire:false,currentMasterKeyId:null},
+          {run:tagCommand({remainingMs:()=>60000})});
+        execFileSync("sync"); console.log("B3_ENROLLED:yes");`;
+      observedUnit += `ExecStartPost=/bin/sh -ec 'echo ${Buffer.from(enrol).toString("base64")} | base64 -d | node --input-type=module'\n`;
+    }
     args.push(
       "-smbios",
       `type=11,value=io.systemd.credential.binary:systemd.extra-unit.${unitName}.service=${Buffer.from(observedUnit).toString("base64")}`,
@@ -895,6 +926,22 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
     await bootstrap.finish();
     if (!bootstrapSucceeded(bootstrap.serial))
       throw new Error("bootstrap did not restart without Docker");
+    if (caseName === "preboot-local") {
+      const enrol = await boot("enrol", false, "B3_ENROLLED:", 1500000);
+      await enrol.stop();
+      const keyboard = await boot("keyboard", false, 'B3_DISK_START:{"action":"ready"', 1500000);
+      try {
+        const disk = readyDisk(keyboard.serial);
+        if (disk?.openedBy !== "master" || disk.emptyPassword !== false)
+          throw new Error("The keyboard did not open the installed disk");
+        if (/222a5at7|kqgtvbzm/i.test(keyboard.serial.replaceAll(" ", "")))
+          throw new Error("Test key on serial");
+        await writeFile(join(runDir, "keyboard.json"), JSON.stringify(disk));
+      } finally {
+        await keyboard.stop();
+      }
+      return;
+    }
     if (caseName === "installed-usb-drive") {
       const { makeUsbDrive, hotplug } = await import("./usb-drive.mjs");
       usbDrive = await makeUsbDrive(runDir, usbFileBytes(process.env.B3_USB_FILE_BYTES));
@@ -1151,12 +1198,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
           !exact.test(firmware)
         )
           throw new Error("returned firmware entry, ESP, loader or BootOrder mismatch");
-        const disk = serial
-          .split(/\r?\n/)
-          .map((line) => rigLine(`${line}\n`, "B3_DISK_START:"))
-          .filter((text) => text !== undefined)
-          .map((text) => JSON.parse(text))
-          .find((record) => record.action === "ready");
+        const disk = readyDisk(serial);
         if (
           disk?.action !== "ready" ||
           disk.openedBy !== "chip" ||

@@ -12,7 +12,9 @@ Puedes compartir una carpeta de copias entre servidores: cada servidor elimina s
 
 ## Desbloquea tu servidor principal {#disk-unlock}
 
-Si la pantalla del servidor indica **Disco bloqueado**, escribe la clave maestra de tu paquete de recuperación con el teclado conectado. Puedes separar los grupos con espacios. La pantalla muestra los caracteres mientras escribes.
+Si la pantalla del servidor indica **Waitron necesita la clave maestra para arrancar**, escribe la clave maestra de tu paquete de recuperación con el teclado conectado. Puedes separar los grupos con espacios. La pantalla muestra los caracteres mientras escribes. Si la clave es incorrecta, puedes volver a intentarlo de inmediato.
+
+Si ves **Waitron no puede abrir el disco** y no hay un campo para la clave, recupera una copia de seguridad.
 
 Si no se puede crear una clave nueva al preparar el disco, guarda ambas claves.
 

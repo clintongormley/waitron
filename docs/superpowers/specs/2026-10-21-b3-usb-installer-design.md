@@ -838,6 +838,8 @@ disk UUID plus expected layout/state. Wrong, missing or multiple matching disks,
 or first-start-repair state offer Stop/reinstall guidance, not a key form or automatic write.
 Public preboot metadata is not trusted evidence that the disk/startup is authentic.
 
+> **26 December 2026 · Local keyboard.** The owner chose immediate retries on the box. The waits below no longer apply to local entry. See [A2471](../plans/2026-12-26-f-a2471-local-recovery.md).
+
 **Retained wrong-attempt proposal (my call):** one verifier at a time across local and all remote
 clients. After each failed key, delay all clients by 2, 4, 8, 16, 32, then 60 seconds, capped at
 60 until successful unlock or reboot. These numbers were not explicitly chosen in the owner's

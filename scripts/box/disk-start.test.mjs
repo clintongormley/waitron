@@ -952,31 +952,44 @@ const masterConsole = fileURLToPath(
 const groupedMaster = "222A 5AT7 UZRS FT4B J48X R4T7 TP8N";
 const wrongMaster = "KQGT VBZM 585J J38Q RUAX WS3N G9AX";
 
-it.each([
-  { codes: ["typo", wrongMaster, groupedMaster], status: 0 },
-  { codes: [wrongMaster, wrongMaster, wrongMaster], status: 1 },
-])("asks for a valid master key and counts only wrong keys: $status", ({ codes, status }) => {
-  const child = spawnSync(
+const masterHeader = {
+  keyslots: { 3: {} },
+  tokens: {
+    1: {
+      type: "waitron-master-key",
+      keyslots: ["3"],
+      boxId: "00000000-0000-4000-8000-000000000001",
+    },
+  },
+};
+
+function runConsole(codes, header = JSON.stringify(masterHeader), refusal = 2) {
+  return spawnSync(
     "bash",
     [
       "-c",
       `
+    exec 3>&1
     systemd-ask-password() {
+      printf '%s' "$4" >&3
       [ "$1" = --timeout=0 ] && [ "$3" = --echo=yes ] || return 42
       IFS= read -r typed || return 43
       printf '%s\n' "$typed"
     }
     cryptsetup() {
       if [ "$1" = luksDump ]; then
-        printf '%s\n' '{"keyslots":{"3":{}},"tokens":{"1":{"type":"waitron-master-key","keyslots":["3"],"boxId":"00000000-0000-4000-8000-000000000001"}}}'
+        [ -n "$HEADER" ] || return 3
+        printf '%s\n' "$HEADER"
       elif [ "$*" = 'open --type luks --key-slot 3 --key-file - fixture waitron-data' ]; then
         [ "$(cat)" = 'rdflcfut-rvdkftbg-unechrdh-rulfbgbu-vfgefjrn-blijtfjd-etfvccjl-lcvgukvj' ] && return 0
-        return 2
+        echo "tool diagnostic" >&2
+        return "$REFUSAL"
       else
         return 44
       fi
     }
-    sleep() { :; }
+    stty() { echo "stty $*" >&3; }
+    sleep() { echo "sleep $*" >&3; exit 45; }
     . "$1"
     waitron_master_unlock fixture "$2"
   `,
@@ -985,18 +998,71 @@ it.each([
       join(masterConsole, "..", "decode-master-key.awk"),
     ],
     {
-      input: `${codes.join("\n")}\n`,
+      env: { ...process.env, HEADER: header, REFUSAL: String(refusal) },
+      input: codes.length ? `${codes.join("\n")}\n` : "",
       encoding: "utf8",
       timeout: 5000,
     },
   );
-  expect(child.stdout, child.stderr).toContain("Wrong key. Tries left: 2.");
-  expect(child.stdout).toContain("Clave incorrecta. Intentos restantes: 2.");
-  if (status === 0) {
-    expect(child.stdout).toContain("Code mistyped. Tries left: 3.");
-  } else {
-    expect(child.stdout).toContain("Wrong key. Tries left: 1.");
-    expect(child.stdout).toContain("Disk still locked. The box will restart.");
-  }
-  expect(child.status).toBe(status);
+}
+
+const clearConsole = "\x1b[2J\x1b[3J\x1b[H";
+it("accepts a grouped key after a typo and three rejected keys without rebooting or waiting", () => {
+  const child = runConsole(["typo", wrongMaster, wrongMaster, wrongMaster, groupedMaster]);
+  expect(child.status, child.stderr).toBe(0);
+  const field = "Clave maestra / Master key:";
+  expect(child.stdout.split(clearConsole)).toEqual([
+    "",
+    [
+      "Waitron",
+      "Waitron necesita la clave maestra para arrancar.",
+      "Waitron needs the master key to start.",
+      "Está en tu paquete de recuperación.",
+      "It is in your recovery pack.",
+      field,
+    ].join("\n"),
+    ...Array(4).fill("Clave maestra incorrecta. / Wrong master key.\n" + field),
+    "",
+  ]);
+  expect(child.stderr).toBe("");
+});
+
+it.each([
+  ["unreadable", "invalid"],
+  ["missing slot", JSON.stringify({ ...masterHeader, keyslots: {} })],
+  [
+    "not locked",
+    JSON.stringify({
+      ...masterHeader,
+      tokens: { ...masterHeader.tokens, 2: { type: "waitron-disk-not-locked" } },
+    }),
+  ],
+])("leaves only the disk failure on screen for %s metadata", (_, header) => {
+  const child = runConsole([groupedMaster], header);
+  expect(child.stdout).toBe(
+    "stty -echo\n" +
+      clearConsole +
+      "Waitron\nWaitron no puede abrir el disco. / Waitron cannot open the disk.\nsleep infinity\n",
+  );
+  expect(child.status).toBe(45);
+  expect(child.stderr).toBe("");
+});
+
+it("clears a cancelled key entry without claiming the disk cannot open", () => {
+  const child = runConsole([]);
+  expect(child.status).toBe(1);
+  expect(child.stdout.endsWith("Master key:" + clearConsole)).toBe(true);
+});
+
+it("returns to the startup hook for a tool failure instead of declaring the disk unusable", () => {
+  const child = runConsole([wrongMaster], undefined, 4);
+  expect(child.status).toBe(1);
+  expect(child.stdout.endsWith("Master key:" + clearConsole)).toBe(true);
+  expect(child.stderr).toBe("");
+});
+
+it("returns to the startup hook if the header command itself fails", () => {
+  const child = runConsole([], "");
+  expect(child.status).toBe(1);
+  expect(child.stdout).toBe("");
 });
