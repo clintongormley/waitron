@@ -134,17 +134,12 @@ run"). If the command is stopped, or refused after the setup began, a later run 
 changes nothing, says what happened, and is refused with `setup.attempt_conflict`, or
 `setup.attempt_uncertain` when activation stopped and the box could not tell whether it finished
 (same file, "a retained setup (%s) is refused before any question, and nothing on disk changes").
-Choose Start again on the box's setup page, then run the command again. Start again deletes what the
-setup entered (`apps/server/src/first-setup-command-start-again.test.ts`, "a command refused before
-activation leaves a setup Start again deletes, and the next command run completes"). It deletes
-nothing, and the page says why, if the setup already recorded something that must be kept, such as
-an invoice (`apps/server/src/first-setup-start-again-held.test.ts`, "an invoice record refuses the
-summary and Start again setup.start_again_refused kept-records, and nothing changes"), or if the
-box cannot confirm that deleting it is safe. A setup whose activation began but stopped before it
-wrote anything to the venue database is deleted too, when nothing else of it is left beyond what
-Start again deletes for a setup refused before activation (same file as the first, "a command cut
-off at %s before its stamp, with an empty database and nothing outside it: Start again deletes it,
-and the next command run completes"). `--yes` does not
+If the box shows **Setup stopped before it finished**, choose **Start again**. Confirm only
+if any replacement box is switched off for good. Wait for the box to set the files aside and
+restart before you run the command again. If Waitron cannot open your restaurant’s data,
+[check what you can recover](hour-recovery.md#recover-while-first-setup-is-blocked) first.
+
+`--yes` does not
 answer the retention question. Production additionally needs the accepted readiness
 receipt. Supply login secrets through their private prompts or supported environment variables,
 never command arguments. `WAITRON_INITIAL_VENUE_INPUT` cannot supply Live activation authority.

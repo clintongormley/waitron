@@ -61,7 +61,11 @@ import type { ApiError } from "../api/client.js";
 
 export class SetupRecovery {
   static styles = [tickListStyles, oldBoxStyles];
-  private phase: "ready" | "sending" | "waiting" | "offline" | "full" | "failed" = "ready";
+  private phase: "ready" | "sending" | "waiting" | "offline" | "full" | "failed";
+
+  constructor(initial: "ready" | "failed" = "ready") {
+    this.phase = initial;
+  }
   private successor?: string | null;
   private checked = false;
   private invalid = false;

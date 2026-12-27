@@ -1795,7 +1795,12 @@ export class SetupApp extends LitElement {
   }
   #readError(error: unknown, reason: FirstSetupNoReply) {
     this.firstOwnerError =
-      error instanceof TypeError ? unreachableWords : this.#describeRepairError(error, reason);
+      this.#firstSession?.mayHaveSales !== undefined &&
+      (error as ApiError | undefined)?.code === "storage.disk_full"
+        ? say("shell.configuration.disk_full")
+        : error instanceof TypeError
+          ? unreachableWords
+          : this.#describeRepairError(error, reason);
     if ((error as ApiError | undefined)?.code !== "setup.attempt_conflict")
       this.#ownerReadFailure = this.firstOwnerError;
   }
@@ -2940,23 +2945,35 @@ export class SetupApp extends LitElement {
   #renderFirstOwner(): TemplateResult {
     const t = initialOwnerWords(currentLocale());
     const sales = this.#firstSession?.mayHaveSales;
-    if (sales !== undefined && (this.#firstSession?.moveUnavailable || !this.firstInspection))
+    if (sales !== undefined && (this.#firstSession?.moveUnavailable || !this.firstInspection)) {
+      const reading = this.firstOwnerBusy && this.#reconnecting;
+      const notice = reading
+        ? this.#ownerLoading.render()
+        : failedRead(
+            this.firstOwnerError?.() ??
+              (this.#firstSession?.diskFull
+                ? say("shell.configuration.disk_full")()
+                : t.statusUnreadable),
+            () => this.#reconnectFirstSetup(),
+            this.firstOwnerError === unreachableWords,
+          );
       return html`<section data-test="screen-first-owner">
         <h1>${sales ? t.restaurantClosed : t.setupStopped}</h1>
-        ${failedRead(this.#firstSession?.diskFull ? say("shell.configuration.disk_full")() : (this.firstOwnerError?.() ?? t.statusUnreadable), () => this.#reconnectFirstSetup())}
+        ${notice}
       </section>`;
+    }
     const inspectionAtStop = this.firstInspection;
     if (sales !== undefined && inspectionAtStop)
       return this.#recovery.render(this, this.api, inspectionAtStop, sales, (screen, box) => {
         if (screen === "retry") {
-          this.#recovery = new SetupRecovery();
+          this.#recovery = new SetupRecovery("failed");
           void this.#reconnectFirstSetup();
           return;
         }
         if (box) this.#applyStatus(box);
         if (screen === "connection")
           this.connectionFailure = {
-            message: say("shell.connection.provision_secure"),
+            message: () => initialOwnerWords(currentLocale()).secureSetup,
             canRetry: true,
           };
         void this.#firstSession?.dispose();

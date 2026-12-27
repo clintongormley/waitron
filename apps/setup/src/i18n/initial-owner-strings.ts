@@ -1,5 +1,6 @@
 export const initialOwnerStrings = {
   en: {
+    secureSetup: "Setup needs a secure connection.",
     setupStopped: "Setup stopped before it finished",
     cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
     startOptions:
@@ -32,10 +33,9 @@ export const initialOwnerStrings = {
     cancel: "Cancel",
     restarting: "The old attempt is deleted. Reconnect to continue.",
     stopAsk:
-      "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. After Reconnect, Start again and Recover from backup show what they would delete before they delete anything. Cancel keeps everything as it is.",
+      "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. Cancel keeps everything as it is.",
     stopConfirm: "Stop this setup",
-    stopped:
-      "This setup is stopped, and nothing is deleted. Reconnect: then Start again and Recover from backup show what they would delete before they delete anything.",
+    stopped: "This setup is stopped, and nothing is deleted.",
     stopNotAccepted:
       "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
     stopUnanswered:
@@ -82,6 +82,7 @@ export const initialOwnerStrings = {
     carryOnFailed: "This page could not read the next step of this setup.",
   },
   es: {
+    secureSetup: "La configuración necesita una conexión segura.",
     setupStopped: "La configuración se detuvo antes de terminar",
     cannotContinue:
       "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
@@ -117,10 +118,9 @@ export const initialOwnerStrings = {
     cancel: "Cancelar",
     restarting: "El intento anterior se ha borrado. Reconecta para continuar.",
     stopAsk:
-      "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Después de reconectar, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada. Cancelar lo deja todo como está.",
+      "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Cancelar lo deja todo como está.",
     stopConfirm: "Detener esta configuración",
-    stopped:
-      "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
+    stopped: "Esta configuración está detenida y no se ha borrado nada.",
     stopNotAccepted:
       "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
     stopUnanswered:
@@ -170,6 +170,7 @@ export const initialOwnerStrings = {
 } as const;
 
 export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string> = {
+  secureSetup: "La configuració necessita una connexió segura.",
   setupStopped: "La configuració s’ha aturat abans d’acabar",
   cannotContinue:
     "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
@@ -204,10 +205,9 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   cancel: "Cancel·la",
   restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per continuar.",
   stopAsk:
-    "Primer has d’aturar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per deixar-ho tot com està.",
+    "Primer has d’aturar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Tria Cancel·la per deixar-ho tot com està.",
   stopConfirm: "Atura la configuració",
-  stopped:
-    "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopped: "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
     "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí.",
   stopUnanswered:
@@ -269,10 +269,9 @@ export const initialOwnerValencia = {
     "El registre de la clau de recuperació de la configuració està danyat i no es pot llegir.",
   restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per a continuar.",
   stopAsk:
-    "Primer has de parar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per a deixar-ho tot com està.",
+    "Primer has de parar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Tria Cancel·la per a deixar-ho tot com està.",
   stopConfirm: "Para la configuració",
-  stopped:
-    "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopped: "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
     "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací.",
   stopUnanswered:
@@ -306,6 +305,7 @@ export const initialOwnerValencia = {
 } satisfies Partial<typeof initialOwnerCa>;
 
 const galicianOwnerWords: typeof initialOwnerCa = {
+  secureSetup: "A configuración precisa dunha conexión segura.",
   setupStopped: "A configuración detívose antes de rematar",
   cannotContinue:
     "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
@@ -340,10 +340,9 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   cancel: "Cancela",
   restarting: "Borrouse o intento anterior. Escolle Volve conectar para continuar.",
   stopAsk:
-    "Primeiro tes que deter a configuración. Non se pode desfacer. Péchalle a configuración á persoa que a está a facer e non borra nada. Cando escollas Volve conectar, as opcións Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo. Escolle Cancela para deixar todo como está.",
+    "Primeiro tes que deter a configuración. Non se pode desfacer. Péchalle a configuración á persoa que a está a facer e non borra nada. Escolle Cancela para deixar todo como está.",
   stopConfirm: "Detén a configuración",
-  stopped:
-    "Detívose a configuración e non se borrou nada. Escolle Volve conectar. Despois, Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo.",
+  stopped: "Detívose a configuración e non se borrou nada. Escolle Volve conectar.",
   stopNotAccepted:
     "O servidor non permitiu deter a configuración desde esta páxina. Non se fixo ningún cambio. Só se pode deter desde a páxina do servidor cunha conexión segura. As opcións Comeza de novo e Recupera unha copia de seguridade tampouco están dispoñibles aquí.",
   stopUnanswered:
@@ -401,6 +400,7 @@ export function initialOwnerWords(locale: string): typeof initialOwnerCa {
 }
 
 const basqueOwnerWords: typeof initialOwnerCa = {
+  secureSetup: "Konfigurazioak konexio segurua behar du.",
   setupStopped: "Konfigurazioa amaitu aurretik gelditu da",
   cannotContinue:
     "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
@@ -437,10 +437,9 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   cancel: "Utzi",
   restarting: "Aurreko saiakera ezabatu da. Konektatu berriro jarraitzeko.",
   stopAsk:
-    "Lehenik, konfigurazioa gelditu behar da. Ezin da atzera egin. Konfigurazioa egiten ari denari saioa amaituko zaio, baina ez da ezer ezabatuko. Berriro konektatu ondoren, «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik. Utzi sakatuz gero, dena bere horretan geratuko da.",
+    "Lehenik, konfigurazioa gelditu behar da. Ezin da atzera egin. Konfigurazioa egiten ari denari saioa amaituko zaio, baina ez da ezer ezabatuko. Utzi sakatuz gero, dena bere horretan geratuko da.",
   stopConfirm: "Gelditu konfigurazio hau",
-  stopped:
-    "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro. «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik.",
+  stopped: "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro.",
   stopNotAccepted:
     "Waitron zerbitzariak ez du onartu orri honetatik konfigurazioa gelditzea. Ez da ezer aldatu. Bere orritik eta konexio seguru baten bidez soilik onartzen du gelditzea. Horregatik, orri honetatik «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerak ere ukatzen ditu.",
   stopUnanswered:

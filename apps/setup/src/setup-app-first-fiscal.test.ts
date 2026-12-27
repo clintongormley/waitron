@@ -723,19 +723,30 @@ it.each(["en-GB", "es-ES"])(
     }
   },
 );
-it("a reload whose saved key the box refuses says the box no longer lets this page carry the setup on and offers Start again", async () => {
-  const { app, requests } = await reloadHoldingKey(function (path, _body, headers) {
-    if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
-      return Response.json(
-        { error: { code: "setup.owner_required", params: {} } },
-        { status: 403 },
+it.each([false, true])(
+  "a refused saved key shows the appropriate page without claiming again (stopped %s)",
+  async (resolution) => {
+    const { app, requests } = await reloadHoldingKey(function (path, _body, headers) {
+      if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
+        return Response.json(
+          { error: { code: "setup.owner_required", params: {} } },
+          { status: 403 },
+        );
+      if (path.endsWith("/first-setup/status"))
+        return Response.json({ claimed: true, resolution, mayHaveSales: false });
+    });
+    const owner = await screen(app, "first-owner");
+    if (resolution) await expect.poll(() => enabled(owner, "start-again")).toBe(true);
+    await expect
+      .poll(() => owner.textContent)
+      .toContain(
+        resolution
+          ? "Setup stopped before it finished"
+          : "The box no longer lets this page carry this setup on.",
       );
-  });
-  const owner = await screen(app, "first-owner");
-  await expect.poll(() => enabled(owner, "start-again")).toBe(true);
-  expect(owner.textContent).toContain("The box no longer lets this page carry this setup on.");
-  expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
-});
+    expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
+  },
+);
 
 it("ignores a late offering answer after navigation, before sending any claim", async () => {
   let release!: (value: Response) => void;

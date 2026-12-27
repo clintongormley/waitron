@@ -224,7 +224,7 @@ it("opens connection help when the stopped box refuses an insecure request", asy
   expect(
     q(el, "screen-connection")?.shadowRoot?.querySelector("wt-form-actions")?.shadowRoot
       ?.textContent,
-  ).toContain("Setup needs a secure connection");
+  ).toContain("Setup needs a secure connection.");
 });
 
 it("offers only Retry until the box can check its files", async () => {
@@ -232,6 +232,16 @@ it("offers only Retry until the box can check its files", async () => {
   const { el, requests } = await stopped(true, undefined, () => blocked);
   expect(q(el, "start-again")).toBeNull();
   expect(q(el, "recover-backup")).toBeNull();
+  let offline!: (error: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    offline = reject;
+  });
+  vi.spyOn(el.api, "firstSetupStatus").mockReturnValueOnce(pending);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => q(el, "loading")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  offline(new TypeError("offline"));
+  await expect.poll(() => shown(el)).toContain("reach the box");
   blocked = false;
   el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
@@ -249,7 +259,9 @@ it("asks without mentioning invoices before any sale", async () => {
 it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (failure) => {
   const { el } = await stopped(false, failure, () => failure === "full");
   expect(shown(el)).toContain("Setup stopped before it finished");
-  expect(shown(el)).toContain("disk is full");
+  expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    "The box's disk is full.",
+  );
   expect(q(el, "start-again")).toBeNull();
 });
 it("offers a fresh choice if a lost request never reached the box", async () => {
@@ -260,5 +272,6 @@ it("offers a fresh choice if a lost request never reached the box", async () => 
   await expect.poll(() => shown(el)).toContain("restarting");
   clock.mockReturnValue(now + 65000);
   await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();
+  expect(shown(el)).toContain("Request unsuccessful, please try again.");
   expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
 });

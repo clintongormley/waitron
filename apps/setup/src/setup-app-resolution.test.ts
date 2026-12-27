@@ -562,22 +562,10 @@ const click = (app: SetupApp, name: string) =>
   userEvent.click(q<WtButton>(app, name).shadowRoot!.querySelector("button")!);
 const refusal = (code: string, status: number) =>
   Response.json({ error: { code, params: {} } }, { status });
-const DISK_FULL = {
-  "en-GB":
-    "The box's disk is full, so Waitron cannot save anything. The box can clear old logs and crash reports when it restarts. If the disk is still full afterwards, Waitron cannot free more space on its own. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
-  "es-ES":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Al arrancar, el servidor puede eliminar registros e informes de fallos antiguos. Si después el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
-} as const;
-const DISK_FULL_RESTART_UNKNOWN = {
-  "en-GB":
-    "The box's disk is full, so Waitron cannot save anything. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
-  "es-ES":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
-} as const;
 const diskFull = (params: Record<string, unknown> = { restartDeletesLogs: true }) =>
   Response.json({ error: { code: "storage.disk_full", params } }, { status: 507 });
 it.each(["en-GB", "es-ES"] as const)(
-  "inspection explains a full disk and mentions log cleanup only if known in %s",
+  "stopped setup shows only the full disk sentence with or without a log cleanup estimate in %s",
   async (locale) => {
     for (const known of [true, false]) {
       const { api } = wizardApi({
@@ -593,7 +581,9 @@ it.each(["en-GB", "es-ES"] as const)(
       await expect.poll(() => q(app, "screen-first-owner")).not.toBeNull();
       await expect
         .poll(() => readErrors(app))
-        .toContain((known ? DISK_FULL : DISK_FULL_RESTART_UNKNOWN)[locale]);
+        .toEqual([
+          locale === "en-GB" ? "The box's disk is full." : "El disco del servidor está lleno.",
+        ]);
       cleanupWidgets();
     }
   },
@@ -1012,19 +1002,15 @@ it("a tab holding its key past activation, on the ordinary server, takes the sto
 it("the stop confirmation says it cannot be undone and ends the setup for whoever is doing it", () => {
   const { en, es } = initialOwnerStrings;
   expect(en.stopAsk).toBe(
-    "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. After Reconnect, Start again and Recover from backup show what they would delete before they delete anything. Cancel keeps everything as it is.",
+    "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. Cancel keeps everything as it is.",
   );
   expect(es.stopAsk).toBe(
-    "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Después de reconectar, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada. Cancelar lo deja todo como está.",
+    "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Cancelar lo deja todo como está.",
   );
   expect(en.stopConfirm).toBe("Stop this setup");
   expect(es.stopConfirm).toBe("Detener esta configuración");
-  expect(en.stopped).toBe(
-    "This setup is stopped, and nothing is deleted. Reconnect: then Start again and Recover from backup show what they would delete before they delete anything.",
-  );
-  expect(es.stopped).toBe(
-    "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
-  );
+  expect(en.stopped).toBe("This setup is stopped, and nothing is deleted.");
+  expect(es.stopped).toBe("Esta configuración está detenida y no se ha borrado nada.");
   expect(en.stopNotAccepted).toBe(
     "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
   );
