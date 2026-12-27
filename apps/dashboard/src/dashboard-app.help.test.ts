@@ -779,8 +779,17 @@ it("opens the Backups menu row and Profile help in one sheet, including middle c
     await userEvent.click(badgeButton(badge));
     expect(popup.matches(":popover-open")).toBe(true);
     if (press === "Enter") {
+      let cancelled = false;
+      link.addEventListener(
+        "click",
+        (event) => {
+          cancelled = event.defaultPrevented;
+        },
+        { once: true },
+      );
       link.focus();
       await userEvent.keyboard("{Enter}");
+      expect(cancelled).toBe(true);
     } else expect(guideClick(link, press === "middle" ? 1 : 0, press === "Ctrl")).toBe(true);
     await flush(el);
     expect(frameOf(el)?.getAttribute("src")).toBe(badge.guideHref);
