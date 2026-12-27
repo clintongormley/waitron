@@ -1894,6 +1894,69 @@ describe("A737 Find a bill page", () => {
     },
   );
 
+  function waitingBill(row: ReturnType<typeof billRow>) {
+    return {
+      id: row.workingOrderId,
+      orderNumber: 42,
+      items: [],
+      label: null,
+      status: "placed",
+      openedAt: row.openedAt,
+      settledAt: null,
+      readyAt: row.openedAt,
+      zoneId: row.zoneId,
+      collectedAt: null,
+      total: row.total,
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
+      canHandOver: false,
+      serviceMode: "ticket_then_pay",
+      movableDishes: [],
+    };
+  }
+
+  it.each([false, true])(
+    "settled counter tap opens the paid view or deferred preview (deferred %s)",
+    async (deferred) => {
+      const row = {
+        ...billRow({
+          orderStatus: "settled",
+          zoneId: "zone-counter",
+          tables: [],
+          stillOwed: "0.00",
+        }),
+        deferred,
+      };
+      const order = {
+        ...waitingBill(row),
+        status: "settled",
+        settledAt: row.openedAt,
+        closedDeferred: deferred,
+        canHandOver: true,
+        items: [{ name: "Coffee", quantity: "1", extras: [] }],
+      };
+      const { view, el } = await open(
+        {
+          listTransactions: vi.fn().mockResolvedValue(openPage([row])),
+          listCounterWaiting: vi.fn().mockResolvedValue([order]),
+          getTabLines: vi.fn().mockResolvedValue({ settled: true, lines: [] }),
+        },
+        false,
+      );
+      Object.assign(el, { counterWaiting: [order] });
+      await flush(el);
+      await chooseBill(view);
+      await flush(el);
+      const root = counter(el)?.shadowRoot;
+      if (deferred) {
+        const preview = root
+          ?.querySelector("till-counter-floor")
+          ?.shadowRoot?.querySelector("till-counter-waiting")?.shadowRoot;
+        expect(preview?.querySelector("[data-preview-dish]")?.textContent).toContain("Coffee");
+        expect(preview?.querySelector("[data-waiting-hand-over]")).toBeTruthy();
+      } else expect(root?.querySelector(".order-title")?.textContent).toContain("42");
+    },
+  );
+
   it("checks a ready placed bill before opening it for handover", async () => {
     const row = billRow({
       orderStatus: "placed",
@@ -1909,27 +1972,7 @@ describe("A737 Find a bill page", () => {
     });
     const handover = vi.fn((event: Event) => event.stopPropagation());
     view.addEventListener("open-parked", handover);
-    Object.assign(el, {
-      counterWaiting: [
-        {
-          id: row.workingOrderId,
-          orderNumber: 42,
-          items: [],
-          label: null,
-          status: "placed",
-          openedAt: row.openedAt,
-          settledAt: null,
-          readyAt: row.openedAt,
-          zoneId: row.zoneId,
-          collectedAt: null,
-          total: row.total,
-          counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 0 },
-          canHandOver: false,
-          serviceMode: "ticket_then_pay",
-          movableDishes: [],
-        },
-      ],
-    });
+    Object.assign(el, { counterWaiting: [waitingBill(row)] });
     await flush(el);
     await chooseBill(view);
     await vi.waitFor(() => expect(handover).toHaveBeenCalledOnce());

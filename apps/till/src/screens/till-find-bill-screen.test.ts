@@ -4521,3 +4521,60 @@ it("shows a saved sale in Basque with its venue date and amount", async () => {
   expect(words(sale.querySelector("[data-time]"))).toBe(formatRelativeDay(1, "eu-ES"));
   expect(words(sale.querySelector("[data-amount]"))).toBe("43,50 €");
 });
+
+it.each(["staff", "kind"])(
+  "draws the short %s sheet's rows 52 px tall with --wt-space-5 under the last one and nothing to scroll",
+  async (chip) => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mount();
+      await ready(el);
+      const menu = await openSheet(el, chip);
+      const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
+      const scroller = actionSheetPart(menu.shadowRoot!, "rows");
+      const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
+      for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
+      expect(
+        sheet.getBoundingClientRect().bottom - rows.at(-1)!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(24, 1);
+      expect(scroller.scrollHeight).toBeLessThanOrEqual(scroller.clientHeight);
+    } finally {
+      await resetPage();
+    }
+  },
+);
+
+it("distinguishes unnamed orders by number", async () => {
+  const rows = [41, 43].map((orderNumber) =>
+    billRow({
+      workingOrderId: String(orderNumber),
+      orderNumber,
+      tables: [],
+      label: null,
+      state: "held",
+    }),
+  );
+  const { el } = await mount(findBillApi(async () => json(openPage(rows))));
+  const buttons = await ready(el);
+  expect(words(buttons[0])).toContain("#41");
+  expect(words(buttons[1])).toContain("#43");
+});
+
+it("shows literal refund reasons and both whole Spanish refund rows at phone width", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const reason = "Paid $& twice {left} with a long reason to fit on the phone";
+  const rows = [{ correction: openCorrection({ reason }) }, { refund: waitingRefund() }].map(
+    (item, i) => ({ ...item, transactionId: String(i), issuedAt: openCorrection().openedAt }),
+  );
+  const { el } = await mount(findBillApi(async () => json({ ...listPage(rows, 2), dates: null })));
+  setLocale("es-ES");
+  const buttons = await ready(el);
+  expect(words(buttons[0])).toContain(reason);
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) {
+    expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+    expect(button.scrollHeight).toBeLessThanOrEqual(button.clientHeight);
+    expect(button.querySelector(".detail")!.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+  }
+});

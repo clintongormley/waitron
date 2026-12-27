@@ -107,7 +107,7 @@ export function openRow(
       !b.collectionStatus &&
       !b.countedPending
     )
-      return emit("open-parked", {
+      return emit(b.orderStatus === "settled" ? "open-settled-counter" : "open-parked", {
         id: b.workingOrderId,
         zoneId: b.zoneId,
         placed: b.orderStatus !== "open",

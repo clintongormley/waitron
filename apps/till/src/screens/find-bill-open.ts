@@ -84,3 +84,24 @@ export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
   );
   return true;
 }
+
+export async function showSettledCounter(host: import("lit").LitElement, event: Event) {
+  const { id } = (event as CustomEvent<{ id: string }>).detail;
+  await host.updateComplete;
+  const screen = host.renderRoot.querySelector("till-counter-screen");
+  if (!screen) return;
+  await screen.updateComplete;
+  const order = screen.counterWaiting.find((row) => row.id === id);
+  if (!order?.closedDeferred) {
+    screen.dispatchEvent(new CustomEvent("open-paid-order", { detail: { id } }));
+    return;
+  }
+  const floor = screen.renderRoot.querySelector("till-counter-floor");
+  if (!floor) return;
+  await floor.updateComplete;
+  const list = [...floor.renderRoot.querySelectorAll("till-counter-waiting")].find(
+    (row) => row.slot === id,
+  );
+  list?.openPreview(id);
+  list?.scrollIntoView({ block: "nearest" });
+}

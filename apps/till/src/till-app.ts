@@ -73,6 +73,7 @@ import { TillDeviceEquipment } from "./screens/till-device-equipment.js";
 import type { DraftScope } from "@waitron/ui";
 import { TillLeaveController } from "./till-leave.js";
 import "./screens/till-find-bill-screen.js";
+import { showSettledCounter } from "./screens/find-bill-open.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
@@ -2816,7 +2817,8 @@ export class TillApp extends TillStartup {
         await this.updateComplete;
         if (session === this.#operatorSession && request === this.#counterOfferRequest)
           this.renderRoot.querySelector("till-counter-screen")?.openBasket("menu");
-      } else if (order && this.activeTabKey === "counter") void this.#loading.openFromFloor(order);
+      } else if (order?.type === "open-settled-counter") await showSettledCounter(this, order);
+      else if (order && this.activeTabKey === "counter") void this.#loading.openFromFloor(order);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
     }
@@ -6243,6 +6245,7 @@ export class TillApp extends TillStartup {
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
         @park-order=${(event: Event) => void this.#counterPlacement.hold(event)}
+        @open-settled-counter=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, true, false, event))}
         @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
