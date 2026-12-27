@@ -330,11 +330,23 @@ describe("the link from a kitchen ticket to its bill and station", () => {
       }),
     );
     const before = (await links()).length;
-
-    await inTx(async (tx) => {
-      await reprintOrderTickets(tx, v.cfg, s.tabId);
-      await reprintOrderTickets(tx, v.cfg, checkId);
+    const original = (await links())[0]!.printJobId;
+    const readOriginal = async () =>
+      (await db.select().from(printJobs).where(eq(printJobs.id, original)))[0]!;
+    await setJob(original, {
+      attempts: 6,
+      createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
     });
+    await inTx((tx) => reprintOrderTickets(tx, v.cfg, s.tabId));
+    expect((await readOriginal()).status).toBe("queued");
+    await inTx((tx) => reprintOrderTickets(tx, v.cfg, checkId));
+    expect(await readOriginal()).toMatchObject({
+      status: "failed",
+      lastError: "print_job.moved",
+      nextAttemptAt: null,
+    });
+    await setJob((await links()).at(-1)!.printJobId, exhausted);
+    expect((await readOriginal()).status).toBe("failed");
 
     expect(
       (await links()).slice(before).map((row) => [row.workingOrderId, row.stationId, row.reprint]),

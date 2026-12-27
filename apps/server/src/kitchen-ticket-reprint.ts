@@ -1,5 +1,6 @@
 import { type Transaction, workingOrderLines, ticketItems } from "@waitron/db";
-import { eq, and, isNotNull, isNull } from "drizzle-orm";
+import { endMovedPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
+import { sql, eq, and, isNotNull, isNull } from "drizzle-orm";
 import { inIds } from "./in-ids.js";
 import { enqueueKitchenJobs } from "./kitchen-ticket-enqueue.js";
 import { type FiredItem, readStations } from "./kitchen-ticket-items.js";
@@ -12,6 +13,8 @@ import {
   type PaperRest,
 } from "./kitchen-ticket-plan.js";
 import { printerMappings } from "./kitchen-ticket-printers.js";
+import { JOBS_WAITING_MS } from "./print-job-trouble.js";
+import { kitchenWork } from "./kitchen-ticket-state.js";
 import { joinKitchenTickets } from "./kitchen-ticket.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -180,7 +183,41 @@ export async function reprintOrderTickets(
     same.stationIds = [...new Set([...same.stationIds, ...hold.stationIds])];
     same.lineIds = [...new Set([...same.lineIds, ...hold.lineIds])];
   }
-  await enqueueKitchenJobs(tx, orderId, jobs, true);
+  const copies = await enqueueKitchenJobs(tx, orderId, jobs, true);
+  if (!copies.length) return;
+  // One ticket can span bills. Earlier Reprints of the other bills still count, even if they failed.
+  const covered = tx.execute<{ id: string; createdAt: string }>(sql`
+    with sources as (
+      select distinct old.print_job_id as id from kitchen_print_job_lines fresh
+      join kitchen_print_job_lines old on old.working_order_line_id = fresh.working_order_line_id
+      where fresh.print_job_id in (select value from json_each(${JSON.stringify(copies)}))
+    )
+    select j.id, j.created_at as createdAt from sources s join print_jobs j on j.id = s.id or j.resend_of = s.id
+    where (j.status = 'queued' or (j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}))
+      and j.id not in (select value from json_each(${JSON.stringify(copies)}))
+      and not exists (
+        select 1 from kitchen_print_job_lines l
+        join working_order_lines on working_order_lines.id = l.working_order_line_id
+        join working_orders on working_orders.id = working_order_lines.working_order_id
+        join ticket_items on ticket_items.working_order_line_id = l.working_order_line_id
+        where l.print_job_id = s.id and ${kitchenWork()} and not exists (
+          select 1 from kitchen_print_job_lines carried
+          join kitchen_print_jobs link on link.print_job_id = carried.print_job_id
+          join print_jobs copy on copy.id = carried.print_job_id
+          where carried.working_order_line_id = l.working_order_line_id
+            and link.station_id = ticket_items.station_id and link.reprint = 1
+            and copy.rowid > j.rowid
+        )
+      )`);
+  // Keep an existing warning until the copy prints, without raising one for fresh paper.
+  for (const { id, createdAt } of covered.rows) {
+    if (reprintedAt.getTime() - Date.parse(createdAt) > JOBS_WAITING_MS)
+      await endMovedPrintJob(tx, id);
+    else
+      tx.execute(
+        sql`update print_jobs set status = 'skipped', next_attempt_at = null where id = ${id}`,
+      );
+  }
 }
 /**
  * Each station printer a reprint gives both fired and held work, as one paper: the rest of the order
