@@ -2774,6 +2774,24 @@ describe("dashboard-app", () => {
     expect(countH1(el)).toBe(1);
   });
 
+  it.each([false, true])("offers Add invoice with purchase.manage = %s", async (allowed) => {
+    history.replaceState(null, "", "/purchases");
+    const api = stubApi({
+      getMe: vi.fn().mockResolvedValue(venueViewer(allowed ? ["purchase.manage"] : [])),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await expect
+      .poll(() => purchases(el)?.shadowRoot?.querySelector("[data-test=no-invoices]"))
+      .toBeTruthy();
+    const root = purchases(el)!.shadowRoot!;
+    const add = root.querySelector<HTMLElement>("[data-test=add-purchase]");
+    expect(Boolean(add)).toBe(allowed);
+    if (allowed) {
+      add!.click();
+      await expect.poll(() => root.querySelector("dashboard-purchase-form")?.open).toBe(true);
+    }
+  });
+
   it("navigates to the purchases screen", async () => {
     const api = stubApi({ listStaff: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });

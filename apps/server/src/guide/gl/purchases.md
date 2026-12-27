@@ -4,6 +4,8 @@ Rexistra a factura do provedor en **Compras** para incluír a desagregación do 
 
 ## Rexistra unha factura {#enter-invoice}
 
+Necesitas **Xestiona compras** para engadir unha factura.
+
 Escolle **Engade unha factura** e copia da factura o NIF e o nome do provedor, o número da factura
 e a data de emisión. Introduce a data en que a recibiches, o total e cada liña da desagregación
 do IVE. Usa como máximo dous decimais en cada importe. Corrixe as cifras resaltadas antes de gardar.

@@ -205,6 +205,16 @@ afterEach(cleanupWidgets);
 describe("purchase addresses", () => {
   const address = "/purchases/purchase/pi-1";
 
+  it("keeps a copied invoice closed without Manage purchases even with a loaded list", async () => {
+    history.replaceState(null, "", address);
+    const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {
+      api: stubApi(),
+      canManage: false,
+    });
+    await expect.poll(() => list(el)?.invoices).toEqual(invoices);
+    expect(form(el).open).toBe(false);
+  });
+
   it("opens a copied purchase over the list and closes to Purchases in place", async () => {
     history.replaceState(null, "", address);
     const { el } = await mountWidget<PurchasesScreen>("dashboard-purchases-screen", {

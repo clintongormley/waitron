@@ -62,6 +62,7 @@ export class PurchasesScreen extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) canManage = true;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -379,9 +380,16 @@ export class PurchasesScreen extends LitElement {
       ${phoneRowLayoutProbe}
       <div class="heading">
         <h1 tabindex="-1">${t("purchase.title")}</h1>
-        <wt-button variant="primary" data-test="add-purchase" @click=${() => this.#openForm()}
-          >${t("purchase.add")}</wt-button
-        >
+        ${
+          this.canManage
+            ? html`<wt-button
+                variant="primary"
+                data-test="add-purchase"
+                @click=${() => this.#openForm()}
+                >${t("purchase.add")}</wt-button
+              >`
+            : nothing
+        }
       </div>
       ${this.#listRefusal.render(
         this.listRefusalKey === null ? null : codeMessage(this.listRefusalKey),
@@ -415,7 +423,7 @@ export class PurchasesScreen extends LitElement {
       ${this.#renderDeleteDialog()}
 
       <dashboard-purchase-form
-        .open=${this.formOpen}
+        .open=${this.canManage && this.formOpen}
         .opener=${this.#formOpener}
         .invoice=${this.editingInvoice}
         .invoices=${invoices ?? []}
