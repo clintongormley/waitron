@@ -411,7 +411,7 @@ export const kitchenBoardStyles = css`
   }
 
   .overview:not(:has(li)) {
-    padding-block: var(--wt-space-2);
+    display: none;
   }
 
   .overview-row {

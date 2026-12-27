@@ -1,3 +1,4 @@
+import { pressBack } from "../test/window-back.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import {
   spanishCoffeesWord,
@@ -66,6 +67,7 @@ import {
   recoveryLink,
   ham,
   heldSummary,
+  startOnMenu,
   parkedAtCounter,
   floorZone,
   freeTable,
@@ -281,13 +283,11 @@ describe("till-app", () => {
     c.store.addProduct(coffee, "1");
     await el.updateComplete;
 
+    const id = c.store.id;
     emit(c, "place-order", {});
     await flush(el);
 
-    expect(updateWorkingOrder).toHaveBeenCalledWith(
-      c.store.id,
-      expect.objectContaining({ revision: 0 }),
-    );
+    expect(updateWorkingOrder).toHaveBeenCalledWith(id, expect.objectContaining({ revision: 0 }));
   });
 
   it("a save refused as out of date reloads the order and says it changed on another till, paying nothing", async () => {
@@ -841,8 +841,8 @@ describe("till-app", () => {
       undefined,
     );
 
-    emit(counter, "new-sale");
-    await flush(el);
+    await pressBack(el, () => emit(counter, "new-sale"));
+    await startCounterBasket(el);
     await retrieve();
     counter.store.setLineQuantity(0, "1");
     emit(counter, "park-order", { label: undefined });
@@ -5154,9 +5154,14 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       await el.updateComplete;
       if (write === "a sale") emit(c, "confirm-payment", { method: "cash", amount: "5" });
       if (write === "a card sale") emit(c, "collect-card", {});
+      if (write === "a place" || write === "a collect") startOnMenu();
+      const id = c.store.id;
       if (write === "a place" || write === "a collect") emit(c, "place-order");
       await flush(el);
       if (write === "a collect") {
+        currentApi.retrievePlacedOrder = vi.fn().mockResolvedValue(placedRead(id));
+        dispatchPay(c, c, id);
+        await flush(el);
         emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
         await flush(el);
       }
@@ -5589,9 +5594,10 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     const placed = await counterWaiting({ ...invoiceFirst, listCounterWaiting });
     placed.c.store.addProduct(coffee, "2");
     await placed.el.updateComplete;
+    startOnMenu();
     emit(placed.c, "place-order");
     await flush(placed.el);
-    expect(listCounterWaiting).toHaveBeenCalledTimes(2);
+    expect(listCounterWaiting).toHaveBeenCalledTimes(3);
 
     cleanupWidgets();
     const afterSale = vi.fn().mockResolvedValue([]);

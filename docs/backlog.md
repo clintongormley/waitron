@@ -461,7 +461,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
   Counter baskets now park on leaving for the floor or signing out. You can see the order number
   in the Parked list. At a counter you can pay now
-  or send the order unpaid. The counter setting picks the main button. In **This device**, you can start on **Menu** even without a counter.
+  or send the order unpaid. The counter setting picks the main button. New devices start on **Menu** even without a counter. Choose **Tables** under **This device** to change where you start.
   With several counters and no saved counter, Send and Pay return you to a blank order
   in the starting zone or the first selected zone. Tap **Tables** for
   **All zones** or **Bills** for open bills by room. **Menu** starts an unplaced order even

@@ -236,7 +236,7 @@ it.each(["identifierType", "identifierCountryCode", "unchanged"])(
       ["wo-9", null],
       ["wo-9", null],
     ]);
-    expect(counter(el).stage).toBe("collect");
+    expect(counter(el).store.lines).toHaveLength(0);
   },
 );
 it.each(["identifierType", "identifierCountryCode"])(

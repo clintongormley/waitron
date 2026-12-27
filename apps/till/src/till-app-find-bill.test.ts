@@ -58,6 +58,7 @@ import {
   alertShown,
   openTable,
   counterOrderAfterCard,
+  sendCounterAndReopen,
   ticket,
   printAgain,
   selectTab,
@@ -322,7 +323,7 @@ describe("A737 Find a bill page", () => {
     counter.store.addProduct(coffee, "2");
     const orderId = counter.store.id;
     await el.updateComplete;
-    emit(counter, "place-order");
+    await sendCounterAndReopen(el);
     await expect.poll(() => tenderPay(el).stage).toBe("collect");
     const collectPath = location.pathname;
 

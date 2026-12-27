@@ -4647,10 +4647,14 @@ describe("an ended menu still offered to a table that ordered during its period"
     });
 
     it("keeps a Counter order's menu until it is sent and the next sale starts", async () => {
+      let atSend: ReturnType<typeof rowNames> | undefined;
       const el = await heldCounter(
         {
           parkOrder: vi.fn().mockResolvedValue({ id: "wo-new", orderNumber: 7 }),
-          placeOrder: vi.fn().mockResolvedValue({ id: "wo-new", status: "placed" }),
+          placeOrder: vi.fn(async () => {
+            atSend = rowNames(switcherOf(counterScreen(el).shadowRoot!));
+            return { id: "wo-new", status: "placed" };
+          }),
           askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
         },
         "ticket_then_pay",
@@ -4660,10 +4664,8 @@ describe("an ended menu still offered to a table that ordered during its period"
       await flush(el, 6);
 
       expect(api.placeOrder).toHaveBeenCalledOnce();
-      expect(rowNames(switcherOf(counter.shadowRoot!))).toEqual(["Lunch", "Breakfast menu"]);
-
-      emit(counter, "new-sale");
-      await flush(el);
+      expect(atSend).toEqual(["Lunch", "Breakfast menu"]);
+      expect(counter.store.lines).toHaveLength(0);
       emit(counter.shadowRoot!.querySelector("till-counter-floor")!, "counter-new-order");
       await flush(el);
 

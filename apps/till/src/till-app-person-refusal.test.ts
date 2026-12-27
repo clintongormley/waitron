@@ -488,10 +488,10 @@ let localeBefore: string;
 beforeEach(() => {
   localeBefore = currentLocale();
   setLocale("en");
-  localStorage.clear();
 });
 afterEach(() => {
   cleanupWidgets();
+  localStorage.clear();
   setLocale(localeBefore);
 });
 

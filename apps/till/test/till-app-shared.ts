@@ -1,3 +1,4 @@
+import { pressBack, reopenSentOrder } from "./window-back.js";
 import { moveTitle } from "../src/widgets/held-orders.js";
 import { appRefusals, receiptLine } from "./order-refusal.js";
 import { spanishHam, spanishHamForCustomer, spanishCharcuterie } from "./i18n/till-app-text.js";
@@ -173,6 +174,22 @@ export function counterOrderAfterCard(id: string): HeldOrder {
     lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
   };
 }
+export async function sendCounterAndReopen(el: TillApp, over: Partial<HeldOrder> = {}) {
+  const c = counter(el)!;
+  const id = c.store.id;
+  currentApi.retrievePlacedOrder = vi.fn().mockResolvedValue({
+    ...counterOrderAfterCard(id),
+    serviceMode: "ticket_then_pay",
+    ...over,
+  });
+  await pressBack(el, () => emit(c, "place-order"));
+  await reopenSentOrder(el, id);
+}
+
+export function startOnMenu() {
+  localStorage.removeItem("waitron.orderStart." + JSON.stringify([location.origin, "till-dev"]));
+}
+
 export const ticket = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTicketView>("till-ticket-view, till-settlement-document-dialog");
 export function closeTicket(el: TillApp): void {
@@ -183,8 +200,7 @@ export function closeTicket(el: TillApp): void {
   );
 }
 export async function openFiledReceipt(el: TillApp): Promise<void> {
-  closeTicket(el);
-  await flush(el);
+  await pressBack(el, () => closeTicket(el));
   emit(shell(el)!, "find-bill");
   await flush(el);
   const view = el.shadowRoot!.querySelector("till-find-bill-screen")!;

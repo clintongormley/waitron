@@ -1059,6 +1059,9 @@ read. Table actions wait for a fresh read.
 
 ## Take an order before choosing a table {#order-first}
 
+If your device serves just one counter and no tables, **Send** goes straight to that counter.
+Otherwise, to use **Custom item**, start the order from the counter list.
+
 If you start in **Menu** without a table, tap **Send** when you know where the order goes.
 A dish picked from a set menu can only go to a table, bill or counter that has it in the same set menu.
 
@@ -1872,11 +1875,13 @@ A device shows every zone its profile allows. If you only work the terrace, the 
 the way, so you can choose which zones this device shows and which one it opens on.
 On **Tables** or **Counter**, open **More** and **This device**, then tap **Choose zones**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
-over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
+over the profile's starting zone. If you start on **Menu** and have one counter, its menu opens
+even if you chose a room under **Opens first**.
+If you start on **Tables** and neither is set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-If you take one order after another, open **More** → **This device** and choose **Menu**
-under **Starts on**. With several counters, choose **Counter for named orders** and pick the one
+**Menu** is selected by default under **More** → **This device** → **Starts on**.
+With several counters, choose **Counter for named orders** and pick the one
 you use. With one counter, the till uses it automatically. You get a fresh menu when you sign in
 and after you send or finish taking payment for a counter order. Choose **Tables** to see the
 counter list after each order instead.

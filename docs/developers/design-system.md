@@ -1615,7 +1615,8 @@ themselves: the name on a blank plan does, and on the way in the page replaces t
 Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
 leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
 chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
-From 800 px wide, the four buttons share the rightmost 420 px of the bar. On smaller screens they
+From 800 px wide, the buttons line up with the order column at the right, 420 px across in landscape
+and 400 px in portrait. On smaller screens they
 share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.
 
 Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
@@ -2576,7 +2577,7 @@ Give it the card’s bills, band and age timestamp, its content and any actions.
 The template pairs each joined bill’s place and numbers, draws
 its whole border and duration label, and adds a divider when an action is present. Use `wt-button` with class `card-action` for the main 64 px button below the dishes. Use `card-action-secondary` for Move to keep its smaller type at the same height. Fire and Ready are primary. Start has a dark or light outline to match the text. On Station, put each dish’s button in the same space as Undo when the card has several rows. Keep the heading and dish names plain. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
-`overviewList` shows the kitchen name at 19 px and the quantity to make at 24 px. The 15 px held label sits below the count alongside the second line of a wrapped name. Below 208 px, it takes its own line. These sizes scale with the base text size.
+`overviewList` shows the kitchen name at 19 px and the quantity to make at 24 px. The 15 px held label sits below the count alongside the second line of a wrapped name. Below 208 px, it takes its own line. These sizes scale with the base text size. An empty list takes up no space.
 
 Pass the name and colour maps keyed by station ID to `overviewList`. It draws a labelled dot for
 each ID in the row’s `stationIds`. A missing colour uses a muted dot and a neutral tag.

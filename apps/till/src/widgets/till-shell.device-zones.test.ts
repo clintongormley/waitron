@@ -670,7 +670,9 @@ it.each([
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
       } else {
         const divider = getComputedStyle(footer, "::after");
-        expect([divider.insetInlineStart, divider.insetInlineEnd]).toEqual(["-8px", "-8px"]);
+        const bar = footer.getBoundingClientRect();
+        expect(bar.left + parseFloat(divider.insetInlineStart)).toBe(0);
+        expect(bar.right - parseFloat(divider.insetInlineEnd)).toBe(width);
         expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
         expect(sheet.getBoundingClientRect().right).toBeCloseTo(
           trigger.getBoundingClientRect().right,

@@ -3739,10 +3739,11 @@ describe("till-app", () => {
       closeTicket(el);
       await flush(el);
       expect(selected(el)).toBe("cat-drinks");
+      await pageEntry(/^\/app\/tabs\/counter$/);
+      expect(pushHistory).not.toHaveBeenCalled();
+      await startCounterBasket(el);
       shownMenuIs(el, "cat-drinks", "Bebidas");
       expect(gridNames(el)).toEqual(["Cerveza"]);
-      expect(pushHistory).not.toHaveBeenCalled();
-      expect(location.pathname).toBe("/app/tabs/counter");
     });
 
     it("keeps the last menu when the basket is parked", async () => {

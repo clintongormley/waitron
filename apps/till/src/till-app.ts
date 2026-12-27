@@ -803,7 +803,6 @@ export class TillApp extends TillStartup {
     super.disconnectedCallback();
   }
 
-  /** The one basket the whole flow shares. A stable reference (widgets subscribe to it directly). */
   readonly #store = new WorkingOrderStore();
   readonly #editRefusal = new EditRefusalBand(this.#store, {
     shown: () => this.errorKey,
@@ -1460,9 +1459,7 @@ export class TillApp extends TillStartup {
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
-  /** Bumped when the waiter goes back to the floor, starts opening a table, selects a tab that hides
-   * the order, or logs out, so an answer to a request sent before can tell the order has been left
-   * while {@link activeTabId} still names it. Paying the tab does not bump it. */
+  /** An active tab can still name an order the waiter has left. */
   get #orderVisit(): number {
     return this.#orderVisitNumber;
   }
@@ -1474,10 +1471,8 @@ export class TillApp extends TillStartup {
     this.lateSendApproval = null;
   }
   #orderVisitNumber = 0;
-  /** The {@link #orderVisit} on which the order in {@link activeTabId} was last shown by opening its
-   * table or selecting the tab that holds it. */
+  /** The last visit that showed the active tab’s order. */
   #shownOnVisit = 0;
-  /** Lets a late reply detect a logout or server switch. */
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
   /** The person the server session now belongs to, and so the person any draft save goes in as. It
@@ -2573,6 +2568,7 @@ export class TillApp extends TillStartup {
   });
 
   override updated(changed: PropertyValues): void {
+    this.openInitialMenuWhenReady();
     this.#tableReads.afterWindowChange(changed);
     const floorChanged = changed.has("floorAllZones") || changed.has("activeTabKey");
     if (floorChanged && this.activeTabKey === "floor") tabs.rememberAllZones(this.floorAllZones);
@@ -2725,7 +2721,6 @@ export class TillApp extends TillStartup {
   #refreshAfterWrite(list: RefreshList, messageKey: StringKey): Promise<void> {
     return this.#counterListRefresh.refreshAfterWrite(list, messageKey);
   }
-
   #refreshListsAfterWrite(
     session: number,
     reads: readonly (readonly [RefreshList, StringKey])[],
@@ -2736,7 +2731,6 @@ export class TillApp extends TillStartup {
   #tableMenuActive(): boolean {
     return !this.tableOpening && this.#orderScreenShown();
   }
-
   #orderScreenShown(): boolean {
     return this.drill?.kind === "table-order" || this.#activeTab() === this.#tableOrderTabKey();
   }
@@ -2749,7 +2743,6 @@ export class TillApp extends TillStartup {
   #handheld(): boolean {
     return this.formFactor === "phone-portrait";
   }
-
   #canOpenCounterZone(zoneId: string, history = false, order?: Event | "new"): boolean {
     if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
     const nav = this.#deviceNavigation();
@@ -2794,7 +2787,10 @@ export class TillApp extends TillStartup {
     const from = this.#handheld() ? pageAddress() : undefined;
     const allZones = this.floorAllZones;
     const floorZoneChoice = this.#floorZoneChoice;
+    const [visit, drill, href] = [this.#orderVisit, this.drill, location.href];
     const current = () =>
+      (order !== "new" ||
+        (visit === this.#orderVisit && drill === this.drill && href === location.href)) &&
       request === this.#counterOfferRequest &&
       floorZoneChoice === this.#floorZoneChoice &&
       session === this.#operatorSession &&
@@ -2817,8 +2813,10 @@ export class TillApp extends TillStartup {
         context.serviceMode === "table_tab" ? "ticket_then_pay" : context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      if (order === "new" || (order && context.serviceMode === "table_tab"))
-        this.#store.unplaced = true;
+      if (order === "new") {
+        const nav = this.#deviceNavigation();
+        this.#store.unplaced = nav?.counterZoneIds.length !== 1 || nav.floorZoneIds.length > 0;
+      } else if (order && context.serviceMode === "table_tab") this.#store.unplaced = true;
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
@@ -6596,6 +6594,8 @@ export class TillApp extends TillStartup {
                     ? keyed(
                         currentLocale(),
                         html`<till-shell
+                          @pointerdown=${this.cancelInitialMenu}
+                          @keydown=${this.cancelInitialMenu}
                           .modeLabel=${label}
                           .formFactor=${shellFormFactor}
                           .activeScreen=${signingIn ? openingScreen : this.activeTabKey}

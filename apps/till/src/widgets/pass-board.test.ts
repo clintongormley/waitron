@@ -763,6 +763,17 @@ describe("A773 pass board widget", () => {
     collapsed: [],
   };
 
+  it.each([390, 1280])(
+    "keeps the empty Overview heading without an empty card at %i px",
+    async (width) => {
+      await page.viewport(width, 900);
+      const el = await mountBoard({ board: passBoard({ overview: [] }), columns: allShown });
+      const column = root(el).querySelector('[data-column="overview"]')!;
+      expect(column.querySelector("[data-column-count]")!.textContent!.trim()).toBe("0");
+      expect(column.querySelector("[data-overview]")!.getBoundingClientRect().height).toBe(0);
+    },
+  );
+
   it("draws Overview's rows from the pass's own dishes, including held quantities, when it is shown", async () => {
     const board = passBoard({ toFire: [toFireCard], overview: overviewFacts });
     const el = await mountBoard({ board, columns: allShown });

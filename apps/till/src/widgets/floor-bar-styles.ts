@@ -1,6 +1,6 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
-import { ORDER_COLUMN_WIDTH, orderColumnWidth } from "../screens/order-column-styles.js";
+import { orderColumnWidth } from "../screens/order-column-styles.js";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
@@ -154,6 +154,11 @@ export const floorBarStyles = css`
   }
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
+  @media ${unsafeCSS(POS_WIDE)} and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .shell:has(> [data-wide-floor-controls]) > .region {
+      margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+    }
+  }
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
     .shell:has(> [data-room-title]) > .region {
       margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
@@ -291,10 +296,15 @@ export const floorBarStyles = css`
     padding: 0;
   }
   @media ${unsafeCSS(POS_WIDE)} {
+    ${orderColumnWidth(".floor-controls")}
+    .floor-controls:not([part="order-controls"]):has(> .floor-bar.navigation) {
+      margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+      --order-bar-bleed: 0px;
+    }
     .floor-controls > .floor-bar.navigation {
       padding-left: max(
         var(--wt-space-4),
-        calc(100% - ${ORDER_COLUMN_WIDTH.sideways}px + var(--wt-space-4)),
+        calc(100% - var(--order-column-width) + var(--wt-space-4)),
         env(safe-area-inset-left)
       );
     }

@@ -1,3 +1,4 @@
+import { counterOrderAfterCard, parkedAtCounter } from "../test/till-app-shared.js";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
 import { zone as floorZone } from "../test/party-app-fixture.js";
@@ -5469,14 +5470,22 @@ describe("till-app logout while a request is waiting for the server", () => {
     expect(api.listCounterWaiting).toHaveBeenCalledTimes(waitingReads);
   });
 
-  it("continues to collection after sending an order saved as pay-first", async () => {
+  it("reopens and pays a sent pay-first order from the counter list", async () => {
     let answer!: () => void;
+    const waiting = vi.fn().mockResolvedValue([]);
     const { el } = await mountApp({
+      listCounterWaiting: waiting,
+      retrievePlacedOrder: vi.fn(counterOrderAfterCard),
+      listZoneOffers: vi.fn(async () =>
+        zoneOffers({ menus: [defaultMenu], products: [coffee] }, "zone-counter"),
+      ),
+      collectOrder: vi.fn().mockResolvedValue(saleResult),
       parkOrder: vi.fn().mockResolvedValue({ serviceMode: "prepay" }),
       placeOrder: vi.fn(() => new Promise<void>((resolve) => (answer = resolve))),
     });
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
+    const id = c.store.id;
+    c.store.addProduct(c.products[0]!, "2");
     emit(c, "place-order");
     await flush(el);
     expect(api.parkOrder).toHaveBeenCalledOnce();
@@ -5485,10 +5494,38 @@ describe("till-app logout while a request is waiting for the server", () => {
     expect(
       foot.querySelector('[data-foot="send"]')!.shadowRoot!.querySelector("wt-spinner"),
     ).toBeVisible();
+    waiting.mockResolvedValue([
+      {
+        id,
+        zoneId: "zone-counter",
+        orderNumber: 5,
+        label: "Pat",
+        total: "3.00",
+        openedAt: parkedAtCounter.openedAt,
+        movableDishes: [],
+        items: [],
+        status: "placed",
+        serviceMode: "prepay",
+        collectedAt: null,
+        counts: { ...parkedAtCounter.counts, waiting: 2 },
+      },
+    ]);
     answer();
+    await flush(el);
+    await page.getByRole("button", { name: /Pat/ }).click({ timeout: 2000 });
     await flush(el);
     expect(c.orderFlow).toBe("ticket_then_pay");
     expect(c.stage).toBe("collect");
+    emit(c, "collect-order", { method: "cash", amount: "3" });
+    await flush(el);
+    expect(api.collectOrder).toHaveBeenCalledWith(
+      id,
+      { method: "cash", amount: "3" },
+      undefined,
+      null,
+      null,
+    );
+    expect(ticket(el)?.result).toBe(saleResult);
   });
 
   it("does not reload the waiting list for a place answered after sign-out", async () => {

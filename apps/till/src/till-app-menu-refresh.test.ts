@@ -1,3 +1,4 @@
+import { reopenSentOrder } from "../test/window-back.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { idleLiveReadFor, showCounterMenu } from "./widgets/test-helpers.js";
@@ -4274,8 +4275,11 @@ it("drops an answer about the copies of an order placed since they were asked fo
     placeOrder: vi.fn().mockResolvedValue({}),
     updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 7 }),
   });
+  api.retrievePlacedOrder = vi.fn().mockResolvedValue(heldDaily(dailyCopy(hakeDish({ fish: {} }))));
   emit(counter(el), "place-order");
-  await vi.waitFor(() => expect(counter(el).stage).toBe("collect"));
+  await flush(el);
+  await reopenSentOrder(el, "held-order");
+  expect(counter(el).stage).toBe("collect");
   const line = store.lines[0]!;
   expect(line.product.allergens).toEqual({ fish: {} });
 
@@ -4360,7 +4364,7 @@ it.each(["cleared", "opened again", "left for another operator", "sent unpaid", 
     else if (end === "opened again") await retrieve();
     else if (end === "sent unpaid") {
       emit(counter(el), "place-order");
-      await vi.waitFor(() => expect(counter(el).stage).toBe("collect"));
+      await vi.waitFor(() => expect(store.lines).toHaveLength(0));
     } else if (end === "read elsewhere") el.api = { ...el.api } as unknown as TillApi;
     else {
       emit(counter(el), "logout");

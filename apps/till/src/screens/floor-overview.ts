@@ -1,3 +1,4 @@
+import { orderColumnWidth } from "./order-column-styles.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { parkedDetail, parkedRowStyles } from "../widgets/parked-row.js";
 import { parkedTime } from "../state/counter-zone-summaries.js";
@@ -228,10 +229,12 @@ export const floorOverviewStyles = css`
     cursor: pointer;
   }
 
+  ${orderColumnWidth("[data-floor-columns]")}
   [data-floor-columns] {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 1fr) min(44%, var(--wt-till-ticket-column-width));
+    grid-template-columns: minmax(0, 1fr) var(--order-column-width);
+    margin-inline-end: calc(-1 * var(--wt-space-3));
     grid-template-rows: minmax(0, 1fr);
     min-block-size: 0;
     gap: var(--wt-space-4);
@@ -239,6 +242,9 @@ export const floorOverviewStyles = css`
   }
   .floor-work {
     ${cardFrameStyles}
+    border-inline-end: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
     min-block-size: 0;
     padding: 0;
     overflow-y: auto;

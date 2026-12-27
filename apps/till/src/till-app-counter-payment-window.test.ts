@@ -2,7 +2,14 @@ import { SessionActivity } from "./session-activity.js";
 import { navigate } from "../test/floor-navigation.js";
 import { TillNavigation } from "./till-navigation.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
+import {
+  openDialogs,
+  pageEntry,
+  reopenSentOrder,
+  pressBack,
+  pressForward,
+  settledAt,
+} from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appRefusals, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
@@ -927,15 +934,15 @@ async function sentLunch(onlyDish = false) {
   await flush(el);
   const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
   await startCounterBasket(el);
-  const counterPath = location.pathname;
   counter.store.addProduct(product, "1");
   await flush(el);
   emit(counter, "place-order");
   await flush(el, 6);
+  await reopenSentOrder(el, id);
   expect(api.placeOrder).toHaveBeenCalledWith(id, null);
   expect(counter.stage).toBe("collect");
   expect(counter.roundNumber).toBe(7);
-  const collectPath = `${counterPath}/collect/${id}`;
+  const collectPath = `/app/tabs/counter/collect/${id}`;
   expect(location.pathname).toBe(collectPath);
   const basket = counter.shadowRoot!.querySelector("till-basket")!;
   await basket.updateComplete;
@@ -1313,6 +1320,7 @@ it.each([
     if (sendFirst) {
       emit(counter, "place-order");
       await flush(el, 6);
+      await reopenSentOrder(el, id);
       expect(api.placeOrder).toHaveBeenCalledWith(id, null);
       expect(counter.stage).toBe("collect");
     }
@@ -1321,7 +1329,7 @@ it.each([
     expect(dialog(el)!.lines.map((row) => [row.lineId, row.quantity])).toEqual([["dish-1", "2"]]);
     expect(api.getTabLines).toHaveBeenCalledTimes(2);
     expect(api.retrieveWorkingOrder).toHaveBeenCalledOnce();
-    expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
+    expect(api.retrievePlacedOrder).toHaveBeenCalledTimes(sendFirst ? 1 : 0);
   },
 );
 
@@ -1567,6 +1575,7 @@ it("a Counter order sent after another order was parked lists its own dishes in 
   await flush(el);
   emit(counter, "place-order");
   await flush(el, 6);
+  await reopenSentOrder(el, id);
   expect(counter.stage).toBe("collect");
   expect(counter.store.id).toBe(id);
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
@@ -4628,6 +4637,7 @@ it.each([
     if (sendFirst) {
       emit(counter, "place-order");
       await flush(el, 6);
+      await reopenSentOrder(el, id);
       expect(counter.stage).toBe("collect");
     }
     expect(counter.store.lines.map(quantityLabel)).toEqual(["1 ea"]);
@@ -4643,7 +4653,7 @@ it.each([
   },
 );
 
-it("Items is available as soon as Place succeeds, while Waiting is still being read", async () => {
+it("Items is available on reopening a sent order, while Waiting is still being read", async () => {
   let id = "";
   let sent = false;
   let answerWaiting!: () => void;
@@ -4717,6 +4727,7 @@ it("Items is available as soon as Place succeeds, while Waiting is still being r
   await flush(el);
   emit(counter, "place-order");
   await flush(el, 6);
+  await reopenSentOrder(el, id);
   expect(counter.stage).toBe("collect");
   expect(counter.counterWaiting).toEqual([]);
 

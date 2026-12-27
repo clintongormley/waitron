@@ -37,7 +37,7 @@ import {
 import { page, userEvent } from "vitest/browser";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatMoney } from "@waitron/shared";
-import { mountWidget } from "./widgets/test-helpers.js";
+import { mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { currentLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -66,6 +66,7 @@ import {
   heldSummary,
   diskStopEquipment,
   counterOrderAfterCard,
+  sendCounterAndReopen,
   ticket,
   closeTicket,
   printAgain,
@@ -960,6 +961,7 @@ describe("till-app", () => {
       closeTicket(el);
       await flush(el);
 
+      await startCounterBasket(el);
       await tenderPay(el).updateComplete;
       const card = tenderPay(el).shadowRoot!;
       expect(card.querySelector(".collecting")).toBeNull();
@@ -1452,7 +1454,7 @@ describe("till-app", () => {
       expect(currentApi.getStationQueue).not.toHaveBeenCalled();
     });
 
-    it("place-order (fresh basket): parks then places and moves to the collect stage, and reads no kitchen queue", async () => {
+    it("parks then places a fresh basket and reopens for collection without reading the kitchen queue", async () => {
       const { el } = await mountApp({
         zonePolicy: { serviceMode: "ticket_then_pay" },
         getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
@@ -1463,8 +1465,7 @@ describe("till-app", () => {
       const id = c.store.id;
       expect(c.store.persisted).toBe(false); // a fresh walk-up basket, never parked
 
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       expect(currentApi.parkOrder).toHaveBeenCalledWith({
         dining: "eat_in",
@@ -1475,7 +1476,7 @@ describe("till-app", () => {
       expect(currentApi.placeOrder).toHaveBeenCalledWith(id, null);
       expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
       expect(c.store.persisted).toBe(true); // marked persisted after the successful park
-      expect(tenderPay(el).stage).toBe("collect"); // Place → Collect
+      expect(tenderPay(el).stage).toBe("collect");
       expect(counter(el)).not.toBeNull(); // stays on the counter (no ticket for a mere place)
       expect(ticket(el)).toBeNull();
       expect(currentApi.getStationQueue).not.toHaveBeenCalled();
@@ -1490,8 +1491,7 @@ describe("till-app", () => {
       });
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
       expect(tenderPay(el).stage).toBe("collect");
 
       emit(c, "collect-card", {});
@@ -1516,8 +1516,7 @@ describe("till-app", () => {
       expect(c.store.persisted).toBe(true);
       expect(c.store.dirty).toBe(false); // retrieved but never edited
 
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       expect(currentApi.parkOrder).not.toHaveBeenCalled();
       expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
@@ -1545,8 +1544,7 @@ describe("till-app", () => {
       c.store.addProduct(coffee, "1"); // the edit AFTER retrieve → the basket is dirty
       await el.updateComplete;
 
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       expect(currentApi.parkOrder).not.toHaveBeenCalled();
       expect(updateWorkingOrder).toHaveBeenCalledWith("wo-1", {
@@ -1798,8 +1796,7 @@ describe("till-app", () => {
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
       const id = c.store.id;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
       expect(tenderPay(el).stage).toBe("collect");
       const push = vi.spyOn(history, "pushState");
       onTestFinished(() => push.mockRestore());
@@ -2740,8 +2737,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2766,8 +2762,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2788,8 +2783,7 @@ describe("till-app", () => {
         const c = await toCounter(el);
         c.store.addProduct(coffee, "2");
         await el.updateComplete;
-        emit(c, "place-order");
-        await flush(el);
+        await sendCounterAndReopen(el);
         emit(counter(el)!, "collect-order", tender);
         await flush(el);
         return alertShown(el)!.textContent!;
@@ -2840,8 +2834,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2865,8 +2858,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2891,8 +2883,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2921,8 +2912,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2944,8 +2934,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -2971,8 +2960,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" }); // first — awaits
       await el.updateComplete;
@@ -3000,8 +2988,7 @@ describe("till-app", () => {
       const c = await toCounter(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
-      emit(c, "place-order");
-      await flush(el);
+      await sendCounterAndReopen(el);
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
       expect(ticket(el)).not.toBeNull();
@@ -3011,6 +2998,7 @@ describe("till-app", () => {
       );
       await flush(el);
 
+      await startCounterBasket(el);
       expect(tenderPay(el).stage).toBe("order");
     });
 

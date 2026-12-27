@@ -25,6 +25,7 @@ import {
 } from "../test/till-app-fixture.js";
 import {
   alertShown,
+  counterOrderAfterCard,
   heldSummary,
   ticket,
   closeTicket,
@@ -513,7 +514,7 @@ describe("a failed list refresh after a successful write", () => {
     expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
   });
 
-  it("place: the collect stage stands and the refresh failure never shows place.unconfirmed", async () => {
+  it.each(["success", "sign-out"])("Send notice lasts until %s", async (until) => {
     const listCounterWaiting = failingAfterLogin<CounterWaitingOrder[]>([]);
     const { el } = await mountApp({
       zonePolicy: { serviceMode: "ticket_then_pay" },
@@ -528,10 +529,21 @@ describe("a failed list refresh after a successful write", () => {
     await settle(el);
 
     expect(currentApi.placeOrder).toHaveBeenCalledOnce();
-    expect(tenderPay(el).stage).toBe("collect");
+    expect(c.store.lines).toHaveLength(0);
     expect(alertText(el)).not.toContain(t("place.unconfirmed"));
     expect(alertText(el)).not.toContain(t("place.error"));
     expect(message(el, "waiting")).toBe(t("refresh.waiting_after_place"));
+    if (until === "success") {
+      listCounterWaiting.mockResolvedValueOnce([]);
+      await tick(el, 5000);
+      expect(message(el, "waiting")).toBe("");
+      await tick(el, 15000);
+    } else {
+      emit(c, "logout");
+      await settle(el);
+      await toCounterFake(el);
+    }
+    expect(message(el, "waiting")).toBe(t("refresh.waiting"));
   });
 
   describe("a list read after a write that never answers leaves the basket usable", () => {
@@ -705,17 +717,23 @@ describe("a failed list refresh after a successful write", () => {
       expect(currentApi.recordSale).toHaveBeenCalledOnce();
     });
 
-    it("a place moves to the collect stage with the basket free, and the order can be collected", async () => {
+    it("a place leaves the basket free, and the order can be collected", async () => {
       const listCounterWaiting = unansweredAfterLogin<CounterWaitingOrder[]>([]);
       const { el } = await mountApp({ ...ticketThenPay, listCounterWaiting });
       const c = await toCounterFake(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
 
+      const id = c.store.id;
+      const back = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
       emit(c, "place-order");
       await settle(el);
 
-      expect(listCounterWaiting).toHaveBeenCalledTimes(2);
+      expect(listCounterWaiting).toHaveBeenCalledTimes(3);
+      await back;
+      currentApi.retrievePlacedOrder = async (orderId) => counterOrderAfterCard(orderId);
+      emit(c, "pay-waiting-order", { id });
+      await settle(el);
       expect(tenderPay(el).stage).toBe("collect");
       expect(counter(el)!.busy).toBe(false);
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
@@ -730,7 +748,13 @@ describe("a failed list refresh after a successful write", () => {
       const c = await toCounterFake(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
+      const id = c.store.id;
+      const back = new Promise((resolve) => addEventListener("popstate", resolve, { once: true }));
       emit(c, "place-order");
+      await settle(el);
+      await back;
+      currentApi.retrievePlacedOrder = async (orderId) => counterOrderAfterCard(orderId);
+      emit(c, "pay-waiting-order", { id });
       await settle(el);
       listCounterWaiting.mockImplementation(unanswered);
       const reads = listCounterWaiting.mock.calls.length;
@@ -786,8 +810,13 @@ describe("a failed list refresh after a successful write", () => {
       expect(counter(el)!.heldOrders).toEqual([heldSummary]);
     });
 
-    it("a read of the waiting list after a place still out when the till's request limit passes is cancelled and said in the list's retry notice", async () => {
-      const { el } = await mountApp(ticketThenPay);
+    it.each([false, true])("Send times out after prior list failure: %s", async (failed) => {
+      const { el } = await mountApp({
+        ...ticketThenPay,
+        ...(failed
+          ? { listCounterWaiting: vi.fn().mockRejectedValue(new TypeError("Offline")) }
+          : {}),
+      });
       const c = await toCounterFake(el);
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
@@ -797,7 +826,7 @@ describe("a failed list refresh after a successful write", () => {
 
       emit(c, "place-order");
       await settle(el);
-      expect(read).toHaveBeenCalledTimes(reads + 1);
+      expect(read).toHaveBeenCalledTimes(reads + 2);
       const options = read.mock.lastCall!.at(-1) as { signal?: AbortSignal } | undefined;
       const said = () =>
         el.shadowRoot!.querySelector('[data-refresh-notice="waiting"]')?.textContent ?? "";
