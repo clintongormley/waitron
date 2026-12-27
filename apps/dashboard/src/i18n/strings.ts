@@ -1957,7 +1957,7 @@ export const en = {
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
   "email.smtp": "Your mail server is configured to send account email.",
-  "email.cloud": "Waitron Cloud sends invitations and password reset emails.",
+  "email.cloud": "Waitron Cloud sends your emails.",
   "email.unconfigured":
     "Email is not configured. Invitations and password reset emails cannot be delivered.",
   "email.empty": "No captured messages yet.",
@@ -2010,19 +2010,6 @@ export const en = {
   "email.open_link": "Open account link",
   "email.settings.heading": "Mail server",
   "email.settings.load_error": "The mail server settings could not be loaded.",
-  "email.cloud.enable": "Enable Cloud staff email",
-  "email.cloud.check": "Check Cloud staff email",
-  "email.cloud.approve":
-    "Approve staff email in Cloud, then return here and choose Check Cloud staff email.",
-  "email.cloud.on": "Cloud staff email is on.",
-  "email.cloud.last_on":
-    "Cloud staff email was on at the last confirmation. Check its current status.",
-  "email.cloud.admin_sign_out": "Signing in as an administrator signs you out.",
-  "email.cloud.smtp": "Cloud staff email is on. Your mail server is in use.",
-  "email.cloud.off": "Cloud staff email is not on yet. Choose Enable Cloud staff email.",
-  "email.cloud.blocked": "The browser did not open the Waitron Cloud tab.",
-  "email.cloud.unsupported": "Cloud does not offer staff email approval for this box.",
-  "email.cloud.failed": "Could not reach Cloud or confirm staff email.",
   "email.guest.heading": "Guest emails",
   "email.guest.ready": "Order ready",
   "email.guest.receipt": "Collection receipt",
@@ -7573,7 +7560,7 @@ export const es: Record<StringKey, string> = {
   "email.local_capture":
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
   "email.smtp": "Tu servidor de correo está configurado para enviar el correo de cuentas.",
-  "email.cloud": "Waitron Cloud envía invitaciones y correos para restablecer contraseñas.",
+  "email.cloud": "Waitron Cloud envía tus correos.",
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
@@ -7626,22 +7613,6 @@ export const es: Record<StringKey, string> = {
   "email.open_link": "Abrir enlace de cuenta",
   "email.settings.heading": "Servidor de correo",
   "email.settings.load_error": "No se pudieron cargar los ajustes del servidor de correo.",
-  "email.cloud.enable": "Activar el correo del personal en Cloud",
-  "email.cloud.check": "Comprobar el correo del personal en Cloud",
-  "email.cloud.approve":
-    "Aprueba el correo del personal en Cloud. Luego vuelve aquí y pulsa Comprobar el correo del personal en Cloud.",
-  "email.cloud.on": "El correo del personal en Cloud está activado.",
-  "email.cloud.last_on":
-    "El correo del personal en Cloud estaba activado en la última confirmación. Comprueba su estado actual.",
-  "email.cloud.admin_sign_out": "Iniciar sesión como administrador cierra tu sesión actual.",
-  "email.cloud.smtp":
-    "El correo del personal en Cloud está activado. Se usa tu servidor de correo.",
-  "email.cloud.off":
-    "El correo del personal en Cloud aún no está activado. Pulsa Activar el correo del personal en Cloud.",
-  "email.cloud.blocked": "El navegador no ha abierto la pestaña de Waitron Cloud.",
-  "email.cloud.unsupported":
-    "Cloud no ofrece la aprobación del correo del personal para este servidor.",
-  "email.cloud.failed": "No se ha podido contactar con Cloud o confirmar el correo del personal.",
   "email.guest.heading": "Correos a clientes",
   "email.guest.ready": "Pedido listo",
   "email.guest.receipt": "Recibo de recogida",

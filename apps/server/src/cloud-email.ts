@@ -109,7 +109,7 @@ async function emailExchange(
       await readCloudResponseBytes(response, action === "configuration" ? 65536 : 4096),
     ),
   );
-  return { response, value, envelope };
+  return { response, value };
 }
 async function fetchEmailConfiguration(
   state: CloudInstallationCredentials,
@@ -118,7 +118,7 @@ async function fetchEmailConfiguration(
   onRefusal?: OnRefusal,
   paidMailFailures?: true,
 ) {
-  const { response, value, envelope } = await emailExchange(
+  const { response, value } = await emailExchange(
     state,
     "configuration",
     randomUUID(),
@@ -129,8 +129,7 @@ async function fetchEmailConfiguration(
     }),
     signal,
   );
-  const reply = await readEmailConfiguration(state, response, value, onRefusal);
-  return { reply, envelope };
+  return readEmailConfiguration(state, response, value, onRefusal);
 }
 
 async function readEmailConfiguration(
@@ -188,7 +187,7 @@ export async function fetchCloudEmailGrant(
   managementOrigin?: string,
   onRefusal?: OnRefusal,
 ) {
-  const { reply } = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
+  const reply = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
   return readCloudEmailGrant(reply.emailRelay);
 }
 
@@ -218,7 +217,7 @@ export async function fetchPaidMailFailures(
   state: CloudInstallationCredentials,
   onRefusal: OnRefusal,
 ): Promise<{ feed: PaidMailFailures; grant: CloudEmailGrant | null } | null> {
-  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
+  const reply = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
   const relay = record(reply.emailRelay) ? reply.emailRelay : undefined;
   const feed = relay?.paidFailures;
   if (feed === undefined) return null;
@@ -269,32 +268,6 @@ export async function fetchPaidMailFailures(
     },
     grant: typedRetry ? readGrant(reply.emailRelay) : null,
   };
-}
-
-export async function fetchStaffEmailApproval(
-  state: CloudInstallationCredentials,
-  managementOrigin: string,
-  onRefusal: OnRefusal,
-): Promise<string | null> {
-  const { reply, envelope } = await fetchEmailConfiguration(
-    state,
-    undefined,
-    managementOrigin,
-    onRefusal,
-  );
-  if (reply.staffEmailApproval !== true) return null;
-  const url = new URL("/account/staff-email", state.origin);
-  url.hash = new URLSearchParams(envelope).toString();
-  return url.href;
-}
-
-export async function fetchStaffEmailStatus(
-  state: CloudInstallationCredentials,
-  onRefusal: OnRefusal,
-) {
-  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal);
-  const grant = readGrant(reply.emailRelay);
-  return grant === null ? "none" : grant.enabled ? "on" : "off";
 }
 
 export async function requestSetupCloudEmailGrant(

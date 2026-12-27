@@ -5,7 +5,7 @@ export const galicianEmail = {
   "email.local_capture":
     "As mensaxes quedan gardadas neste servidor. Non se envía correo a través da internet pública.",
   "email.smtp": "O servidor de correo está configurado para enviar os correos das contas.",
-  "email.cloud": "Waitron Cloud envía as invitacións e os correos para restablecer contrasinais.",
+  "email.cloud": "Waitron Cloud envía os teus correos.",
   "email.unconfigured":
     "O correo electrónico non está configurado. Non se poden entregar as invitacións nin os correos para restablecer contrasinais.",
   "email.empty": "Aínda non hai mensaxes capturadas.",
@@ -58,21 +58,6 @@ export const galicianEmail = {
   "email.open_link": "Abre a ligazón da conta",
   "email.settings.heading": "Servidor de correo",
   "email.settings.load_error": "Non se puido cargar a configuración do servidor de correo.",
-  "email.cloud.enable": "Activa o correo do persoal en Cloud",
-  "email.cloud.check": "Comproba o correo do persoal en Cloud",
-  "email.cloud.approve":
-    "Aproba o correo do persoal en Cloud. Volve aquí e escolle Comproba o correo do persoal en Cloud.",
-  "email.cloud.on": "O correo do persoal en Cloud está activo.",
-  "email.cloud.last_on":
-    "O correo do persoal en Cloud estaba activo na última confirmación. Comproba o estado actual.",
-  "email.cloud.admin_sign_out": "Se inicias sesión como administrador, pecharase a sesión actual.",
-  "email.cloud.smtp":
-    "O correo do persoal en Cloud está activo. Está en uso o teu servidor de correo.",
-  "email.cloud.off": "O correo do persoal en Cloud aínda está desactivado.",
-  "email.cloud.blocked": "O navegador non abriu a lapela de Waitron Cloud.",
-  "email.cloud.unsupported":
-    "Cloud non ofrece a aprobación do correo do persoal para este servidor.",
-  "email.cloud.failed": "Non se puido contactar con Cloud ou confirmar o correo do persoal.",
   "email.guest.heading": "Correos á clientela",
   "email.guest.ready": "Pedido listo",
   "email.guest.receipt": "Recibo de recollida",

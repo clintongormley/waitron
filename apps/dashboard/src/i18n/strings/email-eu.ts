@@ -5,7 +5,7 @@ export const basqueEmail = {
   "email.local_capture":
     "Mezuak Waitron zerbitzari honetan gordetzen dira. Ez da mezurik bidaltzen Internet publikotik.",
   "email.smtp": "Posta-zerbitzaria kontuen mezuak bidaltzeko konfiguratuta dago.",
-  "email.cloud": "Waitron Cloudek gonbidapenak eta pasahitza berrezartzeko mezuak bidaltzen ditu.",
+  "email.cloud": "Waitron Cloudek zure mezu elektronikoak bidaltzen ditu.",
 
   "email.guest.heading": "Bezeroentzako mezuak",
   "email.guest.ready": "Eskaera prest",
@@ -75,22 +75,6 @@ export const basqueEmail = {
   "email.open_link": "Ireki kontuaren esteka",
   "email.settings.heading": "Posta-zerbitzaria",
   "email.settings.load_error": "Ezin izan da posta-zerbitzariaren konfigurazioa kargatu.",
-  "email.cloud.enable": "Aktibatu langileen posta Clouden",
-  "email.cloud.check": "Egiaztatu langileen posta Clouden",
-  "email.cloud.approve":
-    "Onartu langileen posta Clouden. Itzuli hona eta hautatu «Egiaztatu langileen posta Clouden».",
-  "email.cloud.on": "Langileen posta aktibo dago Clouden.",
-  "email.cloud.last_on":
-    "Azken berrespenean langileen posta aktibo zegoen Clouden. Egiaztatu oraingo egoera.",
-  "email.cloud.admin_sign_out":
-    "Administratzaile gisa saioa hasten baduzu, uneko saioa amaituko da.",
-  "email.cloud.smtp":
-    "Langileen posta aktibo dago Clouden. Zure posta-zerbitzaria erabiltzen ari da.",
-  "email.cloud.off": "Langileen posta desaktibatuta dago oraindik Clouden.",
-  "email.cloud.blocked": "Nabigatzaileak ez du Waitron Cloudeko fitxa ireki.",
-  "email.cloud.unsupported":
-    "Cloudek ez du Waitron zerbitzari honetarako langileen posta onartzeko aukerarik eskaintzen.",
-  "email.cloud.failed": "Ezin izan da Cloudekin harremanetan jarri edo langileen posta berretsi.",
   "email.daily_report.heading": `${basqueSignInAndShell["nav.sales"]} — eguneroko mezua`,
   "email.daily_report.hint": `Itxiera automatikoaren ondoren, mezuak eguneko guztizkoak eta «${basqueSignInAndShell["nav.sales"]}» ataleko txosten osorako esteka erakusten ditu.`,
   "email.daily_report.enabled": "Bidali eguneroko txostena posta elektronikoz",

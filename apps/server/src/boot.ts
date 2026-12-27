@@ -1970,6 +1970,8 @@ async function bootServer(
   const resolveAccountEmail = () =>
     resolveEmailDelivery(db, ring, captureAccountEmail, captureOnly);
   const accountRelayAllowed = async (tx: Transaction) => captureOnly || !(await hasSavedSmtp(tx));
+  // For status, only what the last refresh said counts: `emailRelayEnabled` also holds the mark of an
+  // earlier email, which stays when Cloud stops sending.
   const accountMailMode = async (tx: Transaction, purpose: "send" | "status" = "send") => {
     if (!(await accountRelayAllowed(tx))) {
       try {
@@ -1981,7 +1983,11 @@ async function bootServer(
       }
     }
     try {
-      if (await cloudConnection?.emailRelayEnabled()) return "cloud" as const;
+      const relayed =
+        purpose === "status"
+          ? await cloudConnection?.paidEmailRelayEnabled()
+          : await cloudConnection?.emailRelayEnabled();
+      if (relayed) return "cloud" as const;
     } catch {
       // Account actions can queue while Cloud state is unreadable.
       return purpose === "status" ? ("unconfigured" as const) : ("cloud" as const);
@@ -2874,7 +2880,6 @@ async function bootServer(
       config,
       paidCloudEmail: () => paidMail.paidRelayAllowed(db),
       ...(cloudConnection && {
-        cloud: cloudConnection,
         refreshCloudMail: () => cloudConnection.emailRelay(),
       }),
     },

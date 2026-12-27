@@ -53,7 +53,7 @@ import { setupVenue } from "./testing/venue-fixtures.js";
 import { freePorts } from "./testing/free-ports.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import { readVenueLocale } from "./venue-locale.js";
-import { loadKeyRing } from "@waitron/credentials";
+import { loadKeyRing, venueCredentials } from "@waitron/credentials";
 import { boxHostClient, type LastOfferedUpgrade } from "./box-host-client.js";
 import { UPGRADE_ROLLBACK_EMAIL_WORDS } from "./i18n/box-emails.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -888,6 +888,74 @@ describe("the running server's notice and email checks", () => {
         facts: { stage: "expired", date: "2026-07-01" },
       });
       expect(holder.smtp).toEqual([]);
+    } finally {
+      await shutDown(booted);
+      origin.mockRestore();
+      await f.close();
+    }
+  });
+
+  it("says Cloud sends the emails only while the regular refresh says that this box's emails go through it", async () => {
+    const venue = await setupVenue(suite.db);
+    const booted: Booted = {};
+    const f = await installationFixture(undefined, {
+      emailConfiguration: true,
+      managementOrigin: "http://localhost:5191",
+    });
+    const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+    const grant = {
+      id: randomUUID(),
+      revision: 1,
+      enabled: true,
+      paid: true,
+      expiresAt: "9999-12-31T23:59:59.999Z",
+    };
+    const refresh = async (answer: object | null) => {
+      f.patch({ emailRelay: { version: 1, grant: answer } });
+      await f.client.refresh();
+    };
+    const page = async () => {
+      const get = async (path: string) => {
+        const url = `http://127.0.0.1:${httpPort()}/management-api/email${path}`;
+        const reply = await fetch(url, { headers: { cookie: venue.managerCookie } });
+        expect(reply.status).toBe(200);
+        return reply.json();
+      };
+      const [inbox, settings] = [await get(""), await get("/settings")];
+      return [inbox.mode, settings.mode, settings.paidCloudEmail];
+    };
+    const on = ["cloud", "unconfigured", true];
+    const off = ["unconfigured", "unconfigured", false];
+    try {
+      await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, f.venueId));
+      f.patch({ emailRelay: { version: 1, grant: null } });
+      holder.pauseMail = true;
+      await bootServer(booted, venue, undefined, undefined, {}, { ...f.options });
+      await holder.cloudPass;
+      expect(await page()).toEqual(off);
+      await refresh(grant);
+      expect(await page()).toEqual(on);
+      for (const answer of [{ ...grant, enabled: false }, null]) {
+        await refresh(grant);
+        // The first email sent through Cloud leaves its own mark in the saved connection.
+        expect(await f.client.emailRelay()).not.toBeNull();
+        expect(await page()).toEqual(on);
+        await refresh(answer);
+        expect(await page()).toEqual(off);
+      }
+      await refresh(grant);
+      const ring = loadKeyRing({
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
+        WAITRON_CREDENTIALS_KEY_VERSION: "1",
+      });
+      const smtp = { url: "smtp://mail.example.test:587", from: "venue@example.test" };
+      await withTransaction(suite.db, (tx) => saveSmtpForTest(tx, ring, smtp));
+      expect(await page()).toEqual(["smtp", "smtp", undefined]);
+      await suite.db.delete(venueCredentials);
+      expect(await page()).toEqual(on);
+      f.revoke();
+      await f.client.refresh().catch(() => undefined);
+      expect(await page()).toEqual(off);
     } finally {
       await shutDown(booted);
       origin.mockRestore();

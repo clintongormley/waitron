@@ -180,7 +180,7 @@ export const catalanCloudAndEmail = {
   "email.local_capture":
     "Els missatges es desen en aquest servidor. No s’envia cap correu per Internet.",
   "email.smtp": "El servidor de correu està configurat per enviar els missatges dels comptes.",
-  "email.cloud": "Waitron Cloud envia les invitacions i els correus per restablir la contrasenya.",
+  "email.cloud": "Waitron Cloud envia els teus correus.",
   "email.unconfigured":
     "El correu no està configurat. No es poden enviar invitacions ni correus per restablir la contrasenya.",
   "email.empty": "Encara no s’ha desat cap missatge.",
@@ -236,21 +236,6 @@ export const catalanCloudAndEmail = {
   "email.open_link": "Obre l’enllaç del compte",
   "email.settings.heading": "Servidor de correu",
   "email.settings.load_error": "No s’ha pogut carregar la configuració del servidor de correu.",
-  "email.cloud.enable": "Activa el correu del personal a Cloud",
-  "email.cloud.check": "Comprova el correu del personal a Cloud",
-  "email.cloud.approve":
-    "Aprova el correu del personal a Cloud, torna aquí i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.on": "El correu del personal a Cloud està activat.",
-  "email.cloud.last_on":
-    "El correu del personal a Cloud estava activat en l’última confirmació. Comprova’n l’estat actual.",
-  "email.cloud.admin_sign_out":
-    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
-  "email.cloud.smtp":
-    "El correu del personal a Cloud està activat. Es fa servir el teu servidor de correu.",
-  "email.cloud.off": "El correu del personal a Cloud encara no està activat.",
-  "email.cloud.blocked": "El navegador no ha obert la pestanya de Waitron Cloud.",
-  "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en aquest servidor.",
-  "email.cloud.failed": "No s’ha pogut contactar amb Cloud o confirmar el correu del personal.",
   "email.guest.heading": "Correus als clients",
   "email.guest.ready": "Comanda a punt",
   "email.guest.receipt": "Tiquet de recollida",
@@ -409,13 +394,6 @@ export const valencianCloudAndEmail = {
   "email.retry.allowance_exhausted": "Este local ha esgotat la quota de correus de Waitron Cloud.",
   "email.retry.cooldown_until":
     "Waitron Cloud pot desbloquejar una adreça una vegada cada 30 dies. El pròxim desbloqueig estarà disponible a partir de {date}.",
-  "email.cloud.approve":
-    "Aprova el correu del personal a Cloud, torna ací i tria «Comprova el correu del personal a Cloud».",
-  "email.cloud.admin_sign_out":
-    "Si inicies la sessió com a administrador, es tancarà la sessió actual.",
-  "email.cloud.smtp":
-    "El correu del personal a Cloud està activat. S’usa el teu servidor de correu.",
-  "email.cloud.unsupported": "Cloud no permet aprovar el correu del personal en este servidor.",
   "email.daily_report.stale": "Estos paràmetres han canviat en un altre lloc.",
   "email.settings.remove_help": "Què passa si traus el servidor de correu",
   "email.settings.remove": "Trau el servidor de correu",

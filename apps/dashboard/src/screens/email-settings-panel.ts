@@ -9,7 +9,7 @@ import {
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
@@ -37,7 +37,6 @@ export class EmailSettingsPanel extends LitElement {
     FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     baseStyles,
-    formMessageStyles,
     css`
       :host {
         display: block;
@@ -70,11 +69,6 @@ export class EmailSettingsPanel extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
-      .actions + .actions {
-        row-gap: var(--wt-space-3);
-        margin-block-start: var(--wt-space-3);
-        align-items: center;
-      }
       a {
         color: var(--wt-color-primary-text);
       }
@@ -89,8 +83,6 @@ export class EmailSettingsPanel extends LitElement {
   @state() private removeOpen = false;
   @state() private removing = false;
   @state() private actionError?: string;
-  @state() private cloudBusy = false;
-  @state() private cloudMessage?: Parameters<typeof t>[0];
   @state() private modeKnown = true;
   @property({ attribute: false }) onGuestFailure?: VenueConnectionFailure;
   @property({ attribute: false }) onReportFailure?: VenueConnectionFailure;
@@ -112,8 +104,6 @@ export class EmailSettingsPanel extends LitElement {
     this.removeOpen = false;
     this.removing = false;
     this.actionError = undefined;
-    this.cloudBusy = false;
-    this.cloudMessage = undefined;
     super.disconnectedCallback();
   }
   override updated(changed: PropertyValues): void {
@@ -189,40 +179,6 @@ export class EmailSettingsPanel extends LitElement {
     await this.#focusChange();
     if (this.isConnected && lifetime === this.#lifetime) void this.#load();
   }
-  async #staffEmail(action: "enable" | "check"): Promise<void> {
-    if (!this.isConnected || this.cloudBusy || this.view?.cloudStaffEmail === undefined) return;
-    const tab = action === "enable" ? window.open("about:blank", "_blank") : undefined;
-    if (tab === null) {
-      this.cloudMessage = "email.cloud.blocked";
-      return;
-    }
-    if (tab) tab.opener = null;
-    const lifetime = this.#lifetime;
-    const current = () => this.isConnected && this.#lifetime === lifetime;
-    this.cloudBusy = true;
-    this.cloudMessage = undefined;
-    try {
-      if (tab) {
-        const { url } = await this.api.startStaffEmailApproval();
-        if (current() && url) {
-          tab.location.replace(url);
-          this.cloudMessage = "email.cloud.approve";
-        } else {
-          tab.close();
-          if (current()) this.cloudMessage = "email.cloud.unsupported";
-        }
-      } else {
-        const { status } = await this.api.checkStaffEmail();
-        if (!current()) return;
-        this.cloudMessage = status === "on" ? "email.cloud.on" : "email.cloud.off";
-      }
-    } catch {
-      tab?.close();
-      if (current()) this.cloudMessage = "email.cloud.failed";
-    } finally {
-      if (current()) this.cloudBusy = false;
-    }
-  }
   readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError, {
     reflectWaiting: true,
   });
@@ -240,14 +196,6 @@ export class EmailSettingsPanel extends LitElement {
             : view?.paidCloudEmail
               ? "email.settings.cloud_invoices"
               : "email.settings.unavailable";
-    const needsAdmin = this.cloudMessage === "email.cloud.unsupported" && view?.editable === false;
-    const cloudStatus =
-      this.cloudMessage ?? (view?.cloudStaffEmail ? "email.cloud.last_on" : "email.cloud.off");
-    const cloudRefused = [
-      "email.cloud.unsupported",
-      "email.cloud.failed",
-      "email.cloud.blocked",
-    ].includes(cloudStatus);
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
@@ -323,41 +271,6 @@ export class EmailSettingsPanel extends LitElement {
                 }
               </div>`
             : nothing
-      }
-      ${
-        view?.cloudStaffEmail !== undefined
-          ? html`${
-                cloudRefused
-                  ? html`<div data-test="cloud-status">${formMessage(t(cloudStatus))}</div>`
-                  : html`<p role="status" data-test="cloud-status">
-                      ${t(cloudStatus === "email.cloud.on" && view.mode === "smtp" ? "email.cloud.smtp" : cloudStatus)}
-                    </p>`
-              }
-              <div class="actions">
-                <wt-button
-                  data-test="cloud-enable"
-                  variant="secondary"
-                  .disabled=${this.cloudBusy}
-                  @click=${() => void this.#staffEmail("enable")}
-                  >${t("email.cloud.enable")}</wt-button
-                >
-                <wt-button
-                  data-test="cloud-check"
-                  variant="secondary"
-                  .disabled=${this.cloudBusy}
-                  @click=${() => void this.#staffEmail("check")}
-                  >${t("email.cloud.check")}</wt-button
-                >
-              </div>
-              ${
-                needsAdmin
-                  ? html`<div class="actions">
-                      <span>${t("email.cloud.admin_sign_out")}</span>
-                      ${emailAdminSignIn(this, "cloud-admin-sign-in")}
-                    </div>`
-                  : nothing
-              }`
-          : nothing
       }
       ${
         this.canConfigureDailyReport && this.intent !== "demo"

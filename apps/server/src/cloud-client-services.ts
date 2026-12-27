@@ -7,8 +7,6 @@ import {
   checkCloudMailRetry,
   fetchCloudEmailGrant,
   fetchPaidMailFailures,
-  fetchStaffEmailApproval,
-  fetchStaffEmailStatus,
   resumePaidCloudMail,
   sendCloudEmail,
   sendCloudMailRetry,
@@ -207,25 +205,6 @@ export function createCloudClientServices({
     async paidEmailRelayEnabled() {
       const state = await staffEmailPairing();
       return state?.paidEmailRelayEnabled === true;
-    },
-    async staffEmailStatus() {
-      const state = await staffEmailPairing();
-      return state ? state.emailRelayEnabled === true : null;
-    },
-    async startStaffEmailApproval() {
-      const origin = options.managementOrigin;
-      if (!origin || new URL(origin).protocol !== "https:")
-        throw new AppError("cloud.unavailable", {});
-      return (
-        await staffEmailAction((used) => fetchStaffEmailApproval(used, origin, recordRefusal))
-      ).result;
-    },
-    async checkStaffEmail() {
-      const { used, result } = await staffEmailAction((state) =>
-        fetchStaffEmailStatus(state, recordRefusal),
-      );
-      if (result !== "none") await rememberEmailRelay(used, result === "on");
-      return result;
     },
     async emailRelay(signal?: AbortSignal) {
       const before = await read();
