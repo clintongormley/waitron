@@ -1933,7 +1933,7 @@ it("keeps the full invoice’s 130 dishes when the third box already holds the r
   const { invoiceSaleId } = await sale.makeFullInvoice(venue.app, venue.cookie, id);
   await comesBack(venue, second);
   const held = third.db.all<{ nodeId: string; sifId: string; after: number }>(
-    sql`select node_id as nodeId, sif_id as sifId, secuencia as "after" from verifactu_records where sale_id = ${id}`,
+    sql`select node_id as nodeId, sif_id as sifId, ${records.chainPlaceOf(third.db, id).sequence} as "after" from verifactu_records where sale_id = ${id}`,
   );
   const snapshot = await inTx(second, (tx) => returns.readReturnedOriginals(tx, held));
   expect(snapshot.sales.map((row) => row.id)).toContain(id);
