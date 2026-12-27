@@ -28,6 +28,8 @@ Receipt: `~/waitron-campaign-l/receipts/a2235/two-box-money.test.ts.txt`, 27 Dec
 A cash refund of a card payment needs Give cash refunds, and so does any refund recorded outside Waitron. The till asks a
 holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
 refund windows, including an open correction.
+On a till with no drawer, Cash is offered for money in a waiter's float and then refused. The box knows which cash is in a float
+(`uncountedCash`, `apps/server/src/bill-balance.ts`) and could mark it, so the till greys Cash (A2456).
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
 overpaid. Offer Refund and Keep as tip when cancelling. The server still needs to connect refunds to the
 [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
