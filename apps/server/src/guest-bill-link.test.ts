@@ -299,6 +299,8 @@ it("an order's and a dish's saved reply hold no link", async () => {
   const { ordering, pass, tableId, partyId, billId, link } = await publicDoor();
   const at = new Date(now);
   const deps = { db: v.db, cfg: v.cfg, ring, now: () => at, serving: () => true };
+  // The venue's fixture seats the table the day before; an earlier day's bill takes no dish.
+  await v.db.update(workingOrders).set({ trustedOpenedAt: at.toISOString() });
   const choice = { quantity: 1, options: [], extras: [] };
   const { menus } = await run((tx) => VENUE_SERVICE.listZoneOffers(tx, v.tables.zoneId, { at }));
   const water = { key: "a", kind: "dish", menuItemId: v.item("Water"), variantId: null };
