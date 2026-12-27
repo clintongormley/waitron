@@ -3496,6 +3496,7 @@ drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out
 
 ### Dashboard editor parent link
 
+Import `parentLink` and `parentLinkStyles` from `@waitron/ui/src/parent-link.js`.
 Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's
 `href`, translated `label` and translated `landmark` name. The helper draws the underlined
 anchor inside a named `nav`. Keep your title and any decorative separator beside the landmark.
