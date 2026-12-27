@@ -31,7 +31,8 @@ beforeEach(() => {
     *) exit 99 ;;
   esac`,
   );
-  stub("cage", 'cat "$HOME/trusted"');
+  stub("labwc", 'case "$1" in -s) sh -c "$2" ;; --exit) exit 0 ;; *) exit 99 ;; esac');
+  stub("chromium", 'cat "$HOME/trusted"; [ "$FAIL" != crash ]');
 });
 afterEach(() => rmSync(home, { recursive: true }));
 
@@ -53,9 +54,9 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
   expect(calls[1]).toContain("--resolve waitron.local:443:127.0.0.1");
   expect(calls[1]).toContain("--cacert ");
   expect(calls[1]).toContain("https://waitron.local/");
-  expect(calls.at(-1)).toContain("cage -- chromium --ozone-platform=wayland --kiosk");
-  expect(calls.at(-1)).toContain("--hide-crash-restore-bubble");
-  expect(calls.at(-1)).toContain(
+  expect(calls.at(-2)).toContain("chromium --ozone-platform=wayland --kiosk");
+  expect(calls.at(-2)).toContain("--hide-crash-restore-bubble");
+  expect(calls.at(-2)).toContain(
     "--host-resolver-rules=MAP waitron.local 127.0.0.1 https://waitron.local/",
   );
   expect(result.events).not.toMatch(/--no-sandbox|--ignore-certificate-errors|--insecure/);
@@ -64,7 +65,11 @@ it("starts the sandboxed kiosk only after verifying the local server with the do
 it.each(["fetch", "verify", "import"])("leaves the display alone on %s failure", (failure) => {
   const result = launch(failure);
   expect(result.status).toBe({ fetch: 22, verify: 60, import: 1 }[failure]);
-  expect(result.events).not.toContain("/cage ");
+  expect(result.events).not.toMatch(/\/(cage|labwc|chromium) /);
+});
+
+it.each(["", "crash"])("ends the desktop when the browser exits (%s)", (failure) => {
+  expect(launch(failure).events).toMatch(/chromium .*\n.*labwc --exit\n$/);
 });
 
 it("removes the old authority before trusting the replacement on restart", () => {

@@ -2,6 +2,15 @@
 set -eu
 umask 077
 
+if [ "${1-}" = browser ]; then
+  # The service restarts the entire session, including after a browser crash.
+  trap 'labwc --exit' EXIT
+  chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
+    --no-first-run --no-default-browser-check --no-proxy-server \
+    '--host-resolver-rules=MAP waitron.local 127.0.0.1' https://waitron.local/
+  exit
+fi
+
 # Leave the startup display in place until the box answers over verified HTTPS.
 ca="$HOME/box-ca.pem"
 curl -q --noproxy '*' -fsS --max-time 10 http://127.0.0.1/ca.crt > "$ca"
@@ -18,6 +27,4 @@ if certutil -L -d "sql:$db" -n Waitron > /dev/null 2>&1; then
 fi
 certutil -A -d "sql:$db" -n Waitron -t 'C,,' -a < "$ca"
 
-exec cage -- chromium --ozone-platform=wayland --kiosk --hide-crash-restore-bubble \
-  --no-first-run --no-default-browser-check --no-proxy-server \
-  '--host-resolver-rules=MAP waitron.local 127.0.0.1' https://waitron.local/
+exec labwc -s "$0 browser"

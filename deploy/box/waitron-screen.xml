@@ -1,0 +1,11 @@
+<labwc_config>
+  <keyboard>
+    <keybind key="C-n"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-t"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-S-n"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-S-t"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-o"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="C-s"><action name="Execute" command="/usr/bin/true"/></keybind>
+    <keybind key="F11"><action name="Execute" command="/usr/bin/true"/></keybind>
+  </keyboard>
+</labwc_config>
