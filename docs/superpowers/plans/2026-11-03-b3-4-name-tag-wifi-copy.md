@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every implementer is dispatched as `subagent_type: "implementer"`.
 
+> 2026-12-27: [A2511](2026-12-27-a2511-disk-not-locked.md) supersedes D13 where it refuses a reinstall and where the screen and status page name the setting. The installer asks once the reinstall is confirmed, and names the setting only then.
+
 **Goal:** Build two pure formats that an unprivileged macOS machine and CI's root Vitest project can fully test, plus one owner decision written into the backlog.
 
 - **The name tag** (`scripts/box/name-tag.mjs`, new). When a stick finds Waitron already on a box, its reinstall screen shows the venue's name and whether it is Live, read from the disk without the disk key (spec §5.1 guard 3, §7.6). This pull request fixes where that record lives and what its bytes are. It lives in a LUKS2 *token*: a small JSON record that the encrypted container's header keeps in its metadata area beside the keys' descriptions, readable and writable without the disk key. This pull request builds the encoder, the decoder, the function that finds the tag in the whole header, and a pure *write plan* (which token to add, replace or remove), and nothing that touches a disk.

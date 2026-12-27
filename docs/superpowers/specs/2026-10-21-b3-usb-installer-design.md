@@ -590,8 +590,8 @@ The installer cannot seal the key to the box's own start-up — it is a differen
    option makes the startup image open the disk with the empty passphrase without asking the chip
    (§7.2 item 3). The mark makes the first-start service accept that: it makes no chip key and no
    recovery key, and does not restart. That disk is not locked. A disk without the mark still stops
-   here. Built so far: the mark and the option, which only the rehearsal writes, the start, and
-   the page that asks, which nothing opens yet. [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
+   here. Built so far: the mark and the option, which only the rehearsal writes, the start,
+   the line on Box status, and the page that asks, which nothing opens yet. [Plan](../plans/2026-12-27-a2511-disk-not-locked.md).
 
 The window between the install and the first start is the few minutes the person spends taking out
 the stick; the disk then holds Debian and Waitron's images but no venue. Someone who copied the
@@ -914,8 +914,9 @@ every receipt anyway.
 > **2026-12-27 (A2511):** the refusals below, and in §5 step 2, §13, §16 and §19 item 2, are replaced. The
 > owner decided that the installer says what is missing and that anybody who steals the disk can read
 > everything on it, and then waits, with no time limit, for **Continue** or **Cancel**. For such a box
-> this also replaces §1 goal 3 and anti-goal 2 (the installer asks one question, and the disk is not
-> locked), §5.2's "with no question", §5.6's "no action but the Wi-Fi form" (the phone's page also
+> this also replaces §1 goal 1 and §5's "The person's whole job" (with no screen, keyboard or mouse,
+> somebody must press **Continue** on a phone), §1 goal 3 and anti-goal 2 (the disk is not locked, and
+> the installer asks one question), §5.2's "with no question", §5.6's "no action but the Wi-Fi form" (the phone's page also
 > offers **Continue**) and §15's "keeps Secure Boot on". It downloads
 > and erases nothing before **Continue**. **Cancel** switches the box off. A phone on the same network
 > offers only **Continue**. A box that already has Waitron starts as before; the page comes after
