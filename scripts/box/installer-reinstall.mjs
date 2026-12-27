@@ -16,11 +16,19 @@ export async function installerObserved(now, hardware, inventory, notice = insta
     const { kind, diskId } = classifyDisk(observation);
     const target = selected(inventory, diskId);
     const size = target?.sizeBytes;
+    let venueTag = null;
+    if (kind === "waitron") {
+      try {
+        venueTag = (await notice(target.path))?.tag ?? null;
+      } catch {
+        // Only the prompt depends on the name. The disk still holds Waitron.
+      }
+    }
     return {
       ...event,
       observation,
       sizeBytes: Number.isSafeInteger(size) && size > 0 ? size : null,
-      venueTag: kind === "waitron" ? ((await notice(target.path))?.tag ?? null) : null,
+      venueTag,
       atMs: now(),
     };
   } catch {
@@ -43,7 +51,8 @@ export async function inspectReinstall(state, inventory, key, script) {
     if (status === "wrong-key" || status === "no-master-slot") return { status };
     if (
       status === "ok" &&
-      (lastSaleAt === null || typeof lastSaleAt === "string") &&
+      (lastSaleAt === null ||
+        (typeof lastSaleAt === "string" && Number.isFinite(Date.parse(lastSaleAt)))) &&
       (unsentRecords === null || (Number.isSafeInteger(unsentRecords) && unsentRecords >= 0))
     )
       return { status, lastSaleAt, unsentRecords };

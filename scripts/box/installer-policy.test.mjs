@@ -2834,7 +2834,10 @@ describe("minimum installation disk size", () => {
     expect(installerStatus(found.state).hardware).toBe(reason);
     expect(boot.action).toBe("boot-installed");
     const stopped = last(play([seen, key(5000), submit("Bar Santet", 6000)]));
-    expect(installerStatus(stopped.state).stopReason).toBe(reason);
+    expect(installerStatus(stopped.state)).toMatchObject({
+      stopReason: reason,
+      hardware: sizeBytes === null ? null : reason,
+    });
   });
 });
 
@@ -2872,6 +2875,13 @@ describe("installer inventory", () => {
     expect(installerStatus(last(play([await observe(rows)])).state).stopReason).toBe(reason);
   });
 
+  it("uses the erase word when only the name read fails", async () => {
+    const seen = await observe(inventory, async () => {
+      throw new Error("name unavailable");
+    });
+    expect(last(play([seen, key(2000)])).message.params.prompt).toBe("erase-word");
+  });
+
   it("starts the warning when the name read finishes", async () => {
     let now = AT;
     const seen = await installerObserved(
@@ -2897,7 +2907,7 @@ describe("installer inventory", () => {
     expect(installerStatus(last(play([disabled])).state).stopReason).toBe("no-tpm");
   });
 
-  it("passes the key on stdin only on the reinstall screen and keeps confirmation independent", async () => {
+  it("passes the key on stdin only on the reinstall screen and reads the local result", async () => {
     const [found, screen] = play([await observe(inventory), key(2000)]);
     const dir = mkdtempSync(join(tmpdir(), "reinstall-"));
     try {
@@ -2911,7 +2921,7 @@ describe("installer inventory", () => {
         const answers = {
           secret:{status:"ok",lastSaleAt:"2026-10-17T10:00:00.000Z",unsentRecords:2,private:"unused"},
           empty:{status:"ok",lastSaleAt:null,unsentRecords:null},
-          malformed:{status:"ok",lastSaleAt:null,unsentRecords:-1}
+          badDate:{status:"ok",lastSaleAt:"bad",unsentRecords:1},malformed:{status:"ok",lastSaleAt:null,unsentRecords:-1}
         };
         console.log(JSON.stringify(answers[key] ?? {status:key || "wrong-key"}));`,
       );
@@ -2927,7 +2937,7 @@ describe("installer inventory", () => {
       expect(await check("empty")).toEqual({ status: "ok", lastSaleAt: null, unsentRecords: null });
       for (const reason of ["wrong-key", "no-master-slot"])
         expect(await check(reason)).toEqual({ status: reason });
-      for (const input of ["malformed", "error"])
+      for (const input of ["malformed", "badDate", "error"])
         expect(await check(input)).toEqual({ status: "unavailable" });
       expect(nextInstallerStep(screen.state, submit(OPTIONS.eraseWord, 3000)).state.phase).toBe(
         "loading",

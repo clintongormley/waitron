@@ -175,7 +175,11 @@ function decide(state, action, changes = {}) {
  * @param {string|null} [releaseVersion]
  */
 function refuse(state, reason, hardware, releaseVersion = null) {
-  const details = { reason, hardware, releaseVersion };
+  const details = {
+    reason,
+    hardware: reason === "observation-invalid" ? null : hardware,
+    releaseVersion,
+  };
   return decide(state, "refuse", {
     phase: "refused",
     deadlineMs: null,
@@ -235,8 +239,7 @@ function observe(state, event) {
     };
     return decide(state, "wait", changes);
   }
-  if (hardware !== null)
-    return refuse(state, hardware, hardware === "observation-invalid" ? null : hardware);
+  if (hardware !== null) return refuse(state, hardware, hardware);
   if (kind === "unknown" || attachmentUnclear)
     return decide(state, "confirm-erase", {
       phase: "awaiting-erase-word",
@@ -524,7 +527,8 @@ export function installerStatus(state) {
     stage: phase,
     safeToRemove: ramReady && confirmed !== null && !FINAL_PHASES.includes(phase),
     stopReason: stop?.reason ?? null,
-    hardware: stop?.hardware ?? target?.hardware ?? null,
+    hardware:
+      stop?.reason === "observation-invalid" ? null : (stop?.hardware ?? target?.hardware ?? null),
     releaseVersion: stop?.releaseVersion ?? null,
   });
 }

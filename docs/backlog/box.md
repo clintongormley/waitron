@@ -675,7 +675,7 @@ boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address f
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer's screens, words, `LEEME`, printed card
 and progress figures; typing the recovery key on the reinstall screen to see the disk's last sale
-and unsent records. A2488 adds the local inspection call. The installer loop still needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+and unsent records. A2488 adds the local inspection call. Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Installer Wi-Fi (A2480, row 9).** Connect `scripts/box/installer-wifi.mjs` to the remaining B3 work.
@@ -983,8 +983,7 @@ client. No screen calls them yet.
 - Slice 3's host service raises an alert on an installed box whose TPM or Secure Boot is off (the
   owner's decision of 2026-11-03).
 - The Linux pull request's translation file words `installer.waitron_found` when its `hardware` is
-  set: the spec's firmware messages end «…vuelve a empezar» and are written for installing, not for
-  a box that goes on to start.
+  set. Explain which firmware or disk size issue prevents reinstallation while the installed box starts.
 - The Linux pull request's translation file sets the erase word (the spec's «BORRAR»), passed as
   `eraseWord`. It is one word for both the Spanish and the English screen: a different English word
   would need the policy's option to change (for example, to a list of accepted words), not only the
