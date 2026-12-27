@@ -1,3 +1,4 @@
+import type { Logger } from "./logger.js";
 import type { CanonicalValue } from "@waitron/membership";
 import { recordIncidentOnce } from "@waitron/core";
 import { incidents, type Transaction } from "@waitron/db";
@@ -16,7 +17,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
         and not exists (select 1 from tenders t where t.bill_payment_id = b.id
           and not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))
     )
-    select b.id, b.working_order_id as orderId, b.applied + b.tip as cents,
+    select b.id, b.working_order_id as orderId, b.applied + b.held + b.tip as cents,
       b.method, b.received_at as at, 0 as refunded from unfinished b
     union all
     select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.method, r.completed_at, 1
@@ -46,30 +47,10 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
 
 const code = "bill.returned_payment_conflict";
 
-export async function warnMissingMoney(tx: Transaction, value: unknown, now: Date) {
+export async function warnMissingMoney(tx: Transaction, value: unknown, now: Date, log: Logger) {
   if (!value || typeof value !== "object") return;
   const { ids, lines, overflow } = value as { ids: string[]; lines: Entry[]; overflow: boolean };
-  if (
-    !Array.isArray(ids) ||
-    !ids.every((id) => typeof id === "string") ||
-    !Array.isArray(lines) ||
-    typeof overflow !== "boolean" ||
-    !lines.every(
-      (l, i) =>
-        l &&
-        l.id === ids[i] &&
-        typeof l.orderId === "string" &&
-        Number.isSafeInteger(l.cents) &&
-        l.cents > 0 &&
-        Number.isSafeInteger(l.orderNumber) &&
-        (l.orderLabel === null || typeof l.orderLabel === "string") &&
-        typeof l.at === "string" &&
-        Number.isFinite(Date.parse(l.at)) &&
-        typeof l.refunded === "boolean" &&
-        (l.method === "card" || l.method === "cash"),
-    )
-  )
-    return;
+  if (!Array.isArray(ids) || !Array.isArray(lines) || typeof overflow !== "boolean") return;
   const known = tx.all<{ id: string }>(sql`
     select value as id from json_each(${JSON.stringify(ids)}) j
     where exists(select 1 from bill_payments where id = j.value and state = 'received')
@@ -89,9 +70,29 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
   const before = params.ids.length;
   for (const [i, id] of ids.entries()) {
     if (seen.has(id)) continue;
+    const line = lines[i];
+    if (
+      typeof id !== "string" ||
+      (i < lines.length &&
+        !(
+          line &&
+          line.id === id &&
+          typeof line.orderId === "string" &&
+          Number.isSafeInteger(line.cents) &&
+          line.cents > 0 &&
+          Number.isSafeInteger(line.orderNumber) &&
+          (line.orderLabel === null || typeof line.orderLabel === "string") &&
+          typeof line.at === "string" &&
+          Number.isFinite(Date.parse(line.at)) &&
+          typeof line.refunded === "boolean" &&
+          (line.method === "card" || line.method === "cash")
+        ))
+    ) {
+      log("warn", "return-records.invalid-payment", { index: i });
+      continue;
+    }
     seen.add(id);
     params.ids.push(id);
-    const line = lines[i];
     if (!line || params.lines.length >= 20) params.more++;
     else {
       const held = tx.all(sql`select 1 from working_orders where id = ${line.orderId}`).length > 0;
@@ -101,6 +102,7 @@ export async function warnMissingMoney(tx: Transaction, value: unknown, now: Dat
   if (params.ids.length === before) return;
   params.lines.sort((a, b) => a.at.localeCompare(b.at) || Number(a.refunded) - Number(b.refunded));
   params.overflow ||= overflow;
+  // Only an unhandled warning can collect further entries from the returning box.
   if (open) await tx.update(incidents).set({ params }).where(eq(incidents.id, open.id));
   else
     await recordIncidentOnce(tx, {

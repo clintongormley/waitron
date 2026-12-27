@@ -99,7 +99,8 @@ export function mountReturnRecordsApi(
                   }
                 : {},
           });
-          if (activation?.scenario === "emergency") await warnMissingMoney(tx, body.money, now);
+          if (activation?.scenario === "emergency")
+            await warnMissingMoney(tx, body.money, now, log);
           if (typeof complete !== "boolean") return complete;
           if (takeover !== undefined && complete)
             await recordReturnBatchTx(tx, {

@@ -27,6 +27,7 @@ import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { refusedInvoices, returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
+import { warnMissingMoney } from "./return-money-alert.js";
 import { runReturnRecordsPass } from "./return-records.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
@@ -91,14 +92,17 @@ async function giveBackUnheard(on: BillVenue, { billId, paid }: Bill, plain = fa
 }
 
 /** The box that takes over from `from` in an emergency switch, on a last copy made now. */
-async function takeOver(from: BillVenue): Promise<BillVenue> {
+async function takeOver(
+  from: BillVenue,
+  scenario: "controlled" | "emergency" = "emergency",
+): Promise<BillVenue> {
   const folder = await mkdtemp(join(tmpdir(), "waiting-refund-"));
   onTestFinished(() => rm(folder, { recursive: true }));
   from.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
   const { venue: db, close } = await openVenueDatabase(folder);
   onTestFinished(close);
   const cfg = { ...from.cfg };
-  const switched = { series: "N", standard: true, scenario: "emergency" } as const;
+  const switched = { series: "N", standard: true, scenario } as const;
   await recordSuccessor({ ...from, db, cfg }, switched);
   const environment = "preproduction";
   const seat = { clock: from.clock, db, environment, deploymentEnvironment: environment } as const;
@@ -727,3 +731,58 @@ it("Missing money names both the card payment and the completed refund on one pr
     },
   ]);
 });
+
+it.each(["controlled", "emergency"] as const)(
+  "only lists missing payments after switching (%s)",
+  async (scenario) => {
+    const old = await oldBox();
+    const id = await tabWith(old, "Steak");
+    await sale.payPart(old, id, { cash: "1.00" });
+    const spare = await takeOver(old, scenario);
+    const other = await tabWith(old, "Octopus");
+    await sale.payPart(old, other, { cash: "3.00" });
+    const held = await sale.payPart(old, id, { cash: "5.00" });
+    old.db.run(sql`update bill_payments set held = applied, applied = 0 where id = ${held}`);
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    const rows = (await inTx(spare, listOpenIncidents)).filter(
+      (r) => r.code === "bill.returned_payment_conflict",
+    );
+    if (scenario === "controlled") expect(rows).toEqual([]);
+    else {
+      const lines = rows[0]?.params.lines as { cents: number }[];
+      expect(lines?.map((l) => l.cents).sort((a, b) => a - b)).toEqual([300, 500]);
+    }
+  },
+);
+
+it.each(["bad", null])(
+  "logs an unreadable payment (%s) without losing the next one",
+  async (bad) => {
+    const old = await oldBox();
+    const events: string[] = [];
+    const line = {
+      orderId: randomUUID(),
+      orderNumber: 1,
+      orderLabel: null,
+      at: new Date().toISOString(),
+      method: "cash",
+      refunded: false,
+    };
+    const money = {
+      ids: [bad, "good"],
+      lines: [
+        { ...line, id: "bad", cents: 0 },
+        { ...line, id: "good", cents: 3000 },
+      ],
+      overflow: false,
+    };
+    await inTx(old, (tx) =>
+      warnMissingMoney(tx, money, new Date(), (_, event) => events.push(event)),
+    );
+    expect(events).toEqual(["return-records.invalid-payment"]);
+    expect(
+      (await inTx(old, listOpenIncidents)).find((r) => r.code === "bill.returned_payment_conflict")
+        ?.params,
+    ).toMatchObject({ ids: ["good"], lines: [{ cents: 3000 }], more: 0 });
+  },
+);
