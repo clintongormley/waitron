@@ -388,7 +388,7 @@ afterEach(async () => {
 });
 
 describe("till-app: reopening tables on a handheld", () => {
-  it("opens the part-paid bill when the phone has no selected bill to resume", async () => {
+  async function withoutBill() {
     await pageAt(390, 844);
     const { el } = await mountApp({
       getTill: async () => ({ ...till(), capabilities: ["take-orders", "take-cash"] }),
@@ -414,6 +414,19 @@ describe("till-app: reopening tables on a handheld", () => {
     openTestTable(el);
     await flush(el);
     expect(tableOrder(el)!.orderId).toBeUndefined();
+    return el;
+  }
+
+  it("has no bill selected when another device frees the table", async () => {
+    const el = await withoutBill();
+    api.getTablesState!.mockResolvedValue([table("t4", "T4", null)]);
+    window.dispatchEvent(new Event("focus"));
+    await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
+    expect(tableOrder(el)?.checkVisibility()).toBeFalsy();
+  });
+
+  it("opens the part-paid bill when the phone has no selected bill to resume", async () => {
+    const el = await withoutBill();
     api.getTablesState!.mockResolvedValue([table("t4", "T4", party({ outstanding: "5.70" }))]);
     api.getPartyBills!.mockResolvedValue([
       partyBillOf("v1", "wo-4", 1, {
@@ -428,13 +441,9 @@ describe("till-app: reopening tables on a handheld", () => {
     await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
     await flush(el);
     await showView(tableOrder(el)!, "order", { ifShown: true });
-    await expect
-      .poll(() =>
-        tableOrder(el)
-          ?.shadowRoot?.querySelector("[data-pay-sheet] .foot-amount")
-          ?.textContent?.trim(),
-      )
-      .toContain("5.70");
+    const order = tableOrder(el)!.shadowRoot!;
+    const amount = () => order.querySelector("[data-pay-sheet] .foot-amount")?.textContent;
+    await expect.poll(amount).toContain("5.70");
   });
 
   async function sendAllFromT9(
@@ -762,6 +771,24 @@ describe("till-app: reopening tables on a handheld", () => {
     expect(draft(el).editsLocked).toBe(true);
     await toFloor(el);
     await expect.element(unsentRow("T4")).not.toBeInTheDocument();
+  });
+
+  it("keeps the unsaved dish visible when another device finishes the table", async () => {
+    const { el } = await mountApp({
+      saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    await openTable(el);
+    await tap(el, "Beer");
+    await waitForSave();
+    await flush(el);
+    expect(draft(el).lines).toHaveLength(0);
+    expect(tableOrder(el)!.retainedDraft?.lines).toHaveLength(1);
+    api.getTablesState!.mockResolvedValue([table("t4", "T4", null)]);
+    api.getPartyBills!.mockResolvedValue([partyBillOf("v1", "wo-4", 1, { status: "settled" })]);
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 10);
+    expect(tableOrder(el)?.retainedDraft?.lines).toHaveLength(1);
+    expect(tableOrder(el)?.checkVisibility()).toBe(true);
   });
 
   it("shows T4 as Not sent on Floor after a failed save", async () => {

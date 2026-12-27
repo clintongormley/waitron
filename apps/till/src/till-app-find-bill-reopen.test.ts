@@ -865,6 +865,14 @@ describe("Reopen bill from Find a bill opened on the floor", () => {
     expect(floor(el)).toBeTruthy();
   });
 
+  it("opens the returned bill if the floor fails after Reopen", async () => {
+    const { el, api } = await fromFloor({});
+    await tapTable(el, "t2");
+    vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
+    questionRoot(el).querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-10");
+  });
+
   it("shows only the balance on Pay when reopening onto a previously free table", async () => {
     const bill = billOf({
       reopenedFrom: "wo-9",

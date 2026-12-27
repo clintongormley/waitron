@@ -250,7 +250,6 @@ export class TillTableReads {
     const billId = this.nav.activeTabId();
     if (
       partyId === undefined ||
-      billId === undefined ||
       !this.nav.isConnected() ||
       !(printOnly ? this.nav.orderScreenShown() : this.nav.tableMenuActive()) ||
       this.host.operatorName() === "" ||
@@ -258,6 +257,16 @@ export class TillTableReads {
       (timed && this.nav.orderScreen()?.dishActionOpen === true)
     )
       return;
+    // While trading, the bills timer already polls the floor on a change of amount.
+    // Finishing a settled table changes no amount.
+    const checkFloor =
+      !timed ||
+      billId === undefined ||
+      this.nav
+        .partyBills()
+        .some((bill) => bill.workingOrderId === billId && bill.status === "settled");
+    const floor = checkFloor && !printOnly && !waitsOnly ? this.host.floorRead.poll() : undefined;
+    if (billId === undefined) return floor;
     const visit = this.nav.orderVisit();
     const sent = this.host.sentNow();
     const current = () =>
@@ -293,7 +302,6 @@ export class TillTableReads {
       }
       return;
     }
-    const floor = timed ? undefined : this.host.floorRead.poll();
     const payment = this.host.billPaying();
     const paying = payment?.surface === "table" && payment.billId === billId;
     const lines = paying ? undefined : this.refreshTableLines(current);
@@ -301,25 +309,36 @@ export class TillTableReads {
     if (current() && groups.groups !== null && orders !== null)
       this.#applyTabGroups(read, partyId, groups, orders);
     await Promise.all([floor, lines]);
+  }
+
+  async followFloor(): Promise<void> {
+    const partyId = this.nav.orderParty()?.id;
+    const billId = this.nav.activeTabId();
+    const visit = this.nav.orderVisit();
     const table = () => this.nav.tables().find((row) => row.id === this.nav.activeTableId());
     const canLeave = () =>
-      current() &&
+      this.nav.isConnected() &&
+      this.nav.orderVisit() === visit &&
+      this.nav.orderParty()?.id === partyId &&
+      this.nav.activeTabId() === billId &&
+      this.host.floorRead.tablesAnswered &&
       !this.host.floorRead.failed &&
       !this.nav.tableOpening() &&
       this.nav.orderScreenShown() &&
       !this.host.billPaying() &&
       !this.ownBillsChanges &&
+      !this.nav.draftSync()?.ownEditWaiting &&
       !this.nav.draftSync()?.store.lines.length;
     const row = table();
     if (
-      !floor ||
       !row ||
-      row.party?.id === partyId ||
+      !partyId ||
+      (row.party ?? this.nav.newlySeated(row))?.id === partyId ||
       !canLeave() ||
-      this.nav.partyBills().some((bill) => bill.workingOrderId === billId && bill.status === "open")
+      this.nav.tables().some((other) => other.party?.id === partyId)
     )
       return;
-    if (row.party) {
+    if (row.party && billId !== undefined) {
       const replacement = await this.nav
         .api()
         .getPartyBills(row.party.id)

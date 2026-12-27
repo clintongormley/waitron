@@ -220,12 +220,12 @@ export class FoundBillReopen {
         this.#asking = { ...open, busy: false };
         return;
       }
-      const refreshed = !("id" in place) || (await this.host.refreshTables());
+      if ("id" in place) await this.host.refreshTables();
       if (!current()) return;
       this.reset();
       this.element.requestUpdate();
       await this.#closeWindow();
-      if (!live() || !refreshed) return;
+      if (!live()) return;
       if ("id" in place)
         await this.host.openTable({ tableId: place.id, seated: true, billId: answer.billId });
       else await this.host.openCounterBill(answer.billId, answer.invoice !== undefined);
