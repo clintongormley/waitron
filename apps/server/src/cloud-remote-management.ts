@@ -16,7 +16,7 @@ adjustments/report adjustments/report/entries adjustments/settings alerts alerts
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
-cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
+cloud/outside-dashboard/people cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells courses courses/:id/delete-impact
 device-profile-kitchen-screens device-profiles device-profiles/:id devices
 devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop email email/failures
@@ -81,7 +81,7 @@ attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookin
 bookings/:id/payments bookings/:id/payments/:saleId/give-back
 bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cloud/check
 cloud/complete cloud/error-reports cloud/owner-recovery/approve cloud/owner-recovery/read
-cloud/owner-recovery/refuse cloud/refresh cloud/remote-access cloud/replacement/check
+cloud/owner-recovery/refuse cloud/outside-dashboard cloud/refresh cloud/remote-access cloud/replacement/check
 cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/return
 cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry

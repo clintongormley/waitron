@@ -7,6 +7,7 @@ import {
   readVenueSettings,
   withTransaction,
   type Database,
+  type Transaction,
 } from "@waitron/db";
 import {
   authorizeManager,
@@ -33,6 +34,7 @@ import { readEmergencyPeople, readOutsideDashboardPeople } from "./cloud-emergen
 export interface CloudApiDeps {
   db: Database;
   connection?: CloudConnection;
+  checkOutsideDashboard?: (hostname: string) => Promise<void>;
   errorReports?: Pick<ReturnType<typeof createCloudErrorReports>, "enabled" | "setEnabled">;
   replacement?: Pick<
     CloudReplacement,
@@ -289,19 +291,24 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     c.header("Cache-Control", "no-store");
     await next();
   });
+  const administrator = async (tx: Transaction, c: Context, touch = false) => {
+    const actor = await authorizeManager(tx, {
+      managementSessionId: requireManagementSession(c),
+      permission: "system.manage",
+      touch,
+    });
+    if (!actor.authority.admin)
+      throw new AppError("authorization.not_permitted", { permission: "admin" });
+    return actor.authorizedBy;
+  };
   app.get("/management-api/cloud/outside-dashboard/people", (c) =>
     run(c, log, async () => {
       c.header("Cache-Control", "no-store");
       primary();
       const people = await withPassiveManagementRead(() =>
         withTransaction(deps.db, async (tx) => {
-          const actor = await authorizeManager(tx, {
-            managementSessionId: requireManagementSession(c),
-            permission: "system.manage",
-          });
-          if (!actor.authority.admin)
-            throw new AppError("authorization.not_permitted", { permission: "admin" });
-          return readOutsideDashboardPeople(tx, actor.authorizedBy);
+          const id = await administrator(tx, c);
+          return readOutsideDashboardPeople(tx, id);
         }),
       );
       primary();
@@ -378,28 +385,65 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       });
     }),
   );
+  const readSwitch = async (c: Context) => {
+    const body = await readRawJsonBody<unknown>(c);
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body) ||
+      Object.keys(body).length !== 1 ||
+      !("enabled" in body) ||
+      typeof body.enabled !== "boolean"
+    )
+      throw new AppError("cloud.request_invalid", {});
+    return body.enabled;
+  };
+  app.post("/management-api/cloud/outside-dashboard", (c) =>
+    run(c, log, async () => {
+      if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+        return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
+      await withTransaction(deps.db, (tx) => administrator(tx, c, true));
+      primary();
+      const enabled = await readSwitch(c);
+      const client = connection();
+      const check = deps.checkOutsideDashboard;
+      if (enabled && !check) throw new AppError("cloud.not_configured", {});
+      const hostname = await client.setOutsideDashboard(enabled, () =>
+        withTransaction(deps.db, async (tx) => {
+          const id = await administrator(tx, c);
+          if (enabled) {
+            await requireFreshManagementSignIn(tx, requireManagementSession(c));
+            if (!(await readOutsideDashboardPeople(tx, id)).hasAuthenticator)
+              throw new AppError("authorization.not_permitted", { permission: "admin" });
+          }
+          primary();
+          await endOutsideManagementSessions(tx);
+        }),
+      );
+      if (hostname && check) {
+        try {
+          await check(hostname);
+        } catch (error) {
+          await client.setOutsideDashboard(false, endOutsideSessions);
+          throw error;
+        }
+      }
+      return c.json({ outsideDashboardEnabled: enabled, isRemote: isRemoteStaffRequest(c) });
+    }),
+  );
   app.post("/management-api/cloud/remote-access", (c) =>
     run(c, log, async () => {
       if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       await authorize(c);
       primary();
-      const body = await readRawJsonBody<unknown>(c);
-      if (
-        !body ||
-        typeof body !== "object" ||
-        Array.isArray(body) ||
-        Object.keys(body).length !== 1 ||
-        !("enabled" in body) ||
-        typeof body.enabled !== "boolean"
-      )
-        throw new AppError("cloud.request_invalid", {});
+      const enabled = await readSwitch(c);
       const client = connection();
-      if (body.enabled) await requireConfirmation(c);
-      const status = await client.setRemoteAccess(body.enabled, async () => {
+      if (enabled) await requireConfirmation(c);
+      const status = await client.setRemoteAccess(enabled, async () => {
         await authorize(c, true);
         primary();
-        if (body.enabled) await requireConfirmation(c);
+        if (enabled) await requireConfirmation(c);
         else await endOutsideSessions();
       });
       return c.json({

@@ -834,6 +834,80 @@ it.each(["prepare", "check", "reissue"] as const)(
     });
   },
 );
+it("requires an administrator for both outside Dashboard changes and fresh proof and an app to enable", async () => {
+  const hostname = "staff.example.test";
+  const f = await installationFixture(undefined, {
+    environment: "production",
+    remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
+  });
+  try {
+    const connection = createCloudConnection({ ...f.options, nodeId: randomUUID() });
+    await connection.refresh();
+    await connection.setRemoteAccess(true, async () => {});
+    const who = await person("manager");
+    const app = new Hono();
+    const managementOrigin = "https://venue.test";
+    let reachable = true;
+    let primary = true;
+    mountCloudApi(
+      app,
+      {
+        db: suite.db,
+        managementOrigin,
+        connection,
+        isPrimary: () => primary,
+        checkOutsideDashboard: async (name) => {
+          expect(name).toBe(hostname);
+          expect(await connection.outsideHostname()).toBe(hostname);
+          if (!reachable) throw new AppError("cloud.tunnel_unavailable", {});
+        },
+      },
+      () => {},
+    );
+    const url = "/management-api/cloud/outside-dashboard";
+    const send = (enabled: unknown, origin = managementOrigin, cookie = who.cookie) =>
+      (origin === "https://" + hostname ? createStaffApp(app, async () => origin) : app).request(
+        origin + url,
+        {
+          method: "POST",
+          headers: { cookie, origin, "content-type": "application/json" },
+          body: JSON.stringify({ enabled }),
+        },
+      );
+    for (const enabled of [true, false]) expect((await send(enabled)).status).toBe(403);
+    await setBuiltInRoleForTest(suite.db, who.id, "admin");
+    primary = false;
+    expect((await send(true)).status).toBe(409);
+    primary = true;
+    expect((await send(false, "https://other.test")).status).toBe(403);
+    expect((await send("false")).status).toBe(400);
+    expect((await send(true)).status).toBe(403);
+    await suite.db.update(persons).set({ totpSecret: "sealed" }).where(eq(persons.id, who.id));
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, who.session, false));
+    expect((await (await send(true)).json()).error.code).toBe("management_session.proof_required");
+    expect(await connection.outsideHostname()).toBeUndefined();
+    await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, who.session));
+    const stale = await outsideCookie(suite.db, who.id);
+    expect(await (await send(true)).json()).toMatchObject({ outsideDashboardEnabled: true });
+    const outside = "https://" + hostname;
+    expect((await send(false, outside, stale)).status).toBe(401);
+    const current = await outsideCookie(suite.db, who.id);
+    expect(await (await send(false, outside, current)).json()).toMatchObject({
+      outsideDashboardEnabled: false,
+      isRemote: true,
+    });
+    expect(await connection.outsideHostname()).toBeUndefined();
+    expect((await send(true)).status).toBe(200);
+    expect((await send(false, outside, current)).status).toBe(401);
+    expect((await send(false)).status).toBe(200);
+    reachable = false;
+    expect((await (await send(true)).json()).error.code).toBe("cloud.tunnel_unavailable");
+    expect(await connection.outsideHostname()).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
 it("lets a manager toggle only remote access, with the same origin and primary checks as other Cloud writes", async () => {
   const f = await installationFixture();
   try {
