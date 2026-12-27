@@ -8,7 +8,7 @@ import {
   type StandingCredit,
 } from "@waitron/core";
 import { removedLine, workingOrderLines, type Transaction } from "@waitron/db";
-import { AppError, decimalToCents, hasCode, isAppError } from "@waitron/shared";
+import { AppError, centsToDecimal, decimalToCents, hasCode, isAppError } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff } from "./bill-payment-rows.js";
 import type { ReopenedBillChange } from "./bill-reopen-change.js";
@@ -53,8 +53,9 @@ export async function leftWithEveryDishOff(
 /** `change`, or nothing to file when the bill's receipt holds it already: one box corrected the
  * receipt and the other made it a full invoice. Refused when they differ and it holds another. */
 export async function notOnReceipt(tx: Transaction, billId: string, change: ReopenedBillChange) {
-  const receipt = await leftAtEachRate(tx, (await readOrderInvoice(tx, billId))!.id);
-  const full = await leftAtEachRate(tx, change.correctsSaleId);
+  const none = { total: centsToDecimal(0), vatBreakdown: [] };
+  const receipt = restate(await leftAtEachRate(tx, (await readOrderInvoice(tx, billId))!.id), none);
+  const full = restate(await leftAtEachRate(tx, change.correctsSaleId), none);
   if (!change.changed || sameFigures(receipt, full)) return change;
   const dishes = restate(full, { total: change.total, vatBreakdown: change.split });
   if (sameFigures(receipt, dishes)) return { ...change, changed: false };

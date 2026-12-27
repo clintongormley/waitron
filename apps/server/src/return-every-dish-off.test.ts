@@ -11,6 +11,7 @@ import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { repeatRefused } from "./testing/customer-fix.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice, makeFullInvoice, saleOf } from "./testing/full-invoice-give-back.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -649,4 +650,21 @@ describe("a receipt the old box made a full invoice while this box took 10.00 of
     expect(totals(box).slice(4)).toEqual([-600]);
     expect(await agencyHolds(box)).toBe("26.00");
   });
+
+  it.each(["by staff", "by the day close"])(
+    "files a further change on one box, closed %s, beside a free drink at another VAT rate",
+    async (who) => {
+      const box = await provisionOldBox(main.db);
+      const id = await cashPaid("32.00", takenAway("Salad bowl", "Tap water", "Side", "Side"))(box);
+      await offAndPrinted(box, id, [3]);
+      await toFull(box, id);
+      expect(totals(box)).toEqual([3200, -600, -2600, 2600]);
+      await takeOff(box, id, [4]);
+      if (who === "by staff") on(box).ok(await print(box, id));
+      else await newDayCloseJob(box.venue, { at: (await on(box).nextDayClose()).at }).pass();
+      expect(isOpen(box, id)).toBe(false);
+      expect(totals(box).slice(4)).toEqual([-600]);
+      expect(await agencyHolds(box)).toBe("20.00");
+    },
+  );
 });
