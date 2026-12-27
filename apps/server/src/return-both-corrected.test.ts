@@ -1829,3 +1829,59 @@ it("names missing invoice items even when the original receipt has its dishes", 
     .toEqual({ status: 409, json: reason });
   expect(effects()).toEqual(before);
 });
+
+it("reprints the dish and makes a full invoice with the same VAT for a returned receipt", async () => {
+  const venue = await preparedVenue();
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  const { saleId } = await sell(venue, "receipt");
+  await comesBack(venue, spare);
+  const copy = await inTx(spare, (tx) =>
+    readTransactionReceipt(spare.backend, tx, spare.cfg, saleId),
+  );
+  expect(copy.lines).toMatchObject([
+    { descriptions: { "es-ES": "Grilled ribeye" }, gross: "25.00" },
+  ]);
+  const { invoiceSaleId } = await sale.makeFullInvoice(spare.app, spare.cookie, saleId);
+  for (const id of [saleId, invoiceSaleId])
+    expect(records.filedInvoiceOf(spare.db, id)).toMatchObject({
+      total: "25.00",
+      vatTotal: "2.27",
+    });
+});
+
+it.each([100, 300])(
+  "returns a %i-dish receipt and refunds only with its issued items",
+  async (count) => {
+    const venue = await preparedVenue();
+    const spare = await takeOver(venue, "N", undefined, true);
+    const billId = await tabWith(venue, ...Array<string>(count).fill("Small beer"));
+    await sale.payPart(venue, billId, { cash: `${3 * count}.00` });
+    const id = await sale.saleOf(venue, billId);
+    const lines = sql`select id from sale_lines where sale_id = ${id}`;
+    expect(venue.db.all(lines)).toHaveLength(count);
+    await comesBack(venue, spare);
+    expect(records.filedInvoiceOf(spare.db, id).total).toBe(`${3 * count}.00`);
+    expect(spare.db.all(lines)).toHaveLength(count === 100 ? count : 0);
+    if (count === 100) {
+      await refund(spare, id, "5.00");
+      expect(spare.db.all(sql`select applied_amount from refunds`)).toEqual([
+        { applied_amount: 500 },
+      ]);
+    } else {
+      const preview = await send(
+        spare.app,
+        spare.cookie,
+        "POST",
+        `/api/transactions/${id}/give-back/preview`,
+        sale.ask("goodwill", "5.00", { way: "cash" }),
+      );
+      expect(preview).toEqual({
+        status: 409,
+        json: { code: "give_back.items_missing", params: {} },
+      });
+    }
+  },
+);

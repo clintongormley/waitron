@@ -2083,3 +2083,47 @@ it("raises nothing for a batch whose signature does not hold", async () => {
   expect(box.codes).toEqual(["handover.return_refused: signature"]);
   expect(await box.alerts()).toEqual([]);
 });
+
+it("keeps the issued lines and record once after losing the signed reply, without printing or opening the drawer", async () => {
+  const { source, app } = await activatedTakeover({
+    operationId: "lost-reply",
+    modules,
+    seedOldBox: async (box) => {
+      const saleId = await seedSale(old.db, box, 1, { total: 2500 });
+      await old.db.insert(saleLines).values({
+        saleId,
+        lineNo: 1,
+        name: "Steak",
+        descriptions: { en: "Steak" },
+        quantity: 1000,
+        unitPrice: 2273,
+        vatRate: 1000,
+        lineTotal: 2273,
+        lineGross: 2500,
+      });
+      const pending = await originalFor(old.db, box, saleId);
+      await withTransaction(old.db, (tx) => appendToChain(tx, box.nodeId, pending));
+    },
+  });
+  const lines = sql`select * from sale_lines`;
+  const records = sql`select * from verifactu_records`;
+  for (const lose of [true, false]) {
+    const result = await runReturnRecordsPass({
+      db: old.db,
+      node: old.node,
+      ring,
+      nodeId: source.nodeId,
+      modules,
+      stopped: () => false,
+      fetch: async (url, init) => {
+        const response = await app.request(String(url), init);
+        if (lose && response.ok) throw new TypeError("lost reply");
+        return response;
+      },
+    });
+    expect(result).toBe(lose ? "waiting" : "confirmed");
+    expect(current.db.all(records)).toEqual(old.db.all(records));
+    expect(current.db.all(lines)).toEqual(old.db.all(lines));
+    expect(current.db.all(sql`select id from print_jobs`)).toEqual([]);
+  }
+});
