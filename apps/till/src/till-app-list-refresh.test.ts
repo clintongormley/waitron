@@ -731,7 +731,7 @@ describe("a failed list refresh after a successful write", () => {
 
       expect(listCounterWaiting).toHaveBeenCalledTimes(3);
       await back;
-      currentApi.retrievePlacedOrder = vi.fn(counterOrderAfterCard);
+      currentApi.retrievePlacedOrder = async (orderId) => counterOrderAfterCard(orderId);
       emit(c, "pay-waiting-order", { id });
       await settle(el);
       expect(tenderPay(el).stage).toBe("collect");
@@ -753,7 +753,7 @@ describe("a failed list refresh after a successful write", () => {
       emit(c, "place-order");
       await settle(el);
       await back;
-      currentApi.retrievePlacedOrder = vi.fn(counterOrderAfterCard);
+      currentApi.retrievePlacedOrder = async (orderId) => counterOrderAfterCard(orderId);
       emit(c, "pay-waiting-order", { id });
       await settle(el);
       listCounterWaiting.mockImplementation(unanswered);
