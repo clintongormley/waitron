@@ -1760,7 +1760,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **The button** is the primary button (Buttons), as wide as the text column, and says what it opens: "View order" («Ver pedido»), "Open Account settings" («Abre Configuración de la cuenta»), "Open Backups" («Abre Copias de seguridad»), "Open Alerts" («Abre Avisos»), "View full report" («Ver informe completo»), "Open Hours" («Abre Horas»). With nothing to open there is no button and no gap. The Dashboard's address in an invitation or new password email is a link shown as the address itself, not a button.
 - **An attached PDF** is shown by the mail app, in its own place. The email draws no box or button for it.
 - **Money and minus signs** follow Formats. The subject says what the email is, with its number where it has one; on Ready, the venue's own words replace it. The daily report's is the name of its Dashboard page and the day: "Sales & takings · 23 Dec 2026".
-- **Dates and times:** a day alone, as in the daily report and the missing clock times reminder, is a Single day (Formats): "23 Dec 2026". When hours close, and when an account, sign-in address or role changed, is the full date, the time and the time zone: "24 Dec 2026 10:00 CET" (`mailTime`, `apps/server/src/mail-time.ts`; the watcher, 24 Dec 2026 21:09; not an owner decision). Times in the box's warnings, the bank account change among them, are still "24/12/2026 10:00".
+- **Dates and times:** a day alone, as in the daily report and the missing clock times reminder, is a Single day (Formats): "23 Dec 2026". When hours close, and when an account, sign-in address or role changed, is the full date, the time and the time zone: "24 Dec 2026 10:00 CET" (`mailTime`, `packages/ui-core/src/email/mail-time.ts`; the watcher, 24 Dec 2026 21:09; not an owner decision). Times in the box's warnings, the bank account change among them, are still "24/12/2026 10:00".
 - **Dark:** the email carries the dark theme's colours, and stays readable where the mail app inverts colours or blocks images.
 - **Language:** the email states the language it is written in, for screen readers. A privacy notice in another language states its own. Waitron Cloud writes documents and the daily report in Spanish or English only, and Ready in English, Spanish, Catalan or Galician. A Catalan, Valencian, Galician or Basque invoice goes with a Spanish email.
 - **Plain text** goes with every email, with the same facts in the same order. Ready's keeps its approved two lines: the sentence with the number, or the venue's own words in its place, then the venue's name. A certificate reminder's and the test email's is the sender's name, then the text. A warning's, a reminder's or a change notice's is the text alone. The heading of all of these is in the subject only. A backup warning's, the missing invoices warning's and the hours reminder's plain text writes out the address its button opens.
@@ -3480,11 +3480,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   keyed on.", which also says that a PIN follows when one is needed (as built). A device that cannot give cash leaves Cash out; when Cash was the only way, the red line says "This
   device cannot refund cash." («Este dispositivo no puede devolver en efectivo.»). A card is "Card
   ending 4242" («Tarjeta acabada en 4242»). Each choice shows "up to" what it can refund, never more
-  than the amount typed. A single way is text. The button that opens the choice shows the whole
+  than the amount typed. A single way is text. Each of these refund windows on the till has one
+  field, **Amount to refund** («Importe a devolver»), already holding all that can go back, a
+  payment's tip included; staff type a smaller amount over it. No window asks whether all or part
+  goes back (owner, 27 Dec 2026, 00:57; A2456). Refund the difference gets the same field in a later
+  step (the watcher, 27 Dec 2026, 01:40). The receipt's own window keeps Dishes and An amount until
+  it goes. The button that opens the choice shows the whole
   amount overpaid or kept; the choice's own main button shows what will really be refunded. For
   Outside Waitron it reads "Record €8.00 refunded" («Registrar 8,00 € devueltos»), because Waitron sends no money (lane P's
-  read, not an owner decision; A2395, #7387). When that is less, a muted 14 px
-  line centred in the foot, under the divider, says "€3.00 left to refund." («Quedan 3,00 € por devolver.»). No other sentence says that a PIN is needed; it is asked for
+  read, not an owner decision; A2395, #7387). When that leaves part of an overpayment, a muted 14 px
+  line centred in the foot, under the divider, says "€3.00 left to refund." («Quedan 3,00 € por
+  devolver.»). For a kept tip it names only what the chosen way cannot give of the amount typed,
+  because the rest stays as the tip. Its room is kept from the start, so the line never moves the
+  keys when it comes or goes (lane P's reads, not an owner decision; A2456). No other sentence says
+  that a PIN is needed; it is asked for
   after Refund. The overpaid window lists the amount, the choices with no heading above them (the
   group's name is spoken only), how the receipt goes (below), then the keypad; Cancel is at
   the left. When only part of a cash refund went through, its foot also says "Refunded €3.00 in
@@ -3492,13 +3501,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   sentence, what is left, the red line, the buttons. On a short phone (390 x 640) the choices and
   keys are 44 px tall and closer together, so the whole amount and the last row of keys show
   together, also with Cash from and its red sentence when the window does not ask how the receipt
-  goes. Once part of an overpayment has been refunded, or while the field for an email address
-  shows, the amount field is 44 px tall there too and the foot is tighter, so the extra lines fit.
-  In Find a bill the choice is its own step, a sheet on a phone and a window
-  on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
-  the choices, and Refund alone at the right of the foot. A payment's own Refund uses the same
-  choices within that payment, so a card payment's also starts on Cash. A
-  booking's payment's starts on Outside Waitron. On an overpaid bill that is
+  goes. Once part of an overpayment has been refunded, while Cash from shows, or while the field for
+  an email address shows, the amount field is 44 px tall there too and the foot is tighter, so the
+  extra lines fit. A payment's own Refund and Find a bill's step follow the same rule: the whole
+  amount and the last row of keys show together, also with Cash from, which makes Find a bill's step
+  tighter in the same way. Beside a payment, the heading and who paid may then be out of view; in
+  Find a bill, a refusal that takes two lines may hide part of the field's label (lane P's reads,
+  not an owner decision; A2456).
+  In Find a bill the choice is its own step, a sheet on a phone and a window on a wide till: the way
+  back at the top, "Refund method", "Refund · €5.00" in small grey under it, the amount, the choices
+  with Cash from under Cash, the keypad, and Refund alone at the right of the foot. A payment's own
+  Refund uses the same
+  choices within that payment, so a card payment's also starts on Cash. A booking's payment's starts
+  on Outside Waitron. A payment's window lists how it was made and what is left of it, with a Tip line only
+  when some of a tip is left, then the reason, the choices with Cash from, how the receipt goes, the
+  amount and the keypad. A tip goes back only with all that is left of the payment; an amount that
+  would take part of the tip is refused under the field (lane P's reads, not an owner decision;
+  A2456). On an overpaid bill that is
   not cancelled, a payment's "up to" in View payments is never more than what the bill is overpaid.
   On a reopened bill that is not overpaid, a booking's payment has no Refund; the rest of its row
   stays. The window names a booking's payment with the date it was paid, "Paid €10.00 · 15 Sep
@@ -3631,13 +3650,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   2026 08:52, "Yes, build them (Recommended)". Picking a printer as built, and the first paper as
   the original: owner, 24 Dec 2026 10:26, "Original, land it (Recommended)". The rest is lane N's
   build and lane P's reads, not owner decisions; A2011, #7077.)
-  **What a refund says when its window closes:** the refund's own sentence, "Refunded €9.50 in
-  cash." («Devueltos 9,50 € en efectivo.») or "Refunded €9.50 to the card." («Devueltos 9,50 € a la
-  tarjeta.»), shows on the next screen, however the receipt went. On a table's order it
-  stands under Paid, except after Refund the difference: there the order says nothing, and the refund
-  is the row in View payments (owner, 27 Dec 2026, 00:57; A2395, #7439). The other refunds are to
-  follow (the watcher, the same time; A2456). At the Counter, over the new sale, and on the Tables screen after Finish table,
-  it is the message at the top, which stays until staff close it with ✕ or a press on it, or until
+  **What a refund says when its window closes:** the refund's row in View payments says it, and an
+  order still on screen, or Pay, shows no sentence (owner, 27 Dec 2026, 00:57; A2456). Only a card
+  refund that is waiting, was refused or had already been made, and an email to an address staff had
+  not seen, still show under Paid. Made beside a payment, a waiting refund shows only in its row. A
+  cancelled bill keeps its bold line. Where the till has left the bill, at the Counter over the new
+  sale and on the Tables screen when the refund itself finishes the table, the refund's own
+  sentence, "Refunded €9.50 in cash." («Devueltos 9,50 € en efectivo.») or "Refunded €9.50 to the
+  card." («Devueltos 9,50 € a la tarjeta.»), is the message at the top (which lines stay: the
+  watcher, 27 Dec 2026, not an owner decision), which stays until staff close it with ✕ or a press
+  on it, or until
   Pay or another Refund window opens. When Customer document opens, it is that window's first line,
   in the normal text colour, above the red line; when the list of bills still to refund, or the
   Finish sheet, comes back, it is the first line there. It names an email address only for a
@@ -4422,7 +4444,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   row shows today's hours, with Menu and Today on one line per period. On a phone, the grey line
   under the name gives the counter, the limit, each period's menu and hours, and when it is paid
   (these two, lane P's reads, not an owner decision). The page and the period editor's Online menu
-  stay hidden until guests can order (the watcher, 23 Dec 2026 08:58; not an owner decision). Copy
+  stay hidden until guests can order (the watcher, 23 Dec 2026 08:58; not an owner decision). Online
+  menu then shows only in the department that takes collection orders (owner, 27 Dec 2026: "If it's
+  turned off there, we should disable that"; A2522, #7521). Copy
   link and QR code are not built yet.
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov. Set aside: the approval
