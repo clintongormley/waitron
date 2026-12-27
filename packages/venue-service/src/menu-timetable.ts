@@ -927,7 +927,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,
-    menus: await periodMenus(tx, at, clock.timeZone),
+    menus: await periodMenus(tx, at, moment === null ? null : clock.timeZone),
     seasons: seasonList,
     currentSeasonId,
     departments: departmentRows.map((department) => {

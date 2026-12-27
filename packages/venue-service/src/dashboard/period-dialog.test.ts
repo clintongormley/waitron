@@ -1581,6 +1581,11 @@ it("warns under each unpublished menu without preventing a seasonal save", async
   el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
   save(el).click();
   expect(writes).toMatchObject([{ menuId: "deli", onlineMenu: { menuId: "drinks" } }]);
+  el.collectionDepartmentId = "other";
+  await el.updateComplete;
+  expect(warnings()).toHaveLength(1);
+  el.collectionDepartmentId = "shop";
+  await el.updateComplete;
   await change(el, "onlineMenu", { value: "off" });
   await change(el, "menuId", { value: "lunch" });
   expect(warnings()).toEqual([]);

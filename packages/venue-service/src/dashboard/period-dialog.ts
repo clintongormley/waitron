@@ -905,7 +905,7 @@ export class PeriodDialog extends LitElement {
               ></wt-combobox>`
             : nothing
         }
-        ${menuWarning(this.menus, this.collectionAvailable ? this.draft.onlineMenu?.menuId : null)}
+        ${menuWarning(this.menus, this.input.onlineMenu?.menuId)}
         <wt-combobox
           name="staffMenuIds"
           label=${t("opening.staff_menus")}

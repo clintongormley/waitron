@@ -3801,5 +3801,11 @@ it("reports the first sale day in venue time until the queued release takes effe
     expect(before.menus.find((m) => m.id === v.menus.Lunch)).toMatchObject({ firstSaleDay: null });
     const due = await readOpeningHoursModel(tx, start);
     expect(due.menus.find((m) => m.id === id)).not.toHaveProperty("firstSaleDay");
+    await tx.run(
+      sql`update settings set doc = json_set(doc, '$.timeZone', ${"unreadable"}) where module = 'business_day'`,
+    );
+    const unreadable = await readOpeningHoursModel(tx, AT);
+    expect(unreadable.clockReadable).toBe(false);
+    expect(unreadable.menus.find((m) => m.id === id)).not.toHaveProperty("firstSaleDay");
   });
 });

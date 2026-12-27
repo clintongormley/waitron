@@ -1323,6 +1323,14 @@ describe("menu-screen", () => {
     setLocale("en");
     onTestFinished(() => setLocale(before));
     const api = stubApi({
+      listExtraLists: vi.fn().mockResolvedValue([
+        {
+          ...extraLists[0]!,
+          items: [
+            { id: "sauce", productId: "p1", maxQuantity: null, preselected: false, price: null },
+          ],
+        },
+      ]),
       updateProductEditor: vi.fn().mockRejectedValue({
         code: "product.on_live_menu",
         params: {
@@ -1340,6 +1348,7 @@ describe("menu-screen", () => {
     if (path === "archive") {
       emit(list(el), "delete-product", { productId: "p1" });
       await flush(el);
+      expect(deleteDialog(el)!.textContent).toContain("Sauces");
       deleteConfirm(el).click();
       await flush(el);
       message = await formMessageOf(deleteRoot(el).querySelector("wt-form-actions")!);
@@ -1348,6 +1357,7 @@ describe("menu-screen", () => {
         "[data-test=delete-confirm]",
       )!;
       expect(deleteBody(el)).toBe("");
+      expect(deleteDialog(el)!.textContent).not.toContain("Sauces");
       expect(confirmation.disabled).toBe(true);
       expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
       expect(api.updateProductEditor).toHaveBeenCalledOnce();
