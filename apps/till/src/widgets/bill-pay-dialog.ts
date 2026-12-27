@@ -977,7 +977,7 @@ export class TillBillPayDialog extends LitElement {
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
     >
-      ${guest ? nothing : this.#payEntry.boxNotice(moving !== null)}
+      ${guest ? nothing : this.#payEntry.boxNotice(this.splitShown !== null)}
       ${
         panel ??
         (view === undefined

@@ -119,8 +119,8 @@ export class BillPayEntry {
       : this.opts.shownRefusal();
   }
 
-  boxNotice(moving: boolean) {
-    if (moving || (this.opts.cashScreen() && !this.pay.balance)) return this.pay.boxNotice;
+  boxNotice(splitting: boolean) {
+    if (splitting || (this.opts.cashScreen() && !this.pay.balance)) return this.pay.boxNotice;
     if (this.pay.boxNotice === nothing || this.pay.retryBalance) return nothing;
     return this.charge.failedQuotePanel(this.charge.openingQuote()) ? nothing : this.pay.boxNotice;
   }

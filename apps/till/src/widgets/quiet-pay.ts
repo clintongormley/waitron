@@ -45,7 +45,7 @@ const quietPanelStyles = css`
     margin-block-end: var(--wt-space-3);
   }
 
-  wt-dialog[full-screen] > [data-server-notice] {
+  wt-dialog[full-screen]:not(:has(> .body)) > [data-server-notice] {
     margin-inline: var(--wt-space-3);
     margin-block-start: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }

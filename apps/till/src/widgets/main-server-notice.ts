@@ -75,8 +75,8 @@ export function renderShellServerNotice(
 }
 
 export function payConnectionNotice(router: ServerRouter | undefined, unconfirmed: boolean) {
-  return unconfirmed && router?.noBoxAnswering
-    ? serverConnectionNotice(true)
+  return unconfirmed && router?.waiting
+    ? serverConnectionNotice(router.noBoxAnswering, router.waitingFor)
     : connectionNotice(router);
 }
 

@@ -8496,6 +8496,12 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(paidScreen(el)?.querySelector("[data-first-read-failed]")?.textContent).toContain(
       t("server.none_answering"),
     );
+    const router = new ServerRouter({ origin: location.origin, fetchImpl: vi.fn() });
+    vi.spyOn(router, "waiting", "get").mockReturnValue(true);
+    vi.spyOn(router, "noBoxAnswering", "get").mockReturnValue(true);
+    el.router = router;
+    await flush(el);
+    expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();
     getBillBalance.mockClear();
     inDialog(el, "[data-first-read-retry]")!.click();
     await expect.poll(() => dialog(el)?.refusal).toBeNull();

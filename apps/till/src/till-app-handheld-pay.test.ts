@@ -515,12 +515,23 @@ describe("till-app: paying a table from a handheld", () => {
     expect.soft(inDialog(el, "[data-pay-balance]")).toBeNull();
     expect.soft(inDialog(el, "[data-pay-scope]")).toBeNull();
     expect(text(inDialog(el, "[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
-    await disconnect(el);
+    const offline = await disconnect(el);
     const warning = inDialog(el, "wt-banner[data-no-box]")!;
+    expect
+      .soft(warning.getBoundingClientRect().left)
+      .toBe(inDialog(el, "[data-pay-applied]")!.getBoundingClientRect().left);
     expect.soft(warning.shadowRoot!.querySelector("wt-button[part=action]")).toBeNull();
     expect(inDialog(el, "[data-pay-applied]")!.getBoundingClientRect().top).toBeGreaterThan(
       warning.getBoundingClientRect().bottom,
     );
+    offline.mockReturnValue(false);
+    el.requestUpdate();
+    await flush(el);
+    expect(
+      inDialog(el, "wt-banner[data-server-notice]")!.shadowRoot!.querySelector(
+        "wt-button[part=action]",
+      ),
+    ).toBeNull();
     takeBillPayment.mockResolvedValue(
       takenOf(
         { method: "cash", applied: "1.80", tendered: "1.80", change: "0.00" },
@@ -546,6 +557,7 @@ describe("till-app: paying a table from a handheld", () => {
     });
     el.router = router;
     await flush(el);
+    return offline;
   }
 
   it.each([false, true])(
