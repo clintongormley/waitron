@@ -16,7 +16,12 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
-import { regroupTogether, type MenuRegroup, removeFromLine } from "./working-order-removal.js";
+import {
+  runningShares,
+  regroupTogether,
+  type MenuRegroup,
+  removeFromLine,
+} from "./working-order-removal.js";
 
 export async function previewFinish(
   tx: Transaction,
@@ -119,7 +124,7 @@ export async function previewFinish(
         };
         if (together) {
           await withWriteUndone(tx, cardPrices);
-          for (const dish of chosen) await takeOff(dish, dish === chosen.at(-1) ? "last" : "defer");
+          for (const dish of chosen) await takeOff(dish, { last: dish === chosen.at(-1) });
         } else {
           await cardPrices();
           if (chosen.length) await takeOff(chosen.at(-1)!);
@@ -127,13 +132,10 @@ export async function previewFinish(
         const all = (await readFinishMoney(tx, deps, cfg, billId)).overpaid;
         if (all < 0) return false;
         backs.push(all);
-        total = 0;
+        total = all;
         for (const dish of selected) prices[dish.line.id] = null;
-        for (const [i, dish] of chosen.entries()) {
-          const next = Math.max(total, Math.min(backs[i]!, all));
-          prices[dish.line.id] = centsToDecimal(next - total);
-          total = next;
-        }
+        const shares = runningShares(backs);
+        for (const [i, dish] of chosen.entries()) prices[dish.line.id] = centsToDecimal(shares[i]!);
         for (const dish of pending.values()) await trial(dish);
         return true;
       });

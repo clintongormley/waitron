@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { eq } from "drizzle-orm";
 import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
-import { billPayments, saleLines, sales, workingOrders } from "@waitron/db";
+import { adjustments, billPayments, saleLines, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -638,7 +638,7 @@ it.each<
     "20.00",
   ],
 ])(
-  "shows for two Specials what Finish gives back in the order asked: %s",
+  "quotes the refund Finish records for two Specials: %s",
   async (_what, [first, bill], paid, options, unserved, back) => {
     const order = await quoteFor(await dailyBill(dbOf.db, first, bill, paid, options));
     const { venue, tabId, rows, quote } = order;
@@ -737,6 +737,7 @@ async function askFinish(
   missing: string[],
   selected: string[],
   more: object,
+  reasons?: Map<string, string>,
 ) {
   const reasonId = await inTx(venue, cancelReasonId);
   const cancellations = await Promise.all(
@@ -745,7 +746,7 @@ async function askFinish(
       quantity: "1.000",
       preparationStarted: false,
       refundHandoff: selected.includes(lineId),
-      reasonId,
+      reasonId: reasons?.get(lineId) ?? reasonId,
       expectedBillRevision: body.expectedBillRevision,
       expectedContext: await readCancellationContext(venue.db, partyId, lineId),
     })),
@@ -1348,5 +1349,66 @@ it.each(["013", "031", "103", "130", "301", "310"])(
     await checkCards(order, selected, "6.25");
     await checkFinish(order, selected, selected, "6.25");
     expect(await filedByRate(order)).toEqual({ "10.00": 1425, "21.00": 150 });
+  },
+);
+
+it.each([false, true])(
+  "records each missing Sea bass against its own reason, reverse %s",
+  async (reverse) => {
+    const order = await quoteFor(
+      await dailyBill(dbOf.db, 0, 0, "42.00", { twoSpecials: { served: [0, 1, 4] } }),
+    );
+    const ids = order.rows
+      .filter((r) => r.productId === order.spec.productIds["Sea bass"])
+      .map((r) => r.id);
+    const first = await inTx(order.venue, cancelReasonId);
+    const second = await inTx(order.venue, (tx) => reasonIdOf(tx, REASONS.houseVoid));
+    const reasons = new Map([
+      [ids[0]!, first],
+      [ids[1]!, second],
+    ]);
+    if (reverse) ids.reverse();
+    const expectedRefunds = [{ billId: order.tabId, overpaid: "28.00" }];
+    const result = await askFinish(order, ids, ids, { expectedRefunds }, reasons);
+    expect(result.json).toEqual({ state: "closed", refunds: expectedRefunds });
+    const recorded = await order.venue.db
+      .select({ reason: adjustments.reasonId, amount: adjustments.reduction })
+      .from(adjustments)
+      .where(eq(adjustments.action, "cancel"));
+    expect(Object.fromEntries(recorded.map((r) => [r.reason, r.amount]))).toEqual({
+      [first]: 1400,
+      [second]: 1400,
+    });
+  },
+);
+
+it.each(["Soup first", "tart first", "Reopen then Cancel"])(
+  "records 1.00 for Soup and 15.00 for tart, %s",
+  async (way) => {
+    const options = { oneSpecial: true, tart: true };
+    const order =
+      way === "Reopen then Cancel"
+        ? await reopenedDaily(dbOf.db, 0, 0, "37.00", options)
+        : await dailyBill(dbOf.db, 0, 0, "37.00", options);
+    const dishes = order.rows.filter((r) => r.productId);
+    const soup = dishes[0]!.id,
+      tart = dishes[3]!.id;
+    const ids = way === "Soup first" ? [soup, tart] : [tart, soup];
+    if (way === "Reopen then Cancel") {
+      const req = await cancelItemsRequest(order.venue.db, order.tabId, ids, {
+        reasonId: await inTx(order.venue, cancelReasonId),
+        preparationStarted: true,
+      });
+      const result = await send(order.app, order.cookie, "POST", req.path, req.body);
+      expect(result.status, JSON.stringify(result.json)).toBe(200);
+    } else await checkFinish(await quoteFor(order), ids, ids, "16.00");
+    const recorded = await order.venue.db
+      .select({ id: adjustments.lineId, amount: adjustments.reduction })
+      .from(adjustments)
+      .where(eq(adjustments.action, "cancel"));
+    expect(Object.fromEntries(recorded.map((r) => [r.id, r.amount]))).toEqual({
+      [soup]: 100,
+      [tart]: 1500,
+    });
   },
 );

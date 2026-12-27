@@ -358,7 +358,7 @@ export async function cancelItem(
                 "VOID",
                 { paymentMode: "fixed-online-allowed", menuRegroup: policy.menuRegroup },
               );
-            if (policy.menuRegroup !== "defer") await refuseUncoveredPayment(tx, bill!.id);
+            if (policy.menuRegroup?.last !== false) await refuseUncoveredPayment(tx, bill!.id);
             if (attendance !== undefined)
               await captureOrderEdit(
                 tx,
@@ -439,7 +439,7 @@ export async function cancelItem(
             attendance,
           ),
         );
-        if (policy.menuRegroup !== "defer") await refuseUncoveredPayment(tx, bill!.id);
+        if (policy.menuRegroup?.last !== false) await refuseUncoveredPayment(tx, bill!.id);
         invoice = await policy.completeAdjustment?.(bill!.id);
       } else {
         let reason = null;

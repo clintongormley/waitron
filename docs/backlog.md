@@ -161,6 +161,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   With 75% off a €14 menu, taking off either Soup or Hake alone leaves money owing, so the till
   blocks both. Together they would give €3.50 back. Let staff choose in either order and see one
   amount per bill. When taking everything off leaves money owing, let them keep a held dish charged.
+  Reopen then Cancel still needs a check on printed unpaid bills. In the review, cancelling Soup
+  and Sirloin left €22 unpaid on the printed €14 bill, against €7 on the paid one.
   Cover the €22, €6.75 and €14 bills and the guide example in the
   [till plan](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
 

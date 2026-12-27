@@ -856,6 +856,11 @@ export async function applyAdjustment(
       // A cancel records the bill's whole drop, its set menus worked out again included (D24).
       const regrouped = await cancelPlanned(tx, cfg, args, plan, activity);
       const { line } = plan;
+      const afterAmount = subtractDecimal(plan.before, plan.reduction);
+      const reduction =
+        args.menuRegroup?.share === undefined
+          ? addDecimal(plan.reduction, centsToDecimal(regrouped))
+          : centsToDecimal(args.menuRegroup.share);
       const id = await recordAdjustment(tx, {
         workingOrderId: args.orderId,
         line:
@@ -878,9 +883,9 @@ export async function applyAdjustment(
         },
         action: args.action,
         percentBp: null,
-        beforeAmount: addDecimal(plan.before, centsToDecimal(regrouped)),
-        afterAmount: subtractDecimal(plan.before, plan.reduction),
-        reduction: addDecimal(plan.reduction, centsToDecimal(regrouped)),
+        beforeAmount: addDecimal(afterAmount, reduction),
+        afterAmount,
+        reduction,
         nominalValue: plan.nominal,
         requestedBy: args.operatorId,
         approvedBy: approved,

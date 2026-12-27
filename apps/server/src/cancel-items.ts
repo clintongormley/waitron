@@ -9,7 +9,7 @@ import {
   requireRowCancellationContext,
   type CancellationContext,
 } from "./line-cancel-context.js";
-import { regroupTogether } from "./working-order-removal.js";
+import { cancellationShares, type MenuRegroup } from "./working-order-removal.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -173,17 +173,21 @@ export async function cancelItems(
     async () => {
       let revision = ask.expectedPartyRevision;
       const dishes = await requireUnchanged(tx, partyId, ask);
-      const together =
-        ask.outcome === "remove_charge" &&
-        (await regroupTogether(
-          tx,
-          billId,
-          dishes.flatMap((d) => d.lineIds ?? [d.lineId]),
-        ));
-      let remaining = dishes.length;
-      const cancelOne = async (dish: DishLines, context: CancellationContext) => {
+      const portions = (d: CancelDish) =>
+        (d.lineIds ?? [d.lineId]).map((id) => ({
+          id,
+          quantity: cancellable({ lineId: id }, d.expectedContext),
+        }));
+      const shares =
+        ask.outcome === "remove_charge"
+          ? await cancellationShares(tx, billId, dishes.map(portions))
+          : undefined;
+      const cancelOne = async (
+        dish: DishLines,
+        context: CancellationContext,
+        menuRegroup?: MenuRegroup,
+      ) => {
         const { lineId, lineIds } = dish;
-        remaining--;
         ({ revision } = await cancelItem(
           tx,
           cfg,
@@ -206,26 +210,19 @@ export async function cancelItems(
           },
           operatorId,
           attendance,
-          {
-            fallbackLocale: policy.fallbackLocale,
-            menuRegroup: together ? (remaining === 0 ? "last" : "defer") : undefined,
-          },
+          { fallbackLocale: policy.fallbackLocale, menuRegroup },
         ));
       };
-      for (const { lineId, lineIds, expectedContext } of dishes) {
+      for (const [i, { lineId, lineIds }] of dishes.entries()) {
         const row = lineIds && (await readRow(tx, partyId, lineId, lineIds));
         if (row !== undefined) {
-          await cancelOne({ lineId, lineIds }, row);
+          await cancelOne({ lineId, lineIds }, row, shares?.[i]);
           continue;
         }
-        // A split row may include portions already cancelled with their charge kept.
-        const portions = lineIds
-          ? lineIds.filter((id) => cancellable({ lineId: id }, expectedContext) > 0)
-          : [lineId];
-        remaining += portions.length - 1;
-        for (const id of portions) {
+        for (const id of lineIds ?? [lineId]) {
           const context = await readCancellationContext(tx, partyId, id);
-          await cancelOne({ lineId: id }, context);
+          if (lineIds === undefined || cancellable({ lineId: id }, context) > 0)
+            await cancelOne({ lineId: id }, context, shares?.[i]);
         }
       }
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;
