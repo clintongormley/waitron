@@ -1788,6 +1788,47 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
   });
 
+  const overpaid = { excess: "8.00", bill: "Bill 1", payments: [cardWithTip] };
+  it.each([
+    { window: "a payment's", width: 390, height: 640, most: 10, hidden: ["h2"] },
+    { window: "a payment's", width: 390, height: 844, most: 5, hidden: [] },
+    { window: "a payment's", width: 1280, height: 800, most: 0, hidden: [] },
+    { window: "the bill's", width: 390, height: 640, most: 0, hidden: [], overpaid },
+  ])(
+    "at $width × $height shows $window amount and keys with three ways and Cash from, moved at most $most px by leaving Cash",
+    async ({ width, height, most, hidden, overpaid }) => {
+      await usePhoneFont();
+      await pageAt(width, height);
+      const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };
+      const shown = { takesCash: true, drawerApi, suggested: overpaid ? "8.00" : null };
+      const el = await mount({ payment: cardWithTip, ...shown, overpaid });
+      sizeActionsAsTheTill(el);
+      const sheet = root(el).querySelector("wt-step-sheet");
+      if (sheet) await slidIn(slideOf(sheet).sheet);
+      await expect.poll(() => field(el, "drawer")).not.toBeNull();
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const dialog = sheet ?? root(el).querySelector("wt-dialog")!;
+      const scroller = dialog.shadowRoot!.querySelector("[part=rows], [part=body]")!;
+      const parts = [scroller.querySelector("h2"), field(el, "reason"), field(el, "amount"), pad];
+      const look = async () => {
+        await settled(el);
+        await settled(el);
+        const view = scroller.getBoundingClientRect();
+        const cut = parts.filter((part) => {
+          const { top, bottom } = part?.getBoundingClientRect() ?? view;
+          return top < view.top - 0.5 || bottom > view.bottom + 0.5;
+        });
+        return { hidden: cut.map((part) => part!.localName), top: pad.getBoundingClientRect().top };
+      };
+      const opened = await look();
+      expect(opened.hidden).toEqual(hidden);
+      pad.shadowRoot!.querySelector<HTMLElement>('[data-key="4"]')!.click();
+      expect(await look()).toEqual(opened);
+      await click(el, '[data-way="outside_waitron"]');
+      expect(Math.abs((await look()).top - opened.top)).toBeLessThanOrEqual(most);
+    },
+  );
+
   it("at 1280 × 800 leaves 8 px between the tip, reason, ways and amount", async () => {
     await pageAt(1280, 800);
     const el = await mount({ payment: cardWithTip, takesCash: true });

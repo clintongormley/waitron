@@ -948,7 +948,7 @@ export class TillFindBillScreen extends LitElement {
               this.capabilities,
               () => this.#closeWindows(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
-              this.#tipKeys.compactKeys,
+              this.#tipKeys,
             )
           : nothing
       }

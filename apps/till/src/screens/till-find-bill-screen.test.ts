@@ -3500,7 +3500,9 @@ it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", as
   onTestFinished(resetPage);
   await pageAt(height === 800 ? 1280 : 390, height);
   const held = [{ paymentId: "card", amount: "5.00" }];
-  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [bar], "", true);
+  const destinations = ["cash", "card", "outside_waitron"].map((way) => offer(way, "5.00", byCard));
+  const three = { payments: [{}], destinations };
+  const { sheet } = await refundKeptTip("cash", held, () => json({}), true, [bar], "", three);
   await vi.waitFor(() => expect(sheet().querySelector("[name=drawer]")).toBeTruthy());
   const pad = sheet().querySelector("till-numeric-pad")!;
   const places = async () => {

@@ -22,6 +22,7 @@ import { formMessage, rememberRefundDrawer, submitOnEnter, terminalNotice } from
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry, AmountFeedback } from "../widgets/till-amount-entry.js";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
+import type { DialogKeysFit } from "../widgets/compact-keys.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
@@ -508,7 +509,7 @@ export function tipSheet(
   capabilities: readonly string[],
   close: () => void,
   retry: () => void,
-  compact: boolean,
+  { compactKeys: compact, tight }: Pick<DialogKeysFit, "compactKeys" | "tight">,
 ) {
   const payments = (balance?.payments ?? []).filter((p) => p.state === "received");
   const undecided = row.type === "overpaid";
@@ -594,6 +595,7 @@ export function tipSheet(
           class="tip-actions body"
           data-overpaid
           ?data-compact=${compact}
+          ?data-tight=${tight}
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
@@ -705,6 +707,10 @@ export const tipActionStyles = css`
     margin-block-start: var(--wt-space-1);
     display: grid;
     gap: var(--wt-space-2);
+  }
+  .tip-actions.body {
+    display: flex;
+    flex-direction: column;
   }
   /* Positioned, so the sheet's scroller clips the keypad's hidden words. */
   .tip-actions till-numeric-pad[compact] {

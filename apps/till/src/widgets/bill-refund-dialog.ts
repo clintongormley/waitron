@@ -667,6 +667,7 @@ export class TillBillRefundDialog extends LitElement {
         class="body"
         ?data-overpaid=${!this.terminal && this.#usesOverpaidReason()}
         ?data-compact=${this.#keys.compactKeys && !this.terminal}
+        ?data-tight=${this.#keys.tight && !this.terminal && (!this.overpaid || this.#usesOverpaidReason())}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
         ${this.billId ? keyed(ask ? null : this.refusal, html`${terminalNotice(this.noticeApi, this.billId, currentLocale(), ask ? moneyPlus(ask.appliedAmount, ask.tipAmount) : undefined)}`) : nothing}

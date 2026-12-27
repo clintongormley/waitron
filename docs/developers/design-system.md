@@ -2704,7 +2704,8 @@ key replaces: it is drawn in the text colour. The field uses `inputmode="none"` 
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`
 keeps the key's resting border on touchscreens without hover. A window holding it takes
 compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
-`apps/till/src/widgets/compact-keys.ts`; name the window when the screen draws others too). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
+`apps/till/src/widgets/compact-keys.ts`; name the window when the screen draws others too), and then
+`tight`, which the refund windows draw with `[data-tight]` (`bill-refund-compact.ts`). A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
 only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
 screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. A guest's
