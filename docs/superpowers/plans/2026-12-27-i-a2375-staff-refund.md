@@ -10,18 +10,20 @@ At `3f265e4692` I traced `settleFromProviderRow`, `settleEmptyBill`, `outstandin
 
 ## Pieces used
 
-As of 27 Dec, reuse Paid and `formatMoney` in `table-checkout.ts`, Pay’s `bill-payments-list.ts` and Refund in `find-tip-sheet.ts`. No schema change or automatic refund.
+Reuse `table-checkout.ts`’s Paid, `unavailableDish` and `formatMoney`, Pay’s `bill-payments-list.ts` and Find a bill’s `find-tip-sheet.ts`. Use `collection-received.ts`’s `restaurantReturned` or `cardReturn` only after a confirmed refund. Ask P for both lists before building.
 
-- [ ] When the box first confirms this payment, including recovery, use `guest-order.ts` to recheck each dish against the current menu and period. Remove unavailable dishes with their extras and incomplete sets in full. Save rejected names and quantities once per bill in `serviceCommands` (`made-here.ts:236`). Clear the pending order.
-- [ ] In that transaction record the charge, then set aside the excess from `applied` in `held` (`core.sql:160–176`, `close-of-day.ts:208–219`). Send only remaining dishes at agreed prices and email one receipt. If none remain, use `settleEmptyBill` with the full meal amount held. Issue no sale, email or kitchen ticket.
-- [ ] List unavailable dishes by customer name on the payer’s phone and staff name in Pay. Show “The restaurant will return €19.00.” for the outstanding amount. Keep Pay open and enable ordinary Refund with the tip visible for this settled bill (`bill-payment-results.ts:240`, `bill-payment.ts:474`). Date `bill.overpaid` from confirmation and avoid a false day-close label in Find a bill (`overpaid-bill-alert.ts:28`, `find-bill-transactions.ts:139`).
+- [ ] At first confirmation, including recovery, recheck only the phone’s own pay-first bill before its receipt. Check the current menu and period in `guest-order.ts` and each line’s `payable` flag in `stored-order-lines.ts`. Remove unavailable dishes with their extras and incomplete sets in full. Save rejected names and quantities once per bill in `serviceCommands` (`made-here.ts:236`) for reload.
+- [ ] In one transaction mark the charge received, then move the meal excess from `applied` to `held` before settlement (`core.sql:161–187`, `close-of-day.ts:208–219`). Send the remainder at agreed prices and email one receipt. If empty, call `settleEmptyBill` directly. No sale, email, ticket or end of visit. For full rejection clear the request as unavailable, avoiding the routing failure in `guest-pay-first-settlement.ts:12`.
+- [ ] List unavailable dishes by customer name on the phone and staff name in Pay when open. Date `bill.overpaid` from confirmation and remove the day-close label for this case. Staff follow the alert to Find a bill → Overpaid → Refund. Keep Pay’s normal close. No automatic return or schema change.
 
-**Failing tests first.** `guest-payment.test.ts` covers a period ending during a lost reply, mixed and empty orders, and replay. `overpaid-bills.test.ts` checks €19 due immediately and cleared by staff Refund. Check both lists after reload in `customer-menu-app.test.ts` and Refund with tip in `till-app-current-bill-pay.test.ts`.
+**Owner choice.** “The restaurant will return €19.00.” refers to the meal. Even on an empty bill, this Refund sends zero tip (`find-tip-sheet.ts:346`). Where Keep as tip is available, a return depends on staff choosing Refund.
+
+**Failing tests first.** In `guest-payment.test.ts` cover a period ending during a lost reply, deleted dishes, mixed and empty orders, replay and staff takeover. In `overpaid-bills.test.ts` check €19 due immediately and cleared by staff Refund in both cases. Check both lists and reload in `customer-menu-app.test.ts` and `till-app-current-bill-pay.test.ts`.
 
 ```
 Land-check:
-product: 250-400
-tests: 300-500
+product: 220-360
+tests: 280-460
 files:
 - apps/server/src/guest-*.ts
 - apps/server/src/bill-payment-settlement.ts
@@ -30,13 +32,10 @@ files:
 - apps/server/src/customer-menu-public.ts
 - apps/server/src/overpaid-bill*.ts
 - apps/server/src/find-bill-transactions.ts
-- apps/server/src/guide/*/table-service.md
 - apps/customer-menu/src/*checkout*.ts
 - apps/customer-menu/src/customer-menu-app.test.ts
 - apps/till/src/api/payments-api.ts
-- apps/till/src/state/bill-payment-results.ts
 - apps/till/src/widgets/bill-pay*.ts
-- apps/till/src/screens/find-tip-sheet.ts
 - apps/till/src/i18n/strings*.ts
 - apps/till/src/till-app-current-bill-pay.test.ts
 - packages/shared/src/i18n/guest-menu.ts
