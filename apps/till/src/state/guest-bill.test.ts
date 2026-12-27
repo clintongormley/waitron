@@ -425,17 +425,20 @@ describe("guestBillView", () => {
           line("s1", 2, { customerName: "Soup", productId: "soup", unitPriceGross: "0.00" }),
           line("b1", 3, { unitPriceGross: "2.00" }),
           line("b2", 4),
+          line("s2", 5, { unitPriceGross: "0.00" }),
+          extra("c1", 5),
         ],
         setMenus: {
           copies: [],
           recorded: {},
           setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
-          dishes: [placed("s1"), placed("b1")],
+          dishes: [placed("s1"), placed("b1"), placed("s2")],
           exact: true,
         },
         discounts: [
           discount("d-bill", { kind: "bill" }, { action: "discount_amount", percentBp: null }),
           discount("d-menu", { kind: "set_menu", lineId: "m1" }, { takes: "1.40" }),
+          discount("d-extra", { kind: "line", lineId: "c1" }, { takes: "0.10" }),
           discount("d-gone", { kind: "set_menu", lineId: null }),
         ],
       }),
@@ -444,8 +447,10 @@ describe("guestBillView", () => {
       ["1", "Daily menu", "14.00", ["d-menu"]],
       ["1", "Beef burger", "2.00", []],
       ["1", "Beef burger", "14.50", []],
+      ["1", "Beef burger", "1.00", ["d-extra"]],
     ]);
-    expect(view.rows.map(({ surcharge }) => surcharge)).toEqual([false, true, false]);
+    expect(view.rows.at(-1)!.dishPrice).toBeNull();
+    expect(view.rows.map(({ surcharge }) => surcharge)).toEqual([false, true, false, false]);
     expect(view.billDiscounts.map(({ id }) => id)).toEqual(["d-bill", "d-gone"]);
     expect(view.billDiscounts[0]!.adjustment).toEqual({ kind: "discount" });
   });

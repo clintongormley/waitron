@@ -1382,6 +1382,7 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
 - **The floor plan editor's header runs Undo, Redo, Cancel, Save (A502, owner, 2026-10-11).**
   Cancel sits beside Save, after Undo and Redo, as the owner's mockup 1 puts it: an
   exception to Cancel on the left ([design-system.md](../developers/design-system.md)).
+  **27 December 2026 (A2527).** With no changes to discard, the same link reads Close.
 - **A turned table's size dots stay on its own sides (A548, owner, 2026-10-12).** At every angle the
   dots sit on the table's own sides, diagonal on a 30° table; only each dot's cursor follows the way
   it drags on screen.

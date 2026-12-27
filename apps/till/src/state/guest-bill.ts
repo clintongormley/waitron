@@ -15,7 +15,7 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
-import { tabLineGross } from "./adjust-target.js";
+import { billGross, tabLineGross } from "./adjust-target.js";
 import { lineDiscountShare } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
 import type { BillPaying } from "./table-pay-quote.js";
@@ -59,11 +59,16 @@ export interface GuestBillDiscount {
   takes: string;
 }
 
-export interface GuestBillRow extends Pick<TabLine, "unitName" | "hardwareUnit"> {
-  id: string;
+interface GuestBillItem extends Pick<TabLine, "unitName" | "hardwareUnit"> {
   quantity: string;
   name: string;
   price: string;
+}
+
+export interface GuestBillRow extends GuestBillItem {
+  id: string;
+  dishPrice: string | null;
+  extras: GuestBillItem[];
   /** A set menu's dish costing more than the set menu covers, whose price prints with a plus. */
   surcharge: boolean;
   discounts: GuestBillDiscount[];
@@ -169,12 +174,22 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
       ]),
     ]);
   };
+  const item = (lines: TabLine[]): GuestBillItem => ({
+    quantity: trimQuantity(sumDecimals(lines.map((line) => decimal(line.quantity)))),
+    unitName: lines[0]!.unitName,
+    hardwareUnit: lines[0]!.hardwareUnit,
+    name: lines[0]!.customerName,
+    price: billGross(lines),
+  });
   const placed = new Set<string>();
   const rows = portionGroups(dishes, receiptKey, (dish) => dish.lineNo).flatMap((group) => {
     const first = group[0]!;
     const discounts = group.flatMap(discountsOn);
-    const priced = group.flatMap((dish) => [dish, ...extrasOf(dish)]);
-    const total = toScale(sumDecimals(priced.map(tabLineGross)), MONEY_SCALE);
+    const dish = item(group);
+    const extras = extrasOf(first).map((_, i) =>
+      item(group.map((portion) => extrasOf(portion)[i]!)),
+    );
+    const total = billGross(group.flatMap((portion) => [portion, ...extrasOf(portion)]));
     const inSetMenu = roleOf(first) === "dish";
     if (
       inSetMenu &&
@@ -187,10 +202,15 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
     return [
       {
         id: first.id,
-        quantity: trimQuantity(sumDecimals(group.map((dish) => decimal(dish.quantity)))),
-        unitName: first.unitName,
-        hardwareUnit: first.hardwareUnit,
-        name: first.customerName,
+        ...dish,
+        dishPrice:
+          inSetMenu &&
+          !above(dish.price) &&
+          first.listUnitPriceGross === undefined &&
+          !discounts.some((discount) => lineDiscountShare(discount, [first.id]))
+            ? null
+            : dish.price,
+        extras,
         price: total,
         surcharge: inSetMenu && above(tabLineGross(first)),
         discounts: discounts.map(worded),

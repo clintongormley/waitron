@@ -323,7 +323,8 @@ async function guestCourses(
     .filter((l) => l.parentLineNo === null && !menuIds.has(l.id))
     .map((line) => {
       const children = extras.get(line.lineNo) ?? [];
-      const amount = sumDecimals([price(line), ...children.map(price)]);
+      const breakdown = { dish: price(line), extras: children.map(price) };
+      const amount = sumDecimals([breakdown.dish, ...breakdown.extras]);
       const setMenu = setFor.get(line.id) ?? null;
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);
@@ -332,6 +333,7 @@ async function guestCourses(
       return {
         ...line,
         children,
+        breakdown,
         amount,
         setMenu,
         shownQuantity: quantity,
@@ -454,6 +456,22 @@ async function guestCourses(
         ...unitCode(line.hardwareUnit),
         cancelledQuantity,
         price: amount,
+        ...(children.length > 0 && {
+          breakdown: {
+            dish: line.breakdown.dish,
+            extras: children.map((child, i) => ({
+              name: names.extras[i]!,
+              quantity:
+                (picks[i]!.quantity * shownQuantity * stringToThousandths(child.priceQuantity)) /
+                1000,
+              ...(child.unitName && {
+                unit: resolveSnapshotText(child.unitName, locale, fallback),
+              }),
+              ...unitCode(child.hardwareUnit),
+              price: line.breakdown.extras[i]!,
+            })),
+          },
+        }),
         ...(canChange &&
           line.unitName &&
           !children.length && {

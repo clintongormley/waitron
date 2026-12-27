@@ -402,6 +402,7 @@ describe("dashboard-overview-screen", () => {
     expect(card.querySelector("[data-test=top-sellers-table]")).not.toBeNull();
     const sellers = card.querySelector("[data-test=top-sellers-table]")!.shadowRoot!;
     expect(sellers.querySelector("thead th")!.textContent!.trim()).toBe("Producto");
+    expect(sellers.querySelector("thead")!.textContent).toContain(t("sales.net"));
     const names = [...sellers.querySelectorAll("[data-test=seller-name]")].map((n) =>
       n.textContent?.trim(),
     );

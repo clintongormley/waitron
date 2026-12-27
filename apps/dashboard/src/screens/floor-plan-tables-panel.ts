@@ -242,7 +242,7 @@ export class FloorPlanTablesPanel extends LitElement {
           type="button"
           class="toggle"
           data-action="toggle"
-          aria-labelledby=${`name-${index}`}
+          aria-label=${[name, t("floor_plan_editor.title"), ...(joined ? [this.#madeOf(table, joined)] : [])].join(" ")}
           aria-pressed=${placed ? "true" : "false"}
           aria-disabled=${held ? "true" : nothing}
           aria-describedby=${mark === undefined ? nothing : markId}
@@ -251,7 +251,6 @@ export class FloorPlanTablesPanel extends LitElement {
           <span class="marker ${marker}" data-marker=${marker}></span>
         </button>
         <button
-          id=${`name-${index}`}
           type="button"
           class="select"
           data-action="select"

@@ -126,7 +126,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.system.manage": "Xestiona o sistema",
   "permission.node.manage": "Xestiona servidores",
   "staff.invitation_captured":
-    "A invitación vai camiño da caixa de entrada do servidor. Ábrea en «Caixa de entrada».",
+    "A invitación vai camiño da caixa de entrada do servidor. Ábrea en «{page}».",
   "staff.invitation_unconfigured":
     "Non se enviou a invitación porque o correo non está configurado.",
   "staff.invitation_reset_throttled":

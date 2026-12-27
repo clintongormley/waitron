@@ -299,11 +299,11 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it.each([
-  ["en-GB", "Undo", "Redo", "Cancel"],
-  ["es-ES", "Deshacer", "Rehacer", "Cancelar"],
+  ["en-GB", "Undo", "Redo", "Close"],
+  ["es-ES", "Deshacer", "Rehacer", "Cerrar"],
 ])(
-  "draws Undo and Redo as round icon buttons named by their labels, and Cancel as a link (%s)",
-  async (locale, undo, redo, cancel) => {
+  "draws Undo and Redo as round icon buttons named by their labels, and Close as a link on an unchanged plan (%s)",
+  async (locale, undo, redo, close) => {
     setLocale(locale);
     const el = await open();
     for (const [action, name] of [
@@ -318,7 +318,7 @@ it.each([
       expect(b.querySelector(`wt-icon[name=${action}]`)).not.toBeNull();
       expect(DASHBOARD_ICONS[action]).toMatch(/^M/);
     }
-    expect(el.shadowRoot!.querySelector("a[data-action=close]")!.textContent!.trim()).toBe(cancel);
+    expect(el.shadowRoot!.querySelector("a[data-action=close]")!.textContent!.trim()).toBe(close);
   },
 );
 
@@ -767,7 +767,7 @@ it("decides the sheet by the modal's width, not the width of the page around the
 
 it("at 390 px docks the sheet over the bottom of the canvas, and nothing else scrolls", async () => {
   await viewport(390, 844);
-  const el = await open(lowApi());
+  const el = await open(lowApi(42));
   await expect.poll(() => sheet(el)).not.toBeNull();
   const body = modalBody(el);
   for (const step of ["collapsed", "expanded"]) {
@@ -782,14 +782,23 @@ it("at 390 px docks the sheet over the bottom of the canvas, and nothing else sc
 });
 
 /** Terrace with T1 and T2 low on the canvas, where an expanded sheet at 390 × 844 covers them. */
-const lowApi = () =>
+const lowApi = (reserve = 0) =>
   stubApi({
     getFloorPlan: vi.fn().mockResolvedValue({
       ...terrace(),
-      tables: terrace().tables.map((t) => ({
-        ...t,
-        placement: { ...placement, y: t.id === "m1" ? 40 : 70 },
-      })),
+      tables: [
+        ...terrace().tables.map((t) => ({
+          ...t,
+          placement: { ...placement, y: t.id === "m1" ? 40 : 70 },
+        })),
+        ...Array.from({ length: reserve }, (_, i) => ({
+          ...terrace().tables[0]!,
+          id: "spare" + i,
+          liveTableId: "reserve" + i,
+          label: "Table " + i,
+          placement: null,
+        })),
+      ],
     }),
   });
 

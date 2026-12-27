@@ -61,6 +61,17 @@ export interface GuestTable {
         cancelledQuantity: number;
         name: string;
         choices: string[];
+        /** The bill counts extras across all portions. Choices count them per dish. Payment uses the whole row price. */
+        breakdown?: {
+          dish: string;
+          extras: {
+            name: string;
+            price: string;
+            quantity: number;
+            unit?: string;
+            hardwareUnit?: HardwareUnit;
+          }[];
+        };
         price: string;
         /** A discount of its own, its set's or the bill's lowers its price. */
         discounted?: true;
@@ -463,22 +474,33 @@ export function billRows(
       (course) => html`
         ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
         <ul role="list">
-          ${course.dishes.map(
-            (dish) =>
-              html`<li class="order-line">
-                <div>
-                  <span>${dishText(dish, language)}</span
-                  >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
-                  ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                  ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
-                </div>
-                <div class="dish-state">
-                  ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                  ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
-                  ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
-                </div>
-              </li>`,
-          )}
+          ${course.dishes.map((dish) => {
+            const change = dish.canChange
+              ? edit?.({
+                  ...dish,
+                  currentCourse: course.courseId ?? null,
+                  minimumCents: stringToCents(dish.price) - available,
+                })
+              : nothing;
+            const price = dish.breakdown?.dish ?? dish.price;
+            const extras = dish.breakdown?.extras ?? [];
+            const options = dish.choices.slice(0, dish.choices.length - extras.length);
+            return html`<li class="order-line">
+              <div>
+                <span>${dishText(dish, language)}</span
+                >${options.length ? html`<span class="description">${options.join(", ")}</span>` : nothing}
+                ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                ${extras.length ? nothing : change}
+              </div>
+              <div class="dish-state">
+                ${dish.setMenu === null || price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(price)}</span>` : nothing}
+                ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountParts(dish.cancelledQuantity, dish, language).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
+                ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+              </div>
+              ${extras.map((extra) => html`<span class="description extra-name">${dishText(extra, language)}</span><span class="extra-price">${dish.setMenu !== null && extra.price === "0.00" ? nothing : money(extra.price)}</span>`)}
+              ${extras.length ? change : nothing}
+            </li>`;
+          })}
         </ul>
       `,
     )}

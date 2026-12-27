@@ -2983,6 +2983,8 @@ export class DashboardApp extends LitElement {
         .map((item) => ({
           screen: item.screen,
           label: t(item.labelKey),
+          ...(item.screen === "email" &&
+            this.onboardingIntent === "prepare" && { alias: t("nav.email_inbox") }),
           order: item.order,
           icon: item.icon,
         }));
@@ -3650,6 +3652,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-access-roles-screen>`;
       case "staff":
         return html`<dashboard-staff-screen
+          .demo=${this.onboardingIntent === "demo"}
           .address=${this.#staffAddress}
           .canReadPerson=${this.#sessionPermissions.includes("person.manage")}
           .venueCountry=${this.#venueCountry}

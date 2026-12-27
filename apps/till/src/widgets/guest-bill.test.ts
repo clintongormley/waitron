@@ -153,6 +153,34 @@ async function pick(el: TillGuestBill, code: string) {
 }
 
 describe("till-guest-bill", () => {
+  it("shows grouped extras below the dish at their own price before tipping", async () => {
+    const lines = [1, 2].flatMap((lineNo) => [
+      { ...burger, id: "b" + lineNo, lineNo },
+      {
+        ...burger,
+        id: "x" + lineNo,
+        lineNo: 10 + lineNo,
+        parentLineNo: lineNo,
+        customerName: "Bread",
+        name: "Staff bread",
+        unitPriceGross: "2.00",
+      },
+      {
+        ...burger,
+        id: "y" + lineNo,
+        lineNo: 20 + lineNo,
+        parentLineNo: lineNo,
+        customerName: "Cheese",
+        unitPriceGross: "1.00",
+      },
+    ]);
+    const el = await mount(view({ lines, discounts: [], total: "35.00" }), true);
+    expect(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a02 €29.00");
+    expect(cells(el, "[data-guest-row] + [data-guest-extra]")).toBe("Bread\u00a0×\u00a02 €4.00");
+    expect(cells(el, "[data-guest-extra] + [data-guest-extra]")).toBe("Cheese\u00a0×\u00a02 €2.00");
+    expect(cells(el, "[data-guest-total]")).toBe("Total €35.00");
+  });
+
   it("draws each dish under its customer-facing name, never the staff name", async () => {
     const el = await mount();
     expect(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a03 €43.50");
@@ -247,37 +275,54 @@ describe("till-guest-bill", () => {
     expect(chipText(el)).toBe("Euskara");
   });
 
-  it("prints a set menu dish costing more with a plus", async () => {
-    const menu = { ...burger, id: "m1", customerName: "Daily menu", unitPriceGross: "14.00" };
-    const el = await mount(
-      view({
-        lines: [menu, { ...burger, id: "b1", lineNo: 2, unitPriceGross: "2.00" }],
-        discounts: [],
-        setMenus: {
-          copies: [],
-          recorded: {},
-          setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
-          dishes: [
+  it.each([false, true])(
+    "shows a set dish's supplement only when charged (covered=%s)",
+    async (covered) => {
+      const menu = { ...burger, id: "m1", customerName: "Daily menu", unitPriceGross: "14.00" };
+      const el = await mount(
+        view({
+          lines: [
+            menu,
+            { ...burger, id: "b1", lineNo: 2, unitPriceGross: covered ? "0.00" : "2.00" },
             {
-              lineId: "b1",
-              setMenuLineId: "m1",
-              place: 0,
-              productId: "burger",
-              variantId: null,
-              priceCents: 0,
-              countsAsCourseId: "mains",
-              movable: true,
+              ...burger,
+              id: "x",
+              lineNo: 3,
+              parentLineNo: 2,
+              customerName: "Bread",
+              unitPriceGross: "1.50",
             },
           ],
-          exact: true,
-        },
-      }),
-    );
-    const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
-      [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
-    );
-    expect(rows).toEqual(["Daily menu €14.00", "Beef burger +€2.00"]);
-  });
+          discounts: [],
+          setMenus: {
+            copies: [],
+            recorded: {},
+            setMenus: [{ lineId: "m1", copyId: "copy-1", lineNo: 1 }],
+            dishes: [
+              {
+                lineId: "b1",
+                setMenuLineId: "m1",
+                place: 0,
+                productId: "burger",
+                variantId: null,
+                priceCents: 0,
+                countsAsCourseId: "mains",
+                movable: true,
+              },
+            ],
+            exact: true,
+          },
+        }),
+      );
+      const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
+        [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
+      );
+      const names = [...root(el).querySelectorAll("[data-guest-name]")];
+      expect(names[1]!.getBoundingClientRect().left).toBe(names[0]!.getBoundingClientRect().left);
+      expect(rows).toEqual(["Daily menu €14.00", covered ? "Beef burger" : "Beef burger +€2.00"]);
+      expect(cells(el, "[data-guest-extra]")).toBe("Bread €1.50");
+    },
+  );
 
   it("shows a Basque guest yesterday, the amount and the rate in the selected language", async () => {
     vi.setSystemTime(new Date(2026, 10, 27, 8));

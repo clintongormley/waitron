@@ -135,7 +135,8 @@ export const basqueUsersAndAccessRoles = {
   "permission.booking.manage": "Kudeatu erreserbak",
   "permission.system.manage": "Kudeatu sistema",
   "permission.node.manage": "Kudeatu Waitron zerbitzariak",
-  "staff.invitation_captured": "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da.",
+  "staff.invitation_captured":
+    "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da. Ireki «{page}» irakurtzeko.",
   "staff.invitation_unconfigured":
     "Ez da gonbidapenik bidali, posta elektronikoa konfiguratu gabe dagoelako.",
   "staff.invitation_reset_throttled":

@@ -4,12 +4,15 @@ import { foldForSearch, searchFor, textSearch } from "@waitron/shared";
 /** A group's pages for a nav search: those whose own label matches, closest first, then those that
  * match only with the group's heading, by match kind, part and position (not length), then in nav
  * order. A blank search keeps every page. */
-export function navMatches<Page extends { label: string }>(
+export function navMatches<Page extends { label: string; alias?: string }>(
   query: string,
   pages: readonly Page[],
   heading: string,
 ): Page[] {
-  const folded = pages.map((page) => [page, foldForSearch(page.label)] as const);
+  const folded = pages.map(
+    (page) =>
+      [page, foldForSearch(page.alias ? page.label + " " + page.alias : page.label)] as const,
+  );
   const own = searchFor(query)(folded);
   const search = textSearch(query);
   if (search === undefined) return own;

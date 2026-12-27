@@ -441,6 +441,18 @@ export const customerMenuPageStyles = [
     section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
     }
+    .order-line:has(.extra-name) {
+      grid-auto-rows: auto;
+    }
+    .order-line .extra-name {
+      margin-top: 0;
+      padding-inline-start: var(--wt-space-4);
+      overflow-wrap: anywhere;
+    }
+    .order-line .extra-price {
+      justify-self: end;
+      font-size: var(--wt-font-size-md);
+    }
     .order-line.waiting-dish {
       grid-auto-rows: auto;
       align-items: baseline;
@@ -704,6 +716,8 @@ export const customerMenuPageStyles = [
     [slot="order"] .order-line wt-button {
       display: block;
       width: fit-content;
+    }
+    [slot="order"] .order-line > div wt-button {
       margin-block-start: var(--wt-space-2);
     }
     .order-bar .order-summary {

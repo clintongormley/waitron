@@ -8808,6 +8808,9 @@ describe("the banner's email inbox link", () => {
       link.getAttribute("href"),
     );
     expect(links.indexOf("/demo-printer")).toBe(links.indexOf("/email") + 1);
+    navStaff(el)!.click();
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("dashboard-staff-screen")!.demo).toBe(true);
   });
 
   it("keeps practice card decisions on the till rather than linking another screen", async () => {
@@ -11076,6 +11079,20 @@ describe("the nav search", () => {
     await el.updateComplete;
     expect(layout(el).classList.contains("drawer-open")).toBe(true);
   }
+
+  it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "finds the invitation's Email page in Preparation in %s",
+    async (locale) => {
+      const el = await mountSession(sessionIn(locale, { onboardingIntent: "prepare" }));
+      const email = t("nav.email");
+      expect(fill("staff.invitation_captured", { page: email })).toContain(email);
+      for (const term of [email, t("nav.email_inbox")]) {
+        await search(el, term);
+        expect(shownItems(el)).toContain("nav-email");
+        expect(navItem(el, "email")!.textContent!.trim()).toBe(email);
+      }
+    },
+  );
 
   it.each(["Extras", "Options"])("opens %s from search as a page", async (label) => {
     const el = await mountSession(sessionIn("en-GB"));

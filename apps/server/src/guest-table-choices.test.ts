@@ -100,9 +100,29 @@ it("returns the chosen label and extra count per dish with customer wording and 
       choices: ["Soy customer", "Syrup customer\u00a0×\u00a02"],
       quantity: 2,
       price: "5.00",
+      breakdown: {
+        dish: "3.00",
+        extras: [{ name: "Syrup customer", quantity: 4, price: "2.00" }],
+      },
       options,
       extras,
     },
+  ]);
+  await db
+    .update(workingOrderLines)
+    .set({
+      soldInEach: false,
+      unitName: { "es-ES": "kg" },
+      hardwareUnit: "kg",
+      quantity: 120,
+      priceQuantity: 30,
+    })
+    .where(eq(workingOrderLines.parentLineId, result.courses[0]!.dishes[0]!.lineId));
+  const measured = await db.withReadTransaction((tx) =>
+    guestBillBalance(tx, bill, new Date(), zoneId),
+  );
+  expect(measured.courses[0]!.dishes[0]!.breakdown?.extras).toMatchObject([
+    { quantity: 0.12, unit: "kg", hardwareUnit: "kg", price: "2.00" },
   ]);
 });
 
