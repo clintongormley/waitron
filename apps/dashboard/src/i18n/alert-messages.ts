@@ -946,11 +946,11 @@ export const ALERT_MESSAGES: Readonly<
     "eu-ES":
       "Waitron zerbitzari honek Waitron {runningVersion} darabil orain. Bertsio hori ez zen hasieran behar bezala abiatu.",
     "gl-ES":
-      "Este servidor funciona agora con Waitron {runningVersion}, que ao principio non arrincou ben.",
+      "Este servidor funciona agora con Waitron {runningVersion}, que ao principio non arrancou ben.",
     "ca-ES":
       "Aquest servidor funciona ara amb Waitron {runningVersion}, que al principi no va arrencar bé.",
     "ca-ES-valencia":
-      "Este servidor funciona ara amb Waitron {runningVersion}, que al principi no va arrencar bé.",
+      "Este servidor funciona ara amb Waitron {runningVersion}, que al principi no va arrancar bé.",
   },
   "upgrade.waiting": {
     en: "A newer version of Waitron has been waiting for more than 14 days. {reason:upgrade_waiting}",
