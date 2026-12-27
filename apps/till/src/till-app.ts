@@ -1471,8 +1471,7 @@ export class TillApp extends TillStartup {
     this.lateSendApproval = null;
   }
   #orderVisitNumber = 0;
-  /** The {@link #orderVisit} on which the order in {@link activeTabId} was last shown by opening its
-   * table or selecting the tab that holds it. */
+  /** The last visit that showed the active tab’s order. */
   #shownOnVisit = 0;
   #operatorSession = 0;
   @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
@@ -2790,9 +2789,10 @@ export class TillApp extends TillStartup {
     const from = this.#handheld() ? pageAddress() : undefined;
     const allZones = this.floorAllZones;
     const floorZoneChoice = this.#floorZoneChoice;
-    const [visit, drill] = [this.#orderVisit, this.drill];
+    const [visit, drill, href] = [this.#orderVisit, this.drill, location.href];
     const current = () =>
-      (order !== "new" || (visit === this.#orderVisit && drill === this.drill)) &&
+      (order !== "new" ||
+        (visit === this.#orderVisit && drill === this.drill && href === location.href)) &&
       request === this.#counterOfferRequest &&
       floorZoneChoice === this.#floorZoneChoice &&
       session === this.#operatorSession &&

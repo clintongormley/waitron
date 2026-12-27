@@ -783,21 +783,6 @@ describe("a failed list refresh after a successful write", () => {
       expect(currentApi.recordSale).toHaveBeenCalledOnce();
     });
 
-    it("keeps the recorded sale notice after closing the receipt", async () => {
-      const listWorkingOrders = failingAfterLogin<HeldOrderSummary[]>([]);
-      const { el } = await mountApp({ listWorkingOrders });
-      const c = await toCounterFake(el);
-      c.store.addProduct(coffee, "2");
-      await el.updateComplete;
-      emit(c, "confirm-payment", { method: "cash", amount: "5" });
-      await settle(el);
-      expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
-      closeTicket(el);
-      await settle(el);
-      expect(listWorkingOrders).toHaveBeenCalledTimes(3);
-      expect(message(el, "held")).toBe(t("refresh.held_after_sale"));
-    });
-
     it("a read still out when the till's request limit passes is cancelled, said in the list's retry notice, and retried", async () => {
       const listWorkingOrders = unansweredAfterLogin<HeldOrderSummary[]>([]);
       const { el } = await mountApp({ listWorkingOrders });

@@ -73,6 +73,28 @@ describe("the Counter's list refresh notices", () => {
     expect(host.textContent).toContain(t("refresh.waiting_after_place"));
   });
 
+  it("keeps Send after a sale and a plain read of both lists", async () => {
+    const { refresh, host } = refresher({
+      listWorkingOrders: failing(),
+      listCounterWaiting: failing(),
+    });
+    await refresh.refreshAfterWrite("held", "refresh.held_after_sale");
+    await refresh.refreshAfterWrite("waiting", "refresh.waiting_after_place");
+    await refresh.refreshOrders();
+    expect(host.textContent).toContain(t("refresh.both_after_place"));
+  });
+
+  it("retries a transfer without bringing back an earlier sale", async () => {
+    const { refresh, host } = refresher({
+      listWorkingOrders: failing(),
+      listCounterWaiting: vi.fn().mockResolvedValue([]),
+    });
+    await refresh.refreshAfterWrite("held", "refresh.held_after_sale");
+    await refresh.refreshAfterTransfer(() => false);
+    await refresh.retryPending();
+    expect(host.textContent).toContain(t("refresh.held_after_move"));
+  });
+
   it("shows the sooner of the two countdowns", async () => {
     const { refresh, host } = refresher({
       listWorkingOrders: failing(),

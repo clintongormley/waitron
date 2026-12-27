@@ -5754,6 +5754,40 @@ describe("a handheld's zones", () => {
       },
     );
 
+    it.each(["seating", "find-bill"])("a slow sign-in Menu leaves %s open", async (action) => {
+      await pageAt(1280, 844);
+      onTestFinished(resetPage);
+      localStorage.removeItem(startKey);
+      const offers = deferred<ZoneOffers>();
+      const { el, api } = await mountTables(selection(all, "room"), "till", {
+        listZoneOffers: vi.fn(() => offers.promise),
+        getTablesState: vi
+          .fn()
+          .mockResolvedValue([
+            gardenTable(),
+            {
+              ...tableIn("free", "room"),
+              state: "free",
+              condition: "free",
+              hasOpenTab: false,
+              party: null,
+            },
+          ]),
+      });
+      expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
+      const guests = page.getByText("Seat at free", { exact: true });
+      if (action === "seating") {
+        await page.getByRole("button", { name: /free/i }).first().click({ timeout: 2000 });
+        await expect.element(guests).toBeVisible();
+      } else emitOrder(shell(el), "find-bill");
+      await el.updateComplete;
+      offers.resolve(zoneOffers("bar"));
+      await new Promise<void>((done) => requestAnimationFrame(() => done()));
+      expect(counter(el)).toBeNull();
+      if (action === "seating") await expect.element(guests).toBeVisible();
+      else expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
+    });
+
     it("returns to the room after opening a job and offers layout only for a selected room", async () => {
       await pageAt(390, 844);
       try {
