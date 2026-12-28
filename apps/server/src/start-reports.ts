@@ -9,9 +9,10 @@ import {
   CLOUD_ERROR_REPORTS_FILE,
   START_REPORTS_FILE,
 } from "@waitron/store";
-import { createCloudConnection, readPrivateCloudState } from "./cloud-client.js";
+import { createCloudConnection, loadCloudOrigin, readPrivateCloudState } from "./cloud-client.js";
 import { errorReportBody, isReportableCode } from "./cloud-error-reports.js";
 import { removeFileDurable, writeFileDurable } from "./fs-atomic.js";
+import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
 
 const repeatMs = 24 * 60 * 60 * 1000;
 const crashed = "server.start_failed";
@@ -27,7 +28,12 @@ interface Fault {
   accepted?: boolean;
 }
 /** `latest.code` is the start's own code, which for a crash is not the reported one. */
-type State = { faults: Fault[]; latest?: { code: string; reported: string; version: string } };
+type State = {
+  faults: Fault[];
+  latest?: { code: string; reported: string; version: string };
+  /** The version of a start that has neither failed nor stayed up. */
+  starting?: string;
+};
 
 function isFault(value: Partial<Fault> | null): value is Fault {
   const sending = value?.sending;
@@ -70,13 +76,14 @@ export async function crashCode(error: unknown): Promise<string> {
 /** Reports failed starts to Waitron Cloud. It opens no database, and no failure here stops a start. */
 export function createStartReports({
   stateDir,
-  cloudOrigin,
-  now = Date.now,
+  baseEnv,
+  now: clock = () => new Date(),
 }: {
   stateDir: string;
-  cloudOrigin: string | undefined;
-  now?: () => number;
+  baseEnv: NodeJS.ProcessEnv;
+  now?: () => Date;
 }) {
+  const now = () => clock().getTime();
   const file = join(stateDir, START_REPORTS_FILE);
   let held: State | undefined;
   let tail: Promise<unknown> = Promise.resolve();
@@ -102,7 +109,7 @@ export function createStartReports({
     } else if (!held) {
       const saved = (await readJson(file)) as Partial<State> | null;
       const faults = Array.isArray(saved?.faults) ? saved.faults.filter(isFault) : [];
-      held = { faults, latest: saved?.latest };
+      held = { faults, latest: saved?.latest, starting: saved?.starting };
     }
     return held;
   }
@@ -111,7 +118,8 @@ export function createStartReports({
     writeFileDurable(file, JSON.stringify(state), 0o600).catch(() => {});
 
   async function connect() {
-    if (!cloudOrigin) return undefined;
+    const origin = loadCloudOrigin(baseEnv);
+    if (!origin) return undefined;
     const saved = (await readPrivateCloudState(join(stateDir, CLOUD_CONNECTION_FILE)).catch(
       () => null,
     )) as { environment?: unknown; venueId?: string } | null;
@@ -120,7 +128,7 @@ export function createStartReports({
     const refuse = () => Promise.reject(new AppError("cloud.unavailable", {}));
     const connection = createCloudConnection({
       stateDir,
-      origin: cloudOrigin,
+      origin,
       environment: saved?.environment === "production" ? "production" : "test",
       readVenueId: async () => saved?.venueId || null,
       readVenueName: async () => "",
@@ -130,62 +138,95 @@ export function createStartReports({
       validateEmergencySpare: refuse,
     });
     const registration = await connection.errorReportRegistration();
-    return registration === undefined ? undefined : { connection, registration };
+    return registration === undefined ? undefined : { connection, registration, origin };
   }
 
   const waits = ({ faults }: State) => faults.some(({ count, sending }) => count > 0 || sending);
   const isHeld = ({ answeredAt }: Fault) =>
     answeredAt !== undefined && now() >= answeredAt && now() - answeredAt < repeatMs;
 
+  function count({ faults }: State, code: string, version: string) {
+    let fault = faults.find((f) => f.code === code && f.version === version);
+    if (!fault) faults.push((fault = { code, version, time: 0, count: 0 }));
+    fault.time = now();
+    fault.count++;
+  }
+
+  /** Sends what is due. Answers whether anything still waits, whatever the reason. */
+  const sendWaiting = ({ timeoutMs = 5_000 } = {}): Promise<boolean> =>
+    turn(async () => {
+      const signal = AbortSignal.timeout(timeoutMs);
+      const state = await load();
+      if (!state) return false;
+      const due = state.faults.filter((f) => f.sending || (f.count > 0 && !isHeld(f)));
+      if (due.length === 0 || choice !== true) return waits(state);
+      const cloud = await connect();
+      if (!cloud) return true;
+      const { connection, registration, origin } = cloud;
+      // A report's text is fixed once it may have left, so with no internet it goes on counting.
+      await fetch(origin, { method: "HEAD", redirect: "manual", signal });
+      for (const fault of due) {
+        if (!fault.sending) {
+          const body = errorReportBody({ ...fault, source: "start" });
+          fault.sending = { operationId: randomUUID(), body };
+          fault.count = 0;
+          await save(state);
+        }
+        const { operationId, body } = fault.sending;
+        try {
+          await connection.sendErrorReport(registration, operationId, body, signal);
+          fault.accepted = true;
+        } catch (error) {
+          if (!(error instanceof AppError && error.code === "cloud.request_invalid")) continue;
+        }
+        delete fault.sending;
+        fault.answeredAt = now();
+        await save(state);
+      }
+      return waits(state);
+    }, true);
+
+  /** `code` is what `startFailureCode` answered; `error` gives an `unknown` one its name. */
+  const noteFailure = (code: string, error?: unknown): Promise<void> =>
+    turn(async () => {
+      const version = incidentRelease();
+      const state = await load();
+      if (!state || version === null) return;
+      delete state.starting;
+      // The box is not at fault: another Waitron holds its folder.
+      if (code !== "provisioning.database_in_use") {
+        const reported = code === "unknown" ? await crashCode(error) : code;
+        count(state, reported, version);
+        state.latest = { code, reported, version };
+      }
+      await save(state);
+    }, undefined);
+
+  const keepSending = async (failure?: string, error?: unknown): Promise<void> => {
+    if (failure !== undefined) await noteFailure(failure, error);
+    if (await sendWaiting()) setTimeout(() => void keepSending(), 60_000).unref();
+  };
+
   return {
-    /** `code` is what `startFailureCode` answered; `error` gives an `unknown` one its name. */
-    noteFailure: (code: string, error?: unknown): Promise<void> =>
+    /** A start that neither failed nor stayed up is counted here only if another version ran it:
+     *  the box went back from it. Any other is counted when the page comes up. */
+    noteStarting: (): Promise<void> =>
       turn(async () => {
         const version = incidentRelease();
         const state = await load();
         if (!state || version === null) return;
-        const reported = code === "unknown" ? await crashCode(error) : code;
-        let fault = state.faults.find((f) => f.code === reported && f.version === version);
-        if (!fault) state.faults.push((fault = { code: reported, version, time: 0, count: 0 }));
-        fault.time = now();
-        fault.count++;
-        state.latest = { code, reported, version };
+        const { starting } = state;
+        if (starting && starting !== version) count(state, BOOT_INCOMPLETE, starting);
+        state.starting = version;
         await save(state);
       }, undefined),
 
-    /** Sends what is due. Answers whether anything still waits, whatever the reason. */
-    sendWaiting: ({ timeoutMs }: { timeoutMs: number }): Promise<boolean> =>
-      turn(async () => {
-        const signal = AbortSignal.timeout(timeoutMs);
-        const state = await load();
-        if (!state) return false;
-        const due = state.faults.filter((f) => f.sending || (f.count > 0 && !isHeld(f)));
-        if (due.length === 0 || choice !== true) return waits(state);
-        const cloud = await connect();
-        if (!cloud) return true;
-        const { connection, registration } = cloud;
-        // A report's text is fixed once it may have left, so with no internet it goes on counting.
-        await fetch(cloudOrigin!, { method: "HEAD", redirect: "manual", signal });
-        for (const fault of due) {
-          if (!fault.sending) {
-            const body = errorReportBody({ ...fault, source: "start" });
-            fault.sending = { operationId: randomUUID(), body };
-            fault.count = 0;
-            await save(state);
-          }
-          const { operationId, body } = fault.sending;
-          try {
-            await connection.sendErrorReport(registration, operationId, body, signal);
-            fault.accepted = true;
-          } catch (error) {
-            if (!(error instanceof AppError && error.code === "cloud.request_invalid")) continue;
-          }
-          delete fault.sending;
-          fault.answeredAt = now();
-          await save(state);
-        }
-        return waits(state);
-      }, true),
+    noteFailure,
+
+    sendWaiting,
+
+    /** Notes `failure`, if any, then sends now and every minute until nothing waits. */
+    keepSending,
 
     /** Whether Cloud has accepted a report of the latest failure, `code`, since `ranProperly`. */
     acceptedFor: (code: string): Promise<boolean> =>
@@ -205,10 +246,12 @@ export function createStartReports({
     ranProperly: (): Promise<void> =>
       turn(async () => {
         const state = await load();
-        if (!state?.latest) return;
+        if (!state) return;
+        delete state.starting;
         delete state.latest;
         for (const fault of state.faults) delete fault.accepted;
         await save(state);
       }, undefined),
   };
 }
+export type StartReports = ReturnType<typeof createStartReports>;

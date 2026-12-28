@@ -79,6 +79,7 @@ import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-reco
 import { FULL_DISK_BYTES, startFailureCode } from "./boot-failure.js";
 import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
+import { createStartReports, type StartReports } from "./start-reports.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
@@ -248,7 +249,19 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     (deps.reportFailure ?? (() => {}))(argumentsRefused(deps.args));
     throw new AppError("server.entry_arguments_refused", {});
   }
+  const reports = createStartReports(deps);
+  try {
+    await startOrServePage(deps, reports);
+  } catch (error) {
+    const dirs = [deps.stateDir, deps.venueDir];
+    const code =
+      recordedStartFailureCode(error) ?? (await startFailureCode(error, dirs, deps.statfs));
+    await reports.keepSending(code, error);
+    throw error;
+  }
+}
 
+async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise<void> {
   // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
   let moveError: AppError | undefined;
@@ -442,6 +455,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     deps.log("warn", reset ? "recovery.reset_failed" : "recovery.serving_disk_full", {
       freeBytes: check.freeBytes,
     });
+    void reports.keepSending(reset ? reason : "storage.disk_full");
     return;
   }
 
@@ -503,6 +517,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
       }),
       transport,
     );
+    void reports.keepSending(admission.code);
     return;
   }
 
@@ -543,7 +558,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   const selected = !moved ? deps : rooted;
   return admission.run((venueHeld) =>
-    runAdmittedEntry(selected, transport, venueHeld, previousStop),
+    runAdmittedEntry(selected, transport, venueHeld, previousStop, reports),
   );
 }
 
@@ -590,6 +605,7 @@ async function runAdmittedEntry(
   transport: RecoveryServeOptions,
   venueHeld: boolean,
   previousStop: PreviousStop,
+  reports: StartReports,
 ): Promise<void> {
   // Outside the recovery lock: it decides only whether this start boots or serves the page. Every change
   // below re-reads under the lock, so a write made since is kept rather than overwritten.
@@ -653,6 +669,8 @@ async function runAdmittedEntry(
         operatorTls: transport.operatorTls,
       },
     );
+    if (state.lastErrorCode === BOOT_INCOMPLETE) await reports.noteFailure(BOOT_INCOMPLETE);
+    void reports.keepSending();
     return;
   }
 
@@ -660,6 +678,7 @@ async function runAdmittedEntry(
   // consequence: an attempt cut short counts too — three power-cycles during a long cold restore
   // land a box on the page, where the retry button clears it.
   let attempt = await changeState(deps, (current) => afterFailure(current, BOOT_INCOMPLETE, now()));
+  await reports.noteStarting();
   const page = pageLog(logDir, now, deps.log);
   // Marks where this attempt's lines begin, so the page never presents an earlier run's as its own.
   page("info", "server.boot_started");
@@ -873,6 +892,7 @@ async function runAdmittedEntry(
   }
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
     void persistState(deps, stayedUpClear);
+    void reports.ranProperly().then(() => reports.keepSending());
     void endFinishedSetup(deps.stateDir).catch((error: unknown) => {
       deps.log("warn", "setup.finished_cleanup_failed", {
         errorCode: codeOf(error),

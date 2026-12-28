@@ -62,3 +62,7 @@ declare module "*/scripts/box/upgrades/copy.mjs" {
     copyDirectory: string,
   ): Promise<string | null>;
 }
+
+declare module "*/scripts/box/upgrades/transaction.mjs" {
+  export function applyUpgrade(input: object): Promise<object>;
+}

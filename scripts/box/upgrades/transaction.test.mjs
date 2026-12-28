@@ -10,6 +10,7 @@ import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
 import {
   IDENTITY_CHANGE_FILE,
   RECOVERY_LOCK_FILE,
+  START_REPORTS_FILE,
   VENUE_DIR_NAME,
 } from "../../../packages/store/src/state-layout.js";
 
@@ -626,6 +627,19 @@ it("restores data without unlinking or replacing the host's retained lock files"
   expect(await fs.readFile(join(venue, "venue.db"), "utf8")).toBe("old nested venue");
   expect((await fs.stat(f.state)).mode & 0o777).toBe(0o700);
   expect((await fs.stat(venue)).mode & 0o777).toBe(0o750);
+});
+
+it("keeps the report of the new version's failed start", async () => {
+  const f = await fixture();
+  const reports = join(f.state, START_REPORTS_FILE);
+  await fs.writeFile(reports, "old report");
+  f.host.checkCandidate = async () => {
+    await fs.writeFile(reports, "new report");
+    return [{ name: "sale", ok: false }];
+  };
+  await applyUpgrade({ ...f.input, mode: "automatic" });
+  expect(await fs.readFile(join(f.state, "venue.db"), "utf8")).toBe("old venue");
+  expect(await fs.readFile(reports, "utf8")).toBe("new report");
 });
 
 it("keeps a new venue lock but removes candidate data when the old copy had no venue folder", async () => {

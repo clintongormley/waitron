@@ -3,17 +3,24 @@ import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import {
   CLOUD_CONNECTION_FILE,
   CLOUD_ERROR_REPORTS_FILE,
+  ENVIRONMENT_RECOVERY_MOVE_FILE,
   START_REPORTS_FILE,
 } from "@waitron/store";
 import { AppError } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { bundle } from "../../../scripts/bundle-node.mjs";
+import { applyUpgrade } from "../../../scripts/box/upgrades/transaction.mjs";
+import { loadBoxEnv } from "./box-env.js";
 import { createCloudConnection } from "./cloud-client.js";
+import type { EntryDeps } from "./node-entry-deps.js";
+import { runEntry } from "./node-entry.js";
+import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { createStartReports } from "./start-reports.js";
 
 const hour = 3_600_000;
@@ -41,9 +48,10 @@ async function box() {
   const choose = (choice: object) =>
     writeFile(at(CLOUD_ERROR_REPORTS_FILE), JSON.stringify(choice));
   await choose({ enabled: true });
-  const restart = () => createStartReports({ stateDir, cloudOrigin: origin, now: () => clock.now });
+  const baseEnv = { WAITRON_ENV: "dev", WAITRON_CLOUD_ORIGIN: origin };
+  const restart = () => createStartReports({ stateDir, baseEnv, now: () => new Date(clock.now) });
   return {
-    ...{ cloud, received, reply, clock, at, choose, restart, reports: restart() },
+    ...{ cloud, baseEnv, received, reply, clock, at, choose, restart, reports: restart() },
     bodies: () => received.map(({ body }) => JSON.parse(body)),
     connection: async () => JSON.parse(await readFile(at(CLOUD_CONNECTION_FILE), "utf8")),
   };
@@ -53,7 +61,7 @@ const full = "storage.disk_full";
 
 it("reports a failed start with six fields and none of the error's text", async () => {
   const b = await box();
-  await b.reports.noteFailure("unknown", new Error("Ana García <ana@example.com> at table 4"));
+  await b.reports.noteFailure("unknown", new Error("Ana Smith <ana@example.com> at table 4"));
   expect(await send(b.reports)).toBe(false);
   const report = { source: "start", version: "1.10.0", time: b.clock.now, count: 1, logs: [] };
   expect(b.bodies()).toEqual([{ code: "server.start_failed", ...report }]);
@@ -61,7 +69,7 @@ it("reports a failed start with six fields and none of the error's text", async 
   await send(b.reports);
   expect(b.bodies()[1]).toEqual({ code: "storage.disk_full", ...report });
   const kept = await readFile(b.at(START_REPORTS_FILE), "utf8");
-  expect(kept + JSON.stringify(b.received)).not.toMatch(/ana|garc/i);
+  expect(kept + JSON.stringify(b.received)).not.toMatch(/ana|smith/i);
 });
 
 it("adds failures together while there is no internet", async () => {
@@ -285,4 +293,182 @@ it("names only our own function from a built bundle", async () => {
     "server.start_failed.open_the_till",
     "server.start_failed",
   ]);
+});
+
+describe("the program that starts Waitron", () => {
+  const minute = 60_000;
+  const boom = () => Promise.reject(new Error("Ana Smith"));
+  const hang = () => new Promise<never>(() => {});
+  const offline = () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
+    onTestFinished(() => spy.mockRestore());
+    return () => spy.mockRestore();
+  };
+  async function entryBox() {
+    const b = await box();
+    const { stateDir } = b.cloud.options;
+    const venueDir = join(stateDir, "venue");
+    await mkdir(venueDir);
+    const stayedUp: (() => void)[] = [];
+    const start = (startServer: EntryDeps["startServer"], over: Partial<EntryDeps> = {}) =>
+      runEntry({
+        args: [],
+        baseEnv: b.baseEnv,
+        ...{ stateDir, venueDir, loadBoxEnv, readRecoveryState, writeRecoveryState, startServer },
+        serveRecovery: async () => {},
+        serveStartClockWaiting: async () => ({ close: async () => {} }),
+        installShutdownHandlers: () => {},
+        scheduleStayedUp: (_ms, onStayedUp) => stayedUp.push(onStayedUp),
+        log: () => {},
+        exit: () => {},
+        spareBytes: 0,
+        ...over,
+      });
+    const waiting = () =>
+      readFile(b.at(START_REPORTS_FILE), "utf8").then(
+        (text) => JSON.parse(text).faults,
+        () => [],
+      );
+    return { ...b, stateDir, venueDir, start, stayedUp, waiting };
+  }
+  const serves = async () => ({ close: async () => {} });
+
+  it("reports an unreadable database before the box restarts", async () => {
+    const b = await entryBox();
+    await writeFile(join(b.venueDir, "venue.db"), "not a database".repeat(400));
+    const time = Date.now();
+    await expect(b.start(serves)).rejects.toThrow();
+    expect(b.bodies()).toEqual([
+      {
+        ...{ source: "start", code: "server.start_failed", version: "1.10.0" },
+        ...{ time: expect.any(Number), count: 1, logs: [] },
+      },
+    ]);
+    expect(b.bodies()[0].time).toBeGreaterThanOrEqual(time);
+  });
+
+  it("sends three failures as one report from the page, once there is internet", async () => {
+    const b = await entryBox();
+    const online = offline();
+    for (let failure = 0; failure < 3; failure++) await expect(b.start(boom)).rejects.toThrow();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const page = vi.fn(async () => {});
+    await b.start(boom, { serveRecovery: page });
+    expect(page).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    online();
+    await vi.advanceTimersByTimeAsync(minute);
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 3 }]));
+  });
+
+  it("sends what waits after a start that stays up", async () => {
+    const b = await entryBox();
+    const online = offline();
+    await expect(b.start(boom)).rejects.toThrow();
+    online();
+    await b.start(serves);
+    expect(b.received).toEqual([]);
+    b.stayedUp[0]!();
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 1 }]));
+    expect(await b.restart().acceptedFor("unknown")).toBe(false);
+  });
+
+  it("reports starts that hung only when the page comes up", async () => {
+    const b = await entryBox();
+    for (let failure = 1; failure <= 3; failure++) {
+      void b.start(hang);
+      await vi.waitFor(async () =>
+        expect((await readRecoveryState(b.stateDir)).failures).toBe(failure),
+      );
+    }
+    expect([await b.waiting(), b.received]).toEqual([[], []]);
+    await b.start(hang);
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: "server.boot_incomplete" }]));
+  });
+
+  it("reports a refused start and a full disk while their page is up", async () => {
+    const b = await entryBox();
+    await b.start(serves, {
+      statfs: async () => ({ bavail: 0, frsize: 4096 }),
+      writeRecoveryState: () => Promise.reject(Object.assign(new Error("x"), { code: "ENOSPC" })),
+    });
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: full }]));
+    await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
+    await b.start(serves);
+    const refused = { code: "setup.environment_move_unfinished" };
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: full }, refused]));
+  });
+
+  it("counts neither a wait for the clock nor a folder in use", async () => {
+    const b = await entryBox();
+    await expect(
+      b.start(() => Promise.reject(new AppError("provisioning.database_in_use", { database: "" }))),
+    ).rejects.toThrow();
+    const page = vi.fn(async () => ({ close: async () => {} }));
+    void b.start(serves, {
+      runStagedRestore: () =>
+        Promise.reject(new AppError("sif.allocation_invalid", { reason: "second_clock_missing" })),
+      serveStartClockWaiting: page,
+      timeServiceSynchronised: async () => false,
+    });
+    await vi.waitFor(() => expect(page).toHaveBeenCalled());
+    expect([await b.waiting(), b.received]).toEqual([[], []]);
+  });
+
+  it("restarts after five seconds when Cloud does not answer", async () => {
+    const b = await entryBox();
+    let release = () => {};
+    b.reply.before = () => new Promise<void>((resolve) => (release = resolve));
+    const began = performance.now();
+    await expect(b.start(boom)).rejects.toThrow("Ana Smith");
+    expect(performance.now() - began).toBeLessThan(7_000);
+    release();
+  }, 20_000);
+
+  it.each([
+    ["stops with an error", boom, "server.start_failed"],
+    ["hangs", hang, "server.boot_incomplete"],
+  ])("reports a new version that %s after the box goes back", async (_name, failing, code) => {
+    const b = await entryBox();
+    for (const file of ["venue.db", "node.db"]) {
+      const db = new DatabaseSync(join(b.venueDir, file));
+      db.exec("create table t (a)");
+      db.close();
+    }
+    const root = await mkdtemp(join(tmpdir(), "waitron-start-reports-"));
+    onTestFinished(() => rm(root, { recursive: true, force: true }));
+    const online = offline();
+    const nothing = async () => {};
+    const result = await applyUpgrade({
+      directory: join(root, "attempt"),
+      paths: [b.stateDir],
+      mode: "automatic",
+      versions: undefined,
+      resultPath: undefined,
+      host: {
+        ...{ stop: nothing, halt: nothing, installCandidate: nothing, cleanup: nothing },
+        prepareImages: async () => ({
+          ...{ old: { app: "old" }, candidate: { app: "new" }, unhealthyBefore: [] },
+        }),
+        checkCandidate: async () => [{ name: "sale", ok: true }],
+        open: async () => {
+          build("1.11.0");
+          void b.start(failing).catch(() => {});
+          await vi.waitFor(async () =>
+            expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).toContain("1.11.0"),
+          );
+          return ["stopped"];
+        },
+        start: async () => {
+          online();
+          build("1.10.0");
+          await b.start(serves);
+        },
+      },
+    });
+    expect(result).toMatchObject({ target: "old", restored: true });
+    b.stayedUp[0]!();
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code, version: "1.11.0" }]));
+  });
 });
