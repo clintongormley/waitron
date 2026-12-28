@@ -84,5 +84,9 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
   await page.getByRole("button", { name: /Deli/ }).click();
   await page.getByRole("radio", { name: "Shared" }).click();
   await expect.element(page.getByRole("combobox")).toBeVisible();
+  const save = page.getByRole("button", { name: "Save" }).last();
+  await save.click();
+  await expect.element(page.getByRole("combobox")).toHaveAttribute("aria-invalid", "true");
+  await expect.element(save).toBeDisabled();
   await expectNoA11yViolations(host);
 });

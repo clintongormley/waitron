@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -87,21 +88,25 @@ it("saves an equal split with offers off and starts the next edit today", async 
   expect(
     (el.shadowRoot!.textContent! + segmented.shadowRoot!.textContent!).match(/Shares/g),
   ).toHaveLength(1);
+  const date = () => el.shadowRoot!.querySelector("wt-input")!;
+  expect(date().value).toBe("2026-12-26");
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
   await save.click();
-  await expect.element(page.getByText("Nobody is chosen.")).toBeVisible();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  expect(date().error).toBe(EMPTY_REQUIRED);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(people);
+  await expect.element(save).toBeDisabled();
   expect(saveTipSharing).not.toHaveBeenCalled();
   await page.getByRole("radio", { name: "Equal" }).click();
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: "Ana" }).click();
   await page.getByRole("heading", { name: "Payments" }).click();
-  const date = () => el.shadowRoot!.querySelector("wt-input")!;
-  expect(date().value).toBe("2026-12-26");
-  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
-  await save.click();
-  await el.updateComplete;
-  expect(date().error).toBe("The date is not valid.");
+  expect(people.error).toBe("");
+  expect(date().error).toBe(EMPTY_REQUIRED);
+  await expect.element(save).toBeDisabled();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-27" } }));
-  await save.click();
+  await expect.element(save).toBeDisabled();
   await expect.element(page.getByText("The date cannot be after today.")).toBeVisible();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-01" } }));
   await save.click();

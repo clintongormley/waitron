@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, setHelpMode } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget, reattachAfterDetachedUpdate } from "./test-helpers.js";
 import "./email-settings-form.js";
@@ -82,8 +82,8 @@ it("requires fresh authentication before changing an authenticated gateway", asy
   await edit(el, "from", "changed@example.test");
   button(el, "save").click();
   await el.updateComplete;
-  expect(field(el, "user").error).not.toBe("");
-  expect(field(el, "password").error).not.toBe("");
+  expect(field(el, "user").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "password").error).toBe(EMPTY_REQUIRED);
   expect(button(el, "save").disabled).toBe(true);
   expect(client.saveEmailSettings).not.toHaveBeenCalled();
   await credentials(el);
@@ -255,9 +255,13 @@ it("opens a new gateway without errors and marks all missing values after a test
   expect(field(el, "server").error).toBe("");
   button(el, "test").click();
   await el.updateComplete;
-  expect(field(el, "server").error).not.toBe("");
-  expect(field(el, "from").error).not.toBe("");
+  expect(field(el, "server").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "from").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "port").error).toBe("");
+  await edit(el, "port", "");
+  expect(field(el, "port").error).toBe(EMPTY_REQUIRED);
+  await edit(el, "from", "ana@");
+  expect(field(el, "from").error).toBe("Enter a valid sender email address.");
   expect(client.testEmailSettings).not.toHaveBeenCalled();
 });
 it("reveals the current password without changing Save's dirty state", async () => {

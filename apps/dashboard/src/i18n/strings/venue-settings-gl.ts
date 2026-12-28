@@ -125,7 +125,6 @@ export const galicianVenueSettings = {
   "venue_settings.tip_people": "Quen participa",
   "venue_settings.tip_nobody": "Ninguén aínda",
   "venue_settings.tip_from": "Aplícase desde",
-  "venue_settings.tip_empty": "Non se elixiu a ninguén.",
   "venue_settings.tip_invalid_date": "A data non é válida.",
   "venue_settings.tip_future": "A data non pode ser posterior a hoxe.",
   "venue_settings.tip_unset": "Sen elixir",

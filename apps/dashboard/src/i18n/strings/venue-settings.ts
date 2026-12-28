@@ -141,7 +141,6 @@ export const catalanVenueSettings = {
   "venue_settings.tip_people": "Qui hi participa",
   "venue_settings.tip_nobody": "Ningú encara",
   "venue_settings.tip_from": "S’aplica des del",
-  "venue_settings.tip_empty": "No s’ha triat ningú.",
   "venue_settings.tip_invalid_date": "La data no és vàlida.",
   "venue_settings.tip_future": "La data no pot ser posterior a avui.",
   "venue_settings.tip_unset": "Sense triar",

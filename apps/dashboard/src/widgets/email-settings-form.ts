@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   FormFeedback,
   saveActionState,
@@ -266,6 +267,7 @@ export class EmailSettingsForm extends LitElement {
   }
   #field(field: Exclude<Field, "encryption">, errors: Set<Field>): TemplateResult {
     const invalid = errors.has(field) || this.refusal?.field === field;
+    const missing = errors.has(field) && !this.values[field].trim();
     return html`<wt-input
       name=${`smtp-${field}`}
       autocapitalize="none"
@@ -282,7 +284,7 @@ export class EmailSettingsForm extends LitElement {
       ?required=${["server", "port", "from"].includes(field) || (this.values.authenticate && ["user", "password"].includes(field))}
       ?disabled=${!!this.busy || (!this.values.authenticate && ["user", "password"].includes(field))}
       ?invalid=${invalid}
-      error=${this.refusal?.field === field && this.refusal.code !== "email.settings_invalid" ? codeMessage(this.refusal.code) : invalid ? t(`email.settings.${field}_error`) : ""}
+      error=${this.refusal?.field === field && this.refusal.code !== "email.settings_invalid" ? codeMessage(this.refusal.code) : missing ? EMPTY_REQUIRED : invalid ? t(`email.settings.${field}_error`) : ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(field, event)}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >

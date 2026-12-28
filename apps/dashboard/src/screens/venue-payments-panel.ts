@@ -5,6 +5,7 @@ import { DEFAULT_TIP_RATES, formatAbsoluteDate, parseSuggestedTipRates } from "@
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   fieldFeedbackStyles,
   FormFeedback,
   parseDecimalInput,
@@ -226,6 +227,7 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #resetDraft(view: PaymentSettingsView): void {
+    this.#feedback.reset();
     this.#read = view;
     this.#initialChoice =
       this.sharing?.departments.length === 1 ? this.sharing.departments[0]!.choice : null;
@@ -262,7 +264,8 @@ export class VenuePaymentsPanel extends LitElement {
   #change(draft: TipsDraft): void {
     if (this.saving) return;
     this.draft = draft;
-    this.#clearErrors();
+    this.fieldError = undefined;
+    this.saveError = "";
     this.#scope?.changed();
     if (!this.#scope?.isDirty() && this.latest) this.#resetDraft(this.latest);
   }
@@ -423,11 +426,16 @@ export class VenuePaymentsPanel extends LitElement {
     return true;
   }
 
+  #invalidChoice(choice: TipChoice | null) {
+    return (
+      !!choice && (!choice.personIds.length || !choice.from || choice.from > this.sharing!.today)
+    );
+  }
+
   #validChoice(choice: TipChoice) {
-    if (!choice.personIds.length) this.#refuseField("personIds", "venue_settings.tip_empty");
-    else if (!choice.from || choice.from > this.sharing!.today)
-      this.#refuseField("from", "venue_settings.tip_invalid_date");
-    else return true;
+    if (!this.#invalidChoice(choice)) return true;
+    this.#feedback.press();
+    void this.#feedback.focus(this.renderRoot);
     return false;
   }
 
@@ -481,6 +489,7 @@ export class VenuePaymentsPanel extends LitElement {
     this.#departmentScope?.dispose();
     this.#departmentScope = undefined;
     this.#beforeClose = undefined;
+    this.#feedback.reset();
     this.editor = undefined;
     this.fieldError = undefined;
   }
@@ -554,7 +563,7 @@ export class VenuePaymentsPanel extends LitElement {
                 >
                 <wt-button
                   variant=${action.variant}
-                  ?disabled=${action.unchanged || this.saving}
+                  ?disabled=${action.unchanged || this.saving || (this.#feedback.attempted && this.#invalidChoice(editor.choice))}
                   ?loading=${this.saving}
                   @click=${() => void this.#saveDepartment()}
                   >${t("action.save")}</wt-button
@@ -631,7 +640,7 @@ export class VenuePaymentsPanel extends LitElement {
                 noResultsLabel=${t("categories.combobox_no_results")}
                 .options=${sharing.people.filter((p) => !p.pending || original?.personIds.includes(p.id)).map((p) => ({ value: p.id, label: p.displayName }))}
                 .values=${choice.personIds}
-                .error=${this.fieldError?.field === "personIds" ? (choice.personIds.length ? codeMessage(this.fieldError.code) : t("venue_settings.tip_empty")) : ""}
+                .error=${this.#feedback.attempted && !choice.personIds.length ? EMPTY_REQUIRED : this.fieldError?.field === "personIds" ? codeMessage(this.fieldError.code) : ""}
                 @wt-change=${(e: CustomEvent<{ values: string[] }>) => editSharing({ ...choice, from, personIds: e.detail.values })}
               ></wt-combobox>
               ${
@@ -643,7 +652,8 @@ export class VenuePaymentsPanel extends LitElement {
                       ?disabled=${disabled}
                       label=${t("venue_settings.tip_from")}
                       .value=${choice.from}
-                      .error=${this.fieldError?.field === "from" ? t(choice.from > sharing.today ? "venue_settings.tip_future" : "venue_settings.tip_invalid_date") : ""}
+                      .badInputMessage=${t("venue_settings.tip_invalid_date")}
+                      .error=${this.#feedback.attempted && !choice.from ? EMPTY_REQUIRED : this.#feedback.attempted && choice.from > sharing.today ? t("venue_settings.tip_future") : this.fieldError?.field === "from" ? t("venue_settings.tip_invalid_date") : ""}
                       @wt-change=${(e: CustomEvent<{ value: string }>) => {
                         this.#datedChoice = { ...choice, from: e.detail.value };
                         change(this.#datedChoice);
@@ -671,7 +681,7 @@ export class VenuePaymentsPanel extends LitElement {
     return html`<wt-form-actions .error=${message}>
       <wt-button
         variant=${action.variant}
-        ?disabled=${action.unchanged || this.saving}
+        ?disabled=${action.unchanged || this.saving || (this.#feedback.attempted && this.#invalidChoice(this.draft!.choice))}
         ?loading=${this.saving}
         @click=${() => void this.#save()}
         >${t("action.save")}</wt-button

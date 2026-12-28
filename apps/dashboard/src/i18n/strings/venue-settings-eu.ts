@@ -127,7 +127,6 @@ export const basqueVenueSettings = {
   "venue_settings.tip_people": "Nork parte hartzen du",
   "venue_settings.tip_nobody": "Oraindik inork ez",
   "venue_settings.tip_from": "Noiztik",
-  "venue_settings.tip_empty": "Ez da inor hautatu.",
   "venue_settings.tip_invalid_date": "Data ez da baliozkoa.",
   "venue_settings.tip_future": "Data ezin da gaurkoa baino geroagokoa izan.",
   "venue_settings.tip_unset": "Hautatu gabe",

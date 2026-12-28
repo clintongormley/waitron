@@ -1,7 +1,8 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailSettingsView } from "../api/email-theme-api.js";
@@ -181,7 +182,7 @@ describe.each(["light", "dark"] as const)("email settings in %s", (theme) => {
               expect(form.shadowRoot!.querySelector("[role=status]")).not.toBeNull(),
             );
           const refusedField = {
-            invalid: ["user", t("email.settings.user_error")],
+            invalid: ["user", EMPTY_REQUIRED],
             port: ["port", codeMessage("email.test_connection_refused")],
             certificate: ["server", codeMessage("email.test_certificate_untrusted")],
           } as const;
