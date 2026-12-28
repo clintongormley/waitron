@@ -9,6 +9,7 @@ import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-pa
 
 /** What a booking's payment line reads of the payment. */
 export interface BookingPaymentFacts {
+  note?: string;
   place:
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
@@ -21,6 +22,7 @@ export interface BookingPaymentFacts {
     | { kind: "kept"; on: string; place?: never }
     | {
         kind: "given_back";
+        note?: string;
         on: string;
         place:
           "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
@@ -32,6 +34,13 @@ export interface BookingPaymentFacts {
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
 export const paymentLineStyles = css`
+  [part="booking-payment-note"],
+  wt-data-table::part(booking-payment-note) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  [part="booking-payment-note"],
+  wt-data-table::part(booking-payment-note),
   [part="booking-payment-line"] {
     display: block;
     color: var(--wt-color-text-muted);
@@ -185,16 +194,23 @@ export function drawerWarning(
     : nothing;
 }
 
+export function paymentNote(note: string | undefined, locale: string) {
+  return note
+    ? html`<span part="booking-payment-note">${words(locale)["payment.note"]}: ${note}</span>`
+    : nothing;
+}
+
 /** The payments, each with what became of it under it: parts, which whoever draws them styles. */
 export function paymentLines<T extends BookingPaymentFacts>(
   payments: readonly T[],
   locale: string,
   href?: (payment: T) => string | undefined,
+  showNotes = false,
 ): TemplateResult[] {
   return payments.map((payment) => {
     const state = paymentState(payment, locale);
     return html`<span part="booking-payment-line"
         >${paymentLine(payment, locale, href?.(payment))}</span
-      >${drawerWarning(payment.place, locale)}${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${drawerWarning(payment.outcome?.place, locale)}`;
+      >${showNotes ? paymentNote(payment.note, locale) : nothing}${drawerWarning(payment.place, locale)}${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${showNotes && payment.outcome?.kind === "given_back" ? paymentNote(payment.outcome.note, locale) : nothing}${drawerWarning(payment.outcome?.place, locale)}`;
   });
 }

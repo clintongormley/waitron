@@ -3502,10 +3502,12 @@ value never pushes the page sideways. The value can be text or markup. Name a st
 
 ### A booking's payments
 
-Import `paymentLines(payments, locale, href?)` from `@waitron/ui/src/booking-payment-line.js`. It
+Import `paymentLines(payments, locale, href?, showNotes?)` from `@waitron/ui/src/booking-payment-line.js`. It
 draws a line for each payment and, under it, what became of the payment once it is used, kept or
 refunded, in its own words for the locale. `href(payment)` returns the document's address and makes
-its number a link; leave it out for plain text, as the till does. Include `paymentLineStyles` in a
+its number a link. Leave it out for plain text, as the till does. Pass `true` for `showNotes` on
+the Dashboard to show `payment.note` and `payment.outcome.note` under their respective lines.
+Leave it unset in the till’s booking window to hide both. Include `paymentLineStyles` in a
 shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
 texts alone. Set the payment’s `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.

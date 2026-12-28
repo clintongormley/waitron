@@ -197,7 +197,13 @@ describe("opening a booking by its id", () => {
         payments: [
           {
             ...PAST.payments[0]!,
-            outcome: { kind: "given_back", on: "2026-11-19", place: "outside_waitron" },
+            note: "Transfer 34",
+            outcome: {
+              kind: "given_back",
+              on: "2026-11-19",
+              place: "outside_waitron",
+              note: "Return 35",
+            },
           },
           {
             ...PAST.payments[0]!,
@@ -213,6 +219,9 @@ describe("opening a booking by its id", () => {
     });
     await view.open("bk-past");
     await expect.poll(factsOpen).toBe(true);
+    expect(facts().textContent).toMatch(
+      /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
+    );
     expect(facts().textContent).toContain("Refunded outside Waitron · 19 Nov 2026");
     expect(facts().textContent).toContain("Refunded from Bar drawer · 19 Nov 2026");
     expect(facts().textContent).toContain("Drawer didn’t open");

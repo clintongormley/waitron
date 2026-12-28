@@ -243,10 +243,14 @@ describe("a booking's payments", () => {
       {
         ...CASH,
         saleId: "outside",
-        outcome: { ...CASH.outcome, place: "outside_waitron" as const },
+        note: "Transfer 34",
+        outcome: { ...CASH.outcome, note: "Return 35", place: "outside_waitron" as const },
       },
     ];
     const el = await mount(stubApi([{ ...ACME, payments }]));
+    expect([...el.shadowRoot!.querySelectorAll(".payment")].at(-1)!.textContent).toMatch(
+      /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
+    );
     expect(wideRows(el).map((row) => row[1])).toEqual([
       "Refunded from Bar drawer · 14 Dec 2026",
       "Refunded from Terrace drawer · 14 Dec 2026",

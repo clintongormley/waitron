@@ -31,6 +31,20 @@ const lines = (
   );
 };
 
+it("keeps payment and refund notes out of the till booking unless explicitly requested", () => {
+  const payment: BookingPaymentFacts = {
+    ...deposit,
+    note: "Transfer 34",
+    outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron", note: "Return 35" },
+  };
+  render(paymentLines([payment], "en-GB"), drawn);
+  expect(drawn.textContent).not.toMatch(/Transfer 34|Return 35/);
+  render(paymentLines([payment], "en-GB", undefined, true), drawn);
+  expect(drawn.textContent).toMatch(
+    /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
+  );
+});
+
 it("words a booking's payment, with no link", () => {
   expect(lines(deposit, "en-GB")).toEqual([
     "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
