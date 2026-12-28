@@ -77,6 +77,7 @@ export interface CloudRecoveryPoint {
   objectKey: string;
   verification: "verified";
   kind: "snapshot";
+  retention?: "daily" | "weekly" | "monthly";
   deleting: false;
   deletedAt: null;
 }
@@ -91,9 +92,19 @@ export interface CloudRecoveryView {
   points?: PointSummary[];
   selectionNotice?: SelectionNotice;
 }
-type PointSummary = Pick<CloudRecoveryPoint, "id" | "venueId" | "capturedAt" | "modules">;
-function pointSummary({ id, venueId, capturedAt, modules }: PointSummary): PointSummary {
-  return { id, venueId, capturedAt, modules };
+type PointSummary = Pick<CloudRecoveryPoint, "id" | "venueId" | "capturedAt" | "modules"> & {
+  kind?: "continuous" | "weekly" | "monthly";
+};
+function pointSummary(p: CloudRecoveryPoint | PointSummary): PointSummary {
+  const { id, venueId, capturedAt, modules } = p;
+  const kind = p.kind === "snapshot" ? p.retention : p.kind;
+  return {
+    id,
+    venueId,
+    capturedAt,
+    modules,
+    ...(kind === "continuous" || kind === "weekly" || kind === "monthly" ? { kind } : {}),
+  };
 }
 interface Grant {
   point: CloudRecoveryPoint;
@@ -483,7 +494,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
   function view(
     state: SavedState,
     mode: CloudRecoveryView["state"],
-    p?: PointSummary,
+    p?: PointSummary | CloudRecoveryPoint,
     deadline?: string,
   ): CloudRecoveryView {
     return {
@@ -542,6 +553,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       const summaries = points.map(pointSummary);
       if (state.version === 2 && state.live !== undefined && result.live !== undefined)
         summaries.unshift(livePoint(result.live, result.venueId).summary);
+      summaries.sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt));
       return { ...view(state, "approved", undefined, deadline), points: summaries };
     } catch (error) {
       if (error instanceof ExpiredRequest) return view(state, "expired");

@@ -310,7 +310,13 @@ export interface CloudRecoveryView {
   openCloudUrl: string;
   expiresAt: string;
   state: "awaiting_owner" | "approved" | "expired";
-  point?: { id: string; venueId: string; capturedAt: string; modules: Record<string, number> };
+  point?: {
+    id: string;
+    venueId: string;
+    capturedAt: string;
+    modules: Record<string, number>;
+    kind?: "continuous" | "weekly" | "monthly";
+  };
   points?: NonNullable<CloudRecoveryView["point"]>[];
   selectionNotice?: "stale" | "fixed" | "approve_again";
 }

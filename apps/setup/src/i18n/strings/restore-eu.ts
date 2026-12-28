@@ -16,7 +16,9 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.facts.keep":
     "Baliteke Zerga Agentziak ere salmenta horiek ez izatea. Gorde paperezko tiketak eta kutxako eskudirua.",
   "restore.facts.date_unknown": "Ezezaguna",
-  "restore.facts.live_backup": "Zuzeneko kopia",
+  "restore.facts.live_backup": "Etengabeko kopia",
+  "restore.facts.weekly": "Asteko kopia",
+  "restore.facts.monthly": "Hileko kopia",
   "restore.facts.mode": "Modua",
   "restore.facts.more": "Kopia honi buruzko informazio gehiago",
   "restore.facts.key_note":
@@ -42,9 +44,9 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Bi fakturak zenbaki bera jaso lezakete.",
   "restore.review.alone_missing":
     "Berretsi beste inor ez dela ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
-  "restore.review.newer_live_copy": "Zuzeneko kopia hau baino berriagoa da.",
-  "restore.review.live_newer": "Zuzeneko kopia fitxategi hau sortu ondoren eguneratu zen.",
-  "restore.review.use_live": "Erabili zuzeneko kopia honen ordez",
+  "restore.review.newer_live_copy": "Etengabeko kopia hau baino berriagoa da.",
+  "restore.review.live_newer": "Etengabeko kopia fitxategi hau sortu ondoren eguneratu zen.",
+  "restore.review.use_live": "Erabili etengabeko kopia honen ordez",
   "restore.review.other_key": "Kopia honek beste gako nagusi bat behar du",
   "restore.cannot.heading": "Waitron zerbitzari honek ezin du kopia hau leheneratu",
   "restore.cannot.reason": "Ezin ditu kopiako fakturazio-ezarpenak erabili.",

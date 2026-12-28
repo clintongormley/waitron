@@ -171,7 +171,7 @@ Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i despré
 mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.
 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
-Comprova’n la data i l’hora. Escriu la **Clau mestra** d’esta còpia o tria el paquet de recuperació. També pots
+Tria **Mostra’n més** per a veure còpies anteriors. Comprova’n la data i l’hora. Escriu la **Clau mestra** d’esta còpia o tria el paquet de recuperació. També pots
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar esta còpia de seguretat?»,
 tria primer **Enrere**. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
 encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi haja una.
@@ -198,9 +198,7 @@ teua ubicació figura com a **Desconeguda**, el servidor no sap quan s’hi van 
 Hi poden faltar vendes i canvis recents. La restauració substituïx la base de dades d’este servidor.
 Perdràs les vendes i els canvis posteriors a la còpia.
 
-Si la pàgina mostra **Còpia en directe**, la còpia contínua de la teua ubicació es va actualitzar després de crear
-el fitxer que has triat. Tria **Fes servir la còpia en directe** per a revisar esta
-còpia, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
+Si la pàgina mostra **Còpia contínua**, la còpia de la teua ubicació es va actualitzar després de crear el fitxer que has triat. Tria **Fes servir la còpia contínua** per a revisar-la, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
 consultar esta ubicació, la pàgina no n’indica res.
 
 A **Abans de restaurar**, marca cada casella només quan hages comprovat que l’afirmació és certa.

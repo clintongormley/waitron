@@ -181,6 +181,29 @@ describe("Cloud restore screen", () => {
     await reviewed(el);
     expect(previewCloudRestore.mock.calls).toEqual([[el.view!.point!.id, KEY]]);
   });
+  it("names the dated copies, leaves nightly rows unlabelled and reveals older choices", async () => {
+    const view = approvedView();
+    const points = (
+      ["weekly", "continuous", "monthly", undefined, undefined, undefined] as const
+    ).map((kind, i) => ({
+      ...view.point,
+      id: String(i),
+      kind,
+      capturedAt: new Date(Date.parse(view.point.capturedAt) - i * 86400000).toISOString(),
+    }));
+    const { el } = await mountApproved({ view: { ...view, point: points[0], points } });
+    const rows = () => [...el.shadowRoot!.querySelectorAll(".backup-choices label")];
+    expect(rows().map((row) => row.textContent!.trim().replace(/\s+/g, " "))).toEqual(
+      ["Weekly backup", "Continuous copy", "Monthly backup", "", ""].map((label, i) =>
+        [localTime(points[i]!.capturedAt), label].filter(Boolean).join(" "),
+      ),
+    );
+    q(el, "[data-test=show-more]")!.click();
+    await el.updateComplete;
+    expect(rows()).toHaveLength(6);
+    expect(el.shadowRoot!.activeElement).toBe(rows()[5]!.querySelector("input"));
+    expect(q(el, "[data-test=show-more]")).toBeNull();
+  });
   it("returns keyboard focus to the radio after a choice is confirmed", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;

@@ -72,7 +72,7 @@ Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consul
 
 O modo Demostración non ofrece esta copia.
 
-En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios por copiar** para saber ata que punto está ao día a túa copia.
+En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios por copiar** para saber ata que punto está ao día a túa copia. Se perdes o servidor, perdes as vendas posteriores á hora que aparece en **Última copia confirmada**.
 
 Usa **Cambia a localización** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 

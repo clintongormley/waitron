@@ -71,6 +71,10 @@ export class SetupCloudRestoreScreen extends LitElement {
       .backup-choices ul {
         margin-block-end: 0;
       }
+      .where {
+        grid-column: 2;
+        color: var(--wt-color-text-muted);
+      }
       a {
         display: inline-flex;
         align-items: center;
@@ -101,6 +105,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
+  @state() private expandedRequest?: string;
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
   private readonly feedback = new FormFeedback(this);
@@ -285,6 +290,12 @@ export class SetupCloudRestoreScreen extends LitElement {
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
+    const visible =
+      choices &&
+      this.expandedRequest !== this.view?.requestId &&
+      (!approved || choices.findIndex((p) => p.id === approved.id) < 5)
+        ? choices.slice(0, 5)
+        : choices;
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
@@ -357,11 +368,11 @@ export class SetupCloudRestoreScreen extends LitElement {
                   >${t("cloud_restore.check")}</wt-button
                 >
                 ${
-                  choices?.length
+                  visible?.length
                     ? html`<fieldset class="backup-choices" ?disabled=${selectionLocked}>
                         <legend>${t("cloud_restore.choose_copy")}</legend>
                         <ul>
-                          ${choices.map(
+                          ${visible.map(
                             (point) =>
                               html`<li>
                                 <label>
@@ -383,10 +394,29 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   <time datetime=${point.capturedAt}
                                     >${localTime(point.capturedAt) ?? point.capturedAt}</time
                                   >
+                                  ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
                                 </label>
                               </li>`,
                           )}
                         </ul>
+                        ${
+                          visible.length < choices!.length
+                            ? html`<wt-button
+                                data-test="show-more"
+                                variant="ghost"
+                                size="sm"
+                                ?disabled=${selectionLocked}
+                                @click=${async () => {
+                                  this.expandedRequest = this.view!.requestId;
+                                  await this.updateComplete;
+                                  this.shadowRoot!.querySelectorAll<HTMLInputElement>(
+                                    "[name=backup-copy]",
+                                  )[visible.length]?.focus();
+                                }}
+                                >${t("restore.show_more")}</wt-button
+                              >`
+                            : nothing
+                        }
                       </fieldset>`
                     : choices && !this.retryRead
                       ? emptyReadMessage(t("cloud_restore.no_checked_copies"))

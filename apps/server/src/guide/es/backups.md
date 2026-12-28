@@ -72,7 +72,7 @@ Conserva las claves y los paquetes antiguos de las copias que aún guardes. Cons
 
 Demostración no ofrece esta copia.
 
-En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia.
+En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a la hora que figura en **Última copia confirmada**.
 
 Usa **Cambiar la ubicación** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 

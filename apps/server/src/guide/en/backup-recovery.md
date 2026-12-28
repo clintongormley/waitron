@@ -144,7 +144,7 @@ box downloads the file.
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
-none. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
+none. Choose **Show more** to see older backups. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
 recovery pack. You can still choose a different copy after **Review backup**. If the page shows
 "Restore this backup?", choose **Back** first. Select the other copy, enter its master key and
 choose **Review backup** again. If Waitron Cloud has no checked copy yet, choose **Check approval**
@@ -167,9 +167,7 @@ On "Restore this backup?", check how recent the copy is. For your backup locatio
 means the box has no date for the last write to that location. Recent sales and changes may
 be missing. Restoring replaces the database on this box. You lose any sales and changes made since the backup.
 
-If the page shows **Live backup**, the continuous copy in your backup location was updated after the
-file you chose was made. Choose **Use the live backup instead** to check that
-backup, with its location and master key already filled in. **Back** returns you to the file. If the box cannot check that location, the page says
+If the page shows **Continuous copy**, the copy in your backup location was updated after the file you chose was made. Choose **Use the continuous copy instead** to check it, with its location and master key already filled in. **Back** returns you to the file. If the box cannot check that location, the page says
 nothing about it.
 
 Under **Before you restore**, tick each statement only when you know it is true.

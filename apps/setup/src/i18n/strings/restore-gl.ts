@@ -14,7 +14,9 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.facts.keep":
     "Quizais a AEAT tampouco teña esas vendas. Conserva os tíckets en papel e o diñeiro do caixón.",
   "restore.facts.date_unknown": "Descoñecida",
-  "restore.facts.live_backup": "Copia en directo",
+  "restore.facts.live_backup": "Copia continua",
+  "restore.facts.weekly": "Copia semanal",
+  "restore.facts.monthly": "Copia mensual",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Máis sobre esta copia",
   "restore.facts.key_note":
@@ -37,9 +39,9 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",
   "restore.review.alone_missing":
     "Confirma que ninguén máis está configurando nin restaurando un servidor desta empresa.",
-  "restore.review.newer_live_copy": "A copia en directo é máis recente ca esta copia.",
-  "restore.review.live_newer": "A copia en directo actualizouse despois de crear este ficheiro.",
-  "restore.review.use_live": "Usa a copia en directo",
+  "restore.review.newer_live_copy": "A copia continua é máis recente ca esta copia.",
+  "restore.review.live_newer": "A copia continua actualizouse despois de crear este ficheiro.",
+  "restore.review.use_live": "Usa a copia continua",
   "restore.review.other_key": "Esta copia necesita outra chave mestra",
   "restore.cannot.heading": "Este servidor non pode restaurar esta copia",
   "restore.cannot.reason": "Non pode usar a configuración de facturación da copia.",
