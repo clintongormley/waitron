@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page as browser } from "vitest/browser";
 import { render } from "lit";
 import {
   currentLocale,
@@ -266,6 +267,25 @@ describe("sending every invoice refused with one code again", () => {
     expect(page.lines()).toEqual([line(3), line(3, 1200), line(2, 1161)]);
     expect(await page.focused()).toBe("Filing cases");
   });
+});
+
+describe("the lines on the page", () => {
+  afterEach(() => browser.viewport(1280, 720));
+
+  it.each([1280, 820])(
+    "keeps the button on one line beside a long message from AEAT, %i wide",
+    async (width) => {
+      await browser.viewport(width, 900);
+      const long =
+        "Si el TipoImpositivo es 5% sólo se admite TipoRecargoEquivalencia 0,62 si Fecha Operacion (Fecha Expedicion Factura si no se informa FechaOperacion) es mayor o igual que el 1 de enero de 2023 y el 30 de septiembre de 2024.";
+      const page = await open(box([...refusals(200, 1168, long), ...refusals(200)]));
+      const [beside, short] = [page.line(1168), page.line()].map((b) => b.getBoundingClientRect());
+      const words = page.line(1168).parentElement!.querySelector("p")!.getBoundingClientRect();
+      const oneLine = page.line().parentElement!.querySelector("p")!.getBoundingClientRect();
+      expect(words.height).toBeGreaterThan(oneLine.height);
+      expect([beside!.width, beside!.height]).toEqual([short!.width, short!.height]);
+    },
+  );
 });
 
 describe("while reads fail or a run is under way", () => {

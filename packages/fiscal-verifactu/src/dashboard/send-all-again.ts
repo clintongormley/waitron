@@ -43,6 +43,12 @@ export const sendAllAgainStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-2) var(--wt-space-4);
   }
+  .same-code > li > div {
+    min-width: 0;
+  }
+  .same-code wt-button {
+    flex: none;
+  }
   .same-code > li + li {
     padding-block-start: var(--wt-space-3);
     border-block-start: 1px solid var(--wt-color-border);
