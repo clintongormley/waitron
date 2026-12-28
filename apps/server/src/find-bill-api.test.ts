@@ -21,6 +21,7 @@ import { endSessionsNotAdmitted } from "./device.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import {
   collect,
+  contribute,
   departed,
   parked,
   parkedBy,
@@ -84,6 +85,39 @@ describe("Find a bill list routes", () => {
     expect(await get(open + "reopened")).toMatchObject({
       status: 200,
       json: { total: 1, rows: [{ bill: { workingOrderId: reopened } }] },
+    });
+  });
+
+  it("To pay includes requests, part payments, departures and unpaid invoices only", async () => {
+    const left = await departed(venue, TORTE);
+    const table = await seatedWith(venue, TORTE);
+    const part = await parked(venue, TORTE);
+    await contribute(venue, part, "4.00");
+    const invoice = await placedIssuedBill(venue, TORTE);
+    const paid = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, paid, "18.00")).status).toBe(200);
+    await parked(venue, TORTE);
+    const url = "/api/transactions?type=open&status=to-pay";
+    expect(await get(url)).toMatchObject({ status: 200, json: { total: 3 } });
+    const request = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${table.partyId}/bill-request`,
+      {
+        requested: true,
+        expectedPartyRevision: table.revision,
+        submissionId: randomUUID(),
+      },
+    );
+    expect(request.status).toBe(200);
+    expect((await get(url)).json).toMatchObject({
+      total: 4,
+      rows: expect.arrayContaining(
+        [left.tabId, table.tabId, part, invoice].map((workingOrderId) =>
+          expect.objectContaining({ bill: expect.objectContaining({ workingOrderId }) }),
+        ),
+      ),
     });
   });
 

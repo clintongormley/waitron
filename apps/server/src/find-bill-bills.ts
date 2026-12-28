@@ -120,7 +120,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, wo.reopened_from, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
+    select wo.id, wo.reopened_from, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -330,6 +330,7 @@ export async function openCandidates(
   const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
   const { rows } = await tx.execute<
     RawBill & {
+      bill_requested_at: string | null;
       reopened: number;
       restored: number;
       settled_at: string | null;
@@ -338,7 +339,7 @@ export async function openCandidates(
       owner_name: string | null;
     }
   >(sql`${relation}
-    select ${selection}, r.reopened_from is not null as reopened, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
+    select ${selection}, r.bill_requested_at, r.reopened_from is not null as reopened, ${canConfirm ? exists(restoredCards(tx, sql`r.id`)) : sql`0`} as restored, ss.settled_at, d.owner_id as owner, p.display_name as owner_name,
       exists(select 1 from deferred_closures dc where dc.working_order_id = r.id) as deferred
     from bills r
     left join sale_settlements ss on ss.sale_id = r.sale_id
@@ -353,6 +354,7 @@ export async function openCandidates(
       bill.staff.push({ id: owner, name: owner_name });
     return {
       ...bill,
+      billRequested: rows[i]!.bill_requested_at !== null,
       reopened: rows[i]!.reopened === 1,
       restored: !!rows[i]!.restored,
       settledAt: rows[i]!.settled_at,

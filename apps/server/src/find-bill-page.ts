@@ -84,9 +84,19 @@ export async function readOpenPage(
     if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];
     const sum = (field: "total" | "paid" | "stillOwed") =>
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
-    const { restored, reopened, ...newest } = group[0]!;
+    const { restored, reopened, billRequested, ...newest } = group[0]!;
     if (query.status === "parked" && newest.state !== "held") return [];
     if (query.status === "reopened" && !reopened && !group.some((b) => b.reopened)) return [];
+    if (
+      query.status === "to-pay" &&
+      !billRequested &&
+      !group.some(
+        (b) =>
+          b.collectionStatus !== null ||
+          (b.state === "part-paid" && stringToCents(b.stillOwed) > 0),
+      )
+    )
+      return [];
     const bill = {
       ...newest,
       workingOrderId: restored
