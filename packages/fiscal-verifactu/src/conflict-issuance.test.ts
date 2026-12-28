@@ -9,7 +9,7 @@ import type { SaleForFiscalRecord } from "@waitron/fiscal";
 import { decimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
-import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import { fixedVersionOf, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import type { FilingCaseCause } from "./filing-cases.js";
@@ -114,15 +114,40 @@ describe("final fiscal builder conflict check", () => {
     ).resolves.toMatchObject({ fiscal: { backend: "verifactu", state: "pending" } });
   });
 
-  it("does not stop the current identity for a retired identity's conflict", async () => {
-    await conflict("fiscal.duplicado_anulado");
-    await withTransaction(suite.db, async (tx) => {
+  const openNewIdentity = () =>
+    withTransaction(suite.db, async (tx) => {
       await tx.execute(
         sql`update verifactu_identities set revocado_en = ${steadyClock.now().instant.toISOString()} where node_id = ${venue.nodeId}`,
       );
       await tx.execute(sql`insert into verifactu_identities (id, node_id, nif, id_sistema_informatico, numero_instalacion, registrado_en)
         select ${randomUUID()}, node_id, nif, id_sistema_informatico, '2', registrado_en from verifactu_identities where node_id = ${venue.nodeId}`);
     });
+
+  it.each([
+    ["stops sales when this identity issued it", false],
+    ["does not stop sales when an earlier identity issued it", true],
+  ])("a conflict on an invoice sent again %s", async (_, restored) => {
+    if (restored) await openNewIdentity();
+    await fixedVersionOf(suite.db, venue.nodeId, original.saleId, "rechazado", "3000");
+    await withTransaction(suite.db, async (tx) => {
+      const { rows } = await tx.execute<{ id: string }>(
+        sql`select id from verifactu_records where corrects_registro_id is not null`,
+      );
+      await openFilingCase(tx, {
+        registroId: rows[0]!.id,
+        cause: "fiscal.huella_divergente",
+        evidence: { codigo: 3000, mensaje: "Registro duplicado", csv: null },
+        now: steadyClock.now().instant,
+      });
+    });
+    const sale = withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(venue)));
+    if (restored) await expect(sale).resolves.toMatchObject({ fiscal: { state: "pending" } });
+    else await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
+  });
+
+  it("does not stop the current identity for a retired identity's conflict", async () => {
+    await conflict("fiscal.duplicado_anulado");
+    await openNewIdentity();
     await expect(
       withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(venue))),
     ).resolves.toMatchObject({ fiscal: { backend: "verifactu", state: "pending" } });

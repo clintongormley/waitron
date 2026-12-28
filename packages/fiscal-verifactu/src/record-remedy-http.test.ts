@@ -24,6 +24,7 @@ import { recordTakeover } from "../test/takeover-fixture.js";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
+import { retainLookupConflict } from "./reconcile-conflicts.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { ACCEPTED_WITH_ERRORS_CORRECTION, type RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
@@ -1069,6 +1070,25 @@ it("marks that record's refusal alert handled, and no other alert", async () => 
       ...{ acknowledgedAt: NOW.toISOString(), acknowledgedBy: personId },
     },
   ]);
+});
+
+it("sends nothing again once a look-up found another record of the invoice at AEAT", async () => {
+  await withTransaction(suite.db, (tx) =>
+    retainLookupConflict(
+      tx,
+      body.registroId as string,
+      {
+        source: "consulta",
+        invoice: { IDEmisorFactura: "", NumSerieFactura: "", FechaExpedicionFactura: "" },
+        ...{ reference: null, state: "Correcto", fingerprint: "OTHER", system: null },
+      },
+      NOW,
+    ),
+  );
+  const before = await snapshot();
+  const res = await send();
+  expect(await res.json()).toMatchObject({ error: { code: "fiscal.remedy_invalid" } });
+  expect(await snapshot()).toEqual(before);
 });
 
 it("a refused record of the box this one took over from can be remedied here", async () => {

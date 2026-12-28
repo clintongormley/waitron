@@ -20,6 +20,7 @@ export interface PutRightCase {
   receiptCredit: boolean;
   receiptAndInvoiceHeld: boolean;
   everyFilingRefused: boolean;
+  lookups: readonly unknown[];
   correction: boolean;
   madeFromReceipt: string | null;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
@@ -76,6 +77,8 @@ export function putRightFor(
       return view.madeFromReceipt === null ? { kind: "none", why: "full-invoice" } : REISSUED;
     return none;
   }
+  // AEAT holds another record under this number, as after a restore from an older backup.
+  if (view.lookups.length > 0) return none;
   if (code === 1100) {
     // A description fix is refused again when AEAT objected to some other field.
     const message = view.submission.mensajeError ?? view.evidence.mensaje ?? "";

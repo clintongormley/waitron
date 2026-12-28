@@ -268,6 +268,17 @@ describe("putRightFor, sending the same invoice again", () => {
     const none = { kind: "none", why: "not-yet" };
     expect(putRightFor({ ...refused(1243), everyFilingRefused: false })).toEqual(none);
   });
+  it.each([
+    ["resend", refused(1243)],
+    ["description fix", refused(1100, { mensajeError: DESCRIPTION_MESSAGE })],
+  ])("offers no %s once a look-up found the invoice at AEAT", (_, view) => {
+    const found = {
+      invoice: { IDEmisorFactura: "89890001K", NumSerieFactura: "A/1", FechaExpedicionFactura: "" },
+      ...{ reference: null, state: "Correcto", fingerprint: "OTHER", system: null },
+      recordedAt: "2026-11-13T10:05:00.000Z",
+    };
+    expect(putRightFor({ ...view, lookups: [found] })).toEqual({ kind: "none", why: "not-yet" });
+  });
 });
 
 describe("putRightFor, cases no fix applies to", () => {
