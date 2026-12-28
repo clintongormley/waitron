@@ -204,7 +204,8 @@ export class BillPayEntry {
         }
         if (share === null) return this.opts.emit("bill-pay-guest-done");
         this.pay.requestUpdate();
-        void this.opts.focusButton("wt-top-bar");
+        const first = share.changes ? "[data-share-tip-change]" : "wt-top-bar";
+        void focusIn(this.pay, [first, "wt-top-bar"]);
       },
     };
     return guestBillPanel(
@@ -426,7 +427,7 @@ export class BillPayEntry {
     const tipBusy = loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip");
     // Where guests are asked, their tip stands on their own row of the list.
     const guestAsked = sharePay && this.opts.tipByCard();
-    const change = () => this.opts.askGuest({ change: tip! });
+    const change = () => this.opts.askGuest("change");
     const shareTip =
       showTip && guestAsked && tip !== null ? { amount: tip, busy: tipBusy, change } : undefined;
     const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;

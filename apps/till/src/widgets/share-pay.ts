@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import {
   compareDecimal,
   decimal,
@@ -135,7 +135,7 @@ export function shareList(
   return html`<wt-share-list
     .label=${t("split_equally.shares")}
     .shares=${shareRows(run.paid, paying, rest, detail)}
-    >${tip === undefined ? nothing : tipRow(tip)}</wt-share-list
+    >${tip && tipRow(tip)}</wt-share-list
   >`;
 }
 

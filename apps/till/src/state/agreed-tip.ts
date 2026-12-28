@@ -50,12 +50,8 @@ export function agreedShareTip(
   if (agreed === null) return null;
   if (agreed.kind === "percent") return percentPart(agreed.percent, on.share);
   const paid = paidOf(agreed, on.payments, decimal(on.itemsTips));
-  const tip = agreedTipShare(
-    decimal(agreed.tip),
-    paid,
-    on.guestsLeft,
-    sharesPaid(agreed, on.payments),
-  );
+  const shares = sharesPaid(agreed, on.payments);
+  const tip = agreedTipShare(decimal(agreed.tip), paid, on.guestsLeft, shares);
   return tip === null ? null : { tip };
 }
 
@@ -64,12 +60,12 @@ type AgreedTotal = Extract<AgreedTip, { kind: "total" }>;
 const paidSince = ({ before }: AgreedTotal, payments: readonly BillPaymentView[]) =>
   payments.filter((payment) => live(payment) && !before.includes(payment.id));
 
+const paysBill = (payment: BillPaymentView) =>
+  compareDecimal(decimal(refundableOf(payment).applied), ZERO) > 0;
+
 /** Guests who have paid an equal share since; one given back whole is to pay again. */
 const sharesPaid = (agreed: AgreedTotal, payments: readonly BillPaymentView[]): number =>
-  paidSince(agreed, payments).filter(
-    (payment) =>
-      payment.kind === "share" && compareDecimal(decimal(refundableOf(payment).applied), ZERO) > 0,
-  ).length;
+  paidSince(agreed, payments).filter((paid) => paid.kind === "share" && paysBill(paid)).length;
 
 /** Whether somebody has paid by phone since a typed total was agreed. The till cannot tell how many
  * guests such a payment covers, so what it works out as the next guest's part may be too much. */
@@ -78,7 +74,7 @@ export function paidByPhoneSince(
   payments: readonly BillPaymentView[],
 ): boolean {
   if (agreed?.kind !== "total") return false;
-  return paidSince(agreed, payments).some(({ entry }) => entry === "online");
+  return paidSince(agreed, payments).some((paid) => paid.entry === "online" && paysBill(paid));
 }
 
 /** The tips of the bill's payments since a typed total was agreed, and `elsewhere`. */

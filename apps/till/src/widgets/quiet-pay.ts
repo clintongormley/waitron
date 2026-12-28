@@ -139,9 +139,6 @@ const quietPanelStyles = css`
   .share-tip {
     display: grid;
     grid-template-columns: 1fr auto;
-  }
-
-  .share-tip-amount {
     font-variant-numeric: tabular-nums;
   }
 
@@ -149,8 +146,9 @@ const quietPanelStyles = css`
   .share-tip wt-button {
     grid-column: 1 / -1;
     justify-self: end;
-    margin-block: calc(-1 * var(--wt-space-2)) calc(-1 * var(--wt-space-3));
+    margin-block: calc(-1 * var(--wt-space-2)) calc(var(--wt-space-1) / 4 - var(--wt-space-3));
     margin-inline-end: calc(-1 * var(--wt-field-line-width));
+    --wt-focus-offset: calc(-1 * var(--wt-field-line-width-active));
     --wt-button-justify: flex-end;
     --wt-button-padding-inline: 0;
     --wt-action-text: var(--wt-color-primary-text);

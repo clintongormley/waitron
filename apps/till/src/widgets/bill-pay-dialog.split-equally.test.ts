@@ -570,16 +570,20 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       expect(payTopBar(el).heading).toBe(`Guest ${guests} of ${guests}`);
 
       await expect.poll(() => body().scrollTop).toBeGreaterThan(0);
-      const row = paying().getBoundingClientRect();
-      const visible = body().getBoundingClientRect();
-      const footTop = root(el).querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
-      expect(row.top).toBeGreaterThanOrEqual(visible.top);
-      expect(row.bottom).toBeLessThanOrEqual(Math.min(visible.bottom, footTop) + 0.5);
+      const inView = () => {
+        const row = paying().getBoundingClientRect();
+        const visible = body().getBoundingClientRect();
+        const footTop = root(el).querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
+        return row.top >= visible.top && row.bottom <= Math.min(visible.bottom, footTop) + 0.5;
+      };
+      expect(inView()).toBe(true);
 
       body().scrollTop = 0;
       el.requestUpdate();
       await settle(el);
       expect(body().scrollTop).toBe(0);
+      await page.viewport(height, width);
+      await expect.poll(inView).toBe(true);
     },
   );
 

@@ -29,8 +29,8 @@ const payment = (over: Paid): BillPaymentView => ({
 });
 const received = (tip: string, over: Partial<BillPaymentView> = {}) =>
   payment({ state: "received", tip, ...over });
-const refund = (tipAmount: string, state: "completed" | "pending" = "completed") =>
-  ({ appliedAmount: "0.00", tipAmount, state }) as BillPaymentView["refunds"][number];
+const refund = (tipAmount: string, state = "completed", appliedAmount = "0.00") =>
+  ({ appliedAmount, tipAmount, state }) as BillPaymentView["refunds"][number];
 
 const typed = { kind: "total", tip: "6.70", before: [] as string[] } satisfies AgreedTip;
 const part = (agreed: AgreedTip | null, payments: BillPaymentView[], guestsLeft: number) =>
@@ -79,8 +79,7 @@ describe("a typed total's tip", () => {
   });
 
   it("counts among those who have paid only shares not given back whole", () => {
-    const whole = { appliedAmount: "24.44", tipAmount: "0.00", state: "completed" };
-    const refunds = [whole as BillPaymentView["refunds"][number]];
+    const refunds = [refund("0.00", "completed", "24.44")];
     expect(part(typed, [received("0.00", { refunds })], 2)).toEqual({ tip: "3.35" });
     expect(part(typed, [received("0.00", { kind: "contribution" })], 2)).toEqual({ tip: "3.35" });
     expect(part(typed, [received("0.00")], 2)).toEqual({ tip: "2.23" });
@@ -129,15 +128,18 @@ describe("a typed total's tip", () => {
 
 describe("a payment by phone since the table's tip was agreed", () => {
   const phone = received("1.00", { kind: "contribution", entry: "online" });
+  const less = (back: string) => ({ ...phone, refunds: [refund("1.00", "completed", back)] });
 
-  it("is found after a typed total, received or still being taken", () => {
+  it("is found after a typed total, received, still being taken or partly given back", () => {
     expect(paidByPhoneSince(typed, [received("1.00"), phone])).toBe(true);
     expect(paidByPhoneSince(typed, [{ ...phone, state: "pending" }])).toBe(true);
+    expect(paidByPhoneSince(typed, [less("24.43")])).toBe(true);
   });
 
-  it("is not one made before, one not charged or one at the reader", () => {
+  it("is not one made before, one not charged, one at the reader or one given back whole", () => {
     expect(paidByPhoneSince({ ...typed, before: [phone.id] }, [phone])).toBe(false);
     expect(paidByPhoneSince(typed, [{ ...phone, state: "failed" }, received("1.00")])).toBe(false);
+    expect(paidByPhoneSince(typed, [less("24.44")])).toBe(false);
   });
 
   it("does not matter to a percentage, or where nothing was agreed", () => {

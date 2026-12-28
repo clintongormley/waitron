@@ -274,7 +274,7 @@ export class TillBillPayDialog extends LitElement {
   // A replacement bill may already hold the tip while Pay still shows the old bill.
   #shownBill: string | undefined;
   #guestUp = false;
-  #shownPaying = -1;
+  #shownPaying = "";
   #afterTaken: "next" | "editing" | null = null;
   /** Pay returns to Whole bill while a card is pending. Paid still belongs to the original choice. */
   #takenWay?: PayWay;
@@ -997,7 +997,6 @@ export class TillBillPayDialog extends LitElement {
     return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
   }
 
-  // A tip belongs to one guest at one price.
   #askGuest(how?: HowAsked): void {
     const on = this.#itemsChild() === "items-review" ? "items" : "share";
     if (!this.#splitsOnScreen || (on === "share" && this.chosenWay !== "share")) return;
@@ -1443,6 +1442,7 @@ export class TillBillPayDialog extends LitElement {
     this.#afterTaken = "next";
     if (split) this.#openSplit();
     else this.#askGuest();
+    if (!split) void this.#focusButton("wt-top-bar");
   }
 
   get #separatePayHistory() {

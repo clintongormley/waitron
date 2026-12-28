@@ -14,7 +14,7 @@ export type AskedOn = "share" | "items";
 
 /** `turn` asks the next guest only where the table's tip leaves them no part, `again` one whose own
  * tip no longer stands, and `change` one who is changing that tip. */
-export type HowAsked = "turn" | "again" | { change: string };
+export type HowAsked = "turn" | "again" | "change";
 
 /** The tip a guest has: `table` when it is still their part of the table's, not one they chose. */
 type GuestTip = { tip: string; percent: number | null; table: boolean };
@@ -70,12 +70,10 @@ export class ShareGuests {
   }
 
   ask(on: AskedOn, how: HowAsked = "turn"): void {
-    const has = this.#tipped;
     this.stop();
     this.#asking = on;
     this.#undecided = on === "share" && how === "turn";
-    if (typeof how === "object")
-      this.#changing = has ?? { tip: how.change, percent: null, table: false };
+    if (how === "change") this.#changing = this.#tipped;
     this.#tipped = null;
   }
 
@@ -134,9 +132,8 @@ export class ShareGuests {
   /** `share` as its guest is asked about it, null while they may not have to be. */
   asked(share: GuestShare): GuestShare | null {
     if (this.#undecided) return null;
-    const has = this.#changing;
-    if (has === null) return { ...share, opens: null };
-    const { tip, percent } = has;
+    if (this.#changing === null) return { ...share, opens: null };
+    const { tip, percent } = this.#changing;
     return { ...share, opens: percent === null ? { tip } : { percent }, changes: true };
   }
 
