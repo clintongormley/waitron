@@ -98,7 +98,7 @@ async function mount(path = "/venue-operations/department/d1") {
   await app.updateComplete;
   const shell = app.shadowRoot!.querySelector("venue-departments-shell")!;
   await shell.updateComplete;
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog");
+  const page = shell.shadowRoot!.querySelector("department-page");
   await page?.updateComplete;
   const settings = page?.shadowRoot!.querySelector("department-settings");
   await settings?.updateComplete;
@@ -154,7 +154,7 @@ it("the real differing-zone link keeps the edited department until Discard accep
   expect(
     (settings.shadowRoot!.querySelector("[name=name]")! as HTMLElementTagNameMap["wt-input"]).value,
   ).toBe("Draft");
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBe(editor);
+  expect(shell.shadowRoot!.querySelector("department-page")).toBe(editor);
   await userEvent.click(page.elementLocator(link));
   await choose("discard");
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
@@ -165,7 +165,7 @@ it("browser Back restores the edited page while Keep is chosen, then Discard ret
   const { shell, settings } = await mount("/venue-operations");
   await navigationGuardFor(window)!.write("/venue-operations/department/d1");
   await shell.updateComplete;
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const page = shell.shadowRoot!.querySelector("department-page")!;
   await page.updateComplete;
   const current = page.shadowRoot!.querySelector("department-settings")!;
   await current.updateComplete;
@@ -174,7 +174,7 @@ it("browser Back restores the edited page while Keep is chosen, then Discard ret
   history.back();
   await choose("keep");
   expect(location.pathname).toBe("/venue-operations/department/d1");
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBe(page);
+  expect(shell.shadowRoot!.querySelector("department-page")).toBe(page);
   expect(app.leave.coordinator.isDirty()).toBe(true);
   expect(push).not.toHaveBeenCalled();
   history.back();
@@ -191,12 +191,12 @@ it("an accepted external department route recreates the form and its baseline", 
   const pending = navigationGuardFor(window)!.write("/venue-operations/department/gone");
   await choose("keep");
   await pending;
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
+  expect(shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
   const accepted = navigationGuardFor(window)!.write("/venue-operations/department/gone");
   await choose("discard");
   await accepted;
   await shell.updateComplete;
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  expect(shell.shadowRoot!.querySelector("department-page")).toBeNull();
   expect(
     shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       '[slot="row-refusal"] wt-banner',
@@ -251,11 +251,12 @@ it.each(["department", "zone"] as const)(
     );
     const request = vi.spyOn(shell.api, "saveDepartmentSettings");
     const zoneWrite = vi.spyOn(shell.api, "saveZoneSettings");
-    const editor = shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)!;
+    const selector = kind === "department" ? "department-page" : "zone-edit-dialog";
+    const editor = shell.shadowRoot!.querySelector(selector)!;
     await editor.updateComplete;
     const form =
       kind === "department"
-        ? (editor as HTMLElementTagNameMap["department-edit-dialog"]).shadowRoot!.querySelector(
+        ? (editor as HTMLElementTagNameMap["department-page"]).shadowRoot!.querySelector(
             "department-settings",
           )!
         : editor;
@@ -272,7 +273,7 @@ it.each(["department", "zone"] as const)(
     const next = structuredClone(model);
     next.departments = [];
     shell.model = next;
-    await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).toBeNull();
+    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).toBeNull();
     expect(field.isConnected).toBe(false);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(request).not.toHaveBeenCalled();
@@ -282,7 +283,7 @@ it.each(["department", "zone"] as const)(
     expect(clean.defaultPrevented).toBe(false);
   },
 );
-it("dirty native Escape keeps the department edit, then Discard returns focus to its row menu", async () => {
+it("Departments link keeps the department edit, then Discard returns focus to its row menu", async () => {
   const { shell } = await mount("/venue-operations");
   const request = vi.fn<(path: string, method?: string) => Promise<unknown>>(async () => ({
     id: "unexpected-write",
@@ -294,8 +295,8 @@ it("dirty native Escape keeps the department edit, then Discard returns focus to
   const table = list.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -303,14 +304,14 @@ it("dirty native Escape keeps the department edit, then Discard returns focus to
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector("input")!;
   await userEvent.fill(page.elementLocator(input), "Retained rename");
-  await userEvent.keyboard("{Escape}");
+  editor.shadowRoot!.querySelector("a")!.click();
   await choose("keep");
   expect(input.value).toBe("Retained rename");
   expect(app.leave.coordinator.isDirty()).toBe(true);
   await userEvent.click(page.elementLocator(input));
-  await userEvent.keyboard("{Escape}");
+  editor.shadowRoot!.querySelector("a")!.click();
   await choose("discard");
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
   const menu = table
     .shadowRoot!.querySelector("[data-test=open-department-d1]")!
@@ -350,8 +351,8 @@ it("keeping a requested zone switch retains the department editor's originating 
   await menu.updateComplete;
   const trigger = menu.shadowRoot!.querySelector("button")!;
   action.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -364,9 +365,9 @@ it("keeping a requested zone switch retains the department editor's originating 
   await userEvent.click(page.elementLocator(link));
   await choose("keep");
   expect(location.pathname).toBe("/venue-operations/department/d1");
-  await userEvent.keyboard("{Escape}");
+  editor.shadowRoot!.querySelector("a")!.click();
   await choose("discard");
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });
 

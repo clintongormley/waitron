@@ -3,7 +3,7 @@ import {
   departmentCancel,
   departmentActions,
 } from "../testing/department-edit-fixture.js";
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -60,10 +60,8 @@ async function mount(
   applyTokens(shell);
   let loaded = structuredClone(model);
   let readFailure: unknown;
-  let writeFailure: unknown;
   const request = vi.fn(async (url: string, method = "GET") => {
     if (method !== "GET") {
-      if (writeFailure) throw writeFailure;
       await write;
       return url.endsWith("/settings") ? structuredClone(loaded) : { id: "new" };
     }
@@ -99,9 +97,6 @@ async function mount(
     failRead: (error: unknown) => {
       readFailure = error;
     },
-    failWrite: (error: unknown) => {
-      writeFailure = error;
-    },
   };
 }
 function emit(el: HTMLElement, name: string, detail: object = {}) {
@@ -120,7 +115,7 @@ async function saveName(el: HTMLElementTagNameMap["department-dialogs"], name: s
   await el.updateComplete;
   departmentSave(el).click();
 }
-async function listTable(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
+async function listTable(shell: HTMLElement) {
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   await list.updateComplete;
   const table = list.shadowRoot!.querySelector("wt-data-table")!;
@@ -128,8 +123,8 @@ async function listTable(shell: HTMLElementTagNameMap["venue-departments-shell"]
   return { list, table };
 }
 async function departmentForm(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -157,12 +152,16 @@ it.each([
   expect(el.dialog!.kind).toBe(kind);
   expect("row" in el.dialog! && el.dialog!.row.id).toBe(id);
 });
-it("Add zone uses the originating department row", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!.click();
-  expect((await dialogs(shell)).dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
-});
+async function detailsAddZone(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
+  const form = await departmentForm(shell);
+  const list = form.shadowRoot!.querySelector("departments-list")!;
+  await list.updateComplete;
+  const action = list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
+  await userEvent.click(action);
+  const el = await dialogs(shell);
+  expect(el.dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
+  return { list, action, el };
+}
 it("unknown action ids do not open a dialog or write", async () => {
   const { shell, request } = await mount();
   const push = vi.spyOn(history, "pushState");
@@ -190,6 +189,11 @@ it("Add saves once, closes, refreshes passively and opens the created department
   const el = await dialogs(shell);
   await saveName(el, " Brunch ");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/new");
+  await expect
+    .poll(
+      () => shell.shadowRoot!.querySelector("department-page")?.shadowRoot?.activeElement?.tagName,
+    )
+    .toBe("H1");
   expect(el.dialog).toBeUndefined();
   expect(shell.model.departments.find((row) => row.id === "new")!.name).toBe("Brunch");
   expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(1);
@@ -257,46 +261,34 @@ it("refresh completion retains a newer externally delivered model", async () => 
   expect(shell.model.departments[0]!.name).toBe("New live name");
 });
 
-it("Cancel returns focus to the real Add zone row-menu trigger", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
-  const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-  const menu = action.closest("wt-row-actions")!;
-  await menu.updateComplete;
-  const opener = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  action.click();
-  const el = await dialogs(shell);
+it("Cancel returns focus to Add zone on Details", async () => {
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { list, action, el } = await detailsAddZone(shell);
   departmentCancel(el).click();
   await expect.poll(() => el.dialog).toBeUndefined();
-  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(opener);
+  await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
 });
 it.each([0, 2])(
-  "adding a zone returns focus to its department menu with %i prior zones",
+  "adding a zone returns focus to Add zone on Details with %i prior zones",
   async (count) => {
     const model = view();
     model.zones = model.zones.slice(0, count);
     model.floorZones = model.floorZones.slice(0, count);
-    const { shell, loaded, request } = await mount(undefined, model);
-    const { table } = await listTable(shell);
-    const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-    const menu = action.closest("wt-row-actions")!;
-    await menu.updateComplete;
-    const opener = menu.shadowRoot!.querySelector("button")!;
+    const { shell, loaded, request } = await mount("/venue-operations/department/d1", model);
     const next = structuredClone(model);
     next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden" });
     next.floorZones.push({ id: "new", name: "Garden", active: true });
     loaded(next);
-    action.click();
-    const el = await dialogs(shell);
+    const { list, action, el } = await detailsAddZone(shell);
     await saveName(el, "Garden");
     await expect.poll(() => el.dialog).toBeUndefined();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(location.pathname).toBe("/venue-operations");
+    expect(location.pathname).toBe("/venue-operations/department/d1");
     expect(shell.model.zones.find((row) => row.id === "new")!.name).toBe("Garden");
     expect(request.mock.calls.filter((call) => call[1] === "POST")).toEqual([
       ["/management-api/venue-service/zones", "POST", { name: "Garden", departmentId: "d1" }],
     ]);
-    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(opener);
+    await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
   },
 );
 it.each(["cancel", "save"] as const)(
@@ -316,14 +308,14 @@ it.each(["cancel", "save"] as const)(
     expect(push).toHaveBeenCalledTimes(1);
     if (ending === "save") await saveDepartmentName(form, "New name");
     else departmentCancel(form).click();
-    await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+    await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
 );
 it("cancelling zone Edit returns focus to the originating zone menu", async () => {
-  const { shell } = await mount();
-  const { table } = await listTable(shell);
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { table } = await listTable(await departmentForm(shell));
   const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!;
   const menu = action.closest("wt-row-actions")!;
   await menu.updateComplete;
@@ -340,8 +332,19 @@ it("cancelling zone Edit returns focus to the originating zone menu", async () =
   await editor.updateComplete;
   const cancel = editor.shadowRoot!.querySelector("wt-button[slot=cancel]")!;
   await userEvent.click(page.elementLocator(cancel));
-  await expect.poll(() => location.pathname).toBe("/venue-operations");
-  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  const returned = await listTable(await departmentForm(shell));
+  const restored = returned.table
+    .shadowRoot!.querySelector("[data-test=edit-zone-z1]")!
+    .closest("wt-row-actions")!;
+  await restored.updateComplete;
+  await expect
+    .poll(() => restored.shadowRoot!.activeElement)
+    .toBe(restored.shadowRoot!.querySelector("button"));
+  history.forward();
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
+  emit(shell.shadowRoot!.querySelector("zone-edit-dialog")!, "closed", { zoneId: "z1" });
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
 });
 it("a late refresh refusal does not hide a newer successfully delivered snapshot", async () => {
   const { shell } = await mount();
@@ -409,14 +412,17 @@ it("a delivered recovery snapshot clears an earlier load failure", async () => {
 it.each(["department", "zone"] as const)(
   "a removed %s editor returns to Add without writing",
   async (kind) => {
-    const { shell, request } = await mount();
-    const { list, table } = await listTable(shell);
+    const { shell, request } = await mount(
+      kind === "zone" ? "/venue-operations/department/d1" : "/venue-operations",
+    );
+    const { table } = await listTable(kind === "zone" ? await departmentForm(shell) : shell);
     table
       .shadowRoot!.querySelector<HTMLElement>(
         `[data-test=${kind === "department" ? "open-department-d1" : "edit-zone-z1"}]`,
       )!
       .click();
-    await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).not.toBeNull();
+    const selector = kind === "department" ? "department-page" : "zone-edit-dialog";
+    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).not.toBeNull();
     const next = view();
     if (kind === "department") next.departments = next.departments.filter((row) => row.id !== "d1");
     else {
@@ -424,7 +430,8 @@ it.each(["department", "zone"] as const)(
       next.floorZones = [];
     }
     shell.model = next;
-    await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).toBeNull();
+    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).toBeNull();
+    const { list } = await listTable(shell);
     await expect
       .poll(() => list.shadowRoot!.activeElement)
       .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
@@ -446,6 +453,9 @@ it("a saved department edit returns focus to the same row menu after refresh", a
   const { table } = await listTable(shell);
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
   const form = await departmentForm(shell);
+  expect(
+    shell.shadowRoot!.querySelector("department-page")!.shadowRoot!.activeElement?.tagName,
+  ).toBe("H1");
   const next = view();
   next.departments[0]!.name = "Brunch";
   loaded(next);
@@ -478,8 +488,8 @@ it("removing a zone's department closes its editor and returns to Add", async ()
   expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
 });
 it("closing a zone editor never focuses a row menu reused for another identity", async () => {
-  const { shell } = await mount();
-  const { list, table } = await listTable(shell);
+  const { shell } = await mount("/venue-operations/department/d1");
+  const { table } = await listTable(await departmentForm(shell));
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!.click();
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
   const next = view();
@@ -487,11 +497,18 @@ it("closing a zone editor never focuses a row menu reused for another identity",
   next.floorZones = next.floorZones.filter((row) => row.id !== "z1");
   shell.model = next;
   await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
+  const { list } = await listTable(shell);
   await expect
     .poll(() => list.shadowRoot!.activeElement)
     .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
-  expect(table.shadowRoot!.querySelector("[data-test=edit-zone-z1]")).toBeNull();
-  expect(table.shadowRoot!.querySelector("[data-test=edit-zone-z2]")).not.toBeNull();
+  expect(table.isConnected).toBe(false);
+  const departments = await listTable(shell);
+  departments.table
+    .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
+    .click();
+  const reopened = await listTable(await departmentForm(shell));
+  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z1]")).toBeNull();
+  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z2]")).not.toBeNull();
 });
 it.each(["success", "failure"] as const)(
   "a retained newer dialog draft survives the successful write's %s refresh",
@@ -505,9 +522,6 @@ it.each(["success", "failure"] as const)(
       view(),
       write,
     );
-    emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
-      departmentId: "d1",
-    });
     const el = await departmentForm(shell);
     await saveDepartmentName(el, "Submitted");
     await expect.poll(() => request.mock.calls.filter((call) => call[1] === "PUT").length).toBe(1);
@@ -526,7 +540,7 @@ it.each(["success", "failure"] as const)(
       )
       .toBe(1);
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(shell.shadowRoot!.querySelector("department-edit-dialog")?.departmentId).toBe("d1");
+    expect(shell.shadowRoot!.querySelector("department-page")?.departmentId).toBe("d1");
     expect(box.value).toBe("Newer");
     expect(box.isConnected).toBe(true);
     expect(location.pathname).toBe("/venue-operations/department/d1");
@@ -570,9 +584,6 @@ it("a retained dialog cannot write again while its successful write is refreshin
     write,
     read,
   );
-  emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
-    departmentId: "d1",
-  });
   const el = await departmentForm(shell);
   await saveDepartmentName(el, "Submitted");
   await expect.poll(() => request.mock.calls.filter((call) => call[1] === "PUT").length).toBe(1);
@@ -599,7 +610,7 @@ it("a retained dialog cannot write again while its successful write is refreshin
   next.departments[0]!.name = "Newer";
   loaded(next);
   save.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   await expect.poll(() => shell.model.departments[0]!.name).toBe("Newer");
   expect(request.mock.calls.filter((call) => call[1] === "PUT")).toHaveLength(2);
 });
@@ -658,24 +669,58 @@ it("a retained zone draft cannot save twice while its first write is refreshing"
   expect(field.isConnected).toBe(true);
 });
 
-it.each([390, 1440])("a refused move can be dismissed at %i px", async (width) => {
-  const previous = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...previous));
-  await page.viewport(width, 900);
-  const model = view();
-  model.departments[1]!.active = true;
-  const { shell, failWrite } = await mount(undefined, model);
-  failWrite({ code: "zone.profile_in_use" });
+it("saving a renamed zone returns focus to its row on Details after the rows reorder", async () => {
+  const { shell, loaded } = await mount();
   const { table } = await listTable(shell);
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=zone-grip-z1]")!.focus();
-  await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
-  const warning = () =>
-    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      '[slot="row-refusal"] wt-banner',
-    );
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
+  const details = await listTable(await departmentForm(shell));
+  await userEvent.click(
+    details.table.shadowRoot!.querySelector<HTMLElement>('[data-row-key="zone:z1"] .row-activate')!,
+  );
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
+  await editor.updateComplete;
+  const next = view();
+  next.zones[0]!.name = next.floorZones[0]!.name = "Zoo";
+  loaded(next);
+  emit(editor.shadowRoot!.querySelector("[name=name]")!, "wt-change", { value: "Zoo" });
+  await editor.updateComplete;
+  departmentSave(editor).click();
+  await expect.poll(() => shell.model.zones[0]!.name).toBe("Zoo");
+  expect(location.pathname).toBe("/venue-operations/department/d1");
+  const returned = await listTable(await departmentForm(shell));
+  const root = returned.table.shadowRoot!;
   await expect
-    .poll(() => warning()?.message)
-    .toBe("A device profile would have no allowed zone left in its department.");
-  await userEvent.click(warning()!.shadowRoot!.querySelector("wt-icon-button")!);
-  await expect.poll(warning).toBeNull();
+    .poll(() => root.activeElement?.closest("tr")?.getAttribute("data-row-key"))
+    .toBe("zone:z1");
+});
+it("returns to Add zone when a deleted row disappears from Details", async () => {
+  const { shell, loaded } = await mount("/venue-operations/department/d1");
+  const { list, table } = await listTable(await departmentForm(shell));
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-zone-z1]")!.click();
+  const dialog = await dialogs(shell);
+  expect(dialog.dialog?.kind).toBe("delete-zone");
+  const next = view();
+  next.zones.shift();
+  next.floorZones.shift();
+  loaded(next);
+  emit(dialog, "saved", { zoneId: "z1" });
+  await expect.poll(() => shell.model.zones.length).toBe(1);
+  await expect
+    .poll(() => list.shadowRoot!.activeElement)
+    .toBe(list.shadowRoot!.querySelector("[data-test=add-zone-d1]"));
+});
+it("places focus on the department heading after Try again succeeds", async () => {
+  const { shell } = await mount("/venue-operations/department/d1");
+  shell.retry = async () => {
+    shell.readFailure = null;
+  };
+  shell.readFailure = { error: new Error("offline") };
+  await shell.updateComplete;
+  const button = shell.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => shell.readFailure).toBeNull();
+  const root = shell.shadowRoot!.querySelector("department-page")!.shadowRoot!;
+  await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
 });

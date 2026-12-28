@@ -144,7 +144,7 @@ impresora de facturas puede ser una impresora de tickets o una A4. Elige una imp
 **Ninguna** para no imprimir nada ahí, y elige **Guardar**. Necesitas **Gestionar
 dispositivos e impresoras**. Al eliminar una impresora del local se quita esa elección.
 
-Un departamento puede tener su propia impresora de tickets. En **Departamentos y zonas**, abre el departamento,
+Un departamento puede tener su propia impresora de tickets. En **Departamentos**, abre el departamento,
 elige la pestaña **Recibos** y rellena **Impresora de tickets**. Si no tiene una propia, usa la del local.
 Waitron imprime ahí los tickets del departamento cuando emite una cuenta al terminar el día de trabajo, o
 cuando eliges **Cerrar sin cobrar** o **Dar por pagado** en un dispositivo que no puede imprimir tickets. **Aplazar el pago** no usa

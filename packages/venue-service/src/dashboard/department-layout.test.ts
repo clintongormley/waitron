@@ -53,20 +53,20 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
     try {
       await page.viewport(390, 1100);
       setLocale(locale);
-      const { el, form, modal } = await mountDepartmentEditor(undefined, theme);
+      const { el, form } = await mountDepartmentEditor(undefined, theme);
       el.model = structuredClone(el.model);
       el.model.departments[0]!.name = "Restaurante".repeat(20);
       el.model.takeawayVat = true;
       el.requestUpdate();
       await el.updateComplete;
-      await modal.updateComplete;
+
       await form.updateComplete;
       expect(window.innerWidth).toBe(390);
-      const native = modal.shadowRoot!.querySelector("dialog")!;
+      const native = el;
       const bounds = native.getBoundingClientRect();
       expect(bounds.left).toBeGreaterThanOrEqual(0);
       expect(bounds.right).toBeLessThanOrEqual(390);
-      const heading = modal.shadowRoot!.querySelector("h2")!;
+      const heading = el.shadowRoot!.querySelector("h1")!;
       inside(heading, bounds);
       expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
       const text = document.createRange();
@@ -76,6 +76,10 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       await fields.updateComplete;
       for (const field of form.shadowRoot!.querySelectorAll("wt-input")) inside(field, bounds);
       await selectDepartmentTab(form, "service");
+      await page.viewport(844, 390);
+      const panel = el.shadowRoot!.querySelector(".body")!;
+      expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+      await page.viewport(390, 1100);
       for (const field of fields.shadowRoot!.querySelectorAll("wt-segmented-control, wt-switch"))
         inside(field, bounds);
       if (locale === "es") {
@@ -95,7 +99,7 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
     try {
       await page.viewport(390, 1100);
       setLocale(locale);
-      const { el, form, modal } = await mountDepartmentEditor(undefined, theme);
+      const { el, form } = await mountDepartmentEditor(undefined, theme);
       el.model = structuredClone(el.model);
       el.model.departments[1]!.name = "Delicatessen".repeat(20);
       el.requestUpdate();
@@ -103,12 +107,12 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       await form.updateComplete;
       await selectDepartmentTab(form, "transfers");
       expect(window.innerWidth).toBe(390);
-      const bounds = modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      const bounds = el.getBoundingClientRect();
       expect(bounds.left).toBeGreaterThanOrEqual(0);
       expect(bounds.right).toBeLessThanOrEqual(390);
       inside(form.shadowRoot!.querySelector("wt-tabs")!, bounds);
       const section = form.shadowRoot!.querySelector("[data-test=transfers-section]")!;
-      inside(section.querySelector("h3")!, bounds);
+      inside(section.querySelector("h2")!, bounds);
       const destinations = [...section.querySelectorAll(".destination")];
       expect(destinations).toHaveLength(1);
       for (const destination of destinations) {
@@ -177,15 +181,15 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
   );
 });
 
-it("on a wide screen the Receipts tab uses the wide dialog's width while Details stays form-width", async () => {
+it("on a wide screen the Receipts tab uses the page's width while Details stays form-width", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
     await page.viewport(1280, 900);
-    const { el, form, modal } = await mountDepartmentEditor();
+    const { el, form } = await mountDepartmentEditor();
     await supplyReceiptEditor(el, form);
-    await modal.updateComplete;
+    await el.updateComplete;
     expect(window.innerWidth).toBe(1280);
-    const body = modal.shadowRoot!.querySelector(".body")!.getBoundingClientRect();
+    const body = el.shadowRoot!.querySelector(".body")!.getBoundingClientRect();
     const details = form.shadowRoot!.querySelector("[slot=details]")!.getBoundingClientRect();
     const probe = form.shadowRoot!.appendChild(document.createElement("div"));
     probe.style.width = "var(--wt-form-max-width)";

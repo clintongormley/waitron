@@ -2,7 +2,7 @@
 
 ## Consulta o horario dun día {#day-hours}
 
-Abre **Calendario** en **Configuración do local**.
+Abre **Calendario**.
 
 Un local novo comeza aberto de 10:00 a medianoite, todos os días. Para definir o teu horario, escolle cada temporada en **Calendario** e preme **Define o horario**.
 
@@ -99,7 +99,7 @@ Selecciona un bloque para cambiar o rol ou o número de persoas. Arrastra o bord
 
 ## Edita os períodos e consulta os seus horarios {#periods}
 
-Abre **Períodos** en **Configuración do local**, a carón de **Calendario**. Escolle unha fila para editala ou preme **Engade un período** para crear un. Para manter a lista aberta mentres editas nun ordenador, preme co botón dereito na fila ou en **Edita** no menú **⋮** e abre a ligazón noutra lapela. Usa o menú **⋮** da fila para editar ou eliminar o período. Nunha semana habitual ou nun día especial, preme no lapis a carón do período para editar os detalles. Abre a ligazón do lapis noutra lapela para editalo en **Períodos**.
+Abre **Períodos** en **Configuración do local**. Escolle unha fila para editala ou preme **Engade un período** para crear un. Para manter a lista aberta mentres editas nun ordenador, preme co botón dereito na fila ou en **Edita** no menú **⋮** e abre a ligazón noutra lapela. Usa o menú **⋮** da fila para editar ou eliminar o período. Nunha semana habitual ou nun día especial, preme no lapis a carón do período para editar os detalles. Abre a ligazón do lapis noutra lapela para editalo en **Períodos**.
 
 Podes gardar un período antes de que unha carta saia á venda. Un aviso baixo **Carta para a clientela** ou **Carta en liña** indica que ata entón non se poderá pedir nada desa carta.
 

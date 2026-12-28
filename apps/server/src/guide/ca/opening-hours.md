@@ -2,7 +2,7 @@
 
 ## Consulta l’horari d’un dia {#day-hours}
 
-Obre **Calendari** a **Configuració del local**.
+Obre **Calendari**.
 
 Un local nou comença obert de 10:00 a mitjanit, cada dia. Per definir el teu horari, tria cada temporada a **Calendari** i selecciona **Defineix l’horari**.
 
@@ -99,7 +99,7 @@ Selecciona un bloc per canviar-ne el rol o el nombre de persones. Arrossega’n 
 
 ## Edita els períodes i consulta’n l’horari {#periods}
 
-Obre **Períodes** a **Configuració del local**, al costat de **Calendari**. Tria una fila per editar-la, o **Afegeix un període** per crear-ne un. Per mantenir la llista oberta mentre edites en un ordinador, fes clic amb el botó dret a la fila o a **Edita** del seu menú **⋮** i obre l’enllaç en una pestanya nova. Fes servir el menú **⋮** de la fila per editar-la o eliminar-la. A la setmana habitual o en un dia especial, tria el llapis del costat d’un període per editar-ne els detalls. Obre l’enllaç del llapis en una pestanya nova per editar el període a **Períodes**.
+Obre **Períodes** a **Configuració del local**. Tria una fila per editar-la, o **Afegeix un període** per crear-ne un. Per mantenir la llista oberta mentre edites en un ordinador, fes clic amb el botó dret a la fila o a **Edita** del seu menú **⋮** i obre l’enllaç en una pestanya nova. Fes servir el menú **⋮** de la fila per editar-la o eliminar-la. A la setmana habitual o en un dia especial, tria el llapis del costat d’un període per editar-ne els detalls. Obre l’enllaç del llapis en una pestanya nova per editar el període a **Períodes**.
 
 Pots desar un període abans que una carta surti a la venda. Un avís sota **Carta per als clients** o **Carta en línia** indica que fins aleshores no es podrà demanar res d’aquella carta.
 

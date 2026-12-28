@@ -1,10 +1,17 @@
 import { RetryFocus } from "./retry-focus.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale, readFailure, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
+import {
+  currentLocale,
+  readFailure,
+  panelReadFailure,
+  type DashboardPanelRenderer,
+} from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { cache } from "lit/directives/cache.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
@@ -17,7 +24,7 @@ import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./cli
 import { t } from "./strings.js";
 import { closeLinkedPainter } from "./opening-hours-paths.js";
 import "./departments-list.js";
-import "./department-edit-dialog.js";
+import "./department-page.js";
 import {
   offeredDepartmentTabs,
   offersReceiptEditor,
@@ -41,11 +48,18 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
-export function venueReadPanel(failure: { error: unknown } | null, retry: () => Promise<void>) {
-  if (!failure) return nothing;
-  const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
+export function venueReadPanel(
+  failure: { error: unknown } | null,
+  retry: () => void,
+  hours?: { error: unknown } | null,
+) {
+  const panel = panelReadFailure(
+    failure ? readFailure(failure.error, t("venue.load_error"), "") : undefined,
+    hours ? readFailure(hours.error, t("opening.load_error"), "") : undefined,
+  );
+  if (!panel) return nothing;
   return firstReadNotice(
-    unreachable ? "unreachable" : { failed: message },
+    panel.unreachable ? "unreachable" : { failed: panel.message },
     readStateCopy(currentLocale()),
     retry,
     true,
@@ -91,11 +105,10 @@ export class VenueDepartmentsShell extends LitElement {
   @property({ attribute: false }) readFailure: { error: unknown } | null = null;
   @property({ attribute: false }) retry!: () => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
+  @state() private hoursError: { error: unknown } | null = null;
   @state() private missing?: "department" | "zone";
-  @state() private moveFailure: string | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = undefined;
-    this.moveFailure = null;
   });
   readonly #publishSaved = (answer: VenueServiceModel): void => {
     this.model = { ...this.model, ...answer };
@@ -112,6 +125,7 @@ export class VenueDepartmentsShell extends LitElement {
   #refreshActive?: Promise<boolean>;
   #opener?: HTMLElement;
   #editorOrigin?: EditorOrigin;
+  #detailsOrigin?: EditorOrigin;
   #refreshOnClose = false;
   #closeTraversal?: AbortController;
   constructor() {
@@ -120,6 +134,11 @@ export class VenueDepartmentsShell extends LitElement {
   }
   async listHeading() {
     await this.updateComplete;
+    const page = this.renderRoot.querySelector("department-page");
+    if (page) {
+      await page.updateComplete;
+      return page.shadowRoot?.querySelector("h1");
+    }
     const list = this.renderRoot.querySelector("departments-list");
     await list?.updateComplete;
     return list?.shadowRoot?.querySelector("h2");
@@ -132,6 +151,7 @@ export class VenueDepartmentsShell extends LitElement {
     this.#closeTraversal?.abort();
     this.#closeTraversal = undefined;
     this.#editorOrigin = undefined;
+    this.#detailsOrigin = undefined;
     this.busy = false;
     super.disconnectedCallback();
   }
@@ -265,26 +285,28 @@ export class VenueDepartmentsShell extends LitElement {
       if (!row || row.active === false) return;
       dialog = { kind, row };
     }
-    const list = this.shadowRoot?.querySelector("departments-list");
+    const list =
+      event
+        .composedPath()
+        .find(
+          (node): node is HTMLElementTagNameMap["departments-list"] =>
+            node instanceof HTMLElement && node.localName === "departments-list",
+        ) ?? this.shadowRoot?.querySelector("departments-list");
     const table = list?.shadowRoot?.querySelector("wt-data-table");
     if (kind === "add-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]") ?? undefined;
     else if (kind === "add-zone")
       this.#opener =
-        table?.shadowRoot
-          ?.querySelector<HTMLElement>(
-            `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
-          )
-          ?.closest("wt-row-actions")
-          ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined;
+        list?.shadowRoot?.querySelector<HTMLElement>(
+          `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
+        ) ?? undefined;
     else if (kind === "add-to-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>(
           `[data-test="add-zone-to-department-${CSS.escape(event.detail.zoneId!)}"]`,
         ) ?? undefined;
     else {
-      const table = list?.shadowRoot?.querySelector("wt-data-table");
       const key = kind;
       const action = kind.endsWith("department")
         ? table?.shadowRoot?.querySelector<HTMLElement>(
@@ -373,24 +395,6 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#refresh(generation);
     if (this.#current(generation)) this.busy = false;
   }
-  async #moved(event: CustomEvent<{ zoneId: string; focus?: boolean }>) {
-    const path = location.pathname,
-      generation = this.#generation;
-    await this.#written(event);
-    if (!event.detail.focus) return;
-    await this.updateComplete;
-    const list = this.shadowRoot!.querySelector("departments-list");
-    await list?.updateComplete;
-    const table = list?.shadowRoot?.querySelector("wt-data-table");
-    await table?.updateComplete;
-    if (!this.#current(generation) || this.busy || this.dialog || location.pathname !== path)
-      return;
-    const target =
-      table?.shadowRoot?.querySelector<HTMLElement>(
-        `[data-test="zone-grip-${CSS.escape(event.detail.zoneId)}"]`,
-      ) ?? list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]");
-    target?.focus();
-  }
   #written(event: Event) {
     event.stopPropagation();
     return this.#refreshAfterWrite();
@@ -418,9 +422,10 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#closeDialog();
     const refreshed = await this.#refresh(generation);
     if (refreshed && this.#current(generation) && location.pathname === path) {
-      if (dialog?.kind === "add-department" && event.detail.departmentId)
+      if (dialog?.kind === "add-department" && event.detail.departmentId) {
         await this.#navigate({ department: event.detail.departmentId, view: null, zone: null });
-      else if (event.detail.zoneId && this.departmentId) {
+        focusPath = location.pathname;
+      } else if (event.detail.zoneId && this.departmentId && this.view === "zones") {
         const zone = this.model.zones.find(
           (row) => row.id === event.detail.zoneId && row.departmentId === this.departmentId,
         );
@@ -433,8 +438,12 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.#current(generation)) {
       this.busy = false;
       await this.updateComplete;
-      if (this.#current(generation) && location.pathname === focusPath)
-        await this.#returnFocus(opener, dialog);
+      if (!this.#current(generation) || location.pathname !== focusPath) return;
+      if (dialog?.kind === "add-department" && event.detail.departmentId === this.departmentId)
+        await this.#focusDepartment(this.departmentId);
+      else if (dialog?.kind === "delete-zone" && this.departmentId)
+        await this.#restoreFocus(undefined, false, this.departmentId);
+      else await this.#returnFocus(opener, dialog);
     }
   }
   readonly #url = new UrlStateController(this, () => this.#restore(), {
@@ -446,6 +455,8 @@ export class VenueDepartmentsShell extends LitElement {
   #restore() {
     if (this.#url.read("dashboard") !== "venue-operations") return;
     const previous = this.departmentId;
+    const previousZone = this.zone;
+    const fromDetails = this.view === "settings";
     this.departmentId = this.#url.read("department") ?? "";
     const view = this.#url.read("view");
     this.view =
@@ -458,6 +469,16 @@ export class VenueDepartmentsShell extends LitElement {
         : "settings";
     this.unknownView = this.view === "settings" ? view : null;
     this.zone = this.#url.read("zone") ?? "";
+    if (fromDetails && this.departmentId === previous && this.view === "zones" && this.zone)
+      this.#detailsOrigin = { kind: "zone", id: this.zone, row: true };
+    else if (this.#detailsOrigin && previousZone !== this.zone) {
+      const origin = this.#detailsOrigin;
+      this.#detailsOrigin = undefined;
+      if (this.departmentId === previous && this.view === "settings") {
+        void this.#restoreFocus(origin, this.#refreshOnClose, previous);
+        this.#refreshOnClose = false;
+      }
+    }
     if (this.departmentId) {
       if (this.departmentId !== previous) this.#editorOrigin = undefined;
     } else {
@@ -468,7 +489,7 @@ export class VenueDepartmentsShell extends LitElement {
         const refresh = this.#refreshOnClose;
         this.#editorOrigin = undefined;
         this.#refreshOnClose = false;
-        void this.#returnedToList(origin, refresh);
+        void this.#restoreFocus(origin, refresh);
       }
     }
   }
@@ -486,7 +507,12 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#navigate({ department: id, view: null, zone: null });
     if (this.#current(generation) && this.departmentId === id && tabOf(this.view)) {
       this.#editorOrigin = { kind: "department", id, row: !!opener };
+      await this.#focusDepartment(id);
     }
+  }
+  async #focusDepartment(id: string) {
+    const heading = await this.listHeading();
+    if (heading && this.departmentId === id) focusAsHeading(heading);
   }
   async #openZone(event: CustomEvent<{ zoneId: string; opener?: HTMLElement }>) {
     event.stopPropagation();
@@ -495,10 +521,14 @@ export class VenueDepartmentsShell extends LitElement {
     );
     if (!zone) return;
     const generation = this.#generation;
+    const fromDetails = this.departmentId === zone.departmentId && this.view === "settings";
     await this.#navigate({ department: zone.departmentId, view: "zones", zone: zone.id });
     if (!this.#current(generation) || this.zone !== zone.id || this.view !== "zones") return;
-    if (event.type === "edit-zone")
-      this.#editorOrigin = { kind: "zone", id: zone.id, row: !!event.detail.opener };
+    if (event.type === "edit-zone") {
+      const origin = { kind: "zone" as const, id: zone.id, row: !!event.detail.opener };
+      if (fromDetails) this.#detailsOrigin = origin;
+      else this.#editorOrigin = origin;
+    }
   }
   async #openDescription(event: CustomEvent<{ departmentId: string }>) {
     this.#listRefusals.clear();
@@ -510,7 +540,7 @@ export class VenueDepartmentsShell extends LitElement {
       return;
     this.#editorOrigin = { kind: "department", id };
     await this.updateComplete;
-    await this.shadowRoot?.querySelector("department-edit-dialog")?.focusDescription();
+    await this.shadowRoot?.querySelector("department-page")?.focusDescription();
   }
   async #tabChange(event: CustomEvent<{ tab: DepartmentTab; replace: boolean }>) {
     event.stopPropagation();
@@ -536,6 +566,11 @@ export class VenueDepartmentsShell extends LitElement {
   }
   async #closeEditor(toOpener = false) {
     if (this.#closeTraversal) return;
+    if (toOpener && this.#detailsOrigin) {
+      this.#awaitBack();
+      history.back();
+      return;
+    }
     if (this.#history.owns(this.departmentId)) {
       this.#awaitBack();
       await this.#history.close(this.departmentId, editorWords);
@@ -565,21 +600,25 @@ export class VenueDepartmentsShell extends LitElement {
     if (closed && !replaced) this.#awaitBack();
     return closed;
   }
-  async #returnedToList(origin: EditorOrigin | undefined, refresh: boolean) {
+  async #restoreFocus(origin: EditorOrigin | undefined, refresh: boolean, departmentId = "") {
     const generation = this.#generation;
     const href = navigationGuardFor(window)?.href ?? location.href;
-    const onList = () =>
+    const atDestination = () =>
       this.#current(generation) &&
-      !this.departmentId &&
+      this.departmentId === departmentId &&
       (navigationGuardFor(window)?.href ?? location.href) === href;
     await this.updateComplete;
-    if (!onList()) return;
+    if (!atDestination()) return;
     if (refresh) await this.#refreshAfterWrite();
-    const list = this.shadowRoot?.querySelector("departments-list");
+    const editor = this.shadowRoot?.querySelector("department-page");
+    await editor?.updateComplete;
+    const form = editor?.shadowRoot?.querySelector("department-settings");
+    await form?.updateComplete;
+    const list = (departmentId ? form : this)?.shadowRoot?.querySelector("departments-list");
     await list?.updateComplete;
     const table = list?.shadowRoot?.querySelector("wt-data-table");
     await table?.updateComplete;
-    if (!onList() || this.busy) return;
+    if (!atDestination() || this.busy) return;
     const row = origin
       ? table?.shadowRoot?.querySelector(
           `[data-row-key="${CSS.escape(`${origin.kind}:${origin.id}`)}"]`,
@@ -594,12 +633,14 @@ export class VenueDepartmentsShell extends LitElement {
             ?.closest("wt-row-actions")
         : undefined;
     await menu?.updateComplete;
-    if (!onList() || this.busy) return;
+    if (!atDestination() || this.busy) return;
     (
       (origin?.row
         ? row?.querySelector<HTMLElement>(".row-activate")
         : menu?.shadowRoot?.querySelector<HTMLButtonElement>("button")) ??
-      list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]")
+      list?.shadowRoot?.querySelector<HTMLElement>(
+        departmentId ? "[data-test^=add-zone-]" : "[data-test=add-department]",
+      )
     )?.focus();
   }
   #editorSaved(event: CustomEvent<EditorTarget>) {
@@ -609,68 +650,82 @@ export class VenueDepartmentsShell extends LitElement {
     if (!this.model) return nothing;
     const department = this.#openDepartment();
     const zone = this.#openZoneModel();
-    return html`<departments-list
-        .api=${this.api}
-        .model=${this.model}
-        .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
-        .onMoveFailure=${(message: string | null) => {
-          this.missing = undefined;
-          this.moveFailure = message;
-        }}
-        @open-department=${this.#open}
-        @edit-zone=${this.#openZone}
-        @edit-description=${this.#openDescription}
-      >
-        ${venueReadPanel(this.loadError ?? this.readFailure, this.retry)}
-        ${this.#listRefusals.render(
-          this.missing
-            ? t(
-                this.missing === "department"
-                  ? "venue.department_link_unavailable"
-                  : "venue.zone_not_found",
-              )
-            : this.moveFailure,
-          t("venue.close_notice"),
-          "row-refusal",
-        )}
-      </departments-list>
-      ${
-        department
-          ? this.view === "zones"
-            ? zone
-              ? keyed(
-                  zone.id,
-                  html`<zone-edit-dialog
-                    .api=${this.api}
-                    .model=${this.model}
-                    .zoneId=${zone.id}
-                    .refreshing=${this.busy}
-                    @closed=${this.#editorClosed}
-                    @gone=${this.#editorClosed}
-                    @saved=${this.#editorSaved}
-                    @written=${this.#written}
-                  ></zone-edit-dialog>`,
+    const onPage = department && this.view !== "zones";
+    const failure = this.loadError ?? this.readFailure;
+    const hours = onPage ? null : this.hoursError;
+    const notice = venueReadPanel(
+      failure,
+      () => {
+        if (hours) this.api.openingHours.rereadWatches();
+        if (failure) void this.retry();
+      },
+      hours,
+    );
+    // Detach the list while editing, retaining the sorted rows and their focus targets.
+    const list = onPage
+      ? nothing
+      : html`<departments-list
+          .api=${this.api}
+          .hoursFailure=${(failure: { error: unknown } | null) => {
+            this.hoursError = failure;
+          }}
+          .model=${this.model}
+          .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
+          @open-department=${this.#open}
+          @edit-description=${this.#openDescription}
+        >
+          ${notice}
+          ${this.#listRefusals.render(
+            this.missing
+              ? t(
+                  this.missing === "department"
+                    ? "venue.department_link_unavailable"
+                    : "venue.zone_not_found",
                 )
-              : nothing
-            : keyed(
-                department.id,
-                html`<department-edit-dialog
+              : null,
+            t("venue.close_notice"),
+            "row-refusal",
+          )}
+        </departments-list>`;
+    return html` ${cache(list)}${onPage ? notice : nothing}
+    ${
+      department
+        ? this.view === "zones"
+          ? zone
+            ? keyed(
+                zone.id,
+                html`<zone-edit-dialog
                   .api=${this.api}
-                  .publishSaved=${this.#publishSaved}
                   .model=${this.model}
-                  .departmentId=${department.id}
+                  .zoneId=${zone.id}
                   .refreshing=${this.busy}
-                  .tab=${tabOf(this.view) ?? "details"}
-                  .receiptEditor=${this.#offer?.receiptEditor}
-                  @department-tab-change=${this.#tabChange}
                   @closed=${this.#editorClosed}
                   @gone=${this.#editorClosed}
                   @saved=${this.#editorSaved}
                   @written=${this.#written}
-                ></department-edit-dialog>`,
+                ></zone-edit-dialog>`,
               )
-          : nothing
-      }`;
+            : nothing
+          : keyed(
+              department.id,
+              html`<department-page
+                data-own-click
+                .api=${this.api}
+                .publishSaved=${this.#publishSaved}
+                .model=${this.model}
+                .departmentId=${department.id}
+                .refreshing=${this.busy}
+                .tab=${tabOf(this.view) ?? "details"}
+                .receiptEditor=${this.#offer?.receiptEditor}
+                @department-tab-change=${this.#tabChange}
+                @closed=${this.#editorClosed}
+                @gone=${this.#editorClosed}
+                @saved=${this.#editorSaved}
+                @written=${this.#written}
+              ></department-page>`,
+            )
+        : nothing
+    }`;
   }
   override render() {
     return html`<div
@@ -678,10 +733,9 @@ export class VenueDepartmentsShell extends LitElement {
         @delete-department=${this.#openDialog}
         @add-zone=${this.#openDialog}
         @add-to-department=${this.#openDialog}
-        @move-to-department=${this.#openDialog}
         @delete-zone=${this.#openDialog}
         @saved=${this.#saved}
-        @zone-moved=${this.#moved}
+        @edit-zone=${this.#openZone}
         @zone-change=${this.#openZone}
         ?inert=${this.busy}
       >

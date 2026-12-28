@@ -103,7 +103,6 @@ it("retains the real same-department draft and protects a different department w
     }),
   );
   await expect.poll(() => leaveCoordinatorFor(app)!.isDirty()).toBe(true);
-  // Activate the shell's search handler while its existing department modal holds pointer focus.
   await searchSettings(app, "clearing");
   searchResult(app, clearing)!.click();
   await expect.poll(() => settingChooser(app)?.querySelector("wt-combobox")).toBeTruthy();

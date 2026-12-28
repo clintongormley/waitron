@@ -65,7 +65,7 @@ async function mount(orderStart: "table" | "counter") {
   const shell = loader.shadowRoot!.querySelector("venue-departments-shell")!;
   await expect.poll(() => shell.model?.departments[0]?.id).toBe("d1");
   await shell.updateComplete;
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const page = shell.shadowRoot!.querySelector("department-page")!;
   await page.updateComplete;
   const settings = page.shadowRoot!.querySelector("department-settings")!;
   await settings.updateComplete;

@@ -296,7 +296,7 @@ If **Send the invoice** appears with the customer details, choose how to send it
 An A4 printer or an email sends the original by itself once the invoice is issued. With a receipt
 printer, the invoice prints when you choose **Print the bill**; otherwise it prints when you
 close the window after payment. If the screen says email isn't offered, add a contact email on the department's **Receipts** tab
-in **Departments and zones**, in the dashboard.
+in **Departments**, in the dashboard.
 
 ## Set your business details for invoices {#business-details}
 
@@ -1668,15 +1668,14 @@ food has waited. The wait turns amber after the time set under
 
 ## Set up bar seating and pickup {#bar-seating}
 
-If you serve guests seated at a bar and also hand over pickup orders there, make two zones in
-**Departments and zones**. Choose **Table service** for the seats and **Counter service** for
+If you serve guests seated at a bar and also hand over pickup orders there, open the department in
+**Departments** and use **Add zone** to make two zones. Choose **Table service** for the seats and **Counter service** for
 pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Tables**
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
-In **Departments and zones**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
-the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab. Drag a zone by its handle to change
-the order you see on the till.
+In **Departments**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
+the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab.
 
-When editing a zone, choose **Inherit** for any service setting you want it to follow from
+To edit a zone, open its department and choose the zone under **Zones**. Choose **Inherit** for any service setting you want it to follow from
 its department. The outlined button shows the department's choice. For pickup, choose
 **Counter service** or inherit it to set when customers pay and whether to print a numbered
 collection ticket.

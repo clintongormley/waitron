@@ -32,7 +32,7 @@ it.each(cases)(
         const {
           editor: el,
           host,
-          modal: dialog,
+          department: dialog,
         } = await mountReceiptTab({
           locale,
           theme,
@@ -60,7 +60,7 @@ it.each(cases)(
         }
         await expectNoA11yViolations(host);
         await expect.poll(() => receiptRoot(el).querySelector(".paper")).toBeTruthy();
-        const native = dialog.shadowRoot!.querySelector("dialog")!;
+        const native = dialog;
         expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
         expect(native.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;
@@ -230,9 +230,9 @@ it.each(retirementLooks)(
     try {
       setLocale(locale);
       await page.viewport(width, 900);
-      const { editor: el, host, modal: dialog } = await mountReceiptTab({ locale, theme });
+      const { editor: el, host, department: dialog } = await mountReceiptTab({ locale, theme });
       expect(receiptField(el, "email").shadowRoot!.querySelector("input")).not.toBeNull();
-      expect(dialog.open).toBe(true);
+      expect(dialog.isConnected).toBe(true);
       expect(window.innerWidth).toBe(width);
       expect(getComputedStyle(host).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
       await page.screenshot({

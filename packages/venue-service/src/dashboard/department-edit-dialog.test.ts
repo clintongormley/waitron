@@ -12,7 +12,7 @@ import {
 } from "../testing/department-edit-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { invalidFieldsMessage, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
@@ -23,15 +23,14 @@ afterEach(() => {
   setLocale("en");
 });
 
-it("puts the selected tab's sole action row in the modal footer", async () => {
-  const { el, form, modal } = await mount();
+it("puts the selected tab's sole action row in the page footer", async () => {
+  const { el, form } = await mount();
   await supplyReceiptEditor(el, form);
   for (const tab of ["details", "service", "tables", "receipt", "transfers"] as const) {
     await selectDepartmentTab(form, tab);
-    await expect.poll(() => modal.querySelector("wt-form-actions[slot=footer]")).toBeTruthy();
-    const actions = modal.querySelector("wt-form-actions[slot=footer]")!;
-    const slot = modal.shadowRoot!.querySelector<HTMLSlotElement>("slot[name=footer]")!;
-    expect(slot.assignedElements()).toEqual([actions]);
+    const rows = el.shadowRoot!.querySelectorAll("wt-form-actions");
+    expect(rows).toHaveLength(1);
+    const actions = rows[0]!;
     expect(actions.querySelectorAll("wt-button")).toHaveLength(2);
     for (const button of actions.querySelectorAll("wt-button")) {
       await button.updateComplete;
@@ -47,7 +46,7 @@ it.each([
   ["dark", "es"],
 ] as const)("shows a timing refusal beside its field (%s, %s)", async (theme, locale) => {
   setLocale(locale);
-  const { app, form, modal } = await mount(
+  const { app, form } = await mount(
     (async (path, method) => {
       if (method === "GET")
         return path.endsWith("/profiles")
@@ -69,19 +68,33 @@ it.each([
   const words = VENUE_SERVICE_STRINGS[locale];
   await expect.poll(() => timing.error).toBe(words["venue.field_refused"]);
   const message = await formMessageOf(departmentActions(form));
-  expect(message).toBeNull();
-  expect(modal.open).toBe(true);
+  expect(message?.textContent?.trim()).toBe(invalidFieldsMessage(1));
+  expect(form.isConnected).toBe(true);
   expect(departmentSave(form).disabled).toBe(false);
   await expectNoA11yViolations(app);
 });
 
-it("opens a protected department dialog with the narrowed fields in order", async () => {
+it("gives Zones and the settings sections the same small muted heading", async () => {
+  const { form } = await mount();
+  const root = form.shadowRoot!;
+  const zones = root.querySelector("departments-list")!;
+  await zones.updateComplete;
+  const headings = [zones.shadowRoot!.querySelector("h2")!, ...root.querySelectorAll(".panel h2")];
+  const sample = document.createElement("span");
+  sample.style.cssText = "font-size:var(--wt-font-size-sm);color:var(--wt-color-text-muted)";
+  root.append(sample);
+  for (const heading of headings) {
+    const style = getComputedStyle(heading);
+    expect(style.textTransform, heading.textContent!).toBe("uppercase");
+    expect(style.color).toBe(getComputedStyle(sample).color);
+    expect(style.fontSize).toBe(getComputedStyle(sample).fontSize);
+  }
+});
+
+it("opens a protected department page with the narrowed fields in order", async () => {
   const { el, writes } = await mount();
-  const modal = el.shadowRoot?.querySelector("wt-modal");
-  expect(modal, "the department opens as a dialog").toBeTruthy();
-  await modal!.updateComplete;
-  expect(modal!.heading).toBe("Edit department: Restaurant");
-  expect(modal!.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Restaurant");
   const form = el.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
   const fields = form.shadowRoot!.querySelectorAll("wt-input, wt-price-input");
@@ -95,12 +108,12 @@ it("opens a protected department dialog with the narrowed fields in order", asyn
 });
 
 it("successful Save closes before its host is asked to refresh", async () => {
-  const { el, form, modal, writes } = await mount();
-  const saved = vi.fn(() => modal.open);
+  const { el, form, writes } = await mount();
+  const saved = vi.fn(() => form.isConnected);
   el.addEventListener("saved", saved);
   await editDepartmentField(form, "name", "Restaurant revised");
   departmentSave(form).click();
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   expect(writes).toEqual([
     [
       "/management-api/venue-service/departments/d1/settings",
@@ -117,16 +130,16 @@ it("successful Save closes before its host is asked to refresh", async () => {
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   expect(saved.mock.results[0]!.value).toBe(false);
 });
-it("a blank name keeps its dialog open, explains the field and disables Save until corrected", async () => {
-  const { el, form, modal, writes } = await mount();
+it("a blank name keeps its page open, explains the field and disables Save until corrected", async () => {
+  const { el, form, writes } = await mount();
   await editDepartmentField(form, "name", " ");
   departmentSave(form).click();
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   expect(field.error).toBe("This field is required.");
-  expect(departmentActions(form).error).toBe("");
+  expect(departmentActions(form).error).toBe("1 field is not valid.");
   expect(departmentSave(form).disabled).toBe(true);
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
   expect(writes).toEqual([]);
   await editDepartmentField(form, "name", "Fixed");
   expect(departmentSave(form).disabled).toBe(false);
@@ -156,7 +169,7 @@ it("a departed Save cannot close or mark the replacement department", async () =
   finish();
   await form.updateComplete;
   await next.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  expect(next.isConnected).toBe(true);
   expect(
     next.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
   ).toBe("Deli draft");
@@ -164,7 +177,7 @@ it("a departed Save cannot close or mark the replacement department", async () =
 });
 
 it("a live deletion closes the editor and releases its draft", async () => {
-  const { el, form, modal, app } = await mount();
+  const { el, form, app } = await mount();
   const gone = vi.fn();
   el.addEventListener("gone", gone);
   await editDepartmentField(form, "name", "Draft");
@@ -172,16 +185,16 @@ it("a live deletion closes the editor and releases its draft", async () => {
   view.departments[0]!.active = false;
   el.model = view;
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  expect(el.shadowRoot!.querySelector("department-settings")).toBeNull();
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  expect(modal.isConnected).toBe(false);
+  expect(form.isConnected).toBe(false);
   expect(gone).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ detail: { departmentId: "d1" } }),
   );
 });
 
-it("an empty or unknown subject neither opens a dialog nor asks its host to reload", async () => {
-  const el = document.createElement("department-edit-dialog");
+it("an empty or unknown subject neither opens a page nor asks its host to reload", async () => {
+  const el = document.createElement("department-page");
   const gone = vi.fn();
   el.addEventListener("gone", gone);
   document.body.append(el);
@@ -191,24 +204,30 @@ it("an empty or unknown subject neither opens a dialog nor asks its host to relo
     el.departmentId = "unknown";
     await el.updateComplete;
     expect(gone).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    expect(el.shadowRoot!.querySelector("department-settings")).toBeNull();
   } finally {
     el.remove();
   }
 });
 
-it("an old native close event cannot dismiss the replacement department", async () => {
-  const { el, modal } = await mount();
+it("an old cancel event cannot dismiss the replacement department", async () => {
+  const { el, form } = await mount();
   const closed = vi.fn();
   el.addEventListener("closed", closed);
   el.departmentId = "d2";
   await el.updateComplete;
-  const next = el.shadowRoot!.querySelector("wt-modal")!;
+  const next = el.shadowRoot!.querySelector("department-settings")!;
   await next.updateComplete;
-  expect(next.open).toBe(true);
-  modal.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
+  await editDepartmentField(next, "name", "Deli draft");
+  expect(next.isConnected).toBe(true);
+  form.dispatchEvent(
+    new CustomEvent("cancelled", { detail: { departmentId: "d1" }, bubbles: true, composed: true }),
+  );
   await el.updateComplete;
-  expect(next.open).toBe(true);
+  expect(next.isConnected).toBe(true);
+  expect(
+    next.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
+  ).toBe("Deli draft");
   expect(closed).not.toHaveBeenCalled();
 });
 
@@ -218,7 +237,7 @@ it.each(["en", "es"])(
     setLocale(locale);
     let reject!: (error: unknown) => void;
     const writes: unknown[][] = [];
-    const { form, modal } = await mount((async (path, method = "GET", body) => {
+    const { form } = await mount((async (path, method = "GET", body) => {
       if (method === "GET")
         return path.endsWith("/profiles")
           ? []
@@ -243,7 +262,7 @@ it.each(["en", "es"])(
     expect(name.shadowRoot!.querySelector("input")!.value).toBe("Available now");
     expect(departmentActions(form).error).toBe("");
     expect(form.shadowRoot!.querySelector("[data-test=enable-name-clash]")).toBeNull();
-    expect(modal.open).toBe(true);
+    expect(form.isConnected).toBe(true);
     expect(departmentSave(form).variant).toBe("primary");
     expect(writes).toHaveLength(1);
     expect((writes[0]![2] as { name: string }).name).toBe("Reserved");
@@ -262,11 +281,11 @@ it("passes its tab to the form, and a later tab moves the form there", async () 
   expect(form.tab).toBe("details");
 });
 
-it("offers Receipts between Tables and Transfers when an editor is supplied, and is wide", async () => {
-  const { el, form, modal } = await mount();
+it("offers Receipts between Tables and Transfers when an editor is supplied, within the page", async () => {
+  const { el, form } = await mount();
   const editor = await supplyReceiptEditor(el, form);
-  await modal.updateComplete;
-  expect(modal.size).toBe("wide");
+  await form.updateComplete;
+  expect(form.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
   const strip = form.shadowRoot!.querySelector("wt-tabs")!;
   await strip.updateComplete;
   const tabs = [...strip.shadowRoot!.querySelectorAll("[role=tab]")];
@@ -286,10 +305,10 @@ it("offers Receipts between Tables and Transfers when an editor is supplied, and
   await selectDepartmentTab(form, "receipt");
   expect(form.tab).toBe("receipt");
   expect(form.saveButton).toBeNull();
-  expect(modal.size).toBe("wide");
+  expect(form.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
 });
-it("no editor, no Receipts tab, standard width", async () => {
-  const { form, modal } = await mount();
+it("no editor, no Receipts tab, within the page", async () => {
+  const { form } = await mount();
   const strip = form.shadowRoot!.querySelector("wt-tabs")!;
   await strip.updateComplete;
   expect(
@@ -298,10 +317,10 @@ it("no editor, no Receipts tab, standard width", async () => {
     ),
   ).toEqual(["details", "service", "tables", "transfers"]);
   expect(form.shadowRoot!.querySelector("[slot=receipt]")).toBeNull();
-  expect(modal.size).toBe("standard");
+  expect(form.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
 });
-it("a receipt Save closes the dialog when the department form is clean", async () => {
-  const { el, form, modal, writes } = await mount();
+it("a receipt Save closes the page when the department form is clean", async () => {
+  const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const saved = vi.fn();
   const written = vi.fn();
@@ -310,14 +329,14 @@ it("a receipt Save closes the dialog when the department form is clean", async (
   await selectDepartmentTab(form, "receipt");
   await editReceipt(editor, "Thanks");
   editor.saveButton!.click();
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   expect(saved.mock.calls[0]![0].detail).toEqual({ departmentId: "d1" });
   expect(written).not.toHaveBeenCalled();
   expect(writes).toEqual([]);
 });
-it("a receipt Save keeps the dialog open on Receipts when Details is dirty, and the Details edit survives", async () => {
-  const { el, form, modal, writes } = await mount();
+it("a receipt Save keeps the page open on Receipts when Details is dirty, and the Details edit survives", async () => {
+  const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const saved = vi.fn();
   const written = vi.fn();
@@ -331,7 +350,7 @@ it("a receipt Save keeps the dialog open on Receipts when Details is dirty, and 
   expect(written.mock.calls[0]![0].detail).toEqual({ departmentId: "d1" });
   await form.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
   expect(form.tab).toBe("receipt");
   expect(editor.hasUnsavedChanges).toBe(false);
   expect(form.hasUnsavedChanges).toBe(true);
@@ -341,7 +360,7 @@ it("a receipt Save keeps the dialog open on Receipts when Details is dirty, and 
   expect(writes).toEqual([]);
 });
 it("Enter in a receipt field, receipt unchanged and Details dirty, writes nothing", async () => {
-  const { el, form, modal, writes } = await mount();
+  const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   await editDepartmentField(form, "name", "Restaurant draft");
   await selectDepartmentTab(form, "receipt");
@@ -350,10 +369,10 @@ it("Enter in a receipt field, receipt unchanged and Details dirty, writes nothin
   await userEvent.keyboard("{Enter}");
   await form.updateComplete;
   expect(writes).toEqual([]);
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
   expect(form.hasUnsavedChanges).toBe(true);
 });
-it("Enter reaching a receipt field after the dialog has moved to Details, before the browser moves focus off it, writes nothing", async () => {
+it("Enter reaching a receipt field after the page has moved to Details, before the browser moves focus off it, writes nothing", async () => {
   const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   await editDepartmentField(form, "name", "Restaurant draft");
@@ -371,8 +390,8 @@ it("Enter reaching a receipt field after the dialog has moved to Details, before
   expect(writes).toEqual([]);
   expect(form.hasUnsavedChanges).toBe(true);
 });
-it("a department Save keeps the dialog open while the receipt draft is dirty", async () => {
-  const { el, form, modal, writes } = await mount();
+it("a department Save keeps the page open while the receipt draft is dirty", async () => {
+  const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const saved = vi.fn();
   const written = vi.fn();
@@ -386,23 +405,23 @@ it("a department Save keeps the dialog open while the receipt draft is dirty", a
   await expect.poll(() => written.mock.calls.length).toBe(1);
   expect(writes).toHaveLength(1);
   expect(saved).not.toHaveBeenCalled();
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
   expect(editor.hasUnsavedChanges).toBe(true);
 });
-it("the receipt editor's Cancel asks the dialog to close", async () => {
-  const { el, form, modal, writes } = await mount();
+it("the receipt editor's Cancel asks the page to close", async () => {
+  const { el, form, writes } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const closed = vi.fn();
   el.addEventListener("closed", closed);
   await selectDepartmentTab(form, "receipt");
   departmentCancel(editor).click();
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   await expect.poll(() => closed.mock.calls.length).toBe(1);
   expect(closed.mock.calls[0]![0].detail).toEqual({ departmentId: "d1" });
   expect(writes).toEqual([]);
 });
-it("the receipt editor losing its department dismisses the dialog as gone", async () => {
-  const { el, form, modal } = await mount();
+it("the receipt editor losing its department dismisses the page as gone", async () => {
+  const { el, form } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const gone = vi.fn();
   el.addEventListener("gone", gone);
@@ -411,10 +430,10 @@ it("the receipt editor losing its department dismisses the dialog as gone", asyn
   expect(gone).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ detail: { departmentId: "d1" } }),
   );
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
 });
-it("receipt events naming another department leave the dialog alone", async () => {
-  const { el, form, modal } = await mount();
+it("receipt events naming another department leave the page alone", async () => {
+  const { el, form } = await mount();
   const editor = await supplyReceiptEditor(el, form);
   const heard = vi.fn();
   for (const type of ["saved", "written", "closed", "gone"]) el.addEventListener(type, heard);
@@ -427,9 +446,9 @@ it("receipt events naming another department leave the dialog alone", async () =
     editor.notify(type);
   await el.updateComplete;
   await form.updateComplete;
-  await modal.updateComplete;
+  await form.updateComplete;
   expect(heard).not.toHaveBeenCalled();
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
 });
 function tabChanges(el: HTMLElement) {
   const changes: unknown[] = [];

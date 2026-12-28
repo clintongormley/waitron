@@ -92,7 +92,7 @@ async function mountApp(me: Record<string, unknown> = {}, theme?: Theme) {
   await expect
     .poll(() =>
       mounted.el.shadowRoot!.querySelector(
-        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-orders], [data-test^=strip-])",
+        "aside.sidebar :is([data-test=nav-overview], [data-test=nav-orders], [data-test=nav-invoices], [data-test^=strip-])",
       ),
     )
     .not.toBeNull();
@@ -140,7 +140,7 @@ it("places 18px icons 12px before the full sidebar labels", async () => {
       const above = previous.hasAttribute("hidden") ? previous.previousElementSibling! : previous;
       expect
         .soft(header.getBoundingClientRect().top - above.getBoundingClientRect().bottom, id)
-        .toBe(8);
+        .toBe(id === "reports" ? 0 : id === "team" ? 12 : 8);
       expect.soft(icon.width, id).toBe(18);
       expect.soft(label.left - icon.right, id).toBe(12);
       expect((icon.top + icon.bottom) / 2, id).toBeCloseTo((label.top + label.bottom) / 2, 0);
@@ -205,14 +205,27 @@ it("keeps the current top-level page bolder than idle pages in forced colours", 
   });
 });
 
-it("leaves 12px between Find a customer and the visible divider", async () => {
+it("omits the divider when an invoice inspector has no sections below Sales and tax", async () => {
+  await atSize(1280, 800, async () => {
+    const { el } = await mountApp({
+      roleIds: ["tax-inspector"],
+      permissions: ["invoice.inspect"],
+      modules: [],
+    });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=nav-group-reports]")).toBeVisible();
+    expect(root.querySelector(".nav-divider")).toBeNull();
+  });
+});
+
+it("leaves 12px between Sales and tax and the visible divider", async () => {
   await atSize(1280, 800, async () => {
     const { el } = await mountApp();
-    const pinned = el.shadowRoot!.querySelector("#nav-group-panel-overview")!;
-    const last = pinned.querySelector("[data-test=nav-find]")!;
-    const divider = getComputedStyle(pinned);
-    expect(divider.borderBlockEndWidth).toBe("1px");
-    expect(pinned.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(13);
+    const last = el.shadowRoot!.querySelector("[data-test=nav-group-reports]")!;
+    const divider = el.shadowRoot!.querySelector(".nav-divider")!;
+    expect(divider).not.toBeNull();
+    expect(getComputedStyle(divider).borderBlockStartWidth).toBe("1px");
+    expect(divider.getBoundingClientRect().top - last.getBoundingClientRect().bottom).toBe(12);
   });
 });
 

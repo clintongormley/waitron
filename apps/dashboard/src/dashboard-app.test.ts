@@ -10999,17 +10999,21 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-group-purchasing",
       "nav-group-configuration",
     ]);
-    expect(items("overview")).toEqual(["nav-overview", "nav-bookings", "nav-find"]);
+    expect(items("overview")).toEqual([
+      "nav-overview",
+      "nav-bookings",
+      "nav-opening-hours",
+      "nav-find",
+    ]);
     expect(items("operations")).toEqual([
       "nav-venue-operations",
-      "nav-opening-hours",
-      "nav-periods",
       "nav-prep-stations",
+      "nav-periods",
       "nav-floor-plans",
       "nav-appearance",
       "nav-venue-settings",
     ]);
-    expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos y zonas");
+    expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos");
     expect(items("configuration")).not.toContain("nav-venue-settings");
   });
 
@@ -12417,7 +12421,7 @@ describe("department list links inside dashboard capture", () => {
   );
 });
 
-describe("mounted public department dialogs", () => {
+describe("mounted public department pages", () => {
   afterEach(() => vi.restoreAllMocks());
   function deep(root: ParentNode, selector: string): HTMLElement | null {
     const own = root.querySelector<HTMLElement>(selector);
@@ -12573,20 +12577,21 @@ describe("mounted public department dialogs", () => {
     await expect.poll(() => find(app, restaurantDepartmentRowLink)).not.toBeNull();
     find(app, restaurantDepartmentRowLink)!.click();
     await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
-    await expect.poll(() => find(app, "department-edit-dialog")).not.toBeNull();
-    expect(
-      find(app, "department-edit-dialog")!.shadowRoot!.querySelector("wt-modal")!.heading,
-    ).toBe("Edit department: Restaurant");
-    expect(find(app, "departments-list")).not.toBeNull();
+    await expect.poll(() => find(app, "department-page")).not.toBeNull();
+    expect(find(app, "department-page")!.shadowRoot!.querySelector("h1")!.textContent).toBe(
+      "Restaurant",
+    );
+    expect(find(app, restaurantDepartmentRowLink)).toBeNull();
   });
-  it("Escape asks before discarding Settings and restores the department list", async () => {
+  it("Departments asks before discarding Settings and restores the department list", async () => {
     const app = await mountDepartments("/venue-operations/department/d1");
     const box = await draft(app);
-    await userEvent.keyboard("{Escape}");
+    const parent = find(app, "department-page")!.shadowRoot!.querySelector("a")!;
+    await userEvent.click(page.elementLocator(parent));
     await choose(app, "keep");
     expect(location.pathname).toBe("/venue-operations/department/d1");
     expect(box.value).toBe("Draft restaurant");
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(page.elementLocator(parent));
     await choose(app, "discard");
     await expect.poll(() => location.pathname).toBe("/venue-operations");
     await expect.poll(() => find(app, "departments-list")).not.toBeNull();
@@ -12716,10 +12721,10 @@ describe("mounted public department dialogs", () => {
       false,
       true,
     );
-    const dialog = find(app, "department-edit-dialog") as HTMLElement & { departmentId: string };
+    const dialog = find(app, "department-page") as HTMLElement & { departmentId: string };
     expect(dialog).not.toBeNull();
     expect(dialog.departmentId).toBe(id);
-    expect(find(app, "departments-list")).not.toBeNull();
+    expect(find(app, restaurantDepartmentRowLink)).toBeNull();
     await expect.poll(() => find(app, "dashboard-department-receipt-editor")).not.toBeNull();
     expect((find(app, "department-settings") as HTMLElement & { tab: string }).tab).toBe("receipt");
     expect(
@@ -12746,18 +12751,21 @@ describe("mounted public department dialogs", () => {
         page.elementLocator(field.shadowRoot!.querySelector("input")!),
         "draft@example.com",
       );
-      const close = () => userEvent.keyboard("{Escape}");
+      const close = () =>
+        userEvent.click(
+          page.elementLocator(find(app, "department-page")!.shadowRoot!.querySelector("a")!),
+        );
       await close();
       await choose(app, "keep");
       expect(location.pathname).toBe("/venue-operations/department/d1/view/receipt");
       expect(field.value).toBe("draft@example.com");
-      expect(find(app, "departments-list")).not.toBeNull();
+      expect(find(app, restaurantDepartmentRowLink)).toBeNull();
       await close();
       await choose(app, "discard");
       await expect.poll(() => location.pathname).toBe("/venue-operations");
       expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
       expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
-      expect(find(app, "department-edit-dialog")).toBeNull();
+      expect(find(app, "department-page")).toBeNull();
     },
   );
   it("a missing department Receipt URL does not borrow another department", async () => {
@@ -12771,7 +12779,7 @@ describe("mounted public department dialogs", () => {
       >('[slot="row-refusal"] wt-banner')?.message,
     ).toBe("This department is no longer available.");
   });
-  it("the department dialog and Receipts tab need venue permission", async () => {
+  it("the department page and Receipts tab need venue permission", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", ["venue.view"]);
     expect(find(app, "department-settings")).toBeNull();
     expect(find(app, "dashboard-overview-screen")).not.toBeNull();
@@ -12801,31 +12809,32 @@ describe("mounted public department dialogs", () => {
     navItem(app, "venue-operations")!.click();
     await choose(app, "discard");
     await expect.poll(() => location.pathname).toBe("/venue-operations");
-    expect(find(app, "department-edit-dialog")).toBeNull();
+    expect(find(app, "department-page")).toBeNull();
     expect(find(app, "departments-list")).not.toBeNull();
     expect(box.value).toBe("Restaurant");
   });
-  it("a real zone row pushes its exact editor and a department row clears the selected zone", async () => {
+  it("a real zone row pushes its exact editor from Details and returns there on Escape", async () => {
     const app = await mountDepartments();
     const zoneRowLink = 'tr[data-row-key="zone:z2"] a.row-activate';
-    await expect.poll(() => find(app, zoneRowLink)).not.toBeNull();
+    await expect.poll(() => find(app, restaurantDepartmentRowLink)).not.toBeNull();
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     const back = vi.spyOn(history, "back");
+    find(app, restaurantDepartmentRowLink)!.click();
+    await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+    expect(push).toHaveBeenCalledTimes(1);
+    await expect.poll(() => find(app, zoneRowLink)).not.toBeNull();
     find(app, zoneRowLink)!.click();
     await expect
       .poll(() => location.pathname)
       .toBe("/venue-operations/department/d1/view/zones/zone/z2");
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(2);
     expect(replace).not.toHaveBeenCalled();
     const editor = find(app, "zone-edit-dialog")!;
     await userEvent.keyboard("{Escape}");
-    await expect.poll(() => location.pathname).toBe("/venue-operations");
+    await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
     expect(editor.isConnected).toBe(false);
     expect(back).toHaveBeenCalledTimes(1);
-    expect(replace).not.toHaveBeenCalled();
-    find(app, restaurantDepartmentRowLink)!.click();
-    await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
     expect(push).toHaveBeenCalledTimes(2);
     expect(replace).not.toHaveBeenCalled();
     expect(find(app, "department-settings")).not.toBeNull();

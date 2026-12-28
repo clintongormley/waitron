@@ -297,7 +297,7 @@ Si apareix **Envia la factura** al costat de les dades del client, tria allí co
 Una impressora A4 o un correu envia l’original per si sol una vegada emesa la factura. Amb una impressora
 de tiquets, la factura s’imprimix quan tries **Imprimix el compte**; si no, s’imprimix quan
 tanques la finestra després del cobrament. Si la pantalla diu que no s’oferix el correu, afig un correu de contacte en la pestanya **Rebuts** del departament,
-en **Departaments i zones**, en el tauler.
+en **Departaments**, en el tauler.
 
 ## Configura les dades del negoci per a les factures {#business-details}
 
@@ -1763,17 +1763,16 @@ obrir la taula.
 
 ## Configura els seients de barra i la recollida {#bar-seating}
 
-Si servixes clients asseguts en una barra i també hi lliures comandes per a recollir, crea dos zones
-en **Departaments i zones**. Tria **Servei a taula** per als seients i **Servei de taulell** per a
+Si servixes clients asseguts en una barra i també hi lliures comandes per a recollir, obri el departament
+en **Departaments** i tria **Afig una zona** per a crear dos zones. Tria **Servei a taula** per als seients i **Servei de taulell** per a
 la recollida. Dibuixa els seients en **Plànols de sala**. En la caixa, tria la zona dels seients des
 de **Taules** quan servisques clients asseguts, i la zona de recollida des de **Taulell** quan
 lliures comandes.
-En **Departaments i zones**, fes clic en una fila per a editar-la. Mantín premuda la tecla Ctrl (Cmd
+En **Departaments**, fes clic en una fila per a editar-la. Mantín premuda la tecla Ctrl (Cmd
 al Mac) mentre fas clic en la fila o en **Edita** del seu menú **⋮** per a obrir-la en una pestanya
-nova i conservar la llista en la pestanya actual. Arrossega una zona per la seua nansa per a canviar
-l’ordre que veus en la caixa.
+nova i conservar la llista en la pestanya actual.
 
-Quan edites una zona, tria **Hereta** en cada opció de servei que vulgues que seguisca el seu
+Per a editar una zona, obri el seu departament i tria la zona en **Zones**. Tria **Hereta** en cada opció de servei que vulgues que seguisca el seu
 departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria **Servei de
 taulell** o hereta’l per a definir quan paguen els clients i si s’imprimix un tiquet de recollida
 numerat.

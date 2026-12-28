@@ -535,7 +535,7 @@ i **Després de les últimes comandes**. Al tiquet, una ratlla abans del plat se
 indica on s’acaben els plats marcats. Una capçalera de grup o d’estació també en marca el final.
 
 Cada departament decideix si cal ser responsable o tenir el PIN d’un responsable per enviar
-aquests plats. Al panell de gestió, obre la pestanya **Servei** del departament i ves a **Ordre dels plats i estacions**
+aquests plats. Al panell de gestió, obre la pestanya **Detalls** del departament i ves a **Ordre dels plats i estacions**
 → **PIN del responsable per enviar després de l’última comanda**. Si està desactivat, qualsevol
 persona que pugui enviar plats ho confirma amb l’estació. Si està activat i qui envia els plats
 no és responsable, després de tocar el botó de confirmació la caixa demana el PIN d’un responsable.

@@ -16,7 +16,7 @@ describe.each(["light", "dark"] as const)("department editor accessibility in %s
   it.each(["clean", "invalid", "refused", "pending"] as const)("%s", async (state) => {
     setLocale("en");
     let finish: (() => void) | undefined;
-    const { form, modal, app } = await mountDepartmentEditor(
+    const { form, app } = await mountDepartmentEditor(
       (async (path, method = "GET") => {
         if (method === "GET")
           return path.endsWith("/profiles")
@@ -45,7 +45,7 @@ describe.each(["light", "dark"] as const)("department editor accessibility in %s
             .toBe("A department with this name already exists.");
         if (state === "pending") await expect.poll(() => !!finish).toBe(true);
       }
-      expect(modal.open).toBe(true);
+      expect(form.isConnected).toBe(true);
       await expectNoA11yViolations(app);
     } finally {
       finish?.();
@@ -53,11 +53,11 @@ describe.each(["light", "dark"] as const)("department editor accessibility in %s
   });
   it.each(["details", "service", "transfers"] as const)("the %s tab", async (tab) => {
     setLocale("en");
-    const { form, modal, app } = await mountDepartmentEditor(undefined, theme);
+    const { form, app } = await mountDepartmentEditor(undefined, theme);
     await selectDepartmentTab(form, tab);
     const panel = form.shadowRoot!.querySelector(`[slot=${tab}]`)!;
     expect(panel.getBoundingClientRect().height).toBeGreaterThan(0);
-    expect(modal.open).toBe(true);
+    expect(form.isConnected).toBe(true);
     await expectNoA11yViolations(app);
   });
 });

@@ -9,7 +9,7 @@ import { cleanup, host, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { VenueServiceApi, type VenueServiceView } from "./client.js";
 
-import "./department-edit-dialog.js";
+import "./department-page.js";
 const model: VenueServiceView = {
   departments: [
     {
@@ -122,13 +122,13 @@ afterEach(() => {
   cleanup();
   setLocale("en");
 });
-describe.each(["light", "dark"] as const)("department-edit-dialog %s", (theme) => {
+describe.each(["light", "dark"] as const)("department-page %s", (theme) => {
   it.each(["without-transfers", "transfers", "deleted", "refusal"])("%s", async (state) => {
     setLocale("en");
     const el = (await mountThemed(
-      "<department-edit-dialog></department-edit-dialog>",
+      "<department-page></department-page>",
       theme,
-    )) as HTMLElementTagNameMap["department-edit-dialog"];
+    )) as HTMLElementTagNameMap["department-page"];
     const view = structuredClone(model);
     if (state === "without-transfers") view.departments[1]!.active = false;
     if (state === "deleted") view.departments[0]!.active = false;
@@ -161,7 +161,7 @@ describe.each(["light", "dark"] as const)("department-edit-dialog %s", (theme) =
     if (state === "transfers") {
       await selectDepartmentTab(settings, "transfers");
       const section = settings.shadowRoot!.querySelector("[data-test=transfers-section]")!;
-      expect(section.querySelector("h3")?.textContent).toBe(section.getAttribute("aria-label"));
+      expect(section.querySelector("h2")?.textContent).toBe(section.getAttribute("aria-label"));
     }
     if (state === "refusal") {
       settings.shadowRoot!.querySelector("[name=name]")!.dispatchEvent(
@@ -181,7 +181,9 @@ describe.each(["light", "dark"] as const)("department-edit-dialog %s", (theme) =
             )?.error,
         )
         .toBeTruthy();
-      expect(await formMessageOf(departmentActions(settings))).toBeNull();
+      expect((await formMessageOf(departmentActions(settings)))?.textContent?.trim()).toBe(
+        "1 field is not valid.",
+      );
     }
     if (state === "transfers" || state === "refusal")
       expect(

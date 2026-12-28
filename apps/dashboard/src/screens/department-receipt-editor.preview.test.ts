@@ -348,7 +348,7 @@ it("choosing a width sends the latest staged text immediately and cancels its ol
 it("labels the preview before the width chooser and paper without adding another page title", async () => {
   const { el } = await mountReceiptEditor();
   await expect.poll(() => receiptRoot(el).querySelector("[name=previewWidth]")).toBeTruthy();
-  const heading = receiptRoot(el).querySelector(".preview h3")!;
+  const heading = receiptRoot(el).querySelector(".preview h2")!;
   expect(heading?.textContent).toBe(t("receipts.preview"));
   const width = receiptRoot(el).querySelector("[name=previewWidth]")!;
   const paper = receiptRoot(el).querySelector(".paper")!;

@@ -83,7 +83,7 @@ A folla **Tipos de IVE erróneos** recolle as vendas para levar que se cobraron 
 despois se [marcou como erróneo](products.md#vat). Verás canto IVE se pagou de menos ou de máis
 en cada venda.
 
-Para indicar a marxe, abre o departamento en **Departamentos e zonas** e cobre **Marxe estimada**
+Para indicar a marxe, abre o departamento en **Departamentos** e cobre **Marxe estimada**
 na lapela **Detalles**. É o que queda do prezo sen IVE tras descontar os ingredientes e a
 preparación, incluído o tempo do persoal. Serve para valorar o que ofreces de balde. A folla de cálculo
 usa as marxes gardadas no momento da descarga. Se cambias unha marxe, tamén cambian as estimacións

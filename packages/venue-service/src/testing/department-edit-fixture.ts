@@ -13,7 +13,7 @@ import {
 } from "../dashboard/client.js";
 import { zonesModel } from "./department-zones-fixture.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "../dashboard/department-edit-dialog.js";
+import "../dashboard/department-page.js";
 import type { DepartmentTab } from "../dashboard/department-settings.js";
 
 export function departmentSettingsAnswer(
@@ -75,7 +75,7 @@ export function departmentSettingsAnswer(
 class DepartmentEditHost extends LitElement {
   readonly leave = new LeaveController(this);
   override render() {
-    return html`<department-edit-dialog></department-edit-dialog
+    return html`<department-page></department-page
       >${this.leave.render({ heading: "Unsaved changes", message: "Discard changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
   }
 }
@@ -93,9 +93,11 @@ export async function mountDepartmentEditor(
   hosts.add(app);
   applyTokens(app);
   app.setAttribute("data-theme", theme);
+  app.style.display = "block";
+  app.style.background = "var(--wt-color-bg)";
   document.body.append(app);
   await app.updateComplete;
-  const el = app.shadowRoot!.querySelector("department-edit-dialog")!;
+  const el = app.shadowRoot!.querySelector("department-page")!;
   const writes: unknown[][] = [];
   const supplied =
     request ??
@@ -120,12 +122,9 @@ export async function mountDepartmentEditor(
   const form = departmentForm(el);
   await form.updateComplete;
   await expect.poll(() => form.shadowRoot!.querySelector("[name=receivingProfileId]")).toBeTruthy();
-  const modal = el.shadowRoot!.querySelector("wt-modal")!;
-  await modal.updateComplete;
-  await expect.poll(() => modal.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
-  return { el, app, form, modal, writes };
+  return { el, app, form, writes };
 }
-export function departmentForm(el: HTMLElementTagNameMap["department-edit-dialog"]) {
+export function departmentForm(el: HTMLElementTagNameMap["department-page"]) {
   return el.shadowRoot!.querySelector("department-settings")!;
 }
 export async function editDepartmentField(
@@ -317,7 +316,7 @@ export class ReceiptEditorStub extends LitElement {
 }
 customElements.define("dashboard-department-receipt-editor", ReceiptEditorStub);
 export async function supplyReceiptEditor(
-  el: HTMLElementTagNameMap["department-edit-dialog"],
+  el: HTMLElementTagNameMap["department-page"],
   form: HTMLElementTagNameMap["department-settings"],
   description?: string,
 ) {

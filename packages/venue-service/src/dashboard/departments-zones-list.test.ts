@@ -25,10 +25,11 @@ async function wideSetup() {
   onTestFinished(() => page.viewport(...previous));
   return setup();
 }
-async function setup(request?: DashboardRequest) {
+async function setup(request?: DashboardRequest, zonesFor?: string) {
   const el = (await mount(
     "<departments-list></departments-list>",
   )) as HTMLElementTagNameMap["departments-list"];
+  el.zonesFor = zonesFor;
   el.model = structuredClone(zonesModel);
   Object.assign(el, {
     api: new VenueServiceApi(request ?? ((async () => ({ tables: [] })) as DashboardRequest)),
@@ -38,112 +39,51 @@ async function setup(request?: DashboardRequest) {
   await table.updateComplete;
   return { el, table };
 }
-it("keeps departments expanded with each active zone indented below its owning row", async () => {
+it("lists only departments and shows active zones in name order on Details", async () => {
   const { table } = await setup();
-  expect(table.columns.map(({ key }) => key)).toEqual([
-    "name",
-    "orderStart",
-    "paidWhen",
-    "actions",
-  ]);
+  expect(table.columns.map(({ key }) => key)).toEqual(["name", "zones", "now", "actions"]);
   expect(table.columns.at(-1)).toMatchObject({ key: "actions", pinned: "end" });
-  expect(
-    [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) => [
+  const keys = (list: typeof table) =>
+    [...list.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>
       row.getAttribute("data-row-key"),
-      row.getAttribute("aria-level"),
-    ]),
-  ).toEqual([
-    ["department:d1", "1"],
-    ["zone:z1", "2"],
-    ["zone:z2", "2"],
-    ["zone:z3", "2"],
-    ["department:d2", "1"],
-    ["zone:z4", "2"],
-  ]);
+    );
+  expect(keys(table)).toEqual(["department:d1", "department:d2"]);
+  expect(keys((await setup(undefined, "d1")).table)).toEqual(["zone:z2", "zone:z3", "zone:z1"]);
+  expect(keys((await setup(undefined, "d2")).table)).toEqual(["zone:z4"]);
   expect(table.shadowRoot!.querySelectorAll(".tree-toggle")).toHaveLength(0);
-  expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(4);
+  expect(table.shadowRoot!.querySelectorAll("[data-test^=zone-grip-]")).toHaveLength(0);
 });
-function policyCells(table: Element) {
-  return Object.fromEntries(
-    [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) => [
-      row.getAttribute("data-row-key"),
-      [...row.querySelectorAll("td")].slice(1, 3).map((cell) => cell.textContent!.trim()),
-    ]),
-  );
-}
-it("shows explicit equal zone choices and shows a dash for inheritance and leaves inapplicable payment blank", async () => {
-  const { table } = await wideSetup();
-  expect(policyCells(table)).toEqual({
-    "department:d1": ["Table service", "Paid before preparation"],
-    "zone:z1": ["Counter service", "—"],
-    "zone:z2": ["—", ""],
-    "zone:z3": ["Table service", ""],
-    "department:d2": ["Counter service", "Paid before preparation"],
-    "zone:z4": ["—", "—"],
-  });
-  for (const policy of table.shadowRoot!.querySelectorAll("[part~=policy]"))
-    expect(getComputedStyle(policy).fontStyle).toBe("normal");
-});
-it("paints the drag grip in the same muted colour as an inherited setting", async () => {
-  const { table } = await wideSetup();
-  const row = table.shadowRoot!.querySelector('[data-row-key="zone:z1"]')!;
-  const grip = row.querySelector('wt-icon[name="grip"]')!;
-  const inherited = row.querySelector('[part="inherited"]')!;
-  expect(getComputedStyle(grip).color).toBe(getComputedStyle(inherited).color);
-});
-it("shows a counter-service zone's own timing, and leaves a table-service department's blank once no zone uses counter service", async () => {
+it("shows only the active zones of each department in its Zones cell", async () => {
   const { el, table } = await wideSetup();
-  const zones = el.model!.salePolicies.zones;
-  el.model = {
-    ...el.model!,
-    salePolicies: {
-      ...el.model!.salePolicies,
-      zones: zones.map((zone) =>
-        zone.zoneId === "z1"
-          ? { ...zone, orderStart: null, effective: { ...zone.effective, orderStart: "table" } }
-          : zone,
-      ),
-    },
-  };
+  const names = () =>
+    [...table.shadowRoot!.querySelectorAll('[data-row-key^="department:"]')].map((row) =>
+      row.querySelectorAll("td")[1]!.textContent!.trim(),
+    );
+  expect(names()).toEqual(["Bar, Same, Terrace", "Other"]);
+  el.model = { ...zonesModel, floorZones: [{ id: "z3", name: "Same", active: false }] };
   await el.updateComplete;
   await table.updateComplete;
-  expect(policyCells(table)["department:d1"]).toEqual(["Table service", ""]);
-  expect(policyCells(table)["zone:z1"]).toEqual(["—", ""]);
-  el.model = {
-    ...el.model,
-    salePolicies: {
-      ...el.model.salePolicies,
-      zones: zones.map((zone) =>
-        zone.zoneId === "z1"
-          ? {
-              ...zone,
-              paidWhen: "prepay",
-              effective: { ...zone.effective, paidWhen: "prepay" },
-            }
-          : zone,
-      ),
-    },
-  };
-  await el.updateComplete;
-  await table.updateComplete;
-  expect(policyCells(table)["department:d1"]).toEqual(["Table service", "Paid before preparation"]);
-  expect(policyCells(table)["zone:z1"]).toEqual(["Counter service", "Paid before preparation"]);
+  expect(names()).toEqual(["Bar, Terrace", "Other"]);
 });
-it("each row opens its own editor and department menus offer Edit, Add a zone and Delete", async () => {
+it("each row opens its own editor and department menus offer Edit and Delete", async () => {
   const { el, table } = await setup();
+  const { el: details, table: zones } = await setup(undefined, "d1");
   const opened = vi.fn(),
     zone = vi.fn();
   el.addEventListener("open-department", opened);
-  el.addEventListener("edit-zone", zone);
+  details.addEventListener("edit-zone", zone);
   expect(
-    table.shadowRoot!.querySelector('[data-row-key="zone:z1"]'),
+    zones.shadowRoot!.querySelector('[data-row-key="zone:z1"]'),
     "the editable zone row is shown",
   ).not.toBeNull();
   const departmentLink = table.shadowRoot!.querySelector(
     'tr[data-row-key="department:d1"] a.row-activate',
   )!;
-  const zoneLink = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
+  const zoneLink = zones.shadowRoot!.querySelector<HTMLAnchorElement>(
+    'tr[data-row-key="zone:z1"] a.row-activate',
+  )!;
   await userEvent.click(departmentLink);
+  expect(zoneLink.draggable).toBe(false);
   await userEvent.click(zoneLink);
   expect(opened.mock.calls.map(([event]) => (event as CustomEvent).detail)).toEqual([
     { departmentId: "d1", opener: departmentLink },
@@ -154,7 +94,7 @@ it("each row opens its own editor and department menus offer Edit, Add a zone an
   const menu = table.shadowRoot!.querySelector('[data-row-key="department:d1"] wt-row-actions')!;
   expect(
     [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
-  ).toEqual(["Edit", "Add zone", "Delete…"]);
+  ).toEqual(["Edit", "Delete…"]);
   expect(menu.querySelector('[data-test="receipt-department-d1"]')).toBeNull();
   expect(
     [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),
@@ -205,7 +145,7 @@ it("names a missing department description and asks for it without activating th
 });
 
 async function withFloorZones(floorZones: FloorZone[]) {
-  const { el, table } = await setup();
+  const { el, table } = await setup(undefined, "d1");
   el.model = { ...el.model!, floorZones };
   await el.updateComplete;
   await table.updateComplete;
@@ -247,25 +187,30 @@ it("draws no floor-plan link on a zone row; the Floor plans page holds them", as
 
 it("makes no floor-plan read, on mount or when a zone's menu opens", async () => {
   const reads: unknown[][] = [];
-  const { table } = await setup((async (...args) => {
-    reads.push(args);
-    return { tables: [] };
-  }) as DashboardRequest);
+  const { table } = await setup(
+    (async (...args) => {
+      reads.push(args);
+      return { tables: [] };
+    }) as DashboardRequest,
+    "d1",
+  );
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   expect(menu, "the zone has its own row menu").not.toBeNull();
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(reads.filter(([path]) => String(path).includes("/floor-plan"))).toEqual([]);
-  expect(reads).toEqual([]);
+  expect(reads).toEqual([
+    ["/management-api/venue-service/opening-hours", "GET", undefined, { passive: true }],
+  ]);
 });
 
-it("keeps the floor-plan link out of the zone's menu", async () => {
-  const { table } = await setup();
+it("offers only Edit and Delete for an assigned zone even with another department", async () => {
+  const { table } = await setup(undefined, "d1");
   const menu = table.shadowRoot!.querySelector('[data-row-key="zone:z1"] wt-row-actions')!;
   await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   expect(
     [...menu.querySelectorAll("a[href], wt-button")].map((button) => button.textContent!.trim()),
-  ).toEqual(["Edit", "Move to department…", "Delete…"]);
+  ).toEqual(["Edit", "Delete…"]);
   expect(
     [...menu.querySelectorAll("a")].map((link) => [link.textContent!.trim(), link.pathname]),
   ).toEqual([["Edit", "/venue-operations/department/d1/view/zones/zone/z1"]]);
@@ -290,7 +235,7 @@ it("orders the columns as drawn, ignoring an older table's stored order and a st
     [...table.shadowRoot!.querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
       th.innerText.trim(),
     ),
-  ).toEqual(["Name", "Service", "Counter payment", "Actions"]);
+  ).toEqual(["Name", "Zones", "Now", "Actions"]);
   expect(table.shadowRoot!.querySelectorAll('[data-row-key="department:d1"] td')).toHaveLength(4);
 });
 
@@ -299,12 +244,18 @@ it("has no Also edit column in Spanish either", async () => {
   const { table } = await wideSetup();
   expect(table.columns.map(({ label }) => label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
-    VENUE_SERVICE_STRINGS.es["venue.list_service"],
-    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
+    VENUE_SERVICE_STRINGS.es["venue.list_zones"],
+    VENUE_SERVICE_STRINGS.es["period.now"],
     VENUE_SERVICE_STRINGS.es["venue.actions"],
   ]);
-  expect(table.columns.find(({ key }) => key === "paidWhen")?.help?.text).toBe(
-    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment_help"],
-  );
   expect(table.shadowRoot!.querySelector('thead th[part="column-also"]')).toBeNull();
+});
+
+it("names an empty zone list when the last floor zone is disabled", async () => {
+  const { el, table } = await wideSetup();
+  el.model = { ...zonesModel, floorZones: [{ id: "z4", name: "Other", active: false }] };
+  await el.updateComplete;
+  await table.updateComplete;
+  const row = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  expect(row.querySelectorAll("td")[1]!.textContent!.trim()).toBe("No zones yet.");
 });

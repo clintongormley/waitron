@@ -31,7 +31,7 @@ const json = (body: unknown) =>
   );
 
 it.each([1280, 390])(
-  "at %ipx the department dialog offering Receipts opens at its final width and keeps it, and the fields keep theirs, as the receipt, its preview and a narrower paper arrive",
+  "at %ipx the department page offering Receipts opens at its final width and keeps it, and the fields keep theirs, as the receipt, its preview and a narrower paper arrive",
   async (width) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 900);
@@ -62,13 +62,15 @@ it.each([1280, 390])(
       });
       await expect.poll(() => receiptTabEditor(app)).toBeTruthy();
       const el = receiptTabEditor(app)!;
-      const native = () =>
-        departmentDialog(app)
-          ?.shadowRoot?.querySelector("wt-modal")
-          ?.shadowRoot?.querySelector("dialog");
-      await expect.poll(() => native()?.matches(":modal")).toBe(true);
+      const native = () => departmentDialog(app);
+      await expect.poll(() => native()?.isConnected).toBe(true);
       const opening = native()!.getBoundingClientRect().width;
-      if (width === 1280) expect(opening).toBeCloseTo(1024, 0);
+      expect(opening).toBeGreaterThan(0);
+      expect(opening).toBeLessThanOrEqual(width);
+      expect(opening).toBeCloseTo(
+        (native()!.getRootNode() as ShadowRoot).host.getBoundingClientRect().width,
+        0,
+      );
       read.resolve(structuredClone(receiptModel));
       await expect.poll(() => receiptRoot(el).querySelector("[name=email]")).toBeTruthy();
       await expect.poll(() => previews).toBe(1);
@@ -112,17 +114,17 @@ it("does not say the languages are available at the till", async () => {
 });
 
 it.each([1280, 390])(
-  "at %ipx a wide logo leaves the department dialog offering Receipts at its no-logo width",
+  "at %ipx a wide logo leaves the department page offering Receipts at its no-logo width",
   async (width) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 900);
     try {
-      const dialogWidth = (modal: HTMLElementTagNameMap["wt-modal"]) =>
-        modal.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width;
+      const dialogWidth = (department: HTMLElementTagNameMap["department-page"]) =>
+        department.getBoundingClientRect().width;
       const plain = await mountReceiptTab();
-      const without = dialogWidth(plain.modal);
+      const without = dialogWidth(plain.department);
       cleanupWidgets();
-      const { editor: el, modal } = await mountReceiptTab({
+      const { editor: el, department } = await mountReceiptTab({
         respond: (path, init) =>
           path.endsWith("/bar/receipt") && init.method !== "PUT"
             ? json({ ...receiptModel, receipt: { ...receiptModel.receipt, logo: "wide.png" } })
@@ -143,7 +145,7 @@ it.each([1280, 390])(
       img.src = canvas.toDataURL("image/png");
       await loaded;
       expect(img.naturalWidth).toBe(2000);
-      expect(dialogWidth(modal)).toBeCloseTo(without, 0);
+      expect(dialogWidth(department)).toBeCloseTo(without, 0);
       const fields = receiptRoot(el).querySelector(".fields")!.getBoundingClientRect();
       expect(img.getBoundingClientRect().right).toBeLessThanOrEqual(fields.right);
     } finally {

@@ -431,7 +431,7 @@ The exceptions:
   the cases in `apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
 - `wt-relative-time`'s words are an inline button below `--wt-tap-min`, under criterion 2.5.8's
   exception for a target in a sentence.
-- Departments and zones' setup note "Set up the tax-agency description" is a link-style button as
+- The Departments setup note "Set up the tax-agency description" is a link-style button as
   tall as its words plus `--wt-space-1` above and below, so the department's name above it and the
   note below it stay pressable. On one line in the default font that is about 25px,
   above the 24px minimum of WCAG 2.2 criterion 2.5.8.
@@ -1668,9 +1668,7 @@ table with an Edit item opens on a row click. The controls listed by `rowActivat
 opens its own help. `rowHref`
 makes the activator one named link; Enter and a plain click call `rowClick` with that link as the
 opener. Set `rowLinkDraggable` to `false` when every row has its own drag or hold action.
-For a mixed list, pass a function that returns `false` only for those rows. For example,
-`(row) => row.kind === "department"` lets you drag a department link to another tab
-while zones keep their reorder grip.
+For a mixed list, pass a function that returns `false` only for those rows.
 
 For a list where links open the records, put `rowLinkColumn(label)` last in the column list.
 The label names the column for assistive technology. The column stays out of the column chooser. The pinned cell
@@ -3499,6 +3497,7 @@ drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out
 
 ### Dashboard editor parent link
 
+Import `parentLink` and `parentLinkStyles` from `@waitron/ui/src/parent-link.js`.
 Include `parentLinkStyles` with your screen styles and call `parentLink` with the parent page's
 `href`, translated `label` and translated `landmark` name. The helper draws the underlined
 anchor inside a named `nav`. Keep your title and any decorative separator beside the landmark.

@@ -35,6 +35,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "./service-settings-fields.js";
+import "./departments-list.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
   DepartmentSettingsInput,
@@ -129,7 +130,7 @@ const fieldTab: Record<Field, DepartmentTab> = {
   noOrderWarnMinutes: "tables",
   quietWarnMinutes: "tables",
   needsClearing: "tables",
-  lateSendNeedsManager: "service",
+  lateSendNeedsManager: "details",
   transfers: "transfers",
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
@@ -230,14 +231,9 @@ export class DepartmentSettings extends LitElement {
         min-width: 0;
       }
       h2,
-      h3,
       p {
         margin: 0;
         overflow-wrap: anywhere;
-      }
-      h2,
-      h3 {
-        font-size: var(--wt-font-size-lg);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -246,12 +242,13 @@ export class DepartmentSettings extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      [slot="tables"] h3 {
+      departments-list::part(zones-heading),
+      .panel h2 {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
-      [slot="tables"] h3 + .hint {
+      [slot="tables"] h2 + .hint {
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
       .clearing-section {
@@ -444,7 +441,7 @@ export class DepartmentSettings extends LitElement {
   protected override updated() {
     if (this.receipt) this.receipt.externalActions = this.externalActions;
     if (this.externalActions) void this.footerRendered();
-    if (!this.descriptionFocusDue) return;
+    if (!this.descriptionFocusDue || this.refreshing) return;
     const field = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "[slot=details] [name=operationDescription]",
     );
@@ -825,6 +822,7 @@ export class DepartmentSettings extends LitElement {
         } else {
           this.refused = { operationDescription: refusal };
           this.showFirstInvalid();
+          if (written) this.descriptionFocusDue = true;
         }
       }
       if (written) this.emit("saved", { departmentId: id });
@@ -1055,10 +1053,30 @@ export class DepartmentSettings extends LitElement {
                   }}
                 ></wt-input>`
           }
+          ${disabled ? nothing : html`<departments-list .model=${this.model} .zonesFor=${row.id}></departments-list>`}
+          <section aria-label=${t("venue.courses_and_kitchen")}>
+            <h2>${t("venue.courses_and_kitchen")}</h2>
+            <div>
+              <wt-switch
+                name="lateSendNeedsManager"
+                label=${t("venue.late_send_needs_manager")}
+                .description=${errors.lateSendNeedsManager ? `${errors.lateSendNeedsManager} ${t("venue.late_send_needs_manager_hint")}` : t("venue.late_send_needs_manager_hint")}
+                .checked=${draft.lateSendNeedsManager}
+                ?disabled=${disabled}
+                aria-invalid=${errors.lateSendNeedsManager ? "true" : nothing}
+                @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
+                  e.stopPropagation();
+                  this.changed("lateSendNeedsManager", e.detail.checked);
+                }}
+              ></wt-switch>
+              <p class="hint" aria-hidden="true">${t("venue.late_send_needs_manager_hint")}</p>
+              ${errors.lateSendNeedsManager ? html`<p class="error" data-field-error="lateSendNeedsManager">${errors.lateSendNeedsManager}</p>` : nothing}
+            </div>
+          </section>
         </div>
         <div class="panel" slot="service" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.orders_and_payment")}>
-            <h3>${t("venue.orders_and_payment")}</h3>
+            <h2>${t("venue.orders_and_payment")}</h2>
             <dashboard-service-settings-fields
               .value=${{ ...draft }}
               .errors=${serviceErrors}
@@ -1093,29 +1111,10 @@ export class DepartmentSettings extends LitElement {
                 : nothing
             }
           </section>
-          <section aria-label=${t("venue.courses_and_kitchen")}>
-            <h3>${t("venue.courses_and_kitchen")}</h3>
-            <div>
-              <wt-switch
-                name="lateSendNeedsManager"
-                label=${t("venue.late_send_needs_manager")}
-                .description=${errors.lateSendNeedsManager ? `${errors.lateSendNeedsManager} ${t("venue.late_send_needs_manager_hint")}` : t("venue.late_send_needs_manager_hint")}
-                .checked=${draft.lateSendNeedsManager}
-                ?disabled=${disabled}
-                aria-invalid=${errors.lateSendNeedsManager ? "true" : nothing}
-                @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
-                  e.stopPropagation();
-                  this.changed("lateSendNeedsManager", e.detail.checked);
-                }}
-              ></wt-switch>
-              <p class="hint" aria-hidden="true">${t("venue.late_send_needs_manager_hint")}</p>
-              ${errors.lateSendNeedsManager ? html`<p class="error" data-field-error="lateSendNeedsManager">${errors.lateSendNeedsManager}</p>` : nothing}
-            </div>
-          </section>
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>
-            <h3>${t("venue.floor_warnings")}</h3>
+            <h2>${t("venue.floor_warnings")}</h2>
             <p class="hint">
               ${t("venue.floor_warnings_hint")} <a href="/courses">${t("venue.courses_link")}</a>;
               ${t("venue.late_dishes_hint")} <a href="/prep-stations">${t("nav.prep_stations")}</a>.
@@ -1124,7 +1123,7 @@ export class DepartmentSettings extends LitElement {
             ${this.warningTiming("quietWarnMinutes", disabled)}
           </section>
           <section class="clearing-section" aria-label=${t("venue.after_party_leaves")}>
-            <h3>${t("venue.after_party_leaves")}</h3>
+            <h2>${t("venue.after_party_leaves")}</h2>
             <div class="clearing-setting">
               <wt-switch
                 name="needsClearing"
@@ -1160,7 +1159,7 @@ export class DepartmentSettings extends LitElement {
           this.showsTransfers
             ? html`<div class="panel" slot="transfers" @keydown=${this.submitOnEnter}>
                 <section data-test="transfers-section" aria-label=${t("venue.tab_transfers")}>
-                  <h3>${t("venue.tab_transfers")}</h3>
+                  <h2>${t("venue.tab_transfers")}</h2>
                   ${
                     this.transferFailure
                       ? html`<div data-test="transfers-load-error">

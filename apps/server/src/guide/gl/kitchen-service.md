@@ -511,7 +511,7 @@ a unha mesa, a marca omite «aceptado». Verás `** DESPOIS DOS ÚLTIMOS PEDIDOS
 Unha nova cabeceira de grupo ou estación tamén remata a serie.
 
 Cada departamento decide se fai falta unha persoa responsable ou o seu PIN para enviar estes
-pratos. No panel de control, abre a lapela **Servizo** do departamento e busca **PIN de responsable
+pratos. No panel de control, abre a lapela **Detalles** do departamento e busca **PIN de responsable
 para enviar despois dos últimos pedidos** en **Orde dos pratos e estacións**. Se está desactivado,
 calquera persoa que poida enviar confirma coa estación. Se está activado e quen envía non é
 responsable, o punto de venda pide o PIN dunha persoa responsable tras premer o botón de aceptación.

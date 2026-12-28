@@ -131,15 +131,15 @@ const hostCases = (["light", "dark"] as const).flatMap((theme) =>
   ["en-GB", "es-ES"].flatMap((locale) => [390, 1280].map((width) => ({ theme, locale, width }))),
 );
 it.each(hostCases)(
-  "the receipt client fits inside the department dialog's Receipts tab $locale/$theme/$width",
+  "the receipt client fits inside the department page's Receipts tab $locale/$theme/$width",
   async ({ theme, locale, width }) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 900);
     try {
-      const { host, editor: el, modal: dialog } = await mountReceiptTab({ locale, theme });
+      const { host, editor: el, department: dialog } = await mountReceiptTab({ locale, theme });
       expect(innerWidth).toBe(width);
       await expectNoA11yViolations(host);
-      const native = dialog.shadowRoot!.querySelector("dialog")!;
+      const native = dialog;
       expect(native.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
       expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       const body = dialog.shadowRoot!.querySelector<HTMLElement>(".body")!;

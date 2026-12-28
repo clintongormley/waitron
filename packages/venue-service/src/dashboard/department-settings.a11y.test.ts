@@ -242,7 +242,7 @@ describe.each(["light", "dark"] as const)("department-settings late send (%s)", 
             destinationDepartmentIds: ["d2"],
           }) as DashboardRequest);
     await el.updateComplete;
-    await selectDepartmentTab(el, "service");
+    expect(el.tab).toBe("details");
     const control = el.shadowRoot!.querySelector<HTMLElement & { checked: boolean }>(
       "wt-switch[name=lateSendNeedsManager]",
     )!;
@@ -294,7 +294,7 @@ describe.each(["light", "dark"] as const)("Settings transfers bounds (%s)", (the
         section.querySelector<HTMLInputElement>("[name=transferDestination-d2]")!.checked,
       ).toBe(true);
       expect(section.querySelector("wt-combobox")!.value).toBe("p1");
-      expect(section.querySelector("h3")!.textContent).toBe(
+      expect(section.querySelector("h2")!.textContent).toBe(
         locale === "en" ? "Tab transfers" : "Traslados de cuentas",
       );
       await expectNoA11yViolations(host);

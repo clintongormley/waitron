@@ -24,7 +24,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     expect(VENUE_SERVICE_DASHBOARD.settingsPanels ?? []).toEqual([]);
   });
 
-  it("places Departments and zones after Venue settings", () => {
+  it("places Departments after Venue settings", () => {
     expect(VENUE_SERVICE_DASHBOARD.module).toBe("venue-service");
     expect(VENUE_SERVICE_DASHBOARD.screen).toEqual({
       id: "venue-operations",
@@ -33,12 +33,8 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       order: 20,
       requiresPermission: "venue.configure",
     });
-    expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.departments_zones"]).toBe(
-      "Departments and zones",
-    );
-    expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.departments_zones"]).toBe(
-      "Departamentos y zonas",
-    );
+    expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.departments_zones"]).toBe("Departments");
+    expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.departments_zones"]).toBe("Departamentos");
   });
 
   it("create() renders the screen on the context's request and live data", async () => {
@@ -90,7 +86,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     );
   });
 
-  it("create() answers navigationScopes from the open department dialog", async () => {
+  it("create() answers navigationScopes from the open department page", async () => {
     const view = {
       departments: [{ id: "d1", name: "Restaurant", tradingName: "Casa", active: true }],
       zones: [],
@@ -137,7 +133,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       expect(
         screen
           .shadowRoot!.querySelector("venue-departments-shell")
-          ?.shadowRoot!.querySelector("department-edit-dialog"),
+          ?.shadowRoot!.querySelector("department-page"),
       ).toBeTruthy(),
     );
     expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toEqual(
@@ -174,7 +170,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       id: "prep-stations",
       navLabelKey: "nav.prep_stations",
       group: "operations",
-      order: 60,
+      order: 25,
       requiresPermission: "venue.configure",
     });
     const handle = prep.create({
@@ -253,8 +249,9 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     expect(timetable.screen).toEqual({
       id: "opening-hours",
       navLabelKey: "nav.calendar",
-      group: "operations",
-      order: 30,
+      group: "overview",
+      order: 25,
+      icon: "clock",
       requiresPermission: "venue.configure",
       readPermission: "venue.view",
     });
@@ -467,7 +464,7 @@ it("declares Seasons and the Calendar’s Year, Month and Week as search destina
   );
 });
 
-it("places Calendar and its scheduling pages before Prep stations and Floor plans", () => {
+it("places Prep stations after Departments and before Periods and Floor plans", () => {
   const screens = [
     VENUE_SERVICE_DASHBOARD.screen!,
     ...VENUE_SERVICE_DASHBOARD.moreScreens!.map(({ screen }) => screen),
@@ -476,9 +473,8 @@ it("places Calendar and its scheduling pages before Prep stations and Floor plan
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   expect(screens.map(({ id }) => id)).toEqual([
     "venue-operations",
-    "opening-hours",
-    "periods",
     "prep-stations",
+    "periods",
     "floor-plans",
   ]);
 });

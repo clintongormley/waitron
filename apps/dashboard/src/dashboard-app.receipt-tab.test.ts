@@ -2,7 +2,7 @@ import { navigationGuardFor } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, t } from "./i18n/t.js";
-import { cleanupWidgets, dialogClosed } from "./widgets/test-helpers.js";
+import { cleanupWidgets } from "./widgets/test-helpers.js";
 import {
   deferred,
   receiptModel,
@@ -35,24 +35,22 @@ it.each([true, false])(
     expect(receiptRoot(editor).querySelector("[name=operationDescription]")).toBeNull();
     await expect.poll(() => !!detailsDescription(app)).toBe(required);
     expect(deep(app.shadowRoot!, "dashboard-receipts-screen")).toBeNull();
-    expect(departmentDialog(app)!.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
-      "Edit department: Bar",
-    );
+    expect(departmentDialog(app)!.shadowRoot!.querySelector("h1")!.textContent).toBe("Bar");
   },
 );
-it("successful receipt save closes the department dialog when the department form is clean", async () => {
+it("successful receipt save closes the department page when the department form is clean", async () => {
   const { app, fetchImpl, editor } = await mountReceiptTab();
   await editReceipt(editor, "email", "bar@example.com");
   expect(departmentForm(app)!.hasUnsavedChanges).toBe(false);
-  const dialog = departmentDialog(app)!.shadowRoot!.querySelector("wt-modal")!;
+  const department = departmentDialog(app)!;
   const toggle = receiptRoot(editor).querySelector<HTMLElementTagNameMap["wt-switch"]>(
     "wt-switch[name=printTradingName]",
   )!;
   await toggle.updateComplete;
   await userEvent.click(page.elementLocator(toggle.shadowRoot!.querySelector("label")!));
-  const closed = dialogClosed(dialog);
+
   await userEvent.click(page.elementLocator(receiptSave(editor)));
-  await closed;
+  await expect.poll(() => department.isConnected).toBe(false);
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(
     JSON.parse(
@@ -78,10 +76,10 @@ it("successful receipt save closes the department dialog when the department for
     )
     .toBe(false);
 });
-it("a live receipt read after Cancel begins cannot keep the dialog open", async () => {
+it("a live receipt read after Cancel begins cannot keep the page open", async () => {
   const held = deferred<Response>();
   let hold = false;
-  const { app, api, fetchImpl, modal } = await mountReceiptTab({
+  const { app, api, fetchImpl, department } = await mountReceiptTab({
     respond: (path, init) =>
       hold && path.endsWith("/bar/receipt") && init.method !== "PUT" ? held.promise : undefined,
   });
@@ -93,8 +91,8 @@ it("a live receipt read after Cancel begins cannot keep the dialog open", async 
   hold = true;
   api.liveData.invalidate([{ type: "departments" }]);
   await expect.poll(reads).toBe(2);
-  expect(await modal.requestClose("cancel")).toBe(true);
-  expect(modal.open).toBe(false);
+  expect(await department.leave("cancel")).toBe(true);
+  expect(department.isConnected).toBe(false);
   held.resolve(
     new Response(
       JSON.stringify({ ...receiptModel, venueDefaults: {}, operationDescriptionRequired: true }),
@@ -102,7 +100,7 @@ it("a live receipt read after Cancel begins cannot keep the dialog open", async 
     ),
   );
   await expect.poll(() => location.pathname).toBe("/venue-operations");
-  expect(modal.open).toBe(false);
+  expect(department.isConnected).toBe(false);
   expect(receiptTabEditor(app)).toBeNull();
   expect(departmentDialog(app)).toBeNull();
 });
@@ -156,7 +154,7 @@ it.each([1280, 390])(
     await page.viewport(width, 900);
     try {
       expect(innerWidth).toBe(width);
-      const { app, editor, modal } = await mountReceiptTab({
+      const { app, editor, department } = await mountReceiptTab({
         departments: [
           { id: "bar", name: "Bar" },
           { id: "cafe", name: "Cafe" },
@@ -184,7 +182,9 @@ it.each([1280, 390])(
         const root = tab === "receipt" ? receiptRoot(editor) : departmentForm(app)!.shadowRoot!;
         const field = () => deep(root, selector);
         const save = () =>
-          modal.querySelector(`[data-test=${tab === "receipt" ? "save-receipt" : "save-editor"}]`);
+          department.shadowRoot!.querySelector(
+            `[data-test=${tab === "receipt" ? "save-receipt" : "save-editor"}]`,
+          );
         await expect.poll(() => field()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
         await expect.poll(() => save()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
         offsets[tab] = Math.round(
@@ -207,7 +207,7 @@ const emailRefusal = () =>
   );
 it("a receipt refusal naming a field that lands while Details shows returns to Receipts, replacing the address, marks the tab and focuses the field", async () => {
   const held = deferred<Response>();
-  const { app, editor, modal } = await mountReceiptTab({
+  const { app, editor, department } = await mountReceiptTab({
     zones: [
       {
         id: "bar-tables",
@@ -251,7 +251,7 @@ it("a receipt refusal naming a field that lands while Details shows returns to R
     expect(email.error).toBe("Enter an email address such as name@example.com.");
     await expect.poll(() => receiptRoot(editor).activeElement).toBe(email);
     expect(email.shadowRoot!.activeElement).toBe(email.shadowRoot!.querySelector("input"));
-    expect(modal.open).toBe(true);
+    expect(department.isConnected).toBe(true);
     expect(editor.hasUnsavedChanges).toBe(true);
     await editReceipt(editor, "email", "fixed@example.com");
     await strip.updateComplete;
@@ -275,12 +275,12 @@ it("a fieldless receipt refusal returns from Details without marking a field, re
   await showDepartmentTab(app, "details");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/bar");
   const form = departmentForm(app)!;
-  const modal = departmentDialog(app)!.shadowRoot!.querySelector("wt-modal")!;
+  const department = departmentDialog(app)!;
   const alertCounts: number[] = [];
   const observeAlerts = () => {
     const roots = [
-      modal.shadowRoot!,
-      ...[...modal.querySelectorAll("wt-form-actions")]
+      department.shadowRoot!,
+      ...[...department.shadowRoot!.querySelectorAll("wt-form-actions")]
         .map((row) => row.shadowRoot)
         .filter((root): root is ShadowRoot => root !== null),
     ];
@@ -290,7 +290,6 @@ it("a fieldless receipt refusal returns from Details without marking a field, re
     );
   };
   const observer = new MutationObserver(observeAlerts);
-  observer.observe(modal, { childList: true, subtree: true });
   observeAlerts();
   const push = vi.spyOn(history, "pushState");
   const replace = vi.spyOn(history, "replaceState");
@@ -316,13 +315,8 @@ it("a fieldless receipt refusal returns from Details without marking a field, re
     const actions = receiptSave(editor).closest("wt-form-actions")!;
     await actions.updateComplete;
     expect(actions.error).toBe("Request unsuccessful, please try again.");
-    expect(actions.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-    expect(
-      departmentDialog(app)!
-        .shadowRoot!.querySelector("wt-modal")!
-        .shadowRoot!.querySelector('.footer > [role="alert"]')!
-        .textContent!.trim(),
-    ).toBe(actions.error);
+    const alert = actions.shadowRoot!.querySelector('[role="alert"]')!;
+    expect(alert.textContent!.trim()).toBe(actions.error);
     const save = receiptSave(editor);
     await expect
       .poll(() =>
@@ -349,8 +343,7 @@ it("a receipt refusal from the scrolled footer focuses its field below the tabs 
   const changes = vi.fn();
   form.addEventListener("department-tab-change", changes);
   await editReceipt(editor, "email", "new@example.com");
-  const modal = departmentDialog(app)!.shadowRoot!.querySelector("wt-modal")!;
-  const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const body = app.shadowRoot!.querySelector<HTMLElement>("main.main")!;
   body.scrollTop = body.scrollHeight;
   await userEvent.click(page.elementLocator(receiptSave(editor)));
   await expect.poll(() => editor.saving).toBe(true);
@@ -368,11 +361,11 @@ it("a receipt refusal from the scrolled footer focuses its field below the tabs 
   expect(changes).not.toHaveBeenCalled();
   expect(location.pathname).toBe("/venue-operations/department/bar/view/receipt");
 });
-it("a last-language footer refusal at phone width leaves its focused textarea in view in the department dialog's scrolled body", async () => {
+it("a last-language footer refusal at phone width leaves its focused textarea in view in the department page's scrolled body", async () => {
   const viewport = { width: innerWidth, height: innerHeight };
   await page.viewport(390, 844);
   try {
-    const { app, editor, modal } = await mountReceiptTab({
+    const { app, editor, department } = await mountReceiptTab({
       respond: (path, init) =>
         path.endsWith("/bar/receipt") && init.method === "PUT"
           ? Promise.resolve(
@@ -388,7 +381,7 @@ it("a last-language footer refusal at phone width leaves its focused textarea in
             )
           : undefined,
     });
-    const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const body = app.shadowRoot!.querySelector<HTMLElement>("main.main")!;
     const refused = receiptField(editor, "footerMessage-ca-ES");
     const textarea = refused.shadowRoot!.querySelector("textarea")!;
     const inView = () => {
@@ -398,7 +391,11 @@ it("a last-language footer refusal at phone width leaves its focused textarea in
         .shadowRoot!.querySelector("wt-tabs")!
         .shadowRoot!.querySelector(".tab-row")!
         .getBoundingClientRect();
-      return field.top >= Math.max(shown.top, strip.bottom) && field.bottom <= shown.bottom;
+      return (
+        field.top >= Math.max(shown.top, strip.bottom) &&
+        field.bottom <=
+          department.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect().top
+      );
     };
     await editReceipt(editor, "footerMessage-ca-ES", "Draft");
     textarea.blur();
@@ -476,7 +473,7 @@ async function mountDetails(
   return mounted;
 }
 it("the Details tab's Save sends the description through the receipt request alone, with the saved receipt and not the Receipts tab's unsaved edits", async () => {
-  const { app, fetchImpl, modal, editor } = await mountDetails();
+  const { app, fetchImpl, department, editor } = await mountDetails();
   const field = detailsDescription(app)!;
   expect(field.required).toBe(true);
   expect(field.label).toBe("Invoice operation description");
@@ -496,16 +493,16 @@ it("the Details tab's Save sends the description through the receipt request alo
     ],
   ]);
   expect(editor.hasUnsavedChanges).toBe(true);
-  expect(modal.open).toBe(true);
+  expect(department.isConnected).toBe(true);
   expect(departmentForm(app)!.hasUnsavedChanges).toBe(false);
 });
 it("a Details Save with a name and a description sends the settings, then the receipt request", async () => {
-  const { app, fetchImpl, modal } = await mountDetails();
+  const { app, fetchImpl, department } = await mountDetails();
   await editDetails(app, "name", "Bar renamed");
   await editDetails(app, "operationDescription", "Counter service");
-  const closed = dialogClosed(modal);
+
   await userEvent.click(page.elementLocator(detailsSave(app)));
-  await closed;
+  await expect.poll(() => department.isConnected).toBe(false);
   expect(puts(fetchImpl).map(([path]) => path)).toEqual([
     "/management-api/venue-service/departments/bar/settings",
     "/management-api/venue-service/departments/bar/receipt",
@@ -514,7 +511,7 @@ it("a Details Save with a name and a description sends the settings, then the re
   expect(puts(fetchImpl)[1]![1].receipt.operationDescription).toBe("Counter service");
 });
 it("a refused description shows its refusal under the Details field and stays unsaved while the renamed department stands", async () => {
-  const { app, fetchImpl, modal, editor } = await mountDetails((path, init) =>
+  const { app, fetchImpl, department, editor } = await mountDetails((path, init) =>
     init.method === "PUT" && path.endsWith("/bar/receipt")
       ? Promise.resolve(
           new Response(
@@ -542,7 +539,7 @@ it("a refused description shows its refusal under the Details field and stays un
     "/management-api/venue-service/departments/bar/receipt",
   ]);
   expect(field.value).toBe("Rejected service");
-  expect(modal.open).toBe(true);
+  expect(department.isConnected).toBe(true);
   expect(departmentForm(app)!.tab).toBe("details");
   expect(departmentForm(app)!.hasUnsavedChanges).toBe(true);
   expect(editor.savedOperationDescription).toBe("Dining service");
