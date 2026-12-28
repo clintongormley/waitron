@@ -419,7 +419,7 @@ const CLOUD_FIELD_CHECKS: Record<CloudField, StringKey> = {
 };
 
 const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
-  "restore.archive_resource_limit": "shell.restore.archive_resource_limit",
+  "restore.archive_resource_limit": "shell.restore.space",
   ...FIRST_SETUP_ERROR_MESSAGES,
   "restore.schema_too_new": "shell.cloud.other_version",
   "provisioning.database_ahead": "shell.cloud.other_version",

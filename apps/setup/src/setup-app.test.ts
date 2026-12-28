@@ -4623,7 +4623,7 @@ describe("restore from my bucket", () => {
   it("shows the live restore space refusal above the buttons", async () => {
     const screen = await refusedWith({ code: "restore.archive_resource_limit", status: 507 });
     expect(await bottomOf(screen)).toBe(
-      "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space.",
+      "The box does not have enough free space to restore this backup, or could not measure its free space.",
     );
   });
 

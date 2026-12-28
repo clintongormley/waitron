@@ -128,9 +128,7 @@ describe("setup Cloud restore leave lifecycle", () => {
     await load(el, form);
     vi.mocked(api.restoreFromCloud).mockRejectedValue({ code: "restore.archive_resource_limit" });
     action(form, "restore");
-    await expect
-      .poll(() => formOf(el)?.errorMessage)
-      .toBe(t("shell.restore.archive_resource_limit"));
+    await expect.poll(() => formOf(el)?.errorMessage).toBe(t("shell.restore.space"));
     expect(screen(el)).toBe("cloud-restore");
   });
   it("ticks on the check page ask before leaving, and a typed key does on the page before", async () => {

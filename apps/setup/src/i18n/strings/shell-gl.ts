@@ -101,6 +101,8 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.reset.unavailable":
     "Non hai ningunha incorporación incompleta que restablecer neste servidor.",
   "shell.restore.connection_interrupted": "Perdeuse a conexión co servidor antes de rematar.",
+  "shell.restore.space":
+    "O servidor non ten espazo libre suficiente para restaurar esta copia, ou non puido medir o espazo libre.",
   "shell.restore.archive_resource_limit":
     "O servidor non pode copiar ou abrir este ficheiro de copia dentro dos seus límites de tamaño e espazo libre, ou non puido medir o espazo libre.",
   "shell.restore.copy_changed": "O ficheiro de copia cambiou despois de revisalo.",

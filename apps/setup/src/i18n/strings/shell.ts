@@ -114,6 +114,8 @@ export const shellEn = {
   "shell.reset.unavailable": "There is no half-finished join to reset on this box.",
 
   "shell.restore.connection_interrupted": "The connection to the box dropped before it finished.",
+  "shell.restore.space":
+    "The box does not have enough free space to restore this backup, or could not measure its free space.",
   "shell.restore.archive_resource_limit":
     "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space.",
   "shell.restore.copy_changed": "The backup file changed after you reviewed it.",
@@ -315,6 +317,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
 
   "shell.restore.connection_interrupted":
     "Se ha perdido la conexión con el servidor antes de terminar.",
+  "shell.restore.space":
+    "El servidor no tiene espacio libre suficiente para restaurar esta copia, o no ha podido medir el espacio libre.",
   "shell.restore.archive_resource_limit":
     "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre.",
   "shell.restore.copy_changed": "El archivo de copia ha cambiado después de revisarlo.",
@@ -522,6 +526,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.reset.unavailable": "No hi ha cap unió a mig fer per restablir en el servidor.",
 
   "shell.restore.connection_interrupted": "S’ha perdut la connexió amb el servidor abans d’acabar.",
+  "shell.restore.space":
+    "El servidor no té prou espai lliure per restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
   "shell.restore.archive_resource_limit":
     "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure.",
   "shell.restore.copy_changed": "El fitxer de còpia de seguretat ha canviat després de revisar-lo.",
@@ -614,6 +620,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.restore.space":
+    "El servidor no té prou espai lliure per a restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
   "shell.restore.successor_unconfirmed":
     "No s’ha confirmat que el servidor de substitució estiga apagat definitivament.",
   "shell.problem_report.scope":

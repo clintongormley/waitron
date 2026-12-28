@@ -103,7 +103,7 @@ export function restoreRefusalWords(
             : fileRefusal(error) === "unreadable"
               ? say("shell.restore.drive_file_unreadable")
               : code === "restore.archive_resource_limit"
-                ? say("shell.restore.archive_resource_limit")
+                ? say("shell.restore.space")
                 : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
                   ? say("shell.restore.other_version")
                   : code === "sif.allocation_invalid"
