@@ -249,20 +249,9 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
-    -- Returned receipts and corrections can share the same bill link.
-    select receipt.id from working_orders bill indexed by working_orders_trusted_opened_at_idx
-    cross join returned_sale_bills link indexed by returned_sale_bills_working_order_idx
-      on link.working_order_id = bill.id
-    cross join sales receipt on receipt.id = link.sale_id
-    where ${window(sql`bill.trusted_opened_at`)} and receipt.source = 'business_day_close'
-      and receipt.working_order_id is null and receipt.corrects_sale_id is null
-    union all
     select receipt.id from sales receipt indexed by sales_issued_idx
     where ${window(sql`receipt.issued_at`)} and receipt.source = 'business_day_close'
       and receipt.working_order_id is null and receipt.corrects_sale_id is null
-      and not exists (
-        select 1 from returned_sale_bills link join working_orders bill on bill.id = link.working_order_id
-        where link.sale_id = receipt.id and bill.trusted_opened_at is not null)
     union all
     -- A returned correction names no reopening here. The original receipt dates it,
     -- even when it became a full invoice later. The unary + keeps the planner on

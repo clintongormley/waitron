@@ -672,17 +672,12 @@ describe("the trading day of a reported sale", () => {
           { saleId, workingOrderId: orderId },
           { saleId: correctsSaleId, workingOrderId: orderId },
         ]);
-        if (issuer === "staff") {
-          expect(await correctionsOn(monday)).toEqual({ ...none, sales: 1, gross: "22.00" });
-          expect(await correctionsOn(tuesday)).toEqual({
-            sales: 1,
-            corrections: 1,
-            gross: "20.90",
-          });
-        } else {
-          expect(await correctionsOn(monday)).toEqual({ ...none, sales: 2, gross: "44.00" });
-          expect(await correctionsOn(tuesday)).toEqual({ ...none, corrections: 1, gross: "-1.10" });
-        }
+        expect(await correctionsOn(monday)).toEqual({ ...none, sales: 1, gross: "22.00" });
+        expect(await correctionsOn(tuesday)).toEqual({
+          sales: 1,
+          corrections: 1,
+          gross: "20.90",
+        });
         expect(await correctionsOn(wednesday)).toEqual(none);
       },
     );

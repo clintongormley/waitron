@@ -106,12 +106,11 @@ it.each(["before", "after"])(
     const original = await daily(old, fromBusinessDay);
     const opening = await daily(now, fromBusinessDay);
     const issue = await daily(now, toBusinessDay);
-    const [counted, empty] = when === "before" ? [opening, issue] : [issue, opening];
-    expect(counted.vat.grossTotal).toBe("30.00");
-    expect(counted.vat.byRate).toEqual(original.vat.byRate);
-    expect(counted.counts.sales).toBe(1);
-    expect(empty.counts.sales).toBe(0);
-    expect(empty.vat.grossTotal).toBe("0.00");
+    expect(issue.vat.grossTotal).toBe("30.00");
+    expect(issue.vat.byRate).toEqual(original.vat.byRate);
+    expect(issue.counts.sales).toBe(1);
+    expect(opening.counts.sales).toBe(0);
+    expect(opening.vat.grossTotal).toBe("0.00");
     const period = await inTx(now.venue, (tx) =>
       computeVatSummaryForPeriod(tx, { ...clock, fromBusinessDay, toBusinessDay }),
     );

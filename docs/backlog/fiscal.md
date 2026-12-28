@@ -1431,6 +1431,9 @@ the old day's sales, money or bills closed, unless the box itself then closes th
   sale counts on the day the bill was opened, the payment counts on the day it was asked for: beside the sale, unless that
   was a day between the two. The report decides this as it is read (`packages/reporting/src/cash-up.ts`). A payment with its own receipt stays on that
   receipt's day. A drawer's list still shows when the card was confirmed.
+- After an emergency switch, if the old box returns after the day it issued a day-close receipt,
+  that finished day's VAT on the new box can still change. Include this case when keeping finished
+  reports as written.
 - Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
   card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
   1 January drops from €10.00 received to €0.00. A printed bill does it too (A2397): a €40.00 bill of 31 December
