@@ -1705,8 +1705,8 @@ when you serve seated guests, and the pickup zone from **Counter** when you hand
 In **Departments**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
 the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab.
 
-Change each zone’s service in **Details** and choose **Save** to see the tabs for those
-services. Under **Counter service**, choose when customers pay and whether to print a numbered
+Change each zone’s service in **Details** and choose **Save** and reopen the department
+to see the tabs for those services. Under **Counter service**, choose when customers pay and whether to print a numbered
 collection ticket. With two or more counters, open one under **By zone** to change either
 setting. Choose **Inherit** to follow the department again. If only one counter remains, it uses
 both department settings.

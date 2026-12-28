@@ -1656,7 +1656,7 @@ Conserves els canvis a les altres pestanyes.
 ## Ven menjar per menjar aquí o per emportar {#eat-here-or-take-away}
 
 Si el menjar per emportar té un IVA diferent, obre **Servei de taulell** al departament. A **Les
-comandes són per a**, tria **Per menjar aquí**, **Per emportar** o **Pregunta**. Amb
+comandes són**, tria **Per menjar aquí**, **Per emportar** o **Pregunta**. Amb
 **Pregunta**, el personal tria a cada comanda. A **Opció inicial**, indica l’opció habitual del
 taulell. Les comandes obertes conserven la seva opció.
 
@@ -1710,8 +1710,8 @@ quan atenguis clients asseguts i la zona de recollida a **Taulell** quan lliuris
 A **Departaments**, fes clic en una fila per editar-la. Mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic a
 la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual.
 
-Canvia el servei de cada zona a **Detalls** i tria **Desa** per veure les pestanyes dels
-serveis. A **Servei de taulell**, tria quan paguen els clients i si cal imprimir un tiquet de
+Canvia el servei de cada zona a **Detalls** i tria **Desa** i torna a obrir el departament
+per veure les pestanyes dels serveis. A **Servei de taulell**, tria quan paguen els clients i si cal imprimir un tiquet de
 recollida numerat. Si tens més d’un taulell, obre’n un a **Per zona** per canviar qualsevol dels
 dos ajustos. Tria **Hereta** per tornar a usar l’opció del departament. Si només queda un
 taulell, fa servir els dos ajustos del departament.

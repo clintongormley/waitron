@@ -84,10 +84,42 @@ function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_da
     .map((part) => (Object.hasOwn(parts, part) ? parts[part as keyof typeof parts] : part));
 }
 
+export const setupIssueStyles = css`
+  [part~="setup-issue"],
+  wt-data-table::part(setup-issue) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wt-space-2);
+    max-inline-size: calc(2 * var(--wt-cell-name-max-width));
+    margin-block-start: var(--wt-space-1);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
+  [part~="setup-link"],
+  wt-data-table::part(setup-link) {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+  [part~="setup-issue"]::before,
+  wt-data-table::part(setup-issue)::before {
+    content: "";
+    --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    inline-size: var(--note-dot-size);
+    block-size: var(--note-dot-size);
+    margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-warning);
+  }
+`;
+
 @customElement("departments-list")
 export class DepartmentsList extends LitElement {
   static override styles = [
     baseStyles,
+    setupIssueStyles,
 
     css`
       :host {
@@ -145,34 +177,6 @@ export class DepartmentsList extends LitElement {
       }
       [part~="setup-issue"] {
         margin-block-end: var(--wt-space-3);
-      }
-      [part~="setup-issue"],
-      wt-data-table::part(setup-issue) {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: var(--wt-space-2);
-        max-inline-size: calc(2 * var(--wt-cell-name-max-width));
-        margin-block-start: var(--wt-space-1);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-md);
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
-      [part~="setup-link"],
-      wt-data-table::part(setup-link) {
-        display: inline-block;
-        max-inline-size: 100%;
-      }
-      [part~="setup-issue"]::before,
-      wt-data-table::part(setup-issue)::before {
-        content: "";
-        --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        inline-size: var(--note-dot-size);
-        block-size: var(--note-dot-size);
-        margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-warning);
       }
       /* As tall as its words plus the gap above a note, so it lines up with the dot and leaves the
          name above it pressable. */

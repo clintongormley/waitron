@@ -1738,8 +1738,8 @@ Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un
 
 ## Ven menjar per a menjar ací o per a emportar {#eat-here-or-take-away}
 
-Si el menjar per emportar té un IVA diferent, obri **Servei de taulell** al departament. A **Les
-comandes són per a**, tria **Per menjar ací**, **Per emportar** o **Pregunta**. Amb
+Si el menjar per emportar té un IVA diferent, obri **Servei de taulell** en el departament. A **Les
+comandes són**, tria **Per menjar ací**, **Per emportar** o **Pregunta**. Amb
 **Pregunta**, el personal tria a cada comanda. A **Opció inicial**, indica l’opció habitual del
 taulell. Les comandes obertes conserven la seua opció.
 
@@ -1801,10 +1801,10 @@ En **Departaments**, fes clic en una fila per a editar-la. Mantín premuda la te
 al Mac) mentre fas clic en la fila o en **Edita** del seu menú **⋮** per a obrir-la en una pestanya
 nova i conservar la llista en la pestanya actual.
 
-Canvia el servei de cada zona a **Detalls** i tria **Guarda** per veure les pestanyes dels
-serveis. A **Servei de taulell**, tria quan paguen els clients i si cal imprimir un tiquet de
-recollida numerat. Si tens més d’un taulell, obri’n un a **Per zona** per canviar qualsevol dels
-dos ajustos. Tria **Hereta** per tornar a usar l’opció del departament. Si només queda un
+Canvia el servei de cada zona a **Detalls** i tria **Guarda** i torna a obrir el departament
+per a veure les pestanyes dels serveis. A **Servei de taulell**, tria quan paguen els clients i si cal imprimir un tiquet de
+recollida numerat. Si tens més d’un taulell, obri’n un a **Per zona** per a canviar qualsevol dels
+dos ajustos. Tria **Hereta** per a tornar a usar l’opció del departament. Si només queda un
 taulell, fa servir els dos ajustos del departament.
 
 Per a canviar quan **Taules** marca una taula sense comanda o sense activitat, obri la pestanya

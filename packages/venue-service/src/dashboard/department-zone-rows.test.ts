@@ -31,6 +31,8 @@ it("adds an empty row without a default service and restores both edits on Undo"
   const name = () => [...root.querySelectorAll("wt-input")].at(-1)!;
   const service = () => [...root.querySelectorAll("wt-segmented-control")].at(-1)!;
   expect(name().value).toBe("");
+  expect(name().getAttribute("name")).toBe("zoneName");
+  expect(service().getAttribute("name")).toBe("orderStart");
   expect(service().label).toBe("Service");
   expect(service().value).toBe("");
   expect(root.activeElement).toBe(name());
@@ -43,6 +45,7 @@ it("adds an empty row without a default service and restores both edits on Undo"
   expect(service().invalid).toBe(false);
   await userEvent.click(root.querySelector("[data-test=remove-zone]")!);
   expect(el.rows).toEqual(saved);
+  expect(root.activeElement).toBe(add);
   const footer = document.createElement("div");
   el.parentElement!.append(footer);
   render(el.renderUndo(), footer);
@@ -77,4 +80,26 @@ it("keeps the saved zone identity when requesting deletion after a rename", asyn
   await userEvent.click(bin!.shadowRoot!.querySelector("button")!);
   expect(deletions).toEqual(["z2"]);
   expect(el.rows.map((row) => row.name)).toEqual(["Patio", "Same", "Terrace"]);
+});
+
+it("keeps zone names aligned beside a long refusal, a setup note and Remove", async () => {
+  const el = await setup();
+  el.style.width = "576px";
+  el.model = {
+    ...zonesModel,
+    readiness: [{ code: "zone.menu_unpublished", zoneId: "z2", zoneName: "Bar" }],
+  };
+  const root = el.shadowRoot!;
+  await userEvent.click(root.querySelector("[data-test=add-zone]")!);
+  el.refusal = {
+    index: 0,
+    field: "orderStart",
+    message: "Dining room has tables, and Counter service needs a zone without tables.",
+  };
+  await el.updateComplete;
+  const widths = [...root.querySelectorAll("wt-input")].map((n) => n.offsetWidth);
+  expect(new Set(widths).size).toBe(1);
+  expect(widths[0]).toBeGreaterThan(180);
+  const note = root.querySelector("[part=setup-issue]")!;
+  expect(getComputedStyle(note, "::before").content).not.toBe("none");
 });

@@ -2497,6 +2497,13 @@ How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). DESIGN.md wins where they
 disagree.
 
+For editable rows such as the zones on Department details, line up the fields and actions
+across rows. On a phone, keep the action beside the name and put Service below it. Wrap a
+refusal under its field. Add an empty row without choosing a service and focus its name.
+Save the rows with the form. Give an unsaved row a **Remove** button with **Undo** above
+the form buttons. For a saved row, use the bin in `wt-row-actions`, ask before deleting
+and keep the other edits when the deletion completes.
+
 When you change a form for another reason, move it onto `FormFeedback` in the same change.
 
 On a fieldset or a labelled group, use `${groupError(errorId)}` from `@waitron/ui`.

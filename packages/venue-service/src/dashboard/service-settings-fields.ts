@@ -9,8 +9,8 @@ import type { Dining, DiningPolicy } from "@waitron/shared";
 import { t } from "./strings.js";
 
 export const zoneServiceOptions = () => [
-  { value: "table" as const, label: t("venue.table_service") },
-  { value: "counter" as const, label: t("venue.department_tab.service") },
+  { value: "table" as const, label: t("venue.zone_table") },
+  { value: "counter" as const, label: t("venue.zone_counter") },
 ];
 
 export interface ServiceSettingsValue {

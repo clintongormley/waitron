@@ -1722,7 +1722,7 @@ Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departa
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
 Si la comida para llevar tiene otro IVA, abre **Servicio en mostrador** en el departamento. En
-**Los pedidos son para**, elige **Para tomar aquí**, **Para llevar** o **Preguntar**. Con
+**Los pedidos son**, elige **Para tomar aquí**, **Para llevar** o **Preguntar**. Con
 **Preguntar**, el personal elige en cada pedido. En **Empieza como**, indica la opción habitual
 del mostrador. Los pedidos abiertos conservan su opción.
 
@@ -1775,15 +1775,14 @@ Toca la fila para abrir la mesa.
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
 Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, abre el
-departamento en **Departamentos** y usa **Datos → Añadir zona** para crear dos zonas. Elige **Servicio de mesa** para las mesas y **Servicio en
-mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
+departamento en **Departamentos** y usa **Datos → Añadir zona** para crear dos zonas. Elige **De mesa** para las mesas y **En mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
 En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
 
-Cambia el servicio de cada zona en **Datos** y pulsa **Guardar** para ver las pestañas de esos
-servicios. En **Servicio en mostrador**, elige cuándo se cobra y si se imprime un tique de
+Cambia el servicio de cada zona en **Datos** y pulsa **Guardar** y vuelve a abrir el departamento
+para ver las pestañas de esos servicios. En **Servicio en mostrador**, elige cuándo se cobra y si se imprime un tique de
 recogida numerado. Si tienes varios mostradores, abre uno en **Por zona** para cambiar
 cualquiera de los dos ajustes. Elige **Heredar** para volver a usar la opción del departamento.
 Si solo queda un mostrador, usa los dos ajustes del departamento.

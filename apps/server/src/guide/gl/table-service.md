@@ -1776,7 +1776,7 @@ escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
 ## Vender comida para comer aquí ou para levar {#eat-here-or-take-away}
 
 Se a comida para levar ten un IVE distinto, abre **Servizo de mostrador** no departamento. En
-**Os pedidos son para**, escolle **Para tomar no local**, **Para levar** ou **Preguntar**. Con
+**Os pedidos son**, escolle **Para tomar no local**, **Para levar** ou **Preguntar**. Con
 **Preguntar**, o persoal escolle en cada pedido. En **Opción inicial**, indica a opción habitual
 do mostrador. Os pedidos abertos conservan a súa opción.
 
@@ -1826,7 +1826,7 @@ Toca a fila para abrir a mesa.
 ## Configurar as prazas da barra e a recollida {#bar-seating}
 
 Se na barra serves comensais sentados e tamén entregas pedidos para recoller, abre o departamento
-en **Departamentos** e preme **Detalles → Engade unha zona** para crear dúas zonas. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
+en **Departamentos** e preme **Detalles → Engade unha zona** para crear dúas zonas. Escolle **De mesa** para os asentos e **De mostrador**
 para a recollida. Debuxa os asentos en **Planos de sala**. No punto de venda, escolle a zona dos
 asentos en **Mesas** para atender a quen está sentado e a de recollida en **Mostrador** para
 entregar os pedidos.
@@ -1835,8 +1835,8 @@ En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
 no seu menú **⋮**.
 
-Cambia o servizo de cada zona en **Detalles** e preme **Garda** para ver as lapelas deses
-servizos. En **Servizo de mostrador**, escolle cando pagan os clientes e se se imprime un tícket
+Cambia o servizo de cada zona en **Detalles** e preme **Garda** e volve abrir o departamento
+para ver as lapelas deses servizos. En **Servizo de mostrador**, escolle cando pagan os clientes e se se imprime un tícket
 de recollida numerado. Se tes varios mostradores, abre un en **Por zona** para cambiar calquera
 dos dous axustes. Escolle **Herdar** para volver usar a opción do departamento. Se só queda un
 mostrador, usa os dous axustes do departamento.

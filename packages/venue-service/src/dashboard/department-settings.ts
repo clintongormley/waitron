@@ -216,12 +216,9 @@ export class DepartmentSettings extends LitElement {
       .clearing-section {
         row-gap: 0;
       }
-      .clearing-setting > wt-switch::part(label) {
-        margin-inline-start: calc(-1 * var(--wt-space-2));
-      }
       .clearing-setting > .hint {
         margin-block-start: calc(-1 * var(--wt-space-3));
-        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-1));
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
       .warning-setting {
         display: grid;

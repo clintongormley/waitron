@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import { zoneServiceOptions } from "./service-settings-fields.js";
 import type { ZoneDraft, zoneRefusal } from "./department-zones.js";
-import { periodsIssue, zoneSetup } from "./departments-list.js";
+import { periodsIssue, setupIssueStyles, zoneSetup } from "./departments-list.js";
 import type { VenueServiceView } from "./client.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
@@ -16,6 +16,7 @@ import { t } from "./strings.js";
 export class DepartmentZoneRows extends LitElement {
   static override styles = [
     baseStyles,
+    setupIssueStyles,
     css`
       :host {
         display: grid;
@@ -31,10 +32,20 @@ export class DepartmentZoneRows extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
+      .rows:empty {
+        display: none;
+      }
+      .rows {
+        display: grid;
+        row-gap: var(--wt-space-5);
+        column-gap: var(--wt-space-3);
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
       .row {
         display: grid;
+        grid-column: 1/-1;
+        grid-template-columns: subgrid;
         gap: var(--wt-space-3);
-        grid-template-columns: minmax(0, 1fr) auto;
         align-items: start;
       }
       [part="setup-issue"] {
@@ -51,8 +62,8 @@ export class DepartmentZoneRows extends LitElement {
         grid-column: 1/-1;
       }
       @container (min-width: 34rem) {
-        .row {
-          grid-template-columns: minmax(0, 1fr) minmax(250px, max-content) auto;
+        .rows {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
         }
         wt-segmented-control {
           grid-column: 2;
@@ -106,60 +117,66 @@ export class DepartmentZoneRows extends LitElement {
       <h2>${t("venue.list_zones")}</h2>
 
       ${this.model?.readiness.some((issue) => issue.code === "department.no_periods" && issue.departmentId === this.departmentId) ? periodsIssue(this.departmentId) : nothing}
-      ${this.rows.map((row, index) => {
-        const error = this.refusal?.index === index ? this.refusal : undefined;
-        const edit = (event: CustomEvent, patch: Partial<ZoneDraft>) => {
-          event.stopPropagation();
-          this.change(this.rows.map((value, i) => (i === index ? { ...row, ...patch } : value)));
-        };
-        return html`<div class="row">
-          <wt-input
-            ?disabled=${this.disabled}
-            .error=${error?.field === "name" ? error.message : ""}
-            required
-            label=${t("venue.zone_name")}
-            .value=${row.name}
-            .invalid=${this.attempted && !row.name.trim()}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => edit(e, { name: e.detail.value })}
-          ></wt-input>
-          <wt-segmented-control
-            ?disabled=${this.disabled}
-            .error=${error?.field === "orderStart" ? error.message : ""}
-            required
-            label=${t("venue.zone_service")}
-            .options=${zoneServiceOptions()}
-            .value=${row.orderStart ?? ""}
-            .invalid=${this.attempted && !row.orderStart}
-            @wt-change=${(e: CustomEvent<{ value: "table" | "counter" }>) => edit(e, { orderStart: e.detail.value })}
-          ></wt-segmented-control>
-          ${
-            row.id
-              ? html`<wt-row-actions data-zone-id=${row.id} class="action" label=${row.name}>
-                  <wt-button
+      <section class="rows">
+        ${this.rows.map((row, index) => {
+          const error = this.refusal?.index === index ? this.refusal : undefined;
+          const edit = (event: CustomEvent, patch: Partial<ZoneDraft>) => {
+            event.stopPropagation();
+            this.change(this.rows.map((value, i) => (i === index ? { ...row, ...patch } : value)));
+          };
+          return html`<div class="row">
+            <wt-input
+              name="zoneName"
+              ?disabled=${this.disabled}
+              .error=${error?.field === "name" ? error.message : ""}
+              required
+              label=${t("venue.zone_name")}
+              .value=${row.name}
+              .invalid=${this.attempted && !row.name.trim()}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => edit(e, { name: e.detail.value })}
+            ></wt-input>
+            <wt-segmented-control
+              name="orderStart"
+              ?disabled=${this.disabled}
+              .error=${error?.field === "orderStart" ? error.message : ""}
+              required
+              label=${t("venue.zone_service")}
+              .options=${zoneServiceOptions()}
+              .value=${row.orderStart ?? ""}
+              .invalid=${this.attempted && !row.orderStart}
+              @wt-change=${(e: CustomEvent<{ value: "table" | "counter" }>) => edit(e, { orderStart: e.detail.value })}
+            ></wt-segmented-control>
+            ${
+              row.id
+                ? html`<wt-row-actions data-zone-id=${row.id} class="action" label=${row.name}>
+                    <wt-button
+                      ?disabled=${this.disabled}
+                      data-action="delete"
+                      variant="danger"
+                      aria-label=${t("venue.delete_dialog") + " " + row.name}
+                      @click=${(event: Event) => this.dispatchEvent(new CustomEvent("delete-zone", { detail: { zoneId: row.id, opener: (event.currentTarget as HTMLElement).closest("wt-row-actions")?.shadowRoot?.querySelector("button") }, bubbles: true, composed: true }))}
+                      >${t("venue.delete_dialog")}</wt-button
+                    >
+                  </wt-row-actions>`
+                : html`<wt-button
                     ?disabled=${this.disabled}
-                    data-action="delete"
-                    variant="danger"
-                    aria-label=${t("venue.delete_dialog") + " " + row.name}
-                    @click=${(event: Event) => this.dispatchEvent(new CustomEvent("delete-zone", { detail: { zoneId: row.id, opener: (event.currentTarget as HTMLElement).closest("wt-row-actions")?.shadowRoot?.querySelector("button") }, bubbles: true, composed: true }))}
-                    >${t("venue.delete_dialog")}</wt-button
-                  >
-                </wt-row-actions>`
-              : html`<wt-button
-                  ?disabled=${this.disabled}
-                  class="action"
-                  variant="link"
-                  data-test="remove-zone"
-                  @click=${() =>
-                    this.change(
-                      this.rows.filter((_, i) => i !== index),
-                      { row, index },
-                    )}
-                  >${t("routing.remove_line")}</wt-button
-                >`
-          }
-          ${row.id ? this.model?.readiness.map((issue) => zoneSetup(row.id!, issue)) : nothing}
-        </div>`;
-      })}
+                    class="action"
+                    variant="secondary"
+                    data-test="remove-zone"
+                    @click=${() => {
+                      this.change(
+                        this.rows.filter((_, i) => i !== index),
+                        { row, index },
+                      );
+                      this.renderRoot.querySelector<HTMLElement>("[data-test=add-zone]")?.focus();
+                    }}
+                    >${t("routing.remove_line")}</wt-button
+                  >`
+            }
+            ${row.id ? this.model?.readiness.map((issue) => zoneSetup(row.id!, issue)) : nothing}
+          </div>`;
+        })}
+      </section>
       <wt-button
         ?disabled=${this.disabled}
         variant="secondary"
