@@ -19,6 +19,15 @@ function show(balance: BillMoneyBalance | null, locale = "en-GB") {
   return root;
 }
 
+it("shows a dash for an absent amount and still formats a real zero", () => {
+  const root = document.createElement("dl");
+  render(ui.billTotalPair("Refund", null, "en-GB"), root);
+  expect(root.querySelector("dt")?.textContent).toBe("Refund");
+  expect(root.querySelector("dd")?.textContent).toBe("—");
+  render(ui.billTotalPair("Paid", "0.00", "en-GB"), root);
+  expect(root.querySelector("dd")?.textContent).toBe("€0.00");
+});
+
 it("shows a loading line until the bill arrives", () => {
   expect(ui.cancelledRefundAmount(null)).toBeUndefined();
   expect(ui.overpaidOf(null)).toBeNull();

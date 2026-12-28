@@ -791,7 +791,6 @@ it("refuses a lower total at its field, with Cancel… beside it, which opens Ca
       {
         lineId: "l-flan",
         preparationStarted: true,
-        amountsKnown: true,
       },
     ]);
   await expect.poll(() => dialog.open).toBe(false);
@@ -1266,7 +1265,6 @@ it("passes on from the refused window's Cancel… that the kitchen has started t
       {
         lineId: "l-flan",
         preparationStarted: true,
-        amountsKnown: true,
       },
     ]);
 });

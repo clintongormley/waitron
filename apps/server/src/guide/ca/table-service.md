@@ -693,10 +693,10 @@ El justificant de cancel·lació de la cuina segueix la
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
-Els plats en espera i els que encara no has enviat es treuen del compte automàticament si en
-pots retornar l’import.
-Si algun continua en **Cancel·la, es cobra** i **Treu-lo del compte** no surt en gris, encara el pots treure. Comprova després el total.
-Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparegui.
+Els plats en espera i els que encara no has enviat es treuen d’entrada si en pots retornar l’import.
+Respon en l’ordre que vulguis. Quan hagis respost per tots els plats d’un compte, comprova’n el total.
+Si veus **Queda per pagar**, pots triar **Cancel·la, es cobra** per a un plat que a cuina encara
+no hagin començat. No pots tancar la taula mentre quedi res per pagar en algun compte.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva aquest
 motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc** que encara no hagis servit.
@@ -707,8 +707,17 @@ Si ja has retornat una part o tot l’import d’un plat, veuràs l’import ret
 opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 
-L’import de cada opció indica quant baixa el compte segons el que ja has triat.
-L’import que es retorna pot baixar quan treus un altre plat, perquè un menú tancat pot perdre el descompte. Si una opció surt en gris, tria primer per als altres plats i torna-la a mirar.
+Quan treus un altre plat, l’import que es retorna pot baixar si un menú perd el descompte.
+Revisa cada compte per separat. Una devolució en un compte no paga el que es deu en un altre.
+
+Si treus plats, els clients poden perdre el descompte d’un menú i acabar pagant més.
+Per exemple, han pagat 14 € per dos menús amb descompte. Sense les dues sopes i el filet,
+el llobarro i l’aigua costen 21 €. Si vols mantenir el total en 14 €, tanca la finestra,
+tria **Reobre el compte** i cancel·la els tres plats alhora. Tria **Aplica un descompte al compte**
+i descompta 7 €. Tria **Treu-lo** per a cadascun dels dos descomptes de menú que ja
+no s’apliquen. Per tancar el compte en 14 €, tria **Imprimeix el tiquet corregit** o
+**Envia el tiquet corregit**.
+
 Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**.
 ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.

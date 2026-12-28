@@ -5097,9 +5097,6 @@ export class TillApp extends TillStartup {
       get partyBills() {
         return app.partyBills;
       },
-      get tabRevision() {
-        return app.tabRevision;
-      },
       get currentOrders() {
         return app.currentOrders;
       },
@@ -5167,11 +5164,6 @@ export class TillApp extends TillStartup {
       heldOrders: () => app.heldOrders,
       counterExpectedEdit: (billId) => app.#counterExpectedEdit(billId),
       counterListing: () => app.#counterListing(true),
-      counterOrderRead: (billId) => ({
-        read: app.#billDiscounts.counterRead(billId),
-        setMenus:
-          app.#counterSetMenuBill?.id === billId ? app.#counterSetMenuBill.setMenus : undefined,
-      }),
       returnCounterFocus: (open) => app.#returnCounterFocus(open),
       rereadAmounts: (billId, visit) => app.#tableReads.rereadAmounts(billId, visit),
       releaseCounterOrder: (billId) => app.#releaseCounterOrder(billId),

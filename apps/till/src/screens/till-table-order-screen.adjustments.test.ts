@@ -340,7 +340,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
     el.addEventListener("cancel-item", (event) => cancelled.push(event as CustomEvent));
     await userEvent.click(sentAction(el, "void")!);
     expect(cancelled.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
-      [{ lineId: "line-2", amountsKnown: true }, true, true],
+      [{ lineId: "line-2" }, true, true],
     ]);
     await comp(el, 2);
     expect(asked).toEqual([

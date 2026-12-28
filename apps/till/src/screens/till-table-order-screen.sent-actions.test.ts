@@ -563,7 +563,7 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
   },
 );
 
-it("Cancel on a held dish of an open bill whose summary is at its lines' revision sends amountsKnown: true", async () => {
+it("Cancel identifies the held dish without requesting a price", async () => {
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   const seen: CustomEvent[] = [];
   el.addEventListener("cancel-item", (event) => seen.push(event as CustomEvent));
@@ -573,7 +573,6 @@ it("Cancel on a held dish of an open bill whose summary is at its lines' revisio
   expect(seen.map((event) => event.detail)).toEqual([
     {
       lineId: "l-flan",
-      amountsKnown: true,
     },
   ]);
 });

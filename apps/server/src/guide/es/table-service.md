@@ -722,10 +722,10 @@ sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-di
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
 **Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
-opciones. Los platos en espera y los que aún no has enviado se quitan de la cuenta
-automáticamente si puedes devolver su importe.
-Si alguno sigue en **Cancelar, se cobra** y **Quitarlo de la cuenta** no está en gris, aún puedes quitarlo. Comprueba después el total.
-Si se mantiene el cobro, responde a la pregunta sobre la preparación cuando aparezca.
+opciones. Los platos en espera y los que aún no has enviado se quitan de entrada si puedes devolver su importe.
+Responde en el orden que quieras. Al responder por todos los platos de una cuenta, comprueba el total.
+Si ves **Queda por pagar**, puedes elegir **Cancelar, se cobra** para un plato que cocina aún
+no haya empezado. No puedes cerrar la mesa mientras quede algo por pagar en alguna cuenta.
 
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación** que aún no hayas servido.
@@ -736,8 +736,17 @@ Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devue
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
-El importe de cada opción indica cuánto baja la cuenta según lo que ya has elegido.
-El importe que se devuelve puede bajar al quitar otro plato, porque un menú puede perder su descuento. Si una opción está en gris, elige antes para los demás platos y vuelve a mirarla.
+Al quitar otro plato, el importe que se devuelve puede bajar si un menú pierde su descuento.
+Revisa cada cuenta por separado. Una devolución en una cuenta no paga lo que se debe en otra.
+
+Al quitar platos, los clientes pueden perder el descuento de un menú y acabar pagando más.
+Por ejemplo, han pagado 14 € por dos menús con descuento. Sin las dos sopas y el solomillo,
+la lubina y el agua cuestan 21 €. Si quieres mantener el total en 14 €, cierra la ventana,
+elige **Reabrir cuenta** y cancela los tres platos juntos. Elige **Descuento en la cuenta**
+y descuenta 7 €. Elige **Quitarlo** para cada uno de los dos descuentos de menú que ya
+no se aplican. Para cerrar la cuenta en 14 €, elige **Imprimir ticket corregido** o
+**Enviar ticket corregido**.
+
 Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y

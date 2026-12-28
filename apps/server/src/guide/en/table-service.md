@@ -695,9 +695,10 @@ for all of them. The kitchen's cancellation slip follows the
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
 **Started, don't charge**. If the kitchen has marked it started, only the last two apply.
-Held dishes and dishes you haven’t sent come off the bill automatically when you can refund them.
-If one stays on **Cancel, still charge** and **Take it off the bill** isn’t grey, you can still take it off. Check the total afterwards.
-If the charge must stay, answer the kitchen question where it appears.
+Held dishes and dishes you haven’t sent start with the charge removed when you can refund them.
+Answer the questions in any order. Once you’ve answered for every dish on a bill, check its total.
+If you see **Still to pay**, you can choose **Cancel, still charge** for a dish the kitchen hasn’t
+started. You can’t finish the table while any bill still has money owing.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 An unserved dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
@@ -709,8 +710,17 @@ If you’ve already refunded some or all of a dish, you see the amount returned 
 choices. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.
 
-The amount beside each choice shows how much comes off the bill after what you’ve already chosen.
-The amount to refund can go down when you take off another dish, because a set menu can lose its discount. If a choice is grey, choose for the other dishes first, then look at it again.
+Taking another dish off can reduce the refund if a set menu loses its discount.
+Check each bill separately. A refund on one bill doesn’t pay off another.
+
+Taking dishes off can cost the guests more if they lose a set menu discount.
+Suppose they paid €14 for two discounted menus. Without the two soups and the sirloin,
+the sea bass and water alone cost €21. If you want to keep the total at €14,
+close the window, choose **Reopen bill** and cancel all three dishes together.
+Choose **Discount the bill** and take €7 off. Choose **Remove it** for each of the
+two menu discounts that no longer apply. Choose **Print corrected receipt** or
+**Email corrected receipt** to close the bill at €14.
+
 Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
 ✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If

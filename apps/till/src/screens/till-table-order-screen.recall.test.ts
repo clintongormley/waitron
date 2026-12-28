@@ -396,7 +396,6 @@ it("cancels the dish from Cancel it instead…, passing on that the kitchen has 
     {
       lineId: "l-flan",
       preparationStarted: true,
-      amountsKnown: true,
     },
   ]);
 });

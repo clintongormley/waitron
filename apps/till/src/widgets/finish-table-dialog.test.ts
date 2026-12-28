@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { deferred } from "../../test/clock-app.js";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -6,8 +7,8 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { formMessageOf, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
@@ -197,60 +198,43 @@ it("sends on Enter typed in the note", async () => {
   await userEvent.keyboard("{Enter}");
   expect(calls).toHaveLength(1);
 });
-it("keeps held Soup charged when only Sirloin has a price", async () => {
+it("keeps a zero refund in the selection and shows a dash", async () => {
   const el = await mount({
-    dishes: [dish("steak"), dish("soup")],
-    refunds: { soup: "0.00", steak: "0.00" },
-    menuBills: ["bill-soup", "bill-steak"],
+    dishes: [dish("flan")],
+    menuBills: ["bill-flan"],
     defaultReasonId: "house",
-    preview: async () => ({
-      prices: { soup: null, steak: "11.10" },
-      expectedRefunds: [
-        { billId: "bill-soup", overpaid: "0.00" },
-        { billId: "bill-steak", overpaid: "11.10" },
-      ],
-    }),
+    preview: async () => ({ expectedRefunds: [{ billId: "bill-flan", overpaid: "0.00" }] }),
   });
   const calls = collect(el);
   await el.updateComplete;
+  expect(root(el).querySelector("dl")?.textContent).toMatch(/Refund\s*—/);
+  expect(button(el).textContent!.trim()).toBe("Cancel");
   await click(el, "[data-confirm]");
-  expect(calls[0]).toMatchObject({
-    expectedRefunds: [{ billId: "bill-steak", overpaid: "11.10" }],
-    cancellations: [{ lineId: "soup" }, { lineId: "steak", refundHandoff: true }],
-  });
-  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+  expect(calls).toMatchObject([
+    {
+      expectedRefunds: [{ billId: "bill-flan", overpaid: "0.00" }],
+      cancellations: [{ lineId: "flan", refundHandoff: true }],
+    },
+  ]);
 });
 
-it.each([true, false])(
-  "keeps sent Soup in place during a new read after failure %s",
-  async (failed) => {
-    let reads = 0;
-    const el = await mount({
-      dishes: [dish("soup", "fired"), { ...dish("steak", "fired"), billId: "bill-soup" }],
-      refunds: { soup: "0.00", steak: "0.00" },
-      menuBills: ["bill-soup"],
-      defaultReasonId: "house",
-      preview: async () => {
-        if (++reads > 1) return new Promise<never>(() => {});
-        if (failed) throw new Error();
-        return { prices: { soup: null, steak: "11.10" }, expectedRefunds: [] };
-      },
-    });
-    await el.updateComplete;
-    const keep = "[data-answer='cancel.paid_still_charge']";
-    await click(
-      el,
-      '[data-dish="steak"] ' + (failed ? keep : '[data-answer="cancel.started_no_charge"]'),
-    );
-    expect(root(el).querySelector('[data-dish="soup"] ' + keep)).not.toBeNull();
-    expect(
-      root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
-        '[data-dish="soup"] [data-answer="cancel.started_no_charge"]',
-      )!.disabled,
-    ).toBe(true);
-    expect(reads).toBe(failed ? 1 : 2);
-  },
-);
+it("waits for Hake before showing a debt or offering to keep Soup", async () => {
+  const el = await mount({
+    dishes: [dish("soup"), { ...dish("hake", "fired"), billId: "bill-soup" }],
+    refunds: { soup: "0.00", hake: "0.00" },
+    menuBills: ["bill-soup"],
+    defaultReasonId: "house",
+    preview: async (ids) => ({
+      expectedRefunds: [{ billId: "bill-soup", overpaid: ids.length === 2 ? "3.50" : "-2.50" }],
+    }),
+  });
+  await el.updateComplete;
+  expect(root(el).querySelector("dl")).toBeNull();
+  expect(root(el).querySelector('[data-answer="cancel.paid_still_charge"]')).toBeNull();
+  await click(el, '[data-answer="table.sent_not_started"]');
+  expect(root(el).querySelector("dl")?.textContent).toContain("€3.50");
+  expect(button(el).disabled).toBe(false);
+});
 
 it("keeps Still charge available when the box cannot price a held menu dish", async () => {
   const el = await mount({
@@ -278,10 +262,12 @@ it("keeps the charge for sent Soup that cannot be priced without saying it start
     refunds: { soup: "0.00" },
     menuBills: ["bill-soup"],
     defaultReasonId: "house",
-    preview: async () => ({ prices: { soup: null }, expectedRefunds: [] }),
+    preview: async () => {
+      throw new Error();
+    },
   });
   const calls = collect(el);
-  await el.updateComplete;
+  await click(el, '[data-answer="table.sent_not_started"]');
   expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).not.toBeNull();
   await click(el, "[data-answer='cancel.paid_still_charge']");
   await click(el, "[data-confirm]");
@@ -297,11 +283,9 @@ it("shows the price after undo and reselection on approval", async () => {
     dishes: [dish("flan", "started"), { ...dish("croquetas", "started"), billId: "bill-flan" }],
     refunds: { flan: "0.00", croquetas: "0.00" },
     preview: async (order) => ({
-      prices:
-        order[0] === "flan"
-          ? { flan: "13.00", croquetas: "6.00" }
-          : { flan: "19.00", croquetas: "0.00" },
-      expectedRefunds: [],
+      expectedRefunds: [
+        { billId: "bill-flan", overpaid: order.includes("flan") ? "19.00" : "0.00" },
+      ],
     }),
   });
   const take = (id: string) =>
@@ -315,7 +299,7 @@ it("shows the price after undo and reselection on approval", async () => {
     root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
       '[data-dish="flan"] [data-answer="cancel.started_no_charge"]',
     )!.hint,
-  ).toContain("€19.00");
+  ).toBeFalsy();
   el.approval = { authorizers: [], error: null };
   await el.updateComplete;
   expect(root(el).querySelector("[data-approval-what]")!.textContent).toContain(
@@ -827,8 +811,8 @@ it("gives a free item no separate refund choice and brings it back with every pa
   expect(
     root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
   ).toBeNull();
-  expect(root(el).querySelector('[data-dish="water"] .amount')).toBeNull();
-  expect(root(el).querySelector('[data-dish="flan"] .amount')?.textContent).toContain("€10.00");
+  expect(root(el).querySelector('[data-dish="water"]')!.textContent).not.toContain("€");
+  expect(root(el).querySelector('[data-dish="flan"]')!.textContent).not.toContain("€");
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -891,7 +875,6 @@ it("puts the last cent on the paid dish and sends both dishes", async () => {
     refunds: { flan: "0.00", water: "0.00" },
     menuBills: ["bill-flan"],
     preview: async () => ({
-      prices: { flan: "0.01", water: "0.00" },
       expectedRefunds: [{ billId: "bill-flan", overpaid: "0.01" }],
     }),
     freeItems: { water: ["flan"] },
@@ -986,17 +969,19 @@ it("waits for both kitchen decisions before adding the unsent dessert to the ref
     "Started, still charge",
     "Started, don't charge",
   ]);
-  const hint = cards[0]!.shadowRoot!.querySelector('[part="hint"]')!;
-  expect(getComputedStyle(hint).fontWeight).toBe(
+  expect(cards.every((card) => !card.hint)).toBe(true);
+  const total = root(el).querySelector("dl")!;
+  expect(getComputedStyle(total).fontWeight).toBe(
     getComputedStyle(root(el).querySelector(".name")!).fontWeight,
   );
+  expect(getComputedStyle(total).fontSize).toBe("22px");
   expect(cards.every((card) => !card.selected)).toBe(true);
   expect(root(el).querySelector("wt-choice-tile [slot=detail]")).toBeNull();
   expect(cards[0]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe(
     "Has the kitchen started it?",
   );
   expect(cards[3]!.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Croquetas");
-  expect(root(el).querySelector('[data-dish="flan"]')!.textContent).toContain("−\u2060€6.00");
+  expect(root(el).querySelector('[data-dish="flan"]')!.textContent).not.toContain("€6.00");
   await userEvent.click(cards[0]!);
   expect(button(el).disabled).toBe(true);
   expect(button(el).textContent?.trim()).toBe("Cancel and refund");
@@ -1045,7 +1030,7 @@ it.each([true, false])("does not describe a held ticket as unsent (paper %s)", a
   const el = await mount({ dishes: [held] });
   const line = root(el).querySelector("[data-removal]")!.textContent!;
   expect(line).toContain("Take it off the bill");
-  expect(line).toContain("−\u2060€5.50");
+  expect(line).not.toContain("€5.50");
   expect(line).not.toContain("Not sent");
 });
 
@@ -1094,7 +1079,7 @@ it("explains a changed free dish pairing and lets staff keep a charge", async ()
     preview: async (order) => {
       if (order.length)
         throw Object.assign(new Error(), { code: "tab.free_item_with_dish", reason: "not_listed" });
-      return { prices: { flan: "19.00" }, expectedRefunds: [] };
+      return { expectedRefunds: [] };
     },
   });
   await click(el, '[data-answer="cancel.started_no_charge"]');
@@ -1117,7 +1102,7 @@ it("keeps both unstarted dishes editable after an advance refusal", async () => 
     refunds: { flan: "0.00", soup: "0.00" },
     preview: async (order) => {
       if (order.length === 2) throw { code: "bill.overpaid" };
-      return { prices: { flan: "13.00", soup: "6.00" }, expectedRefunds: [] };
+      return { expectedRefunds: [{ billId: "bill-flan", overpaid: "6.00" }] };
     },
   });
   await click(el, '[data-answer="table.sent_not_started"]');
@@ -1128,304 +1113,111 @@ it("keeps both unstarted dishes editable after an advance refusal", async () => 
   expect(button(el).disabled).toBe(false);
 });
 
-type Quote = Awaited<ReturnType<Dialog["preview"]>>;
-/** One bill paid €14.00 with two discounted set menus: both Soups and the Sirloin were never sent.
- * `quotes` holds the box's amounts by the dishes it was asked to take off; `asked` lists each ask. */
-async function mountLeftOut(
-  quotes: Record<string, () => Promise<Quote>> = {},
-  more: UnservedDish[] = [],
-  changedTable?: Dialog["changedTable"],
-) {
-  const asked: string[] = [];
-  const unsent = (lineId: string, name: string) => ({
-    ...unsentDessert(),
-    lineId,
-    name,
-    billId: "bill",
-  });
-  const box: typeof quotes = {
-    "soup,soup-2,steak": async () => quoteOf("1.00", { soup: null, "soup-2": null, steak: "1.00" }),
-    steak: async () => quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00" }),
-    "steak,soup": async () => quoteOf("7.00", { soup: "6.00", "soup-2": null, steak: "1.00" }),
-    "steak,soup-2": async () => quoteOf("7.00", { soup: null, "soup-2": "6.00", steak: "1.00" }),
-    ...quotes,
-  };
-  const rows = [
-    unsent("soup", "Soup"),
-    unsent("soup-2", "Soup"),
-    unsent("steak", "Sirloin"),
-    ...more.map((row) => ({ ...row, billId: "bill" })),
-  ];
+it.each(["soup", "soup-2"])(
+  "blocks a €7 debt until staff leave %s charged and lets them undo",
+  async (keep) => {
+    const dishes = ["soup", "soup-2", "steak"].map((lineId) => ({
+      ...unsentDessert(),
+      lineId,
+      billId: "bill",
+      name: lineId === "steak" ? "Sirloin" : "Soup",
+    }));
+    const asked: string[][] = [];
+    const el = await mount({
+      dishes,
+      refunds: { soup: "0.00", "soup-2": "0.00", steak: "0.00" },
+      menuBills: ["bill"],
+      defaultReasonId: "house",
+      preview: async (ids) => {
+        asked.push(ids);
+        return {
+          expectedRefunds: [{ billId: "bill", overpaid: ids.length === 3 ? "-7.00" : "7.00" }],
+        };
+      },
+    });
+    const calls = collect(el);
+    await el.updateComplete;
+    const total = () => root(el).querySelector("[aria-live=polite] dl")!;
+    expect(total()?.textContent).toContain("Still to pay");
+    expect(total().textContent).toContain("€7.00");
+    expect(button(el).disabled).toBe(true);
+    expect(asked).toEqual([["soup", "soup-2", "steak"]]);
+    const tap = (key: string) => click(el, `[data-dish="${keep}"] [data-answer="${key}"]`);
+    await tap("cancel.paid_still_charge");
+    expect(total().textContent).toContain("Refund");
+    expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
+    await tap("cancel.off_bill");
+    expect(button(el).disabled).toBe(true);
+    await tap("cancel.paid_still_charge");
+    await click(el, "[data-confirm]");
+    expect(calls).toMatchObject([{ expectedRefunds: [{ billId: "bill", overpaid: "7.00" }] }]);
+    expect(refundOf(calls, keep)).toBeUndefined();
+    expect(refundOf(calls, keep === "soup" ? "soup-2" : "soup")).toBe(true);
+    expect(refundOf(calls, "steak")).toBe(true);
+  },
+);
+
+it("uses the Spanish refund noun for the bill total", async () => {
+  setLocale("es-ES");
+  const el = await mount({ dishes: [dish("flan")] });
+  expect(root(el).querySelector("dt")!.textContent).toBe(es["close_without_paying.total_refund"]);
+});
+it("reserves the total row while the box answers", async () => {
+  const answer = deferred<Awaited<ReturnType<Dialog["preview"]>>>();
   const el = await mount({
-    dishes: rows,
-    refunds: Object.fromEntries(rows.map(({ lineId }) => [lineId, "0.00"])),
-    menuBills: ["bill"],
-    defaultReasonId: "house",
-    changedTable,
-    preview: (order) => {
-      asked.push(order.join());
-      return box[order.join()]!();
-    },
+    dishes: [dish("flan")],
+    menuBills: ["bill-flan"],
+    preview: () => answer.promise,
   });
-  await settled(el);
-  return { el, asked };
-}
-const quoteOf = (overpaid: string, prices: Quote["prices"]): Quote => ({
-  prices,
-  expectedRefunds: [{ billId: "bill", overpaid }],
-});
-async function settled(el: Dialog) {
-  await new Promise((resolve) => setTimeout(resolve));
-  await el.updateComplete;
-}
-const answerOf = (el: Dialog, id: string, answer = "cancel.off_bill") =>
-  root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
-    `[data-dish="${id}"] [data-answer="${answer}"]`,
-  )!;
-
-it("lets staff take off a Soup the box left out as the window opened", async () => {
-  const { el, asked } = await mountLeftOut();
-  const calls = collect(el);
-  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
-  expect(button(el).textContent!.trim()).toBe("Cancel and refund €1.00");
-  for (const id of ["soup", "soup-2"]) {
-    expect(answerOf(el, id)).toMatchObject({ disabled: false, selected: false });
-    expect(answerOf(el, id).hint).toContain("€6.00");
-  }
-  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
-  await settled(el);
-  expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
-  expect(answerOf(el, "soup-2").disabled).toBe(true);
-  expect(asked).toEqual(["soup,soup-2,steak", "steak", "steak,soup"]);
-  await click(el, "[data-confirm]");
-  expect(calls).toMatchObject([
-    {
-      expectedRefunds: [{ billId: "bill", overpaid: "7.00" }],
-      cancellations: [
-        { lineId: "soup-2" },
-        { lineId: "steak", refundHandoff: true },
-        { lineId: "soup", refundHandoff: true },
-      ],
-    },
+  const height = () => root(el).querySelector(".balance")!.getBoundingClientRect().height;
+  expect(root(el).querySelector(".balance wt-placeholder")).toBeNull();
+  const waiting = height();
+  await expect.poll(() => root(el).querySelector(".balance wt-placeholder")).not.toBeNull();
+  const loading = height();
+  const loadingBorder = getComputedStyle(root(el).querySelector(".loading")!).borderTopWidth;
+  answer.resolve({ expectedRefunds: [{ billId: "bill-flan", overpaid: "5.50" }] });
+  await expect.poll(() => root(el).querySelector("dd")?.textContent).toBe("€5.50");
+  expect(height()).toBeGreaterThan(40);
+  expect([waiting, loading]).toEqual([height(), height()]);
+  expect([loadingBorder, getComputedStyle(root(el).querySelector("dl")!).borderTopWidth]).toEqual([
+    "1px",
+    "1px",
   ]);
-  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
 });
-
-const stillCharge = "cancel.paid_still_charge";
-const cardsOf = (el: Dialog, id: string) =>
-  [...root(el).querySelectorAll<HTMLElement>(`[data-dish="${id}"] [data-answer]`)].map(
-    (card) => card.dataset.answer,
-  );
-
-it("keeps both cards of a left-out Soup once it is taken off, so it can be taken back", async () => {
-  const { el } = await mountLeftOut();
-  const total = () => button(el).textContent!.trim();
-  const both = ["cancel.off_bill", stillCharge];
-  const tap = async (id: string, answer: string) => {
-    const card = answerOf(el, id, answer);
-    pastEarlyPress();
-    await userEvent.click(page.elementLocator(card));
-    await el.updateComplete;
-    expect(answerOf(el, id, answer)).toBe(card);
-    expect(root(el).activeElement).toBe(card);
-    await settled(el);
-    expect(root(el).activeElement).toBe(card);
-    expect(card.selected).toBe(true);
-    expect(cardsOf(el, "soup")).toEqual(both);
-    expect(cardsOf(el, "soup-2")).toEqual(both);
-    // The Sirloin never went back to being charged.
-    expect(cardsOf(el, "steak")).toEqual([]);
-  };
-  await tap("soup", "cancel.off_bill");
-  expect(total()).toBe("Cancel and refund €7.00");
-  expect(answerOf(el, "soup").hint).toContain("€6.00");
-  expect(answerOf(el, "soup", stillCharge)).toMatchObject({ selected: false, hint: "€0.00" });
-  await tap("soup", stillCharge);
-  expect(total()).toBe("Cancel and refund €1.00");
-  expect(answerOf(el, "soup").selected).toBe(false);
-  await tap("soup-2", "cancel.off_bill");
-  expect(total()).toBe("Cancel and refund €7.00");
-  expect(answerOf(el, "soup").disabled).toBe(true);
-});
-
-it("shows a taken-off Soup as a plain line again once the dishes are read again", async () => {
-  const { el } = await mountLeftOut();
-  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
-  await settled(el);
-  el.preview = async () => quoteOf("7.00", { soup: "6.00", "soup-2": "0.00", steak: "1.00" });
-  el.dishes = el.dishes.map((row) => ({ ...row, billRevision: 8 }));
-  await settled(el);
-  await settled(el);
-  for (const { lineId } of el.dishes) expect(cardsOf(el, lineId)).toEqual([]);
-});
-
-it("keeps the extra still-charge card of a sent dish once another answer is chosen", async () => {
-  let leaveOut = true;
-  const { el } = await mountLeftOut(
-    {
-      "steak,flan": async () =>
-        quoteOf("4.00", {
-          soup: null,
-          "soup-2": null,
-          steak: "1.00",
-          flan: leaveOut ? null : "3.00",
-        }),
-    },
-    [dish("flan", "fired")],
-  );
-  const own = ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"];
-  expect(cardsOf(el, "flan")).toEqual(own);
-  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
-  await settled(el);
-  expect(answerOf(el, "flan", stillCharge).selected).toBe(true);
-  leaveOut = false;
-  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
-  await settled(el);
-  expect(answerOf(el, "flan", "table.sent_not_started").selected).toBe(true);
-  expect(cardsOf(el, "flan")).toEqual([...own, stillCharge]);
-});
-
-const sentCards = ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"];
-
-it("lets staff go back to still charging a sent dish after tapping Not started yet", async () => {
-  let leaveOut = true;
-  const { el } = await mountLeftOut(
-    {
-      "steak,flan": async () =>
-        leaveOut
-          ? quoteOf("1.00", { soup: null, "soup-2": null, steak: "1.00", flan: null })
-          : quoteOf("4.00", { soup: null, "soup-2": null, steak: "1.00", flan: "3.00" }),
-    },
-    [dish("flan", "fired"), dish("croquetas", "fired")],
-  );
-  const tap = async (answer: string, total: string) => {
-    const card = answerOf(el, "flan", answer);
-    pastEarlyPress();
-    await userEvent.click(page.elementLocator(card));
-    await settled(el);
-    expect(answerOf(el, "flan", answer)).toBe(card);
-    expect(root(el).activeElement).toBe(card);
-    expect(card.selected).toBe(true);
-    expect(cardsOf(el, "flan")).toEqual([...sentCards, stillCharge]);
-    expect(cardsOf(el, "croquetas")).toEqual(sentCards);
-    expect(button(el).textContent!.trim()).toBe(`Cancel and refund ${total}`);
-  };
-  await click(el, '[data-dish="croquetas"] [data-answer="cancel.started_charge"]');
-  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
-  await settled(el);
-  leaveOut = false;
-  await tap(stillCharge, "€1.00");
-  await tap("table.sent_not_started", "€4.00");
-  expect(answerOf(el, "flan", "table.sent_not_started").hint).toContain("€3.00");
-  expect(answerOf(el, "flan", stillCharge)).toMatchObject({ selected: false, hint: "€0.00" });
-  await tap(stillCharge, "€1.00");
-  await tap("cancel.started_charge", "€1.00");
-  el.dishes = el.dishes.map((row) => ({ ...row, billRevision: 8 }));
-  await settled(el);
-  await settled(el);
-  expect(cardsOf(el, "flan")).toEqual(sentCards);
-});
-
-it("does not keep a sent dish's still-charge card that was shown but never chosen", async () => {
-  const { el } = await mountLeftOut(
-    {
-      steak: async () =>
-        quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00", flan: null }),
-      "steak,soup": async () =>
-        quoteOf("7.00", { soup: "6.00", "soup-2": null, steak: "1.00", flan: "3.00" }),
-    },
-    [dish("flan", "fired")],
-  );
-  expect(cardsOf(el, "flan")).toEqual([...sentCards, stillCharge]);
-  await click(el, '[data-dish="flan"] [data-answer="cancel.started_charge"]');
-  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
-  await settled(el);
-  expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
-  expect(cardsOf(el, "flan")).toEqual(sentCards);
-});
-
-it.each([
-  ["leaves out the Sirloin too", async () => quoteOf("0.00", { soup: "6.00", steak: null })],
-  ["cannot answer", () => Promise.reject(new Error())],
-])("asks once more and keeps the first amounts when the box %s", async (_what, second) => {
-  const { el, asked } = await mountLeftOut({ steak: second });
-  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
-  expect(button(el).textContent!.trim()).toBe("Cancel and refund €1.00");
-  expect(button(el).disabled).toBe(false);
-  expect(answerOf(el, "soup").disabled).toBe(true);
-  expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
-});
-
-it("asks only once when the box leaves every chosen dish out", async () => {
-  const { el, asked } = await mountLeftOut({
-    "soup,soup-2,steak": async () => quoteOf("0.00", { soup: null, "soup-2": null, steak: null }),
-    "": async () => quoteOf("0.00", { soup: null, "soup-2": null, steak: null }),
+it("keeps keyboard focus above the pinned total row", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const dishes = Array.from({ length: 6 }, (_, i) => ({
+    ...dish(String(i), "fired"),
+    billId: "bill",
+  }));
+  const el = await mount({
+    dishes,
+    refunds: Object.fromEntries(dishes.map((d) => [d.lineId, "3.00"])),
   });
-  expect(asked).toEqual(["soup,soup-2,steak"]);
-  expect(button(el).textContent!.trim()).toBe("Cancel");
-});
-
-it.each([
-  ["cancel.started_no_charge", "€6.00", true],
-  ["cancel.started_charge", "€1.00", false],
-])("keeps what staff tapped when the second answer arrives late (%s)", async (tap, total, off) => {
-  let arrive!: (quote: Quote) => void;
-  const { el, asked } = await mountLeftOut(
-    {
-      steak: () => new Promise((resolve) => (arrive = resolve)),
-      "steak,flan": async () =>
-        quoteOf("6.00", { soup: "4.00", "soup-2": "4.00", steak: "1.00", flan: "5.00" }),
-    },
-    [dish("flan", "started")],
+  await slidIn(slideOf(el).sheet);
+  const answers = [
+    ...root(el).querySelectorAll<HTMLElement>('[data-answer="cancel.started_no_charge"]'),
+  ];
+  const last = answers[3]!;
+  for (const tile of answers) if (tile !== last) tile.click();
+  await el.updateComplete;
+  last.closest('[role="group"]')!.scrollIntoView({ block: "end", behavior: "instant" });
+  await userEvent.click(last);
+  await el.updateComplete;
+  expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    root(el).querySelector("dl")!.getBoundingClientRect().top,
   );
-  await click(el, `[data-dish="flan"] [data-answer="${tap}"]`);
-  await settled(el);
-  arrive(quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00", flan: "3.00" }));
-  await settled(el);
-  expect(answerOf(el, "flan", tap).selected).toBe(true);
-  expect(button(el).textContent!.trim()).toBe(`Cancel and refund ${total}`);
-  expect(answerOf(el, "soup").hint).toContain(off ? "€4.00" : "€6.00");
-  expect(asked).toEqual(["soup,soup-2,steak", "steak", ...(off ? ["steak,flan"] : [])]);
-});
-
-it.each([
-  ["passes on that the table changed", "party.out_of_date", undefined, 1],
-  ["passes on that the table was closed elsewhere", "party.not_open", undefined, 1],
-  ["keeps any other refusal quiet", "tab.free_item_with_dish", undefined, 0],
-  [
-    "stays quiet once staff changed what comes off",
-    "party.out_of_date",
-    '[data-dish="flan"] [data-answer="cancel.started_no_charge"]',
-    0,
-  ],
-  ["stays quiet once Finish was pressed", "party.out_of_date", "[data-confirm]", 0],
-  ["stays quiet once Finish's answer was lost", "party.not_open", "[data-confirm]", 0, true],
-])("when the second answer is refused, %s", async (_what, code, tap, times, lost = false) => {
-  let refuse!: (error: unknown) => void;
-  const changed = vi.fn<NonNullable<Dialog["changedTable"]>>(async () => {});
-  const { el, asked } = await mountLeftOut(
-    {
-      steak: () => new Promise((_resolve, reject) => (refuse = reject)),
-      "steak,flan": async () =>
-        quoteOf("6.00", { soup: "4.00", "soup-2": "4.00", steak: "1.00", flan: "5.00" }),
-    },
-    tap?.includes("flan") ? [dish("flan", "started")] : [],
-    changed,
+  const cards = [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(root(el).querySelector("dl")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    button(el).getBoundingClientRect().top,
   );
-  const calls = collect(el);
-  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
-  if (tap) await click(el, tap);
-  expect(calls).toHaveLength(tap === "[data-confirm]" ? 1 : 0);
-  expect(asked).toHaveLength(tap?.includes("flan") ? 3 : 2);
-  if (lost) {
-    el.busy = true;
-    await el.updateComplete;
-    Object.assign(el, { busy: false, confirmationLocked: true });
-    await el.updateComplete;
-    expect(button(el).disabled).toBe(false);
+  cards[0]!.shadowRoot!.querySelector("button")!.focus();
+  for (const card of cards) {
+    expect(root(el).activeElement).toBe(card);
+    expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      root(el).querySelector("dl")!.getBoundingClientRect().top - 4,
+    );
+    await userEvent.tab();
   }
-  const error = { code, partyId: "v1" };
-  refuse(error);
-  await settled(el);
-  expect(changed.mock.calls).toEqual(Array.from({ length: times }, () => [error]));
 });

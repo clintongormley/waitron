@@ -1574,7 +1574,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         selected: [{ lineId: soup!.id, quantity: soup!.quantity }],
       },
     );
-    expect.soft(quote.json).toEqual({ overpaid: "6.00", prices: { [soup!.id]: "6.00" } });
+    expect.soft(quote.json).toEqual({ overpaid: "6.00" });
     const confirmed = await confirm(p);
     const cancellations = confirmed.cancellations
       .filter((item) => item.lineId === soup!.id)

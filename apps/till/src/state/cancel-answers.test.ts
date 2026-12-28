@@ -2,7 +2,7 @@ import * as rules from "./cancel-answers.js";
 // Layer: the pure rules behind Cancel…: which answers a sent dish offers, what each does to the
 // bill and its amount, and the quantity and refund checks.
 import { describe, expect, it } from "vitest";
-import { formatMoney, type Decimal, type PendingDiscountView } from "@waitron/shared";
+import { formatMoney, type Decimal } from "@waitron/shared";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import {
   cancelAnswers,
@@ -338,9 +338,6 @@ describe("the window's options, moved unchanged", () => {
 const answerFacts = (over: Partial<CancelAnswerFacts> = {}): CancelAnswerFacts => ({
   ...facts(),
   preparationStarted: false,
-  price: { totals: { "dish-1": "10.00" }, quantity: "3" },
-  discounts: [],
-  setMenuDishes: new Map(),
   ...over,
 });
 const summary = (
@@ -365,16 +362,16 @@ describe("cancelAnswers", () => {
   it("never fired: takes it off the bill", () => {
     expect(summary({})).toEqual({
       asksStarted: false,
-      answers: [["cancel.off_bill", "€10.00", "none", "remove_charge", undefined]],
+      answers: [["cancel.off_bill", undefined, "none", "remove_charge", undefined]],
     });
   });
   it("fired and not started, unpaid: the three answers carry the kitchen's answer", () => {
     expect(summary({ consent: fired(read()) })).toEqual({
       asksStarted: true,
       answers: [
-        ["table.sent_not_started", "€10.00", "none", "remove_charge", false],
-        ["cancel.started_charge", "€0.00", "optional", "keep_charge", true],
-        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", true],
+        ["table.sent_not_started", undefined, "none", "remove_charge", false],
+        ["cancel.started_charge", undefined, "optional", "keep_charge", true],
+        ["cancel.started_no_charge", undefined, "required", "remove_charge", true],
       ],
     });
   });
@@ -382,8 +379,8 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: read("open", "started") })).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel.started_charge", "€0.00", "optional", "keep_charge", undefined],
-        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", undefined],
+        ["cancel.started_charge", undefined, "optional", "keep_charge", undefined],
+        ["cancel.started_no_charge", undefined, "required", "remove_charge", undefined],
       ],
     });
   });
@@ -391,8 +388,8 @@ describe("cancelAnswers", () => {
     expect(summary({ consent: fired(read()), preparationStarted: true })).toEqual({
       asksStarted: false,
       answers: [
-        ["cancel.started_charge", "€0.00", "optional", "keep_charge", true],
-        ["cancel.started_no_charge", "€10.00", "required", "remove_charge", true],
+        ["cancel.started_charge", undefined, "optional", "keep_charge", true],
+        ["cancel.started_no_charge", undefined, "required", "remove_charge", true],
       ],
     });
   });
@@ -457,99 +454,10 @@ describe("cancelAnswers", () => {
   });
 });
 
-describe("what the bill loses", () => {
-  const unpaidRow = (cancelled: Record<string, string> = {}) => {
-    const base = read();
-    return {
-      ...base,
-      context: {
-        ...base.context,
-        components: rowIds.map((lineId, i) => ({
-          ...base.context.components[0]!,
-          id: `ticket-${i + 1}`,
-          lineId,
-          quantity: "1.000",
-          kitchenQuantity: "1.000",
-          cancelledQuantity: cancelled[lineId] ?? "0.000",
-        })),
-      },
-    };
-  };
-  const amount = (over: Partial<CancelAnswerFacts>, quantity: string) =>
-    money(
-      cancelAnswers(answerFacts(over), { quantity, preparationStarted: null }).answers[0]!.amount,
-    );
-  const rowPrice = {
-    totals: { "dish-1": "10.00", "dish-2": "10.00", "dish-3": "11.50" },
-    quantity: "3",
-  };
-
-  it("a row gives up its last portions, as the box does", () => {
-    expect(amount({ consent: unpaidRow(), lineIds: rowIds, price: rowPrice }, "1")).toBe("€11.50");
-    expect(amount({ consent: unpaidRow(), lineIds: rowIds, price: rowPrice }, "2")).toBe("€21.50");
-  });
-  it("a row skips a portion already cancelled with its charge kept", () => {
-    const consent = unpaidRow({ "dish-3": "1.000" });
-    expect(amount({ consent, lineIds: rowIds, price: rowPrice }, "1")).toBe("€10.00");
-  });
-  it("a single line taken whole loses its total", () => {
-    expect(amount({ price: { totals: { "dish-1": "10.00" }, quantity: "3" } }, "3")).toBe("€10.00");
-  });
-  it("a single line's share shows when it comes out in whole cents", () => {
-    expect(amount({ price: { totals: { "dish-1": "9.00" }, quantity: "3" } }, "1")).toBe("€3.00");
-  });
-  it("an inexact share has no amount", () => {
-    expect(
-      amount({ price: { totals: { "dish-1": "10.00" }, quantity: "3" } }, "1"),
-    ).toBeUndefined();
-  });
-  it("a dish holding a held discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
-      {
-        lines: [{ lineId: "dish-1", takes: "1.00" }],
-        target: { kind: "line", lineId: "dish-1" },
-        percentBp: null,
-      },
-    ];
-    expect(amount({ discounts }, "3")).toBeUndefined();
-  });
-  it("a dish holding a discount given on it and another line together, named by the other, has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lines" | "target">[] = [
-      {
-        lines: [
-          { lineId: "dish-0", takes: "1.00" },
-          { lineId: "dish-1", takes: "1.00" },
-        ],
-        target: { kind: "line", lineId: "dish-0" },
-      },
-    ];
-    expect(amount({}, "3")).toBe("€10.00");
-    expect(amount({ discounts }, "3")).toBeUndefined();
-  });
-  it("a set-menu dish has no amount", () => {
-    expect(amount({ setMenuDishes: new Map([["dish-1", {}]]) }, "3")).toBeUndefined();
-  });
-  it("a bill with a whole-bill percentage discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
-      { lines: [], target: { kind: "bill" }, percentBp: 1000 },
-    ];
-    expect(amount({ discounts }, "3")).toBeUndefined();
-  });
-  it("a bill with a whole-bill fixed-amount discount has no amount", () => {
-    const discounts: Pick<PendingDiscountView, "lines" | "target" | "percentBp">[] = [
-      { lines: [], target: { kind: "bill" }, percentBp: null },
-    ];
-    expect(amount({ discounts }, "3")).toBeUndefined();
-  });
-  it("no price known, no amount", () => {
-    expect(amount({ price: undefined }, "3")).toBeUndefined();
-  });
-});
-
-it("offers only answers valid for every selected row and omits uncertain reductions", () => {
+it("offers only answers valid for every selected row without prices", () => {
   const queued = answerFacts({ consent: fired(read()) });
   const started = answerFacts({ consent: read("open", "started") });
-  const held = answerFacts({ consent: read(), price: undefined });
+  const held = answerFacts({ consent: read() });
   const choices = (...rows: CancelAnswerFacts[]) =>
     rules
       .selectedAnswers(rows)
@@ -560,13 +468,13 @@ it("offers only answers valid for every selected row and omits uncertain reducti
         a.choice.preparationStarted,
       ]);
   expect(choices(queued, queued)).toEqual([
-    ["table.sent_not_started", "none", 20, false],
-    ["cancel.started_charge", "optional", 0, true],
-    ["cancel.started_no_charge", "required", 20, true],
+    ["table.sent_not_started", "none", undefined, false],
+    ["cancel.started_charge", "optional", undefined, true],
+    ["cancel.started_no_charge", "required", undefined, true],
   ]);
   expect(choices(started, queued)).toEqual([
-    ["cancel.started_charge", "optional", 0, true],
-    ["cancel.started_no_charge", "required", 20, true],
+    ["cancel.started_charge", "optional", undefined, true],
+    ["cancel.started_no_charge", "required", undefined, true],
   ]);
   expect(choices(held, started)).toEqual([
     ["cancel.started_no_charge", "required", undefined, true],

@@ -677,11 +677,6 @@ export class TableOrderSentDishes {
         lineId: slice.row.lineId,
         ...lineIds,
         ...(started ? { preparationStarted: true } : {}),
-        // The bill's discounts and set menus are known only at the lines' revision.
-        ...(this.options.shownBill()?.revision === this.#host.revision &&
-        members.every((member) => this.#sentOrderLine(member) !== undefined)
-          ? { amountsKnown: true }
-          : {}),
       } satisfies CancelItemDetail);
     } else {
       this.options.sentStationAsking = pending;

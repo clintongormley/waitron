@@ -660,7 +660,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
-  it("works the amounts out again from the bill read again after a changed read", async () => {
+  it("keeps choices unpriced after a changed read", async () => {
     let changed = false;
     const cancelItem = vi.fn(async () => {
       changed = true;
@@ -683,7 +683,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount");
-    expect(amount()).toBe("−\u2060€30.00");
+    expect(amount()).toBeNull();
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
@@ -691,10 +691,11 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .poll(() => sheetRefusal(stepSheet(el)))
       .toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
-    expect(amount()).toBe("−\u2060€24.00");
+    expect(cancelSheet(el)!.consent!.billRevision).toBe(2);
+    expect(amount()).toBeNull();
   });
 
-  it("works the amounts out with the bill's held discounts, showing none under a whole-bill percentage", async () => {
+  it("shows no prices under a whole-bill percentage", async () => {
     const tenPercent: PendingDiscountView = {
       id: "d-10",
       lines: [],
@@ -718,16 +719,11 @@ describe("a table's sent dish cancels in a step sheet", () => {
         .mockResolvedValue([{ ...tabBill, revision: 1, discounts: [tenPercent] }, checkBill]),
     });
     await openCancelSheet(el);
-    expect(cancelSheet(el)!.amounts).toEqual({
-      price: { totals: { "line-1": "30.00" }, quantity: "1.000" },
-      discounts: [tenPercent],
-      setMenuDishes: new Map(),
-    });
     expect(
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount"),
-    ).toBe("");
+    ).toBeNull();
   });
 
   it("shows no amount on opening while the bill's summary is not held", async () => {
@@ -740,8 +736,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const answer = cancelSheet(el)!.shadowRoot!.querySelector(
       '[data-answer="cancel.started_no_charge"]',
     )!;
-    expect(cancelSheet(el)!.amounts).toBeUndefined();
-    expect(answer.getAttribute("amount")).toBe("");
+    expect(answer.getAttribute("amount")).toBeNull();
   });
 
   it("shows no amount on opening while the bill's summary held is older than its lines", async () => {
@@ -753,8 +748,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const answer = cancelSheet(el)!.shadowRoot!.querySelector(
       '[data-answer="cancel.started_no_charge"]',
     )!;
-    expect(cancelSheet(el)!.amounts).toBeUndefined();
-    expect(answer.getAttribute("amount")).toBe("");
+    expect(answer.getAttribute("amount")).toBeNull();
   });
 
   it("shows no amount on opening when the cancel reads a later revision than the bill's lines and summary", async () => {
@@ -770,8 +764,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const answer = cancelSheet(el)!.shadowRoot!.querySelector(
       '[data-answer="cancel.started_no_charge"]',
     )!;
-    expect(cancelSheet(el)!.amounts).toBeUndefined();
-    expect(answer.getAttribute("amount")).toBe("");
+    expect(answer.getAttribute("amount")).toBeNull();
   });
 
   it("opens no sheet, saying the dish changed, when the dish's cancel read finds it on another bill", async () => {
@@ -829,14 +822,11 @@ describe("a table's sent dish cancels in a step sheet", () => {
       getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1, setMenus }, checkBill]),
     });
     await openCancelSheet(el);
-    expect(cancelSheet(el)!.amounts?.setMenuDishes).toEqual(
-      new Map([["line-1", { setMenuId: "set-menu-1", price: "6.00", name: "Set menu" }]]),
-    );
     expect(
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount"),
-    ).toBe("");
+    ).toBeNull();
   });
 
   // After the change the cancel reads revision 3; an edit landing between the reads leaves the
@@ -880,7 +870,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       cancelSheet(el)!
         .shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]')!
         .getAttribute("amount");
-    expect(amount()).toBe("−\u2060€30.00");
+    expect(amount()).toBeNull();
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
@@ -889,8 +879,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
     expect(getCancellation).toHaveBeenCalledTimes(2);
-    expect(cancelSheet(el)!.amounts).toBeUndefined();
-    expect(amount()).toBe("");
+    expect(amount()).toBeNull();
   });
 
   it.each(["still lists every portion of the row", "cannot be read again"] as const)(
