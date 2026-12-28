@@ -4602,29 +4602,39 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   heading and says "These settings could not be loaded." (No frame for the field errors, the
   refusals, the sign-in or the failed reads; lane P's read, not an owner decision.) The drawing's
   sentence under the switch about codes already printed is not built, because the label never
-  mentions paying. "Needs phone payment" and "Terrace will stop taking orders from phones." are
-  drawn but not built yet (A2375). The page lists the zones under "Orders from phones", with no
-  column chooser. Once a zone is on, a third column, **Orders to accept**, names the device or "Any
-  till, alert after 90 seconds", with "—" for a zone that is not on. A phone row ends in On, Off or
-  what is missing, and the grey line of a zone that is on, also while it needs Cloud, says "First
-  orders: Counter till" (owner, 26 Dec 2026 11:18). The wide table's column keeps **Orders to
-  accept**. A zone's window offers **Off** and **On** (owner, 27 Dec 2026: "i think we should remove
-  that flag and just use "approve first order" instead"). While Off is chosen it says "Codes on
-  these tables only open the menu." On shows a required list of devices, "First orders are accepted
-  on", each with its profile's name under it and Any till last. Very large orders, and orders at a
-  table that has paid, go to the same device. The list starts on the device the zone kept, else the
-  one all the other zones that are on use, else the only one offered; otherwise it is empty. It
-  never starts on Any till, unless the zone is already on that way (not an owner decision). Saving
-  with none chosen says "Choose where orders are accepted." under the list (no frame). A zone that
-  cannot be on yet says why, with the hollow dot: "Needs Cloud", "Paid before sending" or "No
-  tables". The window of a zone paid before sending has one sentence, Back, and **Change how [zone]
-  is paid** in teal; Save or Cancel there returns to the zone's window (lane P's design pass, passed
-  on by the watcher, 25 Dec 2026 23:22; not an owner decision). A zone that is off and has no tables
-  opens its floor plan; one that is on keeps its own window, so it can always be turned off (the
-  watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the list says "No zones yet."
-  above **Departments** (no frame; lane P's read, not an owner decision). **Print codes…**
-  is the page's teal button once a zone is on, and prints only zones that are on. With no online
-  address, "To let guests order" (owner, 26 Dec 2026 11:18) and
+  mentions paying. Turning the switch off shows, before Save, one line for each zone that is on and
+  paid before sending: "Terrace will stop taking orders from phones.", in ordinary ink, 12 px under
+  the switch and 28 px above the limits, and read out when it appears (the measurements and the
+  reading out: lane P's read, not owner decisions). The page lists the zones under "Orders from
+  phones", with no column chooser. Once a zone is on, a third column, **Orders to accept**, names
+  the device or "Any till, alert after 90 seconds", with "—" for a zone that is not on. A phone row
+  ends in On, Off or what is missing, and the grey line of a zone that is on, also while it needs
+  Cloud, says "First orders: Counter till" (owner, 26 Dec 2026 11:18). The wide table's column keeps
+  **Orders to accept**. A zone's window offers **Off** and **On** (owner, 27 Dec 2026: "i think we
+  should remove that flag and just use "approve first order" instead"). While Off is chosen it says
+  "Codes on these tables only open the menu." On shows a required list of devices, "First orders are
+  accepted on", each with its profile's name under it and Any till last. Very large orders, and
+  orders at a table that has paid, go to the same device. The list starts on the device the zone
+  kept, else the one all the other zones that are on use, else the only one offered; otherwise it is
+  empty. It never starts on Any till, unless the zone is already on that way (not an owner
+  decision). Saving with none chosen says "Choose where orders are accepted." under the list (no
+  frame). A zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", "Needs phone
+  payment" or "No tables". On a phone, a long status wraps at the right of the row, so the zone's
+  name keeps its words whole. A zone paid before sending needs phone payment. Without it the zone
+  keeps its choice, its codes only open the menu, and its window says "Terrace is paid before the
+  order is sent. Guests cannot pay from their phones." over equal answers (Button row): **Turn on
+  phone payment in every zone**, which saves at once and then shows the zone's ordinary window, and
+  **Change how Terrace is paid**; Save or Cancel there returns to the zone's window. While SumUp or
+  email is missing, "To let guests pay from their phones" and **Connect SumUp**, **Set up email** or
+  both stand in place of the first answer, then the shared "or" line. While the payment settings are
+  not known, the row shows "—". A refusal is the red line above Back, and without the right the
+  first answer reads **Sign in for this action** (no frame). (The sentence: the A2373 spec; the
+  wrapping, the "—", the refusal and the sign-in: lane P's read; not owner decisions.) A zone that
+  is off and has no tables opens its floor plan; one that is on keeps its own window, so it can
+  always be turned off (the watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the
+  list says "No zones yet." above **Departments** (no frame; lane P's read, not an owner decision).
+  **Print codes…** is the page's teal button once a zone is on, and prints only zones that are on.
+  With no online address, "To let guests order" (owner, 26 Dec 2026 11:18) and
   **Connect to Cloud**, or **Cloud services** once connected, stand in its place from the first
   visit, and **Replace codes…** is not offered. **Replace codes…** opens a window like Print's, with
   **Zone** and then **Tables**, both with the red star, which the drawings lack. It lists All zones
@@ -4665,14 +4675,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   where the table is a whole number without a leading zero; "01" prints at the size of a name. Long
   lines break between words. A character Noto Sans Bold lacks prints as a receipt prints it, "?" at
   worst. The code is 39.4 mm wide on 80 mm paper and 33.8 mm on 58 mm paper at 203 dpi, and 38.1 mm
-  at 180 dpi, always in whole dots, with four white squares around it. While guests can order in a
-  zone, turning on Pay before sending in the zone's window is refused in red under that switch:
-  "Guests can order from their phones in this zone." Switching a zone to counter service sets its
-  ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner decision). The page stays hidden
-  until guests can order (the watcher, 23 Dec 2026 10:13, of the window it replaces; not an owner
-  decision). (The label built in #6977; the page's first part in #7114; the device and the cutting
-  lines in #7295; Off and On in #7529; the "In every zone" card in #7307; choosing the tables to
-  replace, and the two headings, in #7331.)
+  at 180 dpi, always in whole dots, with four white squares around it. Pay before sending can be
+  turned on in a zone taking phone orders only while guests can pay from their phones; otherwise it
+  is refused in red under that switch: "Guests can order from their phones in this zone." Switching
+  a zone to counter service sets its ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner
+  decision). The page stays hidden until guests can order (the watcher, 23 Dec 2026 10:13, of the
+  window it replaces; not an owner decision). (The label built in #6977; the page's first part in
+  #7114; the device and the cutting lines in #7295; Off and On in #7529; the "In every zone" card in
+  #7307; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
+  paid before sending in #7635.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
@@ -4684,12 +4695,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   rows); the column chooser sits above the table at the right, and Way is always shown (Tables and
   their filters); the status is a dot and a word; numbers are centred with − and +; required fields
   carry the red star; Save is grey until something changes. "Today" replaces "Times", because the
-  row shows today's hours, with Menu and Today on one line per period. On a phone, the grey line
-  under the name gives the counter, the limit, each period's menu and hours, and when it is paid
-  (these two, lane P's reads, not an owner decision). The page and the period editor's Online menu
-  stay hidden until guests can order (the watcher, 23 Dec 2026 08:58; not an owner decision). Online
-  menu then shows only in the department that takes collection orders (owner, 27 Dec 2026: "If it's
-  turned off there, we should disable that"; A2522, #7521). Copy
+  row shows today's hours, with Menu and Today on one line per period. In the Paid column, Table QR
+  codes shows "At the end", "When ordering", or both, one per line, joined with a comma on a phone.
+  On a phone, the grey line under the name gives the counter, the limit, each period's menu and
+  hours, and when it is paid (these two, lane P's reads, not an owner decision). The page and the
+  period editor's Online menu stay hidden until guests can order (the watcher, 23 Dec 2026 08:58;
+  not an owner decision). Online menu then shows only in the department that takes collection orders
+  (owner, 27 Dec 2026: "If it's turned off there, we should disable that"; A2522, #7521). Copy
   link and QR code are not built yet.
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov. Set aside: the approval
@@ -5395,12 +5407,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Ordering at a table that pays first, on the guest's phone:** lane P's
   `~/waitron-campaign-p/designs/a2375/` frames 1 to 8, 10, 14 and 16,
   and `~/waitron-campaign-p/designs/a2375-sold-out/` frames 4 and 5, except that the sum in frame 4
-  includes the tip. Built in #7410 (A2375). No guest can use it yet: these rooms show only the menu until
-  pull request 2. **Your order**'s button, and the one in its sheets, is "Pay €34.50" («Pagar 34,50
-  €»), or **Send order** («Enviar pedido») when a waiter must accept first. The waiting order then
-  says "Waiting for a waiter to accept your order. Then you pay." («Esperando a que un camarero
-  acepte tu pedido. Después, pagas.») After Accept the same place says "Order accepted. Pay to send
-  it to the kitchen." («Pedido aceptado. Paga para enviarlo a cocina.»), with **Change order** above
+  includes the tip. Built in #7410 (A2375). No guest can use it yet. **Your order**'s button, and
+  the one in its sheets, is "Pay €34.50" («Pagar 34,50 €»), or **Send order** («Enviar pedido») when
+  a waiter must accept first. The waiting order then says "Waiting for a waiter to accept your
+  order. Then you pay." («Esperando a que un camarero acepte tu pedido. Después, pagas.») After
+  Accept the same place says "Order accepted. Pay to send it to the kitchen." («Pedido aceptado.
+  Paga para enviarlo a cocina.»), with **Change order** above
   a filled Pay. When staff press Pay on the till and the order has changed since it was accepted, it waits for a waiter again. An open tip page closes, and **Our order** says "Waiting for a waiter to accept your order. Then you pay." with the dishes that are left, their new prices, the new total and **Change order**. Pay returns with the new amount only after Accept. Between that sentence and the dishes, in the look of the Paid page's lists but set left, 16 px above and below, it says "No longer available" («Ya no está disponible», or «Ya no están disponibles» for more than one; one weighed dish is one) in bold, with the names of the dishes that went, as "Roast pepper × 2, Soup". "The total has changed to €8.00." («El total ha cambiado a 8,00 €.») follows in bold, or stands there alone when no dish went, only when a dish that stays has another price than when the guest ordered it and the total differs from the one the guest first sent. When a dish went and the other prices are the same, that line is left out, because the missing dish explains the total. When prices changed but the total did not, nothing is said and the new prices stand beside their dishes. These lines stay after Accept and after a reload, follow a second change, and are read out with the sentence. When a dish now declares an allergen the guest gave and the phone had not shown it, the order closes instead: **Your order** opens with its dishes and the guest's answers kept, and the sheet "Contains a selected allergen" opens by itself. Nothing is sent until the guest presses its button. While an order waits there, a bill with nothing on it is not shown; otherwise it
   says "Nothing ordered yet". Pay opens the tip and email page of "Paying a table's bill by phone",
   without the choice of what to pay. On every paying page Back names the page it opens: "‹ Your
@@ -5634,26 +5646,44 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   this page, a row of several and its first tick, a set menu, a weighed dish paid whole, "‹ Choose
   dishes", the part's price left out under a discount, the phone's own sum when the box does not
   answer, and the wide layout.
-  **Splitting a bill equally by phone:** `mockups/2026-12-22-online-ordering/` `s7`. Spec:
+  **Splitting a bill equally by phone:** `mockups/2026-12-22-online-ordering/` `s7`. The tip on each
+  guest's page: `~/waitron-campaign-p/designs/a2277-tip/pictures/`, 01 to 12. Spec:
   `2026-12-22-online-ordering-design.md` §6. Design approved by the owner 22 Dec 2026. **Split
-  equally** («Dividir a partes iguales») is a row on **Pay**, left out when less than €0.02 is
-  owed. The first guest sets the split up: "€120.00 to pay" under the title, "How many people?"
-  with − n + from 2, starting at the guests seated, "Tip for the whole table?" with the tip
-  pills, then **Each share**, **Tip each** and, in bold, **Each pays**, with a line between
-  them, and **Continue**. Everyone then has the same page: "4 left to pay · €120.00" with
-  **Change** at its right, "How many are you paying for?" from 1 to everyone left, **Your
-  share** or **Your shares** in bold, and **Pay** and **Tip included** side by side, both of
-  which can be changed. Pay above the share makes the rest tip; below it, the tip is 0.00 and
-  the guest still counts as having paid (owner, 27 Dec 2026 18:17, "Yes, land it (Recommended)",
+  equally** («Dividir a partes iguales») is a row on **Pay**, left out when less than €0.02 is owed.
+  The first guest sets the split up: "€120.00 to pay" under the title, "How many people?" with − n +
+  from 2, starting at the guests seated, "Tip for the whole table?" with the tip pills, then **Each
+  share**, **Tip each** and, in bold, **Each pays**, with a line between them, and **Continue**.
+  With No, only **Each share** shows. Everyone then has the same page: "4 left to pay · €120.00"
+  with **Change split** («Cambiar la división») at its right, "How many are you paying for?" from 1
+  to everyone left, and **Your share** or **Your shares** in bold. When the table chose a tip, a row
+  like it follows: "Tip" («Propina») at the left, this guest's tip at the right on the same edge and
+  in the same figures, in regular weight, and **Change** («Cambiar») under the amount, 44 px to tap.
+  That Change puts **Pay** and **Tip included** side by side in place of the row, both of which can
+  be changed. When the table chose none, or there is nothing left of its tip, "Add a tip?"
+  («¿Quieres dejar propina?») asks each guest with the tip pills, none chosen beforehand; **Other**
+  shows Pay and Tip included under them, Tip included empty, and the box with the focus stands clear
+  of the bar with Pay. Pay works without an answer. An answer stays when the table chooses a tip
+  later, and when the guest saves **Change split**. No row ever says "No tip" or €0.00. The button
+  always shows the total with the tip. If the table typed an amount, no guest's tip on the phone
+  starts above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the
+  others' rows still say €2.50; if one gives more, the others' go down, and can come back up to
+  €2.50. **Change split** with another number of people divides the amount again by everybody in the
+  split, those who have paid since it started included. A share refunded in full puts its people
+  back among those left to pay. Pay above the share makes the rest tip; below it, the tip is 0.00
+  and the guest still counts as having paid (owner, 27 Dec 2026 18:17, "Yes, land it (Recommended)",
   #7547). Changing the tip changes Pay. Changing the number of people puts both back to the
-  suggestion; when only the share changes, what was typed stays, the other field follows, and
-  the line is "The amount due has changed." Where the venue takes no tips, every tip part is
-  left out, and Pay above the share says "Tips aren’t available." The receipt choice is the one
-  for an amount, and the email is required when the payment covers all that is owed. **Change**
-  opens "People left to pay" («Personas que faltan por pagar») with "€90.00 to pay", − n + from
-  1, the table's tip with the present one filled in, the same three sums and **Save**; what
-  others have already paid does not change. While the box answers, the button shows its spinner
-  and the rest is greyed; with no answer, "Request unsuccessful, please try again." shows above
+  suggestion, and keeps No or a percentage the guest chose. When only the share changes, what was
+  typed stays, the other field follows, and the line is "The amount due has changed." A tip the
+  table adds or changes later shows that line only to a guest who has given no answer and typed
+  nothing. Where the venue takes no tips, there is no row and no question, and the **Pay** field
+  stays, and Pay above the share says "Tips aren’t available." An amount typed there stays in its
+  box if the venue starts taking tips. When the venue stops taking tips and a guest's total falls,
+  the line is "The amount due has changed." The receipt choice is the one for an amount, and the
+  email is required when the payment covers all that is owed. **Change split** opens "People left to
+  pay" («Personas que faltan por pagar») with "€90.00 to pay", − n + from 1, the table's tip with
+  the present one filled in, the same sums and **Save**; what others have already paid does not
+  change. While the box answers, the button shows its spinner and the rest is greyed; with no
+  answer, "Request unsuccessful, please try again." shows above
   **Try again**, with the choices kept. When another guest has split the bill first, their split
   opens and nothing is said. When the split has ended with money still owed, Pay's choices show
   with "The bill is no longer split." («La cuenta ya no está dividida.») as plain text above the
@@ -5662,8 +5692,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   shows in red above **Pay**. Not owner decisions: no line for a split already made, and plain
   text for one that has ended (the watcher, 27 Dec 2026 18:17); the place of the plain line,
   the red line, the new words, the pills' natural width and what was typed staying (lane P).
-  Change, with the table's tip on it: owner, 27 Dec 2026 21:40, "Yes, land it (Recommended)"
-  (#7565).
+  Change (now **Change split**), with the table's tip on it: owner, 27 Dec 2026 21:40, "Yes, land it
+  (Recommended)" (#7565). One tip with its Change: owner, 27 Dec 2026 21:41. A tip offered to each
+  guest when the table gave none, and the numbers at the right with Change under them: owner, 28 Dec
+  2026 00:35. The drawing, which states the limit on a typed amount: owner, 28 Dec 2026 02:19, "Yes,
+  as drawn (Recommended)". Built in #7639. Not decided by the owner in words of their own: an answer
+  that stays, the name "Change split", only Each share after No (lane P); a typed amount that stays
+  when tips start, an answer that stays after Change split is saved, the line when tips stop, and
+  the people of a refunded share (lane N).
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
