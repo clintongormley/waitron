@@ -374,6 +374,7 @@ async function joined(environment: DeploymentEnvironment = "preproduction") {
     mainApp,
     start,
     writeSpareRow,
+    spareApp,
     compareOnTheSpare,
     acceptOnTheSpare,
     stepDownAfterOffer,
@@ -1854,3 +1855,113 @@ describe("a confirmed return after an emergency switch, an order to reset, then 
     }
   }, 120_000);
 });
+
+import { sealingPublicKey } from "@waitron/credentials";
+import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
+import { nodeDumpEntry } from "./testing/node-copy.js";
+import { writeSealedStateRow, sealNodeState } from "./sealed-state.js";
+import { resolveFirstSetupEntry } from "./first-setup-entry.js";
+import { createHash } from "node:crypto";
+
+it("restores only settings and keeps the joined spare and the later sale", async () => {
+  await seedModuleSettings(mainBox.db, { "fiscal-none": false });
+  const { mainId, spareApp, writeSpareRow } = await joined();
+  await writeSpareRow();
+  const first = await saleOn(mainBox.db, mainId);
+  const sealed = sealNodeState(
+    [await nodeDumpEntry(mainBox.node, scratch)],
+    sealingPublicKey(HELD_MASTER_KEY),
+  );
+  await withTransaction(mainBox.db, (tx) => writeSealedStateRow(tx, mainId, sealed, new Date()));
+  const second = await saleOn(mainBox.db, mainId);
+  const venue = join(scratch, "venue.db");
+  mainBox.db.run(sql`vacuum into ${venue}`);
+  const digest = async () =>
+    createHash("sha256")
+      .update(await readFile(venue))
+      .digest("hex");
+  const before = await digest();
+  const root = join(scratch, "migrations");
+  await copyMigrationsRoot(root);
+  const env = {
+    ...tradingBootEnv(mainBox.db, mainState, mainId, root),
+    WAITRON_VENUE_DIR: scratch,
+    WAITRON_MANAGEMENT_ORIGIN: MAIN_URL,
+    WAITRON_CLOUD_ORIGIN: "https://cloud.example",
+    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+  };
+  const restart = vi.fn();
+  const entry = await resolveFirstSetupEntry(
+    { venueDir: scratch, stateDir: mainState },
+    env,
+    restart,
+  );
+  expect(entry.kind).toBe("resolution");
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  const url = "https://box.test/setup-api/first-setup/";
+  expect(await (await entry.app.request(url + "status")).json()).toMatchObject({
+    settings: { copy: true, spare: true },
+  });
+  const { inspectionId, revision, ownerGeneration } = await (
+    await entry.app.request(url + "resolution")
+  ).json();
+  const reply = await entry.app.request(
+    url + "resolution/settings",
+    {
+      method: "POST",
+      headers: { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        inspectionId,
+        revision,
+        ownerGeneration,
+        masterKey: HELD_MASTER_KEY_TEXT,
+        confirmed: true,
+      }),
+    },
+    { incoming: { socket } },
+  );
+  expect(await reply.json()).toEqual({ restarting: true });
+  await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
+  expect(await digest()).toBe(before);
+  const peers = await import("./start-peer-check.js");
+  const check = peers.runStartPeerCheck;
+  const spy = vi.spyOn(peers, "runStartPeerCheck").mockImplementation((deps) =>
+    check({
+      ...deps,
+      fetch: async (url, init) => spareApp.request(new URL(String(url)).pathname, init),
+    }),
+  );
+  const { startServer, httpPort } = ephemeralServerFixture();
+  try {
+    const server = await startServer(env, env);
+    try {
+      expect(spy).toHaveBeenCalledOnce();
+      await expect(spy.mock.results[0]!.value).resolves.toMatchObject({
+        result: "proceed",
+        hasCountedPeer: true,
+      });
+      await server.fullyStarted;
+      const health = await fetch("http://127.0.0.1:" + httpPort() + "/health");
+      await health.arrayBuffer();
+      expect(health.status).toBe(200);
+    } finally {
+      await server.close();
+    }
+  } finally {
+    spy.mockRestore();
+  }
+  const reopened = await openVenueDatabase(scratch);
+  try {
+    const third = await saleOn(reopened.venue, mainId);
+    expect(third.record).toMatchObject({
+      secuencia: 3,
+      anterior_huella: second.record.huella,
+      sif_id: second.record.sif_id,
+      node_id: mainId,
+    });
+    expect(second.record.anterior_huella).toBe(first.record.huella);
+    expect(third.seriesId).toBe(second.seriesId);
+  } finally {
+    await reopened.close();
+  }
+}, 60000);

@@ -107,7 +107,7 @@ async function assertSavedRingOpensKey(stateDir: string, nodePath: string, nodeI
  * in `venueDir` first, since the state folder may sit on another filesystem, so a `node.db` there is
  * only ever whole.
  */
-async function publishNodeDb(staged: string, venueDir: string): Promise<void> {
+export async function publishNodeDb(staged: string, venueDir: string): Promise<void> {
   const live = join(venueDir, NODE_FILE);
   const incoming = `${live}${INCOMING_SUFFIX}`;
   await rm(incoming, { force: true });
