@@ -49,6 +49,11 @@ describe("upgradeAlertSource", () => {
     ]);
   });
 
+  it("says that Cloud could not be asked", async () => {
+    const [alert] = await raised({ waiting: { ...waitingFor(14), reason: "cloud" } });
+    expect(alert?.params).toEqual({ reason: "cloud" });
+  });
+
   it("names the version that went back and the one really running", async () => {
     expect(await raised({ result: wentBack })).toEqual([
       {

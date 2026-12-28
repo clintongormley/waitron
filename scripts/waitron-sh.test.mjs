@@ -503,7 +503,7 @@ case "$2" in
     printf '{"ok":true,"result":{"version":1,"revision":0,"automatic":true,"start":"03:00","end":"05:00"}}\n'; exit 0 ;;
   release-held)
     [ "$4" = 1.2.3 ] || exit 92
-    echo "\${WT_RELEASE_HELD:-false}"; exit 0 ;;
+    echo "\${WT_RELEASE_HELD-false}"; exit 0 ;;
   apply-offered-upgrade)
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
@@ -1775,6 +1775,23 @@ describe("waitron.sh install of a release", () => {
       }
     },
   );
+  it.each([
+    ["automatic", "null"],
+    ["automatic", ""],
+    ["manual", "null"],
+  ])("without Cloud's answer only a person's install goes on (%s, %j)", (mode, held) => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const args = mode === "automatic" ? ["install-offered-upgrade"] : ["install", "v1.2.3"];
+    const env = { WT_INSTALLED_RELEASE_REF: "v1.2.2", WT_RELEASE_HELD: held };
+    const result = run(sb, args, { ...signedRelease(sb), ...env });
+    const asked = `cli.mjs release-held ${sb.boxDir} 1.2.3${mode === "manual" ? "" : " 1.2.2"}`;
+    const calls = loggedCalls(sb);
+    expect(calls.some((line) => line.endsWith(asked))).toBe(true);
+    expect(result.status, result.stderr).toBe(mode === "manual" ? 0 : 75);
+    expect(result.stdout.includes('"release-check-unavailable"')).toBe(mode !== "manual");
+    expect(calls.some((line) => /^install .*waitron\.sh/.test(line))).toBe(mode === "manual");
+  });
   it.each(["offered", "older driver", "driver without settings", "newer installed release"])(
     "checks %s before Apply",
     (scenario) => {

@@ -117,6 +117,8 @@ files:
 | `checks` | The new version did not pass its checks. |
 | `other` | It could not be installed. |
 
+**2026-12-28 (A2569):** one more reason, `cloud`: "The box could not check with Waitron Cloud whether it could be installed."
+
 - `checks` is the trial of the database changes, run while Waitron is open. Today a failure there leaves no email and nothing on Box status (Read: `transaction.mjs:166-191`).
 - No sentence says what to do next (lane rule 4).
 - **Languages:** six, as `alert-messages.ts` has: English, Spanish, Basque, Galician, Catalan, Valencian.

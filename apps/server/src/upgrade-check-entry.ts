@@ -4,7 +4,7 @@ import { CLOUD_CONNECTION_FILE } from "@waitron/store";
 import { loadCloudOrigin, readPrivateCloudState } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 import { serviceExchange } from "./cloud-translation.js";
-import { readVariable } from "@waitron/shared";
+import { AppError, readVariable } from "@waitron/shared";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
 import { loadConfig, resolveConfigDir } from "./config.js";
 import { loadBoxEnv } from "./box-env.js";
@@ -19,13 +19,17 @@ async function releaseHeld(
   config: ReturnType<typeof loadConfig>,
   env: NodeJS.ProcessEnv,
   version: string,
-) {
+): Promise<boolean | null> {
+  let revoked = false;
   try {
     const origin = loadCloudOrigin(env);
     if (!origin?.startsWith("https://")) return false;
     const state = (await readPrivateCloudState(
       join(config.stateDir, CLOUD_CONNECTION_FILE),
     )) as SavedCloudState;
+    const fields = state.version === 2 ? [state.origin, state.environment, state.venueId] : [];
+    if (typeof state.version !== "number" || fields.some((field) => typeof field !== "string"))
+      throw new AppError("cloud.state_invalid", {});
     if (
       state.version !== 2 ||
       state.origin !== origin ||
@@ -41,13 +45,17 @@ async function releaseHeld(
       JSON.stringify({ version }),
       {},
       undefined,
-      undefined,
+      async (refusal) => void (revoked = refusal === "revoked"),
       { requireVersion: false, successStatus: 200 },
     );
-    return answer.version === version && answer.held === true;
-  } catch {
-    process.stderr.write("Cloud release check unavailable\n");
-    return false;
+    if (answer.version !== version || typeof answer.held !== "boolean")
+      throw new AppError("cloud.unavailable", {});
+    return answer.held;
+  } catch (error) {
+    const { code, name } = error as NodeJS.ErrnoException;
+    if (revoked || code === "ENOENT" || code === "cloud.not_configured") return false;
+    process.stderr.write(`Cloud release check unavailable: ${code ?? name}\n`);
+    return null;
   }
 }
 

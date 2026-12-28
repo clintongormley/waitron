@@ -151,9 +151,11 @@ describe("boxHostClient().upgradeStatus", () => {
   });
 
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
+  const cloud = { ...waiting, reason: "cloud" };
 
   it.each([
     [waiting, waiting],
+    [cloud, cloud],
     [
       { ...waiting, reason: "moon" },
       { ...waiting, reason: "other" },

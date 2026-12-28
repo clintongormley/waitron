@@ -645,7 +645,10 @@ async function imageFixture({
   const config = {
     name: "waitron",
     services: {
-      app: { image: "app:old", environment: { UPGRADE_SETTING: "old" } },
+      app: {
+        image: "app:old",
+        environment: { UPGRADE_SETTING: "old", WAITRON_CLOUD_ORIGIN: "https://cloud.test" },
+      },
       "print-agent": { image: "agent:old" },
       mailpit: { image: "mail:old" },
       tunnel: { image: "tunnel:dev", profiles: ["staff-tunnel"] },
@@ -704,6 +707,8 @@ async function imageFixture({
       if (onlineTrial === "cleanup") throw new Error("container cleanup refused");
       return { stdout: "" };
     }
+    if (args.includes("release-held"))
+      return { stdout: '[{"name":"release-held","ok":true,"details":false}]' };
     if (args.includes("up")) opened = true;
     if (pullFailure && args[0] === "pull" && resolved.get(args[1]) === "agent:old")
       throw new Error("registry offline");
@@ -851,7 +856,7 @@ it("refuses a manual release paused after the trial before stopping writers", as
     runUpgradeCli(["apply", box.root, "--release", "1.2.3", "prepare"], { run }),
   ).rejects.toThrow("Waitron Cloud has paused this release.");
   expect(sequence).toEqual(["trial", "1.2.3"]);
-  expect(deadline).toHaveBeenCalledWith(15_000);
+  expect(deadline).toHaveBeenCalledWith(60_000);
   expect(box.calls.some((call) => call.includes("--restart=no") || call.includes("stop"))).toBe(
     false,
   );
@@ -2455,6 +2460,7 @@ describe("a chosen version that does not open", () => {
       app: installed("sha256:app:old"),
       "print-agent": installed("sha256:agent:old"),
       down: () => false,
+      held: false,
       // What happens once a container has started or was called healthy, and just before a stop.
       opening: () => {},
       returning: () => {},
@@ -2546,7 +2552,8 @@ describe("a chosen version that does not open", () => {
       }
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
-      if (args.includes("release-held")) return { stdout: '[{"name":"release-held","ok":true}]' };
+      if (args.includes("release-held"))
+        return { stdout: `[{"name":"release-held","ok":true,"details":${docker.held}}]` };
       if (["run", "exec"].includes(args[0]) && !args.includes("capture") && !args.includes("trial"))
         return { stdout: "" };
       return box.run(file, args, ...rest);
@@ -2564,7 +2571,9 @@ describe("a chosen version that does not open", () => {
         runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
           run,
         }),
-      applyByHand: () => runUpgradeCli(["apply", root, "prepare-fixture"], { run }),
+      applyByHand: (...release) =>
+        runUpgradeCli(["apply", root, ...release, "prepare-fixture"], { run }),
+      waiting: () => saved(`${root}.upgrade-waiting.json`),
       check: async () => {
         await writeFile(join(root, "offer"), offer(1, "1.2.3"));
         const args = ["check-offered-upgrade", root, "1.2.2", link, join(root, "offer")];
@@ -2653,6 +2662,16 @@ describe("a chosen version that does not open", () => {
     expect(box.count("sales")).toBe(2);
     expect(await box.result()).toBe("upgraded");
     expect(await box.attempts()).toEqual([]);
+  });
+
+  it("without Cloud's answer stops nothing by itself and installs for a person", async () => {
+    const box = await night();
+    box.docker.held = null;
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "release-check-unavailable" });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+    expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "cloud" });
+    await box.applyByHand("--release", "1.2.3");
+    expect(box.docker.app).toMatchObject(opensAgain);
   });
 
   it("keeps a version that was healthy and then stopped", async () => {

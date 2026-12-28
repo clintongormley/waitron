@@ -218,21 +218,26 @@ it("hides held offers, remembers their serial and asks again before stopping", a
   expect(asked).toEqual(["1.2.3", "1.2.4", "1.2.4"]);
   expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run: f.run })).toBe(true);
 });
-async function offerFixture(onCheck) {
+const cloudReply = (details, stderr) => ({
+  stdout: JSON.stringify([{ name: "release-held", ok: true, details }]),
+  stderr,
+});
+const cloudAddress = { WAITRON_CLOUD_ORIGIN: "https://cloud.test" };
+async function offerFixture(onCheck = () => cloudReply(false), environment = cloudAddress) {
   const { root, box } = await fixture();
   const state = join(root, "state");
   const { trust, link, offer } = await offerTrustFixture(root, "box-one");
   await fs.mkdir(state);
   await fs.writeFile(join(state, "trading.env"), 'WAITRON_NODE_ID="box-one"\n');
   const run = async (command, args) => {
-    if (args[0] === "run" && onCheck) return onCheck(args);
+    if (args[0] === "run") return onCheck(args);
     if (args.includes("ps")) return { stdout: "app-id" };
     if (args[0] === "inspect") return { stdout: "installed-image" };
     if (args[0] === "rm") return { stdout: "" };
     if (command === "docker" && args.includes("config"))
       return {
         stdout: JSON.stringify({
-          services: { app: { environment: { WAITRON_CLOUD_ORIGIN: "https://cloud.test" } } },
+          services: { app: { environment } },
           volumes: { state: { name: "test_state" } },
         }),
       };
@@ -259,8 +264,8 @@ async function installVenueZone(state) {
   }
 }
 
-async function quietNight(result = null, onCheck) {
-  const f = await offerFixture(onCheck);
+async function quietNight(result = null, onCheck, environment) {
+  const f = await offerFixture(onCheck, environment);
   await installVenueZone(f.state);
   const database = new DatabaseSync(join(f.state, "venue/venue.db"));
   database.exec(`create table payments (state, created_at, updated_at);
@@ -408,6 +413,114 @@ it("a release we paused removes the record", async () => {
   expect(await check.waiting()).toBeNull();
 });
 
+const silent = () => cloudReply(null, "Cloud release check unavailable: cloud.unavailable\n");
+const installedCheck = "Installed release check unavailable: ";
+
+it("a night without Cloud's answer defers and keeps the first night and the reason", async () => {
+  const check = await quietNight(null, silent);
+  for (let night = 0; night < 14; night++) {
+    vi.setSystemTime(Date.parse(firstNight) + night * 86_400_000);
+    expect(await check("1.2.3")).toEqual(deferred("release-check-unavailable"));
+    expect(await check.waiting()).toEqual(waits("cloud"));
+  }
+  expect(await check("1.2.3", offerVerb)).toEqual({ status: "offered", version: "1.2.3" });
+});
+
+it("trading and a version that went back keep their reason without Cloud's answer", async () => {
+  expect(await (await quietNight(wentBack, silent))("1.2.3")).toEqual(deferred("version-returned"));
+  expect(await (await busyNight(silent)).waiting()).toEqual(waits("busy"));
+});
+
+it("release-held records the waiting version only for an automatic install", async () => {
+  const f = await offerFixture(silent);
+  const waiting = `${f.box}.upgrade-waiting.json`;
+  const ask = (...args) => runUpgradeCli(["release-held", f.box, "1.2.3", ...args], { run: f.run });
+  const before = JSON.stringify(waits("busy", { version: "1.2.1" }));
+  await fs.writeFile(waiting, before);
+  expect(await ask()).toBeNull();
+  expect(await fs.readFile(waiting, "utf8")).toBe(before);
+  expect(await ask("1.2.2")).toBeNull();
+  expect(JSON.parse(await fs.readFile(waiting, "utf8"))).toMatchObject({ reason: "cloud" });
+});
+
+const olderLine = "Cloud release check unavailable";
+const setting = "box-setting-marker";
+const ended = (stderr, rest) => ({ stderr: `${stderr}invalid spec: ${setting}\n`, ...rest });
+it.each([
+  ["Cloud silent", silent, null, "Cloud release check unavailable: cloud.unavailable"],
+  ["older image, Cloud silent", () => cloudReply(false, olderLine + "\n"), false, olderLine],
+  ["not paused", () => cloudReply(false, `${setting}\n`), false, null],
+  ["a warning without JSON", () => ({ stdout: "", stderr: olderLine + "\n" }), null, olderLine],
+  ["no JSON", () => ({ stdout: setting }), null, installedCheck + "unexpected answer"],
+  ["another answer", () => cloudReply("true"), null, installedCheck + "unexpected answer"],
+  [
+    "a line of another shape",
+    () => cloudReply(null, `${olderLine}: ${setting} /run/box\n`),
+    null,
+    installedCheck + "unexpected answer",
+  ],
+  [
+    "docker run fails",
+    ended("", { code: 125 }),
+    null,
+    installedCheck + "docker run ended with 125",
+  ],
+  [
+    "docker is killed",
+    ended("", { signal: "SIGKILL" }),
+    null,
+    installedCheck + "docker run ended with SIGKILL",
+  ],
+  [
+    "docker compose fails",
+    ended("", { code: 1, verb: "compose" }),
+    null,
+    installedCheck + "docker compose ended with 1",
+  ],
+  ["a warning, then a failure", ended(olderLine + "\n", { code: 1 }), null, olderLine],
+  [
+    "time-out",
+    ended("", { code: "ABORT_ERR", aborted: true }),
+    null,
+    installedCheck + "no answer within 60 seconds",
+  ],
+])(
+  "prints why there was no answer, never the box's settings (%s)",
+  async (_, reply, held, line) => {
+    const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    const limit = vi.spyOn(globalThis.AbortSignal, "timeout");
+    if (reply.aborted) limit.mockReturnValue(globalThis.AbortSignal.abort());
+    onTestFinished(() => vi.restoreAllMocks());
+    const f = await offerFixture(typeof reply === "function" ? reply : undefined);
+    const removed = [];
+    const run = (command, args) => {
+      if (args[0] === "rm") removed.push(args);
+      if (typeof reply === "function" || args[0] !== (reply.verb ?? "run"))
+        return f.run(command, args);
+      throw Object.assign(new Error(`Command failed: docker ${args.join(" ")} ${setting}`), reply);
+    };
+    expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run })).toBe(held);
+    expect(written.mock.calls).toEqual(line === null ? [] : [[line + "\n"]]);
+    const container = ["rm", "--force", expect.stringMatching(/^waitron-release-/)];
+    expect(removed).toEqual(reply.aborted ? [container] : []);
+  },
+);
+
+it.each([[{}], [{ WAITRON_CLOUD_ORIGIN: "" }]])(
+  "a box without a Cloud address asks nobody and installs as usual (%j)",
+  async (environment) => {
+    const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    onTestFinished(() => written.mockRestore());
+    const container = vi.fn(silent);
+    const check = await quietNight(null, container, environment);
+    expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+    const f = await offerFixture(container, environment);
+    expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run: f.run })).toBe(false);
+    expect(container).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
+  },
+);
+
 it("another installed version starts the date again", async () => {
   const check = await busyNight();
   vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
@@ -487,7 +600,8 @@ it.each([
 ])(
   "rechecks saved settings while an offered release is being prepared (%s, %s–%s)",
   async (automatic, start, end, reason) => {
-    const f = await offerFixture();
+    let reply = () => cloudReply(false);
+    const f = await offerFixture(() => reply());
     await fs.mkdir(join(`${f.box}.upgrades`, "preparing"), { recursive: true });
     await installVenueZone(f.state);
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -507,6 +621,8 @@ it.each([
         end,
       }),
     );
+    await expect(recheck()).rejects.toThrow(reason);
+    reply = silent;
     await expect(recheck()).rejects.toThrow(reason);
   },
 );

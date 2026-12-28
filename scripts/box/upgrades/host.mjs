@@ -153,17 +153,20 @@ async function installedStateDirectory(boxDirectory, run) {
 
 export async function releaseHeld(box, version, run) {
   const name = "waitron-release-" + randomUUID();
-  const signal = globalThis.AbortSignal.timeout(15_000);
-  const docker = (args) => run("docker", args, undefined, { signal });
+  const signal = globalThis.AbortSignal.timeout(60_000);
+  let held = null;
+  let asked, output;
+  const docker = (args) => run("docker", (asked = args), undefined, { signal });
   try {
     const config = await composeConfig(box, (_file, args) => docker(args));
     const { environment = {}, image } = config.services.app;
+    if (!environment.WAITRON_CLOUD_ORIGIN) return false;
     const id = (await docker([...composeFor(box), "ps", "-a", "-q", "app"])).stdout.trim();
     const installed = id
       ? (await docker(["inspect", id, "--format", "{{.Image}}"])).stdout.trim()
       : image;
     const env = Object.entries(environment).flatMap(([key, value]) => ["--env", key + "=" + value]);
-    const { stdout, stderr } = await docker([
+    output = await docker([
       "run",
       "--rm",
       "--pull=never",
@@ -179,16 +182,22 @@ export async function releaseHeld(box, version, run) {
       "release-held",
       version,
     ]);
-    if (stderr?.includes("Cloud release check unavailable"))
-      process.stderr.write("Cloud release check unavailable\n");
-    const [report] = JSON.parse(stdout);
-    return report.name === "release-held" && report.ok === true && report.details === true;
-  } catch {
-    process.stderr.write("Installed release check unavailable\n");
-    if (signal.aborted)
-      await run("docker", ["rm", "--force", name], undefined, { timeout: 1000 }).catch(() => {});
-    return false;
+    const [report] = JSON.parse(output.stdout);
+    if (report.name === "release-held" && report.ok === true && typeof report.details === "boolean")
+      held = report.details;
+  } catch (error) {
+    output ??= error;
   }
+  const cloud = output.stderr?.match(/^Cloud release check unavailable(: [\w.-]+)?$/m)?.[0];
+  // Docker's own words can hold the box's settings, so they are never printed.
+  const code = output.code ?? output.signal;
+  let reason = code ? `docker ${asked[0]} ended with ${code}` : "unexpected answer";
+  if (signal.aborted) reason = "no answer within 60 seconds";
+  if (cloud || held === null)
+    process.stderr.write((cloud ?? `Installed release check unavailable: ${reason}`) + "\n");
+  if (signal.aborted)
+    await run("docker", ["rm", "--force", name], undefined, { timeout: 1000 }).catch(() => {});
+  return held;
 }
 
 export async function installedBoxId(boxDirectory, run = command) {
