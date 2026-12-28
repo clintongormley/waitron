@@ -47,7 +47,8 @@ files:
 - [ ] Ship both changes before the first release. Recheck quiet and time before backup and stop. Keep the stopped check, extending its lookback to backup start. Treat intervening trade as busy.
 - [ ] On backup failure return 75 and save the reason and failure time in `recordWaiting`. Skip later ticks in that venue window, including across midnight. Show the manager bell warning until success or withdrawal. Keep the 14-day rule for other reasons.
 - [ ] Fail then pass `cli.test.mjs` (cutoff, offline, next night), `box-host-client.test.ts`, `upgrade-alert.test.ts` and `alerts.test.ts` (translated warning). Check both themes and phone width with P.
-- [ ] **Disk-loss proof.** Run overnight upgrades in `bench/box-installer/upgrade.mjs` with the PR 1 server image pinned by digest as the installed and recovery build. For live and S3, hold uploads, sell at 23:58 and show the older copy lacks the sale. Release at 03:00. At candidate installation discard the test disk. Restore on an empty box with the master key. Record elapsed time, release, sale ID and total appearing once.
+- [ ] **One-off disk-loss rehearsal** (watcher, 28 December 2026 at 12:47). Run the PR 2 offered upgrade scripts with the PR 1 server image pinned by digest for trading and recovery. Use local storage only. For each of the live copy and scheduled S3, hold uploads, sell at 23:58 and release uploads at 03:00. Discard the test disk at candidate installation. Restore with the master key on an empty box. The sale must appear once for the full amount and be missing in the same run with the new check removed.
+- [ ] Keep an upload waiting through the deadline. Check that the old version still takes sales, no installation starts and the bell shows the warning. Record both commits, image digest, timings, sale IDs and totals in the pull request. Only the CLI and host tests repeat the upgrade checks.
 
 Land-check:
 product: 100-180
@@ -58,7 +59,6 @@ files:
 - apps/server/src/box-host-client*.ts
 - apps/server/src/upgrade-alert*.ts
 - apps/server/src/errors.ts
-- bench/box-installer/upgrade.mjs
 - apps/dashboard/src/i18n/alert*.ts
 - apps/server/src/guide/*/box-status.md
 - deploy/README.md
