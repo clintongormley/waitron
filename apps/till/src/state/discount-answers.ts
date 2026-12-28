@@ -8,7 +8,7 @@ import {
   negateDecimal,
   subtractDecimal,
 } from "@waitron/shared";
-import { parseDecimalInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, parseDecimalInput } from "@waitron/ui";
 import { currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { money, replacesSentence } from "./discount-check-words.js";
@@ -144,6 +144,7 @@ export function countError(state: DiscountState): string | null {
 /** The typed value's own check; null when it can be sent or Free asks none. */
 export function valueError(state: DiscountState): string | null {
   if (state.kind === "free") return null;
+  if (!state.value.trim()) return EMPTY_REQUIRED;
   const number = typedNumber(state.value);
   // Everything off is Free by another name, which only a reason offering Free allows. A
   // percentage that rounds to everything is left to the server's refusal of the same code.

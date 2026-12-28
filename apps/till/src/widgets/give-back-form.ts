@@ -199,11 +199,13 @@ export function formErrors(
     !positive(amount) ||
     compareDecimal(decimal(amount), decimal(limit.amount)) > 0
   )
-    errors.set("amount", amountLimitError(limit));
+    errors.set(
+      "amount",
+      details && !draft.amount.trim() ? EMPTY_REQUIRED : amountLimitError(limit),
+    );
   const reason = reasons?.find((row) => row.id === draft.reasonId);
-  if (!reason) errors.set("reason", t("adjust.reason_required"));
-  else if (reason.noteRequired && draft.note.trim() === "")
-    errors.set("note", t("adjust.note_required"));
+  if (!reason) errors.set("reason", EMPTY_REQUIRED);
+  else if (reason.noteRequired && draft.note.trim() === "") errors.set("note", EMPTY_REQUIRED);
   else if (reason.noteRequired && draft.note.trim().length > REASON_MAX)
     errors.set("note", t("bill_refund.reason_long"));
   return errors;

@@ -1,5 +1,5 @@
 import { keyed } from "lit/directives/keyed.js";
-import { terminalNotice } from "@waitron/ui";
+import { EMPTY_REQUIRED, terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -573,14 +573,13 @@ export class TillBillRefundDialog extends LitElement {
   #ownErrors(): Map<Field, string> {
     const errors = new Map<Field, string>();
     const { error } = this.#giving();
-    if (error) errors.set("amount", error);
+    if (error) errors.set("amount", this.#amountShown().trim() ? error : EMPTY_REQUIRED);
     const reason = this.#reason();
     if (this.#usesOverpaidReason()) return errors;
-    if (!reason) errors.set("reason", t("adjust.reason_required"));
+    if (!reason) errors.set("reason", EMPTY_REQUIRED);
     else if (!reason.noteRequired && reason.name.length > REASON_MAX)
       errors.set("reason", t("bill_refund.reason_long"));
-    else if (reason.noteRequired && this.note.trim() === "")
-      errors.set("note", t("adjust.note_required"));
+    else if (reason.noteRequired && this.note.trim() === "") errors.set("note", EMPTY_REQUIRED);
     else if (reason.noteRequired && this.note.trim().length > REASON_MAX)
       errors.set("note", t("bill_refund.reason_long"));
     return errors;

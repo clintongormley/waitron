@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { sheetRefusal } from "./test-helpers.js";
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
@@ -457,7 +458,7 @@ it("after a failed press a correction enables the button until the field is empt
   field = await type(el, "amount", "3");
   expect([field.error, disabled(el)]).toEqual(["", false]);
   field = await type(el, "amount", "");
-  expect([field.error, disabled(el)]).toEqual([t("adjust.amount_invalid"), true]);
+  expect([field.error, disabled(el)]).toEqual([EMPTY_REQUIRED, true]);
 });
 
 it("starts a new reason with a fresh amount after a failed press", async () => {
@@ -480,7 +481,7 @@ it("Enter checks a blank amount and switching to a typed percentage starts fresh
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
   );
   await settle(el);
-  expect(field.error).toBe(t("adjust.amount_invalid"));
+  expect(field.error).toBe(EMPTY_REQUIRED);
   expect(disabled(el)).toBe(true);
   expect(previews).toEqual([]);
   await tap(el, discountKindRadio(el, "percent"));

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../test/clock-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -2280,11 +2281,11 @@ describe("Give back", () => {
     await choose(el, "goodwill");
     nextButton(el).click();
     await el.updateComplete;
-    expect(amountField(el).error).not.toBe("");
+    expect(amountField(el).error).toBe(EMPTY_REQUIRED);
     expect(
       root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=reason]")!
         .error,
-    ).toBe(t("adjust.reason_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("");
     expect(nextButton(el).disabled).toBe(true);
     await type(el, "10");
@@ -2581,7 +2582,7 @@ describe("the reason", () => {
     await el.updateComplete;
     const note = () =>
       root(el).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=note]")!;
-    expect(note().error).toBe(t("adjust.note_required"));
+    expect(note().error).toBe(EMPTY_REQUIRED);
     const fillNote = async (value: string) => {
       await note().updateComplete;
       await userEvent.fill(page.elementLocator(note().shadowRoot!.querySelector("input")!), value);
@@ -6408,9 +6409,7 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     expect(amountField(el).value).toBe("");
     nextButton(el).click();
     await el.updateComplete;
-    expect(amountField(el).error).toBe(
-      t("bill_refund.amount_invalid").replace("{amount}", "€47.00"),
-    );
+    expect(amountField(el).error).toBe(EMPTY_REQUIRED);
     expect(nextButton(el).disabled).toBe(true);
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
