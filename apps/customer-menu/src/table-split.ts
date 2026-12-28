@@ -102,8 +102,14 @@ export class TableSplit {
   #changingTip = false;
 
   reset() {
+    this.#answer = undefined;
+    this.saved();
+  }
+
+  /** Starts the guest's page again after a saved split, keeping their own answer. */
+  saved() {
     this.count = 1;
-    this.#typed = this.#answer = undefined;
+    this.#typed = undefined;
     this.#changingTip = false;
     this.leaveForm();
   }
@@ -113,7 +119,7 @@ export class TableSplit {
     this.press = this.#people = this.#tip = undefined;
   }
 
-  /** Whether the set-up or Change page shows, and not the guest's share. */
+  /** Whether the set-up or Change split page shows, and not the guest's share. */
   forming(bill: Bill) {
     return this.changing || !!this.press || !bill.split;
   }
@@ -123,7 +129,10 @@ export class TableSplit {
   moved({ split: before }: Bill, { split: after, tips }: Bill): string | undefined {
     const old = before && this.#sums(before);
     if (!tips) {
-      if (this.#typed?.field === "tip") this.#typed = undefined;
+      if (this.#typed?.field === "tip") {
+        if (old) old.tip = typedMoney(this.#typed.value) ?? decimal("0.00");
+        this.#typed = undefined;
+      }
       this.#answer = undefined;
     }
     if (this.#people !== undefined && before && after) this.#people += before.paid - after.paid;
@@ -154,7 +163,7 @@ export class TableSplit {
     return { share, tip: decimal(guestTipAmount(share, Number(answer) || null) ?? "0.00") };
   }
 
-  /** What this guest pays, with the box's sums until they type their own. */
+  /** What this guest pays. */
   amounts(bill: Bill, text: Words["text"]) {
     const { share, tip } = this.#sums(bill.split!);
     const typed = this.#typed;
@@ -299,7 +308,7 @@ export class TableSplit {
     return tip.amount ? text.invalidAmount! : text.amountRequired!;
   }
 
-  /** The set-up page and Change, under their titles. */
+  /** The set-up page and Change split, under their titles. */
   form(page: Page, table: GuestTable) {
     const { bill, words, changed, focusTip } = page;
     const { text, language } = words;
@@ -351,7 +360,7 @@ export class TableSplit {
       </div>`;
   }
 
-  /** Under the share: the guest's part of the table's tip, or the question, or the two `fields`. */
+  /** Under the share: the guest's part of the table's tip, or the question, or the `fields`. */
   #tipPart(
     { bill, words, changed, focusTip }: Page,
     { share, tip }: { share: Decimal; tip: Decimal | null },

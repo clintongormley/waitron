@@ -60,12 +60,16 @@ export function basketRefresh(
 export function focusStepper(row: Element | null) {
   const stepper =
     row instanceof HTMLButtonElement ? row : row?.querySelector<HTMLElement>("wt-stepper");
-  stepper?.focus({ preventScroll: true });
-  const foot = row?.closest(".guest-order")?.nextElementSibling;
-  if (!stepper || !foot) return;
+  if (stepper) focusAbove(stepper, row!.closest(".guest-order")?.nextElementSibling);
+}
+
+/** Focuses `field` and brings it into view above `foot`. */
+export function focusAbove(field: HTMLElement, foot?: Element | null) {
+  field.focus({ preventScroll: true });
+  if (!foot) return;
   // The sticky foot covers the page's end, and its message changes its height.
-  stepper.style.scrollMarginBlockEnd = `calc(${foot.getBoundingClientRect().height}px + var(--wt-space-2))`;
-  stepper.scrollIntoView({ block: "nearest" });
+  field.style.scrollMarginBlockEnd = `calc(${foot.getBoundingClientRect().height}px + var(--wt-space-2))`;
+  field.scrollIntoView({ block: "nearest" });
 }
 
 export type Quote = {

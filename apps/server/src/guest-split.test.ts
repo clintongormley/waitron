@@ -4,6 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import {
   billPayments,
   invoiceDeliveries,
+  refunds,
   sales,
   serviceCommands,
   workingOrderLines,
@@ -21,11 +22,12 @@ import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { collectionPaymentRoutes } from "./online-payment.js";
 import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
-import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
+  refundCashAsManager,
   seatedWith,
   send,
   takeContribution,
@@ -275,6 +277,34 @@ it("counts one person for a till share, and none for a till payment of another a
   });
   expect(await send(venue.app, venue.cookie, "POST", path, share)).toMatchObject({ status: 200 });
   expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("18.00") });
+});
+
+it("counts a till share until its money has all been given back", async () => {
+  const { db, venue, billId, set, read } = await table(...FIVE);
+  await set(start(5, { amount: "10.00" }));
+  const path = `/api/working-orders/${billId}/payments`;
+  const cash = { method: "cash", tendered: "20.00", applied: "20.00", tip: "0.00" };
+  const share = async () => {
+    const asked = { submissionId: randomUUID(), kind: "share", shareOf: 5, ...cash };
+    const sent = await observedPaymentBody(db, path, asked);
+    const { json } = await send(venue.app, venue.cookie, "POST", path, sent);
+    return (json.payment as { id: string }).id;
+  };
+  const id = await share();
+  await refundCashAsManager(venue, billId, id, "5.00");
+  expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("21.25") });
+  await refundCashAsManager(venue, billId, id, "15.00");
+  const shares = Array(5).fill("20.00");
+  const all = { left: 5, paid: 0, paidSinceStart: 0, shares, tips: Array(5).fill("2.00") };
+  expect(await read()).toMatchObject({ owed: "100.00", split: all });
+  const billPaymentId = await share();
+  const by = { authorizedBy: venue.adminId, requestedBy: venue.operatorId };
+  await db.insert(refunds).values({
+    ...{ billPaymentId, ...billRefundFields(db, venue.cfg.nodeId, billPaymentId), ...by },
+    ...{ submissionId: randomUUID(), fingerprint: "f", reason: "r", deviceId: venue.device2Id },
+    ...{ appliedAmount: 2000, state: "pending", source: "device" },
+  });
+  expect((await read()).split).toMatchObject({ left: 4, paid: 1 });
 });
 
 it("gives back the person and tip of a till card payment staff chose to replace", async () => {

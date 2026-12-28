@@ -1,10 +1,18 @@
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { button, enterSplit, field, four, none, openSplit, three } from "../test/split-bill.js";
 
 const line = (text: string) => page.getByRole("alert").getByText(text);
 const heading = (name: string) => page.getByRole("heading", { name, exact: true });
 const email = field("Email, for your receipt");
+const onSmallPhone = async (...bill: Parameters<typeof enterSplit>) => {
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(320, 568);
+  onTestFinished(() => page.viewport(...size));
+  const { customer } = await enterSplit(...bill);
+  customer.standalone = true;
+  return (part: string) => customer.shadowRoot!.querySelector<HTMLElement>(part)!;
+};
 
 it.each([
   [{ guests: 4 }, 4],
@@ -140,6 +148,47 @@ it("opens Pay and an empty Tip included for a guest who chooses Other", async ()
   await split.step(1);
   await expect.element(field("Tip included")).toHaveValue("");
   await expect.element(field("Pay")).toHaveValue("60.00");
+  await field("Pay").fill("70");
+  await button("Change split").click();
+  await button("10%").click();
+  split.box.answer = split.reply({ split: three });
+  await button("Save").click();
+  await expect.element(field("Tip included")).toHaveValue("");
+  await expect.element(field("Pay")).toHaveValue("30.00");
+});
+
+it("brings the empty box of Other above the Pay bar on a small phone", async () => {
+  const find = await onSmallPhone({ owed: "90.00", split: none });
+  await button("Other").click();
+  await expect.poll(() => field("Tip included").element().matches(":focus")).toBe(true);
+  const at = (part: string) => find(part).getBoundingClientRect();
+  await expect.poll(() => at("[data-tip]").bottom - at(".order-bar").top).toBeLessThanOrEqual(0);
+});
+
+it("keeps Pay above the keyboard while the last guest types their email", async () => {
+  const find = await onSmallPhone({ owed: "30.00", split: { ...three, left: 1 } });
+  await email.fill("a@example.org");
+  const viewport = window.visualViewport!;
+  vi.spyOn(viewport, "height", "get").mockReturnValue(340);
+  viewport.dispatchEvent(new Event("resize"));
+  await expect
+    .poll(() => find("article").style.getPropertyValue("--wt-keyboard-inset"))
+    .toBe("228px");
+  const pay = button("Pay €33.00").element();
+  await expect.poll(() => pay.getBoundingClientRect().bottom).toBeLessThanOrEqual(340);
+});
+
+it.each([
+  ["a choice", "5%", none, true],
+  ["another control", "Change split", none, false],
+  ["a choice for the whole table", "5%", null, false],
+])("focuses Change when the table's tip replaces %s: %s", async (_, on, before, moves) => {
+  const split = await enterSplit({ owed: "90.00", split: before });
+  await expect.poll(() => heading("Split equally").element().matches(":focus")).toBe(true);
+  (button(on).element() as HTMLElement).focus();
+  await split.poll({ split: three });
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  expect(button("Change tip").element().matches(":focus")).toBe(moves);
 });
 
 it.each([
@@ -153,6 +202,12 @@ it.each([
   expect(page.getByRole("alert").query()).toBeNull();
   await button("Change split").click();
   await button("Save").click();
+  await expect.element(button(pill)).toHaveAttribute("aria-pressed", "true");
+  await button("Change split").click();
+  await button("10%").click();
+  split.box.answer = split.reply({ split: three });
+  await button("Save").click();
+  await expect.element(button(pay)).toBeVisible();
   await expect.element(button(pill)).toHaveAttribute("aria-pressed", "true");
   await split.poll({ split: { ...three, left: 2, shares: ["45.00", "45.00"] } });
   await expect.element(line("The amount due has changed.")).toBeVisible();
@@ -181,6 +236,18 @@ it.each([
   await field(typed).fill(value);
   await expect.element(field(other)).toHaveValue(shown);
   await page.getByRole("button", { name: /^Pay €/ }).click();
+  await expect.poll(() => split.sent[0]?.body.table).toMatchObject(sent);
+});
+
+it.each([
+  ["Other, then Pay 20", "20.00", { toBill: "20.00", tip: "0.00" }],
+  ["10%, then two people", "66.00", { toBill: "60.00", tip: "6.00" }],
+])("sends what a guest asked for their own tip chose: %s", async (how, pay, sent) => {
+  const split = await enterSplit({ owed: "90.00", split: none });
+  await button(how.split(",")[0]!).click();
+  if (pay === "20.00") await field("Pay").fill("20");
+  else await split.step(1);
+  await button(`Pay €${pay}`).click();
   await expect.poll(() => split.sent[0]?.body.table).toMatchObject(sent);
 });
 
@@ -230,6 +297,22 @@ it("forgets a typed tip once the venue takes none", async () => {
   await expect.element(field("Tip included")).toHaveValue("3.00");
 });
 
+it.each([
+  ["the table's tip", three, null, "33.00", true],
+  ["a typed tip", none, "5", "35.00", true],
+  ["a typed 0", three, "0", "30.00", false],
+])("says so only if Pay changes when tips go off, over %s", async (_, before, typed, pay, said) => {
+  const split = await enterSplit({ owed: "90.00", split: before });
+  if (typed) {
+    await button(before.tip ? "Change tip" : "Other").click();
+    await field("Tip included").fill(typed);
+  }
+  await expect.element(button(`Pay €${pay}`)).toBeVisible();
+  await split.poll({ tips: null, split: none });
+  await expect.element(button("Pay €30.00")).toBeVisible();
+  expect(line("The amount due has changed.").query() !== null).toBe(said);
+});
+
 it("forgets a guest's own answer once the venue takes no tips", async () => {
   const split = await enterSplit({ owed: "90.00", split: none });
   await button("10%").click();
@@ -263,7 +346,7 @@ it("takes no more than the share while the venue takes no tips", async () => {
   expect(split.sums()).toEqual(["Each share €22.50"]);
 });
 
-it("takes the tips paid in the split off a typed one on Change, as the box does", async () => {
+it("takes the tips paid in the split off a typed one on Change split, as the box does", async () => {
   const split = await enterSplit({ owed: "90.00", split: { ...three, tipsPaid: "3.00" } });
   await button("Change split").click();
   await button("Other").click();

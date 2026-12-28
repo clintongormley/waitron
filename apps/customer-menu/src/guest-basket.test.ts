@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
+import { focusStepper } from "./customer-menu-page-basket.js";
 import { lineFor, restoreBasket, type DishEntry } from "./customer-menu-basket.js";
 
 const soup = {
@@ -1325,3 +1326,11 @@ it.each([
     expect(rect.top).toBeGreaterThanOrEqual(bounds.top);
   },
 );
+
+it("brings a dish's stepper into view above the basket's foot", () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  onTestFinished(() => host.remove());
+  host.innerHTML = `<div class="guest-order"><p><wt-stepper></wt-stepper></p></div><footer style="height: 90px"></footer>`;
+  focusStepper(host.querySelector("p"));
+  expect(host.querySelector("wt-stepper")!.style.scrollMarginBlockEnd).toContain("90px");
+});
