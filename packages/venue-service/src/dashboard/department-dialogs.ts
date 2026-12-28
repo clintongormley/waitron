@@ -165,19 +165,18 @@ export class DepartmentDialogs extends LitElement {
       (row) => ({ value: row.id, label: row.name }),
     );
   }
-  private get errors(): Partial<Record<keyof Draft, string>> {
+  private get missing(): Partial<Record<keyof Draft, true>> {
     if (this.confirming) return {};
-    const errors: Partial<Record<keyof Draft, string>> = {};
-    if (this.dialog?.kind === "add-zone" && !this.draft.orderStart)
-      errors.orderStart = t("venue.field_required");
+    const missing: Partial<Record<keyof Draft, true>> = {};
+    if (this.dialog?.kind === "add-zone" && !this.draft.orderStart) missing.orderStart = true;
     const field = this.moving ? "departmentId" : "name";
     if (
       field === "name"
         ? !this.draft.name.trim()
         : !this.choices.some((row) => row.value === this.draft.departmentId)
     )
-      errors[field] = t("venue.field_required");
-    return errors;
+      missing[field] = true;
+    return missing;
   }
   private current(dialog: DepartmentDialog, generation: object) {
     return this.isConnected && this.dialog === dialog && generation === this.generation;
@@ -365,7 +364,7 @@ export class DepartmentDialogs extends LitElement {
     this.feedback.press();
     this.refused = {};
     this.failure = "";
-    if (Object.keys(this.errors).length) {
+    if (Object.keys(this.missing).length) {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
@@ -478,7 +477,7 @@ export class DepartmentDialogs extends LitElement {
           }}
         ></wt-delete-dialog>`,
       );
-    const errors = { ...(this.feedback.attempted ? this.errors : {}), ...this.refused };
+    const missing = this.feedback.attempted ? this.missing : {};
     const state = saveActionState(this.scope);
     return keyed(
       dialog,
@@ -513,7 +512,8 @@ export class DepartmentDialogs extends LitElement {
                   noResultsLabel=${t("venue.combobox_no_results")}
                   .value=${this.draft.departmentId}
                   .options=${this.choices}
-                  .error=${errors.departmentId ?? ""}
+                  .invalid=${!!missing.departmentId}
+                  .error=${this.refused.departmentId ?? ""}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
                     if (this.current(dialog, generation))
@@ -525,7 +525,8 @@ export class DepartmentDialogs extends LitElement {
                   label=${t(dialog.kind.endsWith("department") ? "venue.name" : "venue.zone_name")}
                   required
                   .value=${this.draft.name}
-                  .error=${errors.name ?? ""}
+                  .invalid=${!!missing.name}
+                  .error=${this.refused.name ?? ""}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
                     if (this.current(dialog, generation)) this.changed("name", event.detail.value);
@@ -540,7 +541,8 @@ export class DepartmentDialogs extends LitElement {
                   label=${t("venue.department_tab.service")}
                   .options=${zoneServiceOptions()}
                   .value=${this.draft.orderStart ?? ""}
-                  .error=${errors.orderStart ?? ""}
+                  .invalid=${!!missing.orderStart}
+                  .error=${this.refused.orderStart ?? ""}
                   @wt-change=${(event: CustomEvent<{ value: "table" | "counter" }>) => {
                     event.stopPropagation();
                     if (this.current(dialog, generation))
@@ -564,7 +566,7 @@ export class DepartmentDialogs extends LitElement {
           ><wt-button
             data-test="save-editor"
             variant=${state.variant}
-            ?disabled=${this.busy || this.refreshing || (this.confirming ? !this.impact : state.unchanged || (this.feedback.attempted && Object.keys(this.errors).length > 0))}
+            ?disabled=${this.busy || this.refreshing || (this.confirming ? !this.impact : state.unchanged || (this.feedback.attempted && Object.keys(this.missing).length > 0))}
             @click=${() => {
               if (current()) void this.save();
             }}
