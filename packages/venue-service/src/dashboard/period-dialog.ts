@@ -118,6 +118,9 @@ export class PeriodDialog extends LitElement {
         max-inline-size: var(--wt-form-max-width);
         margin-block-end: var(--wt-space-5);
       }
+      div > wt-form-actions > [data-test="save-period"] {
+        margin-inline-end: max(0px, 100cqi - var(--wt-form-max-width));
+      }
       .department {
         margin: 0;
         color: var(--wt-color-text-muted);
@@ -207,13 +210,10 @@ export class PeriodDialog extends LitElement {
   @property({ attribute: false })
   period?: OpeningHoursModel["departments"][number]["periods"][number];
   @property({ attribute: false }) menus: OpeningHoursModel["menus"] = [];
-  /** The department's other periods; their colours are marked as used. */
   @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
   @property({ attribute: false }) refusal?: { code: string; params?: Record<string, unknown> };
   @property() departmentId = "";
-  /** Given when adding without a fixed department, so the dialog asks for one. */
   @property({ attribute: false }) departments?: readonly Department[];
-  /** The departments that offer a Floor plan field, with their sets; absent draws none. */
   @property({ attribute: false }) floorPlans?: PeriodFloorPlans["departments"];
   @property({ attribute: false }) watchLastOrderChoices?: OpeningHoursApi["watchLastOrderChoices"];
   @state() private lastOrderChoices?: readonly LastOrderChoice[];

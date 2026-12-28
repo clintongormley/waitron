@@ -508,7 +508,7 @@ export class PeriodsList extends LitElement {
     }
     const hours = this.hoursCell(row, true);
     return {
-      title: html`<span part="phone-name"
+      title: html`<span part="period-name"
         >${this.swatch(row)}<span part="name">${row.name}</span></span
       >`,
       end: row.running ? this.nowMark(row) : undefined,
@@ -555,8 +555,10 @@ export class PeriodsList extends LitElement {
                 ? html`<span part="no-periods">${t("period.no_periods")}</span>`
                 : nothing
             }`;
-          return html`${this.swatch(row)}<span part=${row.running ? "name running-name" : "name"}
-              >${row.name}</span
+          return html`<span part="period-name"
+              >${this.swatch(row)}<span part=${row.running ? "name running-name" : "name"}
+                >${row.name}</span
+              ></span
             >${this.nowMark(row)}`;
         },
       },
@@ -615,11 +617,18 @@ export class PeriodsList extends LitElement {
         ? t("period.add")
         : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name
       : t("period.title");
+    const help = html`<wt-help-tooltip
+      mode="help-mode"
+      aria-label=${t("period.help")}
+      guide-href=${guideHref("periods")}
+      guide-label=${t("period.guide")}
+      >${t("period.explain")}</wt-help-tooltip
+    >`;
     const intro = html`<p class="intro">
       ${t(this.readOnly ? "period.viewer_calendar_before" : "period.calendar_before")}<a
         href=${hoursPath()}
         >${t("period.calendar_link")}</a
-      >${t("period.calendar_after")}
+      >${t("period.calendar_after")}${scoped ? help : nothing}
     </p>`;
     return html`<div class="toolbar">
         ${
@@ -644,17 +653,7 @@ export class PeriodsList extends LitElement {
                 }
                 <div class="title">
                   ${scoped ? html`<h2>${heading}</h2>` : html`<h1>${heading}</h1>`}
-                  ${
-                    this.address
-                      ? nothing
-                      : html`<wt-help-tooltip
-                          mode="help-mode"
-                          aria-label=${t("period.help")}
-                          guide-href=${guideHref("periods")}
-                          guide-label=${t("period.guide")}
-                          >${t("period.explain")}</wt-help-tooltip
-                        >`
-                  }
+                  ${this.address ? nothing : help}
                 </div>
               </div>`
         }

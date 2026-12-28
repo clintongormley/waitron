@@ -43,6 +43,7 @@ export const periodsListStyles = css`
     max-width: 100%;
   }
   h2 {
+    font-size: var(--wt-font-size-lg);
     margin: var(--wt-space-2) 0 0;
     overflow-wrap: anywhere;
   }
@@ -135,6 +136,7 @@ export const periodsListStyles = css`
     grid-template-columns: calc(9 * var(--wt-space-2)) 1fr;
     column-gap: var(--wt-space-1);
   }
+  wt-data-table:lang(gl)::part(hours-line),
   wt-data-table:lang(es)::part(hours-line) {
     grid-template-columns: 13ch 1fr;
   }
@@ -184,7 +186,7 @@ export const periodsListStyles = css`
   }
   ${chipTints}
   ${phoneDepartmentBandStyles}
-  wt-data-table::part(phone-name) {
+  wt-data-table::part(period-name) {
     display: inline-flex;
     align-items: baseline;
   }

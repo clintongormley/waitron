@@ -2089,7 +2089,7 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.zone_count": "{n} zonas",
   "period.viewer_calendar_before": "El horario de cada periodo está en el ",
   "floor_plans.viewer_lead":
-    "Cada periodo usa el conjunto predeterminado de su departamento, salvo que se elija otro en {periods}.",
+    "Cada periodo usa el conjunto predeterminado de su departamento, salvo que se elija otro para él en {periods}.",
   "floor_plans.lead":
     "Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
   "floor_plans.help":
