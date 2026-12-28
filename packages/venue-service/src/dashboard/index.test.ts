@@ -602,6 +602,7 @@ it("shows supervisors the running service and just the readable tabs without req
   const first = hours.departments[0]!;
   const plans = casaMarina();
   plans.departments[0]!.id = first.id;
+  plans.departments[1]!.sets[0]!.name = "Bar layout";
   const paths: string[] = [];
   const liveData = new LiveData();
   const livePlans: string[] = [];
@@ -621,6 +622,7 @@ it("shows supervisors the running service and just the readable tabs without req
           ? {
               ...hours,
               departments: [
+                { ...first, id: "bar", name: "Bar", periods: [] },
                 { ...first, runningPeriodId: first.periods[0]!.id, runningPeriodEndsAt: "16:00" },
               ],
             }
@@ -676,6 +678,16 @@ it("shows supervisors the running service and just the readable tabs without req
     .toContain("unless another is chosen");
   expect(root.querySelector("dashboard-floor-plans-screen")?.readOnly).toBe(true);
   expect(location.pathname).toBe("/venue-operations/department/d1/view/floor-plans");
+  const layouts = () => {
+    const screen = root.querySelector("dashboard-floor-plans-screen")?.shadowRoot;
+    return screen?.querySelector("wt-data-table")?.shadowRoot?.textContent ?? screen?.textContent;
+  };
+  await expect.poll(layouts).toContain("Private party");
+  history.replaceState(null, "", "/venue-operations/department/bar/view/floor-plans");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => root.querySelector("h1")?.textContent).toBe("Bar");
+  await expect.poll(layouts).toContain("Bar layout");
+  expect(layouts()).not.toContain("Private party");
   expect(paths).not.toContain("/management-api/venue-service");
   expect(paths).not.toContain("/management-api/zones");
   expect(livePlans).toContain("/management-api/venue-service/floor-plan-sets");

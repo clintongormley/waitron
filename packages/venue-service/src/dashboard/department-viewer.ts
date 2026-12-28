@@ -1,3 +1,4 @@
+import { keyed } from "lit/directives/keyed.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -108,33 +109,36 @@ export class DepartmentViewer extends LitElement {
     const items = [{ key: "periods", label: t("period.title") }];
     if (tables) items.push({ key: "floor-plans", label: t("floor_plans.title") });
     const label = t("nav.departments_zones");
-    return html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.#show(null, null) })}
-      <h1>${name}</h1>
-      ${notice}
-      <wt-tabs
-        sticky
-        label=${t("venue.department")}
-        .items=${items}
-        .value=${floor ? "floor-plans" : "periods"}
-        @wt-tab-change=${(e: CustomEvent<{ value: string }>) => this.#show(id, e.detail.value)}
-      >
-        ${
-          floor
-            ? html`<dashboard-floor-plans-screen
-                slot="floor-plans"
-                .pageReadFailed=${notice !== nothing}
-                .api=${this.api}
-                .departmentId=${id}
-                .readOnly=${true}
-              ></dashboard-floor-plans-screen>`
-            : html`<periods-list
-                slot="periods"
-                .pageReadFailed=${notice !== nothing}
-                .api=${this.api.openingHours}
-                .departmentId=${id}
-                .readOnly=${true}
-              ></periods-list>`
-        }
-      </wt-tabs>`;
+    return keyed(
+      id,
+      html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.#show(null, null) })}
+        <h1>${name}</h1>
+        ${notice}
+        <wt-tabs
+          sticky
+          label=${t("venue.department")}
+          .items=${items}
+          .value=${floor ? "floor-plans" : "periods"}
+          @wt-tab-change=${(e: CustomEvent<{ value: string }>) => this.#show(id, e.detail.value)}
+        >
+          ${
+            floor
+              ? html`<dashboard-floor-plans-screen
+                  slot="floor-plans"
+                  .pageReadFailed=${notice !== nothing}
+                  .api=${this.api}
+                  .departmentId=${id}
+                  .readOnly=${true}
+                ></dashboard-floor-plans-screen>`
+              : html`<periods-list
+                  slot="periods"
+                  .pageReadFailed=${notice !== nothing}
+                  .api=${this.api.openingHours}
+                  .departmentId=${id}
+                  .readOnly=${true}
+                ></periods-list>`
+          }
+        </wt-tabs>`,
+    );
   }
 }
