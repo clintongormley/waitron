@@ -140,6 +140,46 @@ describe("the split guests started on their phones, opened on the till", () => {
     expect(box.sent()[1]).toMatchObject({ shareOf: 1, applied: "20.00", addedTip: "2.40" });
   });
 
+  it("keeps each guest this till took, though a phone pays while a payment is being sent", async () => {
+    const box = splitByPhone(0);
+    const el = await onGuest1(box);
+    await charge(el);
+    await next(el);
+    await readyBillCharge(el);
+    const take = box.api.takeBillPayment.getMockImplementation()!;
+    let answer = () => {};
+    box.api.takeBillPayment.mockImplementationOnce(async (id, request) => {
+      const taken = await take(id, request);
+      await new Promise<void>((resolve) => (answer = resolve));
+      return taken;
+    });
+    await charge(el);
+    await expect.poll(() => box.sent()).toHaveLength(2);
+    box.phonePays();
+    await reread(el);
+    answer();
+    await paid(el);
+    await reread(el);
+    await next(el);
+    await tipTaken(el, 3, 3, "2.50");
+  });
+
+  it("counts a guest who paid by phone just before the till's own payment was answered", async () => {
+    const box = splitByPhone(0);
+    const el = await onGuest1(box);
+    const take = box.api.takeBillPayment.getMockImplementation()!;
+    box.api.takeBillPayment.mockImplementationOnce(async (id, request) => {
+      const taken = await take(id, request);
+      box.phonePays();
+      const balance = await box.api.getBillBalance();
+      box.api.getBillBalance.mockImplementation(() => new Promise(() => {}));
+      return { ...taken, balance };
+    });
+    await charge(el);
+    await next(el);
+    await tipTaken(el, 2, 3, "2.50");
+  });
+
   it("closes from Paid without asking about unsaved changes once a phone has paid too", async () => {
     const box = splitByPhone(0);
     const el = await onGuest1(box);
