@@ -1987,6 +1987,7 @@ async function bootServer(
       pool: cardPool,
       paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
       modeUnknown: config.onboardingIntent === undefined,
+      takesOnlinePayments: config.onboardingIntent === "live",
       disk: diskFull,
       clockUnconfirmed: startClockHolds,
       providers: CARD_PROVIDERS,

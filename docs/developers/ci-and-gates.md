@@ -2110,7 +2110,8 @@ locally when investigating a failure. There is no single `test`
 job: `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-server`
 (`apps/server`) as three-way (one job on pull requests) and twenty-four-way file shards, each with a full-run `-merge` job that enforces the thresholds on
 the merged blob (#216) — the files that need either downloaded binary (the stream loop and pause tests, the S3 rehearsal
-scenarios, the rehearsal's send gate and interrupt suites, and the S3 test server's suite) run in `test-server-stream` instead, whose
+scenarios, the rehearsal's send gate and interrupt suites, the S3 test server's suite, the spare's
+store suite, the two-box joining test and the practice spare's takeover) run in `test-server-stream` instead, whose
 blob joins the same merge. `test-dashboard`, `test-venue-service` and `test-till` use seven-way (six on pull requests), four-way and
 twelve-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
 coverage bars are enforced in the merge job, not in a shard. Dashboard’s seventh shard runs on

@@ -612,7 +612,8 @@ replayed after a lost answer logs no line of its own.
 `applyVenue`. It refuses with `sif.throwaway_allocation_refused` before writing anything when its
 own process runs with `WAITRON_ENV=production`, whether or not an enabled module offers a throwaway
 allocation. With `WAITRON_ENV` unset, empty, `dev` or `preproduction` it goes through the same
-throwaway step and stamps the database preproduction; any other value is refused as
+throwaway step, stamps the database preproduction and saves Demo as its mode, so a server started on
+it with another `WAITRON_ONBOARDING_INTENT` is refused; any other value is refused as
 `server.config_invalid`. `dev-setup.ts` uses it through `applyDeveloperDemoVenue`
 (`apps/server/scripts/demo-seed/allocation.ts`). `apps/server/scripts/cloud-integration-fixture.ts`
 does not: it calls `provisionVenue` with `initialAllocation`, as the setup route does, naming

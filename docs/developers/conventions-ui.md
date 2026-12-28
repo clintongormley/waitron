@@ -2514,8 +2514,9 @@ paths stay on the page's own server.
 
 The till's setup read picks up tips from the payments settings and the active practice provider
 from the running server. The setup revision covers both. The simplified-invoice limit comes from
-the fiscal backend at boot (`apps/server/src/boot.ts`), and the onboarding intent comes from the
-server's configuration.
+the fiscal backend at boot (`apps/server/src/boot.ts`), and the onboarding intent is the mode the
+box settled on at its start: the one its database records, or its configuration's where the database
+records none (`resolveMode`, `apps/server/src/deployment-guard.ts`).
 
 - `servers`: the till refreshes box addresses at start and with each minute’s content language read.
   The router keeps the page address and the current box even if the list omits them

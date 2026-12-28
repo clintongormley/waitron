@@ -6,6 +6,8 @@ import { sumUpConnectedIn } from "./outside-card.js";
 export interface TablePaymentDeps {
   log?: Logger;
   paymentsEnabled?: boolean;
+  /** False on a practice box, whose guests' own pages refuse to pay. */
+  takesOnlinePayments?: boolean;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
@@ -21,6 +23,7 @@ export async function tableReceiptEmailAvailable(tx: Transaction, deps: TablePay
 export async function phonePaymentAvailable(tx: Transaction, deps?: TablePaymentDeps) {
   return (
     !!deps &&
+    deps.takesOnlinePayments !== false &&
     (await tablePaymentOffered(tx, deps.paymentsEnabled)) &&
     tableReceiptEmailAvailable(tx, deps)
   );

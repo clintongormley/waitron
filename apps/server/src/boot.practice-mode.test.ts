@@ -25,6 +25,7 @@ import { freePorts } from "./testing/free-ports.js";
 import { connectSumUp, standInForSumUp } from "./testing/sumup-stand-in.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
+import * as tillApi from "./till-api.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -261,6 +262,7 @@ describe("a box with a real SumUp account connected", () => {
     ];
     const sumup = standInForSumUp();
     const routes = vi.spyOn(onlinePayment, "guestPaymentRoutes");
+    const till = vi.spyOn(tillApi, "mountTillApi");
     let paymentId = "";
 
     const liveWarnings = await onBox(venue, LIVE, async ({ pay, receipt }) => {
@@ -275,6 +277,7 @@ describe("a box with a real SumUp account connected", () => {
     expect(sumup.checkouts()).toHaveLength(2);
     expect(liveWarnings).toEqual([]);
     expect(routes.mock.lastCall![0].paymentsEnabled).toBe(true);
+    expect(till.mock.lastCall![1].takesOnlinePayments).toBe(true);
 
     const warnings = await onBox(venue, {}, async ({ post, pay, receipt }) => {
       expect(await pay(unknown, "25.00", READER)).toMatchObject({
@@ -299,5 +302,6 @@ describe("a box with a real SumUp account connected", () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('"warn"');
     expect(routes.mock.lastCall![0].paymentsEnabled).toBe(false);
+    expect(till.mock.lastCall![1].takesOnlinePayments).toBe(false);
   }, 60_000);
 });
