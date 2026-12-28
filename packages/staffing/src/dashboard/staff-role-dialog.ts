@@ -171,6 +171,7 @@ export class StaffRoleDialog extends LitElement {
       this.draft = draftOf(this.staffRole, this.others());
       this.baseline = copy(this.draft);
       this.#feedback.reset();
+      if (this.draft.worksIn?.length === 0) this.#feedback.press();
       this.busy = false;
       this.refusal = undefined;
       this.holdersRefusal = undefined;

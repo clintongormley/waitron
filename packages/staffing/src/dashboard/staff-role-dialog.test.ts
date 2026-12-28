@@ -214,6 +214,7 @@ describe("staff-role dialog", () => {
     expect(places.error).toBe("");
     await press();
     expect(places.error).toBe(EMPTY_REQUIRED);
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(places));
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     expect(api.createStaffRole).not.toHaveBeenCalled();
@@ -229,16 +230,9 @@ describe("staff-role dialog", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("marks a stored role with no places only after Save and clears it on Everywhere", async () => {
+  it("shows the error on opening a role with no places and clears it on Everywhere", async () => {
     await mount({ ...waiter, worksIn: [] });
-    const places = field("wt-combobox", "places");
-    await vi.waitFor(() => expect(places.disabled).toBe(false));
-    expect(places.error).toBe("");
-    await typeName("Host");
-    expect(save().disabled).toBe(false);
-    await press();
-    expect(places.error).toBe(EMPTY_REQUIRED);
-    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(places));
+    expect(field("wt-combobox", "places").error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     const mode = field("wt-segmented-control", "worksIn");

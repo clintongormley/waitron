@@ -72,6 +72,9 @@ decision 5 asks for.
    was deleted) opens with the same refusal, so any save must fix it.
    **2026-12-06, A1888:** Places still shows the error under its field. The short-form rule
    removes the generic bottom message. See [Forms](../../developers/design-system.md#forms).
+   **2026-12-28, A2565:** A role whose last place was deleted still opens with Places red.
+   The sentence under the empty field is gone (owner, “Yes, everywhere”, 09:54).
+   See [Required](../../../DESIGN.md#inputs--fields).
 6. **The server refuses an empty place list too**, on create and on edit, with its own error
    code (a name such as `staff_role.places_required`, declared in `packages/staffing/src/errors.ts`
    with English and Spanish wording). The dialog shows that refusal under Places as "Choose at
