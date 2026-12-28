@@ -256,6 +256,7 @@ describe("order flow from sale policies", () => {
       const zone = await createServiceZone(tx, {
         name: "Counter",
         departmentId: department.id,
+        orderStart: "counter",
       });
       expect(await resolveSalePolicy(tx, zone.id)).toMatchObject({
         orderStart: "counter",
@@ -392,7 +393,7 @@ describe("order flow from sale policies", () => {
     },
   );
 
-  it("a bare department starts counter orders with default prepayment", async () => {
+  it("stores Table on a zone created without a service in a bare department", async () => {
     await seedFixtureVenue(`Default policy ${randomUUID()}`);
     await scoped(async (tx) => {
       const [department] = await tx
@@ -400,9 +401,15 @@ describe("order flow from sale policies", () => {
         .values({ name: "Dining", tradingName: "Dining" })
         .returning();
       const zone = await createServiceZone(tx, { name: "Flow", departmentId: department!.id });
-      expect(await resolveZoneContext(tx, zone.id)).toMatchObject({ serviceMode: "prepay" });
+      expect(
+        await tx
+          .select({ start: floorZones.orderStart })
+          .from(floorZones)
+          .where(eq(floorZones.id, zone.id)),
+      ).toEqual([{ start: "table" }]);
+      expect(await resolveZoneContext(tx, zone.id)).toMatchObject({ serviceMode: "table_tab" });
       const listed = await listServiceZones(tx);
-      expect(listed).toMatchObject([{ id: zone.id, serviceMode: "prepay" }]);
+      expect(listed).toMatchObject([{ id: zone.id, serviceMode: "table_tab" }]);
       expect(listed[0]).not.toHaveProperty("serviceModeOverride");
     });
   });
@@ -1428,33 +1435,33 @@ describe("keeping tables out of counter zones", () => {
     });
   });
 
-  it("refuses table zones on today's floor inheriting a department switch", async () => {
-    const { serving, zone } = await seating();
+  it("refuses to switch a zone with tables on today's floor to counter service", async () => {
+    const { zone } = await seating();
     await scoped(async (tx) => {
       await tx.insert(diningTables).values({ zoneId: zone.id, label: "Today", onFloor: true });
     });
     await expect(
-      scoped((tx) => updateDepartment(tx, serving.id, { orderStart: "counter" })),
+      scoped((tx) => setZoneSalePolicyOverride(tx, zone.id, "orderStart", "counter")),
     ).rejects.toMatchObject({
       code: "zone.counter_has_tables",
       params: { field: "orderStart", zoneName: "Bar seating" },
     });
   });
 
-  it("refuses moving a zone with tables into a counter department until it has a table override", async () => {
+  it("keeps table service on a move and refuses a simultaneous switch to counter", async () => {
     const { pickup, zone } = await seating();
     await scoped(async (tx) => {
       await tx.insert(floorPlanTables).values({ zoneId: zone.id, label: "Spare" });
     });
     await expect(
-      scoped((tx) => configureZone(tx, { zoneId: zone.id, departmentId: pickup.id })),
+      scoped((tx) =>
+        configureZone(tx, { zoneId: zone.id, departmentId: pickup.id, orderStart: "counter" }),
+      ),
     ).rejects.toMatchObject({
       code: "zone.counter_has_tables",
-      params: { field: "departmentId", zoneName: "Bar seating" },
+      params: { field: "orderStart", zoneName: "Bar seating" },
     });
-    await scoped((tx) =>
-      configureZone(tx, { zoneId: zone.id, departmentId: pickup.id, orderStart: "table" }),
-    );
+    await scoped((tx) => configureZone(tx, { zoneId: zone.id, departmentId: pickup.id }));
     expect(await scoped((tx) => resolveSalePolicy(tx, zone.id))).toMatchObject({
       departmentId: pickup.id,
       orderStart: "table",

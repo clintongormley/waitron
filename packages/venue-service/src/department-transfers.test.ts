@@ -1377,7 +1377,7 @@ describe("departmental tab transfers", () => {
       await withTransaction(suite.db, async (tx) => {
         await setDepartmentSalePolicyField(tx, v.a, "dining", "till_choice");
         await setDepartmentSalePolicyField(tx, v.b, "dining", restaurant.dining);
-        await setDepartmentSalePolicyField(tx, v.b, "orderStart", restaurant.orderStart);
+        await service.setZoneSalePolicyOverride(tx, v.bz, "orderStart", restaurant.orderStart);
         await tx
           .update(workingOrders)
           .set({ serviceMode: "prepay" })
@@ -1547,6 +1547,7 @@ describe("combined department transfer settings", () => {
   it("saves a usable receiving profile with the department fields", async () => {
     const v = await venue();
     await withTransaction(suite.db, async (tx) => {
+      await service.setZoneSalePolicyOverride(tx, v.bz, "orderStart", "counter");
       await service.setDepartmentSalePolicyField(tx, v.b, "printTradingName", true);
       await service.saveDepartmentEditSettings(tx, v.b, {
         name: "New restaurant",

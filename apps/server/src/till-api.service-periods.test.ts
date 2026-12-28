@@ -157,7 +157,7 @@ async function setupVenue(options: {
       const restaurant = await createBareDepartment(tx, "Restaurant", MONDAY_10_00);
       const deli = await createBareDepartment(tx, "Deli", MONDAY_10_00);
       const zone = async (name: string, departmentId: string) =>
-        (await createServiceZone(tx, { name, departmentId })).id;
+        (await createServiceZone(tx, { name, departmentId, orderStart: "counter" })).id;
       const barZone = await zone("Bar", restaurant);
       const diningZone = await zone("Dining room", restaurant);
       const terraceZone = await zone("Terrace", restaurant);
@@ -928,9 +928,9 @@ async function butterOnMiddayToast(v: Venue) {
  */
 const savedTableDraft = async (v: Venue, middayVersionId = v.versions["Midday menu"]) => {
   await suite.db
-    .update(departments)
+    .update(floorZones)
     .set({ orderStart: "table" })
-    .where(eq(departments.id, v.restaurant));
+    .where(eq(floorZones.departmentId, v.restaurant));
   const { id: tableId } = await withTransaction(suite.db, (tx) =>
     createTable(tx, { label: "Late table", zoneId: v.diningZone }),
   );
@@ -1523,9 +1523,9 @@ describe("service periods gate only added dishes and added stored quantities", (
       let path: string;
       if (kind === "fired") {
         await suite.db
-          .update(departments)
+          .update(floorZones)
           .set({ orderStart: "table" })
-          .where(eq(departments.id, v.restaurant));
+          .where(eq(floorZones.departmentId, v.restaurant));
         const { id: tableId } = await withTransaction(suite.db, (tx) =>
           createTable(tx, { label: "Fired meal table", zoneId: v.diningZone }),
         );
@@ -1608,9 +1608,9 @@ describe("service periods gate only added dishes and added stored quantities", (
       at(mondayAt("13:50"));
       const v = await mealVenue();
       await suite.db
-        .update(departments)
+        .update(floorZones)
         .set({ orderStart: "table" })
-        .where(eq(departments.id, v.restaurant));
+        .where(eq(floorZones.departmentId, v.restaurant));
       const { id: tableId } = await withTransaction(suite.db, (tx) =>
         createTable(tx, { label: "Meal table", zoneId: v.diningZone }),
       );
@@ -3168,9 +3168,9 @@ describe("a dish whose period ended earlier today", () => {
         if (status === "placed")
           await suite.db.update(workingOrders).set({ status }).where(eq(workingOrders.id, id));
         await suite.db
-          .update(departments)
+          .update(floorZones)
           .set({ orderStart: "table" })
-          .where(eq(departments.id, v.restaurant));
+          .where(eq(floorZones.departmentId, v.restaurant));
         const { id: tableId } = await withTransaction(suite.db, (tx) =>
           createTable(tx, { label: "Late arrival", zoneId: v.diningZone }),
         );
@@ -3423,7 +3423,11 @@ describe("GET /api/menu-state", () => {
       dayCutover: "05:00",
       seed: async (tx) => {
         const departmentId = await createBareDepartment(tx, "Bar", MONDAY_10_00);
-        const { id: startingZoneId } = await createServiceZone(tx, { name: "Bar", departmentId });
+        const { id: startingZoneId } = await createServiceZone(tx, {
+          name: "Bar",
+          departmentId,
+          orderStart: "counter",
+        });
         const { id: menuId } = await createMenu(tx, { name: "Lunch" });
         const product = await createProduct(tx, {
           categoryId: null,
@@ -3616,9 +3620,9 @@ describe("kitchen routing for current and confirmed late dishes", () => {
   async function cocktailVenue() {
     const v = await mealVenue();
     await suite.db
-      .update(departments)
+      .update(floorZones)
       .set({ orderStart: "table" })
-      .where(eq(departments.id, v.restaurant));
+      .where(eq(floorZones.departmentId, v.restaurant));
     const setup = await withTransaction(suite.db, async (tx) => {
       const periods = await tx
         .select()

@@ -495,8 +495,8 @@ describe("a bill sent to the counter waits there until handed over", () => {
       const { departmentId } = (await VENUE_SERVICE.findOrderContext(tx, billId))!;
       const { id: zoneId } = await createServiceZone(tx, {
         departmentId,
-        name: "Pickup pass counter",
-        displayOrder: -100,
+        name: "Atrium pickup counter",
+        displayOrder: 100,
         orderStart: "counter",
       });
       const [profile] = await seedDeviceProfiles(tx, {
@@ -559,18 +559,18 @@ describe("a bill sent to the counter waits there until handed over", () => {
       const { departmentId } = (await VENUE_SERVICE.findOrderContext(tx, billId))!;
       const zone = (name: string, displayOrder: number) =>
         createServiceZone(tx, { departmentId, name, displayOrder, orderStart: "counter" });
-      const retired = await zone("Retired pickup", -30);
+      const retired = await zone("Annex retired pickup", -30);
       await tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, retired.id));
       const other = await createDepartment(tx, { name: "Other pickup department" });
       await createServiceZone(tx, {
         departmentId: other.id,
-        name: "Other counter",
+        name: "Annex other counter",
         displayOrder: -20,
         orderStart: "counter",
       });
       await createServiceZone(tx, {
         departmentId,
-        name: "Tables before counters",
+        name: "Annex tables before counters",
         displayOrder: -15,
         orderStart: "table",
       });
@@ -698,7 +698,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
       });
       const chosen = await createServiceZone(tx, {
         departmentId,
-        name: "Chosen counter for presented bill",
+        name: "West counter for presented bill",
         orderStart: "counter",
         displayOrder: 20,
       });

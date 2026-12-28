@@ -423,7 +423,7 @@ export async function createServiceZone(
     name: string;
     departmentId: string;
     displayOrder?: number;
-    orderStart?: OrderStart | null;
+    orderStart?: OrderStart;
   },
 ): Promise<{ id: string }> {
   const [department] = await tx
@@ -440,7 +440,7 @@ export async function createServiceZone(
         name: input.name,
         displayOrder: input.displayOrder ?? 0,
         departmentId: input.departmentId,
-        orderStart: input.orderStart ?? null,
+        orderStart: input.orderStart ?? "table",
       })
       .returning({ id: floorZones.id });
     zoneId = zone!.id;

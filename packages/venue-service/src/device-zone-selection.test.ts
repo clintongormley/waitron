@@ -37,7 +37,11 @@ async function fixture() {
       name: "Terrace",
       departmentId: restaurant.id,
     });
-    const counter = await createServiceZone(tx, { name: "Counter", departmentId: deli.id });
+    const counter = await createServiceZone(tx, {
+      name: "Counter",
+      departmentId: deli.id,
+      orderStart: "counter",
+    });
     const profiles = await seedDeviceProfiles(
       tx,
       [0, 1, 2].map((n) => ({ name: `${randomUUID()} ${n}`, formFactor: "pos" as const })),
