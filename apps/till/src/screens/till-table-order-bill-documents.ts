@@ -360,12 +360,13 @@ export class TableOrderBillDocuments {
   ): Record<"invoice" | "receipt" | "reopen", TemplateResult | typeof nothing> {
     const { host } = this.options;
     const target = { workingOrderId: bill.workingOrderId };
-    const paid =
-      isPaid(bill) &&
+    const receipt =
       host.takesOrders &&
       bill.receiptAvailable &&
       bill.invoiceType === "F2" &&
       bill.latestCustomer === undefined;
+    const paid = isPaid(bill) && receipt;
+    const reopened = owing(bill) && bill.reopened === true && receipt;
     const reopens =
       (bill.status === "placed" ||
         (isPaid(bill) &&
@@ -375,7 +376,7 @@ export class TableOrderBillDocuments {
     return {
       invoice:
         host.fullInvoices &&
-        (paid || (owing(bill) && bill.invoiceNumber === undefined)) &&
+        (paid || reopened || (owing(bill) && bill.invoiceNumber === undefined)) &&
         bill.cancelled !== true &&
         host.paymentConfirmation === undefined
           ? billActionRow(
@@ -385,10 +386,14 @@ export class TableOrderBillDocuments {
                   ? this.options.fromMenu(event, () =>
                       this.options.dispatch("paid-order-receipt", { id: bill.workingOrderId }),
                     )
-                  : this.options.dispatch("choose-bill-invoice", {
-                      ...target,
-                      revision: bill.revision,
-                    }),
+                  : reopened
+                    ? this.options.fromMenu(event, () =>
+                        host.paidBill?.changeCustomer(bill.workingOrderId),
+                      )
+                    : this.options.dispatch("choose-bill-invoice", {
+                        ...target,
+                        revision: bill.revision,
+                      }),
               { hook: "invoice", disabled: host.busy },
             )
           : nothing,

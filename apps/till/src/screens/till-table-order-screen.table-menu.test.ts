@@ -101,6 +101,7 @@ async function mountScreen(
     orderId?: string | undefined;
     party?: TableParty | null;
     fullInvoices?: boolean;
+    takesOrders?: boolean;
     requested?: boolean;
     busy?: boolean;
     billPrintPending?: boolean;
@@ -125,7 +126,7 @@ async function mountScreen(
     party,
     bills: shownBills,
     fullInvoices: over.fullInvoices ?? true,
-    takesOrders: true,
+    takesOrders: over.takesOrders ?? true,
     tables:
       party === null ? [] : party.tableIds.map((id) => table(id, party, over.requested ?? false)),
     busy: over.busy ?? false,
@@ -1421,6 +1422,22 @@ describe("Table and bill actions", () => {
     const el = await mountScreen({ bills: [paid] });
     expect(billActionsOf(el).items).not.toContain("Full invoice");
   });
+
+  it.each<[string, Parameters<typeof mountScreen>[0], Partial<PartyBill>, boolean]>([
+    ["a receipt with nobody waiting", {}, {}, true],
+    ["a full invoice, or a customer waiting", {}, { invoiceType: "F1" }, false],
+    ["no receipt", {}, { receiptAvailable: false }, false],
+    ["no right to take orders", { takesOrders: false }, {}, false],
+    ["full invoices off", { fullInvoices: false }, {}, false],
+  ])(
+    "offers Full invoice on a reopened bill as its receipt allows: %s",
+    async (_, till, over, is) => {
+      const issued = { invoiceNumber: "A-1", receiptAvailable: true, reopened: true };
+      const reopened = partyBill("wo-2", 2, "0.00", { ...issued, ...over });
+      const el = await mountScreen({ bills: [reopened], ...till });
+      expect(billActionsOf(el).items.includes("Full invoice")).toBe(is);
+    },
+  );
 
   it("a presented bill with a receipt and no payments offers Close without paying", async () => {
     const presented = partyBill("wo-2", 2, "54.00", { status: "placed", receiptAvailable: true });

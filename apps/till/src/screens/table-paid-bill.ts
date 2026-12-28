@@ -100,6 +100,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
       });
       return "correction" in closes ? { ...closes, invoice: reopenedInvoice(billId) } : closes;
     },
+    changeCustomer: (billId) => void changeCustomer(billId),
     press: (billId, way) => close.press(billId, way),
     emailStep: (billId) => close.emailStep(billId),
     leave: () => close.leave(),

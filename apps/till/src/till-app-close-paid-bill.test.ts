@@ -63,6 +63,7 @@ import {
 } from "../test/customer-change-screen.js";
 import {
   fill as fillInvoice,
+  SPANISH_CUSTOMER,
   receiptInstead,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
@@ -1815,6 +1816,49 @@ describe("the customer box of a reopened bill", () => {
       ["sale-1", { recipient: null, reopened: true }],
     ]);
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Setup, unknown[] | null]>([
+    ["paid exactly", {}, [BETA, "Change"]],
+    ["still owing", { bill: { outstanding: "20.00" }, balance }, null],
+  ])("makes the receipt of a bill %s a full invoice from its menu", async (_, setup, box) => {
+    const bill = { ...setup.bill, invoiceType: "F2" as const, receiptAvailable: true };
+    const { el, api } = await openReopened({ ...setup, bill });
+    const row = () =>
+      tableOrder(el).shadowRoot!.querySelector<HTMLElement>(
+        "[data-table-menu] [data-choose-bill-invoice]",
+      );
+    const onMenu = () =>
+      expect.poll(() => focused(el)?.closest("[data-table-menu]") != null).toBe(true);
+    const openFromMenu = async () => {
+      row()!.click();
+      await expect.poll(() => page(el)).not.toBeNull();
+      await page(el)!.updateComplete;
+    };
+    await openFromMenu();
+    expect(page(el)!.savedRecipient ?? null).toBeNull();
+    await leavePage(el);
+    await onMenu();
+    expect(api.makeFullInvoice).not.toHaveBeenCalled();
+
+    await expect.poll(() => row()!.hasAttribute("disabled")).toBe(false);
+    await openFromMenu();
+    await fillInvoice(page(el)!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    await expect.poll(() => row()).toBeNull();
+    expect(invoiceShown(el)).toEqual(box);
+    await (box === null ? onMenu() : onChange(el));
+    expect(api.makeFullInvoice.mock.calls).toEqual([
+      [
+        "sale-1",
+        expect.objectContaining({
+          recipient: expect.objectContaining({ legalName: "Beta SL" }),
+          reopened: true,
+        }),
+        expect.anything(),
+      ],
+    ]);
   });
 
   it("keeps the details over a save the box refuses or does not answer, then goes back to Change", async () => {

@@ -425,7 +425,7 @@ export class PaidBillClose {
     words: (cause: unknown) => CounterError = refusalOf,
   ): Promise<void> {
     const view = this.#open(billId);
-    if (view.busy || view.options === undefined) return;
+    if (view.busy) return;
     this.till.say(undefined);
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
     const failed = async (cause: unknown) => {
@@ -531,6 +531,8 @@ export interface PaidBillButtons extends Pick<
   "press" | "emailStep" | "leave" | "changing"
 > {
   closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  /** Opens a reopened bill's customer, or its receipt to be made a full invoice. */
+  changeCustomer(billId: string): void;
   /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice
    * line above the closing buttons does. */
   receiptAllowed(billId: string): boolean;
