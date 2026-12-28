@@ -40,6 +40,10 @@ export const centeredAmountEntryStyles = css`
     text-align: center;
   }
 
+  [data-amount-entry-label]:has(+ wt-price-input[data-amount-error]) {
+    color: var(--wt-color-danger);
+  }
+
   wt-price-input[data-centered-amount] {
     --wt-text-control-font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2);
     --wt-price-field-width: calc(3 * var(--wt-tap-min));

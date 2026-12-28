@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { inputContentBox } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -284,7 +285,7 @@ it("marks the reason after an invalid Save and uses the same submission on a ret
   await userEvent.click(action(el, "save"));
   const reason =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=reason]")!;
-  await expect.poll(() => reason.error).toContain("reason");
+  await expect.poll(() => reason.error).toBe(EMPTY_REQUIRED);
   expect(input(el, "reason")).toBe(reason.shadowRoot!.activeElement);
   expect(action(el, "save").disabled).toBe(true);
   expect(saveDrawerEntry).not.toHaveBeenCalled();
@@ -358,7 +359,10 @@ it.each(["12.501", ""])("holds drawer Save for invalid amount %s", async (value)
   const native = field!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(native, value);
   await userEvent.click(action(el, "save"));
-  expect(field!.error).toBe(en[value ? "amount.invalid" : "amount.required"]);
+  expect(getComputedStyle(el.shadowRoot!.querySelector("[data-amount-entry-label]")!).color).toBe(
+    tokenColour(el.shadowRoot!, "--wt-color-danger"),
+  );
+  expect(field!.error).toBe(value ? en["amount.invalid"] : EMPTY_REQUIRED);
   expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(true);
   await userEvent.fill(native, "12.50");
@@ -705,9 +709,16 @@ it("checks direction on Save after entering an amount", async () => {
   expect(el.shadowRoot!.querySelector(".movement")!.getAttribute("aria-invalid")).toBe("true");
   expect(action(el, "save").disabled).toBe(true);
   expect(saveDrawerEntry).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector(".movement .error")?.textContent).toBe(
-    en["drawer_entry.direction_error"],
-  );
+  const group = el.shadowRoot!.querySelector(".movement")!;
+  expect(group.getAttribute("aria-description")).toBe(en["form.required"]);
+  expect(group.querySelector(".error")).toBeNull();
+  const tiles = group.querySelectorAll("wt-choice-tile");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(tiles[0]);
+  for (const tile of tiles) {
+    expect(getComputedStyle(tile.shadowRoot!.querySelector("button")!).borderColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-danger"),
+    );
+  }
   await choose(el, 0);
   expect(action(el, "save").disabled).toBe(false);
 });

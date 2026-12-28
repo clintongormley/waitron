@@ -430,7 +430,6 @@ export const basqueSettlement = {
   "reprint_language.title": "Inprimatu berriro tiketa",
   "reprint_language.legend": "Tiketaren hizkuntza",
   "receipt.error": "Ezin izan da tiketa inprimatu.",
-  "amount.required": "Zenbatekoa falta da.",
   "amount.invalid": "0 baino handiagoa izan behar du, gehienez 2 hamartarrekin.",
   "locale.save_failed": "Ezin izan da zure hizkuntza gorde.",
   "departure.left_unpaid": "Ordaindu gabe joan dira",

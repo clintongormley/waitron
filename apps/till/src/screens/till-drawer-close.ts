@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   formMessage,
   formMessageStyles,
@@ -378,7 +379,7 @@ export class TillDrawerClose extends LitElement {
 
   #amountError(): string {
     const amount = cashAmount(this.input);
-    if (amount === null) return t(this.input.trim() ? "drawer_close.amount" : "amount.required");
+    if (amount === null) return this.input.trim() ? t("drawer_close.amount") : EMPTY_REQUIRED;
     return this.snapshot?.state === "counted" &&
       !this.recounting &&
       compareDecimal(amount, decimal(this.snapshot.available)) > 0
@@ -489,6 +490,7 @@ export class TillDrawerClose extends LitElement {
     const label = t("drawer_close.count_all");
     const entry = amountEntry({
       name: "counted",
+      required: true,
       label,
       value: this.input,
       placeholder: "0.00",
