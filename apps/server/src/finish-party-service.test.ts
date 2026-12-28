@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { openTillSession } from "./testing/session-device.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
@@ -184,6 +185,28 @@ async function snapshot(p: Fixture) {
     saleLines: await venue.db.select().from(saleLines).orderBy(saleLines.id),
     tenders: await venue.db.select().from(tenders).orderBy(tenders.id),
   };
+}
+
+async function refundExcess(p: Fixture, overpaid: string) {
+  const [payment] = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, p.billId));
+  const paid = await refundAsManager(
+    { app: venue.app, cookie: venue.cookie.manager, adminId: venue.managerId },
+    p.billId,
+    payment!.id,
+    overpaid,
+    { overpaid: true, withoutPin: true },
+  );
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+}
+
+async function expectExcess(p: Fixture, overpaid: string) {
+  expect(await inTx(venue, (tx) => readBillBalance(tx, p.billId, { now: null }))).toMatchObject({
+    status: "open",
+    overpaid,
+  });
 }
 
 async function confirm(p: Fixture) {
@@ -475,24 +498,19 @@ describe("finishing paid food service", () => {
 
       const answer = await post(p, body);
 
+      expect(answer).toEqual({ status: 200, body: { state: "open", changedBillIds: [p.billId] } });
+      expect(fiscalRecordCount(venue)).toBe(records);
+      expect((await snapshot(p)).tenders).toEqual(before.tenders);
+      await refundExcess(p, "26.00");
       const after = await snapshot(p);
       const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
-      const receiptListed = { fullInvoice: false, saleId: filed[0]!.id };
-      expect(answer).toEqual({
-        status: 200,
-        body: {
-          state: "closed",
-          refunds: [{ billId: p.billId, overpaid: "26.00", receiptListed }],
-        },
-      });
       expect(filed).toEqual([expect.objectContaining({ correctsSaleId: receipt!.id })]);
       expect(fiscalRecordCount(venue)).toBe(records + 1);
       expect(await alertsOf(venue, filed[0]!.id)).toEqual(["failed"]);
       const receipts = (jobs: typeof after.jobs) =>
         jobs.filter((job) => job.saleId !== null || job.printerId === printer.id);
       expect(receipts(after.jobs)).toEqual(receipts(before.jobs));
-      expect(after.party[0]?.state).toBe("closed");
-      expect(after.tenders).toEqual(before.tenders);
+      expect(after.party[0]?.state).toBe("open");
       const deliveries = await venue.db.select().from(invoiceDeliveries);
       expect(deliveries.filter((row) => row.saleId === filed[0]!.id)).toHaveLength(1);
 
@@ -503,7 +521,7 @@ describe("finishing paid food service", () => {
     },
   );
 
-  it("files the correction but leaves the payments and the receipt as they were", async () => {
+  it("leaves the payments and receipt unchanged until settlement", async () => {
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
     const p = await fixture(true, "hold", false, false, "portions");
     const body = await confirm(p);
@@ -520,7 +538,7 @@ describe("finishing paid food service", () => {
     expect(after.sales.filter((sale) => before.sales.some((old) => old.id === sale.id))).toEqual(
       before.sales,
     );
-    expect(after.sales).toHaveLength(before.sales.length + 1);
+    expect(after.sales).toEqual(before.sales);
     expect(
       after.saleLines.filter((line) => before.saleLines.some((old) => old.id === line.id)),
     ).toEqual(before.saleLines);
@@ -562,9 +580,10 @@ describe("finishing paid food service", () => {
     const rows = after.adjustments.filter((row) => row.workingOrderId === p.billId);
     const water = rows.find((row) => row.lineId === p.lines[1]!.id)!;
     expect(answer.body).toEqual({
-      state: "closed",
-      refunds: [{ billId: p.billId, overpaid: "24.00" }],
+      state: "open",
+      changedBillIds: [p.billId],
     });
+    await expectExcess(p, "24.00");
     expect(after.lines.map((line) => line.id)).toEqual([p.lines[1]!.id]);
     expect(rows.filter((row) => row.lineId === p.lines[0]!.id)).toEqual([
       expect.objectContaining({
@@ -1387,12 +1406,12 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     expect(await snapshot(p)).toEqual(before);
   });
 
-  /** Finish with `refund` ticked, as a manager: the answer and the one correction it filed. */
   async function finishTicked(p: Fixture, refund: [boolean, boolean]) {
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
     const before = await snapshot(p);
     const answer = await post(p, await ticked(p, refund), venue.cookie.manager);
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    await refundExcess(p, "10.00");
     const after = await snapshot(p);
     const [receipt] = before.sales.filter((sale) => sale.workingOrderId === p.billId);
     const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
@@ -1404,7 +1423,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   it("accepts both ticked and takes both off the bill by one correction to zero", async () => {
     const p = await freeWaterTable();
     const { answer, receipt, correction, after } = await finishTicked(p, [true, true]);
-    expect(answer).toEqual({ state: "closed", refunds: [{ billId: p.billId, overpaid: "10.00" }] });
+    expect(answer).toEqual({ state: "open", changedBillIds: [p.billId] });
     expect(receipt.total + correction.total).toBe(0);
     const cancelled = after.adjustments.filter(
       (row) => row.action === "cancel" && row.workingOrderId === p.billId,
@@ -1417,7 +1436,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   it("takes off a free item listed before its paid dish by the same one correction", async () => {
     const p = await freeWaterTable(1, "hold", ["Salad"], true);
     const { answer, receipt, correction } = await finishTicked(p, [true, true]);
-    expect(answer).toEqual({ state: "closed", refunds: [{ billId: p.billId, overpaid: "10.00" }] });
+    expect(answer).toEqual({ state: "open", changedBillIds: [p.billId] });
     expect(receipt.total + correction.total).toBe(0);
   });
 
@@ -1524,20 +1543,9 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         expect.soft(quote.json).toMatchObject({ overpaid });
         const expectedRefunds = [{ billId: p.billId, overpaid }];
         const answer = await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie);
-        expect(answer.body).toEqual({ state: "closed", refunds: expectedRefunds });
+        expect(answer.body).toEqual({ state: "open", changedBillIds: [p.billId] });
       }
-      const [payment] = await venue.db
-        .select()
-        .from(billPayments)
-        .where(eq(billPayments.workingOrderId, p.billId));
-      const paid = await refundAsManager(
-        { app: venue.app, cookie, adminId: venue.managerId },
-        p.billId,
-        payment!.id,
-        overpaid,
-        { overpaid: true, withoutPin: true },
-      );
-      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      await refundExcess(p, overpaid);
       if (overpaid === "5.00") {
         const filed = (await snapshot(p)).sales;
         const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
@@ -1623,9 +1631,10 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     expect(
       (await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie)).body,
     ).toMatchObject({
-      state: "closed",
-      refunds: expectedRefunds,
+      state: "open",
+      changedBillIds: [p.billId],
     });
+    await refundExcess(p, "6.00");
     const filed = (await snapshot(p)).sales;
     const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
     const corrections = filed.filter((row) => row.correctsSaleId === receipt.id);
@@ -1764,7 +1773,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
   );
 });
 
-describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
+describe("Removing a charge at Finish reopens the paid bill", () => {
   async function refunded(p: Fixture, served: string[] = []) {
     const body = await confirm(p);
     return {
@@ -1798,8 +1807,10 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
 
     expect(answer).toEqual({
       status: 200,
-      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "2.00" }] },
+      body: { state: "open", changedBillIds: [p.billId] },
     });
+    expect((await snapshot(p)).tenders).toEqual(before.tenders);
+    await refundExcess(p, "2.00");
     const after = await snapshot(p);
     const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
     expect(filed).toHaveLength(1);
@@ -1821,8 +1832,7 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
       expect.stringMatching(/ × 1$/),
     ]);
     expect(after.bill[0]).toMatchObject({ status: "settled" });
-    expect(after.party[0]?.state).toBe("closed");
-    expect(after.tenders).toEqual(before.tenders);
+    expect(after.party[0]?.state).toBe("open");
     expect(await post(p, body)).toEqual(answer);
   });
 
@@ -1991,8 +2001,9 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
 
       expect(answer).toEqual({
         status: 200,
-        body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+        body: { state: "open", changedBillIds: [p.billId] },
       });
+      await refundExcess(p, "26.00");
       const after = await snapshot(p);
       const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
       expect(filed).toHaveLength(1);
@@ -2005,7 +2016,7 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
     },
   );
 
-  it("lets Finish through a bill the same press closed paid over, and names its overpaid amount", async () => {
+  it("leaves the full amount available for refund when the last dish comes off", async () => {
     const p = await fixture(true, "hold", false, false, "portions");
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
 
@@ -2013,13 +2024,10 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
 
     expect(answer).toEqual({
       status: 200,
-      body: { state: "closed", refunds: [{ billId: p.billId, overpaid: "26.00" }] },
+      body: { state: "open", changedBillIds: [p.billId] },
     });
-    const money = await inTx(venue, (tx) => closedBillMoney(tx, [p.billId]));
-    expect(money.get(p.billId)?.owed).toBe(-2600);
-    const after = await snapshot(p);
-    expect(after.bill[0]).toMatchObject({ status: "settled" });
-    expect(after.party[0]?.state).toBe("closed");
+    await expectExcess(p, "26.00");
+    expect((await snapshot(p)).party[0]?.state).toBe("open");
   });
 
   it("still refuses a closed bill paid over before the press, filing nothing", async () => {

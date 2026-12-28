@@ -84,7 +84,7 @@ export async function previewFinish(
         },
       );
     }
-    const { overpaid } = await readFinishMoney(tx, deps, cfg, billId);
+    const overpaid = await readFinishMoney(tx, deps, cfg, billId);
     return { overpaid: centsToDecimal(overpaid) };
   });
 }

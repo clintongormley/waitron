@@ -323,16 +323,13 @@ describe("Finish with a dish never served", () => {
     };
     const pays = (row.pays as string).split(", ");
     const { billId, partyId } = await paidTable(pays, unserved);
-    const waits = back.includes("own");
-
     const overpaid = ((2890 - kept) / 100).toFixed(2);
-    expect(await finish(partyId, [billId], unserved)).toMatchObject({
-      json: waits
-        ? { state: "open", changedBillIds: [billId] }
-        : { state: "closed", refunds: [{ billId, overpaid }] },
+    expect((await finish(partyId, [billId], unserved)).json).toEqual({
+      state: "open",
+      changedBillIds: [billId],
     });
-    expect(tableOf(partyId)).toBe(waits ? "open" : "closed");
-    expect(await balanceOf(billId)).toMatchObject({ status: waits ? "open" : "settled", overpaid });
+    expect(tableOf(partyId)).toBe("open");
+    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid });
 
     const [first, ...more] = back.split("; ");
     await press(billId, pays, first!);
@@ -345,9 +342,26 @@ describe("Finish with a dish never served", () => {
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(bills.keptAndDeclared(billId)).toEqual({ kept, declared: kept });
     expect(await corrections(billId)).toEqual(filed);
-    if (waits) expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
     expect(tableOf(partyId)).toBe("closed");
     expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it("refunds the cancelled dish and a later discount together, correcting the receipt once", async () => {
+    const pays = ["cash 28.90"];
+    const { billId, partyId } = await paidTable(pays);
+    const filed = fiscalRecordCount(venue());
+    expect((await finish(partyId, [billId], [CROQUETTES])).json).toEqual({
+      state: "open",
+      changedBillIds: [billId],
+    });
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "7.80" });
+    ok(await steps.billDiscount(billId, "3.00"));
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "10.80" });
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    await press(billId, pays, "cash: 10.80 of cash 28.90");
+    await closedHolding(billId, 1810);
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
   });
 
   it("keeps both bills open when one guest paid on account", async () => {
@@ -403,7 +417,7 @@ describe("Finish with a dish never served", () => {
     { missing: BREAD, served: "Bread roll", overpaid: "2.05", kept: 1855 },
     { missing: "Bread roll", served: BREAD, overpaid: "0.98", kept: 1962 },
   ])(
-    "files nothing on an unchanged close after Finish refunds $missing with 7% off the bill",
+    "files nothing on an unchanged close after refunding $missing with 7% off the bill",
     async ({ missing, served, overpaid, kept }) => {
       const id = await bills.seated(PAELLA, BREAD, "Bread roll");
       const partyId = await partyOf(id);
@@ -412,7 +426,7 @@ describe("Finish with a dish never served", () => {
       await pay(id, pays);
       ok(await serve(venue(), { partyId }, id, PAELLA, served));
       expect(await finish(partyId, [id], [missing])).toMatchObject({
-        json: { state: "closed", refunds: [{ billId: id, overpaid }] },
+        json: { state: "open", changedBillIds: [id] },
       });
       await press(id, pays, `cash: ${overpaid} of cash 20.60`);
       expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
@@ -1128,17 +1142,16 @@ describe("a refund of a booking's payment", () => {
     }
     ok(await serve(venue(), { partyId }, billId, CROQUETTES, PAELLA));
     const result = await finish(partyId, [billId], [BREAD]);
+    expect(result.json).toEqual({ state: "open", changedBillIds: [billId] });
+    expect(await balanceOf(billId)).toMatchObject({
+      status: "open",
+      overpaid: refunds ?? "0.00",
+      outstanding: refunds === undefined ? "0.00" : "-2.20",
+    });
     if (refunds === undefined) {
-      expect(result.json).toEqual({ state: "open", changedBillIds: [billId] });
-      expect(await balanceOf(billId)).toMatchObject({
-        status: "open",
-        overpaid: "0.00",
-        outstanding: "0.00",
-      });
       await steps.closeReopenedByPrint(billId);
       expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
-    } else
-      expect(result.json).toEqual({ state: "closed", refunds: [{ billId, overpaid: refunds }] });
+    }
   });
 
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {
@@ -1441,8 +1454,8 @@ describe("Finish on a bill an earlier reopening closed again", () => {
       });
       const expectedRefunds = [{ billId, overpaid }];
       expect((await finishWith(partyId, { ...body, expectedRefunds })).json).toEqual({
-        state: "closed",
-        refunds: expectedRefunds,
+        state: "open",
+        changedBillIds: [billId],
       });
       const back = `cash: ${overpaid} of cash ${paid}`;
       expect(await waysOn(billId, [`cash ${paid}`])).toEqual([
@@ -1524,6 +1537,8 @@ describe("the ways offered to give an excess back", () => {
   it("still refuses a payment on account of a closed bill whose excess is on another", async () => {
     const { billId, partyId } = await paidTable(["own cash 20.00", "cash 8.90"]);
     ok(await finish(partyId, [billId], [CROQUETTES]));
+    await steps.closeReopenedByPrint(billId);
+    expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "7.80" });
     const [onAccount] = (await balanceOf(billId)).payments;
     const code = async (amount: string) => (await refund(billId, onAccount!.id, amount)).json.code;
     expect(await code("7.80")).toBe("advance.taken_off_final_invoice");

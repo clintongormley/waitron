@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { adminTillCookie, ask, giveBackBody, saleOf } from "./testing/full-invoice-give-back.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -792,7 +793,15 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     return party;
   }
 
-  async function finishRefunding(
+  async function expectOpenBill(billId: string, answer: unknown, overpaid: string) {
+    expect(answer).toEqual({ state: "open", changedBillIds: [billId] });
+    expect(await inTx(venue, (tx) => readBillBalance(tx, billId, { now: null }))).toMatchObject({
+      status: "open",
+      overpaid,
+    });
+  }
+
+  async function finishWithCancellations(
     party: { partyId: string; tabId: string },
     removeCharge: boolean | string = true,
   ) {
@@ -854,7 +863,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
       };
       const before = await billState(party.tabId);
       if (amount === "5.00") {
-        const refused = await finishRefunding(party, lineIdOf(party.tabId, 2));
+        const refused = await finishWithCancellations(party, lineIdOf(party.tabId, 2));
         expect(refused).toMatchObject({ status: 409, json: { code: "bill.dish_holds_goodwill" } });
         expect(await billState(party.tabId)).toEqual(before);
         expect(partyState(party.partyId)).toBe("open");
@@ -862,11 +871,13 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
       expect(await read(2, false)).toBeUndefined();
       expect(await read(2)).toBe(grouped ? "2.50" : purpose === "goodwill" ? "11.57" : amount);
       expect(await read(1)).toBe(grouped ? "2.51" : purpose === "goodwill" ? "6.43" : undefined);
-      const finished = await finishRefunding(party, other ? lineIdOf(party.tabId, 1) : false);
+      const finished = await finishWithCancellations(
+        party,
+        other ? lineIdOf(party.tabId, 1) : false,
+      );
       expect(finished.status, JSON.stringify(finished.json)).toBe(200);
       expect((await billState(party.tabId)).lines).toContainEqual(before.lines[1]);
-      if (other)
-        expect(finished.json.refunds).toEqual([{ billId: party.tabId, overpaid: "10.00" }]);
+      if (other) await expectOpenBill(party.tabId, finished.json, "10.00");
       if (amount === "5.00") {
         const rest = await giveBackBody(
           venue,
@@ -900,7 +911,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     const allSales = allSalesCount();
     gate.deny = true;
 
-    expectRefused(await finishRefunding(party));
+    expectRefused(await finishWithCancellations(party));
 
     expectAsked();
     expect(await statusOf(venue, party.tabId)).toBe(status);
@@ -916,7 +927,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     gate.deny = true;
     gate.allowFirst = 1;
 
-    expectRefused(await finishRefunding(party));
+    expectRefused(await finishWithCancellations(party));
 
     expect(gate.calls.filter(({ permission }) => permission === "payment.take")).toEqual([
       { sessionId, permission: "payment.take" },
@@ -931,28 +942,28 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     const party = await paidHeldTable();
     gate.deny = true;
 
-    const answer = await finishRefunding(party, false);
+    const answer = await finishWithCancellations(party, false);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(gate.calls).toEqual([]);
     expect(partyState(party.partyId)).not.toBe("open");
   });
 
-  it("finishes the table, filing the correction, when the permission is held", async () => {
+  it("removes the charges without filing when the permission is held", async () => {
     const party = await paidHeldTable();
     const allSales = allSalesCount();
 
-    const answer = await finishRefunding(party);
+    const answer = await finishWithCancellations(party);
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expectAsked();
-    expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
+    await expectOpenBill(party.tabId, answer.json, "28.00");
     expect((await billState(party.tabId)).lines).toMatchObject([
       { line_total: 0 },
       { line_total: 0 },
     ]);
-    expect(allSalesCount()).toBe(allSales + 1);
-    expect(partyState(party.partyId)).not.toBe("open");
+    expect(allSalesCount()).toBe(allSales);
+    expect(partyState(party.partyId)).toBe("open");
   });
 
   it("asks only Issue corrective receipts and invoices of a bill closed on an earlier day", async () => {
@@ -967,13 +978,13 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
     const now = vi.spyOn(venue.clock, "now").mockImplementation(() => later.now());
     gate.deny = true;
     try {
-      const answer = await finishRefunding(party);
+      const answer = await finishWithCancellations(party);
 
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(gate.calls).toContainEqual({ sessionId, permission: "sale.rectify" });
       expect(gate.calls.map(({ permission }) => permission)).not.toContain("payment.take");
-      expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
-      expect(allSalesCount()).toBe(allSales + 1);
+      await expectOpenBill(party.tabId, answer.json, "28.00");
+      expect(allSalesCount()).toBe(allSales);
     } finally {
       now.mockRestore();
       await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
