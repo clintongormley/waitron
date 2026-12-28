@@ -392,8 +392,24 @@ export async function assertRecoveryAttemptAvailable(
     );
 }
 
-export function assertPasswordResetAttemptAvailable(db: Transaction, email: string, now?: Date) {
-  return assertRecoveryAttemptAvailable(db, email, "password_reset", now);
+export async function assertPasswordResetAttemptAvailable(
+  db: Transaction,
+  email: string,
+  now = new Date(),
+) {
+  email = normalizeEmail(email);
+  await assertRecoveryAttemptAvailable(db, email, "password_reset", now);
+  if (dashboardAddress() !== null && isValidEmail(email)) {
+    const { attempts } = await readAvailableResetAttempts(
+      db,
+      recoveryEmailDigest(email, "outside_reset"),
+      now.toISOString(),
+      false,
+      true,
+    );
+    if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+      throw new AppError("account_action.rate_limited", {});
+  }
 }
 
 const MISSING_RESET_CODE_HASH = "0".repeat(64);
@@ -410,6 +426,7 @@ async function findRecoveryCode(
   input: RecoveryCode,
   purpose?: RecoveryPurpose,
   includeRetryAfter = false,
+  login = false,
 ) {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !recoveryInput(input.code, purpose)) return null;
@@ -475,7 +492,7 @@ async function findRecoveryCode(
   );
   if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS) return null;
   if (action === undefined || !valid) {
-    // Count a refused code even when there is no usable proof.
+    if (!action && login) return null;
     const count = (attempts?.count ?? 0) + 1;
     // A resend near the old deadline must not give a live code a fresh count.
     await tx
@@ -544,7 +561,7 @@ type ResetInput = RecoveryCode & {
 };
 
 async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, saving: boolean) {
-  const proof = await findRecoveryCode(tx, input, "password_reset");
+  const proof = await findRecoveryCode(tx, input, "password_reset", false, !saving);
   const expected = createHmac("sha256", purposeKeys(input.keyRing, "account-action-code")[0]!)
     .update(
       JSON.stringify([
@@ -605,7 +622,7 @@ export async function checkTemporaryPassword(
   try {
     const proof = await withTransaction(db, (tx) =>
       dashboardAddress() === null
-        ? findRecoveryCode(tx, input)
+        ? findRecoveryCode(tx, input, undefined, false, true)
         : outsideTemporaryPassword(tx, input, false),
     );
     if (proof && "resetCookie" in proof && typeof proof.resetCookie === "string")

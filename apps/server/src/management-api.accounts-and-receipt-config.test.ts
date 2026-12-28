@@ -782,6 +782,53 @@ describe("Management API staff + session routes", () => {
     expect(person?.pinHash).toBe(pinHash);
   });
 
+  it("keeps the ordinary wait separate from a pending reset and its own limit", async () => {
+    await setupVenue();
+    const sent: AccountEmail[] = [];
+    const app = mountApp(
+      async (message) => {
+        sent.push(message);
+        return "sent";
+      },
+      {
+        begin() {
+          throw new AppError("password.throttled", { retryAfterSeconds: 2 });
+        },
+      },
+    );
+    await requestReset(app, STAFF_EMAIL);
+    await app.flushMail();
+    const code = sent[0]!.code;
+    const wrong = code === "AAAA-BBBB-CCCC" ? "DDDD-EEEE-FFFF" : "AAAA-BBBB-CCCC";
+    const refusal = async (email: string, value: string) => {
+      const response = await submitPassword(app, email, value);
+      expect(response.status).toBe(429);
+      expect(await response.json()).toEqual({
+        error: { code: "password.throttled", params: { retryAfterSeconds: 2 } },
+      });
+    };
+    await refusal(MANAGER_EMAIL, wrong);
+    await refusal("unknown@example.test", wrong);
+    await refusal(STAFF_EMAIL, wrong);
+    const accepted = await submitPassword(app, STAFF_EMAIL, code);
+    expect(await accepted.json()).toEqual({ changeRequired: "password_reset" });
+    expect(accepted.headers.get("set-cookie")).toBeNull();
+    for (let i = 1; i < 5; i++) await refusal(STAFF_EMAIL, wrong);
+    await refusal(STAFF_EMAIL, code);
+    expect(suite.db.all(sql`select count from password_reset_attempts`)).toEqual([{ count: 5 }]);
+  });
+
+  it("does not start a reset wait when no temporary password has been issued", async () => {
+    await setupVenue();
+    const app = mountApp(async () => "sent");
+    for (const email of [STAFF_EMAIL, "unknown@example.test"]) {
+      const response = await submitPassword(app, email, "AAAA-BBBB-CCCC");
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    }
+    expect(suite.db.all(sql`select count from password_reset_attempts`)).toEqual([]);
+  });
+
   it("commits the fifth temporary password refusal before answering and keeps ordinary login available", async () => {
     await setupVenue();
     const sent: AccountEmail[] = [];
@@ -802,11 +849,17 @@ describe("Management API staff + session routes", () => {
     expect(blocked.status).toBe(401);
     expect(await blocked.json()).toEqual({ error: { code: "password.invalid", params: {} } });
     expect(blocked.headers.get("set-cookie")).toBeNull();
-    const resend = await requestReset(app, STAFF_EMAIL);
-    expect(resend.status).toBe(429);
-    expect(await resend.json()).toEqual({
-      error: { code: "account_action.rate_limited", params: {} },
-    });
+    const queued = await suite.db.select().from(outgoingMail);
+    const fresh = mountApp(async () => "sent");
+    const resend = await requestReset(fresh, STAFF_EMAIL);
+    const unknown = await requestReset(fresh, "unknown@example.test");
+    expect(resend.status).toBe(202);
+    expect(unknown.status).toBe(resend.status);
+    expect(await resend.text()).toBe("");
+    expect(await unknown.text()).toBe("");
+    expect([...resend.headers]).toEqual([...unknown.headers]);
+    await fresh.settle();
+    expect(await suite.db.select().from(outgoingMail)).toEqual(queued);
     await login(app, STAFF_EMAIL);
     for (const password of ["K7MQ-4XPD-9RTW", "12345678"]) {
       await suite.db
@@ -3692,6 +3745,33 @@ it("keeps local reset requests available when the outside allowance runs out", a
   await local.settle();
   await local.flushMail();
   expect(sent).toHaveLength(2);
+});
+
+it("acknowledges an outside reset during its wait without queueing mail", async () => {
+  await setupVenue();
+  const until = new Date(Date.now() + 14 * 60_000).toISOString();
+  const digest = createHash("sha256")
+    .update("outside_reset\0" + STAFF_EMAIL)
+    .digest("hex");
+  await suite.db.execute(
+    sql`insert into password_reset_attempts(email_digest,count,expires_at) values(${digest},5,${until})`,
+  );
+  const local = mountApp(async () => "sent");
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const request = async (email: string) => {
+    const reply = await staff.request(origin + "/management-api/password-reset", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    return { status: reply.status, body: await reply.text(), headers: [...reply.headers] };
+  };
+  const unknown = await request("unknown@example.test");
+  expect(unknown).toMatchObject({ status: 202, body: "" });
+  expect(await request(STAFF_EMAIL)).toEqual(unknown);
+  await local.settle();
+  expect(await suite.db.select().from(outgoingMail)).toEqual([]);
 });
 
 it("sends a password-reset code for a request on the remote staff site", async () => {

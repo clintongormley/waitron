@@ -120,7 +120,21 @@ export function mountManagementAccountRoutes(
       const onRefusal = (cause: string) => {
         reason = cause;
       };
-      const finishAttempt = remote ? undefined : passwordThrottle.begin(email);
+      let finishAttempt: ReturnType<PasswordThrottle["begin"]> | undefined;
+      let ordinaryWait: unknown;
+      if (!remote) {
+        try {
+          finishAttempt = passwordThrottle.begin(email);
+        } catch (error) {
+          if (
+            !isAppError(error) ||
+            error.code !== "password.throttled" ||
+            !isResetPassword(password)
+          )
+            throw error;
+          ordinaryWait = error;
+        }
+      }
       const signIn = async () => {
         const checked = await checkManagerPassword(deps.db, { email }, password);
         checkedPassword = checked;
@@ -145,8 +159,10 @@ export function mountManagementAccountRoutes(
             },
             checked,
           );
+          if (ordinaryWait && !changeRequired) throw ordinaryWait;
           return { changeRequired };
         }
+        if (ordinaryWait) throw ordinaryWait;
         return withTransaction(deps.db, async (tx) => {
           const input = {
             email,
@@ -226,8 +242,6 @@ export function mountManagementAccountRoutes(
         );
         if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
           throw new AppError("account_action.delivery_unavailable", {});
-        if (typeof body.email === "string")
-          await assertPasswordResetAttemptAvailable(deps.db, body.email);
       } catch (error) {
         if (remote && isAppError(error) && error.code === "account_action.rate_limited")
           return c.body(null, 202);
@@ -245,6 +259,12 @@ export function mountManagementAccountRoutes(
             if (mode === "unconfigured") {
               log("warn", "account_mail.unconfigured", {});
               return;
+            }
+            try {
+              await assertPasswordResetAttemptAvailable(tx, email);
+            } catch (error) {
+              if (isAppError(error) && error.code === "account_action.rate_limited") return;
+              throw error;
             }
             await queueAccountRecovery(tx, { email, origin: passkeySite(c).origin });
           }),

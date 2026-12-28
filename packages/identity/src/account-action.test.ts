@@ -513,6 +513,18 @@ describe("management account actions", () => {
       expect(await redeem(email, fresh.code!, later(2))).toMatchObject({ personId });
     });
 
+    it("does the same password work with and without a pending reset or account", async () => {
+      const active = "reset-active@x.com";
+      const issued = "reset-issued@x.com";
+      await seedManager(suite.db, { email: active });
+      const code = wrong((await issue(await seedManager(suite.db, { email: issued }))).code);
+      for (const email of [issued, active, "reset-absent@x.com"]) {
+        vi.mocked(scrypt).mockClear();
+        expect(await checkTemporaryPassword(suite.db, { email, code, keyRing, now })).toBeNull();
+        expect(scrypt).toHaveBeenCalledTimes(1);
+      }
+    });
+
     it("counts a suspended account's former code as a refusal", async () => {
       const email = "code-suspended@x.com";
       const personId = await seedManager(suite.db, { email });
