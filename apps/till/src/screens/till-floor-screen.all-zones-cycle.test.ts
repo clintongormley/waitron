@@ -988,27 +988,24 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
   });
 });
 
-it("Bills counts All zones and a single counter and pages to the counter", async () => {
+it("does not add an All zones page for a lone counter", async () => {
   await resizeTestWindow(390, 844);
   const el = await mount({
-    bills: true,
     allZones: true,
     zones: [],
     tables: [],
     counterCards: counterCards.slice(0, 1),
   });
-  const opened = countersOpened(el);
-  expect(controlsOf(el).querySelectorAll("[data-zone-dot]")).toHaveLength(2);
-  await step(el, 1, "arrow");
-  expect(opened).toEqual([{ zoneId: "c1", counterFloor: true, fromShell: true }]);
+  expect(controlsOf(el).querySelectorAll("[data-zone-dot]")).toHaveLength(0);
+  expect(arrow(controlsOf(el), "next")).toBeNull();
 });
 
-it("Bills swipes into room jobs then wraps back to All zones with the previous arrow", async () => {
+it("swipes from All zones to an unmapped room and returns by arrow", async () => {
   await resizeTestWindow(390, 844);
-  const el = await mount({ bills: true, allZones: true });
+  const el = await mount({ allZones: true, ...shownAsLists("z1") });
   await step(el, 1, "swipe");
   expect(screenOf(el).querySelector("h1")?.textContent).toBe("Terrace");
   expect(screenOf(el).querySelector("[data-floor-job-list]")).not.toBeNull();
   await step(el, -1, "arrow");
-  expect(screenOf(el).querySelector("h1")?.textContent).toBe("All zones");
+  expect(screenOf(el).querySelector("[data-floor-overview]")).not.toBeNull();
 });

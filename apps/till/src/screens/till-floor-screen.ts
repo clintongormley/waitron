@@ -513,7 +513,7 @@ export class TillFloorScreen extends LitElement {
   #pagingRooms() {
     if (!this.#zone || this.collectionStation || this.firstRead !== undefined) return [];
     const offer = this.useFloorFooter && !!this.setAllZones;
-    return zoneCycle(this.#zone.tabs, this.zones, offer, this.counterCards, this.bills);
+    return zoneCycle(this.#zone.tabs, this.zones, offer, this.counterCards);
   }
 
   readonly #zoneSlide = new ZonePageSlide(
@@ -700,7 +700,7 @@ export class TillFloorScreen extends LitElement {
         ?data-floor-footer=${this.useFloorFooter}
         ?data-floor-offline=${offline}
         ?data-floor-list=${view === "list"}
-        ?data-all-zones-paging=${this.#showAllZones || this.bills}
+        ?data-all-zones-paging=${this.#showAllZones}
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
@@ -793,7 +793,6 @@ export class TillFloorScreen extends LitElement {
                           this.#emit("open-parked", {
                             id: order.id,
                             zoneId,
-                            ...("status" in order ? { placed: true } : {}),
                             ...(readyToHandOver(order) ? { ready: true } : {}),
                           }),
                     this.bills ? undefined : this.#kitchen(),

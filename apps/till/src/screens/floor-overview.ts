@@ -14,15 +14,12 @@ import { orderNumberStyles } from "../widgets/order-number.js";
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import {
-  isHeldCounterOrder,
-  type CounterFloorOrder,
-  type CounterZoneSummary,
-} from "../state/counter-zone-summaries.js";
+import { type CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
 import { countText, t } from "../i18n/t.js";
-import { heldOrderLabel, orderLabel } from "../widgets/order-label.js";
+import type { HeldOrderSummary } from "../api/orders-api.js";
+import { heldOrderLabel } from "../widgets/order-label.js";
 import { amountToPay, paidInPart } from "../state/bill-state.js";
 import { counterFloorRow, counterListRowStyles } from "../widgets/counter-floor-row.js";
 import {
@@ -50,20 +47,17 @@ export function floorOverview(
   counters: readonly CounterZoneSummary[],
   selectCounter: (id: string) => void,
   now: number,
-  open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
+  open: ((order: HeldOrderSummary, zoneId: string) => void) | undefined,
   kitchen: KitchenGroup | undefined,
   billList?: (room: TableState[]) => TemplateResult,
-  roomParks: readonly { order: CounterFloorOrder; zoneId: string }[] = [],
+  roomParks: readonly { order: HeldOrderSummary; zoneId: string }[] = [],
 ) {
   const both = rooms.length > 0 && counters.length > 0;
   const groups = billList ? billRooms(rooms, tables) : [];
-  const time = (o: CounterFloorOrder) => (isHeldCounterOrder(o) ? parkedTime(o) : o.openedAt);
   const orders = counters
-    .flatMap((c) =>
-      ((billList ? c.billOrders : c.parkedOrders) ?? []).map((order) => ({ order, zoneId: c.id })),
-    )
+    .flatMap((c) => (c.parkedOrders ?? []).map((order) => ({ order, zoneId: c.id })))
     .concat(roomParks)
-    .sort((a, b) => time(b.order).localeCompare(time(a.order)));
+    .sort((a, b) => parkedTime(b.order).localeCompare(parkedTime(a.order)));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
     html`<wt-choice-tile
       size="row"
@@ -130,10 +124,8 @@ export function floorOverview(
           },
         )}
       `;
-  const parked = orders.filter(({ order }) => isHeldCounterOrder(order) && order.sentAt == null);
-  const preparing = orders.filter(
-    ({ order }) => !isHeldCounterOrder(order) || order.sentAt != null,
-  );
+  const parked = orders.filter(({ order }) => order.sentAt == null);
+  const preparing = orders.filter(({ order }) => order.sentAt != null);
   const section = (rows: typeof orders, title: string) =>
     rows.length
       ? html`<h2>${title}</h2>
@@ -141,15 +133,14 @@ export function floorOverview(
             rows,
             ({ order }) => order.id,
             ({ order: o, zoneId }) => {
-              const held = isHeldCounterOrder(o);
-              const unsent = held && o.sentAt == null;
+              const unsent = o.sentAt == null;
               const ready = readyToHandOver(o);
               return html`<div data-parked=${unsent ? o.id : nothing} ?inert=${!open}>
                 ${counterFloorRow(o, now, {
-                  label: held ? heldOrderLabel(o) : orderLabel(o),
+                  label: heldOrderLabel(o),
                   open: () => open?.(o, zoneId),
                   amount: o.total,
-                  ...(held && paidInPart(o)
+                  ...(paidInPart(o)
                     ? { outstanding: unsent ? o.outstanding : amountToPay(o.outstanding) }
                     : {}),
                   ...(unsent

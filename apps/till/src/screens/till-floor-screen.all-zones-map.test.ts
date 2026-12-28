@@ -234,7 +234,7 @@ it("groups open parties once in room order and skips rooms with only clearing or
   ]);
 });
 
-it("keeps home to parked orders while Bills includes unpaid named orders once", () => {
+it("keeps home to parked orders and counts named orders once", async () => {
   const placed = {
     id: "sent",
     zoneId: "bar",
@@ -266,7 +266,13 @@ it("keeps home to parked orders while Bills includes unpaid named orders once", 
     "",
   );
   expect(bar!.parkedOrders).toEqual([parkedOrder]);
-  expect(bar!.billOrders).toEqual([parkedOrder, placed]);
+  expect(bar!.preparing).toBe(2);
+  const el = await mount({ counterCards: [bar!] });
+  expect(
+    [...root(el).querySelectorAll("[data-waiting-order]")].map((row) =>
+      row.getAttribute("data-waiting-order"),
+    ),
+  ).toEqual(["parked"]);
 });
 
 it("shows parked balances and disables retrieval below the offline retry", async () => {
@@ -504,6 +510,10 @@ it("can leave Bills after widening the window", async () => {
   expect(currentPage(el)).toBe("Tables");
 });
 
+function inRoom(order: TillFloorScreen["roomParks"][number]["order"]) {
+  return { order: { ...order, unplaced: true as const, zoneId: "z1" }, zoneId: "z1" };
+}
+
 it("opens a named held bill with its ready state", async () => {
   const sent = {
     ...parkedOrder,
@@ -512,14 +522,13 @@ it("opens a named held bill with its ready state", async () => {
     sentAt: parkedOrder.openedAt,
     counts: { ...parkedOrder.counts, unsent: 0, ready: 1 },
   };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
-  const el = await mount({ bills: true, counterCards });
+  const el = await mount({ roomParks: [inRoom(sent)] });
   const row = root(el).querySelector<HTMLElement>("[data-waiting-order] .summary")!;
   expect(row?.querySelector(".number")?.textContent?.trim()).toBe("No. 51 · Sam");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   await userEvent.click(row);
-  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar", ready: true });
+  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "z1", ready: true });
 });
 
 it("shows additions still to send on an otherwise ready order in All zones", async () => {
@@ -528,8 +537,7 @@ it("shows additions still to send on an otherwise ready order in All zones", asy
     sentAt: new Date(now - 180000).toISOString(),
     counts: { ...parkedOrder.counts, ordered: 2, unsent: 1, ready: 1, waiting: 0 },
   };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
-  const el = await mount({ bills: true, counterCards, tables: [] });
+  const el = await mount({ roomParks: [inRoom(sent)] });
   const row = root(el).querySelector("[data-waiting-order] .state");
   expect(row?.textContent).toMatch(/not paid.*not sent.*3 min/);
 });
@@ -546,15 +554,9 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
       forgottenStationName: "Bar",
     },
   };
-  const counterCards = counterZoneSummaries(
-    [{ id: "bar", name: "Bar" }],
-    [],
-    [sent, parkedOrder],
-    "",
-  );
-  const el = await mount({ bills: true, counterCards, tables: [] });
+  const el = await mount({ roomParks: [inRoom(sent), inRoom(parkedOrder)] });
   expect(
-    [...root(el).querySelectorAll("[data-bills] h2, [data-waiting-order]")].map(
+    [...root(el).querySelectorAll("[data-floor-overview] h2, [data-waiting-order]")].map(
       (node) => node.getAttribute("data-waiting-order") ?? node.textContent,
     ),
   ).toEqual(["Parked", "parked", "Preparing", "cooking"]);
