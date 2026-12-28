@@ -920,11 +920,11 @@ describe("changing the customer of a reopened bill", () => {
   const row = async (billId: string) =>
     (await inTx(venue(), (tx) => readWaitingCustomers(tx, [billId]))).get(billId);
 
-  /** The tables of the database whose rows `work` changes. */
+  /** The tables whose rows `work` changes, but `devices`: any request may note one as just seen. */
   async function tablesChangedBy(work: () => Promise<unknown>): Promise<string[]> {
     const tables = venue()
       .db.all<{ name: string }>(
-        sql`select name from sqlite_master where type = 'table' and name not like 'sqlite_%'`,
+        sql`select name from sqlite_master where type = 'table' and name not like 'sqlite_%' and name <> 'devices'`,
       )
       .map(({ name }) => name);
     const read = () =>
