@@ -146,7 +146,6 @@ export const basqueProducts = {
   "editor.takeaway_vat_download_report": "Deskargatu txostena",
   "editor.takeaway_vat_changes_shown_again": "Produktuaren BEZ-tasak berriro ageri dira.",
   "editor.takeaway_vat_changes_stale": "Baliteke ageri diren BEZ-tasak eguneratuta ez egotea.",
-  "editor.variant_name_required": "Aldaeraren izena falta da.",
   "editor.variants": "Aldaerak",
   "editor.variant": "Aldaera",
   "editor.edit_variant": "Editatu aldaera",

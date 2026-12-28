@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -5,7 +6,6 @@ import type { VariantForm } from "./variant-form.js";
 import "./variant-form.js";
 import type { ImageUploader } from "./image-upload.js";
 import type { ProductEditorVariant } from "../api/client.js";
-import { t } from "../i18n/t.js";
 
 afterEach(cleanupWidgets);
 
@@ -134,7 +134,7 @@ it("a changed form that fails its own checks shows its errors after a press and 
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();
-  expect(nameError(el)).toBe(t("editor.variant_name_required"));
+  expect(nameError(el)).toBe(EMPTY_REQUIRED);
   expect(await saveState(el)).toEqual(blocked);
   await type(el, "name", "Whole");
   expect(await saveState(el)).toEqual(ready);

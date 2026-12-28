@@ -1,5 +1,6 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
+  EMPTY_REQUIRED,
   fieldFeedbackStyles,
   itemEditLink,
   rowActionTail,
@@ -342,7 +343,11 @@ export class VariantTable extends LitElement {
               ><span class="amount">${priceText(this.basePrice)}</span></span
             >`
           : nothing;
-    return html`<tr class=${error ? "invalid" : ""} data-test=${`row-${index}`}>
+    return html`<tr
+      aria-invalid=${!!error}
+      class=${error ? "invalid" : ""}
+      data-test=${`row-${index}`}
+    >
       <td>${this.#reorder.handle(row.key)}</td>
       <td>
         ${rowActivate({
@@ -367,7 +372,7 @@ export class VariantTable extends LitElement {
                 ><span class="visually-hidden">${t("product.price")}</span> ${price}</span
               >`
         }
-        ${error ? html`<p class="error" data-test=${`error-${index}`}>${error}</p>` : nothing}
+        ${error && error !== EMPTY_REQUIRED ? html`<p class="error" data-test=${`error-${index}`}>${error}</p>` : nothing}
       </td>
       <td>${price}</td>
       <td>

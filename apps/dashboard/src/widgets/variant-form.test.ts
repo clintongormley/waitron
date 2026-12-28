@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
@@ -265,7 +266,7 @@ it("refuses a blank name, explains it beside the field, and keeps the draft", as
   await click(el, "variant-save");
   expect(submit).not.toHaveBeenCalled();
   expect(field(el, "name").invalid).toBe(true);
-  expect(field(el, "name").error).toBe(t("editor.variant_name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
   // The window stays as the person left it, so they correct one field rather than retyping the rest.
@@ -454,7 +455,7 @@ it("puts focus in the first field a refused submit reported", async () => {
   await change(el, "unitPrice", "3.00");
   await click(el, "variant-save");
   expect(submit).not.toHaveBeenCalled();
-  expect(field(el, "name").error).toBe(t("editor.variant_name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   // Leaving focus on Save gives a keyboard user nothing to act on: the message is beside a field
   // they would have to go looking for.
   await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe("name");
@@ -577,7 +578,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await change(el, "name", "");
-  expect(field(el, "name").error).toBe(t("editor.variant_name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
 
   await change(el, "name", "Whole");
   await change(el, "unitPrice", "");
@@ -590,7 +591,7 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   const el = await mountForm({ value: null });
   await change(el, "unitPrice", "3.00");
   await click(el, "variant-save");
-  expect(field(el, "name").error).toBe(t("editor.variant_name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
   el.open = false;
   await el.updateComplete;

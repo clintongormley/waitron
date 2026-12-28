@@ -2,6 +2,7 @@ import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -176,7 +177,7 @@ export class OptionLabelForm extends LitElement {
   }
 
   #validate(): Record<string, string> {
-    return this.name.trim() ? {} : { "label-name": t("options.label_name_required") };
+    return this.name.trim() ? {} : { "label-name": EMPTY_REQUIRED };
   }
 
   /** The keys of `errors` that an input this form shows displays. */

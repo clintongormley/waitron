@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -5,7 +6,6 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { UnitForm } from "./unit-form.js";
 import "./unit-form.js";
 import type { Unit } from "../api/catalog-api.js";
-import { t } from "../i18n/t.js";
 
 afterEach(cleanupWidgets);
 
@@ -159,7 +159,7 @@ it("a changed new unit that fails its own checks shows its errors after a press 
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();
-  expect(errorOf(el, "staffAbbreviation")).toBe(t("units.staff_abbreviation_required"));
+  expect(errorOf(el, "staffAbbreviation")).toBe(EMPTY_REQUIRED);
   expect(await saveState(el)).toEqual(blocked);
   await type(el, "staffAbbreviation", "l");
   expect(await saveState(el)).toEqual(ready);

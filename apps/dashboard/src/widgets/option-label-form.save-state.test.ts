@@ -1,10 +1,10 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { OptionLabelForm, type DraftLabel } from "./option-label-form.js";
-import { t } from "../i18n/t.js";
 
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
@@ -131,7 +131,7 @@ it("an edited option that fails its own check shows the error after a press and 
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();
-  expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
+  expect(field(el, "label-name").error).toBe(EMPTY_REQUIRED);
   expect(await saveState(el)).toEqual(blocked);
   await type(el, "label-name", "Well done");
   expect(await saveState(el)).toEqual(ready);

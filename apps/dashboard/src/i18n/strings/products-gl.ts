@@ -136,7 +136,6 @@ export const galicianProducts = {
   "editor.takeaway_vat_download_report": "Descarga o informe",
   "editor.takeaway_vat_changes_shown_again": "Volven aparecer os tipos de IVE do produto.",
   "editor.takeaway_vat_changes_stale": "Pode que os tipos de IVE que ves non estean ao día.",
-  "editor.variant_name_required": "Cómpre un nome para a variante.",
   "editor.variants": "Variantes",
   "editor.variant": "Variante",
   "editor.edit_variant": "Edita a variante",

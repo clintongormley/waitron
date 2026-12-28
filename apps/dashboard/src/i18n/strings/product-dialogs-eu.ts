@@ -84,7 +84,6 @@ export const basqueProductDialogs = {
   "options.edit_option": "Editatu aukera",
   "options.edit_unavailable": "Aukera hau ez dago jada erabilgarri.",
   "options.kitchen_name": "Sukaldeko partidarako izena",
-  "options.label_name_required": "Aukeraren izena falta da.",
   "options.labels_required": "Zerrenda aktibo batek gutxienez aukera bat behar du erabilgarri.",
   "options.list_options": "Zerrenda honetako aukerak",
   "options.name": "Izena",
@@ -116,6 +115,4 @@ export const basqueProductDialogs = {
   "units.precision_usage_warning":
     "Hamartarrak aldatzeak gehigarri-zerrenda eta karta hauetako anoetan du eragina:",
   "units.selling": "Salmenta",
-  "units.staff_abbreviation_required": "Barneko laburdura falta da.",
-  "units.staff_name_required": "Barneko izena falta da.",
 } satisfies Partial<Record<StringKey, string>>;

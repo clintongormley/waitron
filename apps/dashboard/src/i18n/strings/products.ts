@@ -136,7 +136,6 @@ export const catalanProducts = {
   "editor.takeaway_vat_changes_shown_again": "Es tornen a mostrar els tipus d’IVA del producte.",
   "editor.takeaway_vat_changes_stale":
     "Pot ser que els tipus d’IVA que es mostren no estiguin al dia.",
-  "editor.variant_name_required": "Cal un nom per a la variant.",
   "editor.variants": "Variants",
   "editor.variant": "Variant",
   "editor.edit_variant": "Edita la variant",

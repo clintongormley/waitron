@@ -77,7 +77,6 @@ export const catalanProductDialogs = {
   "options.edit_option": "Edita l’opció",
   "options.edit_unavailable": "Aquesta opció ja no està disponible.",
   "options.kitchen_name": "Nom per a l’estació de preparació",
-  "options.label_name_required": "Introdueix un nom per a aquesta opció.",
   "options.labels_required": "Una llista activa ha de tenir almenys una opció disponible.",
   "options.list_options": "Opcions de la llista",
   "options.name": "Nom",
@@ -108,8 +107,6 @@ export const catalanProductDialogs = {
   "units.precision_usage_warning":
     "Canviar els decimals afecta les racions d’aquestes llistes d’extres i cartes:",
   "units.selling": "Venda",
-  "units.staff_abbreviation_required": "Introdueix l’abreviatura per al personal.",
-  "units.staff_name_required": "Introdueix el nom per al personal.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProductDialogs = {
@@ -139,7 +136,6 @@ export const valencianProductDialogs = {
   "kitchen.reorder_course": "Arrossega per a reordenar",
   "options.create": "Afig una llista d’opcions",
   "options.edit_unavailable": "Esta opció ja no està disponible.",
-  "options.label_name_required": "Introduïx un nom per a esta opció.",
   "options.labels_required": "Una llista activa ha de tindre almenys una opció disponible.",
   "options.name_required": "Introduïx un nom.",
   "options.reorder": "Arrossega per a reordenar",
@@ -157,6 +153,4 @@ export const valencianProductDialogs = {
     "No s’ha pogut comprovar quines llistes d’extres i cartes usen esta unitat.",
   "units.precision_usage_warning":
     "Canviar els decimals afecta les racions d’estes llistes d’extres i cartes:",
-  "units.staff_abbreviation_required": "Introduïx l’abreviatura per al personal.",
-  "units.staff_name_required": "Introduïx el nom per al personal.",
 } satisfies Partial<Record<keyof typeof catalanProductDialogs, string>>;

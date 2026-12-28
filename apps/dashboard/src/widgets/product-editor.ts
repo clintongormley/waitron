@@ -10,6 +10,7 @@ import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import {
   itemEditLink,
   rowActionTail,
+  EMPTY_REQUIRED,
   FormFeedback,
   ReorderController,
   ContentLanguageController,
@@ -960,11 +961,9 @@ export class ProductEditor extends LitElement {
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
   }
 
-  /** The form's own checks, keyed in the order the fields are rendered, so the first key is the
-   * field focus lands in. */
   private validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (!this.draft.name.trim()) errors.name = t("editor.name_required");
+    if (!this.draft.name.trim()) errors.name = EMPTY_REQUIRED;
     const variantPage = this.inherited !== null;
     // On a variant a blank price reads the parent's; set, it must be valid.
     const blankPrice = !(this.draft.unitPrice ?? "").trim();
@@ -975,11 +974,11 @@ export class ProductEditor extends LitElement {
       !(variantPage && takeaway === null) &&
       !this.vatRates.includes(takeaway ?? "")
     )
-      errors["takeaway-tax"] = t("editor.takeaway_vat_required");
+      errors["takeaway-tax"] = takeaway ? t("editor.takeaway_vat_required") : EMPTY_REQUIRED;
     if (!(variantPage && blankPrice) && !isProductPrice(this.draft.unitPrice ?? ""))
-      errors["unit-price"] = t("editor.price_invalid");
+      errors["unit-price"] = blankPrice ? EMPTY_REQUIRED : t("editor.price_invalid");
     for (const [index, variant] of this.draft.variants.entries()) {
-      if (!variant.name.trim()) errors[`variant-${index}-name`] = t("editor.variant_name_required");
+      if (!variant.name.trim()) errors[`variant-${index}-name`] = EMPTY_REQUIRED;
       // A variant with no price of its own sells at the product's.
       if (variant.unitPrice !== null && !isProductPrice(variant.unitPrice))
         errors[`variant-${index}-price`] = t("editor.price_invalid");
@@ -1537,6 +1536,8 @@ export class ProductEditor extends LitElement {
       : unitLabel
         ? fill("editor.base_price_unit", { unit: unitLabel })
         : t("editor.base_price");
+    const priceError = this.error("unit-price");
+    const unitError = parent === null ? this.error("unit") : "";
     const fields = html`<wt-price-input
         name="unit-price"
         label=${label}
@@ -1548,9 +1549,7 @@ export class ProductEditor extends LitElement {
         ?required=${parent === null}
         ?disabled=${this.suspended}
         .value=${amount}
-        .error=${[this.error("unit-price"), parent === null ? this.error("unit") : ""]
-          .filter((message) => message !== "")
-          .join(" ")}
+        .error=${priceError === EMPTY_REQUIRED && unitError ? unitError : [priceError, unitError].filter(Boolean).join(" ")}
         @focusout=${() => this.feedback.leaveNumber("unit-price")}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();

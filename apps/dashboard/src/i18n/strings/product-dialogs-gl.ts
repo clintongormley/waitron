@@ -82,7 +82,6 @@ export const galicianProductDialogs = {
   "options.edit_option": "Edita a opción",
   "options.edit_unavailable": "Esta opción xa non está dispoñible.",
   "options.kitchen_name": "Nome para a estación de preparación",
-  "options.label_name_required": "Falta o nome da opción.",
   "options.labels_required": "Unha lista activa precisa polo menos unha opción dispoñible.",
   "options.list_options": "Opcións desta lista",
   "options.name": "Nome",
@@ -113,6 +112,4 @@ export const galicianProductDialogs = {
   "units.precision_usage_warning":
     "Cambiar os decimais afecta as racións destas listas de extras e cartas:",
   "units.selling": "Venda",
-  "units.staff_abbreviation_required": "Falta a abreviatura interna.",
-  "units.staff_name_required": "Falta o nome interno.",
 } satisfies Partial<Record<StringKey, string>>;

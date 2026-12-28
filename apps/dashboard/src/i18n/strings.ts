@@ -1094,7 +1094,6 @@ export const en = {
   "options.available": "Available",
   "options.default": "Default",
   "options.name_required": "Enter a name.",
-  "options.label_name_required": "Enter a name for this option.",
   "options.labels_required": "Add or enable an option, or disable this list.",
 
   // The three names mean the same three things as in the options block above. A blank price is
@@ -2357,8 +2356,6 @@ export const en = {
   "units.edit": "Edit unit",
   "units.edit_named": "Edit {name}",
   "units.name": "Name",
-  "units.staff_name_required": "Enter the staff name.",
-  "units.staff_abbreviation_required": "Enter the staff abbreviation.",
   "units.abbreviation": "Abbreviation",
   "units.for_staff": "For staff",
   "units.for_guests": "On receipts and the guest menu",
@@ -3470,7 +3467,6 @@ export const en = {
   "takeaway_vat_change.selection_empty":
     "No takeaway VAT was changed: the selection no longer holds any product.",
   "editor.rate_percent": "{rate}%",
-  "editor.variant_name_required": "Enter a variant name.",
   "editor.variants": "Variants",
   "editor.variant": "Variant",
   "editor.edit_variant": "Edit variant",
@@ -6680,7 +6676,6 @@ export const es: Record<StringKey, string> = {
   "options.available": "Disponible",
   "options.default": "Predeterminada",
   "options.name_required": "Introduce un nombre.",
-  "options.label_name_required": "Introduce un nombre para esta opción.",
   "options.labels_required": "Añade o habilita una opción, o deshabilita esta lista.",
 
   // Ver el bloque en `en` para qué significa cada uno de los tres nombres y el precio en blanco.
@@ -7961,8 +7956,6 @@ export const es: Record<StringKey, string> = {
   "units.edit": "Editar unidad",
   "units.edit_named": "Editar {name}",
   "units.name": "Nombre",
-  "units.staff_name_required": "Introduce el nombre interno.",
-  "units.staff_abbreviation_required": "Introduce la abreviatura interna.",
   "units.abbreviation": "Abreviatura",
   "units.for_staff": "Para el personal",
   "units.for_guests": "En los tiques y la carta",
@@ -9123,7 +9116,6 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.selection_empty":
     "No se cambió ningún IVA para llevar: la selección ya no contiene ningún producto.",
   "editor.rate_percent": "{rate} %",
-  "editor.variant_name_required": "Introduce un nombre de variante.",
   "editor.variants": "Variantes",
   "editor.variant": "Variante",
   "editor.edit_variant": "Editar variante",
