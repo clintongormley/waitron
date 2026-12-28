@@ -62,6 +62,7 @@ import {
   exceedsOffer,
   refundRequest,
   positive,
+  reasonAndNotes,
   stillOffered,
   tickDish,
   usable,
@@ -348,7 +349,7 @@ export class TillGiveBackDialog extends LitElement {
     this.draft = { ...this.draft, ...change };
     this.sendRefusal = null;
     this.#scope?.changed();
-    if (!("reasonId" in change) && !("note" in change) && !("corrective" in change))
+    if (!["reasonId", "note", "outsideNote", "corrective"].some((key) => key in change))
       void this.#preview();
   }
   #pickPortions(line: GiveBackLine, count: number): void {
@@ -358,12 +359,6 @@ export class TillGiveBackDialog extends LitElement {
       portionCounts,
       amount: pickedTotal(this.view!.lines, { ...this.draft, portionCounts }),
     });
-  }
-  #chooseWay(way: GiveBackWay): void {
-    if (way.way === this.draft.way) return;
-    const change: Partial<Draft> = { way: way.way };
-    if (!positive(way.extraLeft)) change.extraOn = false;
-    this.#set(change);
   }
   #errors(details = false): Map<Field, string> {
     return formErrors(this.purpose, this.draft, this.#limit(), this.reasons, details);
@@ -430,12 +425,10 @@ export class TillGiveBackDialog extends LitElement {
     const answer = this.#answer();
     if (answer === null) return;
     const request = this.#request()!;
-    const reason = this.reasons!.find((row) => row.id === this.draft.reasonId)!;
     const ask: GiveBackAsk = {
       ...(cash && this.#drawer.request),
       request: withCorrective(request, answer.corrective, this.draft.corrective),
-      reasonId: reason.id,
-      note: reason.noteRequired ? this.draft.note.trim() : null,
+      ...reasonAndNotes(this.reasons!, this.draft),
       expected: answer.parts,
       refundsSeen,
       leftUnderWay: answer.leftUnderWay,
@@ -770,8 +763,9 @@ export class TillGiveBackDialog extends LitElement {
         requested: amount,
         includeExtra: positive(this.#extra()),
         drawer: this.#drawer.field(this.confirming || this.sending),
-        chosen: this.draft.way,
-        onChoose: (way) => this.#chooseWay(way),
+        busy: this.confirming || this.sending,
+        draft: this.draft,
+        set: (change) => this.#set(change),
         reasonText: this.#waitText,
       })}
       ${this.cancelCollectionId || this.#billExcess ? nothing : refundTip(purpose, way, this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}

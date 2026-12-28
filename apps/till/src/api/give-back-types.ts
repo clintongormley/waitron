@@ -157,6 +157,7 @@ export interface GiveBackAsk {
   request: GiveBackRequest;
   reasonId: string;
   note: string | null;
+  outsideNote?: string;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
   /** The refunds the window had read at the press or, for a rest, those its first press had seen and

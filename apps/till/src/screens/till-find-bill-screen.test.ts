@@ -4035,6 +4035,50 @@ it.each([
 });
 
 it.each([
+  ["Send again", "TX1", "[data-send-again]"],
+  ["the window's own form", "TX1", "[data-close]"],
+  ["the window's own form, with no note", "", "[data-close]"],
+])("sends a kept tip's note again unchanged from %s, then shows it", async (_, note, next) => {
+  const held = { paymentId: "card", amount: "5.00", refunds: [] as object[] };
+  const sent: { submissionId: string; outsideNote?: string }[] = [];
+  const answer = (_paymentId: string, request: (typeof sent)[number]) => {
+    if (sent.push(request) === 1) throw new TypeError("disconnected");
+    held.refunds.push({ ...completedTip, note: request.outsideNote });
+    return json({ refund: { state: "completed" } });
+  };
+  const rest = [false, null, "", true] as const;
+  const { sheet, refund } = await refundKeptTip("outside_waitron", [held], answer, ...rest);
+  const press = async (find: () => Element | null) => {
+    await vi.waitFor(() => expect(find()).toBeTruthy());
+    pastEarlyPress();
+    await userEvent.click(find()!);
+  };
+  const send = async (find: () => Element | null) => {
+    await press(find);
+    const pin = () => sheet().parentNode!.querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(pin()).toBeTruthy());
+    const detail = { personId: "manager", pin: "1234" };
+    pin()!.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+  };
+  const field = () => sheet().querySelector("wt-input[name=outside-note]");
+  await userEvent.click(field()!);
+  if (note) await userEvent.keyboard(` ${note} `);
+  await send(refund);
+  if (next === "[data-close]") {
+    await press(() => sheet().querySelector(next));
+    await press(refund);
+    await vi.waitFor(() => expect(field()).toMatchObject({ value: note, disabled: true }));
+    await send(refund);
+  } else await send(() => sheet().querySelector(next));
+  const rows = () =>
+    [...sheet().querySelectorAll("wt-menu-row")].map((row) => row.description).join();
+  await vi.waitFor(() => expect(rows()).toContain("22:42"));
+  expect(rows().includes("Note: TX1")).toBe(!!note);
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent.map((request) => request.outsideNote)).toEqual(Array(2).fill(note || undefined));
+});
+
+it.each([
   ["a kept tip", false, "€4.00 refunded outside Waitron"],
   ["an overpayment", true, "€5.00 refunded outside Waitron"],
   ["the box's refusal of both payments", true, "Nothing was refunded"],

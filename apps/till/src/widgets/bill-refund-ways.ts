@@ -1,5 +1,5 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import type { LitElement, TemplateResult } from "lit";
+import { html, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import {
   outsideNote,
@@ -61,7 +61,7 @@ export function refundChoices(
   history?: { payments: readonly BillPaymentView[]; timeZone?: string },
   afterOutside?: TemplateResult,
 ) {
-  return sharedChoices(offers, payments, {
+  const ways = sharedChoices(offers, payments, {
     locale: currentLocale(),
     history,
     chosen,
@@ -73,6 +73,14 @@ export function refundChoices(
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
     detail: whoseMoney(payments, currentLocale(), requested),
   });
+  // The only way and its note stay together, clear of the gap between the window's parts.
+  return chosen === "outside_waitron" && offers.length === 1 ? html`<div>${ways}</div>` : ways;
+}
+
+/** The note as sent: only with Outside Waitron, and never blank. */
+export function sentNote(way: string, note: string): { outsideNote?: string } {
+  const outsideNote = way === "outside_waitron" && note.trim();
+  return outsideNote ? { outsideNote } : {};
 }
 
 /** Where a bill's refund sends the money. */
@@ -109,10 +117,8 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     this.host.requestUpdate();
   }
 
-  /** The note as sent: only with Outside Waitron, and never blank. */
-  get outsideNote(): { outsideNote?: string } {
-    const outsideNote = this.way === "outside_waitron" && this.note.trim();
-    return outsideNote ? { outsideNote } : {};
+  get outsideNote() {
+    return sentNote(this.way, this.note);
   }
 
   get #payments(): readonly P[] {

@@ -9,7 +9,9 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 
+import type { AdjustmentReason } from "../api/payments-api.js";
 import { typedMoney } from "../state/bill-payment.js";
+import { sentNote } from "./bill-refund-ways.js";
 
 export type Draft = {
   lineIds: string[];
@@ -19,6 +21,7 @@ export type Draft = {
   way: string;
   reasonId: string;
   note: string;
+  outsideNote: string;
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
   corrective: CorrectiveDelivery | null;
 };
@@ -31,6 +34,7 @@ export const blank = (): Draft => ({
   way: "",
   reasonId: "",
   note: "",
+  outsideNote: "",
   corrective: null,
 });
 export const PURPOSES: readonly GiveBackPurpose[] = ["dishes", "goodwill", "extra"];
@@ -144,6 +148,7 @@ export function comparable(value: Draft) {
     way: value.way,
     reasonId: value.reasonId,
     note: value.note.trim(),
+    outsideNote: value.outsideNote.trim(),
     corrective: value.corrective,
   };
 }
@@ -184,6 +189,16 @@ export function stillOffered(
       kept.portionCounts[line.id] = most;
   }
   return kept;
+}
+
+/** The reason and both notes as sent: the reason's own, and the one under Outside Waitron. */
+export function reasonAndNotes(reasons: readonly AdjustmentReason[], draft: Draft) {
+  const reason = reasons.find((row) => row.id === draft.reasonId)!;
+  return {
+    reasonId: reason.id,
+    note: reason.noteRequired ? draft.note.trim() : null,
+    ...sentNote(draft.way, draft.outsideNote),
+  };
 }
 
 export function refundRequest(

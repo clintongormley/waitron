@@ -879,12 +879,9 @@ export class TillBillRefundDialog extends LitElement {
       this.busy || !!this.unanswered?.drawer,
       this.#feedback.attempted,
     );
-    const ways = this.#ways.render(giving ?? this.#most(), drawer, this.unanswered?.outside);
-    // The only way and its note stay together, clear of the gap between the window's parts.
-    const noted = this.#ways.way === "outside_waitron" && this.#ways.offers().length === 1;
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
-    ${noted ? html`<div>${ways}</div>` : ways} ${this.#delivery.render()}
-    ${this.overpaid?.destinations ? nothing : this.#nextStep()}
+    ${this.#ways.render(giving ?? this.#most(), drawer, this.unanswered?.outside)}
+    ${this.#delivery.render()} ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const actions = html`<wt-form-actions
       slot=${this.overpaid ? nothing : "footer"}

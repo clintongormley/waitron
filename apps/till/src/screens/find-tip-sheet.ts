@@ -1,4 +1,9 @@
-import { openingWay, refundChoices, waysWithoutDrawer } from "../widgets/bill-refund-ways.js";
+import {
+  openingWay,
+  refundChoices,
+  sentNote,
+  waysWithoutDrawer,
+} from "../widgets/bill-refund-ways.js";
 import {
   RefundDrawer,
   missingRefundRight,
@@ -13,6 +18,7 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   EMPTY_REQUIRED,
   formMessage,
+  outsideNote,
   payerAmounts,
   payoutParts,
   keepableOverpaid,
@@ -136,12 +142,35 @@ export class TipRefund {
     this.choice = offer;
     if (!offer) {
       this.typed = null;
+      this.#note = "";
       this.feedback.reset();
     }
     this.host.requestUpdate();
   }
   /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
   typed: string | null = null;
+  #note = "";
+  /** The refund of this bill sent outside Waitron that no answer has come back for: its note stays
+   * as sent, as a changed one would make a second refund. */
+  get unanswered() {
+    const { submission } = this.retry;
+    const own = submission?.unconfirmed && JSON.parse(submission.key)[0] === this.bill;
+    return own && submission.request.outside ? submission.request : undefined;
+  }
+  get note() {
+    return this.unanswered ? (this.unanswered.outsideNote ?? "") : this.#note;
+  }
+  noteField() {
+    return outsideNote({
+      locale: currentLocale(),
+      value: this.note,
+      busy: this.busy || !!this.unanswered,
+      change: (value) => {
+        this.#note = value;
+        this.host.requestUpdate();
+      },
+    });
+  }
   readonly feedback: AmountFeedback;
   type(amount: string) {
     if (this.busy) return;
@@ -419,7 +448,7 @@ export class TipRefund {
         ...source,
         ...(split ? { split: true } : {}),
         ...(part.cashInstead ? { cashInstead: true } : {}),
-        ...(part.outside ? { outside: true } : {}),
+        ...(part.outside ? { outside: true, ...sentNote("outside_waitron", this.note) } : {}),
         ...(part.manual ? { manualConfirmed: true } : {}),
       }),
       this.retry.submission,
@@ -636,7 +665,7 @@ export function tipSheet(
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
-          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone })}
+          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone }, refund.noteField())}
           ${entry.pad}
         </div>
         ${refundFooter(
