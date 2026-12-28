@@ -231,8 +231,10 @@ it("the order's buttons wait, and a second press sends nothing, until the bills 
   await pressReopen(el);
   expect(call).toHaveBeenCalledOnce();
   expect(tableOrder(el)!.busy).toBe(true);
+  expect(reopenRow(el)).toHaveProperty("disabled", true);
 
-  await pressReopen(el);
+  emit(tableOrder(el)!, "split-after-print-bill", { workingOrderId: "wo-check" });
+  await flush(el, 8);
   expect(api.reopenBill).toHaveBeenCalledOnce();
   answer.settle([tabBill, reopened]);
   await flush(el, 8);

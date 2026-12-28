@@ -408,10 +408,7 @@ export class TableOrderBillDocuments {
           ? billActionRow(
               "split.action",
               () => this.options.dispatch("split-after-print-bill", target),
-              {
-                hook: "reopen",
-                direct: isPaid(bill),
-              },
+              { hook: "reopen", disabled: host.busy, direct: isPaid(bill) },
             )
           : nothing,
     };
