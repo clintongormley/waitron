@@ -403,7 +403,7 @@ export class TillFoundBookingDialog extends LitElement {
         variant="secondary"
         ?disabled=${this.busy}
         @click=${() => this.#close()}
-        >${t("find_bill.back")}</wt-button
+        >${t("floor.bills")}</wt-button
       >
       ${
         booking === undefined || this.closed

@@ -1831,7 +1831,7 @@ si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pendiente de recoger para marcarla como recogida.
 
 En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa.
-En una pantalla estrecha, elige la estación en **Cocina**. En el móvil, abre el pedido para enviar los platos o cobrar.
+En una pantalla estrecha, toca **Mesas** y elige la estación en **Cocina** para recoger los platos listos. En el móvil, abre el pedido para enviar los platos o cobrar.
 
 En **Para recoger**, consulta el tiempo al lado del nombre
 de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por estación de

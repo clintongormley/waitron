@@ -1755,7 +1755,7 @@ de tres. La comanda s’obre amb la seva carta.
 Toca una taula ocupada per obrir-ne la comanda o una taula pendent de desparar per marcar-la com a desparada.
 
 En una pantalla ampla pots veure les tasques de la sala al costat del plànol.
-En una pantalla estreta, tria l’estació a **Cuina**. Al mòbil, obre la comanda per enviar els plats o cobrar.
+En una pantalla estreta, toca **Taules** i tria l’estació a **Cuina** per recollir els plats a punt. Al mòbil, obre la comanda per enviar els plats o cobrar.
 
 A **Per recollir**, comprova el temps al costat del nom de la taula per veure quant de temps fa que els plats
 estan a punt. Les files s’agrupen per estació de preparació i comencen per l’espera més llarga. Quan hagis

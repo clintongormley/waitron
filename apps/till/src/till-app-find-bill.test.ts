@@ -304,7 +304,12 @@ describe("A737 Find a bill page", () => {
         await navigate(el, "Bills");
         await flush(el);
         expect(pageOf(el)).toBe(view);
-        expect(search.value).toBe("0091");
+        expect.soft(search.value).toBe("");
+        expect.soft(title.getBoundingClientRect().height).toBe(60);
+        expect(
+          title.shadowRoot!.querySelector("h2")!.getBoundingClientRect().left -
+            title.getBoundingClientRect().left,
+        ).toBe(20);
         const current = shell(el)!.shadowRoot!.querySelector(
           '[data-floor-bar] > [aria-current="page"]',
         );

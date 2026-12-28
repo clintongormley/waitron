@@ -64,6 +64,12 @@ export function billSnapshot(
 }
 
 export function findBill(h: FoundBillOpeningHost, bills: FoundBillOpening) {
+  if (h.drill?.kind === "find-bill") {
+    bills.cancelFindBillRead();
+    h.setFindBillError(undefined);
+    h.renderRoot().querySelector("till-find-bill-screen")?.startAgain();
+    return;
+  }
   const { opening } = h;
   opening.requestLeave(async () => {
     if (opening.tableMenuActive()) {

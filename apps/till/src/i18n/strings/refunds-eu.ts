@@ -210,7 +210,6 @@ export const basqueRefunds = {
   "find_bill.owes": "Zorra: {amount}",
   "find_bill.left_on": "Ordaindu gabe joan ziren · {date}",
   "find_bill.left": "Ordaindu gabe joan ziren",
-  "find_bill.back": "Itzuli emaitzetara",
   "find_bill.reader_unanswered":
     "Txartel-irakurgailuak ez du erantzun. Baliteke ordainketa gauzatu izana.",
   "find_bill.reopen_counter": "mostradorea",

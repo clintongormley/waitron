@@ -560,7 +560,7 @@ export class TillFindBillDialog extends LitElement {
           .disabled=${this.busy || this.unconfirmed}
           @click=${() => this.#back()}
         >
-          ${t("find_bill.back")}</wt-button
+          ${t("floor.bills")}</wt-button
         >
         ${
           this.#payable(bill)

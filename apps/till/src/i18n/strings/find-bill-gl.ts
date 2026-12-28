@@ -22,7 +22,6 @@ export const galicianFindBill = {
   "find_bill.left": "Marcharon sen pagar",
   "find_bill.reader_unanswered":
     "O lector de tarxetas non respondeu. Pode que o pagamento se completase.",
-  "find_bill.back": "Volve aos resultados",
   "find_bill.reopen_counter": "o Mostrador",
   "find_bill.reopen_at": "Reabre en",
   "find_bill.reopen_no_tables": "Non hai mesas para escoller.",

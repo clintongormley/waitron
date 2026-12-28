@@ -1749,7 +1749,7 @@ of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
 On a wide screen, you can see the room's jobs beside its map.
-On a narrow screen, choose the station under **Kitchen**. On a phone, open the order to fire dishes or take payment.
+On a narrow screen, tap **Tables** and choose the station under **Kitchen** to collect ready dishes. On a phone, open the order to fire dishes or take payment.
 
 In **To collect**, check the time beside the table name to see how long its dishes
 have been ready. The rows are grouped by prep station, with the longest wait first. When you've

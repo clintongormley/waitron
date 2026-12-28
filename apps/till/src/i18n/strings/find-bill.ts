@@ -21,7 +21,6 @@ export const catalanFindBill = {
   "find_bill.owes": "Pendent de cobrar: {amount}",
   "find_bill.left_on": "Van marxar sense pagar el {date}",
   "find_bill.left": "Van marxar sense pagar",
-  "find_bill.back": "Torna als resultats",
   "find_bill.reader_unanswered":
     "El lector de targetes no ha respost. És possible que el pagament s’hagi fet.",
   "find_bill.reopen_counter": "el taulell",

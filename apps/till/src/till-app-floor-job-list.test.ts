@@ -1240,6 +1240,10 @@ describe("phone orders", () => {
     expect(
       review.element().parentElement!.querySelector(".table-menu-primary, [data-row-choice]"),
     ).toBe(review.element());
+    const primary = review.element().parentElement!.querySelector(".table-menu-primary")!;
+    expect(
+      primary.getBoundingClientRect().top - review.element().getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
     await review.click();
     await expect.element(page.getByRole("button", { name: "Decline" })).toBeVisible();
   });

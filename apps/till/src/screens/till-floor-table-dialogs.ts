@@ -271,6 +271,7 @@ export class FloorTableDialogs {
       ? table
       : host.tables.find((other) => other.nextReservation?.due && inGroup(other.id));
     return floorDetailsSheet({
+      group: host.tables.filter((each) => inGroup(each.id)),
       reviewOrder:
         jobs && waiting && host.offlineAt === undefined && jobs.busy !== waiting.submissionId
           ? () => {
@@ -323,7 +324,8 @@ export class FloorTableDialogs {
 
   #detailsPrimary(table: TableState, draft: boolean): FloorDetailsOptions["primary"] {
     const clearing = this.#toClear(table);
-    if (clearing) return { label: "floor.mark_cleared", run: () => this.markCleared(clearing) };
+    if (clearing)
+      return { clearing, label: "floor.mark_cleared", run: () => this.markCleared(clearing) };
     if (needsMovingToday(table))
       return this.options.host.canChangeToday
         ? { label: "floor.mark_moved", run: () => this.markMoved(table) }

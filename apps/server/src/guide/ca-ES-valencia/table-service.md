@@ -1855,7 +1855,7 @@ Toca una taula ocupada per a obrir-ne la comanda, o una taula que s’ha de reco
 a recollida.
 
 En una pantalla ampla, pots vore les tasques de la sala al costat del plànol.
-En una pantalla estreta, tria l’estació en **Cuina**. En el mòbil, obri la comanda per a enviar els plats o cobrar.
+En una pantalla estreta, toca **Taules** i tria l’estació en **Cuina** per a arreplegar els plats a punt. En el mòbil, obri la comanda per a enviar els plats o cobrar.
 
 En **Per recollir**, consulta el temps al costat del nom de
 la taula per a saber quant de temps fa que els seus plats estan a punt. Les files s’agrupen per

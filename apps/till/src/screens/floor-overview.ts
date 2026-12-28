@@ -12,7 +12,7 @@ import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
-import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
+import { floorTitleStyles, floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 
 import { type CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
@@ -210,15 +210,7 @@ export const floorOverviewStyles = css`
     margin-inline: calc(-1 * var(--wt-space-3));
   }
   .screen > h1 {
-    padding-inline: calc(5 * var(--wt-space-1));
-    background: var(--wt-color-surface);
-    margin: 0;
-    display: flex;
-    align-items: center;
-    min-height: calc(15 * var(--wt-space-1));
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
-    border-bottom: 1px solid var(--wt-color-border);
+    ${floorTitleStyles}
   }
   [data-floor-overview] {
     padding-block-start: max(0px, var(--wt-space-4) - var(--wt-page-padding, 0px));

@@ -1060,7 +1060,6 @@ export const en = {
   "find_bill.owes": "{amount} owed",
   "find_bill.left_on": "Left without paying on {date}",
   "find_bill.left": "Left without paying",
-  "find_bill.back": "Back to results",
   "find_bill.reader_unanswered":
     "The card reader did not answer. The payment may have gone through.",
   "find_bill.reopen_counter": "the counter",
@@ -4286,7 +4285,6 @@ export const es: Record<StringKey, string> = {
   "find_bill.owes": "Debe {amount}",
   "find_bill.left_on": "Se fueron sin pagar el {date}",
   "find_bill.left": "Se fueron sin pagar",
-  "find_bill.back": "Volver a los resultados",
   "find_bill.reader_unanswered":
     "El lector de tarjetas no ha respondido. Es posible que el pago se haya completado.",
   "find_bill.reopen_counter": "el mostrador",

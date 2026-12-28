@@ -1884,7 +1884,7 @@ toca **Senta 3 comensais**. Ábrese o pedido coa carta. Toca unha mesa ocupada p
 pedido ou unha mesa por recoller para marcala como recollida.
 
 Nunha pantalla ampla verás as tarefas da sala a carón do plano.
-Nunha pantalla estreita, escolle a estación en **Cociña**. No móbil, abre o pedido para enviar os pratos ou cobrar.
+Nunha pantalla estreita, toca **Mesas** e escolle a estación en **Cociña** para recoller os pratos listos. No móbil, abre o pedido para enviar os pratos ou cobrar.
 
 En **Pratos por recoller**, o tempo a carón do nome da mesa indica
 canto levan listos os pratos. As filas agrúpanse por estación de preparación, coa espera máis

@@ -119,18 +119,37 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's details sheet", () => {
-  it("moves only the chosen delivery to another table in its zone", async () => {
+  const joined = today({ joinId: "j1", joinSeats: 6 });
+  const pair = (job: Partial<TableState>) =>
+    mount([table("t4", { today: joined }), table("t5", { today: joined, ...job })]);
+
+  it("answers a call from the other joined table before seating", async () => {
+    const call = { kind: "calling" as const, dueAt: new Date().toISOString() };
+    const el = await pair({ signals: [call] });
+    el.canAnswerWarnings = true;
+    const reply = vi.fn();
+    el.addEventListener("table-warning-answer", reply);
+    await askDetails(el, "t4");
+    await page.getByRole("button", { name: /On my way/ }).click({ timeout: 2000 });
+    const answer = reply.mock.calls[0]![0].detail;
+    expect(answer).toEqual({ ...call, answer: "acknowledge", tableId: "t5" });
+  });
+
+  it.each(["t4", "t3"])("moves only the chosen delivery from t4 through %s", async (opened) => {
+    const layout = opened === "t4" ? today() : today({ joinId: "pair", joinSeats: 6 });
     const orders = [
       { id: "order-12", orderNumber: 12, dish: { name: "Soup", count: 1 }, paid: false },
       { id: "order-15", orderNumber: 15, dish: { name: "Salad", count: 2 }, paid: true },
     ];
     const source = table("t4", {
       state: "delivery-pending",
+      today: layout,
       pendingDeliveries: 2,
       movableDeliveries: orders,
     });
     const target = table("t5");
     const el = await mount([
+      ...(opened === "t4" ? [] : [table("t3", { today: layout })]),
       source,
       target,
       table("t6", { zoneId: "z2" }),
@@ -139,7 +158,7 @@ describe("till-floor-screen's details sheet", () => {
     ]);
     const moveDelivery = vi.fn().mockResolvedValue(undefined);
     const start = page.getByRole("button", { name: "Move delivery", exact: true });
-    await askDetails(el, "t4");
+    await askDetails(el, opened);
     await expect.element(start, { timeout: 2000 }).not.toBeInTheDocument();
     Object.assign(el, { canChangeToday: true, api: { moveDelivery } });
     const refresh = vi.fn(() => {
@@ -149,7 +168,7 @@ describe("till-floor-screen's details sheet", () => {
       ];
     });
     el.addEventListener("floor-refresh", refresh);
-    const menu = await askDetails(el, "t4");
+    const menu = await askDetails(el, opened);
 
     await expect.element(start, { timeout: 2000 }).toBeVisible();
     expect(
@@ -760,11 +779,7 @@ describe("till-floor-screen's details sheet", () => {
   });
 
   it.each(["tap", "details"])("clears the remaining joined table from a map %s", async (action) => {
-    const joined = today({ joinId: "j1", joinSeats: 6 });
-    const el = await mount([
-      table("t4", { today: joined }),
-      table("t5", { today: joined, condition: "needs_clearing" }),
-    ]);
+    const el = await pair({ condition: "needs_clearing" });
     const heard: unknown[] = [];
     el.addEventListener("mark-cleared", (event) => heard.push((event as CustomEvent).detail));
     if (action === "tap") {
@@ -778,6 +793,8 @@ describe("till-floor-screen's details sheet", () => {
       await el.updateComplete;
     }
     const root = action === "tap" ? el.shadowRoot : (await askDetails(el, "t4")).shadowRoot;
+    const summary = root!.querySelector("[data-table-summary]");
+    if (action === "details") expect(summary?.textContent).toContain("Terrace 5 needs clearing");
     const clear = root!.querySelector<HTMLElement>("[data-mark-cleared]");
     expect(clear).not.toBeNull();
     clear!.click();

@@ -57,6 +57,7 @@ import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { floorTitleStyles } from "../widgets/floor-bar-styles.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "../widgets/found-booking-dialog.js";
 
@@ -104,6 +105,14 @@ export class TillFindBillScreen extends LitElement {
         min-width: 0;
         color: var(--wt-color-text);
         --find-bill-edge: var(--wt-screen-edge, 0px);
+      }
+      wt-top-bar::part(bar) {
+        ${floorTitleStyles}
+        gap: 0;
+      }
+      wt-top-bar::part(heading) {
+        text-align: start;
+        min-inline-size: 0;
       }
       [data-local-refusals] {
         position: absolute;
@@ -407,6 +416,17 @@ export class TillFindBillScreen extends LitElement {
       if (this.options) void this.#reread();
       else void this.#loadOptions();
     }
+  }
+  startAgain(): void {
+    this.search = this.dateFrom = this.dateTo = "";
+    this.staffId = this.chosenKind = undefined;
+    this.dates = { preset: "unchosen" };
+    this.answeredAnyDate = false;
+    this.renderRoot
+      .querySelector("wt-full-screen-panel")
+      ?.shadowRoot?.querySelector(".body")
+      ?.scrollTo(0, 0);
+    this.#schedule();
   }
   readAgain(): void {
     if (this.active && this.optionsError) void this.#loadOptions();

@@ -137,6 +137,7 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) allowOrders?: () => void;
   @property({ type: Boolean }) actions = false;
 
+  @property({ attribute: false }) group?: readonly TableState[];
   @property({ attribute: false }) tables: readonly TableState[] = [];
   /** False leaves Join with… out. */
   @property({ attribute: false }) offersJoinWith = true;
@@ -288,6 +289,10 @@ export class TillTableDetailsSheet extends LitElement {
   override render() {
     const table = this.table;
     if (table === null) return nothing;
+    const group = this.group ?? [table];
+    const delivery = table.movableDeliveries?.length
+      ? table
+      : group.find((member) => member.movableDeliveries?.length);
     const heading = this.heading;
     const party = this.#actionsParty();
     const now = this.now ?? Date.now();
@@ -316,6 +321,8 @@ export class TillTableDetailsSheet extends LitElement {
         heading,
         now,
         details,
+        group,
+        group.length > 1 ? this.primary?.clearing : undefined,
         this.canAnswerWarnings,
         this.answeringWarnings,
       )}
@@ -344,13 +351,13 @@ export class TillTableDetailsSheet extends LitElement {
           : nothing
       }
       ${
-        this.moveDelivery && table.movableDeliveries?.length
+        this.moveDelivery && delivery
           ? html`<button
               type="button"
               data-move-delivery
               @click=${() => {
                 this.#emit("details-close");
-                this.moveDelivery?.(table);
+                this.moveDelivery?.(delivery);
               }}
             >
               <wt-menu-row label=${t("floor.move_delivery")} chevron></wt-menu-row>

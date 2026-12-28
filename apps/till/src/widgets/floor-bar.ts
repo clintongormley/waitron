@@ -297,7 +297,7 @@ export function navigationBar(
       ?disabled=${shell.starting || shell.openingZones}
       data-bills
       aria-current=${searching ? "page" : nothing}
-      @click=${searching ? undefined : () => emit("find-bill", {})}
+      @click=${() => emit("find-bill", {})}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M5 3h12v18l-3-2-3 2-3-2-3 2zM8 8h6M8 12h6M19 6v13" />
