@@ -1,12 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { registerIcons } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { OptionListForm } from "./option-list-form.js";
 import type { OptionLabelForm } from "./option-label-form.js";
 import type { OptionList, OptionListInput, OptionListSaveBody } from "../api/client.js";
-import { t } from "../i18n/t.js";
 
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
@@ -217,10 +216,8 @@ it("a changed new list that fails its own check shows the error after a press an
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();
-  expect(field(el, "name").error).toBe(t("options.name_required"));
-  expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')!.textContent).toBe(
-    t("options.labels_required"),
-  );
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "new-option").error).toBe(EMPTY_REQUIRED);
   expect(await saveState(el)).toEqual(blocked);
   await type(el, "name", "Cooked");
   await flipActive(el);

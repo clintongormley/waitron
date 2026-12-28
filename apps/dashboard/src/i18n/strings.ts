@@ -1093,8 +1093,6 @@ export const en = {
   "options.reorder": "Drag to reorder",
   "options.available": "Available",
   "options.default": "Default",
-  "options.name_required": "Enter a name.",
-  "options.labels_required": "Add or enable an option, or disable this list.",
 
   // The three names mean the same three things as in the options block above. A blank price is
   // not zero: the item charges the product's own.
@@ -1140,18 +1138,15 @@ export const en = {
   "extras.price": "Price per portion",
   "extras.price_heading": "Price",
   "extras.portion": "Portion",
-  "extras.portion_required": "Enter the amount supplied by one pick.",
   "extras.portion_invalid": "Enter a positive amount that fits this product's unit.",
   "extras.portion_whole": "The amount must be a whole number over 0.",
   "extras.portion_saved_warning":
     "Saved portion {amount} exceeds this unit's current precision. You can keep it or enter a new valid amount.",
   "extras.max_quantity": "Maximum quantity",
   "extras.preselected": "Preselected",
-  "extras.name_required": "Enter a name.",
   "extras.picks_invalid": "Enter a whole number within the allowed limit.",
   "extras.max_picks_too_low": "Raise the maximum to at least the minimum, or lower the minimum.",
   "extras.max_picks_zero": "Enter 1 or more, or leave it empty for no limit.",
-  "extras.items_required": "Add a product, or disable this list.",
   "extras.quantity_invalid": "Enter a whole number of at least 1, within the allowed limit.",
   "extras.price_invalid": "Use up to two decimals, or leave blank for the product price.",
   "extras.duplicate_product": "This product is already on the list.",
@@ -6675,8 +6670,6 @@ export const es: Record<StringKey, string> = {
   "options.reorder": "Arrastrar para reordenar",
   "options.available": "Disponible",
   "options.default": "Predeterminada",
-  "options.name_required": "Introduce un nombre.",
-  "options.labels_required": "Añade o habilita una opción, o deshabilita esta lista.",
 
   // Ver el bloque en `en` para qué significa cada uno de los tres nombres y el precio en blanco.
   "extras.title": "Extras",
@@ -6722,7 +6715,6 @@ export const es: Record<StringKey, string> = {
   "extras.price": "Precio por porción",
   "extras.price_heading": "Precio",
   "extras.portion": "Porción",
-  "extras.portion_required": "Introduce la cantidad que aporta una selección.",
   "extras.portion_invalid":
     "Introduce una cantidad positiva que se ajuste a la unidad del producto.",
   "extras.portion_whole": "La cantidad debe ser un número entero mayor que 0.",
@@ -6730,11 +6722,9 @@ export const es: Record<StringKey, string> = {
     "La porción guardada {amount} supera la precisión actual de esta unidad. Puedes conservarla o introducir una cantidad válida.",
   "extras.max_quantity": "Cantidad máxima",
   "extras.preselected": "Preseleccionado",
-  "extras.name_required": "Introduce un nombre.",
   "extras.picks_invalid": "Introduce un número entero dentro del límite permitido.",
   "extras.max_picks_too_low": "Sube el máximo hasta el mínimo, o baja el mínimo.",
   "extras.max_picks_zero": "Introduce 1 o más, o déjalo vacío para no poner límite.",
-  "extras.items_required": "Añade un producto, o deshabilita esta lista.",
   "extras.quantity_invalid":
     "Introduce un número entero de al menos 1, dentro del límite permitido.",
   "extras.price_invalid":

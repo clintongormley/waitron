@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { registerIcons } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
 import { formMessageOf, inputContentBox, typedTextBox } from "@waitron/ui/src/test-helpers.js";
@@ -429,10 +429,8 @@ it.each([
     await expect.element(box).toHaveAccessibleDescription(unit);
     await type(el, "item-0-portion", "");
     await click(el, "save");
-    await expect
-      .element(box)
-      .toHaveAccessibleDescription(expect.stringContaining(t("extras.portion_required")));
-    await expect.element(box).toHaveAccessibleDescription(expect.stringContaining(unit));
+    await expect.element(box).toHaveAttribute("aria-invalid", "true");
+    await expect.element(box).toHaveAccessibleDescription(unit);
     host.remove();
   }
 });
@@ -445,9 +443,7 @@ it("refuses a list with no staff name, beside the name field", async () => {
   await click(el, "save");
 
   expect(submitted).toEqual([]);
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "name").error).toBe(
-    t("extras.name_required"),
-  );
+  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
@@ -499,8 +495,9 @@ it("refuses an active list with no products, and saves the same list once it is 
   await click(el, "save");
 
   expect(submitted).toEqual([]);
-  expect(text(el, "items-error")).toContain(t("extras.items_required"));
-  expect(text(el, "items-error")).toContain("Añade un producto, o deshabilita esta lista.");
+  expect(field<HTMLElementTagNameMap["wt-combobox"]>(el, "add-product").error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.querySelector('[data-test="items-error"]')).toBeNull();
+  expect(field<HTMLElementTagNameMap["wt-combobox"]>(el, "add-product").required).toBe(true);
   expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
@@ -869,8 +866,8 @@ it("paints field errors with shared feedback and keeps the row controls tappable
   host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
   host.style.setProperty("--wt-tap-min", "44px");
 
-  await type(el, "name", "Add-ons");
-  await click(el, "save");
+  el.fieldErrors = { items: "Something is wrong." };
+  await el.updateComplete;
 
   const error = el.shadowRoot!.querySelector<HTMLElement>('[data-test="items-error"]')!;
   expect(getComputedStyle(error).color).toBe("rgb(13, 14, 15)");
@@ -1047,7 +1044,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await click(el, "remove-item-0");
   await type(el, "name", "");
   await click(el, "save");
-  expect(errorOf(el, "name")).toBe(t("extras.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
 
   const firstRow = el.shadowRoot!.querySelector("tbody tr")!.getBoundingClientRect();
@@ -1061,7 +1058,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
   await el.updateComplete;
 
-  expect(errorOf(el, "name")).toBe(t("extras.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   await type(el, "name", "Add-ons");
   await click(el, "save");
@@ -1869,7 +1866,7 @@ it("requires a weighed extra portion and hints the price for that portion", asyn
   ).toBeUndefined();
   await click(el, "save");
   expect(submitted).toHaveLength(0);
-  expect(portion.error).toBe(t("extras.portion_required"));
+  expect(portion.error).toBe(EMPTY_REQUIRED);
 
   await type(el, "item-0-portion", "0.050");
   expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").inherited?.value).toBe(
@@ -1963,7 +1960,7 @@ it("empties a refused portion once the product's unit changes, and still refuses
   expect(portion.value).toBe("");
   await click(el, "save");
   expect(submitted).toHaveLength(0);
-  expect(portion.error).toBe(t("extras.portion_required"));
+  expect(portion.error).toBe(EMPTY_REQUIRED);
 });
 
 it("keeps text that is no amount in the field when the product's unit becomes the kilogram, and refuses it", async () => {
@@ -2526,13 +2523,15 @@ it("on an invalid submission focuses the first invalid field, keeps what was typ
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
 
-it("focuses the items table when the items are all that is wrong", async () => {
+it("focuses the product picker when the active list is empty", async () => {
   const { el } = await mount();
   await type(el, "name", "Add-ons");
   await click(el, "save");
   await new Promise((resolve) => setTimeout(resolve));
 
-  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(".table-wrap"));
+  expect(el.shadowRoot!.activeElement).toBe(
+    field<HTMLElementTagNameMap["wt-combobox"]>(el, "add-product"),
+  );
 });
 
 it("re-checks every change after a failed submission, and Save works again once all are fixed", async () => {
@@ -2547,7 +2546,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await type(el, "name", "");
-  expect(errorOf(el, "name")).toBe(t("extras.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
 
   await type(el, "name", "Add-ons");
   await type(el, "item-0-price", "0.70");
@@ -2648,7 +2647,7 @@ it("starts again when reopened: no messages, Save quiet, and working after an ed
   const { el } = await mount();
   await type(el, "kitchen-name", "XTR");
   await click(el, "save");
-  expect(errorOf(el, "name")).toBe(t("extras.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   el.open = false;
@@ -3017,7 +3016,7 @@ it.each([
   expect(portion.value).toBe("");
   await click(el, "save");
   expect(submitted).toHaveLength(0);
-  expect(portion.error).toBe(t("extras.portion_required"));
+  expect(portion.error).toBe(EMPTY_REQUIRED);
 
   await type(el, "item-0-portion", "2");
   await click(el, "save");
@@ -3073,7 +3072,7 @@ it("switches a row between an editable portion and a fixed 1 when its product's 
   expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").required).toBe(true);
   await click(el, "save");
   expect(submitted).toHaveLength(0);
-  expect(errorOf(el, "item-0-portion")).toBe(t("extras.portion_required"));
+  expect(errorOf(el, "item-0-portion")).toBe(EMPTY_REQUIRED);
 
   el.products = [eachBacon];
   await el.updateComplete;

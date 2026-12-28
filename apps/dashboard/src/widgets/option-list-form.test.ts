@@ -1,6 +1,6 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
-import { registerIcons } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
 import { DASHBOARD_ICONS } from "../icons.js";
 import {
@@ -365,7 +365,7 @@ it("submits an edit under the ids it was given, keeping the names it did not tou
   ]);
 });
 
-it("refuses an active list with no available option itself, beside the options and in the bottom message", async () => {
+it("refuses an active list with no available option itself, at the new option field", async () => {
   const { el, host } = await mount({ value: cooked });
   const submitted = record(host);
 
@@ -374,11 +374,11 @@ it("refuses an active list with no available option itself, beside the options a
   await click(el, "save");
 
   expect(submitted).toEqual([]);
-  const message = t("options.labels_required");
-  expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')!.textContent).toContain(
-    message,
-  );
-  expect(await bottomOf(el)).toBe(t("options.labels_required"));
+  expect(field(el, "new-option").error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
+  expect(field(el, "new-option").required).toBe(true);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "new-option"));
+  expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await toggle(el, "active", false);
@@ -395,7 +395,7 @@ it("refuses a list with no staff name, beside the name field", async () => {
   await click(el, "save");
 
   expect(submitted).toEqual([]);
-  expect(field(el, "name").error).toBe(t("options.name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
 });
@@ -1297,11 +1297,7 @@ it("paints field errors with shared feedback and keeps the row controls tappable
   host.style.setProperty("--wt-font-size-sm", "13px");
   host.style.setProperty("--wt-space-1", "5px");
 
-  await editOption(el, 0, (form) => toggle(form, "label-available", false));
-  await editOption(el, 1, (form) => toggle(form, "label-available", false));
-  await click(el, "save");
-  // After the option saves above, which clear a refusal held for the option they save.
-  el.fieldErrors = { "labels.0.name": "Already used." };
+  el.fieldErrors = { labels: "Something is wrong.", "labels.0.name": "Already used." };
   await el.updateComplete;
 
   for (const testId of ["labels-error", "label-0-error"]) {
@@ -1449,7 +1445,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   await click(el, "remove-label-0");
   await type(el, "name", "");
   await click(el, "save");
-  expect(field(el, "name").error).toBe(t("options.name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
 
   const firstRow = el.shadowRoot!.querySelector("tbody tr")!.getBoundingClientRect();
@@ -1463,7 +1459,7 @@ it("ignores a drag whose row was removed mid-gesture, leaving the save's message
   document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1 }));
   await el.updateComplete;
 
-  expect(field(el, "name").error).toBe(t("options.name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   await type(el, "name", "Cooked");
   await click(el, "save");
@@ -1789,13 +1785,13 @@ it("on an invalid submission focuses the name, keeps what was typed and disables
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
 
-it("focuses the options table when the options are all that is wrong", async () => {
+it("focuses New option when the active list is empty", async () => {
   const { el } = await mount();
   await type(el, "name", "Cooked");
   await click(el, "save");
   await new Promise((resolve) => setTimeout(resolve));
 
-  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector(".table-wrap"));
+  expect(el.shadowRoot!.activeElement).toBe(field(el, "new-option"));
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
 
@@ -1803,16 +1799,16 @@ it("re-checks every change after a failed submission, and Save works again once 
   const { el } = await mount();
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
-  expect(field(el, "name").error).toBe(t("options.name_required"));
-  expect(text(el, "labels-error")).toBe(t("options.labels_required"));
-  expect(text(el, "labels-error")).toBe("Add or enable an option, or disable this list.");
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "new-option").error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
 
   await type(el, "name", "Cooked");
   expect(field(el, "name").error).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   await type(el, "name", " ");
-  expect(field(el, "name").error).toBe(t("options.name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
 
   await type(el, "name", "Cooked");
   await addOption(el, "Rare");
@@ -1915,7 +1911,7 @@ it("starts again when reopened: no messages, Save quiet, and working after an ed
   const { el } = await mount();
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
-  expect(field(el, "name").error).toBe(t("options.name_required"));
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   el.open = false;
