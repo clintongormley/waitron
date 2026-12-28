@@ -68,7 +68,7 @@ import { liveResourceTypes } from "./live-resources.js";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import {
   installChangeFeed,
@@ -84,6 +84,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  box,
   readHandoverRestriction,
   readMirrorLink,
   readPinnedPrimaryKey,
@@ -347,6 +348,7 @@ import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
+import { NODE_KEY_PURPOSE } from "./node-identity.js";
 import { moduleCoreServices } from "./parties.js";
 import { mountMenuApi } from "./menu-api.js";
 import { translationContextFor } from "./menu-api-deps.js";
@@ -3165,7 +3167,18 @@ async function bootServer(
     modules: availableModules,
     resolvers: {},
     environment: config.environment,
-    readSealingKey: () => readSealingKeyFrom(db, config.stateDir, base),
+    readSealingKey: async () => {
+      const key = await readSealingKeyFrom(db, config.stateDir, base);
+      if (key === null) return null;
+      // An empty node.db can have a complete schema. Keep the last copy unless this box has a sealed key.
+      // Rotation can put that key beyond the running process's key ring.
+      const [identity] = await store.node
+        .select({ id: box.nodeId })
+        .from(box)
+        .where(and(eq(box.nodeId, tradingContext.nodeId), isNotNull(box.signingKeyCiphertext)));
+      if (!identity) throw new AppError("credentials.missing", { purpose: NODE_KEY_PURPOSE });
+      return key;
+    },
     now,
     log,
     status: sealedStateStatus,

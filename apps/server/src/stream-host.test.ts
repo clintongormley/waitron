@@ -17,6 +17,7 @@ import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { AppError } from "@waitron/shared";
 import {
   CORE_MIGRATIONS,
+  nodes,
   createVenueSettings,
   ensureStreamId,
   VENUE_SETTINGS,
@@ -172,6 +173,10 @@ describe("the live copy's wiring", () => {
         endorsement?: "missing" | "forged";
       } = {},
     ) {
+      await db
+        .insert(nodes)
+        .values({ id: NODE_ID, name: "Main", publicKey: keys.publicKey })
+        .onConflictDoNothing();
       await withTransaction(db, (tx) => writeStreamSettings(tx, RING, SETTINGS, null));
       const endorsement = endorseKey(
         "node-b",

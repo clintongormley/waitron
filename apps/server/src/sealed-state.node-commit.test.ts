@@ -10,7 +10,8 @@ import { recordTakeFailureTx } from "@waitron/node-db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { writeBackupKey } from "./backup-env-writer.js";
-import { makeMasterKey } from "@waitron/credentials";
+import { loadKeyRing, makeMasterKey, rotateCredentials } from "@waitron/credentials";
+import { establishNodeIdentity } from "./node-identity.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import type { StartedServer } from "./boot.js";
@@ -127,6 +128,10 @@ async function startBox(scratch: string) {
     WAITRON_MIGRATIONS_DIR: migrationsRoot,
     WAITRON_ENV: "preproduction",
   };
+  await establishNodeIdentity(
+    { ownerDb: suite.db, node: suite.node, ring: loadKeyRing(env) },
+    nodeId,
+  );
   return { nodeId, server: await startServer(env, env) };
 }
 
@@ -172,6 +177,15 @@ it("a node change committed just before close is sealed before the database clos
     seen.refreshes.length = 0;
     seen.logs.length = 0;
 
+    const rotation = await rotateCredentials(
+      suite.db,
+      {
+        previous: { version: 1, key: Buffer.alloc(32, 5) },
+        current: { version: 2, key: Buffer.alloc(32, 6) },
+      },
+      suite.node,
+    );
+    expect(rotation.rotated).toBeGreaterThan(0);
     await addFailure(node, started.nodeId);
     expect(seen.refreshes).toHaveLength(0);
     await server.close();

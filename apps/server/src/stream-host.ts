@@ -19,6 +19,7 @@ import {
   readSettings,
   saveSettings,
   readNodeMembership,
+  readMembershipTrustSet,
   readStreamId,
   withTransaction,
   type Database,
@@ -237,8 +238,8 @@ export async function readNewerBucketMain(
 
 async function ownSignedPointer(deps: BucketMainDeps, pointer: SignedPointer): Promise<boolean> {
   if (pointer.body.nodeId !== deps.nodeId) return false;
-  const own = nodeSigningPublicKey(await readNodeIdentityKey(deps.node, deps.ring, deps.nodeId));
-  return verifyPointer(pointer, own);
+  const own = (await readMembershipTrustSet(deps.db))[deps.nodeId];
+  return own !== undefined && verifyPointer(pointer, own);
 }
 
 export type StartupBucketAnswer = "unconfigured" | "clear" | "silent" | BucketReplacement;

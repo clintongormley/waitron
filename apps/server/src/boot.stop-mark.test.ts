@@ -25,7 +25,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
 import { pointerKey, signPointer } from "@waitron/stream";
 import { SwitchableStore } from "@waitron/stream/testing/switchable-store.js";
-import { eq } from "drizzle-orm";
+import { box } from "@waitron/node-db";
+import { eq, sql } from "drizzle-orm";
 import * as fs from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, truncate, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
@@ -1041,6 +1042,74 @@ it.each(["peer answered", "deadline spent in the first ask"] as const)(
   },
 );
 
+async function markPendingRestore(dir: string) {
+  await mkdir(join(dir, "flows/restore"), { recursive: true });
+  await writeFile(
+    join(dir, "flows/restore/record.json"),
+    JSON.stringify({
+      version: 1,
+      phase: "first-start",
+      firstStart: { source: "archive" },
+    }),
+  );
+}
+
+it.each(["own signature", "foreign signature", "pending restore"])(
+  "checks a newer backup pointer at startup without node.db (%s)",
+  async (scenario) => {
+    const { cfg, key, streamId } = await configureStartupBucket();
+    const bucket = new SwitchableStore(() => new Date());
+    const pointer = signPointer(
+      {
+        streamId,
+        nodeId: cfg.nodeId,
+        term: 1,
+        generation: `gen-1-${cfg.nodeId}-20261022T093100Z`,
+        writtenAt: heartbeatAt,
+      },
+      scenario === "foreign signature" ? generateNodeKeyPair().privateKey : key,
+    );
+    await bucket.put(pointerKey(), new TextEncoder().encode(JSON.stringify(pointer)));
+    let marker = "";
+    let started: Awaited<ReturnType<typeof startServer>>;
+    await withTradingBootServer(
+      {
+        db: suite.db,
+        nodeId: cfg.nodeId,
+        scratchPrefix: "waitron-lost-settings-",
+        httpPort,
+        start: async (env) => {
+          const dir = env.WAITRON_STATE_DIR!;
+          marker = join(dir, "replaced.json");
+          if (scenario === "pending restore") await markPendingRestore(dir);
+          await suite.db.run(sql`vacuum into ${join(dir, "venue.db")}`);
+          const vars = { ...env, WAITRON_VENUE_DIR: dir };
+          started = await startServer(vars, vars, {
+            previousStop: { restart: false, heartbeatAt },
+            boxHost: synchronisedBoxHost(),
+            stream: { store: bucket },
+            waitingStart: { bucketWaitMs: 1000 },
+          });
+          return started;
+        },
+      },
+      async () => {
+        await started.fullyStarted;
+        await untilBoxAnswers(async () => {
+          expect(
+            await (await fetch(`http://127.0.0.1:${httpPort()}/api/node`)).json(),
+          ).toMatchObject({ acceptingSales: scenario !== "own signature" });
+        });
+        if (scenario === "own signature")
+          expect(JSON.parse(await readFile(marker, "utf8"))).toMatchObject({
+            nodeId: cfg.nodeId,
+            term: 1,
+          });
+      },
+    );
+  },
+);
+
 it("keeps a verified replacement stopped while retrying its local marker", async () => {
   const { cfg, key, streamId } = await configureStartupBucket();
   const bucket = new SwitchableStore(() => new Date());
@@ -1169,8 +1238,15 @@ it.each([false, true])(
   },
 );
 
-it("stops admissions before saving the replacement and stays stopped after an offline restart", async () => {
+it.each([false, true])(
+  "stops admissions before saving the replacement and stays stopped after an offline restart (lost settings %s)",
+  checkRunningReplacement,
+  45_000,
+);
+
+async function checkRunningReplacement(lost: boolean) {
   const { cfg, key, streamId } = await configureStartupBucket();
+  if (lost) await suite.node.delete(box).where(eq(box.nodeId, cfg.nodeId));
   const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
   const bucket = new SwitchableStore(() => new Date());
   const restart = vi.fn();
@@ -1347,7 +1423,7 @@ it("stops admissions before saving the replacement and stays stopped after an of
     record.mockRestore();
     await smtp.close();
   }
-}, 45_000);
+}
 
 async function liveBox() {
   const {
@@ -1371,10 +1447,18 @@ async function liveBox() {
 
 const encodeList = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
-it.each(["startup", "running", "pending restore"])(
-  "checks a solo Live box’s own newer Cloud list only after restore (%s)",
-  async (mode) => {
+it.each([
+  ["startup", false],
+  ["running", false],
+  ["pending restore", false],
+  ["startup", true],
+  ["running", true],
+  ["pending restore", true],
+] as const)(
+  "checks a solo Live box’s own newer Cloud list only after restore (%s, lost settings %s)",
+  async (mode, lost) => {
     const { peer, next, held } = await liveBox();
+    if (lost) await suite.node.delete(box).where(eq(box.nodeId, peer.nodeId));
     const client = vi.spyOn(replacement, "createCloudReplacement");
     onTestFinished(() => client.mockRestore());
     for (const [name, value] of Object.entries(TEST_PRODUCER)) vi.stubEnv(name, value);
@@ -1417,19 +1501,11 @@ it.each(["startup", "running", "pending restore"])(
         start: async (env) => {
           const dir = cloud.stateDir;
           if (mode === "pending restore") {
-            const fail = vi
-              .spyOn(secrets, "reissueBoxLeaf")
-              .mockRejectedValue(new Error("disk full"));
-            onTestFinished(() => fail.mockRestore());
-            await mkdir(join(dir, "flows/restore"), { recursive: true });
-            await writeFile(
-              join(dir, "flows/restore/record.json"),
-              JSON.stringify({
-                version: 1,
-                phase: "first-start",
-                firstStart: { source: "archive" },
-              }),
-            );
+            const certificate = vi.spyOn(secrets, "reissueBoxLeaf");
+            if (lost) certificate.mockResolvedValue(undefined);
+            else certificate.mockRejectedValue(new Error("disk full"));
+            onTestFinished(() => certificate.mockRestore());
+            await markPendingRestore(dir);
           }
           marker = join(dir, "replaced.json");
           await mkdir(join(dir, "cloud"), { recursive: true });
@@ -1444,6 +1520,7 @@ it.each(["startup", "running", "pending restore"])(
           return startServer(vars, vars, {
             restart,
             previousStop: { restart: mode === "running", heartbeatAt },
+            waitingStart: { bucketWaitMs: 1000 },
             boxHost: synchronisedBoxHost(),
           });
         },
