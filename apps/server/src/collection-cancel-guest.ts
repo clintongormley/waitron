@@ -31,7 +31,10 @@ export async function reserveGuestCancellation(
   if (change && !(await changeBasket(tx, orderId, candidate))) return null;
   if (change) {
     const closed = collectionClosed(
-      await readCollectionTimes(tx, reading.instant, { live: false }),
+      await readCollectionTimes(tx, reading.instant, {
+        live: false,
+        departmentId: candidate.departmentId,
+      }),
     );
     if (closed) throw new CancellationRefusal(409, "ordering.not_open", closed);
   }

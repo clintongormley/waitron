@@ -111,7 +111,7 @@ import { collectionLive, createPublicMenuView } from "./customer-menu-public-vie
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
 import { customerNameOf, refundsSeenOn, send as staffRequest } from "./testing/bill-venue.js";
-import { at, collectionLunch } from "./testing/collection-lunch.js";
+import { at, collectionLunch, addDeli } from "./testing/collection-lunch.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -141,7 +141,11 @@ afterEach(() => {
 function settings(enabled: boolean) {
   const { zoneId } = lunch;
   const doc = { enabled, zoneId, preparationMinutes: 11, intervalMinutes: 60, limit: 50 };
-  const change = { personId: null, expectedRevision: revision++, doc };
+  const change = {
+    personId: null,
+    expectedRevision: revision++,
+    doc: { [lunch.departmentId]: doc },
+  };
   return withTransaction(suite.db, (tx) => saveSettings(tx, COLLECTION_SETTINGS, change));
 }
 
@@ -307,6 +311,7 @@ async function changeableOrder() {
 
 it("shows the basket before Change and retries with just one refund", async () => {
   const { id, menuVersionId, send, press } = await changeableOrder();
+  await addDeli(suite.db, lunch);
   expect(await view(id)).toMatchObject({
     cancelUntil: at("12:49").toISOString(),
     basket: {
@@ -334,7 +339,7 @@ it.each(["pause", "closed", "cutoff", "no basket", "staff cancellation"])(
     if (why === "pause")
       await withTransaction(suite.db, (tx) =>
         saveSettings(tx, COLLECTION_PAUSE, {
-          doc: { paused: true, until: null },
+          doc: { [lunch.departmentId]: { paused: true, until: null } },
           expectedRevision: 0,
           personId: null,
         }),
@@ -2074,6 +2079,7 @@ it("says what can be collected before opening, open, closed and off, in one read
     vi.setSystemTime(at(clock));
     const [one, two] = await Promise.all([live(), live()]);
     expect.soft(two, clock).toBe(one);
+    if (Array.isArray(one)) throw new Error("Expected one counter");
     expect.soft(one.menus[0]?.names.es).toBe("Test offers");
     expect.soft(one, clock).toEqual({
       version: 1,

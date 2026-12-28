@@ -164,9 +164,10 @@ function cancellationCandidate(tx: Transaction, orderId: string, conditions: SQL
     total: number;
     refunded: number;
     prepareAt: string;
+    departmentId: string;
     reason: Blocked | "refunded" | "invalid" | null;
   }>(sql`
-    select s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt,
+    select o.department_id as departmentId, s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt,
       (select coalesce(sum(applied_amount), 0) from refunds
         where sale_id = s.id and state = 'completed') as refunded,
       case ${blockedCases}

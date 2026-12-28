@@ -1,6 +1,6 @@
 import { periodMenus } from "./period-menus.js";
-import { collectionCounters } from "./collection-management.js";
-import { readCollectionSettings } from "./collection-settings.js";
+import { collectionDepartments } from "./collection-management.js";
+
 import { compareNamedLabels, firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
@@ -666,16 +666,10 @@ export async function updateMenuPeriod(
   });
 }
 
-async function collectionDepartment(tx: Transaction) {
-  const { enabled, zoneId } = (await readCollectionSettings(tx)).doc;
-  if (!enabled) return null;
-  return (await collectionCounters(tx)).find((zone) => zone.id === zoneId)?.departmentId ?? null;
-}
-
 async function menuDeleteChanges(tx: Transaction, menuId: string) {
-  const departmentId = await collectionDepartment(tx);
+  const collecting = new Set((await collectionDepartments(tx)).map((c) => c.departmentId));
   const usesOnline = (period: Awaited<ReturnType<typeof readActivePeriods>>[number]) =>
-    period.departmentId === departmentId && period.onlineMenu?.menuId === menuId;
+    collecting.has(period.departmentId) && period.onlineMenu?.menuId === menuId;
   const periods = (await readActivePeriods(tx)).filter(
     (period) =>
       period.menuId === menuId ||
@@ -723,7 +717,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
       sellable(menuId) &&
       !(starting ? staffMenuIds : [period.menuId, ...staffMenuIds]).some(sellable);
     const sellsOnline =
-      online || (period.departmentId === departmentId && starting && period.onlineMenu === null);
+      online || (collecting.has(period.departmentId) && starting && period.onlineMenu === null);
     const requiresSellable = losesLastChoice || (sellsOnline && sellable(menuId));
     let replacement: MenuDeletePeriod["replacement"] = online ? "online" : null;
     if (starting) replacement = online ? "starting_online" : "starting";
@@ -926,9 +920,11 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
       });
     }
   }
+  const ids = (await collectionDepartments(tx)).map((c) => c.departmentId);
   return {
     ...status,
-    collectionDepartmentId: await collectionDepartment(tx),
+    collectionDepartmentIds: ids,
+    collectionDepartmentId: ids.length === 1 ? ids[0]! : null,
     timeZone: clock.timeZone,
     clockReadable: moment !== null,
     dayCutover: cutover,

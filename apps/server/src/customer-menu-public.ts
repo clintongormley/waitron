@@ -420,6 +420,7 @@ export function createCustomerMenuApp(
     const front = page && !page.address && !page.list && !page.ordering;
     let signal = false;
     let availability: CollectionLive | undefined;
+    let departments: CollectionLive[] = [];
     const orderRequest =
       paymentRoute ||
       order ||
@@ -519,9 +520,10 @@ export function createCustomerMenuApp(
       if (!serving()) return unavailable();
       signal = !!front || !!page?.ordering || pathname === "/_order/collect";
       if (signal && collection) {
-        const live = (await collection.live()) as typeof availability;
+        const live = (await collection.live()) as typeof availability | CollectionLive[];
         if (!serving()) return unavailable();
-        if (live?.ordering && live.ordering.state !== "off") availability = live;
+        if (Array.isArray(live)) departments = live;
+        else if (live?.ordering && live.ordering.state !== "off") availability = live;
       }
       if (collect && !collection) return c.notFound();
       if (page?.ordering) {
@@ -900,8 +902,13 @@ export function createCustomerMenuApp(
     const work = send()
       .then((response) => {
         if (signal && [200, 302, 404].includes(response.status)) {
-          response.headers.set("X-Waitron-Collection", availability ? "1" : "0");
-          const phone = availability?.venue.phone?.trim();
+          response.headers.set(
+            "X-Waitron-Collection",
+            availability || departments.length ? "1" : "0",
+          );
+          const phone =
+            availability?.venue.phone?.trim() ||
+            departments.map((item) => item.venue.phone?.trim()).find(Boolean);
           if (phone) response.headers.set("X-Waitron-Collection-Phone", phone);
         }
         return response;

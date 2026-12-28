@@ -47,7 +47,15 @@ it.each(["08:00", "12:00"])(
       await saveSettings(tx, COLLECTION_SETTINGS, {
         personId: null,
         expectedRevision: 0,
-        doc: { enabled: true, zoneId, preparationMinutes: 15, intervalMinutes: 15, limit: 6 },
+        doc: {
+          [period!.departmentId]: {
+            enabled: true,
+            zoneId,
+            preparationMinutes: 15,
+            intervalMinutes: 15,
+            limit: 6,
+          },
+        },
       });
       return { zoneId, departmentId: period!.departmentId };
     });

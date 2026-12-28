@@ -1016,7 +1016,11 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
     app.get("/management-api/venue-service/collection", (c) =>
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
-        return c.json(await viewed(sessionId, (tx) => readCollectionManagement(tx, new Date())));
+        return c.json(
+          await viewed(sessionId, (tx) =>
+            readCollectionManagement(tx, new Date(), c.req.query("departmentId")),
+          ),
+        );
       }),
     );
 
@@ -1034,11 +1038,15 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           throw new AppError("management.request_invalid", { field: "expectedRevision" });
         return c.json(
           await gated(sessionId, (tx, personId) =>
-            saveCollectionSettings(tx, {
-              doc: doc as CollectionSettings,
-              expectedRevision,
-              personId,
-            }),
+            saveCollectionSettings(
+              tx,
+              {
+                doc: doc as CollectionSettings,
+                expectedRevision,
+                personId,
+              },
+              c.req.query("departmentId"),
+            ),
           ),
         );
       }),

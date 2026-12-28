@@ -262,7 +262,11 @@ it("reports full times apart from the times still offered, leaving out closed an
 });
 
 it("rejects a pause end that cannot be represented as an instant", () => {
-  expect(COLLECTION_PAUSE.parse({ paused: true, until: 1.5 })).toEqual({
+  expect(
+    COLLECTION_PAUSE.parse({
+      "01234567-0123-4567-8123-0123456789ab": { paused: true, until: 1.5 },
+    }),
+  ).toEqual({
     ok: false,
     field: "until",
   });
@@ -282,7 +286,9 @@ it("keeps the menu during a pause and looks past a closed night for the next ope
       await saveSettings(tx, COLLECTION_PAUSE, {
         personId: v.publisher,
         expectedRevision,
-        doc: { paused: true, until: until === null ? null : Date.parse(until) },
+        doc: {
+          [v.departmentId]: { paused: true, until: until === null ? null : Date.parse(until) },
+        },
       });
       return readCollectionTimes(tx, new Date("2026-10-05T11:00Z"), { live: true });
     };

@@ -103,6 +103,7 @@ export async function setMenuFixture(tx: Transaction) {
   await publish(tx, dinner);
   return {
     publisher,
+    departmentId,
     zoneId,
     lunch,
     brunch,

@@ -128,7 +128,11 @@ export async function collectionOrderView<Payment>(
   const candidate =
     state === "received" ? await guestCancellationCandidate(tx, orderId, now) : null;
   const basket = candidate && (await changeBasket(tx, orderId, candidate));
-  const open = basket && !collectionClosed(await readCollectionTimes(tx, now, { live: false }));
+  const open =
+    basket &&
+    !collectionClosed(
+      await readCollectionTimes(tx, now, { live: false, departmentId: candidate!.departmentId }),
+    );
   return {
     version: 1,
     at: now.toISOString(),

@@ -350,16 +350,24 @@ async function orderFixture() {
 
 it("takes a seated guest's phone order while collection orders are paused", async () => {
   const { visit, body, deps } = await orderFixture();
-  const { id: zoneId } = await seedZone(db, { name: "Counter" });
+  const { id: zoneId, departmentId } = await seedZone(db, { name: "Counter" });
   await db.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, zoneId));
   await inTx(async (tx) => {
     await saveSettings(tx, COLLECTION_SETTINGS, {
-      doc: { ...COLLECTION_SETTINGS.defaults(), enabled: true, zoneId },
+      doc: {
+        [departmentId]: {
+          preparationMinutes: 20,
+          intervalMinutes: 15,
+          limit: 6,
+          enabled: true,
+          zoneId,
+        },
+      },
       expectedRevision: 0,
       personId: ALEX,
     });
     await saveSettings(tx, COLLECTION_PAUSE, {
-      doc: { paused: true, until: null },
+      doc: { [departmentId]: { paused: true, until: null } },
       expectedRevision: 0,
       personId: ALEX,
     });

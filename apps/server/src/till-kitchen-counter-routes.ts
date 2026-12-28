@@ -1,10 +1,5 @@
 import { venueTimeZoneIn } from "./venue-time-zone.js";
-import {
-  collectionPause,
-  COLLECTION_PAUSE,
-  isCollectionCounter,
-  readCollectionSettings,
-} from "@waitron/venue-service";
+import { collectionPause, COLLECTION_PAUSE, collectionDepartments } from "@waitron/venue-service";
 import { withTransaction, readSettings, saveSettings, ticketItems } from "@waitron/db";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError, isUuid } from "@waitron/shared";
@@ -163,13 +158,11 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       return c.json(
         await deps.db.withReadTransaction(async (tx) => {
           await checkZones(tx, session, [{ zoneId }]);
-          const { doc } = await readCollectionSettings(tx);
-          const enabled =
-            doc.enabled && doc.zoneId === zoneId && (await isCollectionCounter(tx, zoneId));
-          if (!enabled) return { enabled: false, paused: false };
-          const pause = await collectionPause(tx, new Date());
+          const counter = (await collectionDepartments(tx)).find((c) => c.id === zoneId);
+          if (!counter) return { enabled: false, paused: false };
+          const pause = await collectionPause(tx, new Date(), counter.departmentId);
           return {
-            enabled,
+            enabled: true,
             paused: pause !== null,
             opensAt: pause?.opensAt ?? null,
             timeZone: await venueTimeZoneIn(tx),
@@ -190,15 +183,14 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       const opensAt = await withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
         await checkZones(tx, current, [{ zoneId }]);
-        const { doc } = await readCollectionSettings(tx);
-        if (!doc.enabled || doc.zoneId !== zoneId || !(await isCollectionCounter(tx, zoneId)))
-          throw new AppError("management.request_invalid", { field: "zoneId" });
-        const { revision } = await readSettings(tx, COLLECTION_PAUSE);
+        const counter = (await collectionDepartments(tx)).find((c) => c.id === zoneId);
+        if (!counter) throw new AppError("management.request_invalid", { field: "zoneId" });
+        const { revision, doc } = await readSettings(tx, COLLECTION_PAUSE);
         const until = minutes ? Date.now() + minutes * 60000 : null;
         await saveSettings(tx, COLLECTION_PAUSE, {
           expectedRevision: revision,
           personId: current.personId,
-          doc: { paused: minutes !== 0, until },
+          doc: { ...doc, [counter.departmentId]: { paused: minutes !== 0, until } },
         });
         return until === null ? null : new Date(until).toISOString();
       });

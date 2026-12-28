@@ -2548,6 +2548,23 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
 });
 
+it("reports a phone across departments without opening the guest chooser", async () => {
+  const { make, collection } = await collectionApp();
+  const live = [null, "+34 123 456 789", "123"].map((phone, i) => ({
+    departmentId: String(i),
+    venue: { phone },
+    ordering: { state: "paused" },
+  }));
+  const app = await make({ ...collection, live: async () => live });
+  const response = await ask(app, "/order");
+  expect(response.status).toBe(404);
+  expect(response.headers.get("X-Waitron-Collection")).toBe("1");
+  expect(response.headers.get("X-Waitron-Collection-Phone")).toBe("+34 123 456 789");
+  const available = await ask(app, "/_order/api/live/collect");
+  expect(await available.json()).toEqual(live);
+  expect(available.headers.get("cache-control")).toBe("public, max-age=5");
+});
+
 it("reports collection separately from table visits, including paused and closed counters", async () => {
   const { make, collection, stop } = await collectionApp();
   const venue = { name: "Terrace", phone: "+34 123 456 789" };

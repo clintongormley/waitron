@@ -1,7 +1,10 @@
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import type { collectionLive } from "./customer-menu-public-view.js";
 
-export type CollectionLive = Awaited<ReturnType<ReturnType<typeof collectionLive>>>;
+export type CollectionLive = Exclude<
+  Awaited<ReturnType<ReturnType<typeof collectionLive>>>,
+  unknown[]
+>;
 
 export function frontSnapshot(
   live: CollectionLive | undefined,

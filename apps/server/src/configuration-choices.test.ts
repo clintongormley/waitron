@@ -67,7 +67,7 @@ beforeEach(async () => {
   await withTransaction(source.db, (tx) =>
     saveDepartmentReceiptPrinter(tx, department, ofDepartment, null),
   );
-  await save(COLLECTION_SETTINGS, { enabled: true, zoneId: zone, limit: 9 });
+  await save(COLLECTION_SETTINGS, collectingIn(zone));
   await save(VENUE_SETTINGS, { bankAccount: ACCOUNT, streamId: randomUUID() });
 });
 
@@ -88,9 +88,11 @@ it("brings the chosen printers, the collection settings and the bank account", a
     receiptPrinterIds: { [department]: ofDepartment },
   });
   expect(await read(target.db, COLLECTION_SETTINGS)).toMatchObject({
-    enabled: true,
-    zoneId: zone,
-    limit: 9,
+    [department]: {
+      enabled: true,
+      zoneId: zone,
+      limit: 9,
+    },
   });
   const venue = await read(target.db, VENUE_SETTINGS);
   expect(venue.bankAccount).toEqual(ACCOUNT);
@@ -176,23 +178,23 @@ describe("a choice whose row stayed behind", () => {
     await save(DEPARTMENT_PRINTERS, {
       receiptPrinterIds: { [randomUUID()]: ofVenue, [department]: ofDepartment },
     });
-    await save(COLLECTION_SETTINGS, { zoneId: randomUUID() });
+    await save(COLLECTION_SETTINGS, collectingIn(randomUUID()));
     await imported();
     expect(await read(target.db, DEPARTMENT_PRINTERS)).toEqual({
       receiptPrinterIds: { [department]: ofDepartment },
     });
     expect(await read(target.db, COLLECTION_SETTINGS)).toMatchObject({
-      enabled: false,
-      zoneId: null,
-      limit: 9,
+      [department]: {
+        enabled: false,
+        zoneId: null,
+        limit: 9,
+      },
     });
   });
 });
 
 const collectingIn = (zoneId: string) => ({
-  ...COLLECTION_SETTINGS.defaults(),
-  enabled: true,
-  zoneId,
+  [department]: { preparationMinutes: 20, intervalMinutes: 15, limit: 9, enabled: true, zoneId },
 });
 it.each<[string, string, () => object]>([
   ["venue_printers", "no row", () => ({ receiptPrinterId: randomUUID(), invoicePrinterId: null })],

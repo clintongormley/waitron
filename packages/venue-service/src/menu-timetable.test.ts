@@ -162,7 +162,38 @@ describe("deleting a period menu", () => {
     });
   }
 
-  it("follows the collection counter without replacing an unused online choice", async () => {
+  it("keeps each department's counter and refuses a counter across departments", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      await collect(tx, v, "deli");
+      const deli = await readCollectionSettings(tx, v.deli);
+      const save = (zoneId: string) =>
+        saveCollectionSettings(
+          tx,
+          {
+            doc: { ...deli.doc, zoneId, limit: 3 },
+            expectedRevision: 1,
+            personId: "person-1",
+          },
+          v.restaurant,
+        );
+      await expect(save(v.counter)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "zoneId" },
+      });
+      await save(v.bar);
+      expect((await readCollectionSettings(tx, v.deli)).doc).toEqual(deli.doc);
+      expect((await readCollectionSettings(tx, v.restaurant)).doc).toMatchObject({
+        zoneId: v.bar,
+        limit: 3,
+      });
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual(
+        expect.arrayContaining([v.deli, v.restaurant]),
+      );
+    });
+  });
+
+  it("uses a moved counter only after the new department selects it", async () => {
     const v = await venue();
     const { mornings, supper } = v.periods!;
     const menuId = v.menus.Dinner;
@@ -179,6 +210,13 @@ describe("deleting a period menu", () => {
         departmentId: v.restaurant,
         orderStart: "counter",
       });
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual([]);
+      const settings = await readCollectionSettings(tx, v.deli);
+      await saveCollectionSettings(
+        tx,
+        { doc: settings.doc, expectedRevision: settings.revision, personId: "person-1" },
+        v.restaurant,
+      );
       expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentId).toBe(v.restaurant);
       expect(await impacts()).toEqual(
         expect.arrayContaining([
