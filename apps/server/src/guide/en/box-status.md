@@ -108,6 +108,11 @@ this box was made. If you see only the version, the backup time is unknown. Choo
 to check your storage.
 A new backup alone doesn’t clear the warning. It refers to the last upgrade attempt.
 
+If the upgrade can’t wait, choose **Upgrade without a new backup**. Check the version and
+hours before you choose **Allow upgrade**. If the box fails during installation, you could lose
+sales made since the last backup outside the box. Your permission covers only this version.
+To withdraw it before installation starts, choose **Wait for a backup**.
+
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
 waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
 **Unsent since** and when the oldest of them was made.
@@ -124,7 +129,7 @@ local time, with at least 60 minutes between them. You can end after midnight.
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
 itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
 open. If backups outside the box are set up, it first makes sure that one is up to date. If it
-cannot, it keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
+cannot, it normally keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
 
 The bell warns managers and administrators when an automatic upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start

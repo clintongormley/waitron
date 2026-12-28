@@ -13,8 +13,10 @@ request has landed. Use `main` for new releases and a protected maintenance bran
 **Publish no version until the rehearsal `upgrade-goes-back` has passed in the emulator (A950).** Nothing is
 signed or published yet (owner, 2026-12-27). Remove this paragraph in the change that brings that result.
 
-For a disk failure during an upgrade, try the previous release with the backup made
-before the upgrade. If the new version has already moved the live copy to a newer database
+For a disk failure during an upgrade, check the time of the last confirmed backup
+outside the box. A manager can allow one overnight upgrade to proceed if the backup fails.
+In that case the backup may lack recent sales. Try the previous release with the last
+backup made before the upgrade. If the new version has already moved the live copy to a newer database
 format, the previous release may be unable to open it. Restore does not offer a choice of an
 earlier live copy. You may need a corrected release.
 

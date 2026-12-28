@@ -113,6 +113,12 @@ confirmada fóra deste servidor. Se só ves a versión, descoñécese a hora da 
 Escolle **Vai a Copias de seguridade** para revisar o almacenamento.
 Unha copia nova por si soa non quita o aviso. Refírese ao último intento de actualización.
 
+Se a actualización non pode agardar, escolle **Actualizar sen unha copia nova**. Comproba a
+versión e o horario antes de premer **Permitir a actualización**. Se o servidor se avaría
+durante a instalación, podes perder as vendas posteriores á última copia fóra do servidor.
+O permiso só vale para esa versión. Para retiralo antes de que comece a instalación,
+escolle **Agardar por unha copia**.
+
 Se falla un envío, **Axencia Tributaria** indica cantos rexistros agardan e se o servidor
 volve tentalo automaticamente ou hai algún retido. **Pendentes de enviar desde** indica
 cando se creou o máis antigo.
@@ -129,7 +135,7 @@ e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rema
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
 instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
 últimos dez minutos e non hai ningunha conta aberta. Se hai copias de seguridade configuradas
-fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, mantén a
+fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, normalmente mantén a
 súa versión e volve tentalo a noite seguinte. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 

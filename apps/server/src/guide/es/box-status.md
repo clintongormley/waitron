@@ -119,6 +119,12 @@ confirmada fuera de este servidor. Si solo ves la versión, se desconoce la hora
 Elige **Ir a Copias de seguridad** para revisar el almacenamiento.
 Una copia nueva por sí sola no quita el aviso. Se refiere al último intento de actualización.
 
+Si la actualización no puede esperar, elige **Actualizar sin una copia nueva**. Comprueba la
+versión y el horario antes de pulsar **Permitir la actualización**. Si el servidor se estropea
+durante la instalación, podrías perder las ventas posteriores a la última copia fuera del
+servidor. El permiso solo vale para esa versión. Para retirarlo antes de que empiece la
+instalación, elige **Esperar a una copia**.
+
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
 el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.
@@ -137,7 +143,7 @@ hora de fin puede ser después de medianoche.
 servidor instala las versiones nuevas por sí solo durante ese horario, pero solo si nadie ha vendido
 ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay copias de seguridad
 configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
-mantiene su versión y vuelve a intentarlo la noche siguiente. Un servidor que tiene otro de
+normalmente mantiene su versión y vuelve a intentarlo la noche siguiente. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
 La campana avisa a los encargados y administradores cuando una actualización automática no ha

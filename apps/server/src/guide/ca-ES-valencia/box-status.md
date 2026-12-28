@@ -120,6 +120,12 @@ confirmada fora d’este servidor. Si només veus la versió, no se sap l’hora
 Tria **Ves a Còpies de seguretat** per a revisar l’emmagatzematge.
 Una còpia nova per si sola no lleva l’avís. Fa referència a l’últim intent d’actualització.
 
+Si l’actualització no pot esperar, tria **Actualitzar sense una còpia nova**. Comprova la
+versió i l’horari abans de prémer **Permetre l’actualització**. Si el servidor s’espatlla
+durant la instal·lació, pots perdre les vendes posteriors a l’última còpia fora del servidor.
+El permís només val per a esta versió. Per a retirar-lo abans que comence la instal·lació,
+tria **Esperar una còpia**.
+
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
 a provar a soles o n’hi ha algun de parat. **Pendents d’enviar des de** indica quan es va
 crear el més antic.
@@ -138,7 +144,7 @@ les dos hores. Pots acabar després de mitjanit.
 instal·la les versions noves a soles durant este horari, però només si ningú no ha venut ni pagat
 en els últims deu minuts i no hi ha cap compte obert. Si hi ha còpies de seguretat
 configurades fora del servidor, primer comprova que n’hi haja una al dia. Si no ho pot confirmar,
-manté la versió i ho torna a intentar la nit següent.
+normalment manté la versió i ho torna a intentar la nit següent.
 Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
