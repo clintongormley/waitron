@@ -129,7 +129,7 @@ decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 
 Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. En **De onde saen os cartos**,
-escolle o caixón do que sacas o efectivo. A lista comeza onde entrou o pagamento. Comproba a elección antes de confirmar. Se devolviches os cartos por outro medio, escolle **Fóra de Waitron**
+escolle o caixón do que sacas o efectivo. A lista comeza onde entrou o pagamento. Se os pagamentos entraron en lugares distintos ou o caixón xa non está dispoñible, escolle de onde saen os cartos. Comproba a elección antes de confirmar. Se devolviches os cartos por outro medio, escolle **Fóra de Waitron**
 para rexistralo sen abrir ningún caixón. Se non hai caixóns, só verás **Fóra de Waitron**.
 
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,

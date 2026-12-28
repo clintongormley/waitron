@@ -201,6 +201,15 @@ describe("a booking's payments", () => {
     );
   });
 
+  it("keeps a failed payment opening above a successful refund on a wide row", async () => {
+    const payment = { ...CASH, place: { id: "side", name: "Side", opening: "failed" as const } };
+    const el = await mount(stubApi([{ ...ACME, payments: [payment] }]));
+    expect(
+      el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.nextElementSibling
+        ?.textContent,
+    ).toContain("Refunded from Bar drawer");
+  });
+
   it("checks a waiting drawer until it expires without a job event", async () => {
     const liveData = new LiveData();
     const api = stubApi([], { liveData });

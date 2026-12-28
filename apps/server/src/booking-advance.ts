@@ -204,9 +204,7 @@ export async function issueBookingAdvance(
   return { saleId };
 }
 
-/** What a No-show, Cancel or Refund… recorded for each of `saleIds` that has one, dated by the venue day
- * its corrective was issued. A refund corrected on the payment's own receipt after a bill took it
- * off records one too; `describeAdvances` leaves that out. */
+// A refund after a bill took the payment off has no refundId here. It appears on the bill line.
 async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   const rows = await tx
     .select({

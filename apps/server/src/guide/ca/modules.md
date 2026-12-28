@@ -126,7 +126,7 @@ moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i fa
 rectificatius**.
 
 Per a tots dos retorns també necessites **Fes devolucions en efectiu**. A **D’on surten els diners**,
-tria el calaix d’on treus l’efectiu. La llista comença on va entrar el pagament. Comprova la selecció abans de confirmar. Si has retornat els diners per un altre mitjà,
+tria el calaix d’on treus l’efectiu. La llista comença on va entrar el pagament. Si els pagaments van entrar en llocs diferents o el calaix ja no està disponible, tria d’on surten els diners. Comprova la selecció abans de confirmar. Si has retornat els diners per un altre mitjà,
 tria **Fora de Waitron** per registrar-ho sense obrir cap calaix. Si no hi ha calaixos,
 només veuràs **Fora de Waitron**.
 

@@ -122,7 +122,7 @@ cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a ce
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
 Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. En **De dónde sale el dinero**,
-elige el cajón del que sacas el efectivo. La lista empieza en el lugar donde entró el pago. Comprueba la elección antes de confirmar. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
+elige el cajón del que sacas el efectivo. La lista empieza en el lugar donde entró el pago. Si los pagos entraron en lugares distintos o el cajón ya no está disponible, elige de dónde sale el dinero. Comprueba la elección antes de confirmar. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
 para registrarlo sin abrir un cajón. Si no hay cajones, solo verás **Fuera de Waitron**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el

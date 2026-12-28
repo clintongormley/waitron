@@ -153,6 +153,9 @@ export class BookingPaymentDialog extends LitElement {
       .no-way {
         margin: 0 0 var(--wt-space-4);
       }
+      .drawer-loading {
+        min-block-size: var(--wt-field-height);
+      }
       wt-placeholder {
         max-inline-size: var(--wt-field-max-width);
         block-size: var(--wt-field-height);
@@ -825,9 +828,11 @@ export class BookingPaymentDialog extends LitElement {
                     },
                   })}
                 </div>`
-              : this.#waysRead.view !== "quiet" && !this.readError
-                ? html`<div class="field"><wt-placeholder></wt-placeholder></div>`
-                : nothing
+              : this.readError
+                ? nothing
+                : html`<div class="field drawer-loading">
+                    ${this.#waysRead.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
+                  </div>`
           }
           <wt-input
             class="field"

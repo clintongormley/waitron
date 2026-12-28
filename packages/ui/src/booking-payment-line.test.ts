@@ -170,3 +170,16 @@ it.each(["waiting", "unknown", "done", "failed"] as const)(
     expect(drawn.textContent!.includes("Drawer didn’t open")).toBe(opening === "failed");
   },
 );
+
+it("puts a failed refund opening below the refund", () => {
+  lines(
+    {
+      ...deposit,
+      outcome: { kind: "given_back", on: "2026-12-14", place: { name: "Side", opening: "failed" } },
+    },
+    "en-GB",
+  );
+  expect(
+    drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
+  ).toContain("Refunded from Side drawer");
+});

@@ -343,11 +343,16 @@ describe("Record a payment: how the receipt goes", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
     const { el } = await open(() => new Promise(() => {}));
+    const gap = () =>
+      find(el, "wt-input", "[name=received-on]")!.getBoundingClientRect().top -
+      find(el, "wt-price-input")!.getBoundingClientRect().bottom;
+    const before = gap();
     await vi.advanceTimersByTimeAsync(5_000);
     vi.useRealTimers();
     await settle(el);
     const notice = el.shadowRoot!.querySelector(".first-read-notice[data-stage=waiting]")!;
     expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(2);
+    expect(gap()).toBeCloseTo(before, 0);
     const shape = el.shadowRoot!.querySelector("[data-test=delivery-loading] wt-placeholder")!;
     expect(
       Math.round(notice.getBoundingClientRect().top - shape.getBoundingClientRect().bottom),

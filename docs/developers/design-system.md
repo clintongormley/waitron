@@ -3510,8 +3510,9 @@ shadow root that draws the lines itself; inside `wt-data-table`, style the parts
 `booking-payment-line` and `booking-payment-word`. `paymentLine` and `paymentState` give the two
 texts alone. Set the payment’s `place` to `"outside_waitron"` or `{ id, name, opening }` for a drawer.
 For a refund, set `outcome.place` to `"outside_waitron"` or `{ name, opening }` for a
-drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. Leave out `outcome.place` when the refund has no recorded source. If you draw the two lines yourself, add
-`drawerWarning(payment, locale)` below them even while the payment is waiting. It appears only for a failed opening. Use `waitingForDrawer(payment)` to check whether either opening still needs a refresh.
+drawer. `opening` is `"waiting"`, `"failed"`, `"unknown"` or `"done"`. If you draw the two lines yourself,
+put `drawerWarning(payment.place, locale)` below the payment and
+`drawerWarning(payment.outcome?.place, locale)` below the refund. It appears only for a failed opening. Use `waitingForDrawer(payment)` to check whether either opening still needs a refresh.
 
 ### Dashboard editor parent link
 

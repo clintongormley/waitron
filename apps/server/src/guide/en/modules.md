@@ -118,7 +118,7 @@ how much to refund to the guest. You refund the whole amount left. Waitron corre
 **Manage bookings** and **Issue corrective receipts and invoices**.
 
 For either refund you also need **Give cash refunds**. Under **Where the money comes from**,
-choose the drawer you take the cash from. The list starts where the payment came in. Check the choice before you confirm. If you returned the money another way, choose **Outside
+choose the drawer you take the cash from. The list starts where the payment came in. If the payments came in at different places or the drawer is unavailable, choose where to refund them. Check the choice before you confirm. If you returned the money another way, choose **Outside
 Waitron** to record it without opening a drawer. With no drawers, you see only **Outside Waitron**.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
