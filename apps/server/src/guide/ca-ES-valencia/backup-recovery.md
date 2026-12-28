@@ -53,7 +53,7 @@ antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell períod
 
 ## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
 
-Si Waitron no pot obrir les dades del restaurant, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
+Si la pàgina oferix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
 Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que puga obrir esta pàgina pot iniciar el trasllat sense contrasenya. Si et demana confirmació, confirma només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 

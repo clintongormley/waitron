@@ -107,12 +107,12 @@ other venues so that only one fresh setup or recovery runs at a time.
 
 ## Recover while first setup is blocked
 
-If Waitron cannot open the restaurant’s data, choose **Recover from backup**. Have the backup’s
-master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
+If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup**
+and have the backup’s master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
 instead. If setup stopped before the restaurant could trade, choose **Start again**.
 
 Confirm only if any replacement box is switched off for good. The box sets its old files aside and
-restarts. After **Start again**, choose **Join or recover**. After **Recover from backup**, the page
+restarts. After **Start again**, choose **Join or recover a restaurant**. After **Recover from backup**, the page
 opens that choice of recovery sources for you. Choose your copy and follow
 [Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).
 

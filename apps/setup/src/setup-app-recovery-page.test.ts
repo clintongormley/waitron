@@ -260,7 +260,7 @@ it("opens connection help when the stopped box refuses an insecure request", asy
 it("offers only Retry until the box can check its files", async () => {
   let blocked = true;
   const { el, requests } = await stopped(true, undefined, () => blocked, undefined, true);
-  expect(shown(el)).toContain("Recover a restaurant");
+  expect(shown(el)).toContain("Waitron did not start");
   expect(q(el, "start-again")).toBeNull();
   expect(q(el, "recover-backup")).toBeNull();
   let offline!: (error: Error) => void;
@@ -321,7 +321,7 @@ it.each([false, true])(
     await click(el, "start-again");
     await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
     await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
-    expect(shown(el)).toContain(salesReadable ? "Recover a restaurant" : "this restaurant's data");
+    expect(shown(el)).toContain(salesReadable ? "Waitron did not start" : "this restaurant's data");
     expect(shown(el)).not.toContain("Request unsuccessful");
     expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
     await click(el, "start-again");
@@ -347,9 +347,9 @@ it.each([
 
 it.each([
   [false, 3, "Waitron cannot open this restaurant's data"],
-  [undefined, 3, "Waitron cannot open this restaurant's data"],
-  [true, 0, "Recover a restaurant"],
-  [true, undefined, "Recover a restaurant"],
+  [undefined, 3, "Waitron did not start"],
+  [true, 0, "Waitron did not start"],
+  [true, undefined, "Waitron did not start"],
 ] as const)(
   "identifies readable sales (%s) without an unreliable or empty count (%s)",
   async (salesReadable, count, title) => {

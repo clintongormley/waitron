@@ -556,3 +556,27 @@ it.each([false, true])(
     });
   },
 );
+
+it("omits the unsent count when an older log hides acceptance of the same sales", async () => {
+  const f = await heldSetup({ crash: { walBytes: 0, invoices: 2 } });
+  const file = venueDb(f);
+  const wal = await readFile(file + "-wal");
+  checkpointed(file);
+  const db = new DatabaseSync(file);
+  try {
+    expect(db.prepare("update verifactu_submissions set estado = 'aceptado'").run().changes).toBe(
+      2,
+    );
+  } finally {
+    db.close();
+  }
+  await writeFile(file + "-wal", wal);
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    salesReadable: true,
+  });
+});

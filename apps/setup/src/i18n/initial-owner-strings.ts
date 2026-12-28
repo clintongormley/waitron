@@ -5,6 +5,7 @@ export const initialOwnerStrings = {
     cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
     startOptions:
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
+    didNotStart: "Waitron did not start",
     restaurantClosed: "Waitron cannot open this restaurant's data",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
@@ -90,6 +91,7 @@ export const initialOwnerStrings = {
       "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
     startOptions:
       "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
+    didNotStart: "Waitron no ha arrancado",
     restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
     unsentOne:
       "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
@@ -181,6 +183,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
   startOptions:
     "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
+  didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
@@ -265,6 +268,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
   unsentOne:
     "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
@@ -324,6 +328,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
   startOptions:
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
+  didNotStart: "Waitron non se iniciou",
   restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
   unsentOne: "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
   unsentMany:
@@ -422,6 +427,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
   startOptions:
     "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
+  didNotStart: "Waitron ez da abiarazi",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
   unsentOne:
     "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",

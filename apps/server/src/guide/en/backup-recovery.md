@@ -34,7 +34,7 @@ The replacement’s backup leaves out sales this box made between the replacemen
 
 ## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
 
-If Waitron cannot open the restaurant’s data, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
+If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
 Both choices set the old files aside on the box. Anyone who can open this page can start the move without a password. If asked, confirm only when any replacement box is switched off for good.
 

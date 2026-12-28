@@ -2966,7 +2966,7 @@ export class SetupApp extends LitElement {
           );
       return html`<section data-test="screen-first-owner">
         <h1>
-          ${!sales ? t.setupStopped : this.#firstSession?.salesReadable ? say("mode.recover.heading")() : t.restaurantClosed}
+          ${!sales ? t.setupStopped : this.#firstSession?.salesReadable === false ? t.restaurantClosed : t.didNotStart}
         </h1>
         ${notice}
       </section>`;

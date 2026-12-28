@@ -136,8 +136,12 @@ export async function readSetupDatabase(
     const holdings =
       opened.kind === "wal" ? larger(read, await readMainFile(database, modules)) : read;
     if (damage === undefined) {
-      // An older log can hide newer records in the main file and understate the unsent count.
-      if (read.kept === holdings.kept && read.records === holdings.records)
+      // An older log can hide both newer sales and their acceptance.
+      if (
+        read.kept === holdings.kept &&
+        read.records === holdings.records &&
+        read.accepted === holdings.accepted
+      )
         await onFullestRead?.(connection);
       return { kind: "read", holdings };
     }

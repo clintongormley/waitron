@@ -168,9 +168,9 @@ export class SetupRecovery {
     const unsent = readable ? status.unsentRecords : undefined;
     const title = !sales
       ? words.setupStopped
-      : readable
-        ? t("mode.recover.heading")
-        : words.restaurantClosed;
+      : readable === false
+        ? words.restaurantClosed
+        : words.didNotStart;
     const error = offline
       ? words.boxMissing
       : this.phase === "failed" || (this.phase === "changed" && !sales)

@@ -718,8 +718,9 @@ journals, a retained box row or missing files with uncertain settings. When sale
 it offers Recover from backup and Set up again. Neither choice recovers sales made after a
 backup by itself._
 
-- When only the box’s settings file is damaged, check whether the box can keep the restaurant
-  and start without that file before offering to set the restaurant aside (A1159, page 09).
+- When the settings file is missing, empty or damaged, keep the encrypted copy in the restaurant
+  database and check for a replacement box (A2560). Recover the settings from that copy with
+  the master key when the box can establish it is still the main box (A2561).
 - An open outgoing handover can block both choices. With a damaged database and a journal
   or write-ahead log, the box may be unable to check what the database holds
   (`apps/server/src/restore-handover.ts`, `moveSetupFiles`). Keep the files in place.
