@@ -317,8 +317,24 @@ Cloud and use the Remote access switch under **System → Cloud services** to co
 Use the current `waitron.sh` on a Linux host running systemd. For an existing single-box
 venue, `sudo bash waitron.sh install <ref>` pins the old images and tries the candidate’s
 database changes on a fresh copy while the current version keeps selling. A failed online
-trial ends the attempt before selling stops and names the failed check. A pass is advice:
-the command still stops the writers and keeps
+trial ends the attempt before selling stops and names the failed check.
+
+If you keep a backup outside the box, the installer allows up to 20 minutes for the live copy
+to catch up or for a fresh scheduled backup to reach S3 or Waitron Cloud. Waitron can still take
+sales. The installer asks whether to proceed if the check fails, someone issues or cancels a
+receipt or invoice, or Waitron adds a tax agency record while you wait. Only type `upgrade`
+if you accept that you could lose those changes if the box fails. Without a terminal or confirmation within 60 seconds, the
+upgrade stops. An older server that cannot answer the check also needs confirmation.
+
+If the installer detects one of these changes after stopping Waitron, it reopens the old
+version. The installer skips the check during setup before you have a venue or if the
+running server reports that you have no backup outside the box.
+
+If Waitron is already stopped, the installer cannot confirm your backup settings. It asks
+you to type `upgrade` without waiting for a backup. Without a terminal, the upgrade stops.
+The copy on the box cannot protect you if its disk fails.
+
+Once the upgrade goes ahead, the command stops the writers and keeps
 a copy of their data and configuration. It checks a disposable copy, including a real primary
 cash sale with the copy told that its time is synchronised, before reopening the candidate. The
 test sale never reaches the live venue.

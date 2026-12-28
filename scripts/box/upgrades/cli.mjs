@@ -1,3 +1,4 @@
+import { createInterface } from "node:readline";
 import * as fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -393,8 +394,41 @@ export async function recheckOfferedUpgrade(
   if (offer.reason) throw new OfferedUpgradeDeferred(offer.reason);
 }
 
+export async function confirmBackupRisk(reason, input = process.stdin, output = process.stderr) {
+  output.write(reason + "\n");
+  if (!input.isTTY) {
+    throw new Error("waitron.sh: no terminal to confirm at — Waitron was not upgraded");
+  }
+  while (input.read() !== null) {
+    // Only a line typed after the warning can give consent.
+  }
+  const lines = createInterface({ input, terminal: false });
+  try {
+    output.write(
+      'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
+    );
+    const confirmed = await new Promise((resolve) => {
+      const finish = (answer) => {
+        globalThis.clearTimeout(timer);
+        resolve(answer === "upgrade");
+      };
+      const timer = globalThis.setTimeout(finish, 60_000);
+      lines.once("line", finish);
+      lines.once("close", finish);
+      lines.once("error", finish);
+    });
+    if (!confirmed) throw new Error("\nwaitron.sh: not confirmed — Waitron was not upgraded");
+    return confirmed;
+  } finally {
+    lines.close();
+  }
+}
+
 // Upgrade writes hold <box>.upgrade.lock. The host socket serialises settings saves separately.
-export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = command } = {}) {
+export async function runUpgradeCli(
+  [verb, boxDirectory, ...prepare],
+  { run = command, confirmBackupRisk: confirm = confirmBackupRisk } = {},
+) {
   if (
     ![
       "apply",
@@ -464,6 +498,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       run,
       prepareCandidate: async () => JSON.parse((await run(prepare[0], prepare.slice(1))).stdout),
       checkCandidate: () => checkUpgradeCandidate({ boxDirectory, directory, run }),
+      confirmBackupRisk: automatic ? undefined : confirm,
       beforeManualStop: manual
         ? async () => {
             if (await releaseHeld(boxDirectory, manual, run))
@@ -526,7 +561,11 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
 
 export async function runUpgradeCliMain(args, { stdout, stderr, run } = process) {
   try {
-    const result = await runUpgradeCli(args, { run });
+    const discard = args[0] === "apply" && process.stdin.isTTY;
+    if (discard) process.stdin.resume();
+    const result = await runUpgradeCli(args, { run }).finally(() => {
+      if (discard) process.stdin.pause();
+    });
     if (args[0] === windowVerb) return 0;
     if (args[0] === downloadOfferVerb && result === null) return 1;
     stdout.write(args[0] === downloadOfferVerb ? result : JSON.stringify(result) + "\n");

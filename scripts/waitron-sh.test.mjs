@@ -507,6 +507,10 @@ case "$2" in
   apply-offered-upgrade)
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
+    if [ "\${WT_CANCELLED:-0}" = 1 ]; then
+      echo '{"phase":"committed","target":"old","failure":"A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change."}'
+      exit 0
+    fi
     if [ -n "\${WT_LEAVES:-}" ]; then
       mkdir -p "\${WAITRON_DIR}.upgrades/attempt/copies"
       printf '%s\n' "$WT_LEAVES" > "\${WAITRON_DIR}.upgrades/attempt/attempt.json"
@@ -1116,6 +1120,24 @@ describe("waitron.sh manual upgrade invocation", () => {
       }
     },
   );
+
+  it("reports cancellation when a late sale reopens the old version", () => {
+    const sb = sandbox({ systemd: true });
+    installedBox(sb);
+    const result = run(sb, ["install", "my-branch"], {
+      WAITRON_SH_REFRESHED: "1",
+      WT_CANCELLED: "1",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
+    expect(result.stdout).not.toContain(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
+    expect(result.stderr).toContain("Waitron was not upgraded. The old version is running.");
+    expect(result.stdout).not.toContain("Waitron is ready");
+  });
 
   it("fetches and installs the upgrade units and switches the timer on", () => {
     const sb = sandbox({ systemd: true });

@@ -8,7 +8,12 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, URL } from "node:url";
 import { createHash } from "node:crypto";
 import { offerTrustFixture } from "./offers.test-support.mjs";
-import { recheckOfferedUpgrade, runUpgradeCli, runUpgradeCliMain } from "./cli.mjs";
+import {
+  confirmBackupRisk,
+  recheckOfferedUpgrade,
+  runUpgradeCli,
+  runUpgradeCliMain,
+} from "./cli.mjs";
 
 async function fixture() {
   const root = await fs.mkdtemp(join(tmpdir(), "upgrade-cli-"));
@@ -916,4 +921,36 @@ it.each([
   const check = runUpgradeCli(["check-upgrade-window", f.box], { run: f.run });
   if (allowed) await expect(check).resolves.toBeUndefined();
   else await expect(check).rejects.toThrow("outside");
+});
+
+it.each([
+  [false, "upgrade", false],
+  [true, "yes", false],
+  [true, "upgrade", true],
+])("requires typed upgrade on a terminal (tty %s, answer %s)", async (isTTY, answer, expected) => {
+  const { PassThrough } = await import("node:stream");
+  const input = new PassThrough();
+  input.isTTY = isTTY;
+  let text = "";
+  const output = { write: (chunk) => (text += chunk) };
+  input.write(expected ? "\n" : "upgrade\n");
+  const choice = confirmBackupRisk("Backup failed.", input, output);
+  input.end(answer + "\n");
+  if (expected) expect(await choice).toBe(true);
+  else await expect(choice).rejects.toThrow(isTTY ? "not confirmed" : "no terminal to confirm at");
+  expect(text).toContain("Backup failed.");
+  if (isTTY) expect(text).toContain('type "upgrade" within 60 seconds');
+});
+
+it("refuses a silent terminal after one minute", async () => {
+  const { PassThrough } = await import("node:stream");
+  const input = new PassThrough();
+  input.isTTY = true;
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
+  const choice = confirmBackupRisk("Backup failed.", input, new PassThrough());
+  const refused = expect(choice).rejects.toThrow("not confirmed");
+  await vi.advanceTimersByTimeAsync(60_000);
+  input.end("upgrade\n");
+  await refused;
 });

@@ -1312,7 +1312,9 @@ cmd_checked_install() (
     apply=(apply-offered-upgrade "${current#v}" "${ref#v}" "$RELEASE_TRUST")
   fi
   result="$(upgrade_cli "${apply[@]}" bash "$WAITRON_HOST_DIR/waitron.sh" __candidate "$ref" "$metadata" "$WAITRON_DIR" "$@")" || status=$?
-  [ -z "$result" ] || printf '%s\n' "$result"
+  if [ "$mode" != manual ] || [[ "$result" != *'"target":"old"'* ]]; then
+    [ -z "$result" ] || printf '%s\n' "$result"
+  fi
   [ "$status" -eq 0 ] || { say_not_opened >&2 || true; exit "$status"; }
   if upgrade_pending; then
     die "upgrade held — run 'waitron.sh status', then choose restore or keep (only restore if the producer changes)"
@@ -1321,6 +1323,10 @@ cmd_checked_install() (
   flock -u 9
   exec 9>&-
   as_root systemctl --no-block restart waitron-app.service
+  if [[ "$result" == *'"target":"old"'* ]]; then
+    "$HOST_NODE" -e 'console.error(JSON.parse(process.argv[1]).failure)' "$result"
+    die "Waitron was not upgraded. The old version is running."
+  fi
   announce_ready
 )
 

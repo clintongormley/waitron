@@ -674,6 +674,18 @@ export class StreamHost {
     }
   }
 
+  async checkCloudUpload(signal: AbortSignal): Promise<boolean> {
+    const supervisor = this.#supervisor;
+    if (!supervisor || !this.copyingToCloud()) return false;
+    return supervisor.checkShutdownUpload(
+      signal,
+      async () =>
+        this.#supervisor === supervisor &&
+        this.#deps.isPrimary() &&
+        cloudBackupEnabled((await readSettings(this.#deps.db, BACKUP_SETTINGS)).doc),
+    );
+  }
+
   async checkShutdownUpload(peerNodeId: string, signal: AbortSignal): Promise<boolean> {
     const supervisor = this.#supervisor;
     const target = this.#pairedTarget;

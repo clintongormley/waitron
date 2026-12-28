@@ -431,6 +431,48 @@ describe("multi-destination shutdown", () => {
     }
   });
 
+  it("waits for the busy run and requires a fresh remote upload even when the folder succeeds", async () => {
+    let full = false;
+    const folders = [await makeDestDir(), await makeDestDir()];
+    const {
+      sup,
+      backends: [first, second],
+    } = await shutdownSupervisor(
+      folders,
+      async () => ({ bavail: full ? 0 : 1_000_000_000, frsize: 4096 }),
+      {
+        id: "d1",
+        kind: "s3",
+        bucket: {
+          region: "eu-north-1",
+          bucket: "evening-backups",
+          prefix: "restaurant",
+          accessKeyId: "test-key-id",
+          secretAccessKey: "test-secret-key",
+        },
+      },
+    );
+    const signal = new AbortController().signal;
+    try {
+      const local = vi.spyOn(first!, "putFile");
+      const remote = vi.spyOn(second!, "putFile");
+      const earlier = sup.runNow();
+      const upgrade = sup.runForUpgrade(signal);
+      await earlier;
+      expect(await upgrade).toBe(true);
+      expect(remote).toHaveBeenCalledTimes(2);
+      full = true;
+      expect(await sup.runForUpgrade(signal)).toBe(false);
+      expect(remote).toHaveBeenCalledTimes(2);
+      full = false;
+      remote.mockRejectedValue(new Error("offline"));
+      expect(await sup.runForUpgrade(signal)).toBe(false);
+      expect(local).toHaveBeenCalledTimes(3);
+    } finally {
+      await sup.stop();
+    }
+  });
+
   it("refuses a second destination's upload failure and keeps earlier copies across retries", async () => {
     const folders = [await makeDestDir(), await makeDestDir()];
     const {

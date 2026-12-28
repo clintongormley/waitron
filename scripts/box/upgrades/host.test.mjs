@@ -2407,7 +2407,7 @@ describe("a chosen version that does not open", () => {
   const SALE = "insert into sales values ('2026-11-21T03:46:00.000Z')";
 
   /** A box at night, with real databases. `docker` is the stand-in's containers and behaviour. */
-  async function night() {
+  async function night({ setup = false } = {}) {
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => vi.useRealTimers());
     vi.setSystemTime(start);
@@ -2443,7 +2443,8 @@ describe("a chosen version that does not open", () => {
       create table payments (state, created_at, updated_at);
       create table working_orders (status, opened_at, settled_at);
       create table sales (issued_at);
-      insert into sales values ('2026-11-20T19:00:00.000Z');
+      create table sale_voids (sale_id);
+      ${setup ? "" : "insert into sales values ('2026-11-20T19:00:00.000Z');"}
       create table bill_payments (state, created_at, received_at);
       create table refunds (state, created_at, completed_at);
       create table incidents (code);`);
@@ -2509,6 +2510,8 @@ describe("a chosen version that does not open", () => {
       if (file === "curl") return { stdout: offer(1, "1.2.3") };
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
+      if (args.includes("exec") && args.includes("app") && args.includes("node"))
+        return { stdout: (await docker.backup?.()) ?? "current" };
       if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
       const name = services.find((service) => args.includes(`${service}-id`));
       if (args.includes("ps")) {
@@ -2552,8 +2555,14 @@ describe("a chosen version that does not open", () => {
       }
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
-      if (args.includes("release-held"))
+      if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
+        docker.spaceCheck?.();
+        if (docker.full) return { stdout: "999999999999 /fixture" };
+      }
+      if (args.includes("release-held")) {
+        docker.releaseCheck?.();
         return { stdout: `[{"name":"release-held","ok":true,"details":${docker.held}}]` };
+      }
       if (["run", "exec"].includes(args[0]) && !args.includes("capture") && !args.includes("trial"))
         return { stdout: "" };
       return box.run(file, args, ...rest);
@@ -2571,8 +2580,11 @@ describe("a chosen version that does not open", () => {
         runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
           run,
         }),
-      applyByHand: (...release) =>
-        runUpgradeCli(["apply", root, ...release, "prepare-fixture"], { run }),
+      applyByHand: (confirmBackupRisk) =>
+        runUpgradeCli(["apply", root, "--release", "1.2.3", "prepare-fixture"], {
+          run,
+          confirmBackupRisk,
+        }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       check: async () => {
         await writeFile(join(root, "offer"), offer(1, "1.2.3"));
@@ -2591,6 +2603,136 @@ describe("a chosen version that does not open", () => {
   const sellsAnd = (then) => (container, box) => (box.sql(SALE), then(container));
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
+
+  it.each(["backup", "spaceCheck", "stopping"])(
+    "cancels a manual upgrade for an earlier-dated sale during %s",
+    async (when) => {
+      const box = await night();
+      box.docker[when] = () => {
+        box.sql("insert into sales values ('2026-11-19T19:00:00.000Z')");
+        return "current";
+      };
+      if (when !== "stopping") {
+        await expect(box.applyByHand(() => false)).rejects.toThrow(
+          "A receipt, invoice or tax agency record was made or cancelled",
+        );
+        expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+      } else {
+        expect(await box.applyByHand()).toMatchObject({
+          target: "old",
+          failure: expect.stringContaining(
+            "A receipt, invoice or tax agency record was made or cancelled",
+          ),
+        });
+      }
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(box.count("sales")).toBe(2);
+    },
+  );
+
+  it("keeps serving if a receipt is cancelled while backing up", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.sql("insert into sale_voids values (1)");
+      return "current";
+    };
+    await expect(box.applyByHand(() => false)).rejects.toThrow(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+    expect(box.count("sale_voids")).toBe(1);
+  });
+
+  it("reopens the old version for a filing repair during shutdown with no new sale", async () => {
+    const box = await night();
+    box.sql("create table verifactu_records (sale_id)");
+    box.docker.stopping = () => box.sql("insert into verifactu_records values (1)");
+    expect(await box.applyByHand()).toMatchObject({
+      target: "old",
+      failure: expect.stringContaining("tax agency record"),
+    });
+    expect(box.count("verifactu_records")).toBe(1);
+    expect(box.docker.app).toMatchObject(oldAgain);
+  });
+
+  it("includes a sale made during the release check in the backup", async () => {
+    const box = await night();
+    box.docker.releaseCheck = () => box.sql(SALE);
+    const confirm = vi.fn(() => false);
+    expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+    expect(box.count("sales")).toBe(2);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing venue database after setup", async () => {
+    const box = await night();
+    await rm(join(box.root, "state/venue/venue.db"));
+    await expect(box.applyByHand(() => false)).rejects.toThrow("could not confirm");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+  });
+
+  it.each([true, false])("skips backup in setup with a migrated database: %s", async (migrated) => {
+    const box = await night({ setup: true });
+    await rm(join(box.root, "state/trading.env"));
+    if (!migrated) await rm(join(box.root, "state/venue/venue.db"));
+    box.docker.backup = () => "failed";
+    const confirm = vi.fn(() => false);
+    expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(box.calls.some((args) => args.includes("exec") && args.includes("app"))).toBe(false);
+  });
+
+  it("refuses a paired box before waiting for a backup", async () => {
+    const box = await night();
+    box.sql("create table nodes (id); insert into nodes values (1), (2)");
+    await expect(box.applyByHand()).rejects.toThrow("paired upgrades are not available");
+    expect(box.calls.some((args) => args.includes("exec") || args.includes("stop"))).toBe(false);
+  });
+
+  it("keeps serving if the backup consumed the space for the stopped copy", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.docker.full = true;
+      return "current";
+    };
+    await expect(box.applyByHand()).rejects.toThrow("not enough room for the upgrade copy");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+  });
+
+  it("continues without a comparison when no remote backup is configured", async () => {
+    const box = await night();
+    box.docker.backup = () => "unconfigured";
+    box.docker.stopping = () => box.sql(SALE);
+    expect(await box.applyByHand(() => false)).toMatchObject({ target: "candidate" });
+    expect(box.count("sales")).toBe(2);
+  });
+
+  it("uses the installed server socket and tells the operator about the wait", async () => {
+    const box = await night();
+    const messages = vi.spyOn(process.stderr, "write");
+    onTestFinished(() => messages.mockRestore());
+    box.docker.backup = async () => {
+      await delay(1100);
+      return "current";
+    };
+    expect(await box.applyByHand()).toMatchObject({ target: "candidate" });
+    const boot = readFileSync(new URL("../../../apps/server/src/boot.ts", import.meta.url), "utf8");
+    const socket = boot.match(/listenForUpgradeBackup\(\s*"([^"]+)"/)?.[1];
+    expect(socket).toBeTruthy();
+    const request = box.calls.find((args) => args.includes("exec") && args.includes("app"));
+    expect(request.at(-1)).toContain(socket);
+    expect(messages).toHaveBeenCalledWith(expect.stringContaining("up to 20 minutes"));
+  });
+
+  it("keeps serving on backup failure until the operator agrees to proceed", async () => {
+    const box = await night();
+    box.docker.backup = () => "failed";
+    await expect(box.applyByHand(() => false)).rejects.toThrow("backup");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+    box.docker.stopping = () => box.sql(SALE);
+    expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
+    expect(box.docker.app).toMatchObject(opensAgain);
+  });
 
   /** The box as it is after a power cut while the new version was opening. */
   async function cutWhileOpening() {
@@ -2670,7 +2812,7 @@ describe("a chosen version that does not open", () => {
     expect(await box.apply()).toEqual({ status: "deferred", reason: "release-check-unavailable" });
     expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
     expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "cloud" });
-    await box.applyByHand("--release", "1.2.3");
+    await box.applyByHand();
     expect(box.docker.app).toMatchObject(opensAgain);
   });
 
@@ -2906,7 +3048,14 @@ describe("a chosen version that does not open", () => {
       const box = await night();
       opened(box);
       for (const name of ["app", "print-agent"]) box.docker[name].running = false;
-      await box.applyByHand();
+      const decline = vi.fn(() => false);
+      await expect(box.applyByHand(decline)).rejects.toThrow("Waitron is not running");
+      expect(decline).toHaveBeenCalledWith(
+        "Waitron is not running, so it could not confirm an up-to-date backup outside this box.",
+      );
+      expect(box.docker.app.running).toBe(false);
+      expect(box.calls.some((args) => args.includes("exec") && args.includes("app"))).toBe(false);
+      await box.applyByHand(() => true);
       expect(box.docker.app).toMatchObject(opensAgain);
     });
 

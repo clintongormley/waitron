@@ -226,6 +226,61 @@ async function appIsRunning(compose, run) {
   );
 }
 
+const changeDuringBackup =
+  "A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change.";
+
+function recordCount(state) {
+  const db = new DatabaseSync(join(state, "venue", "venue.db"), { readOnly: true });
+  try {
+    // A filing repair can add a record without a sale. Boxes without filing still issue receipts.
+    const filings = hasTable(db, "verifactu_records")
+      ? "(select count(*) from verifactu_records)"
+      : "0";
+    return db
+      .prepare(
+        `select (select count(*) from sales) + (select count(*) from sale_voids) + ${filings} as total`,
+      )
+      .get().total;
+  } finally {
+    db.close();
+  }
+}
+
+async function manualBackup(state, compose, run, confirm) {
+  if (!(await appIsRunning(compose, run))) {
+    const stopped =
+      "Waitron is not running, so it could not confirm an up-to-date backup outside this box.";
+    if (!(await confirm(stopped))) throw new Error(stopped);
+    return;
+  }
+  const waiting = setTimeout(
+    () =>
+      process.stderr.write(
+        "Waiting for an up-to-date backup outside this box. This can take up to 20 minutes.\n",
+      ),
+    1000,
+  );
+  const reason = "Waitron could not confirm an up-to-date backup outside this box.";
+  try {
+    const before = recordCount(state);
+    const client =
+      'require("node:net").connect("/tmp/waitron-upgrade-backup.sock").pipe(process.stdout)';
+    const { stdout } = await run(
+      "docker",
+      [...compose, "exec", "-T", "app", "node", "-e", client],
+      undefined,
+      { timeout: 20 * 60_000 + 5_000 },
+    );
+    if (stdout === "unconfigured") return;
+    if (stdout === "current") return before;
+  } catch {
+    // An older server may have no backup socket.
+  } finally {
+    clearTimeout(waiting);
+  }
+  if (!(await confirm(reason))) throw new Error(reason);
+}
+
 function assertUpgradeQuiet(stateDirectory, now) {
   const db = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
   try {
@@ -312,6 +367,7 @@ export async function createUpgradeHost({
   prepareCandidate,
   beforeAutomaticStop,
   beforeManualStop,
+  confirmBackupRisk,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
@@ -378,6 +434,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
+  let backedUpCount;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -454,6 +511,17 @@ export async function createUpgradeHost({
             .filter(Boolean);
           await beforeAutomaticStop?.();
           await beforeManualStop?.();
+          if (confirmBackupRisk) {
+            const { hasVenue } = await assertSingleBox(paths[0]);
+            if (hasVenue) {
+              backedUpCount = await manualBackup(paths[0], compose, run, confirmBackupRisk);
+              await assertCopyRoom(paths, dirname(directory), { run });
+            }
+          }
+          if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0])) {
+            if (!(await confirmBackupRisk(changeDuringBackup))) throw new Error(changeDuringBackup);
+            backedUpCount = undefined;
+          }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
           return { old, candidate: next, unhealthyBefore };
@@ -484,6 +552,8 @@ export async function createUpgradeHost({
         if (!releaseState) {
           releaseState = await holdUpgradeState(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
+          if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
+            throw new Error(changeDuringBackup);
           if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], Date.now());
         }
       },
@@ -723,6 +793,7 @@ async function assertSingleBox(stateDirectory) {
       if (error.code !== "ENOENT") throw error;
     }
   }
+  return { hasVenue: nodeId !== undefined };
 }
 
 async function pinImages(boxDirectory, images, raw) {

@@ -439,6 +439,7 @@ import {
 } from "./rebuild-first-start.js";
 import { landingHostFor, startLandingListener } from "./landing-listener.js";
 import { closeListener } from "./close-listener.js";
+import { listenForUpgradeBackup, readUpgradeTargets } from "./upgrade-backup.js";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import { clearShutdownMark, hasShutdownMark } from "./admin-shutdown-hold.js";
 import { mountBoxStatusApi } from "./box-status.js";
@@ -3568,6 +3569,26 @@ async function bootServer(
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
   mountDiskStopApi(app, { db, disk: diskFull }, log);
 
+  // The app shares the host network, so keep the socket on its private filesystem.
+  let closeUpgradeBackup: (() => Promise<void>) | undefined;
+  if (process.platform === "linux" && config.stateDir === "/var/lib/waitron/state" && !isMirror) {
+    closeUpgradeBackup = await listenForUpgradeBackup(
+      "/tmp/waitron-upgrade-backup.sock",
+      async () => {
+        const current = backupSupervisor.current();
+        if (!current.isPrimary || current.loadErrorCode || handoverGate.isClosed())
+          throw new Error("Backup unavailable");
+        return readUpgradeTargets(db, ring, streamHost, current.revision, (signal) =>
+          backupSupervisor.runForUpgrade(signal),
+        );
+      },
+    ).catch((error: unknown) => {
+      log("warn", "backup.upgrade_listener_failed", { errorCode: codeOf(error) });
+      return undefined;
+    });
+    if (closeUpgradeBackup) undoOnFailure.push(closeUpgradeBackup);
+  }
+
   const shutdown = adminShutdownDuties({
     db,
     node: store.node,
@@ -4494,6 +4515,7 @@ async function bootServer(
             }
           },
           () => closingShutdown,
+          () => closeUpgradeBackup?.(),
           () =>
             stopBackgroundDuties(duties, (name) => {
               shutdownStep = name;
