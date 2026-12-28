@@ -774,6 +774,8 @@ describe("a refund of a booking's payment", () => {
     { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then day close", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then tip", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then goodwill", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then invoice", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order", source: "guest", cash: "12.50", filed: ["R5 S 6.50", ""] },
     { route: "Order", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
     { route: "Finish", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
@@ -878,6 +880,20 @@ describe("a refund of a booking's payment", () => {
         ]);
       };
       await checkRefund(sale, split || tip ? 400 : 600);
+      if (route === "Order then goodwill") {
+        await bills.giveBack(sale, "6.00");
+        await closedHolding(billId, 1050);
+      }
+      if (route === "Order then invoice") {
+        const admin = await inTx(v, (tx) => adminTillCookie(tx, v, true));
+        const { creditSaleId, invoiceSaleId } = await makeFullInvoice(v.app, admin, sale);
+        expect((await bills.filedAs(creditSaleId)).total).toBe("-16.50");
+        expect((await bills.filedAs(invoiceSaleId)).total).toBe("16.50");
+        const { filedByRate } = reopenedAdvanceSteps(() => advanceVenue);
+        expect(filedByRate(billId)).toEqual({ "10.00": 1650 });
+        expect(bills.keptAndDeclared(billId).kept).toBe(1650);
+        expect(await bills.integrityIssues()).toEqual([]);
+      }
       if (split) {
         const [advance] = await bills.advancesOf(billId);
         await checkRefund(advance!, 200);
