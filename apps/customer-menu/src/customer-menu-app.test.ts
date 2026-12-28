@@ -4093,14 +4093,21 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       },
     });
   });
+  const bread = { ...dish, name: "Bread", productId: "bread", menuItemId: "bread", modifiers: [] };
   openMenu(
     "none",
     {},
-    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    {
+      ...menu,
+      members: sold === "option" ? [dish, bread] : [dish],
+      ordering: { edition: "lunch", maxQuantity: 4 },
+    },
     undefined,
     undefined,
     { order: { place: "garden", label: "Patio", visit: true } },
   );
+  if (sold === "option")
+    await page.getByRole("button", { name: "Add Bread" }).click({ timeout: 1500 });
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
@@ -4331,8 +4338,9 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
         .querySelector("customer-menu-page")!
         .shadowRoot!.querySelector("[data-dish-retry]")!;
       expect(getComputedStyle(retry!.parentElement!).position).toBe("sticky");
-      await page.viewport(390, 500);
+      await page.viewport(390, 600);
       await page.getByRole("tab", { name: "Menu" }).click();
+      await expect.element(button(/View order/), { timeout: 1000 }).toBeVisible();
       await checkKeyClearance(".table-foot");
       await page.getByRole("tab", { name: "Our order" }).click();
     }

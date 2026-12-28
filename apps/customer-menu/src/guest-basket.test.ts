@@ -1284,7 +1284,7 @@ it.each([
       root.fontSize = original;
       return page.viewport(...size);
     });
-    await page.viewport(width, 844);
+    await page.viewport(390, 844);
     customer.standalone = true;
     customer.place = "Table 7";
     customer.menu = {
@@ -1302,6 +1302,7 @@ it.each([
     const range = document.createRange();
     range.selectNodeContents(label);
     expect(range.getBoundingClientRect().left).toBeCloseTo(summary.getBoundingClientRect().left, 0);
+    await page.viewport(width, 844);
     root.fontSize = "200%";
     const bounds = button(words.viewOrder! + " (1) " + total)
       .element()
