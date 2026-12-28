@@ -119,12 +119,18 @@ test("a boxed field centres its chevron in the box; a filled one keeps it on the
 });
 
 test("an above label names the compact boxed trigger and marks it required", async () => {
-  const { field, label, trigger } = await boxed("label-above required");
+  const { el, field, label, trigger } = await boxed("label-above required");
   expect(label.getBoundingClientRect().bottom).toBeLessThan(field.getBoundingClientRect().top);
   expect(label.textContent).toBe("Card reader*");
   expect(trigger.getAttribute("aria-labelledby")?.split(" ")).toContain(label.id);
   expect(trigger.getAttribute("aria-required")).toBe("true");
   expect(field.getBoundingClientRect().height).toBe(48);
+  el.invalid = true;
+  await el.updateComplete;
+  expect(getComputedStyle(label).color).toBe(TOKENS["--wt-color-danger"]);
+  el.invalid = false;
+  await el.updateComplete;
+  expect(getComputedStyle(label).color).toBe(TOKENS["--wt-color-text-muted"]);
   await userEvent.click(label);
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
 });

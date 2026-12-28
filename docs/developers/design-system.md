@@ -3059,7 +3059,7 @@ the field error spans the reader choice and the button.
 
 `wt-combobox variant="boxed"` is a dropdown drawn as a box rather than a filled field, for a list of
 choices on a sheet. Add `label-above` to show the muted label and its required mark above a 48px
-dropdown; the visible label still names and opens the same control. `highlight` marks a choice that
+dropdown. The label names and opens the control and turns red when the field is invalid. `highlight` marks a choice that
 has just changed. A thicker border moves neither the label nor the value.
 The thicker border marks focus on a valid boxed field. An invalid boxed field can also show the
 keyboard ring.
