@@ -213,11 +213,13 @@ describe("payment rows", () => {
     expect
       .soft(await ask(venue.app, { ...filter, q: "Terrace 4", status: "received" }))
       .toMatchObject({ total: 1 });
+    const amountOnly = await sale({ total: 424_200 });
+    const related = await sale({ correctsSaleId: amountOnly, total: -500 });
     const { search } = await tillWithList();
     expect(idsOf(await search("4242", filter))).toContain("refund:" + refund);
-    expect(idsOf(await search("4242", { type: "all", preset: "any" }))).toContain(
-      "sale:" + correction,
-    );
+    const mixed = idsOf(await search("4242", { type: "all", preset: "any" }));
+    expect(mixed).toContain("sale:" + correction);
+    expect(mixed).toContain("sale:" + related);
   });
 
   it("returns the date actually searched while the list loads", async () => {
@@ -1185,6 +1187,11 @@ describe("with more than a thousand matches", () => {
       expect(quiet).toMatchObject({ total: 0, rows: [] });
       expect(quiet).not.toHaveProperty("more");
     }
+    for (const type of ["paid", "all"])
+      expect(await search("12.10", { type, preset: "any" })).toMatchObject({
+        total: 1000,
+        more: true,
+      });
     const atTwo = await search("14:10", paid);
     expect(atTwo.total).toBe(1_000);
     expect(atTwo).not.toHaveProperty("more");

@@ -148,7 +148,8 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ? deps.customerBookings
           : undefined;
       const directCents =
-        (query.type === "paid" || query.type === "all") &&
+        // Four digits can find a card as well as an amount. Any kind needs both sets of visits.
+        (query.type === "paid" || (query.type === "all" && !/^\d{4}$/.test(query.q))) &&
         (query.dates.preset === "any" || query.dates.preset === "unchosen")
           ? amountSearchCents(query.q)?.cents
           : undefined;
