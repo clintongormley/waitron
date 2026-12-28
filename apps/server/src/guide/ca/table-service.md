@@ -2307,8 +2307,9 @@ Per repartir a parts iguals el que queda, un client prem **Divideix a parts igua
 tria quantes persones són i quina propina deixar. Qui premi després **Divideix a parts iguals** a la
 taula veu la seva part i quantes persones falten per pagar. Si el local accepta propines i la taula
 no n’ha triat cap, cada client pot afegir la seva. Si algú arriba o se’n va, o la propina de la
-taula està malament, prem **Canvia la divisió** en un mòbil. Una part cobrada a la caixa compta com
-una persona que ja ha pagat.
+taula està malament, prem **Canvia la divisió** en un mòbil. **Divideix a parts iguals** a la caixa
+obre la mateixa divisió, amb la seva propina i quantes persones falten per pagar. Si hi canvies el
+nombre, també canvia als mòbils. Una part cobrada a la caixa compta com una persona que ja ha pagat.
 
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 

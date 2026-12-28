@@ -2307,7 +2307,9 @@ To share what’s left equally, a guest presses **Split equally** on their phone
 people and what tip to leave. Anyone at the table who then presses **Split equally** sees their
 share and how many people are left to pay. If the venue takes tips and the table chose none, each
 guest can add their own. If someone joins or leaves, or the table’s tip is wrong, press
-**Change split** on a phone. A share taken on the till counts as one person paid.
+**Change split** on a phone. **Split equally** on the till opens the same split, with its tip and how
+many are left. Changing the number there changes it on the phones. A share taken on the till counts
+as one person paid.
 
 ## Close a bill with nothing left to pay {#close-paid-bill}
 

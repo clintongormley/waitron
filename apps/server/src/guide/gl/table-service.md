@@ -2507,8 +2507,9 @@ Para repartir a partes iguais o que queda, un cliente preme **Divide en partes i
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na
 mesa ve a súa parte e cantas persoas faltan por pagar. Se o local acepta propinas e a mesa non
 escolleu ningunha, cada cliente pode engadir a súa. Se alguén chega ou marcha, ou a propina da mesa
-está mal, preme **Cambiar a división** nun móbil. Unha parte cobrada no punto de venda conta como
-unha persoa que xa pagou.
+está mal, preme **Cambiar a división** nun móbil. **Divide en partes iguais** no punto de venda abre
+a mesma división, coa súa propina e cantas persoas faltan por pagar. Se cambias aí o número, tamén
+cambia nos móbiles. Unha parte cobrada no punto de venda conta como unha persoa que xa pagou.
 
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 

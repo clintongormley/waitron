@@ -2422,8 +2422,10 @@ Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes
 móvil y elige cuántas personas son y qué propina dejar. Quien pulse después
 **Dividir a partes iguales** en la mesa ve su parte y cuántas personas faltan por pagar. Si el local
 acepta propinas y la mesa no ha elegido ninguna, cada cliente puede añadir la suya. Si alguien llega
-o se va, o la propina de la mesa está mal, pulsa **Cambiar la división** en un móvil. Una parte
-cobrada en la caja cuenta como una persona que ya ha pagado.
+o se va, o la propina de la mesa está mal, pulsa **Cambiar la división** en un móvil.
+**Dividir a partes iguales** en la caja abre la misma división, con su propina y cuántas personas
+faltan por pagar. Si cambias ahí el número, también cambia en los móviles. Una parte cobrada en la
+caja cuenta como una persona que ya ha pagado.
 
 ## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
 
