@@ -1,4 +1,5 @@
-import { navigate } from "../test/floor-navigation.js";
+import { applyTokens } from "@waitron/ui";
+import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
@@ -236,12 +237,28 @@ describe("A737 Find a bill page", () => {
   );
 
   it.each([390, 1280])(
-    "keeps Bills below a printer warning and selected on a second tap at %i px",
+    "keeps Bills selected on a second tap and both headings below a printer warning at %i px",
     async (width) => {
+      const root = document.documentElement;
+      const themed = root.hasAttribute("data-wt-theme-root");
+      applyTokens(root);
+      onTestFinished(() => {
+        if (!themed) root.removeAttribute("data-wt-theme-root");
+      });
       await pageAt(width, 844);
       try {
         const { el, view } = await open(
           {
+            getTablesState: vi.fn().mockResolvedValue([openTable]),
+            listZones: vi.fn().mockResolvedValue([
+              {
+                id: "z1",
+                name: "Dining room",
+                displayOrder: 0,
+                active: true,
+                serviceMode: "table_tab",
+              },
+            ]),
             getDeviceEquipment: vi.fn().mockResolvedValue({
               ...receiptPrinterEquipment(),
               notices: [
@@ -278,6 +295,16 @@ describe("A737 Find a bill page", () => {
           '[data-floor-bar] > [aria-current="page"]',
         );
         expect(current?.textContent?.trim()).toBe(t("floor.bills"));
+        await chooseRoom(el, "z1");
+        await flush(el);
+        const room = el
+          .shadowRoot!.querySelector("till-floor-screen")!
+          .shadowRoot!.querySelector("h1")!;
+        expect(room.getBoundingClientRect().height).toBeGreaterThan(0);
+        expect(warning.getBoundingClientRect().height).toBeGreaterThan(0);
+        expect(room.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          warning.getBoundingClientRect().bottom,
+        );
       } finally {
         await resetPage();
       }
