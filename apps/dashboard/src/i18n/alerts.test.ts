@@ -2822,6 +2822,7 @@ it("Missing money in six languages names each payment and refund and counts omit
     { ...entry, cents: 500, method: "cash", refunded: true },
     { ...entry, cents: 2500, method: "card", refunded: false, pending: true },
     { ...entry, cents: 700, method: "card", refunded: true, pending: true },
+    { ...entry, cents: 400, method: "outside_waitron", refunded: true },
   ];
   for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
     const words = alertMessage("bill.returned_payment_conflict", { lines, more: 231 }, locale);
@@ -2833,6 +2834,7 @@ it("Missing money in six languages names each payment and refund and counts omit
       "R/91",
       t("orders.detail.cash", locale),
       t("orders.detail.card", locale),
+      t("copied_bills.diff.outside_waitron", locale),
     ])
       expect(words).toContain(part);
     expect(words).toMatch(/30[.,]00/);
