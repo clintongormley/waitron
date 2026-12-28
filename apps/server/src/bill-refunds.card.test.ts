@@ -1737,12 +1737,12 @@ it("refunds from the Dashboard the cash beside an advance that a closed bill is 
   const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
   const app = dashboardOrders(clockAtIso(at.toISOString()));
   const path = `/management-api/orders/${billId}/payments/${cash}/refunds`;
-  const body = { appliedAmount: "8.00", tipAmount: "0.00", overpaid: true, balanceSeen: "8.00" };
+  const body = { appliedAmount: "8.00", tipAmount: "0.00", overpaid: true, balanceSeen: "10.00" };
   const drawer = device!.cashDrawerPrinterId!;
-  const asked = { submissionId: randomUUID(), reason: REASON, drawer, ...body };
-  for (const late of [{ balanceSeen: "10.00" }, { split: true, appliedAmount: "9.00" }])
+  const asked = { submissionId: randomUUID(), reason: REASON, drawer, split: true, ...body };
+  for (const late of [{ balanceSeen: "8.00" }, { appliedAmount: "10.01" }])
     expect(await send(app, managerCookie, "POST", path, { ...asked, ...late })).toMatchObject({
-      json: { code: "bill.overpaid_changed", params: { overpaid: "8.00" } },
+      json: { code: "bill.overpaid_changed", params: { overpaid: "10.00" } },
     });
   expect(await send(app, managerCookie, "POST", path, asked)).toMatchObject({
     status: 200,

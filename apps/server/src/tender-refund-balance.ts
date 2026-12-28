@@ -1,4 +1,5 @@
 import {
+  advanceExcesses,
   canRetryCollection,
   emergencyRefundTenders,
   returnedElsewhere,
@@ -118,7 +119,8 @@ export function pendingRefundRefusal(
 }
 
 /** Whether the payment a booking made as the sale `saleId`, of `paid` cents, can be given back: once
- * taken off a bill not yet closed, and for all it paid. The document of one that kept the difference
+ * taken off a bill not yet closed, or while its receipts say more than a closed bill takes off, and
+ * for all it paid. The document of one that kept the difference
  * declares more than its bill took off, and no correction of it could be filed. */
 async function bookingPaymentRefundable(
   tx: Transaction,
@@ -126,18 +128,26 @@ async function bookingPaymentRefundable(
   paid: number,
 ): Promise<boolean> {
   const [onBill] = await tx
-    .select({ id: billPayments.id })
+    .select({
+      id: billPayments.id,
+      billId: billPayments.workingOrderId,
+      status: workingOrders.status,
+    })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(
       and(
         eq(billAdvances.advanceSaleId, saleId),
-        inArray(workingOrders.status, ["open", "placed"]),
+        inArray(workingOrders.status, ["open", "placed", "settled"]),
         gte(billPayments.applied, paid),
       ),
     );
-  return onBill !== undefined;
+  return (
+    onBill !== undefined &&
+    (onBill.status !== "settled" ||
+      advanceExcesses(tx, onBill.billId).some(({ paymentId }) => paymentId === onBill.id))
+  );
 }
 
 export async function readRefundableTenders(

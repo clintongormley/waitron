@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import { failedRefundReturned, paymentReturned, usedByPayment } from "./closed-bill-money.js";
+import {
+  advanceExcesses,
+  failedRefundReturned,
+  paymentReturned,
+  usedByPayment,
+} from "./closed-bill-money.js";
+import { holdCorrectionFiling } from "./correction-filing-hold.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
+import { fileCorrectionIn } from "./invoice-corrections.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
@@ -41,7 +49,7 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readTillBalance } from "./guest-split.js";
-import { ownOverpaid, readBillBalance, toRefundView } from "./bill-balance.js";
+import { ownOverpaid, readBillBalance, refundableOverpaid, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
 import type { BillBalance, BillRefundView } from "./bill-balance.js";
 import {
@@ -376,6 +384,9 @@ export async function refundPayment(
   )
     throw invalid("overpaid");
   let release: (() => void) | undefined;
+  let releaseFiling: (() => void) | undefined;
+  /** The correction to file once a reader card's refund toward it is answered. */
+  let toFile: string | undefined;
   try {
     const needed = async (): Promise<RefundPermission | undefined> => {
       // A split can need both permissions, whichever payment comes first.
@@ -417,13 +428,8 @@ export async function refundPayment(
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
-          const cash = !req.outside && (payment.method === "cash" || cashInstead);
-          if (
-            !allowed ||
-            (payment.method !== "cash" && payment.method !== "card") ||
-            cash !== (req.drawer !== undefined) ||
-            (cash && req.manualConfirmed)
-          )
+          const cash = !req.outside && (payment.method !== "card" || cashInstead);
+          if (!allowed || cash !== (req.drawer !== undefined) || (cash && req.manualConfirmed))
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
         const ownRepeat =
@@ -455,10 +461,16 @@ export async function refundPayment(
           );
         const reopenedAdvance =
           advanceExcess && !backedOutExcess && (await isReopenedIn(tx, null, workingOrderId));
+        // Giving back no more than this leaves the closed bill's own receipt right.
+        const closedExcess =
+          advanceExcess && earlier.refund === undefined
+            ? advanceExcesses(tx, workingOrderId).find((one) => one.paymentId === paymentId)?.held
+            : 0;
         if (
           advanceSaleId !== null &&
           advanceCorrectionId === undefined &&
           !reopenedAdvance &&
+          !closedExcess &&
           !backedOutExcess
         ) {
           // Another till gave the excess back, which closed the bill.
@@ -474,6 +486,7 @@ export async function refundPayment(
           assertRefundReplay(earlier.refund, print, req.submissionId);
           if (earlier.refund.state === "pending") {
             await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
+            toFile = advanceCorrectionId;
             return {
               kind: "resume" as const,
               refundId: earlier.refund.id,
@@ -536,20 +549,20 @@ export async function refundPayment(
           const current = req.keptTip
             ? balance!.refundDestinations?.keptTip.find((choice) => choice.method === "cash")
                 ?.maximum
-            : ownOverpaid(balance!);
+            : refundableOverpaid(balance!);
           if (
             current === undefined ||
             decimalToCents(current) !== decimalToCents(decimal(req.balanceSeen!))
           )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
-              overpaid: money(ownOverpaid(balance!)),
+              overpaid: money(refundableOverpaid(balance!)),
             });
         }
         let heldLimit: number | undefined;
         if (req.overpaid) {
           const excess = balance
-            ? overpaidOf(balance)
+            ? overpaidOf(balance, closedExcess)
             : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
               ? await reopenedOverpaid(tx, workingOrderId)
               : ((await excessOnIssuedSale(
@@ -600,7 +613,7 @@ export async function refundPayment(
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const correction =
-            isDeviceConfig(cfg) && reopenedAdvance && parent.saleId === advanceSaleId
+            (reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
                   tx,
                   deps,
@@ -632,7 +645,18 @@ export async function refundPayment(
             cashInstead || payment.method === "booking_advance",
             correction,
           );
+          const correctionId = closedExcess ? correction?.correction.id : undefined;
           if (refund.state === "completed") {
+            if (correctionId !== undefined)
+              await fileCorrectionIn(
+                tx,
+                deps,
+                cfg,
+                correctionId,
+                { advanceCorrectionId: correctionId, billPaymentId: paymentId },
+                operator.personId,
+                isDeviceConfig(cfg) ? cfg.origin : null,
+              );
             if (isDeviceConfig(cfg) && (await isReopenedIn(tx, null, workingOrderId)))
               await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
                 unattended: true,
@@ -652,6 +676,8 @@ export async function refundPayment(
           }
           await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
           release = claimTenderRefund(deps.db, refund.id);
+          toFile = correctionId;
+          if (toFile !== undefined) releaseFiling = holdCorrectionFiling(deps.db, toFile);
           return { kind: "send" as const, refundId: refund.id, provider: undefined };
         }
 
@@ -794,7 +820,7 @@ export async function refundPayment(
         )
           throw new AppError("bill.overpaid_changed", {
             workingOrderId,
-            overpaid: money(ownOverpaid(balance)),
+            overpaid: money(refundableOverpaid(balance)),
           });
         let left = total;
         let first: BillRefundResult | undefined;
@@ -860,6 +886,7 @@ export async function refundPayment(
       if (result.claimed) refusalReason = result.refusalReason;
     }
     const refundId = begun.refundId;
+    if (toFile !== undefined) await fileAfterRefund(deps, cfg, toFile, refundId);
     return await withTransaction(deps.db, async (tx) => {
       const [refund] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
       const result = await resultOf(
@@ -876,11 +903,12 @@ export async function refundPayment(
     });
   } finally {
     release?.();
+    releaseFiling?.();
   }
 }
 
-function overpaidOf(balance: BillBalance) {
-  const overpaid = ownOverpaid(balance);
+function overpaidOf(balance: BillBalance, inAdvance?: number) {
+  const overpaid = inAdvance ? centsToDecimal(inAdvance) : ownOverpaid(balance);
   return decimalToCents(overpaid) > 0 ? overpaid : undefined;
 }
 

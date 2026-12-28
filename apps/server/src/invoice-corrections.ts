@@ -1,3 +1,4 @@
+import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
 import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
@@ -424,7 +425,7 @@ export async function insertCorrection(
     | { cfg: CustomerRequestConfig }
     | {
         deps: InvoiceCorrectionDeps;
-        cfg: DeviceRequestConfig;
+        cfg: ActingConfig;
         actor: { personId: string; authorization: Authorization };
       },
   saleId: SaleId,
@@ -476,7 +477,7 @@ export async function insertCorrection(
  * transaction: a failed read leaves it out of the answer and never undoes the request. */
 export async function readFiledCorrective(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correction: InvoiceCorrectionRow,
 ): Promise<SentCorrective | null> {
   const correctiveSaleId = correction.correctiveSaleId;
@@ -498,7 +499,7 @@ export async function readFiledCorrective(
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
@@ -666,7 +667,7 @@ export async function listWaitingCardRefunds(
 export async function fileCorrectionIn(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: DeviceRequestConfig | CustomerRequestConfig,
+  cfg: ActingConfig | CustomerRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically. */
@@ -796,7 +797,7 @@ export async function fileInvoiceCorrectionNow(
 export async function closeInvoiceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correctionId: string,
   actor: { personId: string },
 ): Promise<InvoiceCorrectionView> {
@@ -833,7 +834,8 @@ export async function closeInvoiceCorrection(
     });
   // Refused when issuing the table's invoice is refused (`clock.unconfirmed`, say); retrying once
   // that cause clears issues it.
-  await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
+  if (isDeviceConfig(cfg))
+    await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 

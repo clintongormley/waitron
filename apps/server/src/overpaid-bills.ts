@@ -8,11 +8,7 @@ import {
 import { readIssuedSales } from "./sale-due.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
-import {
-  advanceExcessCentsSql,
-  keptOverInvoicedSql,
-  wholeOverpaidSql,
-} from "./closed-bill-money.js";
+import { declaredOverBillSql, keptOverInvoicedSql, wholeOverpaidSql } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 
@@ -59,11 +55,12 @@ export function overpaidRelation(open: string) {
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
       union select value ->> 'id' from json_each(${open})
-      union select ep.working_order_id from bill_advances ea
-        cross join bill_payments ep on ep.id = ea.bill_payment_id
-        cross join working_orders ew on ew.id = ep.working_order_id
+      union select ap.working_order_id from bill_advances ea
+        cross join bill_payments ap on ap.id = ea.bill_payment_id
+        cross join working_orders ew on ew.id = ap.working_order_id
+        cross join sales av on av.id = ea.advance_sale_id
         left join sales es on es.working_order_id = ew.id
-        where ew.status = 'settled' and ${advanceExcessCentsSql(sql`es.id`, sql`ew.id`)} > 0) h
+        where ew.status = 'settled' and ${declaredOverBillSql(sql`es.id`)}) h
     join working_orders wo on wo.id = h.working_order_id
     left join sales s on s.working_order_id = wo.id
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;

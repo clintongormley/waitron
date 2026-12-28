@@ -223,17 +223,22 @@ describe("money given back on a bill the day close left below its advances", () 
     expect(await listed(bill)).toEqual([]);
   });
 
-  it("refuses it on the closed bill, saying the bill took the advance off", async () => {
+  it("files it on the closed bill, once", async () => {
     const bill = await closedBelow(["20.00"], "25.00");
     const [advance] = await advances.advancesOf(bill);
 
-    const answer = await askRefund(bill, advance!, "20.00");
-
-    expect(answer).toMatchObject({
-      status: 409,
-      json: { code: "advance.taken_off_final_invoice", params: { saleId: advance } },
-    });
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2000 });
+    expect(await listed(bill)).toEqual([2500]);
+
+    await refund(bill, advance!, "20.00");
+
+    expect(onAdvance.filedByRate(bill)).toEqual({});
+    expect(await listed(bill)).toEqual([500]);
+    expect(await askRefund(bill, advance!, "0.01")).toMatchObject({
+      status: 400,
+      json: { code: "tender.refund_unavailable" },
+    });
+    expect(onAdvance.filedByRate(bill)).toEqual({});
   });
 });
 
@@ -538,7 +543,7 @@ it("closes a 120.00 bill that needs again the advances its largest alone had cov
   expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 12000 });
 });
 
-it("opens a closed bill at all it is overpaid, offering only what its advance does not hold", async () => {
+it("opens a closed bill at all it is overpaid, offering all of it", async () => {
   const { app, cookie } = venue();
   const bill = await advances.seated("Salad bowl", "Small plate", "Snack");
   await advances.advance(bill, "20.00");
@@ -570,19 +575,22 @@ it("opens a closed bill at all it is overpaid, offering only what its advance do
     overpaidInAdvances: "4.00",
     refundDestinations: {
       overpaid: [
-        { method: "cash", maximum: "8.00" },
-        { method: "outside_waitron", maximum: "8.00" },
+        { method: "cash", maximum: "12.00" },
+        { method: "outside_waitron", maximum: "12.00" },
       ],
     },
   });
   const giveBack = `/api/transactions/${await receipts.ownSale(bill)}/give-back`;
   const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
-  expect(billExtra).toMatchObject({ held: "3.00", overpaid: "8.00" });
+  expect(billExtra).toMatchObject({ held: "3.00", overpaid: "12.00" });
   expect(await keep("12.00")).toMatchObject({ json: { code: "bill.below_advances" } });
   ok(await keep("8.00"));
   const opened = await onAdvance.balance(bill);
   expect(opened).toMatchObject({ outstanding: "0.00", overpaid: "4.00" });
-  expect(opened.refundDestinations?.overpaid ?? []).toEqual([]);
+  expect(opened.refundDestinations!.overpaid.map(({ maximum }) => maximum)).toEqual([
+    "4.00",
+    "4.00",
+  ]);
   expect(await inTableList()).toEqual([undefined, "4.00"]);
 });
 

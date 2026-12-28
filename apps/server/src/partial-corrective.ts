@@ -1,3 +1,4 @@
+import type { ActingConfig } from "./acting-person.js";
 import { readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
   recordCorrection,
@@ -70,7 +71,7 @@ import type { VenuePrinterSet } from "./venue-printers.js";
 export async function filePartialCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig | CustomerRequestConfig,
+  cfg: ActingConfig | CustomerRequestConfig,
   saleId: SaleId,
   preview: CorrectionPreview,
   authz: RecordCorrectionInput["authz"],
@@ -189,7 +190,7 @@ export async function readFilingReceiptPrint(
  * undefined when it filed none or the read failed, which never undoes the request. */
 export async function readCorrectionReceiptPrint(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   { correctiveSaleId }: { correctiveSaleId: string | null },
 ): Promise<CorrectionReceiptPrint | undefined> {
   if (correctiveSaleId === null) return undefined;

@@ -10,6 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { authorizeApproval } from "@waitron/identity";
+import { codeOf } from "@waitron/server-kit";
 import {
   AppError,
   jobOrigin,
@@ -29,8 +30,9 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { approvalOfRefunds } from "./advance-reopening.js";
 import { billOfAdvance } from "./bill-advances.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
-import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
+import { paymentStaffId, storedActingConfig } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
+import type { ActingConfig } from "./acting-person.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import "./errors.js";
 
@@ -149,8 +151,8 @@ export function raiseCorrectionUnfinished(
 /**
  * Files the open correction `correctionId` on its refunds' approval where that is enough
  * ({@link approvalOfRefunds}), else on its opening approval (`{ invoiceCorrectionId }`), under the
- * device that opened it, once its refunds have given all its money back with none pending; does
- * nothing otherwise. Before trying, it checks that an opening approval's approver is still active
+ * device or the Dashboard that opened it, once its refunds have given all its money back with none
+ * pending; does nothing otherwise. Before trying, it checks that an opening approval's approver is still active
  * and holds `sale.rectify`, and that the filing is not refused for a reason Close could end the
  * correction over; while either fails it attempts no filing. Its corrective goes out as
  * `fileCorrectionIn` sends it for `askedAt`. A refusal, there or from the filing, files nothing,
@@ -181,12 +183,13 @@ export async function fileCorrectionAutomatically(
   const cfg =
     row.source === "customer" && !retry
       ? { ...deps.cfg, origin: { source: "customer", deviceId: null } as const }
-      : { ...deps.cfg, origin: storedDeviceOrigin(retry ?? row) };
+      : storedActingConfig(deps.cfg, retry ?? row);
   if (
     advance &&
-    isDeviceConfig(cfg) &&
+    cfg.origin.source !== "customer" &&
     (await isReopenedIn(deps.db, null, advance.workingOrderId))
   ) {
+    if (!isDeviceConfig(cfg)) return false;
     return withTransaction(deps.db, async (tx) => {
       if (
         (await readCorrectionRow(tx, correctionId)).state !== "open" ||
@@ -251,4 +254,24 @@ export async function fileCorrectionAutomatically(
       await recordFilingRefusal(tx, row, completed, refused, deps.clock.now().instant);
   });
   return false;
+}
+
+/** {@link fileCorrectionAutomatically} once a refund toward the correction was answered, as `cfg`'s
+ * device asks. A filing that throws is logged and left to the background pass, so the saved refund is
+ * still answered. */
+export function fileAfterRefund(
+  deps: TenderRefundDeps,
+  cfg: ActingConfig,
+  correctionId: string,
+  refundId: string,
+): Promise<boolean> {
+  const askedAt = isDeviceConfig(cfg) ? cfg.origin : null;
+  return fileCorrectionAutomatically(deps, correctionId, askedAt).catch((error: unknown) => {
+    deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+      correctionId,
+      refundId,
+      errorCode: codeOf(error),
+    });
+    return false;
+  });
 }

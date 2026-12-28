@@ -74,7 +74,7 @@ import {
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
-import { storedDeviceOrigin } from "./request-config.js";
+import { storedActingConfig } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
@@ -151,7 +151,7 @@ export async function closeReopenedBill(
     await fileCorrectionIn(
       tx,
       deps,
-      isDeviceConfig(cfg) ? cfg : { ...cfg, origin: storedDeviceOrigin({ source, deviceId }) },
+      isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
       approval.advanceCorrectionId,
       approval,
       operator.personId,

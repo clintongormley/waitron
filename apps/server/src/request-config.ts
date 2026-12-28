@@ -1,5 +1,6 @@
 import { AppError, deviceOrigin, readOrigin } from "@waitron/shared";
 import type { DeviceOrigin, Origin, Source } from "@waitron/shared";
+import type { ActingConfig } from "./acting-person.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 
 /** The venue's configuration, recording as the given device. */
@@ -24,6 +25,16 @@ export function storedDeviceOrigin(row: { source: string; deviceId: string | nul
     throw new AppError("origin.invalid", { source: row.source, deviceId: row.deviceId });
   }
   return origin;
+}
+
+/** `cfg` as the device or the Dashboard a member of staff asked from, by a stored row. */
+export function storedActingConfig(
+  cfg: TradingContext,
+  row: { source: string; deviceId: string | null },
+): ActingConfig {
+  return row.source === "dashboard" && row.deviceId === null
+    ? { ...cfg, origin: { source: "dashboard", deviceId: null } }
+    : { ...cfg, origin: storedDeviceOrigin(row) };
 }
 
 /** "stored" attributes the alert to the original payment or refund instead of whoever checks it. */

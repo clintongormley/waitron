@@ -3,13 +3,13 @@ import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-com
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, tenders, type Transaction } from "@waitron/db";
 import type { PinAttempts } from "@waitron/identity";
-import { codeOf, type Logger } from "@waitron/server-kit";
+import type { Logger } from "@waitron/server-kit";
 import { payments, type PaymentProvider } from "@waitron/payments";
 import { AppError, centsToDecimal } from "@waitron/shared";
 import { failedRefundReturned } from "./closed-bill-money.js";
 import type { BillRefundDeps } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
-import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
 import { withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
@@ -178,9 +178,8 @@ export async function beginSettledTenderRefund(
 }
 
 /** Gives a payment's money back; once a leg of a correction completes, files that correction if
- * its money is now all back (`fileCorrectionAutomatically`) as `cfg`'s device asks, never undoing
- * the refund, holding it from the background pass until then. A filing that throws is logged and
- * left to the background pass, so the saved refund is still answered. */
+ * its money is now all back ({@link fileAfterRefund}), never undoing the refund, holding it from the
+ * background pass until then. */
 export async function refundSettledTender(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
@@ -194,16 +193,7 @@ export async function refundSettledTender(
   try {
     const refund = await settleTenderRefund(deps, cfg, saleId, request, operator);
     if (refund.state !== "completed" || correctionId === undefined) return refund;
-    const filed = await fileCorrectionAutomatically(deps, correctionId, cfg.origin).catch(
-      (error: unknown) => {
-        deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-          correctionId,
-          refundId: refund.id,
-          errorCode: codeOf(error),
-        });
-        return false;
-      },
-    );
+    const filed = await fileAfterRefund(deps, cfg, correctionId, refund.id);
     return filed ? { ...refund, filedCorrection: true } : refund;
   } finally {
     release?.();

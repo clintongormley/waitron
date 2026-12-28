@@ -30,6 +30,7 @@ import {
 import {
   alertOrigin,
   paymentStaffId,
+  storedActingConfig,
   storedDeviceOrigin,
   type AlertOrigin,
 } from "./request-config.js";
@@ -342,13 +343,9 @@ async function recordOutcomeIn(
         ((await isReopenedIn(tx, null, advance.workingOrderId)) ||
           (await advancesTakenOff(tx, [refund.saleId])).has(refund.saleId));
       if (holdsItsBill) {
-        await closeInvoiceCorrection(
-          tx,
-          deps,
-          { ...deps.cfg, origin: storedDeviceOrigin(refund) },
-          id,
-          { personId: paymentStaffId(refund) },
-        );
+        await closeInvoiceCorrection(tx, deps, storedActingConfig(deps.cfg, refund), id, {
+          personId: paymentStaffId(refund),
+        });
       }
     }
   }
