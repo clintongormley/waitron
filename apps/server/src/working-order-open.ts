@@ -144,7 +144,7 @@ export async function createOpenOrder(
     parkedBy?: string;
     invalidMakeAt?: "ignore";
     lateSend?: LateSendConfirmation;
-    /** The way the till showed; refused `order.dining_fixed` where the department sells otherwise. */
+    /** The way the till showed; refused `order.dining_fixed` where the zone requires another way. */
     dining?: Dining;
     /** The way of the existing order this one takes dishes from, whatever its department says. */
     keepDining?: Dining;

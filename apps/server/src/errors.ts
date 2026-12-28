@@ -611,12 +611,7 @@ declare module "@waitron/shared" {
     "invoice.choice_locked": Record<string, never>;
     /** The bill's invoice type or customer is no longer the one the till showed for it. */
     "invoice.choice_changed": { workingOrderId: string };
-    /**
-     * Declared by `@waitron/venue-service` too, with the same params. When an order opens: a request
-     * for a way its department or region does not offer, `dining` being the way they fix. On a
-     * switch: an order whose own department does not leave the way to the till, or in a region
-     * without takeaway VAT, `dining` being the order's way.
-     */
+    /** The required way when opening a bill, or the stored way when a switch is refused. */
     "order.dining_fixed": { dining: Dining };
     /** The order's way of selling can no longer be switched: its kitchen has it, or a payment has started. */
     "order.dining_locked": { reason: "sent" | "paid" };

@@ -73,21 +73,26 @@ files:
 28 December, 00:43 · The watcher relayed the owner’s decision, “Always eat-in”.
 Lane L reads this fiscal extension before work. Owner lands. Independent of #7529. No database rebuild.
 
+28 December, 01:44 · The watcher cleared first placement from Menu. Use the destination
+zone for a new bill and the target bill’s rate for an addition. Check the filed rates.
+A bill moved to the Counter without a zone can keep its table service mode, so use
+the table party to decide whether it can switch. Allow 80 more product and 150 more test lines.
+
 **PR first line — New table orders now charge eat-in VAT even in Take-away departments. Tables lose the Take away switch.**
 
 - [ ] **Reuse** the effective zone service in `dining.ts` to start every fresh table bill eat-in, including a second bill. Whole transfers retain the stored choice (`docs/backlog/till.md:1623–24`). Splits copy the source choice (`working-order-open.ts:185–198,232–235`) so splitting a bill does not reprice its dishes. Bills already open as takeaway stay takeaway through later rounds and payment. Never change issued receipts. Keep `order.dining_differs` for moves of dishes and merges between eat-in and takeaway bills.
-- [ ] **Remove the table switch.** Exclude stored `table_tab` orders in `findOrdersWithDiningChoice`. In `order-dining.ts`, `readOrderDinings` then returns `diningChoice: "none"` and `switchOrderDining` refuses changes with `order.dining_fixed`. Reuse `diningShown` for the read-only **Take away** label. Even an unsent takeaway bill cannot switch back at a table. Keep Counter and collection behaviour. No new UI.
+- [ ] **Remove the table switch.** Exclude bills attached to a table party in `findOrdersWithDiningChoice`. In `order-dining.ts`, `readOrderDinings` then returns `diningChoice: "none"` and `switchOrderDining` refuses changes with `order.dining_fixed`. Reuse `diningShown` for the read-only **Take away** label. Even an unsent takeaway bill cannot switch back at a table. Keep Counter and collection behaviour. No new UI.
 - [ ] **Till.** Remove the table change handler in `till-dining-switch.ts`, the choice before seating in `till-app.ts`, its replay in `till-table-opening.ts` and the table-only `tableRateQuestion`. Keep the saved label and Counter controls. Replace switch scenarios with checks for the missing control and retain the mixed-bill refusal.
 - [ ] **Dashboard.** As requested by the watcher on 27 December at 23:10, limit **How it sells** and **Starts as** in `department-settings.ts` and `department-setting-search.ts` to departments with an effective Counter zone where takeaway VAT applies. Omit hidden fields on save. A tables-only venue can already **Add zone**, then edit the empty zone and choose **How orders start → Counter service** (`packages/venue-service/src/dashboard/department-dialogs.ts:378–383`, `zone-edit-dialog.ts:367–375`, `service-settings-fields.ts:146–149`).
 - [ ] **Guide.** In all five `guide/*/table-service.md` translations under `{#eat-here-or-take-away}`, limit the choice to Counter orders. Keep the whole-bill transfer rule. Replace the table switch and separate-bill advice with “If a guest at a table wants something to take away, sell it at the **Counter**.”
 - [ ] **Tests.** Keep all service and dining combinations in `dining.test.ts` and include a table in `findOrdersWithDiningChoice`. Test the sent and paid locks with Counter orders, keeping the payment and filing checks. In `order-dining.start`, `.read` and `.switch`, check first, second and split bills, no choice before or after sending, a refused change (409, unchanged revision) and a successful Counter switch. Check no switch before seating or on saved bills in `till-app-dining`, plus table-only and mixed departments in `department-settings` and `department-setting-search`.
 - [ ] Keep `order-dining.filing`’s 10%/10% for a new table bill and 21%/4% for an open takeaway bill with a later round. Seed stored takeaway bills with `testing/takeaway-menu.ts`’s `setDining`. Retain `move-bill.dining`, split invoice, payment and kitchen slip assertions.
 
-<details><summary>Added lines · 60-250 product, 100-350 tests</summary>
+<details><summary>Added lines · 60-330 product, 100-500 tests</summary>
 
 Land-check:
-product: 60-250
-tests: 100-350
+product: 60-330
+tests: 100-500
 files:
 - packages/venue-service/src/dining*
 - packages/venue-service/src/dashboard/department*
@@ -95,6 +100,14 @@ files:
 - apps/server/src/split-bill.fiscal.test.ts
 - apps/server/src/pay-for-items.converted.test.ts
 - apps/server/src/move-bill.dining.test.ts
+- apps/server/src/move-bill.ts
+- apps/server/src/placement-lines.ts
+- apps/server/src/till-api.allergy-move.test.ts
+- apps/server/src/till-api.counter-round.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/working-order-open.ts
+- apps/till/src/i18n/*
+- packages/module/src/module.ts
 - apps/server/src/custom-item-dining.test.ts
 - apps/server/src/set-menu-dining-switch.test.ts
 - apps/server/src/attendance-order-command-routes.test.ts

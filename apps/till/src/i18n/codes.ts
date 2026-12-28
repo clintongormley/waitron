@@ -1882,16 +1882,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este pedido xa ten un cobramento con tarxeta en curso.",
   },
   "order.dining_fixed": {
-    "eu-ES":
-      "Sail honek eskaera guztiak modu berean saltzen ditu. Ezin da aukeratu hemen hartzeko ala eramateko den.",
-    en: "This department sells every order one way, so eat here or take away cannot be chosen for this order",
-    es: "Este departamento vende todos sus pedidos de una sola forma, así que no se puede elegir para tomar aquí o para llevar en este pedido",
-    "ca-ES":
-      "El departament només ofereix una modalitat de servei. No es pot triar entre menjar aquí i emportar-s’ho.",
-    "ca-ES-valencia":
-      "El departament només oferix una modalitat de servici. No es pot triar entre menjar ací i emportar-s’ho.",
-    "gl-ES":
-      "O departamento só ofrece unha modalidade de servizo. Non se pode escoller entre comer aquí ou levar.",
+    "eu-ES": "Ezin da aukeratu hemen hartzeko ala eramateko den.",
+    en: "You cannot choose eat here or take away for this order",
+    es: "En este pedido no se puede elegir para tomar aquí o para llevar",
+    "ca-ES": "No es pot triar entre menjar aquí i emportar-s’ho.",
+    "ca-ES-valencia": "No es pot triar entre menjar ací i emportar-s’ho.",
+    "gl-ES": "Non se pode escoller entre comer aquí ou levar.",
   },
   "order.dining_locked": {
     "eu-ES":
@@ -2907,24 +2903,20 @@ const TAKEN_OFF_NOT_FULLY_PAID = {
 /** `order.dining_fixed` by the way the order is sold. */
 const DINING_FIXED: Record<string, { en: string; es: string } & RegionalStaffText> = {
   eat_in: {
-    "eu-ES": "Eskaera hau hemen hartzekoa da eta sailak ez du uzten eramateko jartzen.",
-    en: "This order is sold to eat here, and its department does not let the till switch it to take away",
-    es: "Este pedido se vende para tomar aquí y su departamento no deja que la caja lo cambie a para llevar",
-    "ca-ES":
-      "Aquesta comanda és per menjar aquí i el departament no permet que es canviï a Per emportar",
-    "ca-ES-valencia":
-      "Esta comanda és per a menjar ací i el departament no permet que es canvie a Per a emportar",
-    "gl-ES": "O pedido é para comer aquí e o departamento non permite cambialo a Para levar",
+    "eu-ES": "Eskaera hau hemen hartzekoa da eta ezin da eramateko jarri.",
+    en: "This order is sold to eat here and cannot be changed to take away",
+    es: "Este pedido se vende para tomar aquí y no se puede cambiar a para llevar",
+    "ca-ES": "Aquesta comanda és per menjar aquí i no es pot canviar a Per emportar",
+    "ca-ES-valencia": "Esta comanda és per a menjar ací i no es pot canviar a Per a emportar",
+    "gl-ES": "O pedido é para comer aquí e non se pode cambiar a Para levar",
   },
   takeaway: {
-    "eu-ES": "Eskaera hau eramatekoa da eta sailak ez du uzten hemen hartzeko jartzen.",
-    en: "This order is sold to take away, and its department does not let the till switch it to eat here",
-    es: "Este pedido se vende para llevar y su departamento no deja que la caja lo cambie a para tomar aquí",
-    "ca-ES":
-      "Aquesta comanda és per emportar i el departament no permet que es canviï a Per menjar aquí",
-    "ca-ES-valencia":
-      "Esta comanda és per a emportar i el departament no permet que es canvie a Per a menjar ací",
-    "gl-ES": "O pedido é para levar e o departamento non permite cambialo a Para comer aquí",
+    "eu-ES": "Eskaera hau eramatekoa da eta ezin da hemen hartzeko jarri.",
+    en: "This order is sold to take away and cannot be changed to eat here",
+    es: "Este pedido se vende para llevar y no se puede cambiar a para tomar aquí",
+    "ca-ES": "Aquesta comanda és per emportar i no es pot canviar a Per menjar aquí",
+    "ca-ES-valencia": "Esta comanda és per a emportar i no es pot canviar a Per a menjar ací",
+    "gl-ES": "O pedido é para levar e non se pode cambiar a Para comer aquí",
   },
 };
 

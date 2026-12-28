@@ -598,7 +598,7 @@ it.each(["invoice", "dining", "current"])(
         .where(eq(workingOrders.id, tabId));
       await tx
         .update(workingOrders)
-        .set({ editorId: choice === "current" ? OPERATOR : colleague })
+        .set({ editorId: choice === "invoice" ? colleague : OPERATOR })
         .where(eq(workingOrders.id, target));
     });
     const first = await billRow(v, tabId);
@@ -634,12 +634,10 @@ it.each(["invoice", "dining", "current"])(
             : { dining: "takeaway" },
         )
         .where(eq(workingOrders.id, f.billId));
+    }
+    if (choice === "invoice") {
       const unchanged = frozen();
-      await refused(
-        await f.request("", packet),
-        409,
-        choice === "invoice" ? "bill.merge_invoice_choice_required" : "order.dining_differs",
-      );
+      await refused(await f.request("", packet), 409, "bill.merge_invoice_choice_required");
       expect(frozen()).toEqual(unchanged);
       return;
     }
@@ -662,10 +660,11 @@ it.each(["invoice", "dining", "current"])(
       { guestId: allergy.guests[0]!.id, draftLineId: drafts[0]!.lines[0]!.id },
     ]);
     expect(drafts).toMatchObject([{ billId: target, lines: [{ menuItemId: v.item("Burger") }] }]);
-    expect(await invoiceOf(v, target)).toMatchObject({
-      language: "en-GB",
-      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
-    });
+    if (choice === "current")
+      expect(await invoiceOf(v, target)).toMatchObject({
+        language: "en-GB",
+        delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
+      });
     expect(await paymentsOf(v, target)).toEqual(payments);
     expect(await billRow(v, tabId)).toEqual(first);
     expect((await billRow(v, f.billId)).status).toBe("abandoned");

@@ -93,8 +93,8 @@ export async function storedOrderDining(tx: Transaction, workingOrderId: string)
 
 /**
  * Switch an open order between eaten here and takeaway at `revision`, moving its revision on. The
- * choice is the one the till's read offers ({@link readOrderDinings}): the order's own department,
- * not its zone's current one, must leave the way to the till, and nothing may be sent or paid.
+ * choice is the one the till's read offers ({@link readOrderDinings}): a bill at a table cannot switch.
+ * At the Counter the department must allow a choice and nothing may be sent or paid.
  * A request for the way the order already has changes nothing, not even the revision, though rates
  * sent with it are checked.
  * Taken away, every custom line whose takeaway rate nobody chose needs one in `customItemRates`, or

@@ -1,3 +1,5 @@
+import { readDrafts, submitDraft } from "./order-drafts.js";
+import { expectedDraftEditForTest } from "./testing/draft-command-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -125,6 +127,87 @@ function moveTo(billId: string, tableId: string) {
       : { otherPartyId: holder, expectedOtherPartyRevision: revisionOf(holder) }),
   });
 }
+
+it.each([
+  ["free table", "10.00"],
+  ["open bill", "10.00"],
+  ["named Counter", "4.00"],
+] as const)("files the destination rate on first placement (%s)", async (destination, rate) => {
+  await takeawayRates(venue, { Octopus: "4.00" });
+  await departmentsSell("takeaway");
+  const counter = destination === "named Counter";
+  const seated = destination === "open bill" ? await seatedWith(venue) : null;
+  const id = randomUUID();
+  const lines = [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }];
+  await parkOrder({ db: venue.db }, venue.cfg, {
+    id,
+    lines,
+    unplaced: true,
+    operatorId: venue.operatorId,
+    ...(counter && { label: "Sam" }),
+    ...(!seated && { allergy: { party: { answer: "none" as const, guests: [] }, ticks: [] } }),
+    zoneId: counter ? venue.zoneId : counterZone,
+  });
+  expect(diningOf(id)).toBe(counter ? "eat_in" : "takeaway");
+  const tableId = counter
+    ? null
+    : (seated?.tableId ??
+      (
+        await inTx(venue, (tx) =>
+          createTable(tx, { label: randomUUID().slice(0, 8), zoneId: venue.zoneId }),
+        )
+      ).id);
+  const held = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+  const moved = await post(`/api/bills/${id}/move`, {
+    partyId: null,
+    to: counter ? { counter: { zoneId: counterZone } } : { tableId },
+    ...(!counter && { otherPartyId: seated?.partyId ?? null }),
+    ...(seated && { expectedOtherPartyRevision: seated.revision }),
+    placement: {
+      revision: held.json.revision,
+      guestCount: null,
+      lines,
+      targetBillId: seated?.tabId,
+    },
+  });
+  expect(moved).toMatchObject({ status: 200, json: { billId: seated?.tabId ?? id } });
+  const bill = seated?.tabId ?? id;
+  if (!counter) {
+    const partyId = moved.json.partyId as string;
+    await inTx(venue, async (tx) => {
+      const [draft] = await readDrafts(tx, partyId);
+      await submitDraft(tx, venue.cfg, partyId, draft!.id, {
+        operatorId: venue.operatorId,
+        expectedPartyRevision: revisionOf(partyId),
+        submissionId: randomUUID(),
+        expectedEdit: await expectedDraftEditForTest(tx, draft!),
+        draftRevision: draft!.revision,
+        groups: [{ lineIds: draft!.lines.map((line) => line.id), release: "fire" }],
+      });
+    });
+  }
+  expect(await cashPayment(venue, venue.cookie, bill, "100.00")).toMatchObject({ status: 200 });
+  const records = venue.db.all<{ desglose: string }>(
+    sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
+      where s.working_order_id = ${bill}`,
+  );
+  expect(records.map((row) => JSON.parse(row.desglose))).toMatchObject([
+    [{ TipoImpositivo: rate }],
+  ]);
+});
+
+it("offers the choice after a move to the Counter without a zone", async () => {
+  const { tabId, partyId, revision } = await seatedWith(venue);
+  expect(
+    await post(`/api/bills/${tabId}/move`, {
+      to: { counter: { zoneId: null } },
+      partyId,
+      expectedPartyRevision: revision,
+    }),
+  ).toMatchObject({ status: 200 });
+  const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}`);
+  expect(read.json).toMatchObject({ diningChoice: "open" });
+});
 
 describe("a bill moved within its own department keeps its way", () => {
   it("keeps a pay-first takeaway counter order takeaway when it moves to a seated table, which sends it", async () => {

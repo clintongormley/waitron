@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { chargesTakeawayVat } from "@waitron/country-packs";
 import {
   departments,
@@ -46,7 +46,7 @@ export async function findOrdersWithDiningChoice(
     .innerJoin(departments, eq(departments.id, workingOrders.departmentId))
     .where(
       and(
-        ne(workingOrders.serviceMode, "table_tab"),
+        isNull(workingOrders.partyId),
         inArray(workingOrders.id, [...workingOrderIds]),
         eq(departments.dining, "till_choice"),
       ),

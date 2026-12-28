@@ -4,11 +4,12 @@ import {
   captureError,
   CORE_MIGRATIONS,
   departments,
+  parties,
   withTransaction,
   type Database,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { AppError, type Dining, type DiningPolicy } from "@waitron/shared";
 import {
   departmentDining,
@@ -314,7 +315,14 @@ describe("findOrdersWithDiningChoice", () => {
         departmentId: department.id,
         orderStart: "counter",
       });
-      const seated = await seedWorkingOrder(tx, { orderNumber: nextOrderNumber++ });
+      const [party] = await tx
+        .insert(parties)
+        .values({ openedBy: await seedPerson(tx) })
+        .returning();
+      const seated = await seedWorkingOrder(tx, {
+        orderNumber: nextOrderNumber++,
+        partyId: party!.id,
+      });
       const standing = await seedWorkingOrder(tx, { orderNumber: nextOrderNumber++ });
       await recordOrderServiceContext(tx, seated.id, terrace.id);
       await recordOrderServiceContext(tx, standing.id, bar.id);

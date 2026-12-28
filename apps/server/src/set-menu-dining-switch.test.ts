@@ -141,7 +141,11 @@ it("switches an eat-in Counter order whose dishes are a la carte to takeaway", a
   const id = await counterOrder("eat_in", "Soup");
   const { revision } = await order(id);
 
-  expect(await switchTo(id, "takeaway")).toBe(revision + 1);
+  const recorded = await recordedSetMenus(id);
+  await whileLateSoupMenuOnSale(async () => {
+    expect(await switchTo(id, "takeaway")).toBe(revision + 1);
+    expect(await recordedSetMenus(id)).toEqual(recorded);
+  });
   expect(await order(id)).toEqual({ dining: "takeaway", revision: revision + 1 });
 
   expect(await shape(id)).toEqual([{ what: spec.productIds.Soup, role: null, total: 600 }]);

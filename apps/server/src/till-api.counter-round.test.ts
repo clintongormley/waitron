@@ -636,7 +636,7 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "paid"])(
             : { dining: "takeaway" },
         )
         .where(eq(workingOrders.id, park));
-    if (choice !== "unanswered" && choice !== "paid")
+    if (choice !== "unanswered" && choice !== "paid" && choice !== "dining")
       await venue.db
         .update(workingOrders)
         .set({ editorId: venue.adminId })
@@ -695,6 +695,12 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "paid"])(
       menuVersionId = current;
     }
     const result = await move(next.revision);
+    if (choice === "dining") {
+      expect(result).toMatchObject({ status: 200, json: { billId: id } });
+      expect((await snapshot(id)).order.dining).toBe(destination.order.dining);
+      expect((await snapshot(park)).order.status).toBe("abandoned");
+      return;
+    }
     if (choice === "paid") {
       const button = await expectClosedByButton(venue, venue.cookie, id, result, "placed");
       expect(result.json).toMatchObject({ billId: id });
@@ -737,11 +743,9 @@ it.each(["answered", "unanswered", "invoice", "dining", "editor", "paid"])(
         code:
           choice === "invoice"
             ? "bill.merge_invoice_choice_required"
-            : choice === "dining"
-              ? "order.dining_differs"
-              : answered
-                ? "bill.allergy_answered"
-                : "draft.taken_over",
+            : answered
+              ? "bill.allergy_answered"
+              : "draft.taken_over",
       },
     });
     expect(await snapshot(park)).toEqual(source);

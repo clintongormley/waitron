@@ -5855,7 +5855,10 @@ You choose how orders start separately from when a counter order is paid.
 `floor_zones.order_start` is nullable, with null following the department.
 The same zone-first resolution applies to paid-when and collection tickets.
 `departments.dining` holds `eat_in`, `takeaway` or `till_choice`, and `dining_starts_as`
-the way a till-choice counter order starts; zones have no override. A new order records its way in
+the way a till-choice counter order starts. A new table bill starts as eat-in.
+When you first place an unsent Menu basket, the destination sets the way it sells.
+An existing bill keeps its own way when you add a basket or move the whole bill.
+A new order records its way in
 `working_orders.dining` (`resolveOrderDining`, `packages/venue-service/src/dining.ts`).
 The receipt-print field and its controls are retired.
 
