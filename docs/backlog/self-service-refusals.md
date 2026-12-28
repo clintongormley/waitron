@@ -724,6 +724,9 @@ backup by itself._
 - An open outgoing handover can block both choices. With a damaged database and a journal
   or write-ahead log, the box may be unable to check what the database holds
   (`apps/server/src/restore-handover.ts`, `moveSetupFiles`). Keep the files in place.
+  In the A2552 test with a damaged setup record, recovery gave the same refusal when the
+  box had only prepared a move and when another box had already taken over
+  (`~/waitron-campaign-k/receipts/a2552/cases.md`).
 
 _2026-12-17. The owner closed [A1161](setup.md#a1161-start-again-keeps-unexpected-fiscal-evidence).
 The refusal for unexpected fiscal evidence remains in place._
