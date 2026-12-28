@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { readWaitingCustomers } from "@waitron/core";
 import { printJobs, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
@@ -204,17 +205,57 @@ describe.each([
     await settlesAt(bill, "30.00");
   });
 
+  /** Reopens the bill and takes its salad of 12.00 off. */
+  async function saladOff({ tabId }: { tabId: string }) {
+    await fixture.reopenInPlace(venue, tabId, { cookie: admin });
+    const salad = (await fixture.dishesOf(venue, tabId)).at(-1)!;
+    const reasonId = await inTx(venue, cancelReasonId);
+    const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
+    await cancelItemHttp(venue.db, venue.app, admin, tabId, salad.lineNo, "1", approval);
+    await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
+  }
+
+  it.each([
+    ["another customer", RIGHT, unknownNumber],
+    ["a name put right", RIGHT_NAME, unknownName],
+  ])("waits on the reopened bill, a dish off, then files 30.00: %s", async (_, to, refuses) => {
+    const bill = await invoiced(fromReceipt, refuses);
+    await bill.answer();
+    await saladOff(bill);
+    const { length } = bill.documents();
+    expect(await bill.form()).not.toHaveProperty("refusal");
+    expect(await bill.change(to)).toBe("waiting");
+    const waiting = await inTx(venue, (tx) => readWaitingCustomers(tx, [bill.tabId]));
+    expect(waiting.get(bill.tabId)).toMatchObject({ files: "corrected" });
+    expect(bill.documents()).toHaveLength(length);
+    await fixture.printReopened(venue, bill.tabId);
+    expect(bill.documents()).toHaveLength(length + 1);
+    expect(bill.documents().at(-1)).toMatchObject({ taxId: to.taxId, name: to.legalName });
+    await settlesAt(bill, "30.00");
+    if (to !== RIGHT) return;
+    await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
+    expect(await bill.change(SECOND_WRONG)).toBe("sale.reissue_not_admitted");
+    await fixture.printReopened(venue, bill.tabId);
+    await settlesAt(bill, "30.00");
+  });
+
+  it("can be changed back while AEAT has still to answer an earlier refund", async () => {
+    const bill = await invoiced(fromReceipt, unknownName);
+    await fileCorrectiveOf(venue, brandSaleId(bill.saleId), "2.00", sessionId);
+    await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
+    expect(await bill.change(RIGHT_NAME)).toBe("waiting");
+    await bill.answer();
+    records.markUnanswered(venue.db, bill.newest());
+    expect(await bill.form()).not.toHaveProperty("refusal");
+    expect(await bill.change(WRONG)).toBe("changed_back");
+    expect((await bill.form()).refusal).toEqual({ code: "customer_change.unanswered" });
+    expect((await fixture.printReopened(venue, bill.tabId)).status).toBe(200);
+  });
+
   it("files 30.00 after a dish is taken off the reopened bill, once it is closed and answered", async () => {
     const bill = await invoiced(fromReceipt, unknownNumber);
     await bill.answer();
-    await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
-    const salad = (await fixture.dishesOf(venue, bill.tabId)).at(-1)!;
-    const reasonId = await inTx(venue, cancelReasonId);
-    const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
-    await cancelItemHttp(venue.db, venue.app, admin, bill.tabId, salad.lineNo, "1", approval);
-    expect((await bill.form()).refusal).toEqual({ code: "bill.reopened" });
-    expect(await bill.change(RIGHT)).toBe("bill.reopened");
-    await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
+    await saladOff(bill);
     await fixture.printReopened(venue, bill.tabId);
     expect(await bill.change(RIGHT)).toBe("customer_change.unanswered");
     await bill.answer();

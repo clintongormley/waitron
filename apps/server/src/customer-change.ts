@@ -42,7 +42,6 @@ import {
 } from "./waiting-customer-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
@@ -112,25 +111,23 @@ export interface CustomerChangeFiled {
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
  * have credited it; then an open give-back; on an invoice the authority refused, a document it has
- * still to answer, then a bill still reopened; then a pending card refund; null when none. */
+ * still to answer, unless a customer waits already (`waits`), who may then still be changed back; then
+ * a pending card refund; null when none. */
 async function standingRefusal(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
   cfg: DeviceRequestConfig,
   ids: CustomerChangeIds,
   workingOrderIds: string[],
+  waits: boolean,
 ): Promise<AppError | null> {
   const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
   if (copied !== null) return copied;
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
-  const held = await heldOf(tx, deps, cfg, ids.saleId);
-  if (held === "waiting") return new AppError("customer_change.unanswered", { saleId: ids.saleId });
-  // Closing a reopened bill may file a correction, which the authority has then to answer first.
-  for (const workingOrderId of held === "nothing" ? workingOrderIds : [])
-    if (await isReopenedIn(tx, null, workingOrderId))
-      return new AppError("bill.reopened", { workingOrderId });
+  if (!waits && (await heldOf(tx, deps, cfg, ids.saleId)) === "waiting")
+    return new AppError("customer_change.unanswered", { saleId: ids.saleId });
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
 }
 
@@ -213,10 +210,11 @@ export async function readCustomerChange(
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
-  const refusal = offered
-    ? await standingRefusal(tx, deps, cfg, ids, workingOrderIds)
-    : checked.refusal;
   const reopened = await reopenedBillOf(tx, ids.saleId, workingOrderIds);
+  const waits = reopened?.waiting !== undefined;
+  const refusal = offered
+    ? await standingRefusal(tx, deps, cfg, ids, workingOrderIds, waits)
+    : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -250,22 +248,20 @@ export async function changeCustomer(
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled | WaitingChange> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
-  const refusal = await standingRefusal(tx, deps, cfg, ids, workingOrderIds);
+  const reopened = await reopenedBillOf(tx, ids.saleId, workingOrderIds);
+  const waits = reopened?.waiting !== undefined;
+  const refusal = await standingRefusal(tx, deps, cfg, ids, workingOrderIds, waits);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
-  const reopened = await reopenedBillOf(tx, ids.saleId, workingOrderIds);
   if (reopened === undefined && ask.shownReopened)
     throw new AppError("bill.changed", { workingOrderId: workingOrderIds[0]! });
   if (reopened !== undefined) {
     const { billId, invoiceSaleId } = reopened;
     const { personId, authz } = actor;
     await refuseClosingFirst(tx, [billId], personId);
-    if (
-      reopened.waiting !== undefined &&
-      (await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient))
-    )
+    if (waits && (await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient)))
       return changeBack(tx, billId);
     const { authorizedBy } = await authorize(tx, { ...authz, permission: "sale.rectify" });
     const waiting = {
@@ -281,6 +277,9 @@ export async function changeCustomer(
           : ({ by: "customer_change", way: ask.delivery } as const),
     };
     return leaveWaiting(tx, deps, cfg, waiting, async (trying) => {
+      // The close tried has filed the customer, unless it left the invoice at nothing.
+      if ((await correctionTargetFor(tx, invoiceSaleId)) !== invoiceSaleId) return "new";
+      if (await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient)) return "corrected";
       const filed = await fileCustomer(tx, trying, cfg, ids, { recipient: ask.recipient }, actor);
       return filed.invoiceSaleId === undefined ? "corrected" : "new";
     });

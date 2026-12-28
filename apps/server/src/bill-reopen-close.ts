@@ -46,6 +46,7 @@ import {
 import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { heldOf } from "./customer-reissue.js";
 import { recordClosedByBox } from "./day-close-alert.js";
 import { leaveOwing } from "./day-close-finish.js";
 import {
@@ -434,8 +435,9 @@ export interface CorrectionDue {
 
 /**
  * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
- * the reopened bill is as it was last closed and nobody waits on it. Another customer who waits is
- * offered only the address chosen at the change, never the old customer's. Neither for a bill not reopened, nor for one whose
+ * the reopened bill is as it was last closed and nobody waits on it. Another customer who waits, or
+ * any on an invoice the authority refused ({@link heldOf}), is offered only the address chosen at the
+ * change, never the old customer's. Neither for a bill not reopened, nor for one whose
  * change cannot be worked out. A discount that no longer holds is not refused: the refund this is
  * read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
@@ -471,7 +473,10 @@ export async function readCorrectionDue(
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
       const way = waiting?.delivery?.way;
       const email = way?.medium === "email" ? way.recipient : null;
-      const chosen = email !== null || waiting?.files === "new" ? { email } : undefined;
+      const theirs =
+        waiting?.files === "new" ||
+        (waiting !== undefined && (await heldOf(tx, deps, cfg, id)) === "nothing");
+      const chosen = email !== null || theirs ? { email } : undefined;
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId, chosen) : null;
       return {
         correctionDue: {

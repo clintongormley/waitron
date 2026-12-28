@@ -403,3 +403,9 @@ export async function stopRecord(db: Database, recordId: string): Promise<void> 
     .set({ estado: "detenido" })
     .where(eq(verifactuSubmissions.registroId, recordId));
 }
+
+/** Puts the record of `saleId` back to waiting for AEAT's answer. */
+export function markUnanswered(db: Database, saleId: string): void {
+  db.run(sql`update verifactu_submissions set estado = 'pendiente'
+    where registro_id = (select id from verifactu_records where sale_id = ${saleId})`);
+}

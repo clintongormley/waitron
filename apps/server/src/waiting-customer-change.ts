@@ -55,10 +55,11 @@ export async function reopenedBillOf(
 
 /**
  * Makes `waiting` wait on the reopened bill, in place of whoever waited, filing nothing. First closes
- * the bill as it stands and runs `file`, which files the customer and answers what that took, then
- * undoes both: whatever either refuses is refused now, but for a discount that no longer holds. Money
- * owed or paid over refuses nothing, except payments on account worth more than the dishes
- * (`bill.overpaid`), which leave the invoice at nothing.
+ * the bill as it stands, a full invoice's with its new customer waiting, and runs `file`, which files
+ * a customer the close did not and answers what filing them took, then undoes both: whatever either
+ * refuses is refused now, but for a discount that no longer holds. Money owed or paid over refuses
+ * nothing, except payments on account worth more than the dishes (`bill.overpaid`), which leave the
+ * invoice at nothing.
  */
 export async function leaveWaiting(
   tx: Transaction,
@@ -69,7 +70,9 @@ export async function leaveWaiting(
 ): Promise<WaitingChange> {
   const trying = { ...deps, log: undefined, invoiceEmailAvailable: undefined };
   const files = await withWriteUndone(tx, async () => {
-    await deleteWaitingCustomer(tx, billId);
+    // The close itself names them on the dishes' correction of a full invoice the authority refused.
+    if (waiting.approvedBy === null) await deleteWaitingCustomer(tx, billId);
+    else await storeWaitingCustomer(tx, billId, { ...waiting, files: "new" });
     const operator = { personId: waiting.askedBy };
     const how = { asked: false, unsent: true } as const;
     await closeReopenedBill(tx, trying, cfg, billId, "printed", operator, undefined, how);

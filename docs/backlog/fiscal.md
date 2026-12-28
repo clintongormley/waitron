@@ -2128,7 +2128,8 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
   Nor can it after a refund AEAT accepted (42.00 refused, 5.00 refunded, 12.00 off: -12.00), or on an invoice
   from before a restore or an emergency switch (read in the code). On an invoice made from a receipt, with
   another customer waiting, the bill does not close with no answer yet or after such a refund, nor at 0.05
-  (`already_moved`, read in the code). No screen makes a customer wait yet.
+  (`already_moved`, read in the code). **Change customer** on the reopened bill refuses at once a change that could
+  not be issued then (A2369); a dish changed or an answer that comes afterwards can still lead to one of these.
 - **A printed bill split after AEAT refused its invoice:** both cases stay open.
 - **Pressed before any answer.** Paid as a full invoice and another number: 42.00, with two cases left
   open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.

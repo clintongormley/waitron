@@ -1081,6 +1081,36 @@ describe("changing the customer of a reopened bill", () => {
     expect(await offered()).toBe(chosen);
   });
 
+  it.each<[Exclude<Change, "receipt to full">, string]>([
+    ["customer A to B", "the day close"],
+    ["customer A to B", "a payment"],
+    ["A's name fixed", "a refund"],
+  ])("a refused invoice, %s, closed by %s, offering no old address", async (kind, how) => {
+    await agency.file(main);
+    const others = Number(agency.holds(main));
+    const bill = await reopened(true);
+    const { partyId, tabId, paymentId } = bill;
+    await receipts.email(await receipts.ownSale(tabId), "known@example.test");
+    agency.refuse(main, await receipts.ownSale(tabId));
+    await agency.file(main);
+    if (how === "a payment") await receipts.sendDish(partyId, tabId);
+    else await discounted(bill);
+
+    await okd(change(tabId, true, CHANGES[kind].customer));
+    expect((await due(tabId)).correctionDue).toEqual({ fullInvoice: true, files: "corrected" });
+
+    const [cents, leaves] = how === "a payment" ? [500, 3500] : [-950, 2050];
+    const close = () =>
+      how === "a payment"
+        ? settled.pay(tabId, "cash", "5.00")
+        : how === "a refund"
+          ? okd(settled.refund(tabId, paymentId, "9.50"))
+          : dayClose(tabId);
+    expect(await filedBy(close)).toEqual([["R4", cents, leaves, CHANGES[kind].customer]]);
+    await agency.file(main);
+    expect(Math.round(100 * (Number(agency.holds(main)) - others))).toBe(leaves);
+  });
+
   it("names the approver whose PIN allowed it, and waits for nobody without one", async () => {
     const { tabId } = await reopened(true);
     const path = `/api/transactions/${await receipts.ownSale(tabId)}/customer-change`;
@@ -1247,6 +1277,7 @@ describe("changing the customer of a reopened bill", () => {
   ])("refuses a second move after %s, and the bill still closes %s", async (kind, _, close) => {
     const { tabId } = await waitingOn(kind);
     await okd(press(tabId));
+    await agency.file(main);
     await onAdvance.reopen(tabId);
 
     for (const customer of [BAKERY, HARBOUR])
@@ -1276,9 +1307,7 @@ describe("changing the customer of a reopened bill", () => {
 
     expect(
       await tablesChangedBy(async () =>
-        expect(await change(tabId, true, LIGHTHOUSE_FIXED)).toMatchObject(
-          refusedAs("already_moved"),
-        ),
+        expect(await change(tabId, true, LIGHTHOUSE_FIXED)).toMatchObject(refusedAs("unanswered")),
       ),
     ).toEqual([]);
     expect(await statusOf(venue(), tabId)).toBe("open");
@@ -1292,7 +1321,7 @@ describe("changing the customer of a reopened bill", () => {
 
     expect(
       await filedBy(async () =>
-        expect(await closeBy(tabId, "print")).toMatchObject(refusedAs("already_moved")),
+        expect(await closeBy(tabId, "print")).toMatchObject(refusedAs("unanswered")),
       ),
     ).toEqual([]);
     expect(await statusOf(venue(), tabId)).toBe("open");
