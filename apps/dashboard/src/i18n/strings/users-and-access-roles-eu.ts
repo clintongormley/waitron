@@ -47,7 +47,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.payments.providers.manage.help":
     "Aktibatu edo desaktibatu txartel bidezko ordainketen hornitzaile bat «Moduluak» atalean. Atala irekitzeko, «Kudeatu gailuak eta inprimagailuak» baimena ere behar duzu. Baimen horrekin hornitzaileak konektatu eta deskonekta ditzakezu.",
   "permission.payment.take.help":
-    "Kobratu salmentak eta kontuak salmenta-puntuko terminalean, itzuli dirua txartelera, ireki berriro inprimatutako kontu bat edo itxi kontu bat geroago kobratzeko. Gailuak ere ordainketa-modua onartu behar du.",
+    "Kobratu salmentak eta kontuak salmenta-puntuko terminalean, itzuli dirua txartelera, ireki berriro inprimatutako edo ordaindutako kontu bat edo itxi kontu bat geroago kobratzeko. Gailuak ere ordainketa-modua onartu behar du.",
   "permission.sale.void.help":
     "Baliogabetu erregistratutako salmenta bat edo erabili «Itxi ordaindu gabe» kontu batean. Utzi zerbitzatutakoa ordaindu gabe erregistratuta edo bertan behera utzi kontua ezer zerbitzatu ez bada. Horrek inprimatutako tiket edo faktura bat zuzentzen badu edo haren zenbatekoa abonatzen badu, «Jaulki tiket eta faktura zuzentzaileak» baimena behar da. Beste langileek zure PINarekin onartzeko eska diezazukete.",
   "permission.sale.refund.help":

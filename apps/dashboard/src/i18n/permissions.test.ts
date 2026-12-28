@@ -55,11 +55,11 @@ it("describes in Valencian the cash refund permission for what it guards", () =>
 
 // The server asks Take payments for the till's Reopen bill.
 it.each([
-  ["en-GB", "reopen a printed bill"],
-  ["es-ES", "reabre una cuenta impresa"],
-  ["ca-ES", "reobre un compte imprès"],
-  ["ca-ES-valencia", "reobri un compte imprés"],
-])("says in %s that Take payments also reopens a printed bill", (locale, words) => {
+  ["en-GB", "reopen a printed or paid bill"],
+  ["es-ES", "reabre una cuenta impresa o pagada"],
+  ["ca-ES", "reobre un compte imprès o pagat"],
+  ["ca-ES-valencia", "reobri un compte imprés o pagat"],
+])("says in %s that Take payments also reopens a printed or paid bill", (locale, words) => {
   expect(catalogues[locale]!["permission.payment.take.help"]).toContain(words);
 });
 

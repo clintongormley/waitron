@@ -123,7 +123,7 @@ export const en = {
   "permission.payments.providers.manage.help":
     "Turn a card provider on or off on Modules. To open Modules, you also need Manage devices and printers; that permission covers connecting and disconnecting providers.",
   "permission.payment.take.help":
-    "Take payments and refund them to the card, collect bills on the till, reopen a printed bill, or close a bill for later payment. The device must also allow the payment method.",
+    "Take payments and refund them to the card, collect bills on the till, reopen a printed or paid bill, or close a bill for later payment. The device must also allow the payment method.",
   "permission.sale.void.help":
     "Void a recorded sale, or use Close without paying on a bill: record what was served as unpaid, or cancel the bill when nothing was served. When that corrects or credits a printed receipt or invoice, it needs Issue corrective receipts and invoices. Other staff can ask for your PIN approval.",
   "permission.sale.refund.help":
@@ -5653,7 +5653,7 @@ export const es: Record<StringKey, string> = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveedor de tarjetas en Módulos. Para abrir Módulos también necesitas Gestionar dispositivos e impresoras; ese permiso permite conectar y desconectar proveedores.",
   "permission.payment.take.help":
-    "Cobra ventas y cuentas en la caja, devuelve los pagos a la tarjeta, reabre una cuenta impresa o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
+    "Cobra ventas y cuentas en la caja, devuelve los pagos a la tarjeta, reabre una cuenta impresa o pagada, o cierra una cuenta para cobrarla más tarde. El dispositivo también debe permitir la forma de pago.",
   "permission.sale.void.help":
     "Anula una venta registrada o usa Cerrar sin cobrar en una cuenta: registra lo servido como sin pagar o cancela la cuenta si no se sirvió nada. Si eso corrige o abona un ticket o una factura impresos, necesita Emitir tickets y facturas rectificativos. Otros empleados pueden pedir tu autorización con PIN.",
   "permission.sale.refund.help":
