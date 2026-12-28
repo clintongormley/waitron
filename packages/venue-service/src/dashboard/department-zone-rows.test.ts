@@ -31,6 +31,7 @@ it("adds an empty row without a default service and restores both edits on Undo"
   const name = () => [...root.querySelectorAll("wt-input")].at(-1)!;
   const service = () => [...root.querySelectorAll("wt-segmented-control")].at(-1)!;
   expect(name().value).toBe("");
+  expect(service().label).toBe("Service");
   expect(service().value).toBe("");
   expect(root.activeElement).toBe(name());
   el.attempted = true;

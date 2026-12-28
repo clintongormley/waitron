@@ -126,7 +126,7 @@ export class DepartmentZoneRows extends LitElement {
             ?disabled=${this.disabled}
             .error=${error?.field === "orderStart" ? error.message : ""}
             required
-            label=${t("venue.department_tab.service")}
+            label=${t("venue.zone_service")}
             .options=${zoneServiceOptions()}
             .value=${row.orderStart ?? ""}
             .invalid=${this.attempted && !row.orderStart}

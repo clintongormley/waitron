@@ -1080,8 +1080,7 @@ export class DepartmentSettings extends LitElement {
           </section>
         </div>
         <div class="panel" slot="service" @keydown=${this.submitOnEnter}>
-          <section aria-label=${t("venue.orders_and_payment")}>
-            <h2>${t("venue.orders_and_payment")}</h2>
+          <section aria-label=${t("venue.department_tab.service")}>
             <dashboard-service-settings-fields
               .value=${{ ...draft }}
               .errors=${serviceErrors}

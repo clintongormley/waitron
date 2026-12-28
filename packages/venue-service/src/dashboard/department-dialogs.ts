@@ -538,7 +538,7 @@ export class DepartmentDialogs extends LitElement {
               ? html`<wt-segmented-control
                   name="orderStart"
                   required
-                  label=${t("venue.department_tab.service")}
+                  label=${t("venue.zone_service")}
                   .options=${zoneServiceOptions()}
                   .value=${this.draft.orderStart ?? ""}
                   .invalid=${!!missing.orderStart}

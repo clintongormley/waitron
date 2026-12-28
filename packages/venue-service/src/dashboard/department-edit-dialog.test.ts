@@ -291,7 +291,7 @@ it("offers Receipts between Tables and Transfers when an editor is supplied, wit
   const tabs = [...strip.shadowRoot!.querySelectorAll("[role=tab]")];
   const expected = [
     ["details", "Details"],
-    ["service", "Service"],
+    ["service", "Counter service"],
     ["tables", "Table service"],
     ["periods", "Periods"],
     ["floor-plans", "Floor plans"],

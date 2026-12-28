@@ -104,7 +104,7 @@ it.each([
     "Unavailable",
   );
 });
-it("finds How it sells only where takeaway VAT applies, and Starts as only in departments chosen on the till", async () => {
+it("finds Orders are for only where takeaway VAT applies, and Starts as only in departments chosen on the till", async () => {
   const model = structuredClone(zonesModel);
   Object.assign(
     model.salePolicies.departments.find((row) => row.departmentId === "d1")!,

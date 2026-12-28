@@ -1363,7 +1363,7 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   ]);
   expect(strip(el).items.map((item) => item.label)).toEqual([
     "Details",
-    "Service",
+    "Counter service",
     "Table service",
     "Periods",
     "Floor plans",
@@ -1386,7 +1386,7 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   expect(panel.querySelector("[name=receivingProfileId]")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-tabs wt-form-actions")).toBeNull();
 });
-it("the Service tab holds Orders and payment", async () => {
+it("the Counter service tab starts with the counter controls", async () => {
   const view = structuredClone(model);
   view.salePolicies.zones[0]!.collectionNumber = "numbered";
   const { el } = await mount(view);
@@ -1396,12 +1396,13 @@ it("the Service tab holds Orders and payment", async () => {
   expect(events).toEqual([{ tab: "service", replace: false }]);
   const panel = shownPanel(el);
   const section = panel.querySelector("section")!;
-  expect(section.querySelector("h2")!.textContent!.trim()).toBe("Orders and payment");
+  expect(section.getAttribute("aria-label")).toBe("Counter service");
+  expect(section.firstElementChild?.localName).toBe("dashboard-service-settings-fields");
   expect(section.querySelector("dashboard-service-settings-fields")).not.toBeNull();
   expect(section.querySelector("[data-test=zones-that-differ]")).not.toBeNull();
   expect(panel.querySelector("[name=name]")).toBeNull();
 });
-it("names the tabs and the Orders and payment heading in Spanish", async () => {
+it("names the tabs and the counter settings region in Spanish", async () => {
   setLocale("es");
   const { el } = await mount();
   await strip(el).updateComplete;
@@ -1414,8 +1415,8 @@ it("names the tabs and the Orders and payment heading in Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["floor_plans.title"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.transfers"],
   ]);
-  expect(el.shadowRoot!.querySelector("[slot=service] h2")!.textContent!.trim()).toBe(
-    VENUE_SERVICE_STRINGS.es["venue.orders_and_payment"],
+  expect(el.shadowRoot!.querySelector("[slot=service] section")!.getAttribute("aria-label")).toBe(
+    VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
   );
 });
 it("offers no Transfers tab with one active department", async () => {
@@ -1459,7 +1460,7 @@ it("a draft typed on two tabs is sent by one Save", async () => {
   await el.updateComplete;
   expect(writes).toHaveLength(1);
 });
-it("Save with a blank name from the Service tab shows Details, marks it and focuses the name", async () => {
+it("Save with a blank name from the Counter service tab shows Details, marks it and focuses the name", async () => {
   const { el, writes } = await mount();
   await change(el, "name", "");
   await selectDepartmentTab(el, "service");
@@ -1507,7 +1508,7 @@ it("a refusal naming a Transfers field shows the Transfers tab and marks it", as
     .poll(() => el.shadowRoot!.activeElement)
     .toBe(el.shadowRoot!.querySelector("[name=receivingProfileId]"));
 });
-it("a refusal naming a Service field shows the Service tab, marks it and focuses the field", async () => {
+it("a refusal naming a Service field shows the Counter service tab, marks it and focuses the field", async () => {
   const { el } = await mount(structuredClone(model), {
     code: "management.request_invalid",
     params: { field: "paidWhen" },
@@ -1854,20 +1855,16 @@ it.each([
   expect(diningBox(el, "diningStartsAs")?.value).toBe(to === "counter" ? "takeaway" : undefined);
 });
 
-it("with takeaway VAT the Service tab asks how the department sells and saves that change alone", async () => {
+it("with takeaway VAT the Counter service tab asks how the department sells and saves that change alone", async () => {
   const view = structuredClone(model);
   view.takeawayVat = true;
   const { el, writes } = await mount(view);
   await selectDepartmentTab(el, "service");
   await expect.poll(() => diningBox(el, "dining")).not.toBeNull();
   const dining = diningBox(el, "dining")!;
-  expect(dining.label).toBe("How it sells");
+  expect(dining.label).toBe("Orders are for");
   expect(dining.value).toBe("eat_in");
-  expect(dining.options.map((option) => option.label)).toEqual([
-    "Eaten in",
-    "Taken away",
-    "Chosen on the till",
-  ]);
+  expect(dining.options.map((option) => option.label)).toEqual(["Eat-in", "Take-away", "Ask"]);
   expect(diningBox(el, "diningStartsAs")).toBeNull();
   expect(save(el).disabled).toBe(true);
   await chooseDining(el, "dining", "till_choice");
@@ -1875,7 +1872,7 @@ it("with takeaway VAT the Service tab asks how the department sells and saves th
   expect(startsAs).not.toBeNull();
   expect(startsAs.label).toBe("Starts as");
   expect(startsAs.value).toBe("eat_in");
-  expect(startsAs.options.map((option) => option.label)).toEqual(["Eaten here", "Taken away"]);
+  expect(startsAs.options.map((option) => option.label)).toEqual(["Eat-in", "Take-away"]);
   expect(save(el).disabled).toBe(false);
   await chooseDining(el, "diningStartsAs", "takeaway");
   save(el).click();
@@ -1893,7 +1890,7 @@ it("with takeaway VAT the Service tab asks how the department sells and saves th
   expect(diningBox(el, "diningStartsAs")!.value).toBe("takeaway");
 });
 
-it("a Starts as change hidden by leaving Chosen on the till is neither dirty nor sent", async () => {
+it("a Starts as change hidden by leaving Ask is neither dirty nor sent", async () => {
   const view = structuredClone(model);
   view.takeawayVat = true;
   const { el, writes } = await mount(view);
@@ -1969,7 +1966,7 @@ it("without takeaway VAT draws neither choice and a save names neither", async (
 });
 
 it.each(["dining", "diningStartsAs"] as const)(
-  "a refused %s is shown under that field on the Service tab",
+  "a refused %s is shown under that field on the Counter service tab",
   async (field) => {
     const view = structuredClone(model);
     view.takeawayVat = true;

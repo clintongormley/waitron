@@ -10,7 +10,7 @@ import { t } from "./strings.js";
 
 export const zoneServiceOptions = () => [
   { value: "table" as const, label: t("venue.table_service") },
-  { value: "counter" as const, label: t("venue.counter_service") },
+  { value: "counter" as const, label: t("venue.department_tab.service") },
 ];
 
 export interface ServiceSettingsValue {
@@ -100,7 +100,7 @@ export class ServiceSettingsFields extends LitElement {
     ${
       this.showDiningStart && this.value.dining === "till_choice"
         ? this.#choice("diningStartsAs", t("venue.dining_starts_as"), [
-            { value: "eat_in", label: t("venue.dining_starts_eat_in") },
+            { value: "eat_in", label: t("venue.dining_eat_in") },
             { value: "takeaway", label: t("venue.dining_takeaway") },
           ])
         : nothing
@@ -150,7 +150,7 @@ export class ServiceSettingsFields extends LitElement {
   override render() {
     return html`
       ${this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
-      ${this.#counterChoices()} ${this.#selling()}
+      ${this.#selling()} ${this.#counterChoices()}
     `;
   }
 }

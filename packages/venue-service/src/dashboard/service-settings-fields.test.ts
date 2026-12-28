@@ -228,9 +228,7 @@ it.each(["en", "es"] as const)(
       locale === "en" ? "How orders start" : VENUE_SERVICE_STRINGS.es["venue.order_start"],
     );
     expect(box(el, "paidWhen").label).toBe(
-      locale === "en"
-        ? "When counter service is used"
-        : VENUE_SERVICE_STRINGS.es["venue.counter_paid_when"],
+      locale === "en" ? "When customers pay" : VENUE_SERVICE_STRINGS.es["venue.counter_paid_when"],
     );
     expect(box(el, "paidWhen").hint).toBe("");
   },
@@ -314,7 +312,7 @@ describe("how the department sells", () => {
       const el = await mountSelling();
       const dining = box(el, "dining");
       expect(dining.label).toBe(
-        locale === "en" ? "How it sells" : VENUE_SERVICE_STRINGS.es["venue.dining"],
+        locale === "en" ? "Orders are for" : VENUE_SERVICE_STRINGS.es["venue.dining"],
       );
       expect(dining.shadowRoot!.querySelector('[aria-checked="true"]')!.textContent!.trim()).toBe(
         dining.options[0]!.label,
@@ -322,9 +320,9 @@ describe("how the department sells", () => {
       expect(dining.options).toEqual(
         locale === "en"
           ? [
-              { value: "eat_in", label: "Eaten in" },
-              { value: "takeaway", label: "Taken away" },
-              { value: "till_choice", label: "Chosen on the till" },
+              { value: "eat_in", label: "Eat-in" },
+              { value: "takeaway", label: "Take-away" },
+              { value: "till_choice", label: "Ask" },
             ]
           : [
               { value: "eat_in", label: VENUE_SERVICE_STRINGS.es["venue.dining_eat_in"] },
@@ -337,6 +335,9 @@ describe("how the department sells", () => {
         ...selling,
         dining: "till_choice",
       });
+      expect(
+        [...el.shadowRoot!.querySelectorAll("[name]")].map((field) => field.getAttribute("name")),
+      ).toEqual(["dining", "diningStartsAs", "paidWhen", "collectionNumber"]);
       const startsAs = box(el, "diningStartsAs");
       expect(startsAs.label).toBe(
         locale === "en" ? "Starts as" : VENUE_SERVICE_STRINGS.es["venue.dining_starts_as"],
@@ -344,11 +345,11 @@ describe("how the department sells", () => {
       expect(startsAs.options).toEqual(
         locale === "en"
           ? [
-              { value: "eat_in", label: "Eaten here" },
-              { value: "takeaway", label: "Taken away" },
+              { value: "eat_in", label: "Eat-in" },
+              { value: "takeaway", label: "Take-away" },
             ]
           : [
-              { value: "eat_in", label: VENUE_SERVICE_STRINGS.es["venue.dining_starts_eat_in"] },
+              { value: "eat_in", label: VENUE_SERVICE_STRINGS.es["venue.dining_eat_in"] },
               { value: "takeaway", label: VENUE_SERVICE_STRINGS.es["venue.dining_takeaway"] },
             ],
       );
