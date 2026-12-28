@@ -1,6 +1,7 @@
 import type { SupportedLocale } from "@waitron/shared";
 import {
   BOX_FORM_STYLE,
+  BOX_LANGUAGE,
   BOX_LANGUAGES,
   POST_LANGUAGE,
   boxLanguageChoices,
@@ -91,8 +92,11 @@ cursor: pointer;
 .icon { inline-size: 18px; block-size: 18px; background: currentColor; mask: ${THEME_ICON} center / contain no-repeat; }
 .icon.chevron { inline-size: 12px; block-size: 12px; mask-image: ${CHEVRON_ICON}; }
 .code { display: none; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
+.foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }
+.report { order: 1; flex-basis: 100%; }
 .name { display: none; }
 .code { display: inline; }
 }
@@ -126,7 +130,7 @@ const chooseLanguage = lang => {
   const answer = lang => document.getElementById("answer-" + lang).content;
   const previous = document.querySelector('.box-languages [aria-pressed="true"]').lang;
   if (lang === previous) return;
-  for (const part of [".controls", "#box-answer"]) {
+  for (const part of [".report", ".controls", "#box-answer"]) {
     const shown = document.querySelector(part);
     shown.replaceWith(answer(lang).querySelector(part));
     answer(previous).append(shown);
@@ -152,6 +156,10 @@ document.addEventListener("keydown", ({ key }) => {
 mark();
 })();</script>`;
 
+export const REPORT_QUERY = "report";
+const address = (locale: SupportedLocale, query = "") =>
+  escapeHtml(`/?${BOX_LANGUAGE}=${locale}${query && `&${query}`}`);
+
 /** `links`: the open address, when it can be asked for again in another language. */
 function controls(locale: SupportedLocale, links?: URLSearchParams): string {
   const words = START_FAILURE_FRAME_WORDS[locale];
@@ -161,7 +169,8 @@ function controls(locale: SupportedLocale, links?: URLSearchParams): string {
     (choice) =>
       `<button type="button" data-theme-choice="${choice}">${escapeHtml(words[choice])}</button>`,
   );
-  return `<div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
+  return `<div class="report"><a class="quiet" href="${address(locale, REPORT_QUERY)}">${escapeHtml(words.report)}</a></div>
+<div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
 <details class="menu theme-menu"><summary aria-label="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
 <nav class="box-languages" aria-label="${languageLabel(locale)}"><details class="menu"><summary aria-label="${code} ${name}"><span class="name">${name}</span><span class="code">${code}</span><span class="icon chevron"></span></summary><div>${boxLanguageChoices(locale, links)}</div></details></nav></div>`;
 }
@@ -188,6 +197,16 @@ export function renderStartFailurePage(
   links: URLSearchParams,
 ): string {
   return renderFrame(locale, message, messageBody(message), links);
+}
+
+/** The page the header's Report a problem opens. */
+export function reportMessage(locale: SupportedLocale): BoxMessage {
+  const words = START_FAILURE_FRAME_WORDS[locale];
+  return {
+    title: words.report,
+    body: `<p>${escapeHtml(words.reportSaved)}</p>
+<div class="foot"><a class="quiet" href="${address(locale)}">${escapeHtml(words.back)}</a><a class="box-button" href="/recovery-api/report">${escapeHtml(words.download)}</a></div>`,
+  };
 }
 
 const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;

@@ -1,0 +1,157 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { LOG_FILE_NAME } from "@waitron/db";
+import {
+  builtRelease,
+  formatAbsoluteTime,
+  formatBytes,
+  type SupportedLocale,
+} from "@waitron/shared";
+import { errnoOf } from "./errno.js";
+import { HOLDER_NAMES } from "./i18n/recovery-page.js";
+import type { RecoveryDeps } from "./recovery-surface.js";
+import { redactSecrets } from "./redact-secrets.js";
+import { secretMask } from "./recovery-secrets.js";
+
+const MAX_LOG_LINES = 200;
+
+export interface LogView {
+  /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
+  hidden: boolean;
+  tail: string[];
+  /** The detail `node-entry.ts` recorded for the latest start, when that start failed. */
+  lastFailure: { at: string; detail: string } | null;
+}
+
+type BootLine = { event?: unknown; at?: unknown; detail?: unknown } & Record<string, unknown>;
+
+/** A `server.boot_*` line as `node-entry.ts` writes it, or null for any other line or a torn one. */
+function bootLine(line: string): BootLine | null {
+  if (!line.includes('"server.boot_')) return null;
+  try {
+    return JSON.parse(line) as BootLine;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Walks back to the latest start's own lines. A later `server.boot_started` with no failure after it
+ * means the latest start hung or was killed, and an older failure would describe another start.
+ */
+function lastFailureIn(lines: readonly string[]): LogView["lastFailure"] {
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const parsed = bootLine(lines[index]!);
+    if (parsed?.event === "server.boot_started") return null;
+    if (parsed?.event === "server.boot_failed" && typeof parsed.detail === "string") {
+      return { at: String(parsed.at), detail: parsed.detail };
+    }
+  }
+  return null;
+}
+
+/** A failed start's detail on lines of its own, below the rest of its record. */
+function tailLine(line: string): string {
+  const parsed = bootLine(line);
+  if (parsed?.event !== "server.boot_failed" || typeof parsed.detail !== "string") return line;
+  const { detail, ...rest } = parsed;
+  return `${JSON.stringify(rest)}\n${detail}`;
+}
+
+/**
+ * Never throws: a box that failed before it ever wrote a log still has to serve this page. Hides
+ * the log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
+ */
+export async function readLog(
+  deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">,
+): Promise<LogView> {
+  const none = { hidden: false, tail: [], lastFailure: null };
+  const hidden = { ...none, hidden: true };
+  let text: string;
+  try {
+    text = await readFile(join(deps.logDir, LOG_FILE_NAME), "utf8");
+  } catch {
+    return none;
+  }
+  let mask: ((text: string) => string) | null;
+  try {
+    mask = secretMask(await deps.knownSecrets());
+  } catch {
+    return hidden;
+  }
+  if (mask === null) return hidden;
+  // The whole text first, for a secret written across lines; each shown line again, for a detail
+  // that `JSON.parse` decoded from an escape no spelling matches (`\u0071`).
+  const lines = mask(text)
+    .split("\n")
+    .filter((line) => line !== "");
+  // Read from the whole file, so the tail's line cap cannot cut the failure off.
+  const lastFailure = lastFailureIn(lines);
+  return {
+    hidden: false,
+    tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
+    lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
+  };
+}
+
+/** `undefined` means no reader was given, so the page carries no free-space line at all. */
+export type FreeSpaceReading = number | null | undefined;
+
+export async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
+  if (deps.freeSpace === undefined) return undefined;
+  let bytes: number | null;
+  try {
+    bytes = await deps.freeSpace();
+  } catch (error) {
+    deps.log?.("warn", "recovery.free_space_unreadable", { errno: errnoOf(error) ?? null });
+    return null;
+  }
+  if (bytes === null) deps.log?.("warn", "recovery.free_space_unreadable", { errno: null });
+  return bytes;
+}
+
+export const shownTime = (at: string, locale: SupportedLocale) =>
+  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
+
+function levelLine({ state, uncounted, refusedAtStart }: RecoveryDeps): string {
+  if (state.refused === true) return "Stopped while running.";
+  if (refusedAtStart === true)
+    return "This start was refused before it began, and was not counted.";
+  if (uncounted === true) return "This start was not counted: the disk is full.";
+  return `Failed ${state.failures} times.`;
+}
+
+function* detailLines(deps: RecoveryDeps, freeBytes: FreeSpaceReading): Generator<string> {
+  const { level, lastErrorCode, lastFailureAt, holderKind, refused, refusedTriggers } = deps.state;
+  yield `Level: ${level}. ${levelLine(deps)}`;
+  if (freeBytes !== undefined) {
+    const amount = freeBytes === null ? "unknown" : formatBytes(freeBytes, "en-GB");
+    yield `Free space on the box's disk: ${amount}.`;
+  }
+  const { missing, altered } = (refused && refusedTriggers) || { missing: [], altered: [] };
+  if (missing.length > 0) yield `Missing triggers: ${missing.map(redactSecrets).join(", ")}`;
+  if (altered.length > 0) yield `Changed triggers: ${altered.map(redactSecrets).join(", ")}`;
+  if (holderKind !== undefined) yield `Stuck program: ${HOLDER_NAMES[holderKind]["en-GB"]}`;
+  const at = lastFailureAt === null ? "never" : shownTime(lastFailureAt, "en-GB");
+  yield `Last error: ${lastErrorCode ?? "none"} at ${at}`;
+  const release = builtRelease();
+  yield `Version: ${(release.bundled && release.version) || "not a release"}`;
+}
+
+/** What Waitron needs to find the fault, in English whatever the page's language. */
+export async function renderStartFailureReport(deps: RecoveryDeps): Promise<string> {
+  const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
+  const lines = ["Waitron problem report", "", ...detailLines(deps, freeBytes), ""];
+  if (log.hidden)
+    lines.push(
+      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
+    );
+  else {
+    if (log.lastFailure !== null) {
+      const { at, detail } = log.lastFailure;
+      lines.push(`Why the last start failed (${shownTime(at, "en-GB")})`, detail, "");
+    }
+    lines.push("Log tail", ...(log.tail.length === 0 ? ["(no log yet)"] : log.tail));
+  }
+  return `${lines.join("\n")}\n`;
+}

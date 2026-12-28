@@ -303,9 +303,13 @@ function postFormOver(
   });
 }
 
-function pageOver(port: number, ca: Buffer): Promise<{ status?: number; body: string }> {
+function pageOver(
+  port: number,
+  ca: Buffer,
+  path = "/",
+): Promise<{ status?: number; body: string }> {
   return new Promise((resolve, reject) => {
-    httpsGet({ host: "127.0.0.1", port, path: "/", ca, servername: "localhost" }, (res) => {
+    httpsGet({ host: "127.0.0.1", port, path, ca, servername: "localhost" }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
@@ -1181,7 +1185,8 @@ describe("a start on a real full disk", () => {
       expect(page.status).toBe(200);
       expect(page.body).toContain(TITLE);
       expect(page.body).toContain(DELETED);
-      expect(page.body).toContain("Free space on the box&#39;s disk:</dt> <dd>0 MB.");
+      const report = await pageOver(port!, ca, "/recovery-api/report");
+      expect(report.body).toContain("\nFree space on the box's disk: 0 MB.\n");
       expect(readFileSync(join(stateDir, "recovery.json"))).toEqual(stateBytes);
       expect([inodeOf(recoveryLock), inodeOf(venueLock)]).toEqual(inodes);
     } finally {

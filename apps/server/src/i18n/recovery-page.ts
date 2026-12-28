@@ -55,6 +55,7 @@ const holderCa: Record<VenueHolderKind, string> = {
   script: "un altre programa de Waitron",
 };
 
+export { HOLDER_NAMES };
 export { RECOVERY_PAGE_WORDS, FREE_SPACE, type RecoveryDetail } from "./recovery-page-details.js";
 
 /**

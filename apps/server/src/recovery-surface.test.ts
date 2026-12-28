@@ -22,6 +22,7 @@ import {
 } from "./recovery-state.js";
 import { recoveryApp, startAgainDraw, type RecoveryDeps } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
+import { reportAndPage } from "./testing/start-failure-report.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -33,9 +34,8 @@ const state = afterFailure(
   new Date(),
 );
 
-function joinedDetails(html: string): string {
-  return html.replaceAll(/<dt>([^<]*)<\/dt> <dd>([^<]*)<\/dd>/g, "<p>$1 $2</p>");
-}
+const reportOf = async (app: Pick<Hono, "request">, language?: string) =>
+  (await reportAndPage(app, language)).report;
 
 describe("recovery page idle retry", () => {
   afterEach(() => {
@@ -95,16 +95,16 @@ describe("recovery page idle retry", () => {
 });
 
 describe("recoveryApp", () => {
-  it("states the count and the last error on the page", async () => {
+  it("states the count and the last error in the report", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
       state: { ...state, lastFailureAt: new Date(2026, 9, 15, 8, 4).toISOString() },
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
     });
-    const res = await app.request("/");
-    expect(res.status).toBe(200);
-    const body = await res.text();
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.12.0-rc.1" });
+    const body = await reportOf(app).finally(() => vi.unstubAllGlobals());
+    expect(body).toContain("\nVersion: 1.12.0-rc.1\n");
     expect(body).toContain("module.config_invalid");
     expect(body).toContain("module.config_invalid at 15 Oct 2026 08:04");
     expect(body).toMatch(/failed 3 times|3 consecutive/i);
@@ -199,52 +199,47 @@ describe("recoveryApp", () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), "line-one\nline-two\n");
     const app = recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() });
-    expect(await (await app.request("/")).text()).toContain("line-two");
+    expect(await reportOf(app)).toContain("line-two");
     const empty = recoveryApp({
       knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
     });
+    expect((await empty.request("/recovery-api/report")).status).toBe(200);
     expect((await empty.request("/")).status).toBe(200);
   });
 
-  it("escapes an attacker-influenceable error code into the page — not raw HTML", async () => {
-    const xssState: RecoveryState = {
-      failures: 1,
-      level: "normal",
-      lastErrorCode: `<script>alert(1)</script>"'&`,
-      lastFailureAt: new Date().toISOString(),
-      clears: 0,
-    };
+  it("sends the report as a text file, not cached, that no browser runs", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
-      state: xssState,
-      logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
+      state: { ...state, lastErrorCode: `<script>alert(1)</script>"'&` },
+      logDir: await logWith([`<img src=x onerror="alert(1)">`]),
       onRetry: vi.fn(),
     });
-    const body = await (await app.request("/")).text();
-    expect(body).not.toContain("<script>alert(1)</script>");
-    expect(body).toContain("&lt;script&gt;alert(1)&lt;/script&gt;&quot;&#39;&amp;");
-  });
-
-  it("escapes an attacker-influenceable log line into the page — not raw HTML", async () => {
-    const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
-    await writeFile(join(logDir, "waitron.log"), `<img src=x onerror="alert(1)">\n`);
-    const app = recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() });
-    const body = await (await app.request("/")).text();
-    expect(body).not.toContain('<img src=x onerror="alert(1)">');
-    expect(body).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
+    const res = await app.request("/recovery-api/report");
+    expect(Object.fromEntries(res.headers)).toMatchObject({
+      "content-type": "text/plain; charset=UTF-8",
+      "content-disposition": 'attachment; filename="waitron-report.txt"',
+      "x-content-type-options": "nosniff",
+      "cache-control": "no-store",
+    });
+    const report = await res.text();
+    const page = await (await app.request("/")).text();
+    for (const outside of [`<script>alert(1)</script>"'&`, `<img src=x onerror="alert(1)">`]) {
+      expect(report).toContain(outside);
+      expect(page).not.toContain(outside);
+    }
   });
 });
 
 /**
- * The real error boundary, logger, sink and page. The boundary logs an `AppError`'s params into the
- * file the page tails, so what keeps a secret off this page is the convention that params never
- * carry one (`apps/server/src/errors.ts`), not the page.
+ * The real error boundary, logger, sink and report. The boundary logs an `AppError`'s params into the
+ * file the report tails, so what keeps a secret out of it is the convention that params never
+ * carry one (`apps/server/src/errors.ts`), not the report.
  */
 describe("the log tail as a second channel out of the image", () => {
-  it("renders an AppError's params, escaped, after the real error boundary logs them", async () => {
+  it("reports an AppError's params after the real error boundary logs them", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     const log = createLogger(
       createRotatingFileSink({ dir: logDir, maxBytes: 1_000_000, maxFiles: 2 }),
@@ -263,34 +258,27 @@ describe("the log tail as a second channel out of the image", () => {
     );
     expect((await api.request("/boom")).status).toBe(400);
 
-    const body = await (
-      await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/")
-    ).text();
-    expect(body).toContain("WAITRON_PROBE");
-    // Present on the page, and escaped — both halves matter. Escaped-only would pass with the tail
-    // omitted entirely; present-only would pass with the tail rendered as raw HTML.
-    expect(body).toContain("&lt;param-from-outside-the-image&gt;");
-    expect(body).not.toContain("<param-from-outside-the-image>");
+    const { report, page } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }),
+    );
+    expect(report).toContain("WAITRON_PROBE");
+    expect(report).toContain("<param-from-outside-the-image>");
+    expect(page.body).not.toContain("<param-from-outside-the-image>");
 
     // The control, in the other direction: the same state with no log to tail carries neither, so
     // the assertions above are reading the TAIL and not some other part of the page.
-    const withoutLog = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state,
-        logDir: "/nonexistent",
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
+    const { both: withoutLog } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir: "/nonexistent", onRetry: vi.fn() }),
+    );
     expect(withoutLog).not.toContain("WAITRON_PROBE");
   });
 });
 
 /**
- * One logger feeds both stdout and the `waitron.log` this page tails (`boot.ts`), so a caught
- * error's own words logged by any module reach the page. The file sink is what redacts.
+ * One logger feeds both stdout and the `waitron.log` the report tails (`boot.ts`), so a caught
+ * error's own words logged by any module reach it. The file sink is what redacts.
  */
-describe("the caught error's own words on the page", () => {
+describe("the caught error's own words in the report", () => {
   it("masks a URL password logged by any module, and keeps the installer's stdout copy", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     const stdout: string[] = [];
@@ -307,12 +295,12 @@ describe("the caught error's own words on the page", () => {
       message: "connect ECONNREFUSED smtp://mailer:hunter2@smtp.example:587",
     });
 
-    const body = await (
-      await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/")
-    ).text();
-    expect(body).not.toContain("hunter2");
-    // The control, in the other direction: the line IS on the page, masked. Without it the
-    // assertion above would pass against a page that renders no tail at all.
+    const { report: body, both } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }),
+    );
+    expect(both).not.toContain("hunter2");
+    // The control, in the other direction: the line IS in the report, masked. Without it the
+    // assertion above would pass against a report that holds no tail at all.
     expect(body).toContain("mail.send_failed");
     expect(body).toContain("smtp://mailer:***@smtp.example:587");
     // Stdout is the installer's channel and keeps the line whole: masked, a wrong password and no
@@ -374,19 +362,11 @@ const ENGLISH_CHROME = [
   "<title>Waitron did not start</title>",
   "<h1>Waitron did not start</h1>",
   '<button type="submit">Retry a normal boot</button>',
-  "<h2>Details</h2>",
-  "Log tail",
-  "Level: recovery. Failed 3 times.",
-  "(no log yet)",
 ];
 const SPANISH_CHROME = [
   "<title>Waitron no ha arrancado</title>",
   "<h1>Waitron no ha arrancado</h1>",
   '<button type="submit">Reintentar un arranque normal</button>',
-  "<h2>Detalles</h2>",
-  "Final del registro",
-  "Nivel: recuperación. Intentos fallidos: 3.",
-  "(todavía no hay registro)",
 ];
 
 describe("the page's language", () => {
@@ -429,7 +409,7 @@ describe("the page's language", () => {
 
   it("is Spanish, and only Spanish, when the browser prefers Spanish", async () => {
     const res = await pageResponse(code, { acceptLanguage: SPANISH });
-    const body = joinedDetails(await res.text());
+    const body = await res.text();
     expect(body).toContain('<html lang="es-ES">');
     for (const line of SPANISH_CHROME) expect(body).toContain(line);
     expect(body).toContain(escapeHtml(spanish.title));
@@ -452,7 +432,7 @@ describe("the page's language", () => {
   ] as const) {
     it(`is English, and only English, for ${label}`, async () => {
       const res = await pageResponse(code, acceptLanguage === undefined ? {} : { acceptLanguage });
-      const body = joinedDetails(await res.text());
+      const body = await res.text();
       expect(body).toContain('<html lang="en-GB">');
       for (const line of ENGLISH_CHROME) expect(body).toContain(line);
       expect(body).toContain(escapeHtml(english.title));
@@ -468,20 +448,18 @@ describe("the page's language", () => {
     });
   }
 
-  it("says none and never in the page's language when nothing has failed yet", async () => {
-    const app = (acceptLanguage: string) =>
+  it("reports none and never when nothing has failed yet", async () => {
+    const report = await reportOf(
       recoveryApp({
         knownSecrets: NO_SECRETS,
         state: FRESH,
         logDir: "/nonexistent",
         onRetry: vi.fn(),
-      }).request("/", {
-        headers: { "Accept-Language": acceptLanguage },
-      });
-    expect(joinedDetails(await (await app("en-GB")).text())).toContain("Last error: none at never");
-    const spanish = joinedDetails(await (await app(SPANISH)).text());
-    expect(spanish).toContain("Último error: ninguno, fecha: nunca");
-    expect(spanish).toContain("Nivel: normal. Intentos fallidos: 0.");
+      }),
+      SPANISH,
+    );
+    expect(report).toContain("Last error: none at never");
+    expect(report).toContain("Level: normal. Failed 0 times.");
   });
 
   it("links the declaration from About Waitron, in both languages", async () => {
@@ -502,8 +480,8 @@ describe("the page's language", () => {
     }
   });
 
-  // The three strings from outside the image are shown as they came, in either language.
-  it("leaves the code, the time and the log tail untranslated and escaped, in both languages", async () => {
+  // The three strings from outside the image are reported as they came.
+  it("reports the code, the time and the log tail as they came", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), `<img src=x onerror="alert(1)">\n`);
     const at = `2026-09-25T10:00:00.000Z<b>`;
@@ -519,17 +497,11 @@ describe("the page's language", () => {
       logDir,
       onRetry: vi.fn(),
     });
-    for (const [lang, acceptLanguage] of LOCALES) {
-      const body = await (
-        await app.request("/", { headers: { "Accept-Language": acceptLanguage } })
-      ).text();
-      expect(body).toContain(`<html lang="${lang}">`);
-      expect(body).toContain("&lt;script&gt;&quot;&#39;&amp;");
-      expect(body).not.toContain(`<script>"'&`);
-      expect(body).toContain("2026-09-25T10:00:00.000Z&lt;b&gt;");
-      expect(body).not.toContain("<b>");
-      expect(body).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
-      expect(body).not.toContain('<img src=x onerror="alert(1)">');
+    for (const [, language] of LOCALES) {
+      const { report, page } = await reportAndPage(app, language);
+      for (const outside of [`<script>"'&`, `${at}\n`, `\n<img src=x onerror="alert(1)">\n`])
+        expect(report).toContain(outside);
+      for (const markup of [`<script>"'&`, "<b>", "<img"]) expect(page.body).not.toContain(markup);
     }
   });
 });
@@ -984,6 +956,10 @@ describe("a start refused by a holder that stopped", () => {
       const body = await pageFor(code, kind);
       const [english] = names[kind]!;
       expect(body).toContain(escapeHtml(`The box's database is held by ${english},`));
+      const stopped = { ...state, lastErrorCode: code, holderKind: kind };
+      expect(await bodyFor("/nonexistent", undefined, stopped)).toContain(
+        `\nStuck program: ${english}\n`,
+      );
       for (const [other, [otherEnglish]] of Object.entries(names)) {
         if (other !== kind) expect(body).not.toContain(`held by ${otherEnglish},`);
       }
@@ -1177,12 +1153,11 @@ async function logWith(lines: readonly string[]): Promise<string> {
   return logDir;
 }
 
-const bodyFor = async (logDir: string, acceptLanguage = "en-GB") =>
-  await (
-    await recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }).request("/", {
-      headers: { "Accept-Language": acceptLanguage },
-    })
-  ).text();
+const bodyFor = (logDir: string, acceptLanguage?: string, shown: RecoveryState = state) =>
+  reportOf(
+    recoveryApp({ knownSecrets: NO_SECRETS, state: shown, logDir, onRetry: vi.fn() }),
+    acceptLanguage,
+  );
 
 const DETAIL = [
   "DrizzleError: Failed to run the query 'ALTER TABLE `devices` DROP COLUMN `has_cash_drawer`;'",
@@ -1191,7 +1166,7 @@ const DETAIL = [
 ].join("\n");
 
 describe("the last failed start's detail", () => {
-  it("is shown in full, line by line, under its own heading in the page's language", async () => {
+  it("is shown in full, line by line, under its own heading, in English to a Spanish browser too", async () => {
     const logDir = await logWith([
       line("server.stopped", {}, "2026-09-26T12:54:09.000Z"),
       line("server.boot_started"),
@@ -1203,10 +1178,9 @@ describe("the last failed start's detail", () => {
     ]);
     const english = await bodyFor(logDir);
     expect(english).toContain("Why the last start failed (26 Sep 2026 14:55)");
-    expect(english).toContain(escapeHtml(DETAIL));
+    expect(english).toContain(DETAIL);
     const spanish = await bodyFor(logDir, SPANISH);
-    expect(spanish).toContain("Por qué falló el último arranque (26 sep 2026 14:55)");
-    expect(spanish).toContain(escapeHtml(DETAIL));
+    expect(spanish).toBe(english);
   });
 
   it("is shown however many lines follow it, though the tail no longer reaches it", async () => {
@@ -1217,9 +1191,9 @@ describe("the last failed start's detail", () => {
       ...after,
     ]);
     const body = await bodyFor(logDir);
-    expect(body).toContain(escapeHtml(DETAIL));
+    expect(body).toContain(DETAIL);
     // The control: the failure's own line is outside the tail.
-    expect(body).not.toContain("&quot;event&quot;:&quot;server.boot_failed&quot;");
+    expect(body).not.toContain('"event":"server.boot_failed"');
   });
 
   // A start that hung or was killed records no failure; an older one would describe another start.
@@ -1235,7 +1209,7 @@ describe("the last failed start's detail", () => {
     expect(body).toContain("an older failure");
   });
 
-  it("is escaped, not rendered as HTML", async () => {
+  it("is sent as it was logged, for the report is plain text", async () => {
     const logDir = await logWith([
       line(
         "server.boot_failed",
@@ -1244,8 +1218,8 @@ describe("the last failed start's detail", () => {
       ),
     ]);
     const body = await bodyFor(logDir);
-    expect(body).toContain("Why the last start failed (no &lt;time&gt;)");
-    expect(body).not.toContain('<img src=x onerror="alert(1)">');
+    expect(body).toContain("Why the last start failed (no <time>)");
+    expect(body).toContain('<img src=x onerror="alert(1)">');
   });
 
   it("skips a torn line and a failure line with no detail, without throwing", async () => {
@@ -1255,8 +1229,7 @@ describe("the last failed start's detail", () => {
       '{"event":"server.boot_failed","detail":"torn',
     ]);
     const body = await bodyFor(logDir);
-    expect(body).toContain("Why the last start failed");
-    expect(body).toMatch(/Why the last start failed[^<]*<\/h2>\s*<pre>the real one<\/pre>/);
+    expect(body).toMatch(/Why the last start failed.*\nthe real one\n/);
   });
 
   // One JSON line with its line breaks escaped is unreadable in the tail.
@@ -1267,32 +1240,22 @@ describe("the last failed start's detail", () => {
       line("server.boot_started"),
       line("server.boot_failed", { errorCode: "unknown", detail: DETAIL }),
     ]);
-    const tail = (await bodyFor(logDir)).split("Log tail</h2>")[1]!;
+    const tail = (await bodyFor(logDir)).split("Log tail\n")[1]!;
     expect(tail).toContain("first attempt\ncaused by: A");
-    expect(tail).toContain(escapeHtml(DETAIL));
+    expect(tail).toContain(DETAIL);
     expect(tail).toContain(
-      escapeHtml(
-        JSON.stringify({
-          errorCode: "unknown",
-          at: "2026-09-26T12:55:42.275Z",
-          level: "info",
-          event: "server.boot_failed",
-        }),
-      ),
+      JSON.stringify({
+        errorCode: "unknown",
+        at: "2026-09-26T12:55:42.275Z",
+        level: "info",
+        event: "server.boot_failed",
+      }),
     );
     expect(tail).not.toContain("\\n");
   });
 
   it("is absent with no log at all", async () => {
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state,
-        logDir: "/nonexistent",
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).not.toContain("Why the last start failed");
+    expect(await bodyFor("/nonexistent")).not.toContain("Why the last start failed");
   });
 });
 
@@ -1332,15 +1295,12 @@ describe("a box the running server stopped", () => {
       onRetry: vi.fn(),
     });
 
-  it.each([
-    ["en-GB", "Level: recovery. Stopped while running.", /Failed \d+ times/],
-    [SPANISH, "Nivel: recuperación. Se detuvo mientras funcionaba.", /Intentos fallidos/],
-  ])("says it stopped while running, in place of the count (%s)", async (language, line, count) => {
-    const body = await (
-      await appFor(refused).request("/", { headers: { "Accept-Language": language } })
-    ).text();
-    expect(joinedDetails(body)).toContain(`<p>${escapeHtml(line)}</p>`);
-    expect(body).not.toMatch(count);
+  const reportFor = (current: RecoveryState) => reportOf(appFor(current));
+
+  it("says it stopped while running, in place of the count", async () => {
+    const body = await reportFor(refused);
+    expect(body).toContain("\nLevel: recovery. Stopped while running.\n");
+    expect(body).not.toMatch(/Failed \d+ times/);
   });
 
   async function bodyOf(current: RecoveryState, language = "en-GB"): Promise<string> {
@@ -1359,65 +1319,51 @@ describe("a box the running server stopped", () => {
     expect(body).not.toContain(failed);
   });
 
-  it.each([
-    [
-      "en-GB",
-      "<p>Missing triggers: sales_append_only_update</p>",
-      "<p>Changed triggers: x&lt;y</p>",
-    ],
-    [
-      SPANISH,
-      "<p>Disparadores que faltan: sales_append_only_update</p>",
-      "<p>Disparadores cambiados: x&lt;y</p>",
-    ],
-  ])(
-    "names the triggers that stopped it, under the status line (%s)",
-    async (language, missing, changed) => {
-      const body = await bodyOf(refused, language);
-      const joined = joinedDetails(body);
-      expect(joined).toContain(missing);
-      expect(joined).toContain(changed);
-      expect(joined.indexOf(missing)).toBeGreaterThan(joined.indexOf("<h2>"));
-    },
-  );
+  it("names the triggers that stopped it, under the status line", async () => {
+    expect(await reportFor(refused)).toMatch(
+      /\nLevel: .*\nMissing triggers: sales_append_only_update\nChanged triggers: x<y\n/,
+    );
+  });
 
   it("joins several names, and shows no line for an empty list", async () => {
-    const body = await bodyOf({
+    const body = await reportFor({
       ...refused,
       refusedTriggers: { missing: ["a", "b"], altered: [] },
     });
-    expect(joinedDetails(body)).toContain("<p>Missing triggers: a, b</p>");
+    expect(body).toContain("\nMissing triggers: a, b\n");
     expect(body).not.toContain("Changed triggers");
   });
 
   it("shows no names line for a refusal that recorded none", async () => {
-    const body = await bodyOf({ ...refused, refusedTriggers: undefined });
-    expect(body).toContain("<h1>Waitron stopped</h1>");
-    expect(body).not.toContain("Missing triggers");
-    expect(body).not.toContain("Changed triggers");
+    const { page, both } = await reportAndPage(appFor({ ...refused, refusedTriggers: undefined }));
+    expect(page.body).toContain("<h1>Waitron stopped</h1>");
+    expect(both).not.toContain("Missing triggers");
+    expect(both).not.toContain("Changed triggers");
   });
 
   it("masks a password in a name", async () => {
-    const body = await bodyOf({
+    const app = appFor({
       ...refused,
       refusedTriggers: { missing: ["postgres://u:secret@h/db"], altered: [] },
     });
-    expect(joinedDetails(body)).toContain("<p>Missing triggers: postgres://u:***@h/db</p>");
-    expect(body).not.toContain("secret");
+    const { report, both } = await reportAndPage(app);
+    expect(report).toContain("\nMissing triggers: postgres://u:***@h/db\n");
+    expect(both).not.toContain("secret");
   });
 
   it("masks a password in one name without swallowing the next", async () => {
-    const body = await bodyOf({
+    const app = appFor({
       ...refused,
       refusedTriggers: {
         missing: ["https://h/db?password=s", "sales_append_only_update"],
         altered: [],
       },
     });
-    expect(joinedDetails(body)).toContain(
-      "<p>Missing triggers: https://h/db?password=***, sales_append_only_update</p>",
+    const { report, both } = await reportAndPage(app);
+    expect(report).toContain(
+      "\nMissing triggers: https://h/db?password=***, sales_append_only_update\n",
     );
-    expect(body).not.toContain("password=s");
+    expect(both).not.toContain("password=s");
   });
 
   it("wraps long trigger names and scrolls long log lines inside the recovery card", async () => {
@@ -1449,17 +1395,15 @@ describe("a box the running server stopped", () => {
   });
 
   it("shows no names for a box that failed to start", async () => {
-    const body = await bodyOf({
-      ...state,
-      refusedTriggers: { missing: ["a"], altered: ["b"] },
-    });
-    expect(body).not.toContain("Missing triggers");
-    expect(body).not.toContain("Changed triggers");
+    const app = appFor({ ...state, refusedTriggers: { missing: ["a"], altered: ["b"] } });
+    const { both } = await reportAndPage(app);
+    expect(both).not.toContain("Missing triggers");
+    expect(both).not.toContain("Changed triggers");
   });
 
   it("still shows the count for a box that failed to start", async () => {
-    const body = await (await appFor(state).request("/")).text();
-    expect(joinedDetails(body)).toContain("Level: recovery. Failed 3 times.");
+    const body = await reportFor(state);
+    expect(body).toContain("Level: recovery. Failed 3 times.");
     expect(body).not.toContain("Stopped while running.");
   });
 
@@ -1491,38 +1435,17 @@ describe("the full-disk page's free space and uncounted start", () => {
     });
   }
 
-  async function bodyOf(app: Hono, acceptLanguage = "en-GB"): Promise<string> {
-    return joinedDetails(
-      await (await app.request("/", { headers: { "Accept-Language": acceptLanguage } })).text(),
-    );
-  }
+  const bodyOf = async (app: Hono) => await (await app.request("/recovery-api/report")).text();
 
-  it("shows the free space on the box's disk in each language", async () => {
-    const some = appWith({ freeSpace: async () => 1_234_567_890 });
-    expect(await bodyOf(some)).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: 1.2 GB.")}</p>`,
-    );
-    expect(await bodyOf(some)).toContain(
-      `<p>${escapeHtml("Level: recovery. Failed 0 times.")}</p>\n<p>${escapeHtml("Free space on the box's disk: 1.2 GB.")}</p>`,
-    );
-    expect(await bodyOf(some, SPANISH)).toContain(
-      `<p>${escapeHtml("Espacio libre en el disco del servidor: 1,2 GB.")}</p>`,
-    );
-    expect(await bodyOf(appWith({ freeSpace: async () => 4_321 }))).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: 4 kB.")}</p>`,
-    );
-    expect(await bodyOf(appWith({ freeSpace: async () => 0 }))).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: 0 MB.")}</p>`,
-    );
-    expect(await bodyOf(appWith({ freeSpace: async () => 300_000_000 }))).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: 300 MB.")}</p>`,
-    );
-    const unknown = appWith({ freeSpace: async () => null });
-    expect(await bodyOf(unknown)).toContain(
-      `<p>${escapeHtml("Free space on the box's disk: unknown.")}</p>`,
-    );
-    expect(await bodyOf(unknown, SPANISH)).toContain(
-      `<p>${escapeHtml("Espacio libre en el disco del servidor: desconocido.")}</p>`,
+  it.each([
+    [1_234_567_890, "1.2 GB"],
+    [4_321, "4 kB"],
+    [0, "0 MB"],
+    [300_000_000, "300 MB"],
+    [null, "unknown"],
+  ])("shows the free space on the box's disk under the status line (%s)", async (bytes, shown) => {
+    expect(await bodyOf(appWith({ freeSpace: async () => bytes }))).toContain(
+      `\nLevel: recovery. Failed 0 times.\nFree space on the box's disk: ${shown}.\n`,
     );
   });
 
@@ -1532,35 +1455,32 @@ describe("the full-disk page's free space and uncounted start", () => {
       .mockResolvedValueOnce(5_000_000)
       .mockResolvedValueOnce(9_000_000);
     const app = appWith({ freeSpace });
-    expect(await bodyOf(app)).toContain(escapeHtml("Free space on the box's disk: 5 MB."));
-    expect(await bodyOf(app)).toContain(escapeHtml("Free space on the box's disk: 9 MB."));
+    expect(await bodyOf(app)).toContain("Free space on the box's disk: 5 MB.");
+    expect(await bodyOf(app)).toContain("Free space on the box's disk: 9 MB.");
     expect(freeSpace).toHaveBeenCalledTimes(2);
   });
 
-  it("still serves the page when reading free space fails", async () => {
+  it("still serves the report when reading free space fails", async () => {
     const app = appWith({ freeSpace: () => Promise.reject(new Error("statfs failed")) });
-    const res = await app.request("/");
+    const res = await app.request("/recovery-api/report");
     expect(res.status).toBe(200);
-    expect(joinedDetails(await res.text())).toContain(
-      escapeHtml("Free space on the box's disk: unknown."),
-    );
+    expect(await res.text()).toContain("Free space on the box's disk: unknown.");
   });
 
-  it("logs a free-space read that fails or finds nothing, and serves the same page", async () => {
-    const quiet = await (await appWith({ freeSpace: async () => null }).request("/")).text();
+  it("logs a free-space read that fails or finds nothing, and serves the same report", async () => {
+    const quiet = await bodyOf(appWith({ freeSpace: async () => null }));
     const log = vi.fn();
     const failing = appWith({
       freeSpace: () => Promise.reject(Object.assign(new Error("statfs failed"), { code: "EIO" })),
       log,
     });
-    const res = await failing.request("/");
+    const res = await failing.request("/recovery-api/report");
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(quiet);
     expect(log).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", { errno: "EIO" });
 
     const nothing = vi.fn();
-    const unknown = await appWith({ freeSpace: async () => null, log: nothing }).request("/");
-    expect(await unknown.text()).toBe(quiet);
+    expect(await bodyOf(appWith({ freeSpace: async () => null, log: nothing }))).toBe(quiet);
     expect(nothing).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", {
       errno: null,
     });
@@ -1571,9 +1491,8 @@ describe("the full-disk page's free space and uncounted start", () => {
   });
 
   it("shows no free-space line when none is given", async () => {
-    const english = await pageFor("storage.disk_full");
-    const spanish = await pageFor("storage.disk_full", undefined, SPANISH);
-    for (const body of [english, spanish]) {
+    for (const language of ["en-GB", SPANISH]) {
+      const { both: body } = await reportAndPage(appWith({}), language);
       expect(body).not.toContain("Free space");
       expect(body).not.toContain("Espacio libre");
     }
@@ -1595,18 +1514,10 @@ describe("the full-disk page's free space and uncounted start", () => {
     ]);
   });
 
-  it("says a start that could not be counted was not counted, in both languages", async () => {
-    const app = appWith({ uncounted: true });
-    const english = await bodyOf(app);
-    expect(english).toContain(
-      `<p>${escapeHtml("Level: recovery. This start was not counted: the disk is full.")}</p>`,
-    );
+  it("says a start that could not be counted was not counted", async () => {
+    const english = await bodyOf(appWith({ uncounted: true }));
+    expect(english).toContain("\nLevel: recovery. This start was not counted: the disk is full.\n");
     expect(english).not.toContain("Failed 0 times");
-    const spanish = await bodyOf(app, SPANISH);
-    expect(spanish).toContain(
-      `<p>${escapeHtml("Nivel: recuperación. Este arranque no se ha contado: el disco está lleno.")}</p>`,
-    );
-    expect(spanish).not.toContain("Intentos fallidos: 0");
     const refused = appWith({ uncounted: true }, { ...diskFull, refused: true });
     const stopped = await bodyOf(refused);
     expect(stopped).toContain("Stopped while running.");
@@ -1672,18 +1583,16 @@ describe("a start refused before it began", () => {
     },
   ] as const;
 
-  async function refusedPage(code: string, acceptLanguage: string): Promise<string> {
-    const app = recoveryApp({
+  const refusedApp = (code: string) =>
+    recoveryApp({
       knownSecrets: NO_SECRETS,
       state: { ...FRESH, level: "recovery", lastErrorCode: code },
       logDir: "/nonexistent",
       onRetry: vi.fn(),
       refusedAtStart: true,
     });
-    return await (
-      await app.request("/", { headers: { "Accept-Language": acceptLanguage } })
-    ).text();
-  }
+  const refusedPage = async (code: string, language: string) =>
+    (await reportAndPage(refusedApp(code), language)).page.body;
 
   it.each(ROWS)("names $code in both languages", async (row) => {
     for (const [lang, acceptLanguage] of LOCALES) {
@@ -1696,17 +1605,13 @@ describe("a start refused before it began", () => {
   it.each(ROWS)(
     "says a refused $code start was not counted, and never mentions the disk",
     async (row) => {
-      const english = await refusedPage(row.code, "en-GB");
-      expect(joinedDetails(english)).toContain(
-        `<p>${escapeHtml("Level: recovery. This start was refused before it began, and was not counted.")}</p>`,
+      const { report, both: english } = await reportAndPage(refusedApp(row.code));
+      expect(report).toContain(
+        "\nLevel: recovery. This start was refused before it began, and was not counted.\n",
       );
       expect(english).not.toContain("Failed 0 times");
       expect(english).not.toMatch(/disk/i);
       const spanish = await refusedPage(row.code, SPANISH);
-      expect(joinedDetails(spanish)).toContain(
-        `<p>${escapeHtml("Nivel: recuperación. Este arranque se rechazó antes de empezar y no se ha contado.")}</p>`,
-      );
-      expect(spanish).not.toContain("Intentos fallidos: 0");
       expect(spanish).not.toMatch(/disco/i);
     },
   );

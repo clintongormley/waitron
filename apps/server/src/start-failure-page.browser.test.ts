@@ -3,7 +3,9 @@ import { TLSSocket } from "node:tls";
 import { chromium, type BrowserContextOptions } from "playwright";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AppError } from "@waitron/shared";
+import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp, type RecoveryDeps } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
@@ -99,6 +101,26 @@ it("keeps the open address when a language is chosen", async () => {
   expect(await page.getByRole("link", { name: "Acerca de Waitron" }).count()).toBe(1);
 });
 
+it("saves the report from its own page, in the language of the page it was opened from", async () => {
+  const words = START_FAILURE_FRAME_WORDS["es-ES"];
+  const phone = { viewport: { width: 390, height: 844 } };
+  const { page, root } = await open("/?box-language=es-ES", {}, phone);
+  const report = page.getByRole("link", { name: words.report });
+  await report.click();
+  expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(words.report);
+  expect([await root.getAttribute("lang"), await page.locator("form").count()]).toEqual([
+    "es-ES",
+    0,
+  ]);
+  expect(await root.evaluate((el) => el.scrollWidth)).toBe(390);
+  const saved = page.waitForEvent("download");
+  await page.getByRole("link", { name: words.download }).click();
+  expect((await saved).suggestedFilename()).toBe("waitron-report.txt");
+  await page.getByRole("link", { name: words.back }).click();
+  expect(await page.title()).toBe(RECOVERY_PAGE_WORDS["es-ES"].heading);
+  expect(await root.getAttribute("lang")).toBe("es-ES");
+});
+
 it("keeps Dark after a reload, until Follow device", async () => {
   const { page, theme, root } = await open();
   const choose = async (name: string) => {
@@ -162,6 +184,9 @@ it("changes language after a wrong password and after the choice is done", async
   expect(await root.getAttribute("lang")).toBe("es-ES");
   expect(await page.getByText(es.wrongPassword, { exact: true }).isVisible()).toBe(true);
   expect(await language().innerText()).toBe("Español");
+  expect(
+    await page.getByRole("link", { name: START_FAILURE_FRAME_WORDS["es-ES"].report }).count(),
+  ).toBe(1);
   expect(await language().evaluate((el) => el === document.activeElement)).toBe(true);
   await theme().click();
   expect(await page.locator(".theme-menu [aria-pressed=true]").innerText()).toBe("Oscuro");

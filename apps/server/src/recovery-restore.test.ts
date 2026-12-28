@@ -369,7 +369,9 @@ it("keeps the recovery page usable when the restore folder cannot be read", asyn
   const answer = await f.request("/");
   expect(answer.status).toBe(200);
   const body = await answer.text();
-  expect(body).toContain("restore.flow_unreadable");
+  expect(await (await f.request("/recovery-api/report")).text()).toContain(
+    "restore.flow_unreadable",
+  );
   expect(body).toContain('action="/recovery-api/retry"');
   expect(body).not.toContain('name="password"');
 });

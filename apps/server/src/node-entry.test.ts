@@ -50,6 +50,7 @@ import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
+import { reportAndPage } from "./testing/start-failure-report.js";
 import {
   MASKED_NOTES,
   PLANTED_SECRETS,
@@ -883,12 +884,12 @@ describe("runEntry", () => {
     const d = deps({ stateDir, readRecoveryState, serveRecovery });
     await runEntry(d);
     expect(d.startServer).not.toHaveBeenCalled();
-    const page = await (await serveRecovery.mock.calls[0]![0].request("/")).text();
-    expect(page).toContain(
+    const { page, report } = await reportAndPage(serveRecovery.mock.calls[0]![0]);
+    expect(page.body).toContain(
       escapeHtml(OPERATOR_WORDS["append_only.triggers_changed"]!["en-GB"].title),
     );
-    expect(page).toContain("<h1>Waitron stopped</h1>");
-    expect(page).toContain("<dt>Missing triggers:</dt> <dd>sales_append_only_delete</dd>");
+    expect(page.body).toContain("<h1>Waitron stopped</h1>");
+    expect(report).toContain("\nMissing triggers: sales_append_only_delete\n");
   });
 
   it("passes the server's OWN migrations root, never the bundle-relative null", async () => {
@@ -1294,28 +1295,21 @@ describe("runEntry", () => {
     ).rejects.toThrow();
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).toContain("provisioning.database_ahead");
-    expect(body).toContain("This box&#39;s database was set up by a different version");
-    expect(body).toContain(
-      "params: {&quot;set&quot;:&quot;core&quot;,&quot;unknownMigrations&quot;",
+    const { page, report } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
     );
+    expect(report).toContain("provisioning.database_ahead");
+    expect(page.body).toContain("This box&#39;s database was set up by a different version");
+    expect(report).toContain('params: {"set":"core","unknownMigrations"');
     // The control: with no log file, only the recorded code and its curated line remain.
-    const withoutLog = await (
-      await recoveryApp({
+    const { both: withoutLog } = await reportAndPage(
+      recoveryApp({
         knownSecrets: NO_SECRETS,
         state: persisted,
         logDir: "/nonexistent",
         onRetry: vi.fn(),
-      }).request("/")
-    ).text();
+      }),
+    );
     expect(withoutLog).not.toContain("deadbeefhash");
 
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
@@ -1372,17 +1366,12 @@ describe("runEntry", () => {
 
     // The PROBE: the state the page will render, with the log the entry wrote, rendered.
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).not.toContain("hunter2");
-    // Present, masked: without this the line above would pass against a page showing no detail.
-    expect(body).toContain("https://waitron:***@bucket.example:9000/waitron");
+    const { report, both } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
+    );
+    expect(both).not.toContain("hunter2");
+    // Present, masked: without this the line above would pass against a report with no detail.
+    expect(report).toContain("https://waitron:***@bucket.example:9000/waitron");
 
     // The CONTROL, in the other direction: the same failure DOES reach the installer, scrubbed.
     // Without it, a page that rendered nothing at all would pass the assertions above.
@@ -1391,7 +1380,7 @@ describe("runEntry", () => {
     expect(reported).not.toContain("hunter2");
   });
 
-  it("serves the page with every secret in its environment and state folder masked, in the tail and the failed start's detail", async () => {
+  it("serves the page and its report with every secret in its environment and state folder masked, in the tail and the failed start's detail", async () => {
     const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-state-"));
     onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
     const baseEnv = {
@@ -1424,10 +1413,10 @@ describe("runEntry", () => {
         return Promise.resolve(undefined);
       },
     });
-    const body = await (await served!.request("/")).text();
+    const { report: body, both } = await reportAndPage(served!);
 
-    for (const spelling of plantedSpellings()) expect(body).not.toContain(spelling);
-    // The control, in the other direction: each line IS on the page, masked.
+    for (const spelling of plantedSpellings()) expect(both).not.toContain(spelling);
+    // The control, in the other direction: each line IS in the report, masked.
     for (const words of MASKED_NOTES) expect(body).toContain(words);
     expect(body).toContain("Why the last start failed");
     expect(body).toContain("start failed: admin *** end");

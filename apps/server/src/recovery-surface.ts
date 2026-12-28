@@ -21,11 +21,8 @@ import {
   renderRestoreDiscard,
   type RestoreRecoveryDeps,
 } from "./recovery-restore.js";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { Hono } from "hono";
-import { formatAbsoluteTime, formatBytes, type SupportedLocale } from "@waitron/shared";
-import { LOG_FILE_NAME } from "@waitron/db";
+import { formatBytes, type SupportedLocale } from "@waitron/shared";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
@@ -38,14 +35,25 @@ import {
   type OperatorWords,
   type RecoveryDetail,
 } from "./i18n/recovery-page.js";
-import { errnoOf } from "./errno.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
-import { renderBoxFormAnswer, renderStartFailurePage } from "./start-failure-page.js";
+import {
+  REPORT_QUERY,
+  renderBoxFormAnswer,
+  renderStartFailurePage,
+  reportMessage,
+} from "./start-failure-page.js";
 import { redactSecrets } from "./redact-secrets.js";
-import { secretMask } from "./recovery-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
+import {
+  readFreeSpace,
+  readLog,
+  renderStartFailureReport,
+  shownTime,
+  type FreeSpaceReading,
+  type LogView,
+} from "./start-failure-report.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
 import type { StartReports } from "./start-reports.js";
 import {
@@ -62,7 +70,6 @@ import {
 
 export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 
-const MAX_LOG_LINES = 200;
 const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-form">';
 /** Puts HTML right above and right below the retry form of a page that has one. */
 function aroundRetryForm(body: string, { above = "", below = "" }): string {
@@ -131,83 +138,6 @@ export interface RecoveryDeps {
   };
 }
 
-interface LogView {
-  /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
-  hidden: boolean;
-  tail: string[];
-  /** The detail `node-entry.ts` recorded for the latest start, when that start failed. */
-  lastFailure: { at: string; detail: string } | null;
-}
-
-type BootLine = { event?: unknown; at?: unknown; detail?: unknown } & Record<string, unknown>;
-
-/** A `server.boot_*` line as `node-entry.ts` writes it, or null for any other line or a torn one. */
-function bootLine(line: string): BootLine | null {
-  if (!line.includes('"server.boot_')) return null;
-  try {
-    return JSON.parse(line) as BootLine;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Walks back to the latest start's own lines. A later `server.boot_started` with no failure after it
- * means the latest start hung or was killed, and an older failure would describe another start.
- */
-function lastFailureIn(lines: readonly string[]): LogView["lastFailure"] {
-  for (let index = lines.length - 1; index >= 0; index -= 1) {
-    const parsed = bootLine(lines[index]!);
-    if (parsed?.event === "server.boot_started") return null;
-    if (parsed?.event === "server.boot_failed" && typeof parsed.detail === "string") {
-      return { at: String(parsed.at), detail: parsed.detail };
-    }
-  }
-  return null;
-}
-
-/** A failed start's detail on lines of its own, below the rest of its record. */
-function tailLine(line: string): string {
-  const parsed = bootLine(line);
-  if (parsed?.event !== "server.boot_failed" || typeof parsed.detail !== "string") return line;
-  const { detail, ...rest } = parsed;
-  return `${JSON.stringify(rest)}\n${detail}`;
-}
-
-/**
- * Never throws: a box that failed before it ever wrote a log still has to serve this page. Hides
- * the log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
- */
-async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
-  const none = { hidden: false, tail: [], lastFailure: null };
-  const hidden = { ...none, hidden: true };
-  let text: string;
-  try {
-    text = await readFile(join(deps.logDir, LOG_FILE_NAME), "utf8");
-  } catch {
-    return none;
-  }
-  let mask: ((text: string) => string) | null;
-  try {
-    mask = secretMask(await deps.knownSecrets());
-  } catch {
-    return hidden;
-  }
-  if (mask === null) return hidden;
-  // The whole text first, for a secret written across lines; each shown line again, for a detail
-  // that `JSON.parse` decoded from an escape no spelling matches (`\u0071`).
-  const lines = mask(text)
-    .split("\n")
-    .filter((line) => line !== "");
-  // Read from the whole file, so the tail's line cap cannot cut the failure off.
-  const lastFailure = lastFailureIn(lines);
-  return {
-    hidden: false,
-    tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
-    lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
-  };
-}
-
 /**
  * `Object.hasOwn`: the code comes from a file on the box, and a code of `toString` would otherwise
  * find an inherited function and crash the one page a failed box can still serve.
@@ -240,22 +170,6 @@ function triggerRows(
   return lines.map(detailRow).join("");
 }
 
-/** `undefined` means no reader was given, so the page carries no free-space line at all. */
-type FreeSpaceReading = number | null | undefined;
-
-async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
-  if (deps.freeSpace === undefined) return undefined;
-  let bytes: number | null;
-  try {
-    bytes = await deps.freeSpace();
-  } catch (error) {
-    deps.log?.("warn", "recovery.free_space_unreadable", { errno: errnoOf(error) ?? null });
-    return null;
-  }
-  if (bytes === null) deps.log?.("warn", "recovery.free_space_unreadable", { errno: null });
-  return bytes;
-}
-
 function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string {
   if (bytes === undefined) return "";
   const page = RECOVERY_PAGE_WORDS[locale];
@@ -269,9 +183,6 @@ async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: Supp
     lines.push(RECOVERY_PAGE_WORDS[locale].reportSent);
   return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
 }
-const shownTime = (at: string, locale: SupportedLocale) =>
-  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
-
 async function renderPage(
   deps: RecoveryDeps,
   log: LogView,
@@ -540,6 +451,14 @@ export function recoveryApp(deps: RecoveryDeps) {
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
     const secure = isSecure(c);
+    if (c.req.query(REPORT_QUERY) !== undefined)
+      return c.html(
+        renderStartFailurePage(
+          locale,
+          reportMessage(locale),
+          new URLSearchParams({ [REPORT_QUERY]: "" }),
+        ),
+      );
     const goingBack = failedStart !== undefined && c.req.query(GO_BACK_QUERY) !== undefined;
     const page = await (goingBack ? drawGoBack : draw)({
       locale,
@@ -574,6 +493,14 @@ export function recoveryApp(deps: RecoveryDeps) {
 
   if (deps.restore !== undefined)
     mountRestoreDiscard(app, deps.restore, formAnswer(withBookings(drawRestore)), deps.log);
+
+  app.get("/recovery-api/report", async (c) =>
+    c.text(await renderStartFailureReport(deps), 200, {
+      "Cache-Control": "no-store",
+      "Content-Disposition": 'attachment; filename="waitron-report.txt"',
+      "X-Content-Type-Options": "nosniff",
+    }),
+  );
 
   // Named one by one, to leave out the clear count and the trigger names.
   app.get("/recovery-api/status", (c) => {
