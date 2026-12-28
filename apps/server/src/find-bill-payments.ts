@@ -58,10 +58,11 @@ export async function paymentRows(
     ${!found ? sql`or waitron_search_rank(${query.q},wo.label,p.name,${tableNames},cast(wo.order_number as text),s.counterparty_legal_name,cast(s.invoice_number as text)) is not null` : sql.empty()})`;
   const at = sql`coalesce(pay.provider_checkout_started_at,
     case when pay.settled_at is not null and pay.resolution_outcome is not null then pay.created_at else pay.settled_at end,c.at)`;
-  const limit = query.type === "payments" && !dates;
+  const limit = !dates;
   const exact = new Set(found?.exact);
   const ordered = sql`${at} desc,c.id desc`;
-  const includeExact = limit && exact.size > 0;
+  const includeExact = limit && query.type === "payments" && exact.size > 0;
+  const advances = sql`(select a.advance_sale_id from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where bp.method <> 'booking_advance')`;
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
   const charges = (ids?: SQL) => sql`with charges as (
     select b.id,b.working_order_id as workingOrderId, coalesce(t.sale_id,a.advance_sale_id,s.id) as saleId,
@@ -76,31 +77,28 @@ export async function paymentRows(
     select t.id,s.working_order_id,t.sale_id,t.amount,t.tip_amount,t.method,'received',
       t.settled_at,s.operator_id,null from tenders t join sales s on s.id=t.sale_id
     where ${ids ? sql`t.id in ${ids} and` : sql.empty()} t.bill_payment_id is null and t.method <> 'deferred'
-      and not exists(select 1 from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where a.advance_sale_id=t.sale_id and bp.method <> 'booking_advance')
+      and t.sale_id not in ${advances}
   )`;
   const card = sql`left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
     (c.link is null and pay.bill_payment_id is null and pay.sale_id=c.saleId and pay.state in ('captured','refunded','partially_refunded')))`;
   const dateFilter = dates
     ? sql`and ${at} >= ${dates.startAt} and ${at} < ${dates.endAt}`
     : sql.empty();
-  const numeric = found && !visits?.length && !exact.size && (amount !== undefined || digits);
-  const batch = limit && (!query.q || near || numeric);
-  let times: SQL | undefined;
-  if (near && !dates && !batch) {
-    // All possible charge times, before the joins that choose which one a row shows.
-    const moments = await tx.execute<{ moment: string }>(sql`
-      select settled_at as moment from tenders
-      union select coalesce(received_at,created_at) from bill_payments
-      union select coalesce(provider_checkout_started_at,
-        case when resolution_outcome is not null then created_at else settled_at end)
-        from payments where provider_checkout_started_at is not null or settled_at is not null`);
-    times = idSet(moments.rows.map((r) => r.moment).filter(near));
-  }
+  const numeric = amount !== undefined || digits;
+  const batch = limit && (!query.q || near || found || query.type === "all");
+  const scope = inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`;
+  const staff = query.staffId ? sql`and c.staffId=${query.staffId}` : sql.empty();
+  const statusFilter =
+    query.status === "outside"
+      ? sql`and pay.provider='manual' and c.state='received'`
+      : query.status
+        ? sql`and c.state=${query.status}`
+        : sql.empty();
   const read = (ids?: SQL) =>
     tx.execute<Charge>(sql`${charges(ids)}
   ${includeExact ? sql`select * from (` : sql.empty()}
   select ${includeExact ? sql`row_number() over (order by ${ordered}) as position,` : sql.empty()} c.id,c.workingOrderId,c.saleId,c.state,c.method,${at} as at,c.staffId,u.display_name as name,
-    coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,wo.status='abandoned' as abandoned,
+    coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,wo.status='abandoned' and wo.merged_into_bill_id is null as abandoned,
     cast(c.amount as text) as amount,cast(c.tip as text) as tip,
     cast(s.total + ${deductedBySql(sql`s.id`)} as text) as total,
     ${
@@ -115,10 +113,9 @@ export async function paymentRows(
   left join parties p on p.id=wo.party_id left join dining_tables dt on dt.id=wo.delivery_table_id
   left join persons u on u.id=c.staffId
   ${card}
-  where (${match}) and ${inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`}
-    ${dateFilter} ${times ? sql`and ${at} in ${times}` : sql.empty()}
-    ${query.staffId ? sql`and c.staffId=${query.staffId}` : sql.empty()}
-    ${query.status === "outside" ? sql`and pay.provider='manual' and c.state='received'` : query.status ? sql`and c.state=${query.status}` : sql.empty()}
+  where (${match}) and ${scope}
+    ${dateFilter}
+    ${staff} ${statusFilter}
     ${
       includeExact
         ? sql`) where position <= ${MOST_FOUND + 1} or saleId in ${idSet([...exact])} order by position`
@@ -127,32 +124,44 @@ export async function paymentRows(
           : sql.empty()
     }`);
   let rows: Charge[] = [];
-  if (batch) {
+  if (
+    batch &&
+    (query.staffId ||
+      inZones ||
+      query.status === "outside" ||
+      visits?.length ||
+      exact.size ||
+      (query.q && !near && !numeric))
+  ) {
+    // When a number also matches a visit, keep both ways of finding it before the cut.
+    const selected = await tx.execute<{ id: string }>(sql`${charges()}
+      ${includeExact ? sql`select id from (` : sql.empty()}
+      select c.id,c.saleId ${includeExact ? sql`,row_number() over (order by ${ordered}) as position` : sql.empty()}
+      from charges c ${card}
+      where (${match}) and ${scope} ${staff} ${statusFilter}
+      ${includeExact ? sql`) where position <= ${MOST_FOUND + 1} or saleId in ${idSet([...exact])}` : sql`order by ${ordered} limit ${MOST_FOUND + 1}`}`);
+    rows = (await read(idSet(selected.rows.map((row) => row.id)))).rows;
+  } else if (batch) {
     // Use the time shown on the card, even when the answer came on another day.
-    const onlyReceived = !query.status || query.status === "received" || query.status === "outside";
-    const state =
-      query.status && query.status !== "outside" ? sql`and state=${query.status}` : sql.empty();
+    const onlyReceived = !query.status || query.status === "received";
+    const state = query.status ? sql`and state=${query.status}` : sql.empty();
     const candidates = sql`with cards as (
       select id,id as link,null as saleId,method,coalesce(received_at,created_at) as at,
         ${receivedBeforeTip(sql`b`)} + tip as amount from bill_payments b where method='card' ${state}
-      union all select id,null,sale_id,method,settled_at,amount from tenders where ${onlyReceived ? sql`1` : sql`0`} and method='card' and bill_payment_id is null
+      union all select id,null,sale_id,method,settled_at,amount from tenders where ${onlyReceived ? sql`1` : sql`0`} and method='card' and bill_payment_id is null and sale_id not in ${advances}
     )
     select id,settled_at as moment from tenders
-      where ${onlyReceived && query.status !== "outside" ? sql`1` : sql`0`} and method not in ('deferred','card') and bill_payment_id is null
+      where ${onlyReceived ? sql`1` : sql`0`} and method not in ('deferred','card') and bill_payment_id is null and sale_id not in ${advances}
       ${numeric ? sql`and amount=${amount ?? null}` : sql.empty()}
     union all select id,coalesce(received_at,created_at) from bill_payments b where method not in ('booking_advance','card') ${state}
       ${numeric ? sql`and ${receivedBeforeTip(sql`b`)} + tip=${amount ?? null}` : sql.empty()}
     union all select c.id,${at} from cards c ${card} ${numeric ? sql`where ${direct}` : sql.empty()}`;
-    const size = MOST_FOUND + 100;
-    for (let offset = 0; rows.length <= MOST_FOUND; offset += size) {
-      const result = await tx.execute<{ id: string }>(
-        sql`${candidates} order by moment desc,id desc limit ${size} offset ${offset}`,
-      );
-      if (result.rows.length)
-        rows.push(...(await read(idSet(result.rows.map((row) => row.id)))).rows);
-      if (result.rows.length < size) break;
-    }
+    const result = await tx.execute<{ id: string }>(
+      sql`${candidates} order by moment desc,id desc limit ${MOST_FOUND + 1}`,
+    );
+    if (result.rows.length) rows = (await read(idSet(result.rows.map((row) => row.id)))).rows;
   } else rows = (await read()).rows;
+  if (limit && query.type === "all") rows = rows.slice(0, MOST_FOUND);
   const independent = new Set(visits);
   return rows.flatMap((row) => {
     const issuedAt = row.at;

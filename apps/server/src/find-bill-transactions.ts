@@ -380,7 +380,8 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
 /** False of a row `r` that only belongs to the same visit as what the amount typed found. */
 const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
   found?.cardSales
-    ? sql`(r.kind='refund' or r.sale_id not in (select advance_sale_id from bill_advances) or r.sale_id in ${found.cardSales} or ${amountMatch} is not null)`
+    ? sql`(r.kind='refund' or not exists(
+        select 1 from invoice_scope g join bill_advances a on a.advance_sale_id=g.source_sale_id where g.sale_id=r.sale_id) or r.sale_id in ${found.cardSales} or ${amountMatch} is not null)`
     : found?.unlessAmount === undefined
       ? sql`1`
       : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
@@ -397,6 +398,7 @@ async function newestFound(
   filter: SQL = sql`1`,
   query?: TransactionsQuery,
   times?: SQL,
+  recentRefunds?: SQL,
 ) {
   const exact = found?.exact ?? [];
   const paid = query?.type === "paid";
@@ -410,6 +412,7 @@ async function newestFound(
         ${staff ? sql`and s.operator_id = ${staff}` : sql.empty()}
       union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
         left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed'
+          ${recentRefunds ? sql`and r.id in ${recentRefunds}` : sql.empty()}
           ${staff ? sql`and r.requested_by = ${staff}` : sql.empty()})
         ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`;
   const kept: { id: string; sale_id: string }[] = [];
@@ -574,7 +577,24 @@ export async function readMixedTransactions<
   const excess = overpaid ? keptTipRelation(inZones, await openExcess(tx, clock, now)) : undefined;
   const filter = filtered(query, dates, clock);
   let times: SQL | undefined;
-  if (near) {
+  let recentRefunds: SQL | undefined;
+  let moreRefunds = false;
+  if (near && !dates && (query.type === "refund" || (mixed && !query.type))) {
+    const { rows } = await tx.execute<{ id: string; at: string }>(sql`
+      select r.id,r.completed_at as at from refunds r left join bill_payments bp on bp.id=r.bill_payment_id
+      where r.state='completed' and ${refundedSale} is not null
+      ${query.staffId ? sql`and r.requested_by=${query.staffId}` : sql.empty()}
+      ${inZones ? sql`and ${saleScopeInZones(refundedSale, inZones)}` : sql.empty()}
+      order by r.completed_at desc,r.id desc limit ${MOST_FOUND + 1}`);
+    moreRefunds = limitPayments && rows.length > MOST_FOUND;
+    recentRefunds = idSet(
+      rows
+        .slice(0, MOST_FOUND)
+        .filter((row) => near(row.at))
+        .map((row) => row.id),
+    );
+  }
+  if (near && !(recentRefunds && query.type === "refund")) {
     const source = excess
       ? sql`${excess} select issued_at as at from transactions`
       : query.type === "refund"
@@ -587,7 +607,17 @@ export async function readMixedTransactions<
   }
   const newest =
     (mixed || query.type === "paid") && dates === null && (near || found || !query.q)
-      ? await newestFound(tx, found, amountMatch, byPayment, inZones, filter, query, times)
+      ? await newestFound(
+          tx,
+          found,
+          amountMatch,
+          byPayment,
+          inZones,
+          filter,
+          query,
+          times,
+          recentRefunds,
+        )
       : found === undefined ||
           dates !== null ||
           query.type !== undefined ||
@@ -613,13 +643,14 @@ export async function readMixedTransactions<
   if (query.type === "refund" && !dates) {
     const { rows } = await tx.execute<{ id: string }>(sql`
       select ${refundedSale} as id from refunds r left join bill_payments bp on bp.id=r.bill_payment_id
-      where r.state='completed' ${saleIds ? sql`and ${refundedSale} in ${saleIds}` : sql.empty()}`);
+      where r.state='completed' ${recentRefunds ? sql`and r.id in ${recentRefunds}` : sql.empty()} ${saleIds ? sql`and ${refundedSale} in ${saleIds}` : sql.empty()}`);
     saleIds = idSet(rows.map((row) => row.id));
   }
   const relation = excess
     ? excess
     : findTransactionsRelation(inZones, {
         byPayment,
+        ...(recentRefunds ? { refunds: sql`r.id in ${recentRefunds}` } : {}),
         ...(dates !== null ? await idsWithin(tx, dates, byPayment, found?.all) : { saleIds }),
         columns: [
           "kind",
@@ -757,7 +788,7 @@ export async function readMixedTransactions<
   return {
     rows: keys.map((key) => (key.kind === "live" ? open[key.saleId]! : projected[index++]!)),
     total,
-    ...(newest?.more || (limitPayments && counted[0]!.total > MOST_FOUND)
+    ...(moreRefunds || newest?.more || (limitPayments && counted[0]!.total > MOST_FOUND)
       ? { more: true as const }
       : {}),
     page: query.page,

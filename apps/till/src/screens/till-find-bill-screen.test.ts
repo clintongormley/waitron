@@ -2715,6 +2715,11 @@ it("refreshes unanswered payments while the list stays open", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
+  await pick(el, "kind", "any");
+  await ready(el);
+  const any = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(any);
   await pick(el, "kind", "payments");
   await ready(el);
   const reads = requests(fetcher).length;
@@ -2727,6 +2732,19 @@ it("refreshes unanswered payments while the list stays open", async () => {
   expect(pending()).toHaveLength(1);
   await vi.advanceTimersByTimeAsync(15000);
   await vi.waitFor(() => expect(pending().length).toBeGreaterThan(1));
+  await ready(el);
+  await pick(el, "status", "refund");
+  await ready(el);
+  const refunds = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(refunds);
+  await pick(el, "status", "received");
+  await ready(el);
+  await choose(el, "today");
+  await ready(el);
+  const today = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(requests(fetcher).length).toBeGreaterThan(today));
 });
 
 it("refreshes Bills at Any status while the list stays open", async () => {

@@ -225,11 +225,12 @@ export class TillFindBillScreen extends LitElement {
       if (
         (!changed && live?.up) ||
         (!this.#openOnly &&
-          this.kind !== "any" &&
           this.kind !== "bills" &&
           this.kind !== "pending" &&
           (this.#shownPreset === "any" ||
-            (billQuery(this.kind).type !== "payments" && this.kind !== "refund"))) ||
+            (this.kind !== "any" &&
+              billQuery(this.kind).type !== "payments" &&
+              this.kind !== "refund"))) ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||
