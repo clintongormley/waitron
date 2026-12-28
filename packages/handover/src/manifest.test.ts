@@ -47,6 +47,7 @@ describe("the node-local manifest", () => {
       "spare-space|state|destination-owned",
       "spare-space.released|state|destination-owned",
       "admin-shutdown.json|state|destination-owned",
+      "backup-confirmation.json|state|destination-owned",
       "backup-download.json|state|destination-owned",
       "backup-room-note.json|state|source-only",
       "backup-room-start-deleted.json|state|destination-owned",
