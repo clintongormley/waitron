@@ -839,12 +839,21 @@ it("refuses a manual release paused after the trial before stopping writers", as
   onTestFinished(() => deadline.mockRestore());
   const { runUpgradeCli } = await import("./cli.mjs");
   const box = await imageFixture({ prepare: false, onlineTrial: "passed", writers: true });
+  const venue = join(box.root, "state", "venue");
+  await mkdir(venue);
+  const db = new DatabaseSync(join(venue, "venue.db"));
+  try {
+    db.exec("create table sales (issued_at)");
+  } finally {
+    db.close();
+  }
   box.config.services.app.restart = "unless-stopped";
   await writeFile(join(box.root, "compose.yml"), JSON.stringify(box.config));
   const sequence = [];
   const run = async (file, args, ...rest) => {
     if (file === "prepare")
       return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
+    if (args.includes("exec") && args.includes("app")) return { stdout: "unconfigured" };
     if (args.includes("trial")) sequence.push("trial");
     if (args.includes("release-held")) {
       sequence.push(args.at(-1));
