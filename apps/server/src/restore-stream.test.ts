@@ -432,10 +432,17 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
     await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(rebuild).toHaveBeenCalledTimes(3);
+    await expect(stage()).rejects.toThrow("Cloud recovery is unavailable. Try again.");
+    await service.previewLive(source.pointId, MASTER_KEY);
+    expect(rebuild).toHaveBeenCalledTimes(3);
     await writeFile(rebuild.mock.lastCall![0].outPath, "changed", { flag: "a" });
     await expect(stage()).rejects.toMatchObject({ code: "restore.copy_changed" });
     await service.previewLive(source.pointId, MASTER_KEY);
     expect(rebuild).toHaveBeenCalledTimes(4);
+    await rm(rebuild.mock.lastCall![0].outPath);
+    await expect(stage()).rejects.toMatchObject({ code: "ENOENT" });
+    await service.previewLive(source.pointId, MASTER_KEY);
+    expect(rebuild).toHaveBeenCalledTimes(5);
   } finally {
     await service.clearStaged();
   }
@@ -451,18 +458,14 @@ it("stages the reviewed live copy through setup only after shutdown confirmation
   const state = liveState(streamId, T.nodeId, pointId, recoverableAt);
   await saveCloudRecoveryState(stateDir, state);
   const expiresAt = new Date(Date.now() + 600000).toISOString();
-  const kit = {
-    version: 2,
-    streamId,
-    pointerSignerPublicKey: signer.publicKey,
-    bucket: {
-      ...BUCKET,
-      prefix: "streams/" + streamId + "/",
-      endpoint: "https://store.example.test",
-      sessionToken: "first",
-      expiresAt,
-    },
+  const location = {
+    ...BUCKET,
+    prefix: "streams/" + streamId + "/",
+    endpoint: "https://store.example.test",
+    sessionToken: "first",
+    expiresAt,
   };
+  const kit = { version: 2, streamId, pointerSignerPublicKey: signer.publicKey, bucket: location };
   const recoveryKit =
     "WAITRON-RECOVERY-KIT-2:" + Buffer.from(JSON.stringify(kit)).toString("base64url");
   const cloudRecovery = createCloudRecoveryClient({
@@ -490,8 +493,8 @@ it("stages the reviewed live copy through setup only after shutdown confirmation
       app,
       {
         environment: "preproduction",
-        recoveryOperationPath: "/run/recovery-operation.json",
         cloudRecovery,
+        recoveryOperationPath: "/run/recovery-operation.json",
         stageRestore: vi.fn(),
         stageLive: service.stageLive,
         requestRestart: vi.fn(),
@@ -510,14 +513,15 @@ it("stages the reviewed live copy through setup only after shutdown confirmation
     await expect(stat(staged)).rejects.toMatchObject({ code: "ENOENT" });
     const response = await restore(true);
     expect(response.status, await response.text()).toBe(202);
-    expect(await readCloudRecoveryState(stateDir)).toMatchObject({
-      phase: "staged",
-      environment: "preproduction",
-    });
+    const saved = await readCloudRecoveryState(stateDir);
+    expect(saved).toMatchObject({ phase: "staged", environment: "preproduction" });
     const stream = vi.fn(async () => {});
+    const readEnvironment = async (fallback: "production" | "preproduction" = "production") =>
+      fallback;
+    const onManagedCloudRestored = cloudRecovery.markRestored;
     const run = () =>
       runStagedRestore(
-        { ...roots, log: vi.fn(), onManagedCloudRestored: cloudRecovery.markRestored },
+        { ...roots, log: vi.fn(), readEnvironment, onManagedCloudRestored },
         undefined,
         stream,
       );

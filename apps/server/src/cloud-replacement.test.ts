@@ -163,11 +163,8 @@ it("matches a live replacement to its saved venue, box and digest across restart
   const saved = JSON.parse(await readFile(file, "utf8"));
   delete saved.snapshotVerification;
   saved.pointId = "a".repeat(64);
-  saved.live = {
-    venueId: registration.venueId,
-    sourceNodeId: nodeId,
-    recoverableAt: new Date().toISOString(),
-  };
+  const recoverableAt = new Date().toISOString();
+  saved.live = { venueId: registration.venueId, sourceNodeId: nodeId, recoverableAt };
   const client = () => createCloudReplacement({ ...f.options, connection: f.connection });
   const persist = () => writeFile(file, JSON.stringify(saved));
   await persist();

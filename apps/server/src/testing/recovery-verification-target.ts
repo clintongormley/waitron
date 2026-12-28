@@ -30,14 +30,13 @@ export function liveState(
   pointId: string,
   recoverableAt: string,
 ): SavedCloudRecoveryState {
-  const requestId = randomUUID();
   const keys = generateKeyPairSync("ed25519");
   return {
     version: 2,
     protocol: "backup-data-restore/v1",
     target: recoveryVerificationTarget(),
     live: { venueId, sourceNodeId, recoverableAt },
-    requestId,
+    requestId: randomUUID(),
     pointId,
     code: "12345678",
     environment: "copy",
