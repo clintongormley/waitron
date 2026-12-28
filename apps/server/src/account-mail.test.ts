@@ -176,8 +176,31 @@ describe("account mail owner", () => {
       );
     },
   );
-  it.each(["invitation", "password_reset", "pin_recovery"] as const)(
-    "sends a usable %s through Cloud instead of capture",
+  it.each(["pending", "missing origin"])("skips sign_in mail for %s", async (reason) => {
+    if (reason === "pending") {
+      await queue("sign_in");
+      await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
+    } else {
+      await withTransaction(suite.db, (tx) =>
+        queueAccountMail(tx, { personId, purpose: "sign_in", now: time }),
+      );
+    }
+    await runMailPass(deps);
+    expect(messages).toEqual([]);
+    expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
+  });
+
+  it("sends a sign_in code by venue mail with the outside address and warning", async () => {
+    await queue("sign_in");
+    await runMailPass(deps);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("https://entry.test:8443");
+    expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.en.loginWarning);
+    expect(messages[0]).toMatch(/\b\d{6}\b/);
+  });
+
+  it.each(["invitation", "password_reset", "pin_recovery", "sign_in"] as const)(
+    "sends a %s through Cloud instead of capture",
     async (purpose) => {
       if (purpose === "invitation")
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
@@ -187,6 +210,7 @@ describe("account mail owner", () => {
       const authority = {
         id: randomUUID(),
         revision: 1,
+        ...(purpose === "sign_in" ? { signInCode: true } : {}),
         enabled: true,
         expiresAt: new Date(time.getTime() + 3600000).toISOString(),
       };
@@ -213,6 +237,7 @@ describe("account mail owner", () => {
       expect(submitted).toEqual({
         class: purpose === "invitation" ? "invitation" : "password_reset",
         ...(purpose === "pin_recovery" ? { purpose } : {}),
+        ...(purpose === "sign_in" ? { purpose, dashboardOrigin: "https://entry.test:8443" } : {}),
         recipient: "person@example.test",
         displayName: "Recipient",
         locale: "en-GB",
@@ -229,6 +254,13 @@ describe("account mail owner", () => {
         "sent",
       );
       expect(mailWithoutIds()).not.toContain(submitted!.code);
+      if (purpose === "sign_in") {
+        expect(suite.db.get(sql`select purpose, expires_at from account_actions`)).toEqual({
+          purpose: "sign_in",
+          expires_at: "2026-11-09T12:10:00.000Z",
+        });
+        return;
+      }
       expect(
         await withTransaction(suite.db, async (tx) => {
           if (purpose === "pin_recovery") {

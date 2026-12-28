@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4707eff8-cea7-4960-a73e-3f66919eb187",
+  "id": "983a2fb5-938a-4b30-81e7-26c5d32bc423",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14635,7 +14635,7 @@
       "checkConstraints": {
         "account_actions_purpose_ck": {
           "name": "account_actions_purpose_ck",
-          "value": "\"account_actions\".\"purpose\" in ('invitation', 'password_reset', 'email_change', 'pin_recovery')"
+          "value": "\"account_actions\".\"purpose\" in ('invitation', 'password_reset', 'email_change', 'pin_recovery', 'sign_in')"
         },
         "account_actions_code_hash_ck": {
           "name": "account_actions_code_hash_ck",

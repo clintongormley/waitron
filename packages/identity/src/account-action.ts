@@ -35,14 +35,15 @@ import { foldForUniqueness } from "./fold.js";
 import { PERSONS_EMAIL } from "./person-constraints.js";
 
 export type AccountActionPurpose =
-  "invitation" | "password_reset" | "email_change" | "pin_recovery";
-type CredentialActionPurpose = Exclude<AccountActionPurpose, "email_change" | "pin_recovery">;
+  "invitation" | "password_reset" | "email_change" | "pin_recovery" | "sign_in";
+type CredentialActionPurpose = "invitation" | "password_reset";
 
 export const ACCOUNT_ACTION_TTL_MS = {
   invitation: 24 * 60 * 60 * 1000,
   password_reset: 30 * 60 * 1000,
   email_change: 30 * 60 * 1000,
   pin_recovery: 10 * 60 * 1000,
+  sign_in: 10 * 60 * 1000,
 } as const;
 export const ACCOUNT_ACTION_CODE_TTL_MS = 10 * 60 * 1000;
 export const ACCOUNT_ACTION_CODE_ATTEMPTS = 5;
@@ -761,6 +762,8 @@ export async function issueQueuedAccountAction(
       .select({ pendingEmail: persons.pendingEmail, status: persons.status })
       .from(persons)
       .where(eq(persons.id, mail.personId));
+    if (mail.params.purpose === "sign_in" && (!mail.params.origin || person?.status !== "active"))
+      return null;
     if (mail.params.outsideReset) {
       if (mail.params.purpose !== "password_reset" || person?.status !== "active") return null;
       const now = input.now.toISOString();
