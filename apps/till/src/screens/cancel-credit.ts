@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { ReopenAnswer } from "../api/orders-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
@@ -21,6 +21,14 @@ import {
   type CancelCreditRefusal,
   type TillCancelCreditDialog,
 } from "../widgets/cancel-credit-dialog.js";
+import { readApprovers } from "../widgets/give-back-steps.js";
+import {
+  approverRefusal,
+  pinRefusalKey,
+  type OverrideConfirmDetail,
+} from "../widgets/supervisor-override-dialog.js";
+import { finishRightLacking } from "./finish-right-lacking.js";
+import { isPaid } from "./table-bill-controls.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 
 export interface CancelCreditHost {
@@ -58,7 +66,7 @@ export class CancelCredit {
 
   #cancelCreditings = 0;
 
-  /** Reopen bill chosen on an invoiced bill: its dialog opens. */
+  /** Reopen bill chosen on an invoiced bill: its dialog opens, or a paid bill reopens at once. */
   open(event: Event): void {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
     this.#open(workingOrderId);
@@ -72,7 +80,7 @@ export class CancelCredit {
     const party = this.host.orderParty;
     const bill = this.host.partyBills.find((row) => row.workingOrderId === workingOrderId);
     if (party === null || bill === undefined || this.host.cancelCrediting !== null) return;
-    this.host.cancelCrediting = {
+    const opening: CancelCrediting = {
       id: ++this.#cancelCreditings,
       ...(paymentWay === undefined ? {} : { paymentWay }),
       partyId: party.id,
@@ -83,6 +91,74 @@ export class CancelCredit {
       busy: false,
       done: null,
     };
+    if (isPaid(bill))
+      void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
+    else this.host.cancelCrediting = opening;
+  }
+
+  async #reopenPaid(open: CancelCrediting, approver?: OverrideConfirmDetail): Promise<void> {
+    const { revision, approvers } = open.paid!;
+    this.host.errorKey = undefined;
+    this.host.cancelCrediting = { ...open, busy: true, paid: { ...open.paid!, error: null } };
+    const sent = this.host.sentNow();
+    const left = () => this.host.hasLeftParty(open.partyId, sent);
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    let refused: unknown;
+    try {
+      await this.host.api.reopenBill(
+        open.workingOrderId,
+        { expectedRevision: revision, ...(approver === undefined ? {} : { approver }) },
+        { signal: limit.signal },
+      );
+    } catch (error) {
+      refused = error;
+    } finally {
+      limit.done();
+    }
+    const cancelled = this.#cancelCreditingNow(open.id) === null;
+    if (refused !== undefined && !cancelled && !left()) {
+      const wantsRight = finishRightLacking(refused) === "sale.rectify";
+      if (approver !== undefined && (wantsRight || pinRefusalKey(refusalOf(refused).code))) {
+        const error = approverRefusal(refused, approver.personId);
+        this.host.cancelCrediting = { ...open, paid: { revision, approvers, error } };
+        return;
+      }
+      if (wantsRight) {
+        try {
+          const people = await readApprovers(this.host.api, "sale.rectify");
+          if (this.#cancelCreditingNow(open.id) !== null)
+            this.host.cancelCrediting = left()
+              ? null
+              : { ...open, paid: { revision, approvers: people, error: null } };
+          return;
+        } catch (error) {
+          refused = error;
+        }
+      }
+    }
+    if (!left()) await this.host.retakePartyFromFloor();
+    if (!left()) {
+      const [{ bills }] = await Promise.all([this.host.loadPartyBills(), this.host.loadTabLines()]);
+      if (!left()) this.#sayReopened(open.workingOrderId, bills, refused, cancelled);
+    }
+    // Only now: until the bills are read again, a second press would send the revision just used.
+    if (this.#cancelCreditingNow(open.id) !== null) this.close();
+  }
+
+  #sayReopened(
+    billId: string,
+    bills: readonly PartyBill[] | null,
+    refused: unknown,
+    cancelled: boolean,
+  ): void {
+    if (refused === undefined) {
+      if (bills === null) this.host.errorKey = "table.reread_failed";
+      return;
+    }
+    const landed =
+      isNetworkFailure(refused) &&
+      bills?.some((bill) => bill.workingOrderId === billId && bill.reopened);
+    if (!cancelled && !landed) this.host.errorKey = { code: refusalOf(refused, false).code };
   }
 
   #cancelCreditingNow(id: number): CancelCrediting | null {
@@ -265,6 +341,24 @@ export class CancelCredit {
   render(): TemplateResult | typeof nothing {
     const open = this.host.cancelCrediting;
     if (open === null) return nothing;
+    if (open.paid !== undefined)
+      return open.paid.approvers === undefined
+        ? nothing
+        : html`<till-supervisor-override-dialog
+            data-reopen-approval
+            .inOrderColumn=${true}
+            .authorizers=${open.paid.approvers}
+            .error=${open.paid.error}
+            .busy=${open.busy}
+            @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
+              event.stopPropagation();
+              if (!open.busy) void this.#reopenPaid(open, event.detail);
+            }}
+            @override-cancel=${(event: Event) => {
+              event.stopPropagation();
+              this.close();
+            }}
+          ></till-supervisor-override-dialog>`;
     return html`<till-cancel-credit-dialog
       .forPayment=${open.paymentWay !== undefined}
       .panelInset=${open.paymentWay === undefined ? 0 : this.host.payPanelInset({ billId: open.workingOrderId })}

@@ -1508,6 +1508,11 @@ taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 
+To change a bill already paid while its table is still open, open **⋮** and choose **Reopen bill**.
+The same bill opens again at once and keeps its receipt or invoice and its payments. You need **Take
+payments**. If its receipt or invoice is from an earlier business day, you also need **Issue
+corrective receipts and invoices**, or the PIN of someone who has it.
+
 ## Answer "Has this table paid?" {#copied-bill}
 
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill

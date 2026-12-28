@@ -658,6 +658,14 @@ export class OrdersApi extends FloorApi {
       options.signal,
     );
   }
+  /** Opens a closed bill again as the same bill, keeping its receipt and payments. */
+  reopenBill(
+    id: string,
+    body: { expectedRevision: number; approver?: { personId: string; pin: string } },
+    options: ReadOptions = {},
+  ): Promise<PartyBill> {
+    return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
+  }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {
       workingOrderId,

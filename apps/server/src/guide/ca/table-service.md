@@ -1510,6 +1510,11 @@ amb el número, la data i l’import.
 
 Cobra amb **Cobra** com sempre, tot de cop o per parts.
 
+Per canviar un compte ja pagat mentre la taula continua oberta, obre **⋮** i tria **Reobre el compte**.
+El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura i els pagaments. Et cal
+**Cobra pagaments**. Si el tiquet o la factura és d’una jornada anterior, també et cal **Emet rebuts i factures
+rectificatius** o el PIN d’algú que tingui aquest permís.
+
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 
 Després d’un canvi d’emergència o d’una restauració, aquest servidor comença a partir d’una còpia de les dades de l’antic servidor. Un compte

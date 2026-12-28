@@ -1571,6 +1571,11 @@ ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
 
+Para cambiar una cuenta ya pagada mientras su mesa sigue abierta, abre **⋮** y elige **Reabrir cuenta**.
+La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus pagos. Necesitas
+**Cobrar pagos**. Si su ticket o factura es de un día de trabajo anterior, también necesitas **Emitir tickets y
+facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
+
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos

@@ -1631,6 +1631,11 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
+Para cambiar unha conta xa pagada mentres a mesa segue aberta, abre **⋮** e escolle **Reabre a conta**.
+A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os pagamentos. Precisas
+**Cobra pagamentos**. Se o tícket ou a factura é dunha xornada anterior, tamén precisas **Emite tíckets e
+facturas rectificativas** ou o PIN de quen teña ese permiso.
+
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 
 Tras un cambio de emerxencia ou unha restauración, este servidor arranca cunha copia dos datos

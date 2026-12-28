@@ -1850,7 +1850,7 @@ describe("Table and bill actions", () => {
       expect(billActionsOf(el).items).not.toContain("Merge bills");
     });
 
-    it("a paid bill keeps Name this bill and Receipt copy", async () => {
+    it("a paid bill keeps Name this bill, Receipt copy and Reopen bill", async () => {
       const el = await mountScreen({ bills: [paid] });
 
       expect(billActionsOf(el).items).toEqual([
@@ -1858,7 +1858,20 @@ describe("Table and bill actions", () => {
         "Receipt copy",
         "New bill",
         "Name this bill",
+        "Reopen bill",
       ]);
+    });
+
+    it.each([
+      ["a paid bill of someone who takes no payments", paid, false],
+      ["a bill closed as a deferred payment", { ...paid, deferred: true as const }, true],
+      ["a paid bill with no receipt", { ...paid, receiptAvailable: false }, true],
+      ["an open bill", partyBill("wo-2", 2, "54.00"), true],
+    ])("offers no Reopen bill on %s", async (_, bill, takesPayment) => {
+      const el = await mountScreen({ bills: [bill], takesPayment });
+
+      expect(billActionsOf(el).items).toContain("Name this bill");
+      expect(billActionsOf(el).items).not.toContain("Reopen bill");
     });
 
     it.each([

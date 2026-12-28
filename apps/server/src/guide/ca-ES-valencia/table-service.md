@@ -1582,6 +1582,11 @@ eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
+Per a canviar un compte ja pagat mentres la taula continua oberta, obri **⋮** i tria **Reobri el compte**.
+El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura i els pagaments. Necessites
+**Cobra pagaments**. Si el tiquet o la factura és d’una jornada anterior, també necessites **Emet rebuts i
+factures rectificatius** o el PIN d’algú que tinga este permís.
+
 ## Respon «La taula ja ha pagat?» {#copied-bill}
 
 Després d’un canvi d’emergència o d’una restauració, este servidor comença a partir d’una còpia de

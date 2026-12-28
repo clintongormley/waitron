@@ -364,7 +364,7 @@ export class TableOrderBillDocuments {
       bill.receiptAvailable &&
       bill.invoiceType === "F2" &&
       bill.latestCustomer === undefined;
-    const reopens = bill.status === "placed" && bill.receiptAvailable;
+    const reopens = (bill.status === "placed" || isPaid(bill)) && bill.receiptAvailable;
     return {
       invoice:
         host.fullInvoices &&
@@ -405,6 +405,7 @@ export class TableOrderBillDocuments {
               () => this.options.dispatch("split-after-print-bill", target),
               {
                 hook: "reopen",
+                direct: isPaid(bill),
               },
             )
           : nothing,
