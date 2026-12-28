@@ -338,8 +338,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Audit](backlog/self-service-refusals.md#setup-state).
 
 - **A1159: some setup databases the box cannot read still refuse Start again.**
-  Recovery when only the box’s settings are damaged is still open. An unfinished handover can block
-  both choices when the box cannot check the database.
+  An unfinished handover can block both recovery choices when the box cannot check the database.
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
