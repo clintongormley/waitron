@@ -185,6 +185,7 @@ describe("Refund the difference on a booking's payment", () => {
             submissionId,
             refundDifference: way,
             expectedKept: "4.00",
+            outsideNote: " Transfer 28 Dec ",
             ...(by === "PIN" ? {} : { override: undefined }),
             ...more,
           },
@@ -223,6 +224,9 @@ describe("Refund the difference on a booking's payment", () => {
           where submission_id = ${submissionId}`),
       ).toEqual([{ reason: OVERPAID_REFUND_REASON.es, at_once: 1, kept: 0 }]);
       await expectHeldAndDeclared(b, 600);
+      expect(venue().db.all(sql`select note from refunds order by rowid desc limit 1`)).toEqual([
+        { note: way === "cash" ? null : "Transfer 28 Dec" },
+      ]);
 
       const after = stored();
       expect(await send()).toEqual(first);
@@ -232,6 +236,7 @@ describe("Refund the difference on a booking's payment", () => {
         { refundDifference: way === "cash" ? "outside_waitron" : "cash" },
         { expectedKept: "3.00" },
         { drawer: "none" },
+        ...(way === "cash" ? [] : [{ outsideNote: "Transfer 29 Dec" }, { outsideNote: undefined }]),
       ])
         expect(await send(other)).toEqual({
           status: 409,

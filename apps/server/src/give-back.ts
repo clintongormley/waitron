@@ -189,6 +189,7 @@ async function checkResend(
     throw reused();
   const { way } = ask.request;
   if (ask.expected.some((part) => part.way !== way)) throw reused();
+  if (legs.some((leg) => leg.note !== (ask.outsideNote ?? null))) throw reused();
   const methods = await tenderMethods(
     tx,
     ask.request.cashInstead
@@ -704,7 +705,9 @@ export async function giveBack(
               ? { cashInstead: true }
               : { tenderId: ask.request.way }
             : {}),
-          ...(ask.request.way === OUTSIDE_WAITRON ? { outside: true } : {}),
+          ...(ask.request.way === OUTSIDE_WAITRON
+            ? { outside: true, outsideNote: ask.outsideNote }
+            : {}),
         },
         {
           personId: who.personId,

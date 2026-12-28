@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { billPayments, invoiceDeliveries, workingOrders } from "@waitron/db";
+import { billPayments, invoiceDeliveries, refunds, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
@@ -323,6 +323,35 @@ describe("what it leaves out, and tells the page", () => {
     expect(bob.leftOut).toEqual({ details: [MARCY.phone, MARCY.email], count: 2 });
 
     for (const { readme } of [marcy, bob]) expect(readme).toContain("not recorded as yours");
+  });
+
+  it("the staff's note on a refund outside Waitron, though its amount is given", async () => {
+    const orderId = await newOrder();
+    await inTx(venue, (tx) => guestOf(tx, orderId, BOB.name, BOB.email));
+    await paidOnline(orderId, BOB.email, 600);
+    const paid = eq(billPayments.workingOrderId, orderId);
+    const [payment] = await suite.db.select().from(billPayments).where(paid);
+    await suite.db.insert(refunds).values({
+      billPaymentId: payment!.id,
+      submissionId: randomUUID(),
+      fingerprint: randomUUID(),
+      method: "outside_waitron",
+      appliedAmount: 200,
+      tipAmount: 0,
+      reason: "Extra",
+      note: "Transfer 28 Dec",
+      authorizedBy: venue.adminId,
+      requestedBy: venue.adminId,
+      source: "device",
+      deviceId: venue.deviceId,
+      nodeId: venue.cfg.nodeId,
+      state: "completed",
+      createdAt: new Date().toISOString(),
+      completedAt: new Date().toISOString(),
+    });
+    const { customer, everything } = await copied(BOB.email);
+    expect(customer.onlinePayments).toMatchObject([{ amount: "6.00", refunded: "2.00" }]);
+    expect(everything).not.toContain("transfer 28 dec");
   });
 
   it("the receipts Bob was sent for the table Marcy booked, printed under her name: his without her, hers without him", async () => {

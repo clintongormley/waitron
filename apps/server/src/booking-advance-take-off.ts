@@ -27,6 +27,7 @@ import { OUTSIDE_WAITRON } from "./give-back-read.js";
 import { overpaidRefundReason } from "./i18n/bill-refund.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
+import { fingerprint } from "./parties.js";
 import { pinnedAt } from "./issue-moment.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import { assertStillSignedIn } from "./till-session.js";
@@ -46,6 +47,7 @@ export interface TakeOffBookingAdvanceRequest {
   /** Or give that difference back this way, under `sale.refund`: the whole payment is taken off and
    * its own document corrected to what the bill still owed, in the same step. */
   refundDifference?: "cash" | typeof OUTSIDE_WAITRON;
+  outsideNote?: string;
   /** For cash: where it comes from, and whether this till must have or name a drawer. */
   drawer?: string;
   requireDrawer?: boolean;
@@ -90,9 +92,10 @@ async function refuseOtherOpenBill(
 function fingerprintOf(req: TakeOffBookingAdvanceRequest): string {
   const settling = req.keepDifference === true ? "keep" : req.refundDifference;
   const from = req.drawer === undefined ? "" : `:${req.drawer}`;
+  const note = req.outsideNote === undefined ? "" : `:${fingerprint({ note: req.outsideNote })}`;
   return settling === undefined
     ? `booking_advance:${req.advanceSaleId}:take`
-    : `booking_advance:${req.advanceSaleId}:${settling}:${money(req.expectedKept ?? ZERO)}${from}`;
+    : `booking_advance:${req.advanceSaleId}:${settling}:${money(req.expectedKept ?? ZERO)}${from}${note}`;
 }
 
 /**
@@ -238,7 +241,9 @@ export async function takeOffBookingAdvance(
         amount: difference,
         ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
         ...(req.requireDrawer && { requireDrawer: true }),
-        ...(req.refundDifference === OUTSIDE_WAITRON ? { outside: true as const } : {}),
+        ...(req.refundDifference === OUTSIDE_WAITRON
+          ? { outside: true as const, outsideNote: req.outsideNote }
+          : {}),
       },
       {
         personId: operator.personId,

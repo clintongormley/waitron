@@ -57,6 +57,7 @@ interface CorrectionCashRequest {
   cashInstead?: true;
   /** Some means Waitron has no part in gives the money back; a booking's payment only. */
   outside?: true;
+  outsideNote?: string;
 }
 
 export function parseCorrectionCash(request: {
@@ -327,7 +328,7 @@ export async function giveCorrectionCash(
         tipAmount: "0.00",
         reason: correction.reason,
         ...(payment.method === "card" ? { cashInstead: true } : {}),
-        ...(ask.outside ? { outside: true } : {}),
+        ...(ask.outside ? { outside: true, outsideNote: ask.outsideNote } : {}),
         invoiceCorrection: { id: correctionId, requestId: ask.submissionId, cashRoute: true },
       },
       {

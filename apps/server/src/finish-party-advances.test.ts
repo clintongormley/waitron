@@ -1160,6 +1160,18 @@ describe("a refund of a booking's payment", () => {
   const drawers = () => venue().db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const storedRefunds = async (advances: readonly string[]) =>
     (await Promise.all(advances.map((saleId) => bills.refundsOf(saleId)))).flat();
+  const NOTE = "Transfer 28 Dec";
+  const storedNotes = () =>
+    venue()
+      .db.all<{ note: string | null }>(sql`select note from refunds order by rowid`)
+      .map(({ note }) => note);
+  const expectNoteReused = async (press: (outsideNote?: string) => Promise<Answer>) => {
+    for (const other of ["Transfer 29 Dec", undefined])
+      expect(await press(other)).toMatchObject({
+        status: 409,
+        json: { code: "submission.id_reused" },
+      });
+  };
   const correctiveBreakdowns = async (saleId: string) =>
     (await bills.correctivesAgainst(saleId)).map(({ id }) => bills.recordBreakdown(id));
 
@@ -1676,7 +1688,12 @@ describe("a refund of a booking's payment", () => {
     const offer = "outside_waitron: 6.00 of booking 6.00 + 2.00 of booking 4.00";
     expect(await waysOn(billId, pays)).toEqual(["cash: 8.00 of cash 18.90", offer]);
     const [first] = (await offersOn(billId, pays)).get(offer)!;
-    const outside = { outside: true, split: true, submissionId: randomUUID() } as const;
+    const outside = {
+      outside: true,
+      split: true,
+      submissionId: randomUUID(),
+      outsideNote: ` ${NOTE} `,
+    } as const;
     const filed = fiscalRecordCount(venue());
     venue().db.run(sql`create trigger refuse_second before insert on refunds
       when new.applied_amount = 200 begin select raise(abort, 'second part refused'); end`);
@@ -1695,6 +1712,10 @@ describe("a refund of a booking's payment", () => {
         { appliedAmount: 200, state: "completed" },
       ]);
     }
+    expect(storedNotes().slice(-2)).toEqual([NOTE, NOTE]);
+    await expectNoteReused((outsideNote) =>
+      refund(billId, first!.paymentId, "8.00", { ...outside, outsideNote }),
+    );
     await closedHolding(billId, 2090);
     expect(await corrections(billId)).toEqual(["R5 S 18.90", "R1 I -6.00", "R1 S 2.00"]);
   });
@@ -1729,6 +1750,7 @@ describe("a refund of a booking's payment", () => {
             ...(over && { overpaid: true }),
             ...(at === "kept" && { tip: "8.00", keptTip: true }),
             ...(way === "outside" && { outside: true }),
+            outsideNote: NOTE,
             ...(way === "cash" && !by.includes("cash") && { cashInstead: true }),
             ...more,
           });
@@ -1757,11 +1779,14 @@ describe("a refund of a booking's payment", () => {
           applied: at === "kept" ? 0 : 800,
           tip: at === "kept" ? 800 : 0,
         });
+        expect(storedNotes().at(-1)).toBe(way === "outside" ? NOTE : null);
         if (way === "cash")
           expect(await untouched()).toEqual([before[0]! + 1, before[1]! + 1, before[2]]);
         else {
           const again = await press({ submissionId });
           expect(again.json).toMatchObject({ replayed: true, refund: refunded.json.refund });
+          expect(refunded.json.refund).toMatchObject({ note: NOTE });
+          await expectNoteReused((outsideNote) => press({ submissionId, outsideNote }));
           expect(await untouched()).toEqual(before);
         }
         if (at === "reopened") ok(await pressClose(venue(), venue().cookie, billId));
@@ -1809,14 +1834,16 @@ describe("a refund of a booking's payment", () => {
           outside: true,
           split: true,
           submissionId,
+          outsideNote: NOTE,
         });
       const stored = async () =>
         (await balanceOf(billId)).payments.map(({ refunds }) =>
-          refunds.map(({ method, appliedAmount, tipAmount }) => [method, appliedAmount, tipAmount]),
+          refunds.map((r) => [r.method, r.appliedAmount, r.tipAmount, r.note]),
         );
       const row = (amount: string) => [
         "outside_waitron",
         ...(what === "overpaid" ? [amount, "0.00"] : ["0.00", amount]),
+        NOTE,
       ];
       for (let sent = 0; sent < 2; sent++) {
         ok(await press());

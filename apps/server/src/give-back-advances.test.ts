@@ -1487,6 +1487,7 @@ describe("Refund from a booking's payment's own receipt", () => {
   }
 
   const OUTSIDE = "outside_waitron";
+  const NOTE = "Transfer 28 Dec";
   // The till names Cash with `cashInstead` when the window lists it as a destination.
   it.each`
     state        | invoice               | way        | back       | ask                      | filed     | total
@@ -1520,7 +1521,10 @@ describe("Refund from a booking's payment's own receipt", () => {
         },
         choices: { goodwill: { available: true, reason: null } },
       });
-      const body = await pressBody(bookingId, back, way, ask);
+      const body = {
+        ...(await pressBody(bookingId, back, way, ask)),
+        outsideNote: ` ${NOTE} `,
+      };
       const before = await written();
       expect(await press(bookingId, { ...body, override: undefined })).toMatchObject({
         status: 403,
@@ -1541,7 +1545,12 @@ describe("Refund from a booking's payment's own receipt", () => {
       const cents = Number(back) * 100;
       const { db } = venue();
       expect(await db.select().from(refunds).where(eq(refunds.saleId, bookingId))).toMatchObject([
-        { method: way, appliedAmount: cents },
+        {
+          method: way,
+          appliedAmount: cents,
+          note: way === OUTSIDE ? NOTE : null,
+          reason: expect.not.stringContaining(NOTE),
+        },
       ]);
       expect(
         await db.select().from(advanceOutcomes).where(eq(advanceOutcomes.advanceSaleId, bookingId)),
@@ -1556,6 +1565,12 @@ describe("Refund from a booking's payment's own receipt", () => {
       ).toMatchObject({ status, outstanding: owed });
 
       expectRepeated(await press(bookingId, body), given);
+      if (way === OUTSIDE)
+        for (const outsideNote of ["Transfer 29 Dec", undefined])
+          expect(await press(bookingId, { ...body, outsideNote })).toMatchObject({
+            status: 409,
+            json: { code: "submission.id_reused" },
+          });
       const other = way === "cash" ? OUTSIDE : "cash";
       const expected = (body.expected as object[]).map((part) => ({ ...part, way: other }));
       expect(

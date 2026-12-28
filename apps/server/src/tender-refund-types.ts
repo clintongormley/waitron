@@ -19,6 +19,7 @@ export interface TenderRefundReservationRequest extends TenderRefundRequest {
   drawer?: string;
   cashInstead?: true;
   outside?: true;
+  outsideNote?: string;
   /** Give money back's whole extra, on a tip's refund when the extra also takes payment money, from
    * this payment or another: a repeat of its submission id naming another extra is refused as a
    * reused id. */
