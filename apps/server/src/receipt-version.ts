@@ -168,7 +168,7 @@ export function newestOfTargetsQuery(tx: Transaction, targetIds: readonly string
 }
 
 /** The first of `saleIds` to have a delivery under `requestKey`. */
-async function firstDeliveredUnder(
+export async function firstDeliveredUnder(
   tx: Transaction,
   saleIds: readonly SaleId[],
   requestKey: string,

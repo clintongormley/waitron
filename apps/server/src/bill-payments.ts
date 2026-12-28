@@ -320,8 +320,7 @@ async function requireReadyForPayment(
   await refuseRefundInProgress(tx, [workingOrderId]);
 }
 
-/** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. A
- * reopened bill files its correction, if any, delivered as `cfg.receiptWay` chooses. */
+/** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,

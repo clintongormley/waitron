@@ -1,5 +1,9 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import { correctionTargetNamesACustomer } from "@waitron/core";
+import {
+  correctionTargetNamesACustomer,
+  readWaitingCustomers,
+  type WaitingCustomer,
+} from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -83,6 +87,7 @@ import {
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
+import { fileWaitingCustomer } from "./waiting-customer-filing.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -95,7 +100,7 @@ export interface SourceClosing {
   /** False once money has moved, and at Finish table: a discount that no longer holds is written as
    * it stands (`crystalliseBillDiscounts`) instead of refused. */
   asked?: boolean;
-  /** Closes without sending what the close files, for a close about to be undone. */
+  /** Closes without sending its correction, for a close about to be undone. */
   unsent?: true;
 }
 
@@ -107,7 +112,8 @@ export interface SourceClosing {
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
- * a whole credit of its invoice. Every other reopened bill {@link nextSource} finds closes first
+ * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
+ * last ({@link fileWaitingCustomer}). Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
@@ -118,7 +124,9 @@ export async function closeReopenedBill(
   deps: TillSaleDeps,
   cfg: SaleOriginConfig,
   billId: string,
-  closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
+  closing:
+    | ReopenCloseHow
+    | ((changed: boolean, waiting: WaitingCustomer | undefined) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
@@ -150,8 +158,9 @@ export async function closeReopenedBill(
   const change = (await holdsADish(tx, billId))
     ? await changeSinceLastClose(tx, deps, cfg, billId, { asked: sources.asked })
     : null;
-  const changed = change === null || change.changed;
-  const how = typeof closing === "function" ? await closing(changed) : closing;
+  const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
+  const changed = change === null || change.changed || customer !== undefined;
+  const how = typeof closing === "function" ? await closing(changed, customer) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
   const correctiveSaleId =
@@ -197,6 +206,10 @@ export async function closeReopenedBill(
       });
     else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
   }
+  if (customer !== undefined) {
+    const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id };
+    await fileWaitingCustomer(tx, deps, cfg, billId, customer, sending);
+  }
   return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
 }
 
@@ -227,14 +240,14 @@ export async function closeSettledReopenedBill(
 
 /**
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
- * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill, or with no
- * choice to the recipient {@link readCloseDelivery} names, when this box can email it now and
- * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
- * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
- * it prints, else lists it as not delivered and logs that. With no till, the email names whoever
- * reopened the bill, else {@link openedOrPaidBy}, and what is not emailed goes by
- * {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never undoes the close, nor
- * the payment or refund it is part of.
+ * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill (unless
+ * a new invoice waits), or with no choice to the recipient {@link readCloseDelivery} names, when
+ * this box can email it now and `personId` is known. When it is not emailed so, a `split` close
+ * whose `personId` is known sends it by {@link deliverSplitCorrection}; any other prints it where
+ * {@link correctiveReceiptPrints} says it prints, else lists it as not delivered and logs that.
+ * With no till, the email names whoever reopened the bill, else {@link openedOrPaidBy}, and what is
+ * not emailed goes by {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never
+ * undoes the close, nor the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -255,17 +268,20 @@ export async function closeAndDeliverReopenedBill(
     cfg,
     billId,
     // Read before the correction is filed, which is then the newest document itself.
-    async (changed) => {
+    async (changed, waiting) => {
+      // An address typed while a new invoice waits is for that invoice, so the dishes' correction goes
+      // as it would with none typed.
+      const theirs = chosen?.email != null && waiting?.files === "new";
       if (changed && (personId !== null || !isDeviceConfig(cfg)))
         emailTo = await withRecoverableWrite(
           tx,
-          () => readEmailTo(tx, deps, billId, chosen),
+          () => readEmailTo(tx, deps, billId, theirs ? undefined : chosen),
           () => {
             warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
             return null;
           },
         );
-      return (how = howFor(changed, emailTo !== null));
+      return (how = howFor(changed, theirs || emailTo !== null));
     },
     { personId },
     closingAbove,

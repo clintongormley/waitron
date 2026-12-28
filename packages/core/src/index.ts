@@ -41,6 +41,12 @@ export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
 export { previewCustomerReissue, recordCustomerReissue } from "./record-customer-reissue.js";
 export type { RecordCustomerReissueInput } from "./record-customer-reissue.js";
+export {
+  readWaitingCustomers,
+  WAITING_CUSTOMER_KEY,
+  WAITING_CUSTOMER_KIND,
+} from "./waiting-customer.js";
+export type { WaitingApproval, WaitingCustomer } from "./waiting-customer.js";
 export type { ReceiptStanding } from "./receipt-standing.js";
 export {
   refuseCreditCorrection,

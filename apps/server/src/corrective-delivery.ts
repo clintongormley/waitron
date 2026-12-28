@@ -182,7 +182,7 @@ export type CorrectiveDelivery =
  * ({@link readWayOf}) went on A4. */
 export async function storedCorrectiveDelivery(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   originalSaleId: string,
   delivery: CorrectiveDelivery | null,
 ): Promise<InvoiceCorrectionDelivery | null> {

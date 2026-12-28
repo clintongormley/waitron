@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import type { WaitingCustomer } from "@waitron/core";
 import { taxpayer, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { readPartyBills } from "./parties.js";
@@ -24,6 +26,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { deleteWaitingCustomer, storeWaitingCustomer } from "./waiting-customer.js";
 import { readHeldOrder } from "./working-order-held-read.js";
 import { recipientColumns } from "./working-order-invoice.js";
 
@@ -57,7 +60,7 @@ const VISITOR = {
   legalName: "Jean Dupont",
   address: "1 Rue de Rivoli, 75001 Paris",
   countryCode: "FR",
-  identifierType: "passport",
+  identifierType: "passport" as const,
   identifierCountryCode: "FR",
 };
 const EMAILED = { medium: "email", recipient: "customer@example.test" } as const;
@@ -109,6 +112,13 @@ async function shown({ partyId, tabId }: Party) {
     return pick(bill);
   });
 }
+
+/** Find a bill's own read of the party's bill, and its row in the list. */
+const found = ({ tabId }: Party) =>
+  inTx(venue, async (tx) => {
+    const page = await readFindBills(tx, parseBillsQuery(new URLSearchParams()));
+    return [await readFindBill(tx, tabId), page.rows.find((row) => row.workingOrderId === tabId)!];
+  });
 
 const fullTo = (recipient: object, delivery: object | null = null) => ({
   invoiceType: "F1",
@@ -176,6 +186,30 @@ describe("the customer a reopened bill's reads name", () => {
     await reopen(party);
 
     expect(await shown(party)).toEqual(fullTo(recipient, delivery));
+  });
+
+  it("is the one waiting on that bill, the last stored, before the one its invoice names", async () => {
+    const [party, other] = [await invoiced(TORTE), await invoiced(TORTE)];
+    await reopen(party);
+    await reopen(other);
+    const wait = async ({ tabId }: Party, customer: WaitingCustomer["customer"]) => {
+      const invoiceSaleId = brandSaleId(await fixture.saleOf(venue, tabId));
+      const [askedBy, approvedBy] = [venue.operatorId, venue.adminId];
+      const row = { invoiceSaleId, customer, askedBy, approvedBy, delivery: null };
+      await inTx(venue, (tx) => storeWaitingCustomer(tx, tabId, { ...row, files: "new" }));
+    };
+    await wait(other, LIGHTHOUSE);
+    await wait(party, LIGHTHOUSE);
+    await wait(party, VISITOR);
+    expect([await shown(party), await shown(other)]).toEqual([fullTo(VISITOR), fullTo(LIGHTHOUSE)]);
+    expect(await found(party)).toMatchObject([
+      { invoiceType: "F1", recipient: { taxId: VISITOR.taxId } },
+      { invoiceType: "F1", recipient: { taxId: VISITOR.taxId } },
+    ]);
+
+    await inTx(venue, (tx) => deleteWaitingCustomer(tx, party.tabId));
+
+    expect([await shown(party), await shown(other)]).toEqual([fullTo(HARBOUR), fullTo(LIGHTHOUSE)]);
   });
 
   it("stays the order's own on a bill never reopened", async () => {
@@ -249,13 +283,7 @@ it.each([
     await reopen(party);
     await change(party);
 
-    const rows = await inTx(venue, async (tx) => {
-      const page = await readFindBills(tx, parseBillsQuery(new URLSearchParams()));
-      return [
-        await readFindBill(tx, party.tabId),
-        page.rows.find((row) => row.workingOrderId === party.tabId)!,
-      ];
-    });
+    const rows = await found(party);
 
     for (const { invoiceType, recipient } of rows) {
       ok(await payShowing(party.tabId, recipient && { taxId: recipient.taxId }));

@@ -49,6 +49,10 @@ declare module "@waitron/shared" {
       reopeningId: string;
       reason: "not_open" | "other_bill" | "not_latest_version";
     };
+    /** A customer's documents asked for in the name of a bill's waiting customer (`waitingCustomerOf`)
+     * with nobody waiting there, or for another bill, invoice or customer than the one waiting.
+     * Refused before a number is allocated. */
+    "sale.waiting_customer_invalid": { workingOrderId: string };
     "sale.correction_not_admitted": {
       reason:
         | Extract<CorrectionAdmission, { eligible: false }>["reason"]

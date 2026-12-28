@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
-import { withIssuanceTransaction } from "@waitron/core";
+import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
@@ -9,6 +9,7 @@ import { refuseOtherEditor } from "./bill-editing.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
+  closeAndDeliverReopenedBill,
   closeReopenedBill,
   emailClosedBill,
   ownSaleOf,
@@ -117,6 +118,15 @@ export function mountBillReopenApi(
           // As Print the bill does: closing would strand dishes still being entered.
           await refuseOtherEditor(tx, id, session.personId);
           await assertBillHasNoUnsent(tx, id);
+          const answered = () =>
+            bill.partyId === null
+              ? readClosedCounterOrder(tx, id)
+              : readBill(tx, cfg, id, bill.partyId);
+          if (how !== "unchanged" && (await readWaitingCustomers(tx, [id])).has(id)) {
+            const pressed = { ...cfg, receiptWay: { billId: id, email: email?.recipient ?? null } };
+            await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
+            return answered();
+          }
           const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
             personId: session.personId,
           });
@@ -161,9 +171,7 @@ export function mountBillReopenApi(
               requestEmailDelivery(tx, saleId, request),
             );
           }
-          return bill.partyId === null
-            ? readClosedCounterOrder(tx, id)
-            : readBill(tx, cfg, id, bill.partyId);
+          return answered();
         },
         log,
       );

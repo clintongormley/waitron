@@ -20,6 +20,7 @@ import {
 } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
+import { authorizeWaitingCustomer, type WaitingApproval } from "./waiting-customer.js";
 import { latestVersionFigures, type Figures } from "./restatement-figures.js";
 import {
   checkedCounterparty,
@@ -44,8 +45,9 @@ export interface RecordCustomerCorrectionInput {
   counterparty: Counterparty;
   /** The customer's postal address, which may be all that changes. */
   recipientAddress: string;
-  /** Checked against permission `sale.rectify`; the authorizer is recorded on the sale. */
-  authz: AuthzInput | { managementSessionId: string };
+  /** Checked against permission `sale.rectify`, or read from the bill's waiting customer
+   * (`authorizeWaitingCustomer`); the authorizer is recorded on the sale. */
+  authz: AuthzInput | { managementSessionId: string } | WaitingApproval;
   clock: TrustedClock;
 }
 
@@ -109,16 +111,23 @@ export async function recordCustomerCorrection(
   // Before the invoice's customer or figures are checked, so a session that may not correct cannot
   // learn whether the invoice names a customer, or whether a tax number is its customer's.
   const authorization =
-    "managementSessionId" in input.authz
-      ? await authorizeManager(tx, {
-          managementSessionId: input.authz.managementSessionId,
-          permission: "sale.rectify",
+    "waitingCustomerOf" in input.authz
+      ? await authorizeWaitingCustomer(tx, {
+          billId: input.authz.waitingCustomerOf,
+          target: targetId,
+          counterparty: input.counterparty,
+          address: input.recipientAddress,
         })
-      : await authorize(tx, {
-          sessionId: input.authz.sessionId,
-          permission: "sale.rectify",
-          override: input.authz.override,
-        });
+      : "managementSessionId" in input.authz
+        ? await authorizeManager(tx, {
+            managementSessionId: input.authz.managementSessionId,
+            permission: "sale.rectify",
+          })
+        : await authorize(tx, {
+            sessionId: input.authz.sessionId,
+            permission: "sale.rectify",
+            override: input.authz.override,
+          });
   requireFullInvoiceCorrection(target.counterpartyTaxId, targetId);
   refuseCorrectiveTarget(target);
 

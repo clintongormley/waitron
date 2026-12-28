@@ -5,6 +5,7 @@ import {
   recordCustomerReissue,
   recordReissue,
   requireCustomerCorrectable,
+  type WaitingApproval,
 } from "@waitron/core";
 import {
   invoiceDeliveries,
@@ -12,6 +13,7 @@ import {
   printJobs,
   readLiveSeriesIdTx,
   sales,
+  type InvoiceCorrectionDelivery,
   type StagedInvoiceDelivery,
   type Transaction,
 } from "@waitron/db";
@@ -19,10 +21,11 @@ import { prepareIssueClock, type Counterparty } from "@waitron/fiscal";
 import type { AuthzInput } from "@waitron/identity";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import {
+  readEmailNow,
   readShownCorrectiveDelivery,
+  correctiveRequestKey,
   reissueCreditRequestKey,
   reissueRequestKey,
-  sendFiledCorrective,
   sendFiledInvoice,
   storedCorrectiveDelivery,
   type CorrectiveDelivery,
@@ -44,8 +47,9 @@ import { releaseCollectionNumber } from "./joined-receipt.js";
 import { optionalDocument } from "./optional-document.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import { isDeviceConfig, type SaleOriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 import "./errors.js";
 
 /** Core's refusals of a details fix that a move to the customer asked for answers instead. */
@@ -55,7 +59,16 @@ export const moves = (error: unknown) => error instanceof AppError && MOVES.has(
 
 interface CustomerFiler {
   personId: string;
-  authz: AuthzInput;
+  authz: AuthzInput | WaitingApproval;
+}
+
+/** `credit` is the credit's way, in place of the one worked out for it; `requestKey` that of the
+ * document the customer keeps, in place of its own. */
+interface CustomerAsk {
+  recipient: InvoiceRecipient;
+  delivery?: CorrectiveDelivery;
+  credit?: CorrectiveDelivery;
+  requestKey?: string;
 }
 
 /**
@@ -67,9 +80,9 @@ interface CustomerFiler {
 export async function fileCustomer(
   tx: Transaction,
   deps: CustomerChangeDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   ids: CustomerChangeIds,
-  ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
+  ask: CustomerAsk,
   actor: CustomerFiler,
 ): Promise<CustomerChangeFiled> {
   const { address, ...counterparty } = ask.recipient;
@@ -101,14 +114,8 @@ export async function fileCustomer(
     authz: actor.authz,
     clock: await prepareIssueClock(tx, cfg, deps.clock),
   });
-  await sendFiledCorrective(
-    tx,
-    deps,
-    cfg,
-    { id: fixed.saleId, requestedBy: actor.personId },
-    fixed.saleId,
-    delivery ?? undefined,
-  );
+  const requestKey = ask.requestKey ?? correctiveRequestKey(fixed.saleId);
+  await send(tx, deps, cfg, "sendFiledCorrective", requestKey, actor, fixed.saleId, delivery);
   return { correctiveSaleId: fixed.saleId, delivery };
 }
 
@@ -123,27 +130,23 @@ export async function fileCustomer(
 async function moveToCustomer(
   tx: Transaction,
   deps: CustomerChangeDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   ids: CustomerChangeIds,
-  ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
+  ask: CustomerAsk,
   actor: CustomerFiler,
 ): Promise<CustomerChangeFiled> {
   // Read before the move, which makes the new invoice the target these reads follow.
   const shown = await readShownCorrectiveDelivery(tx, deps, cfg, ids.contactId);
-  const delivery = await storedCorrectiveDelivery(tx, cfg, ids.contactId, shown);
+  const delivery = await storedCorrectiveDelivery(tx, cfg, ids.contactId, ask.credit ?? shown);
+  const chosen = ask.delivery?.byDefault === true ? undefined : ask.delivery;
+  const noEmail = { invoiceEmailAvailable: () => Promise.resolve(false) };
+  const paper = async () =>
+    isDeviceConfig(cfg) ? readShownCorrectiveDelivery(tx, noEmail, cfg, ids.contactId) : null;
   const invoiceWay = await storedCorrectiveDelivery(
     tx,
     cfg,
     ids.contactId,
-    (ask.delivery?.byDefault === true ? undefined : ask.delivery) ??
-      (shown?.medium === "email"
-        ? await readShownCorrectiveDelivery(
-            tx,
-            { invoiceEmailAvailable: () => Promise.resolve(false) },
-            cfg,
-            ids.contactId,
-          )
-        : shown),
+    chosen ?? (shown?.medium === "email" ? await paper() : shown),
   );
   const [original] = await tx
     .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })
@@ -170,37 +173,52 @@ async function moveToCustomer(
       ids.saleId,
     ),
   });
-  await sendFiledCorrective(
-    tx,
-    deps,
-    cfg,
-    { id: creditSaleId, requestedBy: actor.personId },
-    creditSaleId,
-    delivery ?? undefined,
-  );
-  await sendFiledInvoice(
-    tx,
-    deps,
-    cfg,
-    {
-      operation: "deliverReissue",
-      requestKey: reissueRequestKey(invoiceSaleId),
-      personId: actor.personId,
-    },
-    invoiceSaleId,
-    invoiceWay ?? undefined,
-  );
+  const creditKey = correctiveRequestKey(creditSaleId);
+  await send(tx, deps, cfg, "sendFiledCorrective", creditKey, actor, creditSaleId, delivery);
+  const requestKey = ask.requestKey ?? reissueRequestKey(invoiceSaleId);
+  await send(tx, deps, cfg, "deliverReissue", requestKey, actor, invoiceSaleId, invoiceWay);
   return { correctiveSaleId: creditSaleId, delivery, invoiceSaleId };
 }
 
+/** Sends `saleId` as {@link sendFiledInvoice} does; with no till, on its department's receipt
+ * printer when it has no `way` or cannot be emailed now. */
+async function send(
+  tx: Transaction,
+  deps: CustomerChangeDeps,
+  cfg: SaleOriginConfig,
+  operation: "sendFiledCorrective" | "deliverReissue",
+  requestKey: string,
+  { personId }: CustomerFiler,
+  saleId: SaleId,
+  way: InvoiceCorrectionDelivery | null,
+): Promise<void> {
+  if (!isDeviceConfig(cfg) && (way === null || (await emailOff(tx, deps, operation, saleId, way))))
+    return printOnDepartmentReceiptPrinter(tx, deps, cfg, saleId, personId);
+  const request = { operation, requestKey, personId };
+  await sendFiledInvoice(tx, deps, cfg, request, saleId, way ?? undefined);
+}
+
+/** Whether `way` is an email this box cannot send now; a check that throws counts as one. */
+const emailOff = async (
+  tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "invoiceEmailAvailable">,
+  operation: "sendFiledCorrective" | "deliverReissue",
+  saleId: SaleId,
+  way: { medium: string } | null,
+) =>
+  way?.medium === "email" &&
+  (await optionalDocument(tx, operation, saleId, () => readEmailNow(tx, deps, saleId)))
+    ?.emailAvailable !== true;
+
 /** Makes the receipt `id` a full invoice to `ask.recipient` (`recordReissue`), releases a collection
- * number waiting for the receipt, and sends both documents ({@link deliver}). */
+ * number waiting for the receipt, and sends both documents ({@link deliver}), the credit the way
+ * `ask.credit` names when it is given. */
 export async function makeFullInvoice(
   tx: Transaction,
-  deps: Pick<CustomerChangeDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  deps: Pick<CustomerChangeDeps, "backend" | "clock" | "invoiceEmailAvailable">,
+  cfg: SaleOriginConfig,
   id: SaleId,
-  ask: { recipient: InvoiceRecipient; delivery: StagedInvoiceDelivery | null },
+  ask: { recipient: InvoiceRecipient } & Sending,
   personId: string,
 ): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId; sent: InvoiceDeliveryAttempt | null }> {
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
@@ -219,35 +237,42 @@ export async function makeFullInvoice(
     recipientAddress: address,
     operatorId: personId,
     clock,
-    // The caller has read the sale.
+    // The caller has read the sale, or the bill it is of.
     locale: receipt!.locale,
     invoiceLocales: receipt!.invoiceLocales,
     operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, id),
   });
   await optionalDocument(tx, "releaseCollectionNumber", id, () => releaseCollectionNumber(tx, id));
   const written = { creditSaleId, invoiceSaleId };
-  const sent = await deliver(tx, deps, cfg, personId, { ...written, delivery: ask.delivery });
+  const sent = await deliver(tx, deps, cfg, personId, { ...ask, ...written });
   return { ...written, sent };
 }
 
+interface Sending {
+  delivery: StagedInvoiceDelivery | null;
+  credit?: { medium: "receipt" } | null;
+  requestKey?: string;
+}
+
 /**
- * Sends the full invoice the way chosen, under its `reissueRequestKey`: on receipt
- * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
- * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
- * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
- * where the device's profile may print receipts. Either document that queued nothing, whatever the
- * reason, is recorded as sent no way, so it shows as undelivered, unless that record fails too.
- * Answers the full invoice's attempt, null when it queued nothing.
+ * Sends the full invoice the way chosen, under `requestKey`, else its `reissueRequestKey`: on receipt
+ * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice to
+ * the chosen A4 printer and the credit at the device's receipt printer; by email, both to the same
+ * address, the credit under `reissueCreditRequestKey`, unless `credit` names its own way. Receipt
+ * paper prints only where the device's profile may print receipts; with no device, what has no way or
+ * cannot be emailed now also prints, on the department's receipt printer. Either document that queued
+ * nothing is recorded as sent no way, so it shows as undelivered, unless that record fails too.
+ * Answers the full invoice's attempt, null when it queued nothing or printed for the department.
  */
 async function deliver(
   tx: Transaction,
-  deps: Pick<CustomerChangeDeps, "backend">,
-  cfg: DeviceRequestConfig,
+  deps: Pick<CustomerChangeDeps, "backend" | "invoiceEmailAvailable">,
+  cfg: SaleOriginConfig,
   personId: string,
-  written: { creditSaleId: SaleId; invoiceSaleId: SaleId; delivery: StagedInvoiceDelivery | null },
+  written: { creditSaleId: SaleId; invoiceSaleId: SaleId } & Sending,
 ): Promise<InvoiceDeliveryAttempt | null> {
-  const { creditSaleId, invoiceSaleId, delivery } = written;
-  const requestKey = reissueRequestKey(invoiceSaleId);
+  const { creditSaleId, invoiceSaleId, delivery, credit = delivery } = written;
+  const requestKey = written.requestKey ?? reissueRequestKey(invoiceSaleId);
   const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
     enqueueOriginalReceipt(
       tx,
@@ -258,9 +283,15 @@ async function deliver(
     );
   let mayPrintRead: boolean | undefined;
   const mayPrint = async () =>
-    (mayPrintRead ??= await deviceMayPrintReceipts(tx, cfg.origin.deviceId));
+    (mayPrintRead ??=
+      isDeviceConfig(cfg) && (await deviceMayPrintReceipts(tx, cfg.origin.deviceId)));
+  const off = await emailOff(tx, deps, "deliverReissue", invoiceSaleId, delivery);
   const sent = await optionalDocument(tx, "deliverReissue", invoiceSaleId, async () => {
-    if (delivery === null) return null;
+    if (!isDeviceConfig(cfg) && (off || (delivery?.medium ?? "receipt") === "receipt")) {
+      await printOnDepartmentReceiptPrinter(tx, deps, cfg, invoiceSaleId, personId);
+      return "department" as const;
+    }
+    if (delivery === null || off) return null;
     if (delivery.medium === "receipt") {
       if (await mayPrint()) await printOriginal(invoiceSaleId, { personId, requestKey });
     } else {
@@ -282,10 +313,14 @@ async function deliver(
   const creditRequestKey = reissueCreditRequestKey(invoiceSaleId);
   // Its own savepoint, so a failure on the credit cannot undo the full invoice's delivery.
   const creditSent = await optionalDocument(tx, "deliverReissueCredit", creditSaleId, async () => {
-    if (delivery === null) return false;
-    if (delivery.medium === "email") {
+    if (!isDeviceConfig(cfg) && (off || credit?.medium !== "email")) {
+      await printOnDepartmentReceiptPrinter(tx, deps, cfg, creditSaleId, personId);
+      return true;
+    }
+    if (credit === null || (off && credit.medium === "email")) return false;
+    if (credit.medium === "email") {
       await reserveInvoiceDelivery(tx, creditSaleId, {
-        ...delivery,
+        ...credit,
         personId,
         requestKey: creditRequestKey,
       });
@@ -302,7 +337,7 @@ async function deliver(
         failureCode: null,
         ...(delivery?.medium === "a4"
           ? { medium: "a4", pagePrinterId: delivery.pagePrinterId }
-          : unsentWay(delivery)),
+          : unsentWay(delivery, off)),
       }),
     );
   if (creditSent !== true)
@@ -311,15 +346,16 @@ async function deliver(
         requestKey: creditRequestKey,
         personId,
         failureCode: null,
-        ...unsentWay(delivery),
+        ...unsentWay(credit, off),
       }),
     );
-  return sent ?? null;
+  return sent === "department" ? null : (sent ?? null);
 }
 
-/** The email the document was to go by, or receipt paper for every other way. */
-function unsentWay(delivery: StagedInvoiceDelivery | null) {
+/** The email the document was to go by, which this box could not send when `off`; else receipt paper. */
+function unsentWay(delivery: StagedInvoiceDelivery | { medium: "receipt" } | null, off: boolean) {
+  const failureCode = off ? ("transport_failed" as const) : null;
   return delivery?.medium === "email"
-    ? { medium: "email" as const, recipient: delivery.recipient }
+    ? { medium: "email" as const, recipient: delivery.recipient, failureCode }
     : { medium: "receipt" as const };
 }

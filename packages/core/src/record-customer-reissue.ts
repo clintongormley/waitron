@@ -24,7 +24,7 @@ import {
   sameStoredCustomer,
   storedCustomerOf,
 } from "./counterparty.js";
-import { recordCorrection } from "./record-correction.js";
+import { recordApprovedCorrection } from "./record-correction.js";
 import {
   anyVoided,
   copiedReceiptFacts,
@@ -33,6 +33,7 @@ import {
   readSale,
   refusal,
 } from "./reissue-checks.js";
+import { authorizeWaitingCustomer, type WaitingApproval } from "./waiting-customer.js";
 import { writeSale } from "./record-sale.js";
 import { standingCreditAndLines, type StandingCreditRead } from "./standing-credit.js";
 
@@ -47,7 +48,9 @@ export interface RecordCustomerReissueInput {
   fullSeriesId: SeriesId;
   /** The node's live `full_corrective` series, which numbers the credit. */
   correctiveSeriesId: SeriesId;
-  authz: AuthzInput;
+  /** Checked against permission `sale.rectify`, or read from the bill's waiting customer
+   * (`authorizeWaitingCustomer`). */
+  authz: AuthzInput | WaitingApproval;
   /** Read once; both documents carry that one reading. */
   clock: TrustedClock;
   operatorId: string;
@@ -56,7 +59,8 @@ export interface RecordCustomerReissueInput {
   operationDescription: string;
 }
 
-interface AdmittedMove extends StandingCreditRead {
+interface AdmittedMove<Approval> extends StandingCreditRead {
+  approval: Approval;
   original: NonNullable<Awaited<ReturnType<typeof readSale>>>;
   originalId: SaleId;
   target: SaleId;
@@ -79,12 +83,21 @@ export async function recordCustomerReissue(
   backend: FiscalBackend,
   input: RecordCustomerReissueInput,
 ): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId }> {
+  const { authz, counterparty, recipientAddress: address } = input;
   const admitted = await admitCustomerReissue(
     tx,
     backend,
     input.originalSaleId,
     input.nodeId,
-    input.authz,
+    (target) =>
+      "waitingCustomerOf" in authz
+        ? authorizeWaitingCustomer(tx, {
+            billId: authz.waitingCustomerOf,
+            target,
+            counterparty,
+            address,
+          })
+        : authorize(tx, { ...authz, permission: "sale.rectify" }),
   );
   requireRecipientAddress(input.recipientAddress);
   const customer = storedCustomerOf(
@@ -96,7 +109,7 @@ export async function recordCustomerReissue(
   if (sameStoredCustomer(customer, await customerOfVersion(tx, admitted.latest)))
     throw new AppError("sale.customer_unchanged", { saleId: admitted.target });
   const clock = oneReadingOf(input.clock);
-  const credit = await recordCorrection(tx, backend, {
+  const credit = await recordApprovedCorrection(tx, backend, {
     origin: input.origin,
     operationDescription: input.operationDescription,
     nodeId: input.nodeId,
@@ -108,7 +121,7 @@ export async function recordCustomerReissue(
     keepDeductions: true,
     fullInvoice: true,
     reason: "other",
-    authz: input.authz,
+    authz: { approvedBy: admitted.approval.authorizedBy },
     clock,
   });
   // The new invoice repeats the credit as stored, so the two cancel to the cent.
@@ -155,12 +168,12 @@ export async function previewCustomerReissue(
   saleId: SaleId,
   nodeId: NodeId,
 ): Promise<void> {
-  await admitCustomerReissue(tx, backend, saleId, nodeId);
+  await admitCustomerReissue(tx, backend, saleId, nodeId, () => Promise.resolve(null));
 }
 
 /**
- * Refused in this order: an unknown sale; a credit or a credit's replacement; with `authz`, a
- * session that does not hold `sale.rectify` (`authorization.not_permitted`); a sale naming nobody
+ * Refused in this order: an unknown sale; a credit or a credit's replacement; whatever `approve`
+ * refuses, asked for the invoice's correction target; a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
  * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
  * one with a give-back open; one with a card refund pending; one that took off an advance
@@ -169,25 +182,20 @@ export async function previewCustomerReissue(
  * what the regime does not admit a correction of; one standing at zero (`nothing_left`); no
  * registered business address (`fiscal.taxpayer_domicile_missing`).
  */
-async function admitCustomerReissue(
+async function admitCustomerReissue<Approval>(
   tx: Transaction,
   backend: FiscalBackend,
   saleId: SaleId,
   nodeId: NodeId,
-  authz?: AuthzInput,
-): Promise<AdmittedMove> {
+  approve: (target: SaleId) => Promise<Approval>,
+): Promise<AdmittedMove<Approval>> {
   const asked = await readSale(tx, saleId);
   if (asked === undefined) throw new AppError("sale.not_found", { saleId });
   await refuseCreditCorrection(tx, saleId);
+  const target = await correctionTargetFor(tx, saleId);
   // Before anything about the invoice's customer, so a session that may not correct cannot learn
   // whether the invoice names a customer, or whether the details typed are its customer's.
-  if (authz !== undefined)
-    await authorize(tx, {
-      sessionId: authz.sessionId,
-      permission: "sale.rectify",
-      override: authz.override,
-    });
-  const target = await correctionTargetFor(tx, saleId);
+  const approval = await approve(target);
   const standsAs = target === saleId ? asked : (await readSale(tx, target))!;
   const original =
     standsAs.replacesOriginal && standsAs.correctsSaleId !== null
@@ -243,5 +251,5 @@ async function admitCustomerReissue(
   if (compareDecimal(read.credit.total, decimal("0.00")) >= 0)
     throw refusal(saleId, "nothing_left");
   await requireTaxpayerDomicile(tx);
-  return { ...read, original, originalId, target };
+  return { ...read, approval, original, originalId, target };
 }
