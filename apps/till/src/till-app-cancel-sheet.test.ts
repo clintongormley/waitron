@@ -156,7 +156,7 @@ afterEach(async () => {
 });
 
 describe("a table's sent dish cancels in a step sheet", () => {
-  it("opens from Cancel… in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
+  it("opens from Cancel dish in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
     await openSentDetails(panelOf(el), "line-1");
@@ -234,10 +234,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .toMatchObject({ quantity: "200.000", outcome: "keep_charge" });
   });
 
-  it("asks no started question after Cancel it instead…, and Back reopens the dish's ⋮ sheet", async () => {
+  it("asks no started question after Cancel dish, and Back reopens the dish's ⋮ sheet", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
-    // What Cancel it instead… on the Change dish window's started step sends, the dish's row open.
+    // What Cancel dish on the Change dish window's started step sends, the dish's row open.
     await openSentDetails(panelOf(el), "line-1");
     emitCancelItem(el, { lineId: "line-1", preparationStarted: true });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
@@ -1652,7 +1652,7 @@ describe("a table's dish cancel", () => {
     panelOf(el).shadowRoot!.querySelector<HTMLElement>('[data-sent-select="water"]')!.click();
     resume();
     await flush(el);
-    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 1");
+    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel dish");
     expect(cancelSheet(el)).toBeNull();
   });
 

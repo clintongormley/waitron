@@ -98,11 +98,11 @@ describe.each(["en", "es"] as const)("Sent dish actions in %s", (locale) => {
         ).toEqual(
           kind === "held"
             ? locale === "es"
-              ? ["Descuento", "Cambiar de estación", "Cancelar"]
-              : ["Discount", "Move to station", "Cancel"]
+              ? ["Descuento", "Cambiar de estación", "Cancelar plato"]
+              : ["Discount", "Move to station", "Cancel dish"]
             : locale === "es"
-              ? ["Servido · Deshacer", "Opciones", "Cancelar"]
-              : ["Served · Undo", "Options", "Cancel"],
+              ? ["Servido · Deshacer", "Opciones", "Cancelar plato"]
+              : ["Served · Undo", "Options", "Cancel dish"],
         );
         for (const action of actions) {
           expect(action.checkVisibility()).toBe(true);

@@ -166,7 +166,7 @@ it("marks every follow-up action with a chevron and no ellipsis", async () => {
   const actions = (await openMore(el)).querySelectorAll<WtMenuRow>(
     "[data-sent-action] wt-menu-row",
   );
-  expect([...actions].map(({ label }) => label)).toContain("Cancel");
+  expect([...actions].map(({ label }) => label)).toContain("Cancel dish");
   expect([...actions].every(({ label, chevron }) => !label.endsWith("…") && chevron)).toBe(true);
 });
 
@@ -594,7 +594,7 @@ it.each(["open", "placed", "settled"] as const)(
     await openMore(el);
     const cancel = s(el, "[data-sent-line-void]");
     expect(cancel).not.toBeNull();
-    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel");
+    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel dish");
     await userEvent.click(cancel);
     await el.updateComplete;
     expect(cancellations.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
@@ -626,7 +626,7 @@ function croquetasServed(orders: ReturnType<typeof current>) {
   return orders;
 }
 
-it("offers Cancel… on a paid bill's unserved slice only", async () => {
+it("offers Cancel dish on a paid bill's unserved slice only", async () => {
   const paid = (served = false) => {
     const orders = structuredClone(current());
     if (served) croquetasServed(orders);
@@ -657,7 +657,7 @@ it("offers Cancel… on a paid bill's unserved slice only", async () => {
 });
 
 it.each(["row", "bills"] as const)(
-  "offers no Cancel… on a served dish when only the %s read says the bill is paid",
+  "offers no Cancel dish on a served dish when only the %s read says the bill is paid",
   async (source) => {
     const orders = croquetasServed(structuredClone(current()));
     if (source === "row") orders.groups[0]!.rows[0]!.billStatus = "settled";

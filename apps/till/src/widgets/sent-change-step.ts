@@ -13,15 +13,15 @@ export interface SentChangeStep {
   busy: boolean;
   /** Why the dish did not go back to New order. */
   refusal: string | undefined;
-  /** The box will not take the dish back: Cancel… is offered in place of Change…'s answers. */
+  /** The box will not take the dish back: Cancel dish is offered in place of Change…'s answers. */
   cancelOnly?: boolean;
   notStarted: () => void;
   started: () => void;
-  /** The kitchen has started the dish: the sheet says so, then offers the window or Cancel…. */
+  /** The kitchen has started the dish: the sheet says so, then offers the window or Cancel dish. */
   kitchen?: true;
   /** Absent where Change… is no longer offered for the dish. */
   kitchenCan?: () => void;
-  /** Absent where Cancel… is not offered for the dish. */
+  /** Absent where Cancel dish is not offered for the dish. */
   cancelInstead?: () => void;
   /** Back to the dish's actions, the sheet staying open. */
   back: () => void;
@@ -101,7 +101,7 @@ export function sentChangeAsk(
   )}${sentChangeRefusal(step)}`;
 }
 
-/** The kitchen has started `dish`: whether it can still change it, and Cancel… where each is
+/** The kitchen has started `dish`: whether it can still change it, and Cancel dish where each is
  * offered. */
 export function sentChangeKitchen(
   step: SentChangeStep,
@@ -121,9 +121,7 @@ export function sentChangeKitchen(
     "data-sent-change-kitchen-started",
     fill(t("table.change_kitchen_started"), { dish }),
     html`${kitchenCan === undefined ? nothing : row("can", t("table.change_kitchen_can"), kitchenCan)}${
-      cancelInstead === undefined
-        ? nothing
-        : row("cancel", t("table.change_cancel_instead"), cancelInstead)
+      cancelInstead === undefined ? nothing : row("cancel", t("cancel.one"), cancelInstead)
     }`,
   );
 }

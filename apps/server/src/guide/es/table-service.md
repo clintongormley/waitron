@@ -696,9 +696,9 @@ asignaciones junto con los comensales que ya están en la mesa.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
 
-Entre los platos enviados de la mesa, toca el plato y elige **Cancelar…**. Usa **−** en la hoja
-del plato para empezar a cancelar una porción. **Cancelar…** en **Cambiar plato**, y **Cancelarlo en su lugar…** cuando la cocina
-ya ha empezado un plato que querías cambiar, abren la misma hoja **Cancelar**. Si queda más de uno
+Entre los platos enviados de la mesa, toca el plato y elige **Cancelar plato**. Usa **−** en la hoja
+del plato para empezar a cancelar una porción. En **Cambiar plato**, **Cancelar plato** abre la misma
+hoja aunque la cocina ya haya empezado a preparar el plato. Si queda más de uno
 de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 - **Quitarlo de la cuenta**, cuando aún no ha pasado a la estación;
@@ -723,7 +723,7 @@ Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
 
 Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la estación deje de
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
-y elige **Cancelar…**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
+y elige **Cancelar plato**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
 La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
 sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
@@ -1036,7 +1036,7 @@ en su hoja para ver las opciones registradas.
 
 **Mover a otra cuenta**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
 con el plato o el grupo seleccionado. Para mover una porción, despliega la fila con la flecha,
-toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar…** te dejan elegir
+toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar plato** te dejan elegir
 cuántos platos cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
 cambiarlo y enviarlo de nuevo. Si la estación ya lo ha empezado o respondes **Empezado**, consulta
 con la cocina. Luego elige **La cocina puede cambiarlo** para abrir **Cambiar plato**. El **+** en

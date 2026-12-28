@@ -667,9 +667,9 @@ juntament amb els comensals que ja hi hagi.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
 
-Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**. Fes servir **−** a la finestra del plat
-per començar a cancel·lar una ració. **Cancel·la…** a **Canvia el plat** i **Cancel·la el plat…** quan la cuina ja ha
-començat un plat que volies canviar obren la mateixa finestra **Cancel·la**. Si queden diverses racions del plat,
+Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Fes servir **−** a la finestra del plat
+per començar a cancel·lar una ració. A **Canvia el plat**, **Cancel·la el plat** obre la mateixa finestra
+encara que la cuina ja hagi començat a preparar el plat. Si queden diverses racions del plat,
 tria primer **Quants**. Després toca una opció:
 
 - **Treu-lo del compte**, si encara no s’ha enviat al punt de preparació;
@@ -692,7 +692,7 @@ Prem Esc o toca fora de la finestra per tancar-la i deixar el plat com estava.
 ## Cancel·la un plat d’un compte pagat {#cancel-paid-dish}
 
 Si la taula ha pagat un plat que no se servirà, cancel·la’l perquè el punt de preparació deixi de fer-lo i
-el client pugui recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**.
+el client pugui recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**.
 En un compte pagat, l’opció només apareix per als plats que encara no s’han servit.
 
 La finestra **Cancel·la** funciona com per a [un plat no pagat](table-service.md#cancel-sent-dish), amb
@@ -1000,7 +1000,7 @@ a la finestra per veure les opcions registrades.
 
 **Mou a un altre compte**, quan apareix, obre [**Mou plats**](table-service.md#move-dishes)
 amb el plat o el grup seleccionat. Per moure una ració, desplega la fila amb la fletxa, toca la
-ració i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la…** et permeten triar quants
+ració i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la el plat** et permeten triar quants
 plats vols canviar. **Opcions** torna un plat en espera o encara no començat a **Comanda nova** perquè el canviïs i el tornis a enviar.
 Si el punt de preparació ha començat el plat o si respons **Començat**, comprova-ho amb la cuina. Després tria
 **La cuina ho pot canviar** per obrir **Canvia el plat**. El **+** de la finestra d’un plat enviat afegeix una

@@ -676,10 +676,9 @@ costat dels comensals que ja hi ha en la taula.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
 
-Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**. Utilitza **−** en el full
-del plat per a començar a cancel·lar una porció. **Cancel·la…** en **Canvia el plat**, i
-**Cancel·la el plat…** quan la cuina ja ha començat un plat que volies canviar, obrin el mateix full
-**Cancel·la**. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
+Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Utilitza **−** en el full
+del plat per a començar a cancel·lar una porció. En **Canvia el plat**, **Cancel·la el plat** obri el mateix
+full encara que la cuina ja haja començat a preparar el plat. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
 
 - **Trau-lo del compte**, quan encara no ha passat a l’estació;
 - **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
@@ -703,7 +702,7 @@ Esc o un toc fora del full el tanca i deixa el plat com estava.
 
 Quan una taula ha pagat un plat que no arribarà, cancel·la’l perquè l’estació deixe de preparar-lo
 i el client puga recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria
-**Cancel·la…**. En un compte pagat, només s’oferix per al que encara no s’ha servit.
+**Cancel·la el plat**. En un compte pagat, només s’oferix per al que encara no s’ha servit.
 
 El full **Cancel·la** funciona com per a [un plat sense pagar](table-service.md#cancel-sent-dish),
 amb les seues pròpies respostes. **Quants** arriba fins al nombre de plats que encara no s’han
@@ -1032,7 +1031,7 @@ en el seu full per a vore les opcions registrades.
 
 **Mou a un altre compte**, quan s’oferix, obri [**Mou plats**](table-service.md#move-dishes)
 amb el plat o el grup seleccionat. Per a moure una porció, desplega la fila amb la fletxa, toca la
-porció i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la…** et deixen triar
+porció i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la el plat** et deixen triar
 quants plats canviar. **Opcions** torna un plat en espera o encara no començat a **Comanda nova**
 per a canviar-lo i tornar-lo a enviar.
 Si l’estació ha començat el plat o respons **Ja ha començat**, consulta-ho amb la cuina. Després

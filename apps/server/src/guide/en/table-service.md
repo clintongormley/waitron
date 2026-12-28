@@ -668,9 +668,9 @@ alongside any guests already at the table.
 
 ## Cancel a sent dish at a table {#cancel-sent-dish}
 
-Among the table's sent dishes, tap the dish and choose **Cancel…**. Use **−** in the dish's sheet
-to start cancelling one portion. **Cancel…** in **Change dish**, and **Cancel it instead…** when the kitchen has
-started a dish you wanted to change, open the same **Cancel** sheet. When more than one of the dish
+Among the table's sent dishes, tap the dish and choose **Cancel dish**. Use **−** in the dish's sheet
+to start cancelling one portion. In **Change dish**, **Cancel dish** opens the same sheet even
+when the kitchen has started the dish. When more than one of the dish
 is left, choose **How many** first. Then tap one answer:
 
 - **Take it off the bill**, when it has not gone to the station yet;
@@ -693,7 +693,7 @@ Escape or a tap outside the sheet closes it and leaves the dish as it is.
 ## Cancel a dish on a paid bill {#cancel-paid-dish}
 
 When a table has paid for a dish that is not coming, cancel it so the station stops making it and
-the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel…**.
+the guest can have a refund. Among the table's sent dishes, tap the dish and choose **Cancel dish**.
 On a paid bill, it is offered only for what has not been served yet.
 
 The **Cancel** sheet works as for [an unpaid dish](table-service.md#cancel-sent-dish), with its
@@ -1003,7 +1003,7 @@ on its sheet to see the recorded choices.
 
 **Move to another bill**, where offered, opens [**Move dishes**](table-service.md#move-dishes)
 with the dish or group selected. To move one portion, unfold the row with the arrow, tap the
-portion and choose **Move to another bill**. **Discount…** and **Cancel…** let you choose how many
+portion and choose **Move to another bill**. **Discount…** and **Cancel dish** let you choose how many
 dishes to change. **Options** takes a held or not-started dish back to **New order** to change and send again.
 If the station has started the dish or you answer **Started**, check with the kitchen. Then choose
 **The kitchen can change it** to open **Change dish**. The **+** in a sent dish's sheet adds a

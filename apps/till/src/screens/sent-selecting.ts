@@ -129,7 +129,7 @@ export class SentSelecting implements ReactiveController {
         aria-label=${fill(t(this.count === 1 ? "cancel.one" : "cancel.many"), { n })}
         .unavailable=${tooMany}
         @click=${cancel}
-        >${fill(t("cancel.count"), { n })}</wt-button
+        >${this.count === 1 ? t("cancel.one") : fill(t("cancel.count"), { n })}</wt-button
       >
       <wt-button
         data-selected-station

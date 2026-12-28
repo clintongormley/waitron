@@ -1975,7 +1975,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     )?.textContent?.trim();
 
   it.each(["es", "en"] as const)(
-    "shows a started item's refusal inside its window, as it was left, with Cancel… and Discount… (%s)",
+    "shows a started item's refusal inside its window, as it was left, with Cancel dish and Discount… (%s)",
     async (language) => {
       const stationName = language === "en" ? "Grill" : undefined;
       const { el, screen, dialog } = await openBurgerWindow(
@@ -2009,9 +2009,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const button = (selector: string) =>
         screen.shadowRoot!.querySelector<HTMLElement>(`[data-sent-line-dialog] ${selector}`);
       expect(button("[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
-      expect(button("[data-sent-change-refused-void]")!.textContent!.trim()).toBe(
-        t("table.void_line"),
-      );
+      expect(button("[data-sent-change-refused-void]")!.textContent!.trim()).toBe(t("cancel.one"));
       expect(button("[data-sent-change-refused-comp]")!.textContent!.trim()).toBe(t("comp.title"));
       expect(banner(el)).toBeNull();
       expect(cancelDialog(el)).toBeNull();

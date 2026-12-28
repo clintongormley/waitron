@@ -1900,7 +1900,6 @@ export const en = {
   "table.change_dish_fired_void_named":
     "{dish} has already been sent to {name} and can no longer be changed.",
   "table.change_dish_served_void": "{dish} has already been served and can no longer be changed.",
-  "table.void_line": "Cancel…",
   "table.change_sent": "Change…",
   "table.change_ask": "Has the kitchen started it?",
   "table.sent_not_started": "Not started yet",
@@ -1913,7 +1912,6 @@ export const en = {
   "table.no_station": "No station makes {dish}.",
   "table.change_kitchen_started": "The kitchen has started {dish}.",
   "table.change_kitchen_can": "The kitchen can change it",
-  "table.change_cancel_instead": "Cancel it instead…",
   "table.change_paid": "This bill has taken a payment, so {dish} can't go back to New order.",
   "table.change_choice_gone": "{choice} is no longer offered for {dish}.",
   "table.change_choices_gone": "{choices} are no longer offered for {dish}.",
@@ -5091,7 +5089,6 @@ export const es: Record<StringKey, string> = {
   "table.change_dish_fired_void": "{dish} ya se ha enviado y no se puede cambiar.",
   "table.change_dish_fired_void_named": "{dish} ya se ha enviado a {name} y no se puede cambiar.",
   "table.change_dish_served_void": "{dish} ya se ha servido y no se puede cambiar.",
-  "table.void_line": "Cancelar…",
   "table.change_sent": "Cambiar…",
   "table.change_ask": "¿La cocina ya lo ha empezado?",
   "table.sent_not_started": "Aún no se ha empezado",
@@ -5104,7 +5101,6 @@ export const es: Record<StringKey, string> = {
   "table.no_station": "Ninguna estación prepara {dish}.",
   "table.change_kitchen_started": "La cocina ya ha empezado a preparar {dish}.",
   "table.change_kitchen_can": "La cocina puede cambiarlo",
-  "table.change_cancel_instead": "Cancelarlo en su lugar…",
   "table.change_paid":
     "Esta cuenta ya tiene un pago, así que {dish} no puede volver a Nuevo pedido.",
   "table.change_choice_gone": "{choice} ya no se ofrece para {dish}.",

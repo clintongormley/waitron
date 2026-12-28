@@ -373,7 +373,6 @@ export const basqueOrderEntry = {
   "table.cancel_started": "Sukaldeko partida hasi da prestatzen — bertan behera utzi eta bota?",
   "table.cancelled_charged": "Bertan behera utzita eta kobratuta",
   "table.change_ask": "Hasi al da sukaldea prestatzen?",
-  "table.change_cancel_instead": "Utzi bertan behera horren ordez…",
   "table.change_changed_elsewhere":
     "Eskaera hau beste gailu batean aldatu da, eta horregatik {dish} ez da Eskaera berrira itzuli.",
   "table.change_choice_gone": "{dish} platererako jada ez da aukera hau eskaintzen: {choice}.",
@@ -684,5 +683,4 @@ export const basqueOrderEntry = {
   "table.unserve_n": "Desegin {n}",
   "table.view_menu": "Karta",
   "table.view_order": "Eskaera",
-  "table.void_line": "Utzi bertan behera…",
 } satisfies Partial<Record<StringKey, string>>;

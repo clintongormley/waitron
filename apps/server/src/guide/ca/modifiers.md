@@ -126,9 +126,9 @@ Si ja has donat l’ordre de preparar-lo però l’estació encara no l’ha com
 Si tries **Ja ha començat** o l’estació ja el marca com a començat, veuràs que la cuina ja l’ha començat.
 Consulta-ho amb la cuina i tria **La cuina ho pot canviar** per obrir **Canvia el plat**.
 El plat conserva el preu de venda. Fes el canvi i prem **Canvia el plat** perquè l’estació el rebi.
-També pots triar **Cancel·la el plat…** per obrir el [full de cancel·lació](table-service.md#cancel-sent-dish).
+També pots triar **Cancel·la el plat** per obrir el [full de cancel·lació](table-service.md#cancel-sent-dish).
 Tots els plats idèntics d’una fila canvien alhora. Per treure del compte un o més plats enviats,
-tria **Cancel·la…** per obrir el mateix full.
+tria **Cancel·la el plat** per obrir el mateix full.
 
 Tria **Desactiva** a la confirmació per desactivar la llista sense perdre els enllaços amb els productes.
 Per tornar-la a fer servir, activa **Activa** a l’editor i desa. Corregeix els errors que et mostri

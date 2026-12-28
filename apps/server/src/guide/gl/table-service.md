@@ -740,10 +740,9 @@ cos comensais que xa estean na mesa.
 
 ## Cancelar un prato enviado nunha mesa {#cancel-sent-dish}
 
-Entre os pratos enviados da mesa, toca o prato e escolle **Cancela…**. Para empezar a cancelar
-unha ración, usa **−** na ficha do prato. Tamén abren a mesma ficha **Cancela** a opción
-**Cancela…** de **Cambia o prato** e a opción **Cancélao…** que aparece se a cociña xa empezou
-a preparar un prato que querías cambiar. Se queda máis dun, escolle primeiro **Cantos**.
+Entre os pratos enviados da mesa, toca o prato e escolle **Cancela o prato**. Para empezar a cancelar
+unha ración, usa **−** na ficha do prato. En **Cambia o prato**, **Cancela o prato** abre a mesma ficha
+aínda que a cociña xa empezase a preparar o prato. Se queda máis dun, escolle primeiro **Cantos**.
 Logo toca unha resposta.
 
 - Se aínda non chegou á estación, **Retírao da conta**.
@@ -770,7 +769,7 @@ respostas. Con Escape ou cun toque fóra da ficha péchala e deixas o prato como
 
 Se nunha mesa pagaron un prato que non vai chegar, cancélao para que a estación deixe de
 preparalo e o cliente poida recuperar o diñeiro. Entre os pratos enviados da mesa, toca o prato
-e escolle **Cancela…**. Nunha conta pagada só podes facelo co que aínda non se serviu.
+e escolle **Cancela o prato**. Nunha conta pagada só podes facelo co que aínda non se serviu.
 
 A ficha **Cancela** funciona como para [un prato sen pagar](table-service.md#cancel-sent-dish),
 con respostas propias. En **Cantos** podes escoller ata o número de pratos que quedan por servir.
@@ -1101,7 +1100,7 @@ opcións rexistradas.
 
 Cando aparece, **Move a outra conta…** abre [**Move pratos**](table-service.md#move-dishes) co
 prato ou grupo seleccionado. Para mover unha ración, desprega a fila coa frecha, toca a ración
-e escolle **Move a outra conta…**. Con **Aplica un desconto…** e **Cancela…** podes escoller cantos pratos
+e escolle **Move a outra conta…**. Con **Aplica un desconto…** e **Cancela o prato** podes escoller cantos pratos
 cambiar. **Opcións** devolve un prato en espera ou aínda sen empezar a **Novo pedido** para que
 o cambies e o envíes de novo. Se a estación xa empezou a preparalo ou respondes **Empezado**,
 consulta coa cociña. Despois escolle **A cociña pode cambialo** para abrir **Cambia o prato**.
