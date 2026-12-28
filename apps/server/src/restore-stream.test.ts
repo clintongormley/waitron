@@ -1,3 +1,6 @@
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
+import { createFirstSetupCoordinator } from "@waitron/provisioning";
+import { createHash } from "node:crypto";
 import * as sealedState from "./sealed-state.js";
 import { saveVenueFields } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -11,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
+import * as diskSpace from "./free-bytes.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
@@ -45,6 +49,7 @@ import {
   checkIntegrity,
   measureBucketSkew,
   prepareStreamRestore,
+  previewCloudStream,
   refuseIfArchiveSourceLive,
   refuseIfSourceLive,
   restoreFromStream,
@@ -96,6 +101,7 @@ const suite = useVenueDb({
 });
 
 const T = {
+  cloudVenueId: "c0000000-0000-4000-8000-000000000003",
   streamId: "c0000000-0000-4000-8000-000000000002",
   seriesId: "c0000000-0000-4000-8000-000000000004",
   nodeId: "c0000000-0000-4000-8000-000000000008",
@@ -155,7 +161,9 @@ beforeAll(async () => {
     name: VENUE.venueName,
     invoiceLocales: ["es"],
   });
-  await withTransaction(db, (tx) => saveVenueFields(tx, { streamId: T.streamId }, null));
+  await withTransaction(db, (tx) =>
+    saveVenueFields(tx, { streamId: T.streamId, cloudVenueId: T.cloudVenueId }, null),
+  );
   await seedBusinessDay(db, {});
   await db.insert(nodes).values({ id: T.nodeId, name: "Node 1" });
   await db.insert(invoiceSeries).values({ id: T.seriesId, nodeId: T.nodeId, code: "FA" });
@@ -281,7 +289,217 @@ function refusePointerRead(store: ObjectStore, status: 403 | 500): ObjectStore {
   };
 }
 
+function approvedCopy(lastChangeAt: Date, streamId = T.cloudVenueId) {
+  return {
+    streamId,
+    sourceNodeId: T.nodeId,
+    pointerSignerPublicKey: signer.publicKey,
+    sourceDigest: createHash("sha256")
+      .update(signPointer({ ...POINTER, streamId }, signer.privateKey).signature)
+      .update(lastChangeAt.toISOString())
+      .digest("hex"),
+    recoverableAt: lastChangeAt.toISOString(),
+    issuedAt: NOW.getTime(),
+  };
+}
+
+it("refuses a correctly signed Cloud stream containing a different restaurant", async () => {
+  const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
+  const streamId = T.streamId;
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId }));
+  await expect(
+    previewCloudStream({ ...deps, cloud: approvedCopy(lastChangeAt, streamId) }),
+  ).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await expectStateUntouched(deps.stateDir);
+});
+
+it("uses one reviewed Cloud rebuild for setup and refuses preparation after expiry", async () => {
+  const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
+  const cloud = approvedCopy(lastChangeAt);
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId: T.cloudVenueId }));
+  const rebuild = vi.fn((args: RestoreGenerationArgs) => copyFixture(args));
+  const source = { kind: "cloud" as const, pointId: cloud.sourceDigest, masterKey: MASTER_KEY };
+  const until = Date.now() + 90 * 60000;
+  const grant = {
+    cloud,
+    bucket: BUCKET,
+    until,
+    requestId: "approved",
+    environment: "preproduction" as const,
+  };
+  const service = createSetupRecoveryPreparation({
+    stateDir: deps.stateDir,
+    venueDir: await fresh("waitron-review-"),
+    stagingDir: join(deps.stateDir, "scratch/restore"),
+    coordinator: createFirstSetupCoordinator(),
+    modules: [],
+    migrationsRoot: null,
+    bucket: { ...deps, restoreGeneration: rebuild },
+    cloudRecovery: {
+      preview: () => Promise.reject(new Error("snapshot")),
+      readLive: (_digest, use) => use(grant),
+    },
+  });
+  try {
+    rebuild.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+    await expect(service.previewLive(source.pointId, MASTER_KEY)).rejects.toMatchObject({
+      code: "restore.stream_disk_full",
+    });
+    rebuild.mockClear();
+    const preview = await service.previewLive(source.pointId, MASTER_KEY);
+    expect(preview).toMatchObject({
+      venueName: VENUE.venueName,
+      nodeId: T.nodeId,
+      locationWrittenAt: lastChangeAt.toISOString(),
+      activationSourceId: expect.any(String),
+    });
+    const file = rebuild.mock.lastCall![0].outPath;
+    expect((await readFile(file)).equals(await readFile(fixtureDb))).toBe(true);
+    const prepare = (oldBoxGone: boolean) =>
+      service(
+        source,
+        {
+          binding: {
+            module: "absent",
+            action: "restore",
+            eventId: "review",
+            sourceId: preview.activationSourceId!,
+            targetNodeId: T.nodeId,
+          },
+          context: { selectedSourceId: preview.sourceId, oldBoxGone, soleRecovery: true },
+          nodeRecoverySecret: "",
+          proposal: {},
+        },
+        undefined,
+        { onBox: true },
+      );
+    await expect(service.checkSource(source)).rejects.toMatchObject({
+      code: "restore.stream_source_unchecked",
+    });
+    await expect(prepare(false)).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
+    await expect(prepare(true)).rejects.toMatchObject({ code: "module.operation_invalid" });
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(until - 40 * 60000);
+    try {
+      await service.previewLive(source.pointId, MASTER_KEY);
+      clock.mockReturnValue(until - 20 * 60000);
+      await service.previewLive(source.pointId, MASTER_KEY);
+      expect(rebuild).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(until);
+      await expect(prepare(true)).rejects.toMatchObject({ code: "restore.copy_changed" });
+      await expect(stat(dirname(file))).rejects.toMatchObject({ code: "ENOENT" });
+      expect(rebuild).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+    await service.previewLive(source.pointId, MASTER_KEY);
+    const second = rebuild.mock.lastCall![0].outPath;
+    await expect(service.checkSource({ ...source, pointId: "b".repeat(64) })).rejects.toMatchObject(
+      { code: "restore.copy_changed" },
+    );
+    await expect(stat(dirname(second))).rejects.toMatchObject({ code: "ENOENT" });
+    await service.previewLive(source.pointId, MASTER_KEY);
+    const store = deps.openStore!(BUCKET);
+    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
+    vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
+    await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(rebuild).toHaveBeenCalledTimes(3);
+  } finally {
+    await service.clearStaged();
+  }
+});
 describe("prepareStreamRestore", () => {
+  it("requires both shutdown confirmation and ten quiet minutes on the approved Cloud copy without probing", async () => {
+    const lastChangeAt = new Date(NOW.getTime() - 11 * 60_000);
+    const store = await bucket({ lastChangeAt, streamId: T.cloudVenueId });
+    const put = vi.spyOn(store, "put");
+    const remove = vi.spyOn(store, "delete");
+    const deps = await prepareDeps(store, { oldBoxGone: true });
+    const cloud = approvedCopy(lastChangeAt);
+    await expect(
+      prepareStreamRestore({ ...deps, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_live" });
+    await expect(prepareStreamRestore({ ...deps, cloud, oldBoxGone: false })).rejects.toMatchObject(
+      { code: "restore.stream_source_unchecked" },
+    );
+    const review = {
+      ...deps,
+      cloud,
+      oldBoxGone: false,
+      bucket: {
+        ...BUCKET,
+        accessKeyId: "",
+        secretAccessKey: "",
+        credentials: async () => {
+          throw new Error("local store");
+        },
+      },
+    };
+    await expect(
+      previewCloudStream({ ...review, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_live" });
+    const space = vi
+      .spyOn(diskSpace, "freeBytes")
+      .mockResolvedValueOnce(256 * 1024 * 1024 + 1593344);
+    const preview = await previewCloudStream(review);
+    try {
+      expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBe(1593344);
+      expect(space).toHaveBeenCalledWith(dirname(preview.databasePath));
+      expect(preview.venue).toEqual(VENUE);
+      expect(preview.lastWrittenAt).toEqual(lastChangeAt);
+      space.mockResolvedValueOnce(null);
+      const unknown = await previewCloudStream(review);
+      await unknown.discard();
+      expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBeLessThanOrEqual(0);
+    } finally {
+      space.mockRestore();
+      await preview.discard();
+    }
+    await expectStateUntouched(deps.stateDir);
+    const venueDir = await fresh("waitron-stream-venue-");
+    await expect(
+      restoreFromStream({
+        ...review,
+        venueDir,
+        stagingDir: join(deps.stateDir, "scratch/restore"),
+        environment: "preproduction",
+        modules: [],
+        confirmVenue: () => true,
+      }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
+    expect(await readdir(venueDir)).toEqual([]);
+    await expectStateUntouched(deps.stateDir);
+    for (const mismatch of [
+      { streamId: T.seriesId },
+      { sourceNodeId: T.seriesId },
+      { pointerSignerPublicKey: generateNodeKeyPair().publicKey },
+      { sourceDigest: "0".repeat(64) },
+    ]) {
+      await expect(
+        prepareStreamRestore({ ...deps, cloud: { ...cloud, ...mismatch } }),
+      ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    }
+    const prepared = await prepareStreamRestore({ ...deps, cloud });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(lastChangeAt);
+    } finally {
+      await prepared.discard();
+    }
+    await expect(
+      prepareStreamRestore({
+        ...deps,
+        cloud,
+        openStore: () => ({ ...store, list: async () => [] }),
+      }),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
+    await expect(
+      prepareStreamRestore({ ...deps, cloud, openStore: () => resumed }),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(put).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("opens the stream and sealed state with numbered backup key 2", async () => {
     const deps = await masterKeyDeps(await numberedBucket());
     const prepared = await prepareStreamRestore(deps);

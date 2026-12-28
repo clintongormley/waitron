@@ -33,6 +33,7 @@ export interface RestoreGenerationArgs {
   outPath: string;
   /** Where the restore's configuration is written; `.litestream-restore` beside `outPath` when absent. */
   configDir?: string;
+  reviewFreeBytes?: number;
   stallMs?: number;
   ceilingMs?: number;
   pollMs?: number;
@@ -67,7 +68,15 @@ export async function restoreGeneration(args: RestoreGenerationArgs): Promise<vo
     replicaUrl: replicaUrl(args.bucket, args.generation),
   });
   const env = litestreamEnv(args.bucket, args.streamKey);
-  await verifyStreamKey(args.bucket, args.generation, args.streamKey);
+  const size = await verifyStreamKey(args.bucket, args.generation, args.streamKey, {
+    readSize: args.reviewFreeBytes !== undefined,
+  });
+  // Review migrates a working copy while the reviewed original stays intact for placement.
+  if (
+    args.reviewFreeBytes !== undefined &&
+    !(typeof size === "number" && args.reviewFreeBytes >= 2 * size)
+  )
+    throw new AppError("backup.stream_restore_failed", { exitCode: null, diskFull: true });
   const configPath = join(configDir, "restore.yml");
   try {
     await mkdir(configDir, { recursive: true, mode: 0o700 });

@@ -119,6 +119,7 @@ const RESET_STATUS: Record<string, ContentfulStatusCode> = {
 export const runReset = createErrorBoundary(RESET_STATUS, "setup.reset_failed");
 const ARCHIVE_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   ...PROVISION_STATUS,
+  "restore.stream_disk_full": 507,
   "restore.environment_mismatch": 409,
   "restore.schema_too_new": 409,
   "provisioning.database_ahead": 409,
@@ -150,7 +151,6 @@ export const BUCKET_RESTORE_STATUS: Record<string, ContentfulStatusCode> = {
   "restore.stream_venue_unconfirmed": 409,
   "backup.stream_request_failed": 502,
   "backup.stream_restore_failed": 502,
-  "restore.stream_disk_full": 507,
 };
 export const runRestore = createErrorBoundary(ARCHIVE_RESTORE_STATUS, "setup.restore_failed");
 export const runBucketRestore = createErrorBoundary(BUCKET_RESTORE_STATUS, "setup.restore_failed");

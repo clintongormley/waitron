@@ -185,6 +185,181 @@ async function fixture() {
   };
 }
 
+describe("live Cloud selection", () => {
+  const source = {
+    kind: "continuous",
+    sourceNodeId: "c0000000-0000-4000-8000-000000000008",
+    sourceDigest: "b".repeat(64),
+    recoverableAt: point.capturedAt,
+  };
+  it("renews temporary access only for the same approved live copy and location", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    const bucket = {
+      endpoint: "https://store.example.test",
+      region: "local",
+      bucket: "backup",
+      prefix: "streams/" + point.venueId + "/",
+      accessKeyId: "access",
+      secretAccessKey: "temporary-secret",
+      sessionToken: "first",
+      expiresAt: new Date(Date.now() + 30000).toISOString(),
+    };
+    let granted = source;
+    f.rewrite = (action, result) => {
+      if (action === "points") return { ...result, live: source };
+      const info = { version: 2, source, operationExpiresAt: operationExpiresAt() };
+      if (action === "select" || action === "info") return info;
+      if (action !== "read") return result;
+      const kit = { version: 2, streamId: point.venueId, pointerSignerPublicKey: "signer", bucket };
+      return {
+        ...info,
+        source: granted,
+        recoveryKit:
+          "WAITRON-RECOVERY-KIT-2:" + Buffer.from(JSON.stringify(kit)).toString("base64url"),
+      };
+    };
+    await client.start();
+    await client.select(source.sourceDigest, point.venueId);
+    const scratch = await mkdtemp(join(f.stateDir, "review-"));
+    const requestId = (await f.saved()).requestId as string;
+    const held = {
+      scratch,
+      requestId,
+      point: { id: source.sourceDigest },
+      until: Date.now() + 60000,
+    };
+    client.useDownloadSlot({ current: () => held, take: () => held, keep: async () => {} });
+    const refused = new Error("refused answer");
+    const retry = client.readLive(source.sourceDigest, () => Promise.reject(refused));
+    await expect(retry).rejects.toBe(refused);
+    expect((await stat(scratch)).isDirectory()).toBe(true);
+    await client.readLive(source.sourceDigest, async ({ bucket: store, cloud }) => {
+      expect(f.calls.at(-1)?.payload.slice(3, 5)).toEqual(["read", source.sourceDigest]);
+      expect(cloud).toMatchObject({
+        issuedAt: f.calls.at(-1)?.payload[6],
+        streamId: point.venueId,
+        pointerSignerPublicKey: "signer",
+        sourceDigest: source.sourceDigest,
+      });
+      bucket.sessionToken = "renewed";
+      expect(await store.credentials!()).toMatchObject({ sessionToken: "renewed" });
+      granted = { ...source, sourceDigest: "c".repeat(64) };
+      await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
+      granted = source;
+      bucket.bucket = "different";
+      await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
+    });
+    for (const invalid of [
+      { prefix: "other/" },
+      { endpoint: "http://store.example.test" },
+      { expiresAt: new Date(0).toISOString() },
+    ]) {
+      const original = { ...bucket };
+      Object.assign(bucket, invalid);
+      await expect(client.readLive(source.sourceDigest, async () => true)).rejects.toMatchObject(
+        cloudUnavailable,
+      );
+      Object.assign(bucket, original);
+    }
+    await expect(stat(scratch)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
+  });
+  it("offers the remaining choices after a live upload and passes through expiry", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    await client.start();
+    f.fetchImpl.mockResolvedValueOnce(new Response(null, { status: 410 }));
+    expect((await client.select(source.sourceDigest, point.venueId)).state).toBe("expired");
+    expect(await client.select(source.sourceDigest, point.venueId)).toMatchObject({
+      selectionNotice: "stale",
+      points: [{ id: point.id }, { id: older.id }],
+    });
+    const info = { version: 2, source, operationExpiresAt: operationExpiresAt() };
+    let listed = true;
+    let answer = "live";
+    f.rewrite = (action, result) => {
+      if (action === "points" && listed) return { ...result, live: source };
+      if (action === "info" && answer === "offline") throw new Error("unavailable");
+      if (action === "select" || (action === "info" && answer === "live")) return info;
+      return result;
+    };
+    expect((await client.status()).selectionNotice).toBe("stale");
+    await client.select(source.sourceDigest, point.venueId);
+    answer = "snapshot";
+    expect((await client.status()).selectionNotice).toBe("stale");
+    answer = "offline";
+    await expect(client.status()).rejects.toMatchObject(cloudUnavailable);
+    listed = false;
+    expect(await client.status()).toMatchObject({ selectionNotice: "stale", state: "approved" });
+  });
+  it("resumes a selected live copy without another listing and rejects a changed source", async () => {
+    const f = await fixture();
+    const options = { ...f.options, live: true };
+    const client = createCloudRecoveryClient(options);
+    let current = source;
+    f.rewrite = (action, result) => {
+      if (action === "points") return { ...result, live: source };
+      if (action === "select" || action === "info")
+        return { version: 2, source: current, operationExpiresAt: operationExpiresAt() };
+      return result;
+    };
+    await client.start();
+    const summary = {
+      id: source.sourceDigest,
+      venueId: point.venueId,
+      capturedAt: point.capturedAt,
+      modules: {},
+    };
+    expect((await client.points()).points?.[0]).toEqual(summary);
+    await expect(client.select(source.sourceDigest, olderId)).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    expect((await client.select(source.sourceDigest, point.venueId)).point).toEqual(summary);
+    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
+    expect(await f.saved()).toMatchObject({
+      pointId: source.sourceDigest,
+      live: {
+        sourceNodeId: source.sourceNodeId,
+        recoverableAt: source.recoverableAt,
+        venueId: point.venueId,
+      },
+    });
+    f.calls.length = 0;
+    const restarted = createCloudRecoveryClient(options);
+    expect((await restarted.status()).point).toEqual(summary);
+    expect(f.calls.map((c) => c.action)).toEqual(["status", "info"]);
+    expect(f.calls[0]?.payload[8]).toBe("live");
+    current = { ...source, sourceNodeId: olderId };
+    await expect(restarted.status()).rejects.toMatchObject(cloudUnavailable);
+    const saved = await f.saved();
+    for (const change of [
+      { pointId: point.id },
+      { live: null },
+      { snapshotVerification: verification() },
+    ]) {
+      await writeFile(
+        join(f.stateDir, "cloud/recovery.json"),
+        JSON.stringify({ ...saved, ...change }),
+      );
+      await refusedLocally(restarted.binding());
+    }
+  });
+
+  it("resumes an existing snapshot with the original signed request even when live is enabled", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    const saved = await f.saved();
+    expect(saved).not.toHaveProperty("live");
+    const restarted = createCloudRecoveryClient({ ...f.options, live: true });
+    expect((await restarted.status()).point?.id).toBe(point.id);
+    expect(f.calls.find((c) => c.action === "status")?.payload).toHaveLength(8);
+    expect(await f.saved()).toEqual(saved);
+  });
+});
+
 describe("choosing the approved venue's snapshot", () => {
   it("offers the newest checked snapshot first when Cloud approval names no copy", async () => {
     const f = await fixture();

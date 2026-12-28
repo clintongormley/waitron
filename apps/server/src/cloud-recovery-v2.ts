@@ -41,6 +41,8 @@ export type SavedCloudRecoveryState = RecoveryIdentity &
         version: 2;
         protocol: "backup-data-restore/v1";
         target: BackupVerificationTarget;
+        // Null signs the live opt-in even before selection or when choosing a snapshot.
+        live?: null | { venueId: string; sourceNodeId: string; recoverableAt: string };
         snapshotVerification?: SnapshotRecoveryVerification;
       }
   );
@@ -195,7 +197,9 @@ export async function readSnapshotRecoveryBinding(
         Buffer.byteLength(raw) <= 8192 &&
         record(cached) &&
         cached.version === 1 &&
-        !["protocol", "target", "snapshotVerification"].some((key) => Object.hasOwn(cached, key))
+        !["protocol", "target", "snapshotVerification", "live"].some((key) =>
+          Object.hasOwn(cached, key),
+        )
       )
         return undefined;
     } catch (error) {
@@ -273,6 +277,20 @@ export async function readCloudRecoveryState(
       typeof value.privateKey !== "string"
     )
       cloudRecoveryUnavailable();
+    const live = value.live;
+    if (live !== undefined && live !== null) {
+      if (!record(live)) cloudRecoveryUnavailable();
+      keys(live, ["venueId", "sourceNodeId", "recoverableAt"]);
+      if (
+        value.version !== 2 ||
+        !uuid(live.venueId) ||
+        !uuid(live.sourceNodeId) ||
+        !date(live.recoverableAt) ||
+        !hash(value.pointId) ||
+        value.snapshotVerification !== undefined
+      )
+        cloudRecoveryUnavailable();
+    }
     const privateKey = createPrivateKey({
       key: Buffer.from(value.privateKey, "base64url"),
       format: "der",
@@ -283,14 +301,18 @@ export async function readCloudRecoveryState(
       createPublicKey(privateKey).export({ type: "spki", format: "der" }).toString("base64url") !==
         value.publicKey ||
       (value.expiresAt !== undefined && !date(value.expiresAt)) ||
-      (value.pointId !== undefined && !uuid(value.pointId)) ||
+      (!live && value.pointId !== undefined && !uuid(value.pointId)) ||
       (value.phase !== undefined &&
         (typeof value.phase !== "string" ||
           !["staged", "restored", "reported"].includes(value.phase)))
     )
       cloudRecoveryUnavailable();
     if (value.version === 1) {
-      if (["target", "protocol", "snapshotVerification"].some((key) => Object.hasOwn(value, key)))
+      if (
+        ["target", "protocol", "snapshotVerification", "live"].some((key) =>
+          Object.hasOwn(value, key),
+        )
+      )
         cloudRecoveryUnavailable();
       return value as unknown as SavedCloudRecoveryState;
     }
@@ -308,7 +330,7 @@ export async function readCloudRecoveryState(
         "protocol",
         "target",
       ],
-      ["expiresAt", "pointId", "phase", "snapshotVerification"],
+      ["expiresAt", "pointId", "phase", "snapshotVerification", "live"],
     );
     if (value.protocol !== "backup-data-restore/v1") cloudRecoveryUnavailable();
     const target = snapshotRecoveryTarget(value.target);
@@ -317,7 +339,7 @@ export async function readCloudRecoveryState(
         ? undefined
         : readSnapshotRecoveryVerification(value.snapshotVerification);
     if (
-      (value.pointId !== undefined && verification === undefined) ||
+      (!live && value.pointId !== undefined && verification === undefined) ||
       (value.phase !== undefined && value.pointId === undefined) ||
       (verification !== undefined &&
         (verification.pointId !== value.pointId ||
@@ -340,7 +362,7 @@ export async function readSavedSnapshotRecoveryTarget(stateDir: string): Promise
   target: BackupVerificationTarget;
 } | null> {
   const state = await readCloudRecoveryState(stateDir);
-  return state?.version === 2
+  return state?.version === 2 && !state.live
     ? { requestId: state.requestId, pointId: state.pointId, target: state.target }
     : null;
 }

@@ -1,3 +1,4 @@
+import { isLiveCopyId } from "./cloud-restore-request.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
 import type { BoxHostClient } from "./box-host-client.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
@@ -259,8 +260,10 @@ export function mountSetupRoutes({
       previewCloudRestore:
         cloudRecovery === undefined
           ? undefined
-          : (pointId, masterKey, signal) =>
-              cloudRecovery.preview(
+          : (pointId, masterKey, signal) => {
+              if (isLiveCopyId(pointId))
+                return recoveryPreparation.previewLive(pointId, masterKey, signal);
+              return cloudRecovery.preview(
                 (request) =>
                   previewRecoveryArchive({
                     ...request,
@@ -272,7 +275,8 @@ export function mountSetupRoutes({
                   }),
                 pointId,
                 signal,
-              ),
+              );
+            },
       previewBucketRestore: async (source, signal) =>
         previewRecoveryStream({
           ...source,

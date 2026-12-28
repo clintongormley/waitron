@@ -1,10 +1,11 @@
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { tableExists } from "@waitron/db";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { backupKey, loadKeyRing, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { readVenue, taxpayer, type Transaction } from "@waitron/db";
+import { readCloudVenueId, readVenue, taxpayer, type Transaction } from "@waitron/db";
 import { DatabaseSync } from "node:sqlite";
 import { assertCopyNotAhead } from "./spare-copy.js";
 import { AppError, decodeMasterKeyCode, hasCode, isAppError } from "@waitron/shared";
@@ -29,6 +30,7 @@ import {
 import type { ArchiveEntry } from "./backup-archive.js";
 import { BACKUP_KEY_PREFIX, parseBackupArchiveKey } from "./backup-keys.js";
 import { withinBucketReadLimit } from "./bounded-store.js";
+import { freeBytes } from "./free-bytes.js";
 import { parseEnvFile } from "./env-file.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import type { Logger } from "./logger.js";
@@ -67,7 +69,18 @@ const SCRATCH = STREAM_RESTORE_PREFIX;
 
 type RecoveryStore = ObjectStore & Partial<Pick<S3ObjectStore, "listFolders">>;
 
-type BucketRecoveryInput = { bucket: BucketConfig; masterKey: string };
+type BucketRecoveryInput = {
+  bucket: BucketConfig;
+  masterKey: string;
+  cloud?: {
+    streamId: string;
+    sourceNodeId: string;
+    pointerSignerPublicKey: string;
+    sourceDigest: string;
+    recoverableAt: string;
+    issuedAt: number;
+  };
+};
 
 export type PrepareStreamDeps = BucketRecoveryInput & {
   stateDir: string;
@@ -321,6 +334,7 @@ async function readRestoredVenue(db: Transaction, nodeId: string): Promise<Resto
 /** From the restored copy alone: refuse a damaged file, then a schema ahead of this
  * software, then read the node's locked row and whose copy it is. */
 async function readRestoredCopy(args: {
+  cloudStreamId?: string;
   directory: string;
   nodeId: string;
   migrationsRoot: string | null;
@@ -349,7 +363,7 @@ async function readRestoredCopy(args: {
   try {
     try {
       connection.open();
-      connection.exec("pragma journal_mode = wal");
+      if (!args.cloudStreamId) connection.exec("pragma journal_mode = wal");
     } catch {
       integrityFailed(args.log);
     }
@@ -361,6 +375,8 @@ async function readRestoredCopy(args: {
       ? await readSealedStateRow(db, nodeId)
       : null;
     if (sealed === null) throw new AppError("restore.stream_state_missing", { nodeId });
+    if (args.cloudStreamId && (await readCloudVenueId(db)) !== args.cloudStreamId)
+      throw new AppError("cloud.unavailable", {});
     return { sealed, venue: await readRestoredVenue(db, nodeId) };
   } finally {
     if (connection.isOpen) connection.close();
@@ -452,18 +468,47 @@ async function holdsBackupFiles(store: ObjectStore, signal?: AbortSignal): Promi
   return listed.some(({ key }) => parseBackupArchiveKey(key) !== null);
 }
 
+async function checkCloudActivity(
+  store: ObjectStore,
+  generation: string,
+  cloud: NonNullable<BucketRecoveryInput["cloud"]>,
+  purpose: "review" | "confirmed" | "unconfirmed",
+  signal?: AbortSignal,
+) {
+  const newest = await newestUpload(store, generation, {}, { signal });
+  if (!newest || newest.toISOString() !== cloud.recoverableAt)
+    throw new AppError("cloud.unavailable", {});
+  // Cloud accepts a signed read up to a minute ahead of its clock. The grant cannot write a clock probe.
+  if (!(cloud.issuedAt - 60_000 - newest.getTime() >= LIVE_WINDOW_MS))
+    throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
+  if (purpose === "unconfirmed")
+    throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+  return newest;
+}
+
 async function openBucketCopy(
   input: BucketRecoveryInput,
   openStore: (bucket: BucketConfig) => RecoveryStore,
   signal?: AbortSignal,
 ) {
-  const bucket = checkedRestoreBucket(input.bucket);
+  const bucket =
+    input.cloud && input.bucket.credentials ? input.bucket : checkedRestoreBucket(input.bucket);
   const selected = await locateBucketCopy(bucket, openStore, signal);
   const { pointer } = selected;
   const recovery = pointer.body.recovery!;
   if (!verifyPointer(pointer, recovery.signerPublicKey)) {
     throw new AppError("restore.stream_pointer_unverified", { reason: "signature" });
   }
+  const { cloud } = input;
+  if (
+    cloud &&
+    (pointer.body.streamId !== cloud.streamId ||
+      pointer.body.nodeId !== cloud.sourceNodeId ||
+      recovery.signerPublicKey !== cloud.pointerSignerPublicKey ||
+      createHash("sha256").update(pointer.signature).update(cloud.recoverableAt).digest("hex") !==
+        cloud.sourceDigest)
+  )
+    throw new AppError("cloud.unavailable", {});
   const wrongKey = new AppError("promotion.break_glass_invalid", {
     masterKeyId: recovery.masterKeyId,
     keyNumber: recovery.keyNumber,
@@ -502,12 +547,31 @@ async function openBucketCopy(
   };
 }
 
-/**
- * Verify, download and unlock the selected copy before placement. Each attempt owns its scratch
- * folder so a failed preparation can discard it.
- */
-export async function prepareStreamRestore(
+export async function recheckCloudStream(
+  deps: PrepareStreamDeps & { cloud: NonNullable<PrepareStreamDeps["cloud"]> },
+) {
+  const { store, body, sourceId } = await openBucketCopy(
+    deps,
+    deps.openStore ?? createS3FolderStore,
+    deps.signal,
+  );
+  await checkCloudActivity(store, body.generation, deps.cloud, "review", deps.signal);
+  return sourceId;
+}
+
+export function previewCloudStream(
+  deps: PrepareStreamDeps & { cloud: NonNullable<PrepareStreamDeps["cloud"]> },
+) {
+  return rebuildStream(deps, "review");
+}
+
+export function prepareStreamRestore(deps: PrepareStreamDeps & { readLastWrite?: boolean }) {
+  return rebuildStream(deps, deps.oldBoxGone ? "confirmed" : "unconfirmed");
+}
+
+async function rebuildStream(
   deps: PrepareStreamDeps & { readLastWrite?: boolean },
+  purpose: "review" | "confirmed" | "unconfirmed",
 ): Promise<PreparedStream> {
   const { bucket, store, body, masterKey, recoveryKey, sourceId } = await openBucketCopy(
     deps,
@@ -515,14 +579,16 @@ export async function prepareStreamRestore(
     deps.signal,
   );
   const { streamId, generation, nodeId } = body;
-  const checked = await refuseIfSourceLive({
-    store,
-    streamId,
-    generation,
-    now: deps.now,
-    oldBoxGone: deps.oldBoxGone,
-    signal: deps.signal,
-  });
+  const checked = deps.cloud
+    ? await checkCloudActivity(store, generation, deps.cloud, purpose, deps.signal)
+    : await refuseIfSourceLive({
+        store,
+        streamId,
+        generation,
+        now: deps.now,
+        oldBoxGone: deps.oldBoxGone,
+        signal: deps.signal,
+      });
   const lastWrite =
     checked === undefined && deps.readLastWrite === true
       ? newestUpload(store, generation, {}, { signal: deps.signal }).catch(() => null)
@@ -544,6 +610,9 @@ export async function prepareStreamRestore(
         generation,
         outPath: databasePath,
         configDir: join(scratch, "litestream"),
+        ...(deps.cloud && {
+          reviewFreeBytes: ((await freeBytes(scratch)) ?? 0) - START_FREE_SPACE_FLOOR,
+        }),
       });
     } catch (error) {
       if (isAppError(error) && hasCode(error, "backup.stream_request_failed")) {
@@ -565,6 +634,7 @@ export async function prepareStreamRestore(
     }
     const { sealed, venue } = await readRestoredCopy({
       directory: scratch,
+      cloudStreamId: deps.cloud?.streamId,
       nodeId,
       migrationsRoot: deps.migrationsRoot,
       signal: deps.signal,

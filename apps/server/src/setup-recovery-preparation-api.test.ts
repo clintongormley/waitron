@@ -140,11 +140,12 @@ it("tells the preparation whether the request came from the box itself", async (
   expect((await other.app.request(path, request(), from("127.0.0.1"))).status).toBe(200);
   expect(other.execute.mock.calls.map((call) => call[3])).toEqual([{ onBox: false }]);
 });
-it("forwards a managed Cloud point without accepting client-supplied archive credentials", async () => {
+const snapshotId = "d0000000-0000-4000-8000-000000000002";
+it.each([snapshotId, "b".repeat(64)])("forwards Cloud point %s", async (pointId) => {
   const { app, execute } = fixture();
   const source = {
     kind: "cloud",
-    pointId: "d0000000-0000-4000-8000-000000000002",
+    pointId,
     masterKey: FILE_MASTER_KEY_TEXT,
   };
   const response = await app.request(path, request(source), tls());

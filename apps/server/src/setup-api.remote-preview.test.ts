@@ -143,3 +143,9 @@ it.each(["bucket", "cloud"])("reports unavailable %s preview", async (kind) => {
   expect(response.status).toBe(503);
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
 });
+
+it("reports a full disk during Cloud review", async () => {
+  const f = fixture();
+  f.readCloud.mockRejectedValueOnce(new AppError("restore.stream_disk_full", {}));
+  expect((await send(f.app, "cloud", { pointId, masterKey })).status).toBe(507);
+});

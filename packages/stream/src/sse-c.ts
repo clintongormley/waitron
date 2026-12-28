@@ -23,13 +23,15 @@ export async function verifyStreamKey(
   bucket: BucketConfig,
   generation: string,
   streamKey: string,
-  call?: StoreCall,
-): Promise<void> {
+  call?: StoreCall & { readSize?: boolean },
+): Promise<number | void> {
   const client = createBucketClient(bucket);
   const sent = { abortSignal: call?.signal };
   const prefix = bucketKey(bucket, generationPrefix(generation));
   try {
     let token: string | undefined;
+    let key: string | undefined;
+    let lastTransaction = "";
     do {
       const page = await client.send(
         new ListObjectsV2Command({
@@ -39,32 +41,45 @@ export async function verifyStreamKey(
         }),
         sent,
       );
-      const object = page.Contents?.find(
-        ({ Key }) =>
-          Key?.startsWith(prefix) &&
-          /^[0-9a-f]{4}\/[0-9a-f]{16}-[0-9a-f]{16}\.ltx$/.test(Key.slice(prefix.length)),
-      );
-      if (object?.Key !== undefined) {
-        const response = await client.send(
-          new GetObjectCommand({
-            Bucket: bucket.bucket,
-            Key: object.Key,
-            Range: "bytes=0-0",
-            SSECustomerAlgorithm: "AES256",
-            SSECustomerKey: streamKey,
-            SSECustomerKeyMD5: createHash("md5")
-              .update(Buffer.from(streamKey, "base64"))
-              .digest("base64"),
-          }),
-          sent,
-        );
-        if (response.Body === undefined) throw new Error("IncompleteResponse");
-        await response.Body.transformToByteArray();
-        return;
+      for (const { Key } of page.Contents ?? []) {
+        if (!Key?.startsWith(prefix)) continue;
+        // Compaction levels sort before transaction numbers in the object name.
+        const end = /^[0-9a-f]{4}\/[0-9a-f]{16}-([0-9a-f]{16})\.ltx$/.exec(
+          Key.slice(prefix.length),
+        )?.[1];
+        if (end && end > lastTransaction) {
+          key = Key;
+          lastTransaction = end;
+          if (!call?.readSize) break;
+        }
       }
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
-    } while (token !== undefined);
-    throw new Error("NoDatabaseObject");
+    } while (token !== undefined && (!key || call?.readSize));
+    if (!key) throw new Error("NoDatabaseObject");
+    const response = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket.bucket,
+        Key: key,
+        Range: call?.readSize ? "bytes=0-15" : "bytes=0-0",
+        SSECustomerAlgorithm: "AES256",
+        SSECustomerKey: streamKey,
+        SSECustomerKeyMD5: createHash("md5")
+          .update(Buffer.from(streamKey, "base64"))
+          .digest("base64"),
+      }),
+      sent,
+    );
+    if (response.Body === undefined) throw new Error("IncompleteResponse");
+    const bytes = await response.Body.transformToByteArray();
+    if (!call?.readSize) return;
+    const header = Buffer.from(bytes);
+    if (header.length !== 16 || header.toString("latin1", 0, 4) !== "LTX1")
+      throw new Error("InvalidHeader");
+    const pageSize = header.readUInt32BE(8);
+    const pages = header.readUInt32BE(12);
+    if (pageSize < 512 || pageSize > 65536 || (pageSize & (pageSize - 1)) !== 0 || !pages)
+      throw new Error("InvalidSize");
+    return pageSize * pages;
   } catch (error) {
     throw requestFailed("get", prefix, statusOf(error), nameOf(error));
   } finally {

@@ -1,3 +1,5 @@
+import { liveAccess } from "./cloud-recovery-live.js";
+import type { PrepareStreamDeps } from "./restore-stream.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
@@ -89,7 +91,7 @@ export interface CloudRecoveryView {
   selectionNotice?: SelectionNotice;
 }
 type PointSummary = Pick<CloudRecoveryPoint, "id" | "venueId" | "capturedAt" | "modules">;
-function pointSummary({ id, venueId, capturedAt, modules }: CloudRecoveryPoint): PointSummary {
+function pointSummary({ id, venueId, capturedAt, modules }: PointSummary): PointSummary {
   return { id, venueId, capturedAt, modules };
 }
 interface Grant {
@@ -107,6 +109,7 @@ export interface CloudRecoveryOptions<E extends RestoreTarget = DeploymentEnviro
   fetch?: typeof fetch;
   storageCa?: string;
   snapshotProtocol?: 2;
+  live?: boolean;
   target?: () => BackupVerificationTarget;
   download?: (grant: Grant, artifactPath: string) => Promise<void>;
 }
@@ -228,8 +231,8 @@ async function downloadArchive(
 export interface CloudDownload {
   scratch: string;
   requestId: string;
-  point: CloudRecoveryPoint;
-  verification: SnapshotRecoveryVerification;
+  point: CloudRecoveryPoint | { id: string };
+  verification?: SnapshotRecoveryVerification;
   until: number;
 }
 export interface CloudDownloadSlot {
@@ -257,6 +260,21 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       return await fn();
     } catch (error) {
       if (error instanceof ConnectionFailure) return unavailable();
+      if (
+        prior &&
+        !prior.verification &&
+        !(
+          error instanceof AppError &&
+          [
+            "cloud.unavailable",
+            "restore.copy_changed",
+            "restore.stream_source_live",
+            "restore.stream_pointer_unverified",
+            "setup.operation_conflict",
+          ].includes(error.code)
+        )
+      )
+        throw error;
       if (slot?.current() === prior) await discard().catch(() => {});
       throw error;
     } finally {
@@ -311,6 +329,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
             version: 2 as const,
             protocol: "backup-data-restore/v1" as const,
             target: currentTarget(),
+            ...(options.live ? { live: null } : {}),
           }
         : options.target === undefined
           ? { version: 1 as const }
@@ -325,7 +344,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       publicKey: key.publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
     };
   }
-  function proof(state: SavedState, action: RecoveryAction, value = "") {
+  function proof(state: SavedState, action: RecoveryAction, value = "", issuedAt = Date.now()) {
     assertCurrent(state);
     const bytes =
       state.version === 2
@@ -340,7 +359,8 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     state.publicKey,
                     state.code,
                     state.target.digest,
-                    Date.now(),
+                    issuedAt,
+                    ...(state.live !== undefined ? ["live"] : []),
                   ]
                 : [
                     "waitron-cloud-recovery-v2",
@@ -349,7 +369,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     action,
                     value,
                     state.target.digest,
-                    Date.now(),
+                    issuedAt,
                   ],
             ),
           )
@@ -363,7 +383,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     action,
                     state.publicKey,
                     state.code,
-                    Date.now(),
+                    issuedAt,
                   ]
                 : [
                     "waitron-cloud-recovery-v1",
@@ -371,7 +391,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     state.requestId,
                     action,
                     value,
-                    Date.now(),
+                    issuedAt,
                   ],
             ),
           );
@@ -380,7 +400,12 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       signature: signCloudPayload(bytes, state.privateKey),
     };
   }
-  async function post(state: SavedState, action: RecoveryAction, value = ""): Promise<unknown> {
+  async function post(
+    state: SavedState,
+    action: RecoveryAction,
+    value = "",
+    issuedAt = Date.now(),
+  ): Promise<unknown> {
     let body: string;
     try {
       body = JSON.stringify(
@@ -389,7 +414,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
               version: 2,
               ...(action === "start" || action === "status" ? {} : { id: state.requestId }),
               target: state.target,
-              ...proof(state, action, value),
+              ...proof(state, action, value, issuedAt),
             }
           : action === "start" || action === "status"
             ? proof(state, action)
@@ -457,7 +482,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
   function view(
     state: SavedState,
     mode: CloudRecoveryView["state"],
-    p?: CloudRecoveryPoint,
+    p?: PointSummary,
     deadline?: string,
   ): CloudRecoveryView {
     return {
@@ -506,6 +531,21 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
     return { reply: result, deadline: result.operationExpiresAt };
   }
 
+  function livePoint(source: unknown, venueId: string) {
+    if (
+      !record(source) ||
+      source.kind !== "continuous" ||
+      !uuid(source.sourceNodeId) ||
+      !validDate(source.recoverableAt) ||
+      typeof source.sourceDigest !== "string" ||
+      !/^[0-9a-f]{64}$/.test(source.sourceDigest)
+    )
+      unavailable();
+    return {
+      summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
+      live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
+    };
+  }
   async function listPoints(state: SavedState): Promise<CloudRecoveryView> {
     try {
       const { reply: result, deadline } = approvedResult(await post(state, "points"));
@@ -513,7 +553,10 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         return unavailable();
       const points = result.points.map(point);
       if (points.some((p) => p.venueId !== result.venueId)) return unavailable();
-      return { ...view(state, "approved", undefined, deadline), points: points.map(pointSummary) };
+      const summaries = points.map(pointSummary);
+      if (state.version === 2 && state.live !== undefined && result.live !== undefined)
+        summaries.unshift(livePoint(result.live, result.venueId).summary);
+      return { ...view(state, "approved", undefined, deadline), points: summaries };
     } catch (error) {
       if (error instanceof ExpiredRequest) return view(state, "expired");
       if (error instanceof SelectionRefusal && error.notice === "awaiting_owner")
@@ -555,15 +598,34 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       info = await post(state, "info");
     } catch (error) {
       if (error instanceof SelectionRequired) return view(state, "approved");
+      if (state.version === 2 && state.live && !(error instanceof ExpiredRequest)) {
+        const list = await listPoints(state);
+        if (list.state !== "approved") return list;
+        if (!list.points?.some((p) => p.id === state.pointId))
+          return { ...list, selectionNotice: "stale" } as const;
+      }
       if (error instanceof ExpiredRequest)
         return view(state, "expired", undefined, new Date().toISOString());
       throw error;
     }
     const { reply, deadline } = approvedResult(info);
+    const stale = () =>
+      ({ ...view(state, "approved", undefined, deadline), selectionNotice: "stale" }) as const;
+    if (
+      state.version === 2 &&
+      state.live !== undefined &&
+      record(reply.source) &&
+      reply.source.kind === "continuous"
+    ) {
+      const selected = livePoint(reply.source, state.live?.venueId ?? "");
+      if (!state.live || selected.summary.id !== state.pointId) return stale();
+      if (!isDeepStrictEqual(selected.live, state.live)) unavailable();
+      return view(state, "approved", selected.summary, deadline);
+    }
     const p = point(reply.point);
     if (state.pointId && state.pointId !== p.id) {
       if (state.version === 1) return unavailable();
-      return { ...view(state, "approved", undefined, deadline), selectionNotice: "stale" } as const;
+      return stale();
     }
     const verification = checkedVerification(state, reply, p);
     state.pointId = p.id;
@@ -626,6 +688,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       (held.requestId !== state.requestId ||
         !isDeepStrictEqual(held.point, p) ||
         !verification ||
+        !held.verification ||
         !sameSnapshotRecoveryVerification(held.verification, verification) ||
         held.until <= Date.now())
     )
@@ -782,6 +845,14 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         const state = await choiceState();
         let result: unknown;
         try {
+          if (!uuid(pointId)) {
+            if (state.live === undefined || !/^[0-9a-f]{64}$/.test(pointId)) unavailable();
+            const list = await listPoints(state);
+            if (list.state !== "approved") return list;
+            const choice = list.points?.find((p) => p.id === pointId);
+            if (!choice) return { ...list, selectionNotice: "stale" };
+            if (choice.venueId !== venueId) unavailable();
+          }
           result = await post(state, "select", pointId);
         } catch (error) {
           if (error instanceof ExpiredRequest) return view(state, "expired");
@@ -794,9 +865,19 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
           return { ...view(state, "approved"), selectionNotice: error.notice };
         }
         const { reply, deadline } = approvedResult(result);
+        if (!uuid(pointId)) {
+          const selected = livePoint(reply.source, venueId);
+          if (selected.summary.id !== pointId) unavailable();
+          state.live = selected.live;
+          state.pointId = pointId;
+          delete state.snapshotVerification;
+          await save(state);
+          return view(state, "approved", selected.summary, deadline);
+        }
         const selected = point(reply.point);
         if (selected.id !== pointId || selected.venueId !== venueId) return unavailable();
         state.snapshotVerification = checkedVerification(state, reply, selected, null);
+        if (state.live) state.live = null;
         state.pointId = selected.id;
         await save(state);
         return view(state, "approved", selected, deadline);
@@ -814,6 +895,40 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         const state = fresh();
         await save(state);
         return statusOf(state, "start");
+      });
+    },
+    async readLive<T>(
+      sourceDigest: string,
+      use: (input: {
+        environment: E;
+        bucket: PrepareStreamDeps["bucket"];
+        cloud: NonNullable<PrepareStreamDeps["cloud"]>;
+        requestId: string;
+        until: number;
+      }) => Promise<T>,
+    ): Promise<T> {
+      return locked(async () => {
+        const state = await choiceState();
+        const selected = state.live;
+        if (!selected || state.pointId !== sourceDigest) conflict();
+        const { venueId, sourceNodeId, recoverableAt } = selected;
+        const { bucket, until, ...identity } = await liveAccess(venueId, async () => {
+          const issuedAt = Date.now();
+          const { reply, deadline } = approvedResult(
+            await post(state, "read", sourceDigest, issuedAt),
+          );
+          const current = livePoint(reply.source, venueId);
+          if (current.summary.id !== sourceDigest || !isDeepStrictEqual(current.live, selected))
+            unavailable();
+          return { code: reply.recoveryKit, until: Date.parse(deadline), issuedAt };
+        });
+        return use({
+          environment: options.environment,
+          bucket,
+          until,
+          requestId: state.requestId,
+          cloud: { ...identity, sourceDigest, sourceNodeId, recoverableAt },
+        });
       });
     },
     async preview<T>(
