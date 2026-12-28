@@ -2,7 +2,7 @@ import { payConnectionNotice } from "./widgets/main-server-notice.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
-import { bookingDifferenceRefunded } from "./screens/booking-difference-refunded.js";
+import { closePayAfterBookingPayment } from "./screens/close-pay-after-booking-payment.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
@@ -314,7 +314,7 @@ export class TillPayViews {
           this.#takeOffSent = undefined;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
           if (keep?.refundDifference || isZeroDecimal(decimal(taken.outstanding)))
-            await bookingDifferenceRefunded(refunds().app, open, taken, keep);
+            await closePayAfterBookingPayment(refunds().app, open, taken, keep);
         }}
         .zeroClose=${counterZeroPay(
           open,

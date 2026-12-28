@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
-import { bookingDifferenceRefunded } from "./booking-difference-refunded.js";
+import { closePayAfterBookingPayment } from "./close-pay-after-booking-payment.js";
 import type { RefundHost } from "./till-bill-refund.js";
 
 const refund = { expectedKept: "4.00", refundDifference: "cash" } as const;
@@ -11,7 +11,13 @@ it.each([
   ["a bill opened from Find a bill", { surface: "table", found: {} }, "open", true, refund],
   ["an open Counter order", { surface: "counter" }, "open", false, refund],
   ["a table's order", { surface: "table" }, "settled", false, refund],
-  ["a closed Counter order", { surface: "counter" }, "settled", false, { expectedKept: "4.00" }],
+  [
+    "a closed Counter order",
+    { surface: "counter" },
+    "settled",
+    false,
+    { expectedKept: "4.00" },
+  ],
   ["a bill opened from Find a bill", { surface: "table", found: {} }, "settled", false, undefined],
 ] as const)(
   "on %s, %o then %s, a message says what was refunded: %s, for %o",
@@ -26,7 +32,7 @@ it.each([
       hasLeftCounterOrder: () => false,
       newSaleAfterSettled: vi.fn(),
     };
-    await bookingDifferenceRefunded(
+    await closePayAfterBookingPayment(
       app as unknown as RefundHost,
       { billId: "wo-4", visit: 3, ...open } as BillPaying,
       { status } as BillBalance,

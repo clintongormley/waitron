@@ -6,7 +6,7 @@ import type { RefundHost } from "./till-bill-refund.js";
 
 /** Closes Pay after a booking's payment is applied, and asks for a closed bill's receipt. An order
  * still on screen lists a refund in View payments; with none, a message says what went back. */
-export async function bookingDifferenceRefunded(
+export async function closePayAfterBookingPayment(
   app: RefundHost,
   open: BillPaying,
   balance: BillBalance,
