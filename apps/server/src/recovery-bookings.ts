@@ -38,6 +38,8 @@ export interface FailedStartDeps {
   roots: { stateDir: string; venueDir: string };
   baseEnv: NodeJS.ProcessEnv;
   onFinished: () => Promise<void>;
+  /** Whether the restaurant sells, or may sell, on another box, where the change is refused. */
+  elsewhere?: () => Promise<boolean>;
 }
 export function canChangeFailedStart(state: RecoveryState): boolean {
   return (
@@ -99,7 +101,7 @@ export function mountBookingsRecovery(
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {
-          if (!(await bookingsOffered(deps).catch(() => false)))
+          if ((await deps.elsewhere?.()) || !(await bookingsOffered(deps).catch(() => false)))
             throw new AppError("setup.not_ready", {});
           await authorize(await readRestoreAdminVerifiers(join(deps.roots.venueDir, VENUE_FILE)));
           const opened = await openVenueDatabase(deps.roots.venueDir);

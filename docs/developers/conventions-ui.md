@@ -1835,7 +1835,7 @@ registry entries and unreadable spreads. The test header defines its limits.
 
 ### Bookings recovery (A483, 14 November 2026)
 
-After failed starts reach the existing recovery level, a page that names no cause offers **Start without bookings** when Bookings is effectively On, including an absent override. It opens a form of its own, whose button is **Switch Bookings off and start again**. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
+After failed starts reach the existing recovery level, a page that names no cause offers **Start without bookings** when Bookings is effectively On, including an absent override. It opens a form of its own, whose button is **Switch Bookings off and start again**. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages, and a spare or replaced box refuses it. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
@@ -1844,6 +1844,8 @@ recovery page, with no **Try again**; a spare (also while it takes over) or a re
 tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
+Where they show, or cannot rule out, that another box took over, the box first writes its relinquishment
+mark, so a later restore of its own backup still asks whether the other box is gone. A box with no `WAITRON_NODE_ID` writes none.
 The box restarts into ordinary first setup, where you can recover from backup or set up again.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,

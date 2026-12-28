@@ -355,10 +355,11 @@ export function recoveryApp(given: RecoveryDeps) {
         view.message?.kind === "moved",
       );
     };
+  const elsewhere = async () => sellsElsewhere(await deps.place);
   const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
   if (failedStart) {
     Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
-    mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
+    mountBookingsRecovery(app, { ...failedStart, elsewhere }, formAnswer(drawBookings), deps.log);
     mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
   }
   if (deps.restore) {
@@ -399,7 +400,7 @@ export function recoveryApp(given: RecoveryDeps) {
   if (deps.environment !== undefined)
     mountEnvironmentChoice(
       app,
-      { ...deps.environment, elsewhere: async () => sellsElsewhere(await deps.place) },
+      { ...deps.environment, elsewhere },
       formAnswer(async (view) => drawEnvironment(view, { rows: await rowsFor(view) })),
       deps.log,
     );

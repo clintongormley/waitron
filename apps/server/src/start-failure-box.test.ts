@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -11,10 +12,13 @@ import {
   recordHandoverRestrictionTx,
   type HandoverOperationState,
 } from "@waitron/node-db";
+import { hashPassword } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { startAgainMarkerFor, writeStartAgainMarker } from "@waitron/provisioning";
 import { loadBoxEnv } from "./box-env.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { requireSuccessorGone } from "./restore-handover.js";
 import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
@@ -63,6 +67,12 @@ const move = (from: string, to: string, state: HandoverOperationState = "prepare
       ...{ binding: {}, fingerprint: "f", state, waitingReason: null },
     }),
   );
+const withAdmin: Arrange = ({ db }) =>
+  seedPersons(db, {
+    ...{ displayName: "Robin", role: "admin", status: "active" },
+    passwordHash: hashPassword("right"),
+  });
+const typed = new URLSearchParams({ choice: "move", password: "right" });
 const superseded = inNode((tx) =>
   recordHandoverRestrictionTx(tx, {
     ...{ nodeId, operationId: null, kind: "superseded", successorNodeId: other, membershipTerm: 1 },
@@ -237,16 +247,41 @@ it.each([
 ])(
   "%s with data of the wrong kind has only Try again, and refuses every form",
   async (_, given, title) => {
-    const app = await failedApp(await failedBox("production", true, given), WRONG);
+    const app = await failedApp(await failedBox("production", true, all(withAdmin, given)), WRONG);
     const { body } = (await reportAndPage(app)).page;
     const shows = body.match(/(?<=<h1>).*?(?=<)|class="row"|(?<=action=").*?(?=[?"])/g);
     expect(shows).toEqual([title, "/recovery-api/retry"]);
     expect((await confirmReset(app)).status).toBe(409);
-    const form = new URLSearchParams({ choice: "move", password: "x" });
     for (const to of ["bookings/off", "go-live/back", "restore/discard", "environment/start-again"])
-      expect([to, (await confirmReset(app, form, true, undefined, to)).status]).toEqual([to, 409]);
+      expect([to, (await confirmReset(app, typed, true, undefined, to)).status]).toEqual([to, 409]);
   },
 );
+
+const garbage = (file: string) => writeFile(file, "x".repeat(4096));
+const folder = (file: string) => rm(file).then(() => mkdir(file));
+it.each<[string, Arrange, ((file: string) => Promise<unknown>) | null, boolean]>([
+  ["a main box", all(), null, false],
+  [
+    "a box that has not given up filing",
+    all(superseded, move(nodeId, other, "source_stepped_down")),
+    null,
+    true,
+  ],
+  ["a box whose move is open", move(nodeId, other), null, true],
+  ["a spare whose node.db is damaged", spare, garbage, true],
+  ["a main box whose node.db is damaged", all(), garbage, true],
+  ["a main box whose node.db is a folder", all(), folder, true],
+])("after Open setup on %s, a restore asks about the other box", async (...given) => {
+  const [, arrange, damage, asks] = given;
+  const roots = await failedBox("production", true, all(withAdmin, arrange));
+  await damage?.(join(roots.venueDir, "node.db"));
+  const app = await failedApp(roots, WRONG);
+  const answer = await confirmReset(app, typed, true, undefined, "environment/start-again");
+  expect(answer.status).toBe(200);
+  expect(existsSync(join(roots.venueDir, "venue.db"))).toBe(false);
+  const refusal = await requireSuccessorGone(roots, nodeId, false).catch(({ code }) => code);
+  expect(refusal).toBe(asks ? "restore.successor_unconfirmed" : undefined);
+});
 
 it.each([
   ["that was never set up", null, STOPPED],
