@@ -83,3 +83,4 @@ export * from "./outgoing-mail.js";
 export { activityLog } from "./activity-log.js";
 
 export { dayCutoverChanges } from "./day-cutover-changes.js";
+export { dayReports } from "./day-reports.js";

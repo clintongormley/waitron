@@ -233,14 +233,22 @@ describe("an advance files at the dine-in rate of the day it was paid", () => {
     expect(await advanceRatesOn(billId, "2027-01-01T11:00:00.000Z")).toEqual([400]);
   });
 
-  it("10% for a card of 31 December the box confirms on 1 January", async () => {
+  it.each([
+    ["the box confirms", {}],
+    ["the provider's check finds", { settled: "2027-01-01T11:00:00.000Z", resolved: true }],
+  ])("10% for a card of 31 December %s on 1 January", async (_name, found) => {
     vi.setSystemTime("2026-12-30T11:00:00.000Z");
     onTestFinished(() => void vi.useRealTimers());
     advanceVenue = await provisionAdvanceVenue(suite.db);
     const { venue } = advanceVenue;
     const billId = await seated("Tasting menu");
     const card = "2026-12-31T21:00:00.000Z";
-    await capturedPending(venue, billId, 1000, { bill: card, card, ownReceipt: true });
+    await capturedPending(venue, billId, 1000, {
+      bill: card,
+      card,
+      ownReceipt: true,
+      ...found,
+    });
     const done = await settlePendingBillPayments({
       admission: testTradingAdmission(),
       db: venue.db,

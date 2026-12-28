@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { addDecimal, decimal, rawCentsToDecimal, readOrigin } from "@waitron/shared";
-import { businessDayRangeWindow, nodeScopeClause } from "./business-day.js";
+import { businessDayRangeWindow, nodeScopeClause, saleCountsAt } from "./business-day.js";
 import type {
   DailyCloseInput,
   DepartmentTakings,
@@ -25,15 +25,16 @@ export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
     tip: string;
     cash_for_card: string;
   }>(sql`
-    select m.source, m.device_id, m.method, h.receipt_department_id as department_id, d.name as department_name, d.active,
+    select m.source, m.device_id, m.method, d.id as department_id, d.name as department_name, d.active,
       cast(sum(m.amount) as text) as amount, cast(sum(m.tip) as text) as tip,
       cast(sum(m.cash_for_card) as text) as cash_for_card
     from (${cashMovements(input)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
-    left join departments d on d.id = h.receipt_department_id
-    group by m.source, m.device_id, m.method, h.receipt_department_id
-    order by m.source, m.device_id, m.method, h.receipt_department_id
+    left join working_orders wo on wo.id = m.working_order_id
+    left join departments d on d.id = coalesce(h.receipt_department_id, wo.department_id)
+    group by m.source, m.device_id, m.method, d.id
+    order by m.source, m.device_id, m.method, d.id
   `);
   const origins = new Map<string, Omit<OriginCashUp, "cashTakings">>();
   const departments = new Map<string | null, DepartmentTakings>();
@@ -100,7 +101,7 @@ function addMethod(lines: TenderMethodLine[], line: TenderMethodLine): void {
 }
 
 /** When payment `bp` counts: when it was received. Where the close of day then issued its bill's sale,
- * which counts on the day the bill was opened, when it was asked for instead; not one with its own
+ * which then counts on the day the bill was opened, when it was asked for instead; not one with its own
  * receipt, whose sale is that receipt. Reopening a bill can carry its payments to a copy, so the sale
  * is looked for on the bills this one was reopened from too; a copy's own sale counts on the day the
  * copy was opened, so it moves no payment asked for before. Slow: ask only when needed. */
@@ -112,6 +113,7 @@ const COUNTED_AT = sql`case when exists (
     select 1 from bills join sales closed on closed.working_order_id = bills.id
       join working_orders opened on opened.id = bills.id
       where closed.source = 'business_day_close' and closed.issued_at >= bp.received_at
+        and ${saleCountsAt("closed")} < closed.issued_at
         and opened.trusted_opened_at <= bp.created_at
   ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
   then bp.created_at else bp.received_at end`;

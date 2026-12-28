@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { rawCentsToDecimal } from "@waitron/shared";
-import { businessDayWindow, nodeScopeClause } from "./business-day.js";
+import { businessDayWindow, nodeScopeClause, saleCountsAt } from "./business-day.js";
 import type { DailyCloseInput } from "./types.js";
 
 export async function computeDepartmentClosedBills(tx: Transaction, input: DailyCloseInput) {
@@ -26,7 +26,9 @@ export async function computeDepartmentClosedBills(tx: Transaction, input: Daily
           join refunds r on r.bill_payment_id = p.id
           where p.working_order_id = wo.id and r.state = 'completed' and r.completed_at > s.issued_at
             and r.source <> 'payment_check'
-        ) then wo.trusted_opened_at
+        ) then ${saleCountsAt("s")}
+        when s.source = 'business_day_close'
+          then max(coalesce(wo.settled_at, open.settled_at_before), ${saleCountsAt("s")})
         else coalesce(wo.settled_at, open.settled_at_before)
       end`)}
       ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}

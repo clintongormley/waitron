@@ -225,10 +225,31 @@ function notReissuedClause(): SQL {
     indexed by sale_reissues_credit_key where rc.credit_sale_id = s.id)`;
 }
 
-/** The time whose day the day close's correction of the reopening `re` counts on: its receipt's, when
- * the day close reopened the bill itself, else when staff reopened it. */
+/** Whether the box closed a bill at `closedAt` after it wrote the report of the day `at` falls in: the
+ * bill then counts when it was closed, not at `at`. */
+export function closedAfterReport(at: SQL, closedAt: SQL): SQL {
+  return sql`coalesce((select r.written_at from day_reports r where r.end_at > ${at}
+    order by r.end_at limit 1) < ${closedAt}, 0)`;
+}
+
+/** The time whose day the day close's correction of the reopening `re` counts on, unless that day's
+ * report was written ({@link closedAfterReport}): its receipt's, when the day close reopened the bill
+ * itself, else when staff reopened it. */
 export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_close,
   (select issued_at from sales where working_order_id = ${re}.working_order_id), ${re}.reopened_at)`;
+
+/** When the sale `alias` counts: one the day close filed, when its bill was opened, or at
+ * {@link closeCorrectionAt}, unless it is late ({@link closedAfterReport}); any other, when issued. */
+export function saleCountsAt(alias: string): SQL {
+  const sale = (column: string) => sql.raw(`${alias}.${column}`);
+  const inTime = sql`case ${sale("source")} when 'business_day_close' then coalesce(
+    (select ${closeCorrectionAt(sql`re`)} from bill_reopenings re
+      where re.corrective_sale_id = ${sale("id")}),
+    (select o.trusted_opened_at from working_orders o where o.id = ${sale("working_order_id")})
+  ) end`;
+  return sql`(case when ${closedAfterReport(inTime, sale("issued_at"))} then ${sale("issued_at")}
+    else coalesce(${inTime}, ${sale("issued_at")}) end)`;
+}
 
 /**
  * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
@@ -244,15 +265,12 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     select automatic.id from working_orders wo indexed by working_orders_trusted_opened_at_idx
     cross join sales automatic on automatic.working_order_id = wo.id
     where ${window(sql`wo.trusted_opened_at`)} and automatic.source = 'business_day_close'
+      and not ${closedAfterReport(sql`wo.trusted_opened_at`, sql`automatic.issued_at`)}
     union all
     select correction.id from bill_reopenings re
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
-    union all
-    -- A returned receipt has no order ID here. Use its issue day even if the bill was copied.
-    select receipt.id from sales receipt indexed by sales_issued_idx
-    where ${window(sql`receipt.issued_at`)} and receipt.source = 'business_day_close'
-      and receipt.working_order_id is null and receipt.corrects_sale_id is null
+      and not ${closedAfterReport(closeCorrectionAt(sql`re`), sql`correction.issued_at`)}
     union all
     -- A returned correction names no reopening here. The original receipt dates it,
     -- even when it became a full invoice later. The unary + keeps the planner on
@@ -263,6 +281,13 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
       and not exists (select 1 from sale_reissues made indexed by sale_reissues_invoice_key
         where made.invoice_sale_id = own.id)
       and +back.source = 'business_day_close' and ${cameBackSql(sql`back`)}
+    union all
+    -- Also a receipt another box's day close issued, which names no order here.
+    select late.id from sales late indexed by sales_issued_idx
+    where ${window(sql`late.issued_at`)} and late.source = 'business_day_close'
+      and (late.corrects_sale_id is null
+        or exists (select 1 from bill_reopenings own where own.corrective_sale_id = late.id))
+      and ${saleCountsAt("late")} = late.issued_at
   )`;
 }
 

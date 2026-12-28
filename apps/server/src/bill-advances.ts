@@ -48,6 +48,7 @@ import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { optionalDocument } from "./optional-document.js";
+import { cardSaleMoment } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
@@ -121,7 +122,7 @@ export async function issueAdvance(
   const tip = centsToDecimal(payment.tip);
   const receivedAt = new Date(payment.receivedAt!);
   const card = await findPaymentByBillPayment(tx, payment.id);
-  const movedAt = new Date(card?.settledAt ?? receivedAt);
+  const movedAt = new Date((card && cardSaleMoment(card)) ?? receivedAt);
 
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const reading = clock.now();
