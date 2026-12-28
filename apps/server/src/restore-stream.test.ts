@@ -1,3 +1,4 @@
+import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { createHash } from "node:crypto";
@@ -118,7 +119,12 @@ const MANIFEST: BackupManifest = {
   environment: "preproduction",
   modules: {},
 };
+const NUMBERED_KEY = backupKeyEnv(heldBackupKey(decodeMasterKeyCode(MASTER_KEY), 2));
 const ENTRIES: ArchiveEntry[] = [
+  {
+    name: "secrets/backup.env",
+    bytes: Buffer.from(formatEnvFile({ ...NUMBERED_KEY, WAITRON_BACKUP_BUCKET: "source-only" })),
+  },
   { name: "manifest.json", bytes: Buffer.from(JSON.stringify(MANIFEST)) },
   { name: "secrets/secrets.env", bytes: Buffer.from("WAITRON_CREDENTIALS_KEY=deadbeef\n") },
   {
@@ -289,13 +295,13 @@ function refusePointerRead(store: ObjectStore, status: 403 | 500): ObjectStore {
   };
 }
 
-function approvedCopy(lastChangeAt: Date, streamId = T.cloudVenueId) {
+function approvedCopy(lastChangeAt: Date, streamId = T.cloudVenueId, recovery = POINTER.recovery) {
   return {
     streamId,
     sourceNodeId: T.nodeId,
     pointerSignerPublicKey: signer.publicKey,
     sourceDigest: createHash("sha256")
-      .update(signPointer({ ...POINTER, streamId }, signer.privateKey).signature)
+      .update(signPointer({ ...POINTER, streamId, recovery }, signer.privateKey).signature)
       .update(lastChangeAt.toISOString())
       .digest("hex"),
     recoverableAt: lastChangeAt.toISOString(),
@@ -310,6 +316,17 @@ it("refuses a correctly signed Cloud stream containing a different restaurant", 
   await expect(
     previewCloudStream({ ...deps, cloud: approvedCopy(lastChangeAt, streamId) }),
   ).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await expectStateUntouched(deps.stateDir);
+});
+
+it("refuses a live copy whose sealed key differs from the signed number", async () => {
+  const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
+  const recovery = { ...POINTER.recovery!, keyNumber: 3 };
+  const streamId = T.cloudVenueId;
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId, pointer: { recovery } }));
+  const cloud = approvedCopy(lastChangeAt, streamId, recovery);
+  const review = previewCloudStream({ ...deps, cloud }).then((copy) => copy.discard());
+  await expect(review).rejects.toMatchObject({ code: "restore.copy_changed" });
   await expectStateUntouched(deps.stateDir);
 });
 
@@ -354,6 +371,11 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
       activationSourceId: expect.any(String),
     });
     const file = rebuild.mock.lastCall![0].outPath;
+    const stage = () => service.stageLive({ ...source, oldBoxGone: true });
+    const reviewed = await readFile(file);
+    await writeFile(file, Buffer.concat([reviewed, Buffer.from("changed")]));
+    await expect(stage()).rejects.toMatchObject({ code: "restore.copy_changed" });
+    await writeFile(file, reviewed);
     expect((await readFile(file)).equals(await readFile(fixtureDb))).toBe(true);
     const prepare = (oldBoxGone: boolean) =>
       service(
@@ -387,6 +409,7 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
       expect(rebuild).toHaveBeenCalledTimes(1);
       clock.mockReturnValue(until);
       await expect(prepare(true)).rejects.toMatchObject({ code: "restore.copy_changed" });
+      await expect(stage()).rejects.toMatchObject({ code: "restore.copy_changed" });
       await expect(stat(dirname(file))).rejects.toMatchObject({ code: "ENOENT" });
       expect(rebuild).toHaveBeenCalledTimes(1);
     } finally {
@@ -445,6 +468,9 @@ describe("prepareStreamRestore", () => {
     try {
       expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBe(1593344);
       expect(space).toHaveBeenCalledWith(dirname(preview.databasePath));
+      expect(preview.entries.find((e) => e.name === "secrets/backup.env")?.bytes).toEqual(
+        Buffer.from(formatEnvFile(NUMBERED_KEY)),
+      );
       expect(preview.venue).toEqual(VENUE);
       expect(preview.lastWrittenAt).toEqual(lastChangeAt);
       space.mockResolvedValueOnce(null);

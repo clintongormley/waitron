@@ -384,6 +384,32 @@ export function livePoint(source: unknown, venueId: string) {
   };
 }
 
+export async function checkLiveRecoveryBinding(
+  stateDir: string,
+  binding: { requestId: string; pointId: string },
+  environment: unknown,
+  reviewed: unknown,
+  actual: string,
+  bind?: DeploymentEnvironment,
+) {
+  if (reviewed !== actual) throw new AppError("restore.copy_changed", {});
+  const state = await readCloudRecoveryState(stateDir);
+  if (
+    state?.version !== 2 ||
+    !state.live ||
+    state.environment !== environment ||
+    state.requestId !== binding.requestId ||
+    state.pointId !== binding.pointId ||
+    !state.phase
+  )
+    cloudRecoveryUnavailable();
+  assertRequestedByThisBuild(state.target);
+  if (environment === "copy") {
+    if (!bind || state.phase !== "staged") cloudRecoveryUnavailable();
+    await saveCloudRecoveryState(stateDir, { ...state, environment: bind });
+  }
+}
+
 export async function stageCloudRecovery<T>(
   stateDir: string,
   state: SavedCloudRecoveryState,

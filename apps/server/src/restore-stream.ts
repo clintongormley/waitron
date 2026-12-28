@@ -31,7 +31,9 @@ import type { ArchiveEntry } from "./backup-archive.js";
 import { BACKUP_KEY_PREFIX, parseBackupArchiveKey } from "./backup-keys.js";
 import { withinBucketReadLimit } from "./bounded-store.js";
 import { freeBytes } from "./free-bytes.js";
-import { parseEnvFile } from "./env-file.js";
+import { backupKeyEnv } from "./backup-env-writer.js";
+import { loadBackupKey } from "./backup-config.js";
+import { formatEnvFile, parseEnvFile } from "./env-file.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import type { Logger } from "./logger.js";
 import {
@@ -642,6 +644,25 @@ async function rebuildStream(
       log: deps.log,
     });
     const entries = unsealNodeState(sealed, masterKey);
+    if (deps.cloud) {
+      const files = entries.filter((entry) => entry.name === "secrets/backup.env");
+      const held =
+        files.length === 1
+          ? loadBackupKey(parseEnvFile(Buffer.from(files[0]!.bytes).toString("utf8")))
+          : undefined;
+      if (
+        !held ||
+        held.key !== recoveryKey ||
+        held.keyNumber !== body.recovery!.keyNumber ||
+        held.masterKeyId !== body.recovery!.masterKeyId
+      )
+        throw new AppError("restore.copy_changed", {});
+      // Bind only the replacement's key to the reviewed bytes. Storage settings belong to the source.
+      entries[entries.indexOf(files[0]!)] = {
+        name: "secrets/backup.env",
+        bytes: Buffer.from(formatEnvFile(backupKeyEnv({ ...held, key: recoveryKey }))),
+      };
+    }
     deps.log("info", "restore.stream_prepared", { generation });
     return {
       databasePath,

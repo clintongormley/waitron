@@ -3,8 +3,15 @@
 // installation number and chain, streams into a generation of its own and moves the pointer, and a
 // restore of B's generation holds exactly what B's database holds; given versitygw, B then adds a
 // spare (`stream-loop-spare.ts`). `stream-loop.e2e.test.ts` runs it against versitygw; `aws-stream-loop.aws-rehearsal.test.ts` against Amazon S3, by opt-in only.
-import { X509Certificate } from "node:crypto";
-import { readBackupSettings } from "../backup-env-writer.js";
+import { createSetupRecoveryPreparation } from "../recovery-preparation.js";
+import { stageCloudRecovery, type SavedCloudRecoveryState } from "../cloud-recovery-v2.js";
+import { runStagedRestore } from "../restore-request.js";
+import { heldBackupKey } from "./backup-key.js";
+import { recoveryVerificationTarget } from "./recovery-verification-target.js";
+import * as verification from "../backup-verification-target.js";
+
+import { X509Certificate, createHash, generateKeyPairSync, randomUUID } from "node:crypto";
+import { readBackupSettings, writeBackupKey } from "../backup-env-writer.js";
 import { readdir, stat, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { signBytes } from "@waitron/membership";
@@ -22,6 +29,9 @@ import {
   readNodeSigningKey,
 } from "@waitron/credentials";
 import {
+  sales,
+  saveVenueFields,
+  withTransaction,
   nodeSealedState,
   nodes,
   openVenueDatabase,
@@ -36,7 +46,7 @@ import {
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { decodeMasterKeyCode, nodeId } from "@waitron/shared";
-import { quoteIdent, type VenueRequest } from "@waitron/provisioning";
+import { createFirstSetupCoordinator, quoteIdent, type VenueRequest } from "@waitron/provisioning";
 import { applyWithFirstSetup } from "./minute-first-setup.js";
 import {
   createRecoveryRestoreRunner,
@@ -44,6 +54,7 @@ import {
 } from "../recovery-module-operation.js";
 import { writeAllocationInput } from "./allocation-input.js";
 import {
+  newestUpload,
   SentPointers,
   StreamSupervisor,
   createS3ObjectStore,
@@ -63,7 +74,11 @@ import { parseEnvFile } from "../env-file.js";
 import { ALL_MODULES } from "../modules.js";
 import { runRestore } from "../restore-command.js";
 import { SPARE_STORE_BUCKET } from "../spare-store.js";
-import { unsealNodeState } from "../sealed-state.js";
+import {
+  unsealNodeState,
+  createSealedStateRefresher,
+  readSealingKeyFrom,
+} from "../sealed-state.js";
 import type { StreamHostDeps } from "../stream-host.js";
 import { exemptBucket } from "./aws-send-gate.js";
 import { httpsVia } from "./boot-harness.js";
@@ -808,6 +823,15 @@ export async function runStreamLoopScenario(fixture: StreamLoopFixture): Promise
   if (failures.length > 1) throw new AggregateError(failures, "stream loop failed");
 }
 
+function cloudBox(dirs: Awaited<ReturnType<typeof boxDirs>>) {
+  return provisionStreamBox({
+    dirs,
+    advertisedOrigin: "https://127.0.0.1",
+    modulesJson: { modules: { "fiscal-none": false } },
+    venue: { request: VENUE, modules: ALL_MODULES },
+  });
+}
+
 export async function runCloudRestart(
   folder: string,
   litestreamBin: string,
@@ -815,12 +839,7 @@ export async function runCloudRestart(
   immediate: boolean,
 ) {
   const dirs = await boxDirs(folder, "cloud");
-  const { nodeId, seriesId, streamId, publicKey } = await provisionStreamBox({
-    dirs,
-    advertisedOrigin: "https://127.0.0.1",
-    modulesJson: { modules: { "fiscal-none": false } },
-    venue: { request: VENUE, modules: ALL_MODULES },
-  });
+  const { nodeId, seriesId, streamId, publicKey } = await cloudBox(dirs);
   const ring = loadKeyRing(parseEnvFile(await readFile(join(dirs.state, "secrets.env"), "utf8")));
   const { endpoint, region, bucket, accessKeyId, secretAccessKey } = server;
   const local = { endpoint, region, bucket, prefix: "loop/", accessKeyId, secretAccessKey };
@@ -920,5 +939,227 @@ export async function runCloudRestart(
     expect(copy.prepare("select id from sales where id=?").get(saleId)).toEqual({ id: saleId });
   } finally {
     copy.close();
+  }
+}
+
+export async function runLiveReplacement(
+  folder: string,
+  litestreamBin: string,
+  server: S3TestServer,
+) {
+  const a = await boxDirs(folder, "source");
+  const b = await boxDirs(folder, "replacement");
+  const box = await cloudBox(a);
+  const { streamId, nodeSecret, publicKey } = box;
+  const held = heldBackupKey(
+    decodeMasterKeyCode(nodeSecret),
+    2,
+    new Date().toISOString().slice(0, 10),
+  );
+  await writeBackupKey(a.state, held);
+  const { endpoint, region, bucket, accessKeyId, secretAccessKey } = server;
+  const local = { endpoint, region, bucket, accessKeyId, secretAccessKey, prefix: "live/" };
+  const store = createS3ObjectStore(local);
+  const streamKey = deriveStreamKey(held.key, streamId);
+  const now = () => new Date();
+  const log = console.log;
+  const publish = async (dirs: typeof a, previous?: string) => {
+    const db = await openVenueDatabase(dirs.venue);
+    try {
+      const env = await loadBoxEnv({}, dirs.state);
+      expect(env.WAITRON_BACKUP_RECOVERY_KEY).toBe(held.key);
+      const key = await readNodeSigningKey(db.node, loadKeyRing(env), box.nodeId);
+      if (!previous)
+        await withTransaction(db.venue, (tx) =>
+          saveVenueFields(tx, { cloudVenueId: streamId }, null),
+        );
+      else
+        expect(await db.venue.select({ id: sales.id, total: sales.total }).from(sales)).toEqual([
+          { id: previous, total: 700 },
+        ]);
+      const seriesId = await readStandardSeriesId(db.venue, box.nodeId);
+      const sale = await recordFixtureSale(db.venue, {
+        nodeId: box.nodeId,
+        seriesId,
+        description: "Coffee",
+        baseAmount: previous ? "2.00" : "6.36",
+        vatRate: "10.00",
+      });
+      if (previous) log("first sale ms", performance.now() - started);
+      expect(
+        await createSealedStateRefresher({
+          db: db.venue,
+          node: db.node,
+          nodeId: box.nodeId,
+          stateDir: dirs.state,
+          venueDir: dirs.venue,
+          modules: ALL_MODULES,
+          resolvers: {},
+          environment: "preproduction",
+          now,
+          log,
+          readSealingKey: () => readSealingKeyFrom(db.venue, dirs.state, {}),
+          status: { failedSince: null, errorCode: null },
+        }).refresh(),
+      ).toBe("sealed");
+      const writer = new StreamSupervisor({
+        litestreamBin,
+        streamId,
+        streamKey: deriveStreamKey(env.WAITRON_BACKUP_RECOVERY_KEY!, streamId),
+        bucket: local,
+        cloud: true,
+        nodeId: box.nodeId,
+        term: previous ? 1 : 0,
+        sign: async (message) => signBytes(message, key!),
+        recovery: { signerPublicKey: publicKey, keyNumber: 2, masterKeyId: held.masterKeyId },
+        venueDbPath: join(dirs.venue, VENUE_FILE),
+        configDir: join(dirs.state, "stream"),
+        store,
+        sentPointers: new SentPointers(),
+        onCommit: (listener) => db.venue.onCommit(listener),
+        foldBack: () => db.venue.checkpointTruncate(),
+        walBytes: async () => 0,
+        walLimitBytes: 1e9,
+        now,
+        log,
+      });
+      try {
+        await writer.start();
+        await vi.waitFor(() => expect(writer.status().state).toBe("streaming"), { timeout: 60000 });
+      } finally {
+        await writer.stop();
+      }
+      return sale.saleId;
+    } finally {
+      await db.close();
+    }
+  };
+  const padding = new DatabaseSync(join(a.venue, VENUE_FILE));
+  try {
+    padding.exec(
+      "create table padding(data blob); with recursive n(i) as (values(1) union all select i+1 from n where i<513) insert into padding select zeroblob(1048576) from n",
+    );
+  } finally {
+    padding.close();
+  }
+  const last = await publish(a);
+  const { pointer } = (await readPointer(store, streamId))!;
+  const newest = (await newestUpload(store, pointer.body.generation, {}))!;
+  const recoverableAt = newest.toISOString();
+  const pointId = createHash("sha256")
+    .update(pointer.signature)
+    .update(recoverableAt)
+    .digest("hex");
+  const requestId = randomUUID();
+  const keys = generateKeyPairSync("ed25519");
+  const state: SavedCloudRecoveryState = {
+    version: 2,
+    protocol: "backup-data-restore/v1",
+    target: recoveryVerificationTarget(),
+    live: { venueId: streamId, sourceNodeId: box.nodeId, recoverableAt },
+    requestId,
+    pointId,
+    code: "12345678",
+    environment: "copy",
+    origin: "https://cloud.example.test",
+    publicKey: keys.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    privateKey: keys.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+  };
+  const grants: number[] = [];
+  const credentials = async () => {
+    grants.push(Date.now());
+    const expiration = new Date(Date.now() + 2000);
+    return { accessKeyId, secretAccessKey, sessionToken: "", expiration };
+  };
+  const roots = { stateDir: b.state, venueDir: b.venue, migrationsRoot: null };
+  const service = createSetupRecoveryPreparation({
+    ...roots,
+    modules: ALL_MODULES,
+    coordinator: createFirstSetupCoordinator(),
+    stagingDir: join(b.state, "scratch/restore"),
+    bucket: { litestreamBin, now, log, openStore: () => store },
+    cloudRecovery: {
+      preview: async () => {
+        throw new Error("unexpected snapshot");
+      },
+      readLive: async (_id, use, purpose) => {
+        const run = () =>
+          use({
+            environment: "copy",
+            requestId,
+            until: Date.now() + 600000,
+            bucket: { ...local, accessKeyId: "", secretAccessKey: "", credentials },
+            cloud: {
+              streamId,
+              sourceNodeId: box.nodeId,
+              pointerSignerPublicKey: publicKey,
+              sourceDigest: pointId,
+              recoverableAt,
+              issuedAt: newest.getTime() + 660000,
+            },
+          });
+        return purpose ? stageCloudRecovery(b.state, state, run) : run();
+      },
+    },
+  });
+  const spy = vi
+    .spyOn(verification, "currentBackupVerificationTarget")
+    .mockImplementation(recoveryVerificationTarget);
+  const started = performance.now();
+  try {
+    await service.previewLive(pointId, nodeSecret);
+    expect(grants.at(-1)! - grants[0]!).toBeGreaterThan(2000);
+    await service.stageLive({ pointId, masterKey: nodeSecret, oldBoxGone: true });
+    expect((await stat(join(b.state, "flows/restore/venue.db"))).size).toBeGreaterThan(
+      512 * 1024 * 1024,
+    );
+    const paths = await writeAllocationInput(
+      folder,
+      allocationFixture({
+        node: { nodeId: nodeId(box.nodeId) },
+        taxpayerNif: VENUE.taxId,
+        identity: "P000042",
+        recoveryKey: true,
+        bases: SERIES_BASES,
+      }),
+      "restore",
+    );
+    const modules = ALL_MODULES.map((m) =>
+      m.name !== "fiscal-verifactu"
+        ? m
+        : {
+            ...m,
+            operations: createPaperAllocationPreparation({
+              custodianPath: paths.custodianFile,
+              confirmationPath: paths.confirmationFile,
+              confirmedFingerprint: paths.custodianFingerprint,
+            }),
+          },
+    );
+    await runStagedRestore({
+      ...roots,
+      log,
+      withModuleOperations: createRecoveryRestoreRunner(
+        modules,
+        await readRecoveryOperationFile(paths.WAITRON_RECOVERY_OPERATION_FILE),
+        nodeSecret,
+      ),
+    });
+    const first = await publish(b, last);
+    const generation = (await readPointer(store, streamId))!.pointer.body.generation;
+    expect(generation).not.toBe(pointer.body.generation);
+    const outPath = join(folder, "after.db");
+    const source = { litestreamBin, streamKey, streamId, bucket: local };
+    await restoreGeneration({ ...source, generation, outPath });
+    const copy = new DatabaseSync(outPath);
+    try {
+      expect(copy.prepare("select id from sales where id=?").get(first)).toEqual({ id: first });
+      log("recovered", last, "uploaded", first, "grants", grants.length);
+    } finally {
+      copy.close();
+    }
+  } finally {
+    spy.mockRestore();
+    await service.clearStaged();
   }
 }

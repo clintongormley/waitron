@@ -244,6 +244,7 @@ export function mountSetupRoutes({
       storageRecovery: recoveryPreparation,
       uploadedBackup,
       drives: setupDrives,
+      stageLive: recoveryPreparation.stageLive,
       stageRecovery: recoveryPreparation.stage,
       discardStagedRecovery: recoveryPreparation.discard,
       checkRecoverySource: recoveryPreparation.checkSource,

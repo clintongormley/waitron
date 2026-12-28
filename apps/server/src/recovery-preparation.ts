@@ -56,7 +56,7 @@ import {
   type PrepareStreamDeps,
 } from "./restore-stream.js";
 import type { CloudDownload, createCloudRecoveryClient } from "./cloud-recovery.js";
-import type { ArchiveRequest } from "./restore-request.js";
+import { stageStreamRestore, type ArchiveRequest } from "./restore-request.js";
 import type { RestoreTarget } from "./restore-gate.js";
 import { VENUE_FILE } from "@waitron/store";
 import { STAGED_RECOVERY_DIR } from "./restore-staging-dirs.js";
@@ -449,7 +449,15 @@ interface RecoverySlot {
   retired: boolean;
 }
 
+type LiveInput = Parameters<
+  Parameters<ReturnType<typeof createCloudRecoveryClient>["readLive"]>[1]
+>[0];
+type LiveStage = Pick<
+  ArchiveRequest<RestoreTarget>,
+  "recoveryOperation" | "nodeRecoverySecret" | "recoveryContext"
+> & { pointId: string; masterKey: string; oldBoxGone: boolean };
 interface StagedCopy extends RecoverySlot {
+  stream?: Awaited<ReturnType<typeof previewCloudStream>>;
   readonly eventId: string;
   /** Left exactly as validated. Its decrypted secret entries stay in memory for as long as the
    * copy is kept. */
@@ -474,6 +482,7 @@ export function createSetupRecoveryPreparation(
   stagingDir: string;
   keepDownload(file: ArchiveUpload): Promise<string>;
   takeDownload(id: string): Promise<ArchiveUpload>;
+  stageLive(input: LiveStage, signal?: AbortSignal): Promise<void>;
   previewLive(id: string, key: string, signal?: AbortSignal): Promise<RecoveryBackupPreview>;
   stage: StageRecovery;
   discard: DiscardStagedRecovery;
@@ -628,11 +637,11 @@ export function createSetupRecoveryPreparation(
     pointId: string,
     masterKey: string,
     signal: AbortSignal | undefined,
-    review: boolean,
-    use: (entry: StagedCopy) => Promise<T>,
+    review: boolean | "stage",
+    use: (entry: StagedCopy, input: LiveInput) => Promise<T>,
   ) => {
     if (!options.cloudRecovery?.readLive) throw new AppError("setup.not_ready", {});
-    return options.cloudRecovery.readLive(pointId, async (input) => {
+    const read = async (input: LiveInput) => {
       const deps = { ...roots, ...bucket, ...input, masterKey, oldBoxGone: false, signal };
       const held = await live();
       if (
@@ -644,11 +653,11 @@ export function createSetupRecoveryPreparation(
         return useStaged(held.id, undefined, async (entry) => {
           if ((await recheckCloudStream(deps)) !== entry.preview.sourceId)
             throw new AppError("restore.copy_changed", {});
-          return use(entry);
+          return use(entry, input);
         });
       }
       if (held) await drop(held);
-      if (!review) throw new AppError("restore.copy_changed", {});
+      if (review !== true) throw new AppError("restore.copy_changed", {});
       let prepared;
       try {
         prepared = await previewCloudStream(deps);
@@ -662,13 +671,32 @@ export function createSetupRecoveryPreparation(
           until: input.until,
         };
         await replace(entry);
-        return await use(entry);
+        return await use(entry, input);
       } catch (error) {
         await prepared?.discard();
         if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? ""))
           throw new AppError("restore.stream_disk_full", {});
         throw error;
       }
+    };
+    return options.cloudRecovery.readLive(pointId, read, review === "stage" ? "stage" : undefined);
+  };
+  const stageLive = async (request: LiveStage, signal?: AbortSignal) => {
+    if (!request.oldBoxGone) unchecked();
+    await withLive(request.pointId, request.masterKey, signal, "stage", async (entry, input) => {
+      const stream = entry.stream;
+      if (!stream) throw new AppError("restore.copy_changed", {});
+      await stageStreamRestore({
+        ...roots,
+        ...bucket,
+        ...input,
+        ...request,
+        signal,
+        selectedSourceId: request.recoveryContext?.selectedSourceId,
+        venueConfirmed: stream.venue.taxId,
+        reviewed: { stream, requestId: input.requestId, sourceId: entry.copy.sourceId },
+      });
+      await drop(entry);
     });
   };
   const previewLive = (id: string, key: string, signal?: AbortSignal) =>
@@ -740,6 +768,7 @@ export function createSetupRecoveryPreparation(
       id: randomUUID(),
       eventId,
       copy,
+      stream,
       working,
       preview: stream
         ? { ...preview, locationWrittenAt, activationSourceId: copy.sourceId }
@@ -797,6 +826,7 @@ export function createSetupRecoveryPreparation(
     keepDownload,
     takeDownload,
     previewLive,
+    stageLive,
     stage,
     discard,
     checkSource,

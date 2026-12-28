@@ -45,10 +45,9 @@ compliance”.
 
 ## A2330 — a restaurant's Cloud backups stop at two sizes it never chose
 
-- Keep the live Cloud copy in rehearsal. PR 2 resumes only with the same verified writer.
-  After PR 2, add the Cloud check that decides which box may write when you replace the main box.
-  Land that change on Cloud’s main branch before PR 7 switches on live copying
-  (watcher, 27 December 2026 at 21:59).
+- Keep the live Cloud copy in rehearsal. Before PR 7, repeat the local replacement
+  rehearsal in Test Cloud with temporary read-only access. Check that the replacement
+  can resume uploads under Cloud’s writer rules (waitron-cloud #1825).
   If you close the box before it gets access, the last sale stays on its disk alone until the
   next start with access (settle or accept before PR 7).
 
