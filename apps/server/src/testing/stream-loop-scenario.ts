@@ -876,6 +876,16 @@ export async function runCloudRestart(
   let generation = "";
   let saleId = "";
   const confirmed = async () => (await newestUpload(store, generation, {}))?.getTime();
+  const restoredSale = async () => {
+    const outPath = join(await mkdtemp(join(folder, "probe-")), "venue.db");
+    await restoreGeneration({ ...common, generation, outPath, ceilingMs: RESTORE_MS });
+    const copy = new DatabaseSync(outPath);
+    try {
+      return copy.prepare("select id from sales where id=?").get(saleId);
+    } finally {
+      copy.close();
+    }
+  };
   let original: number | undefined;
   let lastReported: string | undefined;
   const phases = immediate === "offline" ? ["first", "offline", "resume"] : ["first", "sale"];
@@ -883,14 +893,7 @@ export async function runCloudRestart(
     offline = phase === "offline";
     if (phase === "resume") {
       expect(await confirmed()).toBe(original);
-      const old = join(folder, "before-restart.db");
-      await restoreGeneration({ ...common, generation, outPath: old, ceilingMs: 30000 });
-      const previous = new DatabaseSync(old);
-      try {
-        expect(previous.prepare("select id from sales where id=?").get(saleId)).toBeUndefined();
-      } finally {
-        previous.close();
-      }
+      expect(await restoredSale()).toBeUndefined();
     }
     const db = await openVenueDatabase(dirs.venue);
     try {
@@ -929,10 +932,18 @@ export async function runCloudRestart(
         }
         expect(writer.status().generation).toBe(generation);
         if (phase === "resume") {
-          await vi.waitFor(async () => expect(await confirmed()).toBeGreaterThan(original!), {
-            timeout: 20000,
-          });
-          // Let the next Cloud poll fall due after storage has the sale.
+          // Repacking old transactions can advance the generation time without the sale.
+          await waitUntil(
+            "the offline sale in a fresh Cloud backup",
+            20000,
+            async () => {
+              const upload = await newestUpload(store, generation, { level: 0 });
+              if (upload === null || upload.getTime() <= original!) return undefined;
+              return restoredSale();
+            },
+            undefined,
+            POLL_MS,
+          );
           elapsed = 10 * TICK_MS;
           await vi.waitFor(
             () =>
