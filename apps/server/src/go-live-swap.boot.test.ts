@@ -15,20 +15,16 @@ import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js"
 import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
 import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
-import { loadBoxEnv } from "./box-env.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { removePackNote } from "./go-live-pack-note.js";
 import type { EntryDeps } from "./node-entry-deps.js";
-import { runEntry } from "./node-entry.js";
-import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
 import { diskHost, sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
-import { checkUpgradeSale } from "./upgrade-sale.js";
 
 vi.mock("@waitron/composition", async (original) =>
   (await import("./testing/go-live-agency.js")).withAgency(await original()),
@@ -76,9 +72,7 @@ const SHARED =
 /** What Go live makes for itself, and the swap leaves behind. */
 const LEFT = /^(flows|fiscal-readiness-db-)/;
 const at = (path: string) => join(box.stateDir, path);
-const roots = () => ({ stateDir: box.stateDir, venueDir: at("venue") });
-const sale = async () =>
-  checkUpgradeSale(await box.config(), await box.boxEnv(), { socketPath: box.socketPath });
+const { entry, sale } = box;
 let built: BuiltLive;
 let slots: string[];
 
@@ -93,16 +87,6 @@ function killedAfter(renames: number) {
   const node = ["--import", import.meta.resolve("tsx"), script];
   return run(process.execPath, [...node, box.stateDir, JSON.stringify(built), `${renames}`]);
 }
-
-const entry = (deps: Pick<EntryDeps, "startServer"> & Partial<EntryDeps>) =>
-  runEntry({
-    ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
-    ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
-    ...{ migrationsRoot: join(box.root, "migrations"), installShutdownHandlers: () => {} },
-    serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
-    serveRecovery: () => Promise.reject(new Error("the failed-start page")),
-    ...deps,
-  });
 
 /** Starts the real server through the box's own entry. `files` is read once the moves are done and
  * before the server opens a database; `arrange` runs then. */

@@ -89,16 +89,10 @@ export function parseSetupAdmin(
   };
 }
 /**
- * Validate the request's venue fields and HASH the admin PIN + password at this
- * boundary into a `VenueRequest` — the plaintext secrets are read, hashed and discarded here, so they
- * never enter the plan or any action. The country pack repeats the browser's tax-id, postcode,
+ * Validate the request's venue fields, all but the administrator. The country pack repeats the browser's tax-id, postcode,
  * province and jurisdiction checks here and derives the persisted fiscal territory and time zone.
  */
-export function parseVenue(
-  venueRaw: unknown,
-  acceptLanguage: string | undefined,
-  heldAdmin?: PreparedSetupAdmin,
-): VenueRequest {
+export function parseVenueDetails(venueRaw: unknown): Omit<VenueRequest, "admin"> {
   const v = asObject(venueRaw, "venue");
   const countryInput = asString(v.country, "country");
   const taxIdInput = asString(v.taxId, "taxId");
@@ -177,6 +171,21 @@ export function parseVenue(
             "fullCorrectiveSeriesCode",
           ),
         }),
+  };
+}
+/**
+ * {@link parseVenueDetails} with the administrator, HASHING the PIN + password at this boundary: the
+ * plaintext secrets are read, hashed and discarded here, so they never enter the plan or any action.
+ */
+export function parseVenue(
+  venueRaw: unknown,
+  acceptLanguage: string | undefined,
+  heldAdmin?: PreparedSetupAdmin,
+): VenueRequest {
+  const v = asObject(venueRaw, "venue");
+  const details = parseVenueDetails(v);
+  return {
+    ...details,
     admin: {
       ...parseSetupAdmin(v.admin, heldAdmin),
       // The DISPLAY language, not the fiscal `invoiceLocales`. Never null: the till after a
@@ -184,13 +193,33 @@ export function parseVenue(
       locale: resolveLoginLocale(
         acceptLanguage,
         resolveInstalledCountryLocale(SUPPORTED_LOCALE_CODES, {
-          area: province,
-          country: country.countryCode,
+          area: details.province,
+          country: details.country,
           fallback: FALLBACK_LOCALE,
         }),
       ),
     },
   };
+}
+/** Refuses what setup refuses of a restaurant beyond the shape of each field, and gives its regime. */
+export function checkVenueDetails(
+  venue: Omit<VenueRequest, "admin">,
+  mode: "demo" | "prepare" | "live",
+): FiscalContribution {
+  if (
+    mode !== "demo" &&
+    (!venue.taxpayerDomicile?.trim() ||
+      registeredAddressRefusal(venue.taxpayerDomicile, getVenueSetupCountryPack(venue.country)!) !==
+        undefined)
+  ) {
+    invalidRequest("taxpayerDomicile");
+  }
+  const { contribution } = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
+  if (contribution === undefined) invalidRequest("fiscalTerritory");
+  // The regime's own rules on the typed fields, run before `provision` mints the chain so a refusal
+  // leaves nothing behind and the operator fixes the field in the wizard rather than at the till.
+  validateVenueFields(contribution, venue);
+  return contribution;
 }
 export async function parseProvisionPayload(
   parsed: unknown,
@@ -254,21 +283,9 @@ export async function parseProvisionPayload(
           ...parsedVenue,
           name: identity.venueName,
         };
-  if (
-    mode !== "demo" &&
-    (!venue.taxpayerDomicile?.trim() ||
-      registeredAddressRefusal(venue.taxpayerDomicile, pack) !== undefined)
-  ) {
-    invalidRequest("taxpayerDomicile");
-  }
+  const contribution = checkVenueDetails(venue, mode);
   const environment: DeploymentEnvironment =
     mode === "live" && !devMode ? "production" : "preproduction";
-  const selection = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
-  if (selection.contribution === undefined) invalidRequest("fiscalTerritory");
-  const contribution = selection.contribution;
-  // The regime's own rules on the typed fields, run before `provision` mints the chain so a refusal
-  // leaves nothing behind and the operator fixes the field in the wizard rather than at the till.
-  validateVenueFields(contribution, venue);
   const secret = contribution.provisioningSecret;
   const secretExpected = secret?.required(environment) ?? false;
   const present = body.aeatCert !== undefined;

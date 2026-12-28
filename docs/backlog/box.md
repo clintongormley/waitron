@@ -1291,6 +1291,14 @@ client. No screen calls them yet.
 
 ## Decisions and deliberate limits
 
+- **A live restaurant that opened after a Go live, and then fails at every start before the box
+  has deleted `go-live/swap.json`, cannot be restored from a backup on that box (A2370; watcher,
+  2026-12-27).** Practice is
+  deleted once live has run for two minutes with its time confirmed. The restore command refuses
+  (`apps/server/src/restore-command.ts`) while `go-live/swap.json` is there. The box deletes that file
+  last, so a disk that does not let go of practice's keys makes the refusal last longer. A backup
+  can be restored on another box, and an upgrade to a corrected version is allowed on this one
+  (`assertNoGoLive`, `scripts/box/upgrades/host.mjs`).
 - **Dashboard on the box’s own screen (A2516, owner, 27 December 2026, “Yes, as drawn (Recommended)”).**
   To save or choose a file, print from the browser or open an outside link, scan the code
   with your phone. Waitron printers still print as usual. Make the recovery pack on another

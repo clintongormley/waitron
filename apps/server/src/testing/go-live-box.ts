@@ -25,6 +25,10 @@ import { currentDiskKeyId, writeDiskRoot } from "../disk-root.js";
 import { createGoLiveKeep } from "../go-live-keep.js";
 import type { BuiltLive } from "../go-live-build.js";
 import { createGoLive, type GoLiveKeep } from "../go-live.js";
+import type { EntryDeps } from "../node-entry-deps.js";
+import { runEntry } from "../node-entry.js";
+import { readRecoveryState, writeRecoveryState } from "../recovery-state.js";
+import { checkUpgradeSale } from "../upgrade-sale.js";
 import { copyMigrationsRoot, httpsVia } from "./boot-harness.js";
 import { freePorts } from "./free-ports.js";
 import { CERTIFICATE } from "./go-live-agency.js";
@@ -47,7 +51,7 @@ export const boxEnv = () => loadBoxEnv(env, stateDir);
 export const config = async () => loadConfig(await boxEnv(), join(root, "migrations"), stateDir);
 /** Runs on from one Go live to the next, as time does. */
 const clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
-async function fetched<T>(path: string, asked: RequestInit, take: (answer: Response) => T) {
+export async function fetched<T>(path: string, asked: RequestInit, take: (answer: Response) => T) {
   const { via, close } = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
   const url = `https://127.0.0.1:${env.WAITRON_HTTP_PORT}${path}`;
   return fetch(url, { ...via, ...asked })
@@ -59,11 +63,28 @@ export const ask = (path = "/health", asked: RequestInit = {}): Promise<number> 
   fetched(path, asked, ({ status }) => status);
 export const read = (path: string, asked: RequestInit): Promise<unknown> =>
   fetched(path, asked, (answer) => answer.json());
+/** What the running server answers, with its status. The body is null when it sends no JSON. */
+export const answer = (path: string, asked: RequestInit = {}) =>
+  fetched(path, asked, async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
 /** Starts the real server on the folder as it is, and stops it once it has answered. */
 export async function started(...asked: Parameters<typeof ask>): Promise<number> {
   const server = await startServer(await boxEnv(), env, { boxHost: synchronisedBoxHost() });
   return ask(...asked).finally(() => server.close());
 }
+
+/** The box's own entry, whose start moves the files that a Go live saved. */
+export const entry = (deps: Pick<EntryDeps, "startServer"> & Partial<EntryDeps>) =>
+  runEntry({
+    ...{ args: [], baseEnv: env, stateDir, venueDir: join(stateDir, "venue"), spareBytes: 0 },
+    ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
+    ...{ migrationsRoot: join(root, "migrations"), installShutdownHandlers: () => {} },
+    log: () => {},
+    serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
+    serveRecovery: () => Promise.reject(new Error("the failed-start page")),
+    ...deps,
+  });
+/** One sale by the box as it is, with no server running. */
+export const sale = async () => checkUpgradeSale(await config(), await boxEnv(), { socketPath });
 
 /** The path and hash of each file in `folder` that `kept` names. */
 export async function fileHashes(kept: (name: string) => boolean, folder = stateDir) {

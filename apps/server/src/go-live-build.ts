@@ -3,7 +3,7 @@ import { lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { KeyRing } from "@waitron/credentials";
-import { openVenueDatabase, type Database, type VenueDatabase } from "@waitron/db";
+import { openVenueDatabase, recordActivity, type Database, type VenueDatabase } from "@waitron/db";
 import { hashPasswordAsync, hashPinAsync } from "@waitron/identity";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ModuleConfig, ModuleOperationHost } from "@waitron/module";
@@ -125,7 +125,7 @@ function copyOf(deps: LiveBuildDeps, liveNodeId: string, sessionId: string, time
 function setupDeps(
   deps: LiveBuildDeps,
   live: { folder: string; store: VenueDatabase; host: LiveHost; moduleConfig: ModuleConfig },
-  sessionId: string,
+  { personId, sessionId }: GoLiveRequest,
 ) {
   const { ring, config, practice, writeDiskMasterKey } = deps;
   const { folder, store, host, moduleConfig } = live;
@@ -145,8 +145,12 @@ function setupDeps(
           database: join(folder, "venue"),
           stateDir: folder,
           beforeTransaction,
-          beforeCommit: (tx, { nodeId }) =>
-            copyVenueForGoLive(practice, tx, copyOf(deps, nodeId!, sessionId, req.venue.timeZone)),
+          async beforeCommit(tx, { nodeId }) {
+            const copy = copyOf(deps, nodeId!, sessionId, req.venue.timeZone);
+            await copyVenueForGoLive(practice, tx, copy);
+            const line = { kind: "venue.live_started", subjectId: nodeId!, personId } as const;
+            await recordActivity(tx, { ...line, data: {} });
+          },
         },
         req,
         host.modules,
@@ -240,7 +244,7 @@ export async function prepareLive(
       testClock: deps.testClock,
       timeServiceSynchronised: deps.timeServiceSynchronised,
     });
-    const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request.sessionId);
+    const setup = setupDeps(deps, { folder, store, host, moduleConfig }, request);
     const venue = { ...request.venue, admin };
     const { capability, state: claim } = await host.owner.claimPreparedFirstSetup(
       { environment: "production", request: venue },

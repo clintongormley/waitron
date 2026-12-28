@@ -252,9 +252,9 @@ it.each(steps)(
 it("a clear that fails: practice stays stopped, another run is refused, and the live folder is kept until Cancel on the page", async () => {
   const box = await practiceBox();
   box.at.look = fails;
-  box.at.clear = () => Promise.reject(new AppError("storage.disk_full", {}));
+  box.at.clear = () => Promise.reject(new AppError("storage.disk_full", {}, { reason: "ENOSPC" }));
   expect(await box.ending()).toBe(failure.code);
-  const undone = { errorCode: "storage.disk_full" };
+  const undone = { errorCode: "storage.disk_full", logReason: "ENOSPC" };
   expect(box.log).toHaveBeenCalledWith("warn", "go_live.undo_failed", undone);
   expect(await box.sale()).toBe(503);
   box.job.mockClear();

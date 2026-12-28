@@ -215,6 +215,8 @@ import {
 } from "./alert-sources.js";
 import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
+import { mountGoLiveApi } from "./go-live-api.js";
+import { createServerGoLive } from "./go-live-boot.js";
 import { goLiveCleanupJob } from "./go-live-cleanup.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
 import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
@@ -3609,7 +3611,22 @@ async function bootServer(
   });
   shutdownGate = shutdown.middleware;
   health.adminPaused = () => shutdown.status().phase !== "idle";
-  undoOnFailure.push(shutdown.close);
+  const goLive = createServerGoLive({
+    practice: { venue: db, node: store.node },
+    practiceNodeId: node.nodeId,
+    environment: env,
+    baseEnv: base,
+    nameWait: firstSetupHost.nameWait,
+    turns: backupTurns,
+    writeDiskMasterKey: localHost.writeDiskMasterKey,
+    writeDiskMasterSlot: localHost.writeDiskMasterSlot,
+    cloud: cloudConnection,
+    testClock: seams.testClock,
+    ...{ ring, config, build, timeServiceSynchronised, shutdown, restart, now, log },
+  });
+  // The shutdown closes first: a run cut short then leaves the stop as it is.
+  undoOnFailure.push(goLive.close, shutdown.close);
+  mountGoLiveApi(app, { db, goLive }, log);
   mountBoxStatusApi(
     app,
     {
@@ -4504,6 +4521,7 @@ async function bootServer(
       stopWork: () => {
         printStop.abort();
         const closingShutdown = shutdown.close();
+        const closingGoLive = goLive.close();
         return closeAll([
           async () => {
             try {
@@ -4516,6 +4534,7 @@ async function bootServer(
           },
           () => closingShutdown,
           () => closeUpgradeBackup?.(),
+          () => closingGoLive,
           () =>
             stopBackgroundDuties(duties, (name) => {
               shutdownStep = name;

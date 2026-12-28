@@ -146,7 +146,7 @@ that files invoices takes no payment until the system reports its clock in step 
 (`timedatectl`'s `NTPSynchronized`, read through the box's clock service), two tills or handhelds
 that are switched on and connected agree with its clock, or someone confirms it. It is also what
 lets setup, restore and promotion check the time without another device on the venue's
-network. `install` switches synchronisation back on even where someone switched it off. So does the
+network, and a Go live is refused without it. `install` switches synchronisation back on even where someone switched it off. So does the
 running server: whenever it reads the box's clock service and finds synchronisation switched off, it
 asks the clock service to switch it back on. While the server trades it reads the clock service about
 once a minute, and every 15 seconds while payments wait for its time to be confirmed, so a test box whose clock is set wrong on purpose cannot keep synchronisation switched
