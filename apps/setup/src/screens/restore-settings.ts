@@ -117,10 +117,9 @@ export class RestoreSettings {
       }
     };
     if (this.restarting)
-      return html`<h1 data-test="restart-title" tabindex="-1">${words.restartTitle}</h1>
-        <p role="status">
-          <wt-spinner></wt-spinner> ${this.slow ? t("provisioning.slow") : words.continues}
-        </p>`;
+      return html`<p role="status">
+        <wt-spinner></wt-spinner> ${this.slow ? t("provisioning.slow") : words.continues}
+      </p>`;
     if (host.page.protocol !== "https:")
       return html`<p>${words.secureSetup}</p>
         <a data-test="secure-connection" href="/setup/connection">${words.secureConnection}</a>`;
