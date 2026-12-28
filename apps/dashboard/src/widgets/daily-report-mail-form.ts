@@ -1,7 +1,16 @@
 import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import {
+  baseStyles,
+  fieldFeedbackStyles,
+  visuallyHiddenStyles,
+  draftScopeFor,
+  saveActionState,
+  type DraftScope,
+} from "@waitron/ui";
+import { requiredMarker } from "@waitron/ui-core/field-styles";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -17,9 +26,14 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 export class DailyReportMailForm extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
+    emptyReadMessageStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     css`
+      .visually-hidden {
+        ${visuallyHiddenStyles}
+      }
       :host {
         display: block;
         margin-top: var(--wt-space-6);
@@ -33,6 +47,14 @@ export class DailyReportMailForm extends LitElement {
         margin: var(--wt-space-2) 0;
         min-inline-size: 0;
       }
+      legend {
+        padding: 0;
+        margin-bottom: var(--wt-space-2);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      fieldset[aria-invalid="true"] legend {
+        color: var(--wt-color-danger);
+      }
       fieldset wt-switch {
         display: flex;
       }
@@ -44,6 +66,7 @@ export class DailyReportMailForm extends LitElement {
   @state() private recipients: DailyReportSettingsView["recipients"] = [];
   @state() private error?: string;
   @state() private saving = false;
+  @state() private attempted = false;
   #scope?: DraftScope<DailyReportSettingsDraft>;
   #generation = 0;
   @state() private readError?: { error: unknown };
@@ -64,6 +87,7 @@ export class DailyReportMailForm extends LitElement {
     ++this.#generation;
     this.#scope?.dispose();
     this.#scope = undefined;
+    this.attempted = false;
     this.draft = undefined;
     this.readError = undefined;
     this.saving = false;
@@ -94,6 +118,7 @@ export class DailyReportMailForm extends LitElement {
           a.recipientIds.length === b.recipientIds.length &&
           a.recipientIds.every((id) => b.recipientIds.includes(id)),
         restore: (value) => {
+          this.attempted = false;
           this.draft = value;
           this.error = undefined;
         },
@@ -114,19 +139,23 @@ export class DailyReportMailForm extends LitElement {
 
   async #save(): Promise<void> {
     const draft = this.draft;
-    if (
-      !draft ||
-      this.saving ||
-      saveActionState(this.#scope).unchanged ||
-      (draft.enabled && draft.recipientIds.length === 0)
-    )
+    if (!draft || this.saving || saveActionState(this.#scope).unchanged) return;
+    this.attempted = true;
+    if (draft.enabled && draft.recipientIds.length === 0) {
+      if (!this.recipients.length) return;
+      await this.updateComplete;
+      const group = this.renderRoot.querySelector("fieldset")!;
+      const first = group.querySelector("wt-switch")?.shadowRoot?.querySelector("input");
+      (first ?? group).focus();
       return;
+    }
     const generation = this.#generation;
     this.saving = true;
     this.error = undefined;
     try {
       const saved = await this.api.saveDailyReportSettings(draft);
       if (generation !== this.#generation) return;
+      this.attempted = false;
       this.draft = saved;
       this.#scope?.commit(saved);
     } catch (error) {
@@ -139,7 +168,9 @@ export class DailyReportMailForm extends LitElement {
   override render() {
     const draft = this.draft;
     const save = saveActionState(this.#scope);
-    const needsRecipient = draft?.enabled && draft.recipientIds.length === 0;
+    const needsRecipient =
+      (this.attempted || save.unchanged) && draft?.enabled && draft.recipientIds.length === 0;
+    const nobody = draft?.enabled && !this.recipients.length;
     const message =
       this.error === "settings.out_of_date"
         ? t("email.daily_report.stale")
@@ -160,10 +191,16 @@ export class DailyReportMailForm extends LitElement {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#edit({ enabled: event.detail.checked })}
               ></wt-switch>
               ${
-                draft.enabled
+                draft.enabled && !nobody
                   ? html`
-                      <fieldset>
-                        <legend>${t("email.daily_report.recipients")}</legend>
+                      <fieldset tabindex="-1" aria-invalid=${needsRecipient ? "true" : nothing}>
+                        <legend>
+                          ${t("email.daily_report.recipients")}${requiredMarker(true)}<span
+                            class="visually-hidden"
+                          >
+                            ${t("content_languages.required")}</span
+                          >
+                        </legend>
                         ${this.recipients.map(
                           ({ id, name }) =>
                             html` <wt-switch
@@ -181,15 +218,15 @@ export class DailyReportMailForm extends LitElement {
                             ></wt-switch>`,
                         )}
                       </fieldset>
-                      ${needsRecipient ? html`<p>${t("email.daily_report.pick_recipient")}</p>` : nothing}
                     `
                   : nothing
               }
+              ${nobody ? emptyReadMessage(t("email.daily_report.nobody")) : nothing}
               <wt-form-actions .error=${message}>
                 <wt-button
                   data-test="daily-report-save"
-                  variant=${needsRecipient ? "secondary" : save.variant}
-                  .disabled=${save.unchanged || this.saving || !!needsRecipient}
+                  variant=${nobody ? "secondary" : save.variant}
+                  .disabled=${save.unchanged || this.saving || !!nobody || !!needsRecipient}
                   @click=${() => void this.#save()}
                   >${t("action.save")}</wt-button
                 >

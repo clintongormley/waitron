@@ -149,7 +149,6 @@ export const catalanSignInAndShell = {
   "collection.intervalMinutes": "Interval entre hores de recollida",
   "collection.limit": "Màxim de comandes per hora de recollida",
   "collection.counter_failed": "No s’ha pogut desar el taulell.",
-  "collection.missing": "Tria un taulell.",
   "collection.minutes_error": "Introdueix un nombre enter de l’1 al 1440.",
   "nav.group.menu": "Productes i cartes",
   "nav.group.operations": "Configuració del local",

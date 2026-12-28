@@ -1907,7 +1907,6 @@ export const en = {
   "collection.intervalMinutes": "Times every",
   "collection.limit": "Most orders at each time",
   "collection.counter_failed": "The counter could not be saved.",
-  "collection.missing": "Choose a counter.",
   "collection.minutes_error": "Enter a whole number from 1 to 1440.",
   "nav.group.menu": "Products and menus",
   "nav.group.operations": "Venue setup",
@@ -2023,8 +2022,8 @@ export const en = {
   "email.daily_report.hint":
     "After automatic close, the email shows the day’s totals and links to the full report in Sales & takings.",
   "email.daily_report.enabled": "Email the daily report",
-  "email.daily_report.recipients": "Recipients (required)",
-  "email.daily_report.pick_recipient": "Choose at least one person who can view Sales & takings.",
+  "email.daily_report.recipients": "Recipients",
+  "email.daily_report.nobody": "Nobody can receive the daily report.",
   "email.daily_report.stale": "These settings changed elsewhere.",
   "email.settings.guide": "Help with email settings",
   "email.settings.remove_help": "What happens when you remove the mail server",
@@ -4658,7 +4657,6 @@ export const en = {
   "home.add_shortcuts": "Add shortcuts",
   "home.picker_shortcuts": "Products and sections",
   "home.choose_shortcuts": "Choose shortcuts",
-  "home.none_chosen": "Choose at least one shortcut to add.",
   "home.section_option": "{name} (section)",
   "home.shortcut_removed":
     "“{name}” was removed from the page. Remove it from your draft and save again.",
@@ -7515,7 +7513,6 @@ export const es: Record<StringKey, string> = {
   "collection.intervalMinutes": "Intervalo entre horas de recogida",
   "collection.limit": "Máximo de pedidos por hora de recogida",
   "collection.counter_failed": "No se ha podido guardar el mostrador.",
-  "collection.missing": "Elige un mostrador.",
   "collection.minutes_error": "Introduce un número entero del 1 al 1440.",
   "nav.group.menu": "Productos y cartas",
   "nav.group.operations": "Configuración del local",
@@ -7631,9 +7628,8 @@ export const es: Record<StringKey, string> = {
   "email.daily_report.hint":
     "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
-  "email.daily_report.recipients": "Destinatarios (obligatorio)",
-  "email.daily_report.pick_recipient":
-    "Elige al menos a una persona con acceso a Ventas y recaudación.",
+  "email.daily_report.recipients": "Destinatarios",
+  "email.daily_report.nobody": "Nadie puede recibir el informe diario.",
   "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",
@@ -10338,7 +10334,6 @@ export const es: Record<StringKey, string> = {
   "home.add_shortcuts": "Añadir accesos directos",
   "home.picker_shortcuts": "Productos y secciones",
   "home.choose_shortcuts": "Elige accesos directos",
-  "home.none_chosen": "Elige al menos un acceso directo.",
   "home.section_option": "{name} (sección)",
   "home.shortcut_removed":
     "“{name}” se ha quitado de la página. Quítalo de tus cambios y vuelve a guardar.",

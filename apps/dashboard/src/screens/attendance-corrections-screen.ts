@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED, FormFeedback } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
@@ -128,6 +129,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private closeGraceDraft: string | null = null;
   @state() private closeGraceError = "";
   @state() private savingCloseGrace = false;
+  readonly #graceFeedback = new FormFeedback(this);
   #closeGraceScope?: DraftScope<string>;
   @state() private periodDate = "";
   @state() private periodFrom: ManagerHours["period"] | null = null;
@@ -360,6 +362,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     void this.#watchHours().catch(() => undefined);
   }
   #resetCloseGrace(): void {
+    this.#graceFeedback.reset();
     this.#closeGraceScope?.dispose();
     this.#closeGraceScope = undefined;
     this.closeGraceDraft = null;
@@ -376,11 +379,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
         snapshot: (draft) => draft,
         equal: (a, b) => a === b,
         restore: () => {
+          this.#graceFeedback.reset();
           this.closeGraceDraft = null;
           this.closeGraceError = "";
         },
       }).scope;
     }
+    this.#graceFeedback.editNumber("days");
     this.closeGraceDraft = value;
     this.closeGraceError = "";
     this.#closeGraceScope?.changed();
@@ -394,10 +399,14 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.#editor.open ||
       this.savingCloseGrace ||
       draft === null ||
-      !validCloseGrace(draft) ||
       saveActionState(this.#closeGraceScope).unchanged
     )
       return;
+    this.#graceFeedback.press();
+    if (!validCloseGrace(draft)) {
+      await this.#graceFeedback.focus(this.renderRoot.querySelector(".close-grace")!);
+      return;
+    }
     const api = this.#hoursApi!;
     const generation = this.#generation;
     const graceDays = Number(draft);
@@ -420,15 +429,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
     await this.#watchHours().catch(() => undefined);
   }
   #monthlyClose(disabled: boolean) {
-    const hours = this.hours;
-    const close = hours?.monthClose;
+    const close = this.hours?.monthClose;
     if (!close) return nothing;
     const instant = close.closedAt ?? close.scheduledCloseAt;
     if (instant === null && close.holidayCoverageComplete && !close.canEdit) return nothing;
     const at =
       instant && formatRecentMinute(instant, currentLocale(), { timeZone: close.timeZone });
     const grace = this.closeGraceDraft ?? String(close.graceDays);
-    const error = validCloseGrace(grace) ? "" : t("hours.close_grace_invalid");
+    const check = grace ? this.#graceFeedback.checksNumber("days") : this.#graceFeedback.attempted;
+    const invalid = check && !validCloseGrace(grace);
+    const error = !invalid ? "" : grace ? t("hours.close_grace_invalid") : EMPTY_REQUIRED;
     const action = saveActionState(this.#closeGraceScope);
     return html`<section data-month-close aria-label=${t("hours.month_close")}>
       ${at ? html`<p>${fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at })}</p>` : nothing}
@@ -454,6 +464,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                 required
                 .label=${t("hours.close_grace")}
                 .value=${grace}
+                @focusout=${() => this.#graceFeedback.leaveNumber("days")}
                 .error=${error}
                 .disabled=${disabled || this.savingCloseGrace}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {

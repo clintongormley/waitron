@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, streamsOver } from "../widgets/test-helpers.js";
@@ -66,12 +67,26 @@ it("shows the monthly close date and saves a changed whole number of working day
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   const save = () => m.root.querySelector("[data-save-close-grace]")!;
   expect(save()).toHaveProperty("disabled", true);
+  await change(m.root, "closeGraceDays", "15");
+  const days = m.root.querySelector("wt-number-stepper")!;
+  days.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await m.el.updateComplete;
+  expect(days.error).toBe("Enter a whole number from 0 to 10.");
+  await change(m.root, "closeGraceDays", "");
+  await m.el.updateComplete;
+  expect(save()).toHaveProperty("disabled", false);
+  await click(m.root, "[data-save-close-grace]");
+  await expect.poll(() => m.root.activeElement).toBe(m.root.querySelector("[name=closeGraceDays]"));
+  expect(m.root.querySelector("wt-number-stepper")!.error).toBe(EMPTY_REQUIRED);
+  expect(save()).toHaveProperty("disabled", true);
+  expect(m.graceWrites).toEqual([]);
   await change(m.root, "closeGraceDays", "1.5");
   await m.el.updateComplete;
   expect(save()).toHaveProperty("disabled", true);
   const field =
     m.root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="closeGraceDays"]')!;
   expect(field.error).not.toBe("");
+  expect(field.error).not.toBe(EMPTY_REQUIRED);
   expect(save().closest("wt-form-actions")?.error).toBe("");
   expect(field.shadowRoot?.querySelector('[part="unit"]')?.textContent?.trim()).toBe("days");
   await change(m.root, "closeGraceDays", "0");

@@ -1,6 +1,13 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import {
+  baseStyles,
+  EMPTY_REQUIRED,
+  focusFirstInvalid,
+  draftScopeFor,
+  saveActionState,
+  type DraftScope,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -36,7 +43,7 @@ export class HomeShortcutPicker extends LitElement {
   @property({ attribute: false }) options: ShortcutOption[] = [];
   /** In the order chosen. */
   @state() private chosen: readonly string[] = [];
-  @state() private noneLeft = false;
+  @state() private attempted = false;
   /** What the scope last committed; kept through a disconnect so a choice made before it counts. */
   #saved: string[] = [];
   #scope?: DraftScope<string[]>;
@@ -54,6 +61,7 @@ export class HomeShortcutPicker extends LitElement {
 
   /** The chosen shortcuts were all added: the form is unchanged again. */
   commitAdded(): void {
+    this.attempted = false;
     this.#saved = sorted(this.chosen);
     this.#scope?.commit(this.#saved);
   }
@@ -66,6 +74,7 @@ export class HomeShortcutPicker extends LitElement {
         snapshot: (value) => [...value],
         equal: (a, b) => a.length === b.length && a.every((id, index) => id === b[index]),
         restore: (value) => {
+          this.attempted = false;
           this.chosen = [...value];
         },
       }).scope;
@@ -83,7 +92,8 @@ export class HomeShortcutPicker extends LitElement {
     if (saveActionState(this.#scope).unchanged) return;
     const values = this.#offered();
     if (values.length === 0) {
-      this.noneLeft = true;
+      this.attempted = true;
+      void this.updateComplete.then(() => focusFirstInvalid(this.renderRoot));
       return;
     }
     this.dispatchEvent(
@@ -97,7 +107,8 @@ export class HomeShortcutPicker extends LitElement {
 
   override render() {
     const addAction = saveActionState(this.#scope);
-    const fieldError = this.noneLeft ? t("home.none_chosen") : "";
+    const values = this.#offered();
+    const missing = this.attempted && !values.length;
     return html`<wt-combobox
         multiple
         required
@@ -108,12 +119,11 @@ export class HomeShortcutPicker extends LitElement {
         noResultsLabel=${t("categories.combobox_no_results")}
         placeholder=${t("home.choose_shortcuts")}
         .options=${this.options}
-        .values=${this.#offered()}
-        error=${fieldError}
+        .values=${values}
+        error=${missing ? EMPTY_REQUIRED : ""}
         @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
           event.stopPropagation();
           this.chosen = [...event.detail.values];
-          this.noneLeft = false;
           this.#scope?.changed();
         }}
       ></wt-combobox>
@@ -122,7 +132,7 @@ export class HomeShortcutPicker extends LitElement {
         <wt-button
           variant=${addAction.variant}
           data-test="add"
-          .disabled=${addAction.unchanged}
+          .disabled=${addAction.unchanged || missing}
           @click=${(event: Event) => this.#confirm(event)}
           >${t("action.add")}</wt-button
         >

@@ -7,7 +7,6 @@ export const galicianMenuEditor = {
   "home.add_shortcuts": "Engade accesos directos",
   "home.picker_shortcuts": "Produtos e seccións",
   "home.choose_shortcuts": "Escolle os accesos directos",
-  "home.none_chosen": "Non seleccionaches ningún acceso directo.",
   "home.section_option": "{name} (sección)",
   "home.shortcut_removed": "«{name}» xa non está na pantalla de inicio.",
   "home.shortcut_refused": "Non se puido gardar «{name}». {reason}",

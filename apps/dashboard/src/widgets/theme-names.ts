@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import {
   THEME_NAME_MAX_LENGTH,
   type ThemeNameRefusal,
@@ -21,7 +22,11 @@ export function copyName(name: string): string {
 }
 
 export function nameCheckText(result: ThemeNameResult): string {
-  return result.ok ? "" : t(REFUSAL_KEYS[result.reason]);
+  return result.ok
+    ? ""
+    : result.reason === "empty"
+      ? EMPTY_REQUIRED
+      : t(REFUSAL_KEYS[result.reason]);
 }
 
 /** The sentence for the name field, or "" when the refusal is not about the name. */

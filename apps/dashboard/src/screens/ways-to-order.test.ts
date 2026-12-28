@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
@@ -53,10 +54,20 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   await userEvent.click(submit);
   expect(submit.disabled).toBe(true);
   await expect.poll(() => counter.invalid).toBe(true);
+  expect(counter.error).toBe(EMPTY_REQUIRED);
   counter.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
   const minutes = dialog.querySelector("wt-number-stepper")!;
   const input = minutes.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "");
+  await expect.poll(() => minutes.error).toBe(EMPTY_REQUIRED);
+  const limit = dialog.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=limit]",
+  )!;
+  await userEvent.fill(limit.shadowRoot!.querySelector("input")!, "");
+  await expect.poll(() => limit.error).toBe(EMPTY_REQUIRED);
+  await userEvent.fill(limit.shadowRoot!.querySelector("input")!, "6");
   await userEvent.fill(input, "1441");
+  await expect.poll(() => minutes.error).toBe(t("collection.minutes_error"));
   await expect.poll(() => minutes.invalid).toBe(true);
   expect(save).not.toHaveBeenCalled();
   await userEvent.fill(input, "25");
@@ -447,4 +458,22 @@ it("shows one panel when both fail, and Try again repeats both", async () => {
   await ways.tables(seated);
   expect(ways.rows()).toHaveLength(2);
   expect(ways.tablePanel()).toBeUndefined();
+});
+
+it("explains wrong minutes on leaving the field but waits for Save on a blank", async () => {
+  const { el, host } = await mountDialog({});
+  el.show(view, host);
+  await el.updateComplete;
+  const minutes = el.shadowRoot!.querySelector("wt-number-stepper")!;
+  const input = minutes.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "1441");
+  expect(minutes.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(minutes.error).toBe(t("collection.minutes_error"));
+  await userEvent.fill(input, "");
+  input.blur();
+  await el.updateComplete;
+  expect(minutes.error).toBe("");
+  expect(saveButton(el.shadowRoot!.querySelector("wt-dialog")!).disabled).toBe(false);
 });

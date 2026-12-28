@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtButton, WtDialog, WtFormActions, WtInput, WtSwitch } from "@waitron/ui";
@@ -188,7 +189,7 @@ it("the browser's own checks speak after the first Save", async () => {
   expect(input(dialog).error).toBe("");
   await press(el, dialog);
   expect(submit).not.toHaveBeenCalled();
-  expect(input(dialog).error).toBe(t("appearance.name_required"));
+  expect(input(dialog).error).toBe(EMPTY_REQUIRED);
   expect(actions(dialog).error).toBe("");
   expect(save(dialog).disabled).toBe(true);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(input(dialog));

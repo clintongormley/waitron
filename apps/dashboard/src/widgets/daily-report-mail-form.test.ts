@@ -139,7 +139,7 @@ it("shows any other save refusal in the person's language", async () => {
   await vi.waitFor(async () => expect(await message(el)).toBe(OFFLINE));
 });
 
-it("asks for a recipient when the only one is switched off, and does not save", async () => {
+it("marks the recipients on Save when the only one is switched off, and does not save", async () => {
   const saveDailyReportSettings = vi.fn();
   const el = await mount({
     getDailyReportSettings: vi.fn().mockResolvedValue(view()),
@@ -148,13 +148,22 @@ it("asks for a recipient when the only one is switched off, and does not save", 
   await vi.waitFor(() => expect(recipient(el, "Alex")).toBeDefined());
   await flip(el, recipient(el, "Alex"), false);
   expect(recipient(el, "Alex").checked).toBe(false);
-  expect(el.shadowRoot!.textContent).toContain(
-    "Choose at least one person who can view Sales & takings.",
-  );
-  expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
+  expect(save(el).disabled).toBe(false);
   save(el).click();
   await el.updateComplete;
+  const legend = el.shadowRoot!.querySelector("legend")!;
+  expect(legend.textContent!.replace(/\s+/g, " ").trim()).toBe("Recipients* Required");
+  expect(legend.querySelector(".visually-hidden")!.getBoundingClientRect().width).toBe(1);
+  expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("true");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(recipient(el, "Alex"));
+  expect(getComputedStyle(legend).color).toBe(
+    getComputedStyle(legend.querySelector(".required")!).color,
+  );
+  expect(save(el).disabled).toBe(true);
+  expect(save(el).variant).toBe("primary");
+  await flip(el, recipient(el, "Sam"), true);
+  expect(save(el).disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).not.toBe("true");
   expect(saveDailyReportSettings).not.toHaveBeenCalled();
 });
 
@@ -260,3 +269,24 @@ it.each([
     });
   },
 );
+
+it("explains an empty recipient list before Save and prevents enabling delivery", async () => {
+  const el = await mount({
+    getDailyReportSettings: async () => view({ enabled: false, recipients: [], recipientIds: [] }),
+  });
+  await vi.waitFor(() => expect(save(el)).toBeTruthy());
+  await flip(el, q(el, "[data-test=daily-report-enabled]")!, true);
+  expect(q(el, "[role=status]")?.textContent).toContain("Nobody can receive the daily report.");
+  expect(q(el, "legend")).toBeNull();
+  expect(save(el).disabled).toBe(true);
+});
+
+it("marks a saved report when its only recipient has lost access", async () => {
+  const el = await mount({ getDailyReportSettings: async () => view({ recipientIds: ["gone"] }) });
+  await vi.waitFor(() => expect(recipient(el, "Alex")).toBeDefined());
+  expect(q(el, "fieldset")?.getAttribute("aria-invalid")).toBe("true");
+  expect(save(el).disabled).toBe(true);
+  await flip(el, recipient(el, "Alex"), true);
+  expect(q(el, "fieldset")?.hasAttribute("aria-invalid")).toBe(false);
+  expect(save(el).disabled).toBe(false);
+});
