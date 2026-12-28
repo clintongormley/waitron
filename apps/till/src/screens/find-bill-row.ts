@@ -52,6 +52,12 @@ function earlierDay(at: Date, timeZone: string) {
   return formatRecentDate(day, currentLocale(), { now: new Date(), timeZone });
 }
 
+/** The day of `issuedAt` where it is not today, else its time. */
+export function dayOrTime(issuedAt: string, timeZone: string): string {
+  const at = new Date(issuedAt);
+  return earlierDay(at, timeZone) ?? clockTime(at, timeZone);
+}
+
 export function rowTime(issuedAt: string, timeZone: string) {
   const at = new Date(issuedAt);
   const time = clockTime(at, timeZone);
@@ -85,8 +91,7 @@ export function placeName(row: SalePlace): string | null {
 
 /** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
-  const at = new Date(row.issuedAt);
-  return [placeName(row), earlierDay(at, timeZone) ?? clockTime(at, timeZone), row.staff?.name]
+  return [placeName(row), dayOrTime(row.issuedAt, timeZone), row.staff?.name]
     .filter(Boolean)
     .join(" · ");
 }

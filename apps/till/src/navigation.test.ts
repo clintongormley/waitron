@@ -1,7 +1,7 @@
 import { UrlStateController } from "@waitron/ui";
 import type { ReactiveControllerHost } from "lit";
 import { expect, it, onTestFinished } from "vitest";
-import { tillPath } from "./navigation.js";
+import { isTillDestination, reopenedBillKind, reopenedBillOf, tillPath } from "./navigation.js";
 import { windowKey } from "./till-history-steps.js";
 
 it.each([
@@ -40,4 +40,13 @@ it.each([
 
   expect(location.pathname).toBe(address);
   expect(url.read(windowKey)).toBe("1");
+});
+
+it("a reopened bill's own screen names its bill in the address, and only that one does", () => {
+  const kind = reopenedBillKind("wo-7");
+  expect(isTillDestination(kind)).toBe(true);
+  expect(reopenedBillOf(kind)).toBe("wo-7");
+  for (const other of ["find-bill", "reopened-bill-", undefined])
+    expect(reopenedBillOf(other)).toBeUndefined();
+  expect(isTillDestination("reopened-bill-")).toBe(false);
 });
