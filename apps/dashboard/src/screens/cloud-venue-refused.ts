@@ -78,3 +78,32 @@ export function connectAgainAsking(
       </wt-form-actions>
     </wt-modal>`;
 }
+
+export function cloudSignup(s: CloudConnectionStatus) {
+  return s.signupUrl
+    ? html`<wt-button id="cloud-signup" variant="secondary" href=${s.signupUrl} target="_blank"
+        >${t("cloud.signup")}</wt-button
+      >`
+    : nothing;
+}
+
+export function automaticSwitch(
+  s: CloudConnectionStatus,
+  button: (id: string, label: string, request: Press) => TemplateResult,
+  api: DashboardApi,
+) {
+  const reason = s.automaticGoLive;
+  if (!reason || reason === "waiting") return nothing;
+  if (reason === "refused")
+    return s.isPrimary
+      ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
+      : nothing;
+  return html` ${formMessage(t(`cloud.${reason}`))}
+    <p>${t("cloud.sales_continue")}</p>
+    <wt-form-actions>
+      ${s.isPrimary ? button("retry-switch", t("cloud.try_again"), () => api.refreshCloudConnection()) : nothing}
+      <a id="cloud-account" href=${s.accountUrl!} target="_blank" rel="noopener noreferrer"
+        >${t("suggestions.open_cloud")}</a
+      >
+    </wt-form-actions>`;
+}

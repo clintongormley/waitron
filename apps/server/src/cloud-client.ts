@@ -19,6 +19,7 @@ import {
 } from "./cloud-connection-status.js";
 import {
   finishAutomaticPairing,
+  pairingKeyConflict,
   requestPairing,
   leaveEndedPairing,
   newPairing,
@@ -338,10 +339,11 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     state: SavedCloudState,
     action: "start" | "status" | "complete",
     choice?: CloudChoice,
-    beforeSend?: () => void,
+    beforeSend?: () => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<CloudPairingView> {
     const bytes = await pairingBytes(options, state, action, choice);
-    beforeSend?.();
+    if (beforeSend) await beforeSend();
     return requestPairing(
       options.origin,
       action,
@@ -350,6 +352,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       (value) => readView(value, state),
       state.goLive !== undefined,
       true,
+      signal,
     );
   }
   async function run<T>(
@@ -781,13 +784,24 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             return await statusOf(state);
           }
           state = stored;
-          if (signal && isPrimary && state?.goLive?.automatic && !state.view?.registration) {
+          if (
+            state?.goLive?.automatic &&
+            !state.view?.registration &&
+            ((signal && isPrimary) || (authorize && state.goLive.businessConflict))
+          ) {
             if (!uuid(state.goLive.confirmedBy)) throw new AppError("cloud.binding_conflict", {});
-            const checkPrimary = () => {
-              signal.throwIfAborted();
-              if (!isPrimary()) throw new AppError("cloud.not_primary", {});
+            const checkPrimary = async () => {
+              if (authorize) return authorize();
+              signal!.throwIfAborted();
+              if (!isPrimary!()) throw new AppError("cloud.not_primary", {});
             };
-            await finishAutomaticPairing(state, checkPrimary, exchange, savePairing);
+            try {
+              await finishAutomaticPairing(state, checkPrimary, exchange, savePairing, signal);
+            } catch (error) {
+              if (authorize && error instanceof AppError && error.code === "cloud.binding_conflict")
+                return project(state);
+              throw error;
+            }
           }
           if (!state?.view?.registration) return await statusOf(state);
           const client = installationClient(state, save, options, rememberEmailConfiguration);
@@ -869,7 +883,10 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             }
             if (!repair) throw new AppError("cloud.binding_conflict", {});
           } catch (error) {
-            if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
+            if (
+              !(error instanceof AppError) ||
+              (error.code !== "cloud.request_unavailable" && !(repair && pairingKeyConflict(error)))
+            )
               throw error;
           }
           if (await signIn.signInDue()) return signIn.resetSignIn();

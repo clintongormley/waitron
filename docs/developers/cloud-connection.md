@@ -37,16 +37,20 @@ Go live still refuses a connected practice box. To test completion with a saved 
 run the server’s `cloud-client-go-live.test.ts`. The test supplies the pending request
 that Go live will need to save in `cloud/connection.json`.
 
-With `goLive.automatic` set, the primary’s Cloud job asks for signed status before it
+With `goLive.automatic` set, the primary asks for signed status before it
 confirms the saved organisation and business. If Cloud already registered the box, the
 job uses that reply. The Live registration can name a different business in the same
 organisation. A browser-approved import has no automatic flag.
 
 While you wait, **Cloud services** shows **Not connected to Waitron Cloud**. The job
 tries again each minute. A missing request or a key conflict leaves the job checking
-status only and gives you **Start again** on the primary. That starts a new request
-for browser approval. A failing job appears in the bell after ten minutes and at least
-three failures. A successful pass clears it.
+status only and gives you **Start again** on the primary. That asks for a fresh tunnel
+key and, once it arrives, starts a request for browser approval. A failing job appears
+in the bell after ten minutes and at least three failures. A successful pass clears it.
+
+If Cloud still bills another business or finds more than one business with your tax ID,
+you can keep selling. **Open Waitron Cloud** opens your account. **Try again** on the
+primary checks the same request immediately. The job continues to retry each minute.
 
 ## Submit the box's tunnel key
 

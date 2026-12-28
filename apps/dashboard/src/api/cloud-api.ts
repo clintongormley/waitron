@@ -39,7 +39,7 @@ export interface CloudConnectionStatus {
   remoteAccessPlanRequired?: true;
   /** The last press ends the preparation box's connection. */
   replacesPreparation?: true;
-  automaticGoLive?: "waiting" | "refused";
+  automaticGoLive?: "waiting" | "refused" | "billing_business_change" | "business_match_ambiguous";
   replacementEligible?: boolean;
   replacementPending?: boolean;
   replacementError?: string | null;

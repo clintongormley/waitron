@@ -90,15 +90,18 @@ it("leaves a confirmed import and a foreground refresh out of automatic completi
   expect(f.actions()).toEqual(["status", "complete"]);
 });
 
-it("polls a refused tunnel key without submitting it again after restart", async () => {
-  const f = await pending();
-  f.conflict("placement_conflict");
-  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
-  f.conflict(false);
-  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
-  expect(f.actions()).toEqual(["status", "complete", "status"]);
-  expect(await f.options.readVenueId()).toBeNull();
-});
+it.each([true, "placement_conflict"] as const)(
+  "polls a refused key (%s) without submitting it again after restart",
+  async (conflict) => {
+    const f = await pending();
+    f.conflict(conflict);
+    await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    f.conflict(false);
+    await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect(f.actions()).toEqual(["status", "complete", "status"]);
+    expect(await f.options.readVenueId()).toBeNull();
+  },
+);
 
 it.each([
   ["billing_business_change", "cloud.binding_conflict"],
@@ -122,7 +125,15 @@ it.each([
   } finally {
     spy.mockRestore();
   }
-  expect((await f.tick()).state).toBe("complete");
+  if (error === "billing_business_change" || error === "business_match_ambiguous") {
+    const client = createCloudConnection(f.options);
+    expect(await client.status()).toMatchObject({
+      automaticGoLive: error,
+      accountUrl: f.options.origin + "/account",
+    });
+    await expect(client.start(true)).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect((await client.refresh(undefined, undefined, async () => {})).state).toBe("complete");
+  } else expect((await f.tick()).state).toBe("complete");
   expect(f.actions()).toEqual(["status", "status", "complete"]);
 });
 
@@ -232,4 +243,99 @@ it("shows a bell alert after ten minutes of failed switches and clears it on rec
   await done;
   expect(seen.slice(9)).toEqual([[], ["job.failing:cloud.connection"], []]);
   expect(f.finish).toHaveBeenCalledOnce();
+});
+
+it("reports a changed local tunnel key and lets the owner restart with a fresh one", async () => {
+  const f = await pending();
+  const file = join(f.options.tunnelDir, "public-key");
+  await writeFile(file, Buffer.alloc(32, 6).toString("base64"));
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+  const client = createCloudConnection(f.options);
+  expect((await client.status()).automaticGoLive).toBe("refused");
+  const restart = client.start(true);
+  const marker = join(f.options.tunnelDir, "rotate-key");
+  await vi.waitFor(() => readFile(marker));
+  await writeFile(file, Buffer.alloc(32, 7).toString("base64"));
+  await unlink(marker);
+  expect((await restart).automaticGoLive).toBeUndefined();
+  expect(f.actions()).toEqual(["start"]);
+});
+
+it("finishes an automatic switch without making a later menu edit block Cloud", async () => {
+  const f = await pending();
+  const read = f.options.preparation.read;
+  const client = createCloudConnection({
+    ...f.options,
+    preparation: {
+      ...f.options.preparation,
+      read: async (check) => {
+        if (check) throw new Error("changed menu");
+        return read();
+      },
+    },
+  });
+  expect(
+    (await client.refresh(new AbortController().signal, undefined, undefined, () => true)).state,
+  ).toBe("complete");
+});
+
+it("rechecks the primary after reading the source and after receiving a registration", async () => {
+  const f = await pending();
+  let primary = true;
+  const read = f.options.preparation.read;
+  let reads = 0;
+  const client = createCloudConnection({
+    ...f.options,
+    preparation: {
+      ...f.options.preparation,
+      read: async () => {
+        if (++reads === 2) primary = false;
+        return read();
+      },
+    },
+  });
+  const run = () =>
+    client.refresh(new AbortController().signal, undefined, undefined, () => primary);
+  await expect(run()).rejects.toMatchObject({ code: "cloud.not_primary" });
+  expect(f.actions()).toEqual(["status"]);
+  primary = true;
+  const send = globalThis.fetch;
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const response = await send(url, init);
+    if (String(url).endsWith("/complete")) primary = false;
+    return response;
+  });
+  try {
+    await expect(run()).rejects.toMatchObject({ code: "cloud.not_primary" });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(f.finish).not.toHaveBeenCalled();
+  primary = true;
+  expect((await run()).state).toBe("complete");
+  expect(f.actions()).toEqual(["status", "status", "complete", "status"]);
+});
+
+it("releases the connection turn when shutdown interrupts a silent status read", async () => {
+  const f = await pending();
+  const controller = new AbortController();
+  let release!: () => void;
+  const held = new Promise<void>((r) => {
+    release = r;
+  });
+  f.onStatus(async () => {
+    controller.abort();
+    await held;
+  });
+  const client = createCloudConnection(f.options);
+  const tick = client
+    .refresh(controller.signal, undefined, undefined, () => true)
+    .catch(() => undefined);
+  try {
+    await vi.waitFor(() => expect(controller.signal.aborted).toBe(true));
+    await vi.waitFor(async () => expect((await client.check()).automaticGoLive).toBe("waiting"));
+  } finally {
+    release();
+    await tick;
+  }
 });
