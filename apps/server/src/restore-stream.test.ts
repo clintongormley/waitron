@@ -46,6 +46,7 @@ import {
   checkIntegrity,
   measureBucketSkew,
   prepareStreamRestore,
+  previewCloudStream,
   refuseIfArchiveSourceLive,
   refuseIfSourceLive,
   restoreFromStream,
@@ -306,6 +307,31 @@ describe("prepareStreamRestore", () => {
     await expect(prepareStreamRestore({ ...deps, cloud, oldBoxGone: false })).rejects.toMatchObject(
       { code: "restore.stream_source_unchecked" },
     );
+    const review = { ...deps, cloud, oldBoxGone: false };
+    await expect(
+      previewCloudStream({ ...review, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_live" });
+    const preview = await previewCloudStream(review);
+    try {
+      expect(preview.venue).toEqual(VENUE);
+      expect(preview.lastWrittenAt).toEqual(lastChangeAt);
+    } finally {
+      await preview.discard();
+    }
+    await expectStateUntouched(deps.stateDir);
+    const venueDir = await fresh("waitron-stream-venue-");
+    await expect(
+      restoreFromStream({
+        ...review,
+        venueDir,
+        stagingDir: join(deps.stateDir, "scratch/restore"),
+        environment: "preproduction",
+        modules: [],
+        confirmVenue: () => true,
+      }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
+    expect(await readdir(venueDir)).toEqual([]);
+    await expectStateUntouched(deps.stateDir);
     for (const mismatch of [
       { streamId: T.seriesId },
       { sourceNodeId: T.seriesId },

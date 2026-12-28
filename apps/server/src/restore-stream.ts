@@ -467,7 +467,7 @@ async function checkCloudActivity(
   store: ObjectStore,
   generation: string,
   cloud: NonNullable<BucketRecoveryInput["cloud"]>,
-  confirmed: boolean,
+  purpose: "review" | "confirmed" | "unconfirmed",
   signal?: AbortSignal,
 ) {
   const newest = await newestUpload(store, generation, {}, { signal });
@@ -476,7 +476,8 @@ async function checkCloudActivity(
   // Cloud accepts a signed read up to a minute ahead of its clock. The grant cannot write a clock probe.
   if (!(cloud.issuedAt - 60_000 - newest.getTime() >= LIVE_WINDOW_MS))
     throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
-  if (!confirmed) throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+  if (purpose === "unconfirmed")
+    throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
   return newest;
 }
 
@@ -541,12 +542,19 @@ async function openBucketCopy(
   };
 }
 
-/**
- * Verify, download and unlock the selected copy before placement. Each attempt owns its scratch
- * folder so a failed preparation can discard it.
- */
-export async function prepareStreamRestore(
+export function previewCloudStream(
+  deps: PrepareStreamDeps & { cloud: NonNullable<PrepareStreamDeps["cloud"]> },
+) {
+  return rebuildStream(deps, "review");
+}
+
+export function prepareStreamRestore(deps: PrepareStreamDeps & { readLastWrite?: boolean }) {
+  return rebuildStream(deps, deps.oldBoxGone ? "confirmed" : "unconfirmed");
+}
+
+async function rebuildStream(
   deps: PrepareStreamDeps & { readLastWrite?: boolean },
+  purpose: "review" | "confirmed" | "unconfirmed",
 ): Promise<PreparedStream> {
   const { bucket, store, body, masterKey, recoveryKey, sourceId } = await openBucketCopy(
     deps,
@@ -555,7 +563,7 @@ export async function prepareStreamRestore(
   );
   const { streamId, generation, nodeId } = body;
   const checked = deps.cloud
-    ? await checkCloudActivity(store, generation, deps.cloud, deps.oldBoxGone, deps.signal)
+    ? await checkCloudActivity(store, generation, deps.cloud, purpose, deps.signal)
     : await refuseIfSourceLive({
         store,
         streamId,
