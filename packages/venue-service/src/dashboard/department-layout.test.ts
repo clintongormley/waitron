@@ -8,11 +8,9 @@ import {
   selectDepartmentTab,
   supplyReceiptEditor,
 } from "../testing/department-edit-fixture.js";
-import { cleanupZoneEditors, mountZoneEditor } from "../testing/zone-edit-fixture.js";
 
 afterEach(() => {
   cleanupDepartmentEditors();
-  cleanupZoneEditors();
   setLocale("en");
 });
 function inside(element: Element, bounds: DOMRect) {
@@ -134,51 +132,6 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       await page.viewport(old[0]!, old[1]!);
     }
   });
-  it.each(["en", "es"] as const)(
-    "long zone names wrap without hiding controls (%s)",
-    async (locale) => {
-      const old = [window.innerWidth, window.innerHeight];
-      try {
-        await page.viewport(390, 1100);
-        setLocale(locale);
-        const { el, modal } = await mountZoneEditor(undefined, theme);
-        const model = structuredClone(el.model);
-        model.zones[0]!.name = "Terraza".repeat(20);
-        el.model = model;
-        await el.updateComplete;
-        await modal.updateComplete;
-        expect(window.innerWidth).toBe(390);
-        const native = modal.shadowRoot!.querySelector("dialog")!;
-        const bounds = native.getBoundingClientRect();
-        expect(bounds.left).toBeGreaterThanOrEqual(0);
-        expect(bounds.right).toBeLessThanOrEqual(390);
-        const heading = modal.shadowRoot!.querySelector("h2")!;
-        inside(heading, bounds);
-        expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
-        const text = document.createRange();
-        text.selectNodeContents(heading);
-        expect(text.getClientRects().length).toBeGreaterThan(1);
-        inside(el.shadowRoot!.querySelector("wt-input")!, bounds);
-        const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-        await fields.updateComplete;
-        const controls = [...fields.shadowRoot!.querySelectorAll("wt-segmented-control")];
-        expect(controls.map((control) => control.name)).toEqual([
-          "orderStart",
-          "paidWhen",
-          "collectionNumber",
-        ]);
-        for (const field of controls) {
-          inside(field, bounds);
-          if (locale === "es") await expectWholeLabels(field);
-        }
-        for (const action of el.shadowRoot!.querySelector("wt-form-actions")!.children)
-          inside(action, bounds);
-        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-      } finally {
-        await page.viewport(old[0]!, old[1]!);
-      }
-    },
-  );
 });
 
 it("on a wide screen the Receipts tab uses the page's width while Details stays form-width", async () => {

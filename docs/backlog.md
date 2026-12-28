@@ -404,8 +404,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Service periods, opening hours and departments
 
-- **A2523. Manage each department on one page.** Retire the separate zone editor and whole-venue
-  layouts. Put online ordering on the department’s tabs.
+- **A2523. Manage each department on one page.** Put online ordering on the
+  department’s tabs.
   Let guests choose which department to collect from and keep that choice through payment.
   [Plan](superpowers/plans/2026-12-27-d-a2523-department-page.md)
 

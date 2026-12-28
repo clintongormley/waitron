@@ -8,7 +8,6 @@ import { OpeningHoursApi } from "./opening-hours-client.js";
 import { VenueServiceApi } from "./client.js";
 import "./department-settings.js";
 import "./venue-departments-shell.js";
-import "./zone-edit-dialog.js";
 import "./opening-hours-screen.js";
 import { drag, frame, settle } from "../testing/season-painter-fixture.js";
 
@@ -212,32 +211,6 @@ async function hours(
   }
   return { screen, writes, model, replace };
 }
-it("zone service deletion invalidates pending discard on the same retained component", async () => {
-  await mount();
-  const el = document.createElement("zone-edit-dialog");
-  el.model = structuredClone(zonesModel);
-  el.zoneId = "z1";
-  el.api = new VenueServiceApi((async () => ({ tables: [] })) as DashboardRequest);
-  app.append(el);
-  await el.updateComplete;
-  const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-  emit(fields, "service-settings-change", {
-    value: { ...fields.value, paidWhen: "ticket_then_pay" },
-  });
-  await el.updateComplete;
-  expect(app.leave.coordinator.isDirty([el])).toBe(true);
-  const outcome = app.leave.coordinator.request({
-    scopes: [el],
-    reason: "navigation",
-    proceed: () => {},
-  });
-  await app.updateComplete;
-  el.model = { ...el.model!, departments: el.model!.departments.filter((d) => d.id !== "d1") };
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("dashboard-service-settings-fields")).toBeNull();
-  expect(app.leave.coordinator.isDirty([el])).toBe(false);
-  expect(await outcome).toBe("stale");
-});
 it.each(["week", "zone-week"])(
   "deletion drops the dirty painted %s and its Save writes nothing",
   async (kind) => {

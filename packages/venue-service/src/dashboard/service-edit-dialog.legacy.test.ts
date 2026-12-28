@@ -6,26 +6,17 @@ import {
   mountDepartmentEditor,
   editDepartmentField,
 } from "../testing/department-edit-fixture.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { invalidFieldsMessage, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
-import {
-  cleanupZoneEditors,
-  mountZoneEditor,
-  editZoneName,
-  zoneSave,
-} from "../testing/zone-edit-fixture.js";
-
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupDepartmentEditors();
-  cleanupZoneEditors();
   setLocale("en");
 });
-async function mount(kind: "department" | "zone", request?: DashboardRequest) {
-  if (kind === "department") {
+async function mount(request?: DashboardRequest) {
     const fixture = await mountDepartmentEditor(request);
     return {
       ...fixture,
@@ -36,17 +27,6 @@ async function mount(kind: "department" | "zone", request?: DashboardRequest) {
       change: (value: string) => editDepartmentField(fixture.form, "name", value),
       save: () => departmentSave(fixture.form),
     };
-  }
-  const fixture = await mountZoneEditor(request);
-  return {
-    ...fixture,
-    owner: fixture.el,
-    opened: () => fixture.modal.shadowRoot!.querySelector("dialog")!.open,
-    leave: () => fixture.modal.requestClose("escape"),
-    guard: () => fixture.modal.beforeClose!("cancel"),
-    change: (value: string) => editZoneName(fixture.el, value),
-    save: () => zoneSave(fixture.el),
-  };
 }
 function read(path: string) {
   if (path.endsWith("/profiles")) return [];
@@ -60,12 +40,13 @@ function unload() {
   return event.defaultPrevented;
 }
 
-it.each(["department", "zone"] as const)(
-  "%s retains newer input when a save cancels its pending discard question",
-  async (kind) => {
+describe("department", () => {
+it(
+  "retains newer input when a save cancels its pending discard question",
+  async () => {
     let finish!: () => void;
     const writes: unknown[][] = [];
-    const { el, owner, app, leave, opened, change, save } = await mount(kind, (async (
+    const { el, owner, app, leave, opened, change, save } = await mount((async (
       path,
       method = "GET",
       body,
@@ -111,7 +92,7 @@ it.each(["department", "zone"] as const)(
     expect(name.value).toBe("Newer protected name");
     expect(unload()).toBe(true);
     expect(saved).not.toHaveBeenCalled();
-    expect(written).toEqual([kind === "department" ? { departmentId: "d1" } : { zoneId: "z1" }]);
+    expect(written).toEqual([{ departmentId: "d1" }]);
     expect((writes[0]![2] as { name: string }).name).toBe("Accepted name");
     expect(writes).toHaveLength(1);
     await change("Accepted name");
@@ -125,12 +106,12 @@ it.each(["department", "zone"] as const)(
   },
 );
 
-it.each(["department", "zone"] as const)(
-  "%s ignores a save completed after disconnect and reconnect",
-  async (kind) => {
+it(
+  "ignores a save completed after disconnect and reconnect",
+  async () => {
     let finish!: () => void;
     const writes: unknown[][] = [];
-    const { el, owner, app, change, save } = await mount(kind, (async (
+    const { el, owner, app, change, save } = await mount((async (
       path,
       method = "GET",
       body,
@@ -159,26 +140,20 @@ it.each(["department", "zone"] as const)(
     ).toBe("Retained draft");
     expect(unload()).toBe(true);
     expect(saved).not.toHaveBeenCalled();
-    if (kind === "department") expect(owner.isConnected).toBe(true);
-    else {
-      const modal = el.shadowRoot!.querySelector("wt-modal")!;
-      await modal.updateComplete;
-      expect(modal.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
-    }
+    expect(owner.isConnected).toBe(true);
     expect(writes).toHaveLength(1);
   },
 );
 
-it.each(["department", "zone"] as const)("%s keeps or discards without writing", async (kind) => {
-  const { el, owner, app, opened, change, writes } = await mount(kind);
+it("keeps or discards without writing", async () => {
+  const { el, owner, app, opened, change, writes } = await mount();
   await change("Protected draft");
   const name = owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   await name.updateComplete;
   const input = name.shadowRoot!.querySelector("input")!;
   const dismiss = async () => {
     await userEvent.click(page.elementLocator(input));
-    if (kind === "department") el.shadowRoot!.querySelector("a")!.click();
-    else await userEvent.keyboard("{Escape}");
+    el.shadowRoot!.querySelector("a")!.click();
     await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
   };
   const choose = async (decision: "keep" | "discard") => {
@@ -200,15 +175,11 @@ it.each(["department", "zone"] as const)("%s keeps or discards without writing",
   expect(writes).toEqual([]);
 });
 
-it.each(
-  (["department", "zone"] as const).flatMap((kind) =>
-    (["en", "es"] as const).map((locale) => ({ kind, locale })),
-  ),
-)(
-  "$kind native validation remains strict after correction in $locale",
-  async ({ kind, locale }) => {
+it.each(["en", "es"] as const)(
+  "native validation remains strict after correction in %s",
+  async (locale) => {
     setLocale(locale);
-    const { owner, opened, change, save, writes } = await mount(kind);
+    const { owner, opened, change, save, writes } = await mount();
     const field =
       owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
     await field.updateComplete;
@@ -222,7 +193,7 @@ it.each(
     expect(input.getAttribute("aria-invalid")).toBe("true");
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
     expect(departmentActions(owner).error).toBe(
-      kind === "department" ? invalidFieldsMessage(1) : "",
+      invalidFieldsMessage(1),
     );
     expect(save().disabled).toBe(true);
     await change("Corrected");
@@ -240,69 +211,19 @@ it.each(
   },
 );
 
-it("retained zone fields and action controls cannot change or save a replacement zone", async () => {
-  const { el, writes } = await mountZoneEditor();
-  const oldName = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-  const oldFields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-  const oldSave = zoneSave(el);
-  const oldCancel =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[slot=cancel]")!;
-  el.zoneId = "z2";
-  await el.updateComplete;
-  await editZoneName(el, "Replacement draft");
-  oldName.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "Departed name" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  oldFields.dispatchEvent(
-    new CustomEvent("service-settings-change", {
-      detail: {
-        value: {
-          orderStart: "counter",
-          paidWhen: "ticket_then_pay",
-          collectionNumber: "numbered",
-        },
-      },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  oldSave.click();
-  oldCancel.click();
-  await el.updateComplete;
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
-  ).toBe("Replacement draft");
-  expect(el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.value).toEqual({
-    name: "Replacement draft",
-    orderStart: "table",
-    paidWhen: null,
-    collectionNumber: null,
-  });
-  expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
-  expect(writes).toEqual([]);
-});
-
-it.each(
-  (["department", "zone"] as const).flatMap((kind) =>
-    (["en", "es"] as const).map((locale) => ({ kind, locale })),
-  ),
-)(
-  "$kind keeps a matching name refusal, then clears it on native input in $locale",
-  async ({ kind, locale }) => {
+it.each(["en", "es"] as const)(
+  "keeps a matching name refusal, then clears it on native input in %s",
+  async (locale) => {
     setLocale(locale);
     const writes: unknown[][] = [];
-    const { owner, opened, change, save } = await mount(kind, (async (
+    const { owner, opened, change, save } = await mount((async (
       path,
       method = "GET",
       body,
     ) => {
       if (method === "GET") return read(path);
       writes.push([path, method, body]);
-      throw { code: `${kind}.name_taken`, params: { name: 1 } };
+      throw { code: "department.name_taken", params: { name: 1 } };
     }) as DashboardRequest);
     await change("Reserved");
     save().click();
@@ -310,18 +231,14 @@ it.each(
     await expect
       .poll(() => name.error)
       .toBe(
-        kind === "department"
-          ? locale === "es"
+          locale === "es"
             ? "Ya existe un departamento con este nombre."
-            : "A department with this name already exists."
-          : locale === "es"
-            ? "Ya existe una zona con este nombre."
-            : "A zone with this name already exists.",
+            : "A department with this name already exists.",
       );
     await name.updateComplete;
     expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     expect(departmentActions(owner).error).toBe(
-      kind === "department" ? invalidFieldsMessage(1) : "",
+      invalidFieldsMessage(1),
     );
     expect(save().disabled).toBe(false);
     expect(opened()).toBe(true);
@@ -335,10 +252,10 @@ it.each(
   },
 );
 
-it.each(["department", "zone"] as const)(
-  "%s Enter submits a trimmed name exactly once and commits before saved observers",
-  async (kind) => {
-    const { el, owner, app, opened, change, writes } = await mount(kind);
+it(
+  "Enter submits a trimmed name exactly once and commits before saved observers",
+  async () => {
+    const { el, owner, app, opened, change, writes } = await mount();
     const observed: unknown[] = [];
     el.addEventListener("saved", (event) =>
       observed.push({
@@ -356,38 +273,34 @@ it.each(["department", "zone"] as const)(
       .poll(() => observed)
       .toEqual([
         {
-          detail: kind === "department" ? { departmentId: "d1" } : { zoneId: "z1" },
+          detail: { departmentId: "d1" },
           open: false,
           dirty: false,
         },
       ]);
     expect(writes).toHaveLength(1);
     expect(writes[0]!.slice(0, 2)).toEqual([
-      kind === "department"
-        ? "/management-api/venue-service/departments/d1/settings"
-        : "/management-api/venue-service/zones/z1/settings",
+        "/management-api/venue-service/departments/d1/settings",
       "PUT",
     ]);
     expect((writes[0]![2] as { name: string }).name).toBe("Renamed");
   },
 );
 
-it.each(["department", "zone"] as const)(
-  "%s cancels its leave question when its subject is replaced and ignores old controls",
-  async (kind) => {
-    const { el, owner, app, leave, change, save, writes } = await mount(kind);
+it(
+  "cancels its leave question when its subject is replaced and ignores old controls",
+  async () => {
+    const { el, owner, app, leave, change, save, writes } = await mount();
     await change("Departed draft");
     const closing = leave();
     const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await expect.poll(() => question.open).toBe(true);
-    const oldModal = el.shadowRoot!.querySelector("wt-modal");
     const oldName = owner.shadowRoot!.querySelector("[name=name]")!;
     const oldSave = save();
-    if ("departmentId" in el) el.departmentId = "d2";
-    else el.zoneId = "z2";
+    el.departmentId = "d2";
     await el.updateComplete;
     const replacement =
-      "departmentId" in el ? el.shadowRoot!.querySelector("department-settings")! : el;
+      el.shadowRoot!.querySelector("department-settings")!;
     await replacement.updateComplete;
     expect(await closing).toBe(false);
     await expect.poll(() => question.open).toBe(false);
@@ -414,9 +327,6 @@ it.each(["department", "zone"] as const)(
       }),
     );
     oldSave.click();
-    if (kind === "zone")
-      oldModal!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-    else
       owner.dispatchEvent(
         new CustomEvent("cancelled", {
           detail: { departmentId: "d1" },
@@ -429,19 +339,18 @@ it.each(["department", "zone"] as const)(
       replacement.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!
         .value,
     ).toBe("Replacement draft");
-    if (kind === "department") expect(replacement.isConnected).toBe(true);
-    else expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+    expect(replacement.isConnected).toBe(true);
     expect(unload()).toBe(true);
     expect(writes).toEqual([]);
   },
 );
 
-it.each(["department", "zone"] as const)(
-  "%s ignores a departed refusal and keeps the replacement action quiet",
-  async (kind) => {
+it(
+  "ignores a departed refusal and keeps the replacement action quiet",
+  async () => {
     let reject!: (error: unknown) => void;
     const writes: unknown[][] = [];
-    const { el, change, save } = await mount(kind, (async (path, method = "GET", body) => {
+    const { el, change, save } = await mount((async (path, method = "GET", body) => {
       if (method === "GET") return read(path);
       writes.push([path, method, body]);
       await new Promise<void>((_resolve, refuse) => {
@@ -451,15 +360,14 @@ it.each(["department", "zone"] as const)(
     await change("Departed draft");
     save().click();
     await expect.poll(() => writes.length).toBe(1);
-    if ("departmentId" in el) el.departmentId = "d2";
-    else el.zoneId = "z2";
+    el.departmentId = "d2";
     await el.updateComplete;
     reject({ code: "management.request_invalid", params: { field: "name" } });
     await Promise.resolve();
-    const owner = "departmentId" in el ? el.shadowRoot!.querySelector("department-settings")! : el;
+    const owner = el.shadowRoot!.querySelector("department-settings")!;
     await owner.updateComplete;
     const name = owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-    expect(name.value).toBe(kind === "department" ? "Deli" : "Bar");
+    expect(name.value).toBe("Deli");
     expect(name.error).toBe("");
     expect(departmentActions(owner).error).toBe("");
     const button = departmentSave(owner);
@@ -471,11 +379,11 @@ it.each(["department", "zone"] as const)(
   },
 );
 
-it.each(["department", "zone"] as const)(
-  "%s retains a close guard that refuses its pending and disconnected form",
-  async (kind) => {
+it(
+  "retains a close guard that refuses its pending and disconnected form",
+  async () => {
     let finish!: () => void;
-    const { el, guard, change, save } = await mount(kind, (async (path, method = "GET") => {
+    const { el, guard, change, save } = await mount((async (path, method = "GET") => {
       if (method === "GET") return read(path);
       await new Promise<void>((resolve) => {
         finish = resolve;
@@ -491,35 +399,4 @@ it.each(["department", "zone"] as const)(
     finish();
   },
 );
-
-it("a missing zone retains its Spanish edited name and exact attempted request", async () => {
-  setLocale("es");
-  const writes: unknown[][] = [];
-  const { el, modal } = await mountZoneEditor((async (path, method = "GET", body) => {
-    if (method === "GET") return read(path);
-    writes.push([path, method, body]);
-    throw { code: "zone.not_found" };
-  }) as DashboardRequest);
-  await editZoneName(el, "Jardín");
-  zoneSave(el).click();
-  await expect
-    .poll(() => departmentActions(el).error)
-    .toBe(VENUE_SERVICE_STRINGS.es["venue.save_error"]);
-  expect(writes).toEqual([
-    [
-      "/management-api/venue-service/zones/z1/settings",
-      "PUT",
-      {
-        name: "Jardín",
-        orderStart: "counter",
-        paidWhen: null,
-        collectionNumber: null,
-      },
-    ],
-  ]);
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
-  ).toBe("Jardín");
-  expect(modal.open).toBe(true);
-  expect(zoneSave(el).disabled).toBe(false);
 });
