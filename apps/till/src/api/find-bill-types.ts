@@ -207,6 +207,7 @@ export interface FoundPayment {
     place: string | null;
     orderNumber: number | null;
     bill?: BillRow;
+    abandoned?: boolean;
     state: "received" | "pending" | "failed" | "declined";
     name: string | null;
     amount: string;

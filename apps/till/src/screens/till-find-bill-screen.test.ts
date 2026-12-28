@@ -536,7 +536,12 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   const discarded = {
     ...failed,
     transactionId: "payment:discarded",
-    payment: { ...failed.payment, id: "discarded", bill: undefined, saleId: null },
+    payment: { ...failed.payment, id: "discarded", abandoned: true, bill: undefined, saleId: null },
+  };
+  const missing = {
+    ...discarded,
+    transactionId: "missing",
+    payment: { ...discarded.payment, abandoned: false },
   };
   const { el } = await mount(
     findBillApi(async (url) =>
@@ -547,7 +552,7 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
               ...listPage(
                 url.searchParams.get("type") === "open"
                   ? [transactionRow()]
-                  : [part, failed, discarded],
+                  : [part, failed, discarded, missing],
               ),
               dates: resolvedDates,
             },
@@ -568,6 +573,8 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   expect(words(charge().querySelector("[data-number]"))).toBe("of €62.40");
   expect(row(el, discarded.transactionId).disabled).toBe(true);
   expect(words(row(el, discarded.transactionId))).toContain("Cancelled");
+  expect(row(el, "missing").disabled).toBe(true);
+  expect(words(row(el, "missing"))).not.toContain("Cancelled");
   const attempt = row(el, failed.transactionId);
   expect(words(attempt)).toContain("No. 198");
   expect(words(attempt)).toContain("Failed");
@@ -2304,6 +2311,22 @@ it("chooses Today over the any date that typed words brought", async () => {
   await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
 });
+it("names the window for a time search within recent payments", async () => {
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : { ...listPage([transactionRow()], 16), dates: null, more: true },
+      ),
+    ),
+  );
+  await ready(el);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await type(el, "14:00");
+  await vi.waitFor(() => expect(resultCount(el)).toBe("16 found among the latest 1,000 payments"));
+});
 it.each([
   ["en-GB", "1,000+ found"],
   ["es-ES", "1000+ encontradas"],
@@ -2694,6 +2717,9 @@ it("refreshes unanswered payments while the list stays open", async () => {
   await ready(el);
   await pick(el, "kind", "payments");
   await ready(el);
+  const reads = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(reads);
   await pick(el, "status", "pending");
   await ready(el);
   const pending = () =>

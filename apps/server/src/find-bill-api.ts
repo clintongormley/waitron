@@ -142,7 +142,9 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
       const hits =
         query.q === "" || isTimeSearch(query.q) || query.type === "overpaid"
           ? undefined
-          : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
+          : query.type === "payments"
+            ? await deps.customerSearch?.find(query.q, undefined, true)
+            : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
         const matches =

@@ -109,6 +109,7 @@ export const catalanFindBill = {
   "find_page.refund_row_waiting": "Pendent de resposta del proveïdor de la targeta",
   "find_page.refund_row_left": "Pendent de retornar",
   "find_page.found": "{n} resultats",
+  "find_page.recent_payments": "{n} resultats entre els últims {limit} pagaments",
   "find_page.found_one": "1 resultat",
   "find_page.coming_up": "Properes",
   "find_page.past": "Anteriors",

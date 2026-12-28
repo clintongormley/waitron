@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { rawCentsToDecimal } from "@waitron/shared";
 import { tableNames } from "./receipt-order.js";
@@ -30,6 +30,7 @@ type Charge = Record<string, unknown> & {
   name: string | null;
   place: string | null;
   orderNumber: number | null;
+  abandoned: number | null;
 };
 
 export async function paymentRows(
@@ -62,7 +63,7 @@ export async function paymentRows(
   const ordered = sql`${at} desc,c.id desc`;
   const includeExact = limit && exact.size > 0;
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
-  const charges = sql`with charges as (
+  const charges = (ids?: SQL) => sql`with charges as (
     select b.id,b.working_order_id as workingOrderId, coalesce(t.sale_id,a.advance_sale_id,s.id) as saleId,
       ${receivedBeforeTip(sql`b`)} + b.tip as amount,b.tip,b.method,b.state,
       coalesce(b.received_at,b.created_at) as at,b.requested_by as staffId,b.id as link
@@ -70,11 +71,11 @@ export async function paymentRows(
     left join tenders t on t.bill_payment_id=b.id
     left join bill_advances a on a.bill_payment_id=b.id
     left join sales s on s.working_order_id=b.working_order_id
-    where b.method <> 'booking_advance' and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
+    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance' and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
     union all
     select t.id,s.working_order_id,t.sale_id,t.amount,t.tip_amount,t.method,'received',
       t.settled_at,s.operator_id,null from tenders t join sales s on s.id=t.sale_id
-    where t.bill_payment_id is null and t.method <> 'deferred'
+    where ${ids ? sql`t.id in ${ids} and` : sql.empty()} t.bill_payment_id is null and t.method <> 'deferred'
       and not exists(select 1 from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where a.advance_sale_id=t.sale_id and bp.method <> 'booking_advance')
   )`;
   const card = sql`left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
@@ -82,8 +83,10 @@ export async function paymentRows(
   const dateFilter = dates
     ? sql`and ${at} >= ${dates.startAt} and ${at} < ${dates.endAt}`
     : sql.empty();
-  let times;
-  if (near && !dates) {
+  const numeric = found && !visits?.length && !exact.size && (amount !== undefined || digits);
+  const batch = limit && (!query.q || near || numeric);
+  let times: SQL | undefined;
+  if (near && !dates && !batch) {
     // All possible charge times, before the joins that choose which one a row shows.
     const moments = await tx.execute<{ moment: string }>(sql`
       select settled_at as moment from tenders
@@ -93,10 +96,11 @@ export async function paymentRows(
         from payments where provider_checkout_started_at is not null or settled_at is not null`);
     times = idSet(moments.rows.map((r) => r.moment).filter(near));
   }
-  const { rows } = await tx.execute<Charge>(sql`${charges}
+  const read = (ids?: SQL) =>
+    tx.execute<Charge>(sql`${charges(ids)}
   ${includeExact ? sql`select * from (` : sql.empty()}
   select ${includeExact ? sql`row_number() over (order by ${ordered}) as position,` : sql.empty()} c.id,c.workingOrderId,c.saleId,c.state,c.method,${at} as at,c.staffId,u.display_name as name,
-    coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,
+    coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,wo.status='abandoned' as abandoned,
     cast(c.amount as text) as amount,cast(c.tip as text) as tip,
     cast(s.total + ${deductedBySql(sql`s.id`)} as text) as total,
     ${
@@ -122,6 +126,33 @@ export async function paymentRows(
           ? sql`order by ${ordered} limit ${MOST_FOUND + 1}`
           : sql.empty()
     }`);
+  let rows: Charge[] = [];
+  if (batch) {
+    // Use the time shown on the card, even when the answer came on another day.
+    const onlyReceived = !query.status || query.status === "received" || query.status === "outside";
+    const state =
+      query.status && query.status !== "outside" ? sql`and state=${query.status}` : sql.empty();
+    const candidates = sql`with cards as (
+      select id,id as link,null as saleId,method,coalesce(received_at,created_at) as at,
+        ${receivedBeforeTip(sql`b`)} + tip as amount from bill_payments b where method='card' ${state}
+      union all select id,null,sale_id,method,settled_at,amount from tenders where ${onlyReceived ? sql`1` : sql`0`} and method='card' and bill_payment_id is null
+    )
+    select id,settled_at as moment from tenders
+      where ${onlyReceived && query.status !== "outside" ? sql`1` : sql`0`} and method not in ('deferred','card') and bill_payment_id is null
+      ${numeric ? sql`and amount=${amount ?? null}` : sql.empty()}
+    union all select id,coalesce(received_at,created_at) from bill_payments b where method not in ('booking_advance','card') ${state}
+      ${numeric ? sql`and ${receivedBeforeTip(sql`b`)} + tip=${amount ?? null}` : sql.empty()}
+    union all select c.id,${at} from cards c ${card} ${numeric ? sql`where ${direct}` : sql.empty()}`;
+    const size = MOST_FOUND + 100;
+    for (let offset = 0; rows.length <= MOST_FOUND; offset += size) {
+      const result = await tx.execute<{ id: string }>(
+        sql`${candidates} order by moment desc,id desc limit ${size} offset ${offset}`,
+      );
+      if (result.rows.length)
+        rows.push(...(await read(idSet(result.rows.map((row) => row.id)))).rows);
+      if (result.rows.length < size) break;
+    }
+  } else rows = (await read()).rows;
   const independent = new Set(visits);
   return rows.flatMap((row) => {
     const issuedAt = row.at;
@@ -157,6 +188,7 @@ export async function paymentRows(
           workingOrderId,
           place: row.place,
           orderNumber: row.orderNumber,
+          ...(row.abandoned ? { abandoned: true } : {}),
           bill: bill?.orderStatus === "settled" ? undefined : bill,
           saleId,
           state,

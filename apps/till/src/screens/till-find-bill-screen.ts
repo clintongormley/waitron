@@ -227,8 +227,9 @@ export class TillFindBillScreen extends LitElement {
         (!this.#openOnly &&
           this.kind !== "any" &&
           this.kind !== "bills" &&
-          billQuery(this.kind).type !== "payments" &&
-          this.kind !== "refund") ||
+          this.kind !== "pending" &&
+          (this.#shownPreset === "any" ||
+            (billQuery(this.kind).type !== "payments" && this.kind !== "refund"))) ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||
@@ -755,7 +756,19 @@ export class TillFindBillScreen extends LitElement {
   get #searching(): boolean {
     return this.search.trim() !== "";
   }
+  get #recentPayments() {
+    return (
+      this.uncounted &&
+      billQuery(this.kind).type === "payments" &&
+      /^\d{2}:\d{2}$/.test(this.search.trim())
+    );
+  }
   #resultCount(found: number): string {
+    if (this.#recentPayments)
+      return fill(label("recent_payments"), {
+        n: String(found),
+        limit: formatDecimalNumber(1000, currentLocale(), 0),
+      });
     if (!this.uncounted) return countText(found, "find_page.found", "find_page.found_one");
     const thousands = Math.floor(found / 1000) * 1000;
     return fill(label("found"), {
@@ -841,7 +854,7 @@ export class TillFindBillScreen extends LitElement {
       return this.#dateErrorField
         ? nothing
         : html`<div data-list-empty>
-            ${emptyReadMessage(this.kind === "open" && !this.staffId && !this.#searching && this.dates.preset === "unchosen" ? t("floor.no_open_bills") : label("none"))}
+            ${emptyReadMessage(this.#recentPayments ? this.#resultCount(0) : this.kind === "open" && !this.staffId && !this.#searching && this.dates.preset === "unchosen" ? t("floor.no_open_bills") : label("none"))}
           </div>`;
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order">${text}</p>`;

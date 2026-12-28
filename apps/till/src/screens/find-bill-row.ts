@@ -202,9 +202,9 @@ export function paymentRow(
     p.method === "card" && p.last4
       ? fill(label("card_digits"), { last4: p.last4 })
       : label(p.method);
-  const discarded = !p.bill && !p.saleId;
+  const unavailable = !p.bill && !p.saleId;
   const description = [
-    discarded ? label("cancelled") : null,
+    p.abandoned ? label("cancelled") : null,
     p.state === "received" ? null : t(PAYMENT_STATES[p.state]),
     way,
     Number(p.tip) > 0 ? t("bill_pay.tip") + " " + money(p.tip) : null,
@@ -231,7 +231,7 @@ export function paymentRow(
   };
   return documentRow(
     { ...row, type: mixed ? "payment" : "sale", invoiceNumber: null },
-    { timeZone, disabled: disabled || discarded, open, part },
+    { timeZone, disabled: disabled || unavailable, open, part },
     place,
     money(p.amount),
     description,

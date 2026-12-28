@@ -254,6 +254,7 @@ describe("payment rows", () => {
     expect((await search("", { ...filter, status: "received" })).total).toBe(2);
     expect(await search("", filter)).toMatchObject({ total: 3 });
     expect(idsOf(await search("", filter))[0]).toBe("refund:" + refund);
+    expect(idsOf(await search("2.00", filter))).toEqual(["refund:" + refund]);
     for (const amount of ["7.00", "5.10"]) {
       expect(await search(amount, filter)).toMatchObject({
         total: 1,
@@ -339,16 +340,17 @@ describe("payment rows", () => {
       ],
     });
     expect((await search("21:15", { ...OLD_DAY, type: "payments" })).total).toBe(2);
-    expect(
-      (
-        await search("21:15", {
-          ...OLD_DAY,
-          from: "2026-10-14",
-          to: "2026-10-14",
-          type: "payments",
-        })
-      ).total,
-    ).toBe(0);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ status: "abandoned" })
+        .where(eq(workingOrders.id, workingOrderId)),
+    );
+    expect(await search("", { ...filter, status: "failed" })).toMatchObject({
+      rows: [{ payment: { abandoned: true } }],
+    });
+    const previous = { ...filter, preset: "custom", from: "2026-10-14", to: "2026-10-14" };
+    expect((await search("21:15", previous)).total).toBe(0);
   });
 
   it("keeps a card match on its own charge and counts an advance only once", async () => {
@@ -880,6 +882,10 @@ describe("with more than a thousand matches", () => {
     const { search } = await tillWithList();
     const page = await search("13:00", { type: "payments", preset: "any" });
     expect(page.total).toBe(21);
+    expect(await search("21:09", { type: "payments", preset: "any" })).toMatchObject({
+      total: 0,
+      more: true,
+    });
     expect(page.rows.at(0)).toMatchObject({ payment: { saleId: made[50] } });
     expect(page.rows.at(-1)).toMatchObject({ payment: { saleId: made[70] } });
   });

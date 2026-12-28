@@ -41,7 +41,11 @@ export interface CustomerSearchList {
   /** Builds the list, or writes again what changed since. A failure throws the list away. */
   refresh(signal: AbortSignal): Promise<void>;
   /** The visits holding everything typed, in no order; undefined when the list cannot answer. */
-  find(text: string, modules?: ModuleHits): Promise<CustomerSearchHits | undefined>;
+  find(
+    text: string,
+    modules?: ModuleHits,
+    payments?: boolean,
+  ): Promise<CustomerSearchHits | undefined>;
   close(): void;
 }
 
@@ -76,6 +80,7 @@ interface Kept {
   readonly remove: (key: number) => void;
   readonly keysOf: (id: string) => number[];
   readonly holding: (words: string) => Line[];
+  readonly refundsAt: (figure: string) => Line[];
   readonly withFigure: (figure: string) => Line[];
   ready: boolean;
 }
@@ -145,6 +150,7 @@ export function createCustomerSearchList(deps: {
     const addLine = memory.prepare("insert into lines (key, id, figure) values (?, ?, ?)");
     const addWords = memory.prepare("insert into search_words (rowid, line) values (?, ?)");
     const keysOf = memory.prepare("select key from lines where id = ?");
+    const refundsAt = memory.prepare("select key,id from lines where figure=? and key % ? = ?");
     const withFigure = memory.prepare("select key, id from lines where figure = ?");
     const holding = memory.prepare(
       `select key, id from search_words join lines on key = search_words.rowid
@@ -186,6 +192,12 @@ export function createCustomerSearchList(deps: {
       remove,
       keysOf: (id) => (keysOf.all(id) as { key: number }[]).map(({ key }) => key),
       holding: (words) => holding.all(matchFor(words)) as unknown as Line[],
+      refundsAt: (figure) =>
+        refundsAt.all(
+          figure,
+          sources.length,
+          sources.findIndex((source) => source.table === "refunds"),
+        ) as unknown as Line[],
       withFigure: (figure) => withFigure.all(figure) as unknown as Line[],
       ready: false,
     };
@@ -332,6 +344,7 @@ export function createCustomerSearchList(deps: {
     typed: string,
     phone: readonly Line[],
     modules: ModuleHits,
+    payments = false,
   ): CustomerSearchHits {
     const { orders, invoices, startingWith } = numbered(db, typed);
     const orderNumber = visits([], orders);
@@ -349,7 +362,13 @@ export function createCustomerSearchList(deps: {
     return {
       orderNumber,
       invoiceNumber,
-      amount: cents === undefined ? [] : visitsAt(list, cents),
+      // Payments matches charges directly. Only refunds need the visits of amount hits.
+      amount:
+        cents === undefined
+          ? []
+          : payments
+            ? visits(list.refundsAt(amountFigure(cents)))
+            : visitsAt(list, cents),
       withoutAmount: card.length ? [...new Set([...withoutCard, ...visits(card)])] : withoutCard,
       ...(card.length ? { withoutCard } : {}),
     };
@@ -371,11 +390,17 @@ export function createCustomerSearchList(deps: {
     };
   }
 
-  function match(list: Kept, text: string, modules: ModuleHits): CustomerSearchHits {
+  function match(
+    list: Kept,
+    text: string,
+    modules: ModuleHits,
+    payments: boolean,
+  ): CustomerSearchHits {
     const question = searchQuestion(text, callingCode);
     const parts = question.map(({ typed, phone }) => {
       const held = phone === undefined ? [] : linesWith(list, phone, modules);
-      if (typed.length === 1) return matchPiece(list, typed[0]!, held, modules);
+      if (typed.length === 1)
+        return matchPiece(list, typed[0]!, held, modules, payments && question.length === 1);
       const apart = allOf(typed.map((piece) => matchPiece(list, piece, [], modules)));
       return {
         ...apart,
@@ -420,11 +445,13 @@ export function createCustomerSearchList(deps: {
         throw error;
       }
     },
-    async find(text, modules = "their_visits") {
+    async find(text, modules = "their_visits", payments = false) {
       const list = kept;
       if (!list?.ready) return undefined;
       try {
-        return (await catchUp(list, () => kept === list)) ? match(list, text, modules) : undefined;
+        return (await catchUp(list, () => kept === list))
+          ? match(list, text, modules, payments)
+          : undefined;
       } catch (error) {
         discard(list);
         failed = true;

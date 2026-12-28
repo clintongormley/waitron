@@ -577,7 +577,9 @@ export async function readMixedTransactions<
   if (near) {
     const source = excess
       ? sql`${excess} select issued_at as at from transactions`
-      : sql`select ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
+      : query.type === "refund"
+        ? sql`select completed_at as at from refunds where state='completed'`
+        : sql`select ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
           union all select completed_at from refunds where state = 'completed'`;
     const { rows } = await tx.execute<{ at: string }>(sql`select distinct at from (${source})
       ${dates && !overpaid ? sql`where at >= ${dates.startAt} and at < ${dates.endAt}` : sql.empty()}`);
@@ -607,13 +609,18 @@ export async function readMixedTransactions<
         : amount.strong
           ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
           : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
+  let saleIds = newest?.saleIds ?? found?.all;
+  if (query.type === "refund" && !dates) {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select ${refundedSale} as id from refunds r left join bill_payments bp on bp.id=r.bill_payment_id
+      where r.state='completed' ${saleIds ? sql`and ${refundedSale} in ${saleIds}` : sql.empty()}`);
+    saleIds = idSet(rows.map((row) => row.id));
+  }
   const relation = excess
     ? excess
     : findTransactionsRelation(inZones, {
         byPayment,
-        ...(dates !== null
-          ? await idsWithin(tx, dates, byPayment, found?.all)
-          : { saleIds: newest?.saleIds ?? found?.all }),
+        ...(dates !== null ? await idsWithin(tx, dates, byPayment, found?.all) : { saleIds }),
         columns: [
           "kind",
           "id",
