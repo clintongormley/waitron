@@ -34,6 +34,7 @@ paths:
   - "apps/server/src/setup-api*.ts"
   - "apps/server/src/spare-read-gate*.ts"
   - "apps/server/src/start-clock-waiting*.ts"
+  - "apps/server/src/start-failure-*.ts"
   - "apps/server/src/trust-page*.ts"
   - "apps/server/src/waiting-*.ts"
   - "apps/print-agent/src/setup-page*.ts"

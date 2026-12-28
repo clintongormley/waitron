@@ -441,11 +441,8 @@ document.addEventListener("submit", ({ target: form }) => {
 export function boxLanguageChoices(locale: WaitingUiLocale, links?: URLSearchParams): string {
   return BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
-    if (!links) {
-      const language = messageLocale(lang);
-      const fallback = language === lang ? "" : ' data-answer-lang="' + language + '"';
-      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(language)}"${fallback} aria-pressed="${active}">${label}</button>`;
-    }
+    if (!links)
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
     if (active) return `<span lang="${lang}">${label}</span>`;
     const params = new URLSearchParams(links);
     params.set(BOX_LANGUAGE, lang);

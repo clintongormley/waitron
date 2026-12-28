@@ -429,9 +429,9 @@ left. A box that does not come up healthy keeps its old images, and `reset` dele
 
 ### When the app will not boot
 
-The box serves a recovery page instead of the app. It names a CODE with fixed advice for the
-restaurant, then shows why the last start failed and the tail of `waitron.log`. The same failure
-report also goes to the container's output:
+The box serves a recovery page instead of the app, with fixed text for the restaurant. **Report a
+problem** on that page, then **Download report**, saves a file with the error CODE, why the last
+start failed and the tail of `waitron.log`. Why it failed also goes to the container's output:
 
 ```bash
 cd /opt/waitron
@@ -441,7 +441,7 @@ docker compose logs app | tail -50    # the failed boot's error, its cause chain
 Both carry the caught error's own words — a missing column, a database file that would not open, the
 counts behind `migrations.incomplete`, the migration hashes behind `provisioning.database_ahead` —
 with any credentials embedded in a URL masked before it is written. A person's name, email or tax
-number in an error's details is partly masked in the server's own log lines, on the page and in
+number in an error's details is partly masked in the server's own log lines, in the saved file and in
 `docker compose logs`, under the detail names Waitron lists: each word, each tax number, and
 an email's part before the `@` and its domain name keep only their first and last character
 around `***`, with the `@` and the ending after the last dot left whole, as in
@@ -455,7 +455,7 @@ but `docker compose up -d` on a fresh image starts a new container and the previ
 goes with the old one, so read it before pulling a new image. The failed start's report is also in
 `waitron.log` on the `logs` volume, which a new container keeps.
 
-#### When the page names `append_only.triggers_changed`
+#### When the report names `append_only.triggers_changed`
 
 Some of the venue's records, such as its tax filings and staff clock-ins, must never be changed or
 deleted. The database enforces that with a pair of triggers on each of those tables: small rules
@@ -468,17 +468,17 @@ before you go on.
 
 The same check covers the payment rules `payments_guard_update` and `payments_no_delete`, even
 when Payments is Off. These keep recorded payment facts fixed and refuse deletion; normal payment
-capture still updates the row. The page uses the same missing and altered lists for these rules.
+capture still updates the row. The report uses the same missing and altered lists for these rules.
 
-The page names the triggers in two lists: `missing`, the ones that were not there, and `altered`,
+The report names the triggers in two lists: `missing`, the ones that were not there, and `altered`,
 the ones whose text is not the text Waitron writes. Where they appear depends on when Waitron
 noticed:
 
 - When a start was refused, they are under "Why the last start failed", on the line that begins
   `params:`.
-- When Waitron stopped while it was trading, the page is headed "Waitron stopped", says "Stopped
-  while running." instead of a count of failed starts, and has no "Why the last start failed"
-  section. Just below "Stopped while running.", `missing` is the line that begins "Missing
+- When Waitron stopped while it was trading, the page is headed "Waitron stopped", and the report
+  says "Stopped while running." instead of a count of failed starts and has no "Why the last start
+  failed" section. Just below "Stopped while running.", `missing` is the line that begins "Missing
   triggers:" and `altered` the line that begins "Changed triggers:", their names separated by
   commas. A list with no names has no line.
 
@@ -514,7 +514,7 @@ The app comes back on this page, because the refusal is still recorded. Press Re
 the dropped triggers back, checks them, carries on trading, and shows the same dashboard warning.
 Never edit rows in the database to repair it.
 
-#### When the page names `storage.disk_full`
+#### When the report names `storage.disk_full`
 
 The box's disk is full, so Waitron cannot save anything. Every start empties `scratch/` in the
 state folder, where backups, restores and setup checks keep their working copies. It leaves them
@@ -530,8 +530,8 @@ and release the spare file, as described below. It never deletes the database, l
 If that frees enough, the box starts as usual. If the start still cannot write, the page appears at
 once, without counting the start, and says "The box has deleted the files it no longer needs, and the
 disk is still full." It says that sales and the database
-are not touched, that Waitron cannot free more space by itself, and what reinstalling costs. Below the
-status line it shows the free space on the box's disk, read again each time you load the page. A start that fails later because the disk filled is named `storage.disk_full`
+are not touched, that Waitron cannot free more space by itself, and what reinstalling costs. The
+report has the free space on the box's disk, read again each time you download it. A start that fails later because the disk filled is named `storage.disk_full`
 as well, and deletes the same files before it records the failure.
 
 Free space on the disk, then press Retry. The page does not notice the freed space by itself: Retry

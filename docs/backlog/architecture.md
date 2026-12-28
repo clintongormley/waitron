@@ -282,7 +282,7 @@ OPEN.
 - [Unselected fiscal modules' append-only protection](#unselected-fiscal-modules-append-only-tables-are-neither-re-protected-nor-checked).
 - **Putting back a changed append-only trigger is a hand-typed command.** Retry cannot clear
   `append_only.triggers_changed` for a changed trigger; the installer runs the `node -e` drop in
-  `deploy/README.md` (_When the page names `append_only.triggers_changed`_) and then presses
+  `deploy/README.md` (_When the report names `append_only.triggers_changed`_) and then presses
   Retry. **Next action:** decide whether Waitron ships that as an operator command.
 - **The append-only check does not read `PRAGMA recursive_triggers`.** With the pragma off,
   `INSERT OR REPLACE` rewrites an append-only row without touching a trigger (measured,

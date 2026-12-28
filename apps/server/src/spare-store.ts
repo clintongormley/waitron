@@ -58,7 +58,7 @@ const OUTPUT_TAIL = 1_024;
 
 /**
  * The end of `output`, with the pair's access key id and secret replaced before it is cut: why this
- * output may be logged, although the recovery page shows the log's tail without sign-in and
+ * output may be logged, although the recovery page's report has the log's tail without sign-in and
  * Litestream's is never logged (`exitCategory` in `packages/stream/src/supervisor.ts`).
  */
 function outputTail(output: string, keys: readonly string[]): string {

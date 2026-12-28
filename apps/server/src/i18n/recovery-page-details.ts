@@ -1,6 +1,6 @@
 import type { WaitingUiLocale } from "./waiting-page.js";
 
-export type RecoveryDetail = readonly [label: string, value: string];
+type RecoveryDetail = readonly [label: string, value: string];
 
 const freeSpaceCa = (amount: string): RecoveryDetail => [
   "Espai lliure al disc del servidor",

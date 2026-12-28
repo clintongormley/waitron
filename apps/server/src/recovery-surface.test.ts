@@ -210,11 +210,11 @@ describe("recoveryApp", () => {
     expect((await empty.request("/")).status).toBe(200);
   });
 
-  it("sends the report as a text file, not cached, that no browser runs", async () => {
+  it("sends the report as a text file, not cached", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
-      state: { ...state, lastErrorCode: `<script>alert(1)</script>"'&` },
-      logDir: await logWith([`<img src=x onerror="alert(1)">`]),
+      state,
+      logDir: "/nonexistent",
       onRetry: vi.fn(),
     });
     const res = await app.request("/recovery-api/report");
@@ -224,12 +224,6 @@ describe("recoveryApp", () => {
       "x-content-type-options": "nosniff",
       "cache-control": "no-store",
     });
-    const report = await res.text();
-    const page = await (await app.request("/")).text();
-    for (const outside of [`<script>alert(1)</script>"'&`, `<img src=x onerror="alert(1)">`]) {
-      expect(report).toContain(outside);
-      expect(page).not.toContain(outside);
-    }
   });
 });
 
@@ -1098,22 +1092,24 @@ describe("what brings a refused placing back", () => {
 
   it("a disk with no room says what to make room for", async () => {
     const english = await pageFor("handover.placement_no_room");
-    expect(english).toContain(escapeHtml("one more whole copy of the venue"));
+    expect(english).toContain(
+      "one more whole copy of the venue. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing",
+    );
     const spanish = await pageFor("handover.placement_no_room", undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml("otra copia entera del local"));
+    expect(spanish).toContain(
+      "otra copia entera del local. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros",
+    );
   });
 });
 
 describe("a restore whose database could not be put in place, if it is the last failure", () => {
-  it("names the fault, and sends the operator to the failed start's details on this page", async () => {
+  it("names the fault, and no row points to details the page does not show", async () => {
     const text = OPERATOR_WORDS["restore.placement_failed"];
     expect(text).toBeDefined();
-    expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron or this box's disk\. /);
-    expect(text!["en-GB"].action).toContain("Why the last start failed");
-    expect(text!["es-ES"].action).toMatch(
-      /^Es un fallo de Waitron o del disco de este servidor\. /,
-    );
-    expect(text!["es-ES"].action).toContain("Por qué falló el último arranque");
+    expect(text!["en-GB"].action).toBe("This is a fault in Waitron or this box's disk.");
+    expect(text!["es-ES"].action).toBe("Es un fallo de Waitron o del disco de este servidor.");
+    for (const { action } of Object.values(OPERATOR_WORDS).flatMap((row) => Object.values(row)))
+      expect(action).not.toMatch(/below|abajo|abaixo|beheko|detalls|«(Por|Per|Zergatik)/i);
     const body = await pageFor("restore.placement_failed");
     expect(body).toContain(escapeHtml(text!["en-GB"].action));
     const spanish = await pageFor("restore.placement_failed", undefined, SPANISH);
@@ -1127,12 +1123,16 @@ describe("a start refused because the only copy of the database may be in a set-
     expect(text).toBeDefined();
     expect(text!["en-GB"].title).toMatch(/moved aside/i);
     expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron or this box's disk\. /);
-    expect(text!["en-GB"].action).toContain("Why the last start failed");
+    expect(text!["en-GB"].action).toContain(
+      "a folder inside the venue folder, named in the box's own output. ",
+    );
     expect(text!["es-ES"].title).toMatch(/apartada/i);
     expect(text!["es-ES"].action).toMatch(
       /^Es un fallo de Waitron o del disco de este servidor\. /,
     );
-    expect(text!["es-ES"].action).toContain("Por qué falló el último arranque");
+    expect(text!["es-ES"].action).toContain(
+      "una carpeta dentro de la carpeta del local, cuyo nombre aparece en la salida del propio servidor. ",
+    );
     const body = await pageFor("restore.database_set_aside");
     expect(body).toContain(escapeHtml(text!["en-GB"].title));
     const spanish = await pageFor("restore.database_set_aside", undefined, SPANISH);

@@ -42,7 +42,6 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-focus-ring": "var(--pointer-focus-ring, var(--wt-state-outline))",
   "--wt-focus-offset": "2px",
   "--wt-tap-min": "44px",
-  "--wt-field-height": "56px",
   "--wt-field-line-width": "1px",
   "--wt-field-line-width-active": "2px",
   "--wt-form-max-width": "36rem",

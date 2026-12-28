@@ -1,7 +1,7 @@
 /**
  * The error names a log line may carry, and that `createS3ObjectStore` and `createS3FileStore` put in
- * `backup.stream_request_failed`'s and `backup.destination_request_failed`'s `name`. The bucket can supply the name, and the log tail is shown
- * on the unauthenticated recovery page, so a name off these lists becomes
+ * `backup.stream_request_failed`'s and `backup.destination_request_failed`'s `name`. The bucket can supply the name, and the log tail is in
+ * the unauthenticated recovery page's report, so a name off these lists becomes
  * {@link UNLISTED_ERROR_NAME}, never the bucket's text.
  *
  * Source: the "Code" list of the `Error` data type in the Amazon S3 API Reference

@@ -600,8 +600,8 @@ setup, while adoption is pending, on a start restricted after a handover, and on
 and recovery listeners, the page has no list and every `/legal/declaration/<version>.txt` answers
 "Page not found".
 
-The plain-HTTP page, in both forms (`trust-page.ts`, `connection-bootstrap-page.ts`), and the
-recovery page (`recovery-surface.ts`) link to `/legal/declaration` at their foot. Neither listener serves `/help/…`.
+The plain-HTTP page, in both forms (`trust-page.ts`, `connection-bootstrap-page.ts`), links to
+`/legal/declaration` at its foot, and the recovery page (`start-failure-page.ts`) in its header. Neither listener serves `/help/…`.
 
 ## A refusal reaches a field by what the error carries, not by one parameter name
 
@@ -1517,19 +1517,22 @@ suggest wiping anything — except on the Start again page, where a finished Mov
 their place and the Move choice holds an approved removal sentence (below), and on the forms
 **Throw this restore away** and **Go back to Preparation**. Between the title and the action the page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
-([how](cloud-connection.md#reports-of-failed-starts)). Below them the page shows why the last start failed and the tail of
-`waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
+([how](cloud-connection.md#reports-of-failed-starts)). The page shows no error code,
+failure time, free space, trigger name or log line: **Report a problem** in its header opens `/?report`, where
+**Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
+`apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last
+start failed and the tail of `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
 a tail from the previous, successful run, and the reason was only in `docker logs`, which the
 operator cannot read. So every start counted as an attempt writes `server.boot_started` to
 `waitron.log`, and a failed one writes `server.boot_failed` carrying its code and `detail` — the
 error's name and message, the stack, each `caused by` in its cause chain up to five levels in all and an `AppError`'s params, through
-`redactSecrets` (`runEntry`, `apps/server/src/node-entry.ts`). The page shows the latest start's `detail` in full,
+`redactSecrets` (`runEntry`, `apps/server/src/node-entry.ts`). The report has the latest start's `detail` in full,
 read from the whole file so the tail's line cap cannot cut it off, and only when no later start
 began; in the tail each failure's `detail` is laid out on its own lines. A box the append-only
 check stopped while trading (`refused` in `recovery.json`, `apps/server/src/append-only-watch.ts`)
-is headed "Waitron stopped", shows "Stopped while running." where the count would be, and no failed
+is headed "Waitron stopped", and its report has "Stopped while running." where the count would be and no failed
 start's detail, because the start before it did not fail. The trigger names that stopped it are
-recorded with the refusal (`refusedTriggers`) and shown under that line, one line for each list
+recorded with the refusal (`refusedTriggers`) and put under that line in the report, one line for each list
 that holds a name: "Missing triggers:" and "Changed triggers:". `/recovery-api/status` reports
 `refused`, not the names.
 
@@ -1542,13 +1545,13 @@ conventions-data.md, "Every start empties scratch"). Every start deletes crash r
 than a week; below 256 MiB free it also deletes rotated logs but the newest
 (`apps/server/src/start-space.ts`). Then, under 8 MiB free (16 MiB after a start that failed on a full disk), it deletes the box's spare file (conventions-data.md, "The box's spare file"). If it is still below the 256 MiB floor, and it cannot write its count back unchanged
 because the disk is full, it serves the page AT ONCE under `storage.disk_full`, and writes nothing.
-The count was not raised, so where the page would say "Failed N times." it says "Level: recovery. This start was not counted: the
-disk is full." («Nivel: recuperación. Este arranque no se ha contado: el disco está lleno.»). The
+The count was not raised, so where the report would say "Failed N times." it says "Level: recovery. This start was not counted: the
+disk is full." The
 full-disk action begins "The box has deleted the files it no longer needs, and the disk is still
 full." («El equipo ha quitado los archivos que ya no necesita, y el disco sigue lleno.»). Since A1127 the
 action names nobody to ask: it says what fills the rest of the disk, that Waitron cannot free more by
 itself, and what reinstalling costs. That start writes no
-`server.boot_started`, so "Why the last start failed" shows the last counted start's failure, if it
+`server.boot_started`, so the report's "Why the last start failed" shows the last counted start's failure, if it
 failed. The Spanish says «quitado»,
 not the design's «borrado», because the page's never-wipe check (`NEVER_WIPE_ES`,
 `apps/server/src/recovery-surface.test.ts`) refuses every word starting «borra». The sentence holds
@@ -1559,19 +1562,18 @@ A start `runEntry` refuses before it begins (`setup.start_again_incomplete`,
 `setup.start_again_files_found`, `setup.start_again_kept`,
 `setup.start_again_move_unfinished`; `START_REFUSALS`, `apps/server/src/first-setup-entry.ts`; and
 `go_live.swap_unfinished`, `apps/server/src/node-entry-moves.ts`) is
-not counted either: its status line reads "Level: recovery.
-This start was refused before it began, and was not counted." («Nivel: recuperación. Este arranque se
-rechazó antes de empezar y no se ha contado.»), and it writes `server.boot_started` and then
+not counted either: its report's status line reads "Level: recovery.
+This start was refused before it began, and was not counted.", and it writes `server.boot_started` and then
 `server.boot_failed` with its code to `waitron.log`.
 
-Two of the recovery pages `runEntry` serves, the one served at once and the ordinary one, show the
-free space just below the status line; the page for a start refused before it began shows none,
-and only two Start again answers mention the disk: the full-disk refusal, and the refusal of a
+The reports of two of the recovery pages `runEntry` serves, the one served at once and the ordinary one, have the
+free space just below the status line; the report of a start refused before it began has none,
+and only two Start again answers on that page mention the disk: the full-disk refusal, and the refusal of a
 Move across what the system treats as separate disks (A1042 plan, Task 5b; `expectRefusedPage` in
-`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads, for example: "Free space on the box's disk: 1.2 GB." («Espacio libre en el
-disco del servidor: 1,2 GB.»). It is read again on every `GET /`, from the lower of the state and
-venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`) for the page's language,
-and reads "unknown" («desconocido») when the filesystem cannot say; each such read logs
+`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads, for example: "Free space on the box's disk: 1.2 GB." It is read again
+on every download, from the lower of the state and
+venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`),
+and reads "unknown" when the filesystem cannot say; each such read logs
 `recovery.free_space_unreadable` to the process's standard output (`docker logs`; `bootThisProcess`,
 `apps/server/src/node-entry.ts`), with `errno` null: `freeBytes` (`apps/server/src/free-bytes.ts`)
 turns every failed read into null, so the line says the reading failed, not why. `/recovery-api/status` does not carry it. Anyone on the venue's network can now read the box's free space, as they can the log tail.
@@ -1693,50 +1695,50 @@ it reads `START_AGAIN_PAGE_WORDS`'s strings in both languages, with `moveDetail`
 word, not the rendered page. `OPERATOR_WORDS`'s rows are read by the separate case "never suggests wiping anything, in either
 language", which reads each row's action only, with narrower patterns, never its title.
 
-Strings on the page that come from outside the image: the error CODE, `lastFailureAt`, the LOG TAIL,
-the last failure's detail, the recorded trigger names, and on the Start again page the found
-files' paths and, after a Move, the set-aside folder's name, all HTML-escaped; the trigger names
-also pass through `redactSecrets`. The failure count also does, read as a number, as does the free
-space, and so does a recorded holder kind, which on the page only selects a fixed name from a
+Strings on the page that come from outside the image: on the Start again page the found
+files' paths and, after a Move, the set-aside folder's name, all HTML-escaped. The report's are the error CODE, `lastFailureAt`, the LOG TAIL,
+the last failure's detail and the recorded trigger names, which
+also pass through `redactSecrets`. None is escaped: the report is sent as `text/plain`, as an attachment, with
+`X-Content-Type-Options: nosniff`. The failure count also comes from outside, read as a number, as does the free
+space, and so does a recorded holder kind, which on the page and in the report only selects a fixed name from a
 closed table.
 `/recovery-api/status` returns the kind itself; the read of `recovery.json` keeps it only when it is one of `VENUE_HOLDER_KINDS`, and keeps the
 trigger names only beside `refused` and only as two lists of strings. The
 browser's `Accept-Language` also reaches the page, and only selects the language
 `resolveLoginLocale` returns from the supported set (`apps/server/src/login-locale.ts`). The log
 file's lines carry caught errors' own words and `AppError` params, and `redactSecrets` masks only a
-password in a URL. Before the tail and the last failure's detail are shown, `readLog` also replaces
+password in a URL. Before the tail and the last failure's detail go into the report, `readLog` also replaces
 with one `***` each set value of a variable `ENVIRONMENT_VARIABLES` marks `secret`, spelt raw,
 JSON-escaped once or twice, or URL-encoded, merging matches that overlap or touch (`secretMask`,
 `apps/server/src/recovery-secrets.ts`). `boxSecrets` reads those values from the process
 environment and from the variables `secrets.env` and `backup.env` own (`BOX_FILE_VARIABLES`): no
 secret variable belongs to `trading.env`, and a secret written into a file that does not own it is
 not read, so not masked. It reads the files once before the page is built and again on every
-request, and keeps every value it has read, so a key replaced after the page is built stays masked,
-even before the first request. In place of the log, and of the failed start's detail, the page
-shows a notice that the log is hidden, saying what to check and that the log is shown at the box's next start once that is fixed,
+report, and keeps every value it has read, so a key replaced after the page is built stays masked,
+even before the first request. In place of the log, and of the failed start's detail, the report
+says that they are hidden and that a settings file could not be read or a secret value is too short,
 when a box file exists but cannot be read (a missing one adds nothing; one unreadable as the page
 is built keeps the log hidden until the next start, since what it held then is unknown), or when a
 set secret is shorter than eight characters, because masking every match of a four-digit PIN would
 show where it is. With no log file the tail still reads "(no log yet)". A secret outside the inventory (such as the
 credentials sealed in `venue_credentials`), one the box never loaded as a variable, a value replaced
-before the page was built, or a spelling other than those four, is still kept off the page only
+before the page was built, or a spelling other than those four, is still kept out of the report only
 by the convention that params never carry a secret (stated in the header of
-`apps/server/src/errors.ts`). Built in #310 and extended in #695;
-`apps/server/src/recovery-surface.ts`. Guards: `apps/server/src/recovery-secrets.test.ts`, weaker
+`apps/server/src/errors.ts`). Built in #310 and extended in #695. Guards: `apps/server/src/recovery-secrets.test.ts`, weaker
 than its name: it plants one value of a few shapes, only in the environment and the files that own
-them, and checks only the four spellings; and the wiring cases that read the page each entry builds,
-"serves the page with every secret in its environment and state folder masked, …" in
+them, and checks only the four spellings; and the wiring cases that read the page and report each entry builds,
+"serves the page and its report with every secret in its environment and state folder masked, …" in
 `apps/server/src/node-entry.test.ts`, "serves it with every secret in its environment and state
-folder masked" in `apps/server/src/node-entry.full-disk.test.ts` and "a refused start's page masks
+folder masked" in `apps/server/src/node-entry.full-disk.test.ts` and "a refused start's page and report mask
 every secret in its environment and state folder" (both modes) in
 `apps/server/src/first-setup-resolution.boot.test.ts`, weaker than their names: each plants the
 same fixed values as `apps/server/src/testing/planted-secrets.ts`, and none replaces a file while
 the page is served.
 
 **The tail is not only the failed start's lines** (A980 S10). It is the last 200 lines of the
-current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/recovery-surface.ts`).
+current `waitron.log`, whichever process wrote them (`readLog`, `apps/server/src/start-failure-report.ts`).
 Both the page and the server find the folder with `resolveLogDir`, so a refusal the running server
-logged on Monday is still on the page after a start fails on Tuesday, until 200 newer lines or a
+logged on Monday is still in the report after a start fails on Tuesday, until 200 newer lines or a
 rotation push it out. That is kept on purpose, because those lines explain a stop the running server
 saw, such as the trading watch's append-only refusal.
 
@@ -1764,7 +1766,7 @@ The receipt: before the change, the probe in the
 that names a person wrote the name or email into stdout, the file and the page, and that an email
 server's refusal did not, because Waitron reduces it to a code first. Its cases are now tests:
 `apps/server/src/recovery-page-personal-data.test.ts` drives the real staff, profile and till routes
-and the real error boundary into the real file, the captured stdout and the real page, each with a
+and the real error boundary into the real file, the captured stdout and the real page and report, each with a
 control that the same tail shows the event's code and the masked value; it pins the invitation and profile
 email paths as logging no address, with the relay's own reply shown holding it.
 `apps/server/src/logger.test.ts` and the failed-start case in `apps/server/src/node-entry.test.ts`

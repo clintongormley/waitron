@@ -3822,7 +3822,7 @@ name themselves put these files in `<logDir>/crash-reports`, where `<logDir>` is
 else `logs` under the state directory, an empty value counting as unset (`resolveLogDir`); on a box
 that is the `logs` volume. The provisioning command has no state-directory default, so with neither
 variable set it writes no file, and neither does a program that did not name itself: both write the
-line to their own error output only. The recovery page reads only `waitron.log`.
+line to their own error output only. The recovery page's report reads only `waitron.log`.
 
 **`recovery.json` has a lock of its own.** Every change to the recovery count (the count before a
 boot, the start's write-back of an unchanged count below the free-space floor, the classified failure, a refused start's undo, the stayed-up clear, the recovery page's

@@ -56,7 +56,7 @@ export async function writeSecretLog(logDir: string): Promise<void> {
   );
 }
 
-/** The masked lines `writeSecretLog` wrote, as the page shows them. */
+/** The masked lines `writeSecretLog` wrote, as the report has them. */
 export const MASKED_NOTES = Object.keys(PLANTED_SECRETS).map((name) => `${name} *** end`);
 
 /** Each planted secret raw and as a JSON string body writes it, each also as HTML escapes it. */

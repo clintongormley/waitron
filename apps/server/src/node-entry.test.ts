@@ -1269,8 +1269,8 @@ describe("runEntry", () => {
     expect(reported).toContain("loops on itself");
   });
 
-  // Owner decision 2026-09-26: the page shows the failed start's own detail, params included.
-  it("puts the params on the page, beside the curated line, through the log file", async () => {
+  // Owner decision 2026-09-26: the failed start's own detail, params included, can be read.
+  it("puts the params in the report through the log file, and the curated line on the page", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const reportFailure = vi.fn();
     const writeRecoveryState = vi.fn<(stateDir: string, next: RecoveryState) => Promise<void>>(() =>

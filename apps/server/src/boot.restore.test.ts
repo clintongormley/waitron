@@ -930,7 +930,7 @@ describe("startServer — the append-only watch in trading mode", () => {
             lastErrorCode: "append_only.triggers_changed",
             refusedTriggers,
           });
-          // The file the recovery page's log tail reads (`resolveLogDir`, beside the state folder).
+          // The file the recovery page's report reads (`resolveLogDir`, beside the state folder).
           const logged = (await readFile(join(box.stateDir, "logs", "waitron.log"), "utf8"))
             .split("\n")
             .filter(Boolean)

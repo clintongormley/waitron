@@ -79,14 +79,16 @@ are relative to this file.
   [Limits](../../docs/developers/conventions-ui.md#a-devices-profile-and-the-signed-in-person-must-both-allow-what-the-device-does).
 - **The unauthenticated recovery page's title and action are fixed strings chosen by the error
   code (after a Start again Move, an answer naming the set-aside folder takes their place; the open
-  **Go back to Preparation** form takes the action's); its log
+  **Go back to Preparation** form takes the action's); it shows no error code, failure time, free space,
+  trigger name or log line. Those are in the English text file its **Report a problem** saves without
+  sign-in (`apps/server/src/start-failure-report.ts`), whose log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
-  watchdog's own line, which goes through neither), and HTML-escaped** (owner decision 2026-09-26;
+  watchdog's own line, which goes through neither)** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
-  password in a URL; the page also masks the set values of the variables the environment inventory
+  password in a URL; the report also masks the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
   held when the page was built or at an earlier request (`apps/server/src/recovery-secrets.ts`). In place of
-  the log it shows a notice that the log is hidden when a box file exists but cannot be read, or
+  the log it says that the log is hidden when a box file exists but cannot be read, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
   does not own it, a value replaced before the page was built, or a spelling other than raw,
@@ -106,7 +108,7 @@ are relative to this file.
   go back to practice when" in `packages/provisioning/src/go-live-swap-move.test.ts` and "offers the
   way back only for a live restaurant that never sold" in `apps/server/src/go-live-swap.boot.test.ts`;
   for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
-  each entry's page (in `apps/server/src/node-entry.test.ts`,
+  each entry's page and report (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and
   `apps/server/src/first-setup-resolution.boot.test.ts`), weaker than their names.
   [Limits](../../docs/developers/conventions-ui.md#the-unauthenticated-recovery-page-curated-title-and-action-the-failed-starts-report-and-the-logs-last-lines).

@@ -56,7 +56,7 @@ const holderCa: Record<VenueHolderKind, string> = {
 };
 
 export { HOLDER_NAMES };
-export { RECOVERY_PAGE_WORDS, FREE_SPACE, type RecoveryDetail } from "./recovery-page-details.js";
+export { RECOVERY_PAGE_WORDS, FREE_SPACE } from "./recovery-page-details.js";
 
 /**
  * "Two minutes" is the holder's watchdog bound (`WATCHDOG_KILL_MS`,
@@ -708,21 +708,21 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "handover.placement_no_room": {
     ...regional(
       "Waitron zerbitzari honen diskoan ez dago lekurik onartutako lokalaren kopiarako.",
-      "Lokalaren beste kopia oso baterako lekua behar da. Beheko xehetasunetan ageri da zenbat byte behar diren. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
+      "Lokalaren beste kopia oso baterako lekua behar da. Waitronek ezin du bere kabuz leku gehiago egin. Kopia gorde da. Aurreko Waitron zerbitzariak erregistroak bidaltzeko ardura utzi du eta geldirik jarraitzen du.",
       "Non hai espazo no disco deste servidor para a copia do local que aceptou.",
-      "Cómpre espazo para outra copia completa do local. Os detalles de abaixo indican cantos bytes fan falta. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
+      "Cómpre espazo para outra copia completa do local. Waitron non pode liberar máis espazo por si só. Consérvase a copia. O servidor anterior renunciou a enviar rexistros á Axencia Tributaria e segue detido.",
       "Al disc del servidor no hi ha espai per a la còpia del local que va acceptar.",
-      "Cal espai per a una altra còpia completa del local. Els detalls indiquen quants bytes calen. Waitron no pot alliberar més espai per si sol. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+      "Cal espai per a una altra còpia completa del local. Waitron no pot alliberar més espai per si sol. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
     ),
     "en-GB": {
       title: "This box's disk has no room for the copy of the venue it accepted.",
       action:
-        "It needs room for one more whole copy of the venue, and the details below say how many bytes. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing and stays stopped.",
+        "It needs room for one more whole copy of the venue. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing and stays stopped.",
     },
     "es-ES": {
       title: "El disco de este servidor no tiene sitio para la copia del local que aceptó.",
       action:
-        "Necesita sitio para otra copia entera del local, y los detalles de abajo indican cuántos bytes. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
+        "Necesita sitio para otra copia entera del local. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros y sigue detenido.",
     },
   },
   "restore.flow_unreadable": {
@@ -746,42 +746,40 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "restore.placement_failed": {
     ...regional(
       "Ezin izan da leheneratutako datu-basea bere lekuan jarri.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Beheko «Zergatik huts egin duen azken abioak» atalean ageri da zein urratsek egin duen huts.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da.",
       "A restauración non puido colocar a base de datos restaurada no seu sitio.",
-      "Hai un fallo en Waitron ou no disco deste servidor. Os detalles de «Por que fallou o último inicio» describen o paso que fallou.",
+      "Hai un fallo en Waitron ou no disco deste servidor.",
       "No s’ha pogut col·locar la base de dades restaurada.",
-      "Hi ha un error de Waitron o del disc del servidor. Els detalls de «Per què ha fallat l’últim inici» descriuen el pas que ha fallat.",
+      "Hi ha un error de Waitron o del disc del servidor.",
     ),
     "en-GB": {
       title: "A restore could not put the restored database in place.",
-      action:
-        "This is a fault in Waitron or this box's disk. The details under “Why the last start failed” below describe the failed step.",
+      action: "This is a fault in Waitron or this box's disk.",
     },
     "es-ES": {
       title: "Una restauración no pudo poner en su sitio la base de datos restaurada.",
-      action:
-        "Es un fallo de Waitron o del disco de este servidor. Los detalles de «Por qué falló el último arranque», más abajo, describen el paso que falló.",
+      action: "Es un fallo de Waitron o del disco de este servidor.",
     },
   },
   "restore.database_set_aside": {
     ...regional(
       "Amaitu gabeko leheneratze batek Waitron zerbitzari honen datu-basea bereizi du.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena beheko «Zergatik huts egin duen azken abioak» atalean eta zerbitzariaren irteeran ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena zerbitzariaren irteeran ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
       "Unha restauración que non rematou apartou a base de datos deste servidor.",
-      "Hai un fallo en Waitron ou no disco deste servidor. A base de datos está nun cartafol dentro do cartafol do local. O nome figura en «Por que fallou o último inicio» e na saída do servidor. O servidor non pode iniciarse coa base de datos apartada.",
+      "Hai un fallo en Waitron ou no disco deste servidor. A base de datos está nun cartafol dentro do cartafol do local. O nome figura na saída do servidor. O servidor non pode iniciarse coa base de datos apartada.",
       "Una restauració inacabada ha apartat la base de dades del servidor.",
-      "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a «Per què ha fallat l’últim inici» i a la sortida del servidor. El servidor no es pot iniciar amb la base de dades apartada.",
+      "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a la sortida del servidor. El servidor no es pot iniciar amb la base de dades apartada.",
     ),
     "en-GB": {
       title: "This box's database was moved aside by a restore that did not finish.",
       action:
-        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder, named under “Why the last start failed” below and in the box's own output. This box cannot start with its database set aside.",
+        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder, named in the box's own output. This box cannot start with its database set aside.",
     },
     "es-ES": {
       title:
         "La base de datos de este servidor quedó apartada por una restauración que no terminó.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local, cuyo nombre aparece más abajo, en «Por qué falló el último arranque», y en la salida del propio servidor. Este servidor no puede arrancar con su base de datos apartada.",
+        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local, cuyo nombre aparece en la salida del propio servidor. Este servidor no puede arrancar con su base de datos apartada.",
     },
   },
   "append_only.triggers_changed": {

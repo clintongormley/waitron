@@ -364,7 +364,7 @@ by the answers):
 - **A980 S10, 2026-10-26:** what the log masks and what it leaves. The owner's answer on it
   (2026-10-26) was to mask partly; the rest is built with the default and kept by the watcher 2026-11-24, not asked (the [S10 plan](../superpowers/plans/2026-10-26-a980-s10-log-personal-data.md)'s decisions 4 to 7, 10 and 12 and its
   owner note 5). Masked in every line the server's logger writes, on `docker logs` as
-  well as in `waitron.log` and on the recovery page: a person's name, email or tax number under a
+  well as in `waitron.log` and in the recovery page's report: a person's name, email or tax number under a
   listed detail name. Masked partly, by the owner's decision of 2026-10-26 (the plan's decision 14, which
   also lists the choices made where the answer left a point open):
   each word, each tax number, and an email's part before the `@` and its domain name keep only
@@ -379,7 +379,7 @@ by the answers):
   `{"label":"García",…}`, and so do a device named "Marta's phone" and a venue named after its
   owner); email-shaped text inside a message, because the mask goes by key, not by pattern; the
   answer to the request, which keeps every detail; and the frozen-process watchdog's own line,
-  which writes no person's details today. The recovery page's tail still shows lines the last
+  which writes no person's details today. The report's tail still shows lines the last
   running server wrote, not only the failed start's, because they explain a stop that server saw.
 
 ## A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06)

@@ -3,6 +3,7 @@ import { TLSSocket } from "node:tls";
 import { chromium, type BrowserContextOptions } from "playwright";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AppError } from "@waitron/shared";
+import { BOX_LANGUAGES } from "./guide-pages.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
@@ -13,6 +14,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 const roots = { stateDir: "/nonexistent/state", venueDir: "/nonexistent/venue" };
 const onFinished = async () => {};
 const failedStart = { roots, baseEnv: {}, onFinished };
+const nameOf = (locale: string) => BOX_LANGUAGES.find(({ code }) => code === locale)!.label;
 const MOVED = { state: "records/set-aside/s1/state", venue: "records/set-aside/s1/venue" };
 
 async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: BrowserContextOptions) {
@@ -47,8 +49,8 @@ async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: Browser
 it.each([
   [390, "light", "EN"],
   [390, "dark", "EN"],
-  [1280, "light", "English"],
-  [1280, "dark", "English"],
+  [1280, "light", nameOf("en-GB")],
+  [1280, "dark", nameOf("en-GB")],
 ] as const)("fits a window %i wide in %s, menus open or closed", async (width, scheme, shown) => {
   const { page, language, theme, root } = await open(
     "/",
@@ -74,16 +76,11 @@ it.each([
   const background = page.locator("main").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await background).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(34, 38, 46)");
   await language().click();
-  expect(await page.locator(".box-languages details > div > *").allInnerTexts()).toEqual([
-    "Català",
-    "Valencià",
-    "English",
-    "Español",
-    "Galego",
-  ]);
+  const offered = ["ca-ES", "ca-ES-valencia", "en-GB", "es-ES", "gl-ES"].map(nameOf);
+  expect(await page.locator(".box-languages details > div > *").allInnerTexts()).toEqual(offered);
   await fits();
   await theme().click();
-  expect(await page.getByRole("link", { name: "Galego" }).isVisible()).toBe(false);
+  expect(await page.getByRole("link", { name: nameOf("gl-ES") }).isVisible()).toBe(false);
   await fits();
   await page.keyboard.press("Escape");
   expect(await page.getByRole("button", { name: "Dark" }).isVisible()).toBe(false);
@@ -94,11 +91,13 @@ it.each([
 it("keeps the open address when a language is chosen", async () => {
   const { page, language, root } = await open("/?go-back", { failedStart });
   await language().click();
-  await page.getByRole("link", { name: "Español" }).click();
+  await page.getByRole("link", { name: nameOf("es-ES") }).click();
   expect(await root.getAttribute("lang")).toBe("es-ES");
   const { pathname, searchParams } = new URL(page.url());
   expect([pathname, searchParams.has("go-back")]).toEqual(["/", true]);
-  expect(await page.getByRole("link", { name: "Acerca de Waitron" }).count()).toBe(1);
+  expect(
+    await page.getByRole("link", { name: START_FAILURE_FRAME_WORDS["es-ES"].about }).count(),
+  ).toBe(1);
 });
 
 it("saves the report from its own page, in the language of the page it was opened from", async () => {
@@ -145,7 +144,7 @@ it("changes language without scripts, and then offers no theme", async () => {
   const { page, language, theme, root } = await open("/", {}, { javaScriptEnabled: false });
   expect(await theme().isVisible()).toBe(false);
   await language().click();
-  await page.getByRole("link", { name: "Galego" }).click();
+  await page.getByRole("link", { name: nameOf("gl-ES") }).click();
   expect(await root.getAttribute("lang")).toBe("gl-ES");
 });
 
@@ -180,20 +179,22 @@ it("changes language after a wrong password and after the choice is done", async
   expect(await page.getByText(en.wrongPassword, { exact: true }).isVisible()).toBe(true);
   await theme().click();
   await page.getByRole("button", { name: "Dark" }).click();
-  await pick("Español");
+  await pick(nameOf("es-ES"));
   expect(await root.getAttribute("lang")).toBe("es-ES");
   expect(await page.getByText(es.wrongPassword, { exact: true }).isVisible()).toBe(true);
-  expect(await language().innerText()).toBe("Español");
+  expect(await language().innerText()).toBe(nameOf("es-ES"));
   expect(
     await page.getByRole("link", { name: START_FAILURE_FRAME_WORDS["es-ES"].report }).count(),
   ).toBe(1);
   expect(await language().evaluate((el) => el === document.activeElement)).toBe(true);
   await theme().click();
-  expect(await page.locator(".theme-menu [aria-pressed=true]").innerText()).toBe("Oscuro");
+  expect(await page.locator(".theme-menu [aria-pressed=true]").innerText()).toBe(
+    START_FAILURE_FRAME_WORDS["es-ES"].dark,
+  );
   await send(es);
   const folder = "state/records/set-aside/s1";
   expect(await page.getByText(es.moved(folder), { exact: true }).isVisible()).toBe(true);
-  await pick("English");
+  await pick(nameOf("en-GB"));
   expect(await page.getByText(en.moved(folder), { exact: true }).isVisible()).toBe(true);
   expect(choose).toHaveBeenCalledTimes(2);
 });

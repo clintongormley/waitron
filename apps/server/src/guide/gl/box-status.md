@@ -21,6 +21,8 @@ Se en **Detalles técnicos** aparece **Informe adxunto para Cloud**, revísao an
 Durante a configuración, escolle **Informa dun problema** na cabeceira. Podes gardar un informe
 mesmo se o servidor non responde ou se a páxina que xa tes aberta perde a conexión.
 
+Se un servidor amosa **Waitron non se iniciou** ou **Waitron detívose**, escolle **Informa dun problema** na parte superior desa páxina e despois **Descarga o informe**. O ficheiro, en inglés, contén o código de erro, a versión de Waitron e as últimas liñas do rexistro do servidor, ou indica por que se omitiu o rexistro.
+
 Noutro dispositivo, describe o que pasou, revisa a vista previa da descarga e escolle **Descarga o informe**.
 A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,
 datos de pagamento nin información persoal na descrición.

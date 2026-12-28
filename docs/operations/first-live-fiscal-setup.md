@@ -9,8 +9,8 @@ other box finishes before you choose **Provision this box**. Otherwise two boxes
 ## Review the business and clock
 
 The box must run a Waitron release. None has been published yet. On any other build, the start
-after a Live setup stops on the recovery page with `server.unreleased_build` ("This box is running a
-test build.").
+after a Live setup is refused as `server.unreleased_build` and the recovery page says "This box is
+running a test build."
 
 Choose **Start a new restaurant** in the local setup wizard and enter the administrator details.
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you

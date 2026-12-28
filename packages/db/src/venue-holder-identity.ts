@@ -8,7 +8,7 @@ import {
   type VenueHolderKind,
 } from "@waitron/store";
 
-/** The server's log file under the log directory, which the recovery page tails. */
+/** The server's log file under the log directory, which the recovery page's report tails. */
 export const LOG_FILE_NAME = "waitron.log";
 
 /**
@@ -38,7 +38,7 @@ export function applicationVersion(env: NodeJS.ProcessEnv): string {
  * Names this process in the holder file of every venue folder it takes, and points its watchdog at
  * the log directory: one report file per kill under `<logDir>/crash-reports` (the `logs` volume on a
  * box, which a restore does not touch), and the watchdog's line appended to the log file the
- * recovery page tails. With no log directory the watchdog writes its line to stderr alone.
+ * recovery page's report tails. With no log directory the watchdog writes its line to stderr alone.
  */
 export function setVenueHolderIdentity(
   kind: VenueHolderKind,

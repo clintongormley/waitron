@@ -14,8 +14,8 @@ function paramsLine(params: unknown): string {
 }
 
 /**
- * What a failed boot reports, to the installer's channel and to the log file the recovery page
- * reads: the outer error's name, message and stack, then each wrapped `cause` by name and message
+ * What a failed boot reports, to the installer's channel and to the log file the recovery page's
+ * report reads: the outer error's name, message and stack, then each wrapped `cause` by name and message
  * down to `MAX_CAUSE_DEPTH` levels in all, and an `AppError`'s params at whichever of those levels
  * carries them, all through `redactSecrets`, with the params through the personal-data mask as
  * well.
@@ -41,7 +41,7 @@ export function failureDetail(error: unknown): string {
 }
 
 /**
- * A logger onto the recovery page's log file, for the lines written before the server's own logger
+ * A logger onto the log file the page's report reads, for the lines written before the server's own logger
  * exists or after it has gone. It appends and never rotates: this start may be a second copy refused
  * beside a running server, whose sink rotates the same file by a size it keeps in memory. A failed
  * write is reported once on `log` and never thrown, because this runs on the failure path, whose
