@@ -23,7 +23,7 @@ export async function tipMovements(
   }>(sql`
     select m.moved_at as movedAt, m.tip, m.payment_id as paymentId, m.refund_id as refundId,
       coalesce(m.working_order_id,h.working_order_id) as orderId,
-      h.receipt_department_id as departmentId, m.paid_at as paidAt, m.taker,
+      coalesce(h.receipt_department_id, wo.department_id) as departmentId, m.paid_at as paidAt, m.taker,
       case when m.refund_id is null then 0 else (
         select coalesce(sum(r.tip_amount - r.kept_tip_amount), 0)
         from refunds r
@@ -123,7 +123,8 @@ export async function servedValues(
   where l.working_order_id in (
     select coalesce(m.working_order_id,h.working_order_id)
     ${payments(input)}
-    where m.refund_id is null and h.receipt_department_id is ${departmentId}
+    where m.refund_id is null
+      and coalesce(h.receipt_department_id, wo.department_id) is ${departmentId}
   )
   and not ${removedLine(sql`l.id`)}
   group by l.working_order_id,l.credited_to
@@ -142,5 +143,6 @@ function payments(input: DailyCloseInput, to = input.businessDay) {
     from (${cashMovements(input, to)}) m
     left join sales s on s.working_order_id = m.working_order_id
     left join sales h on h.id = coalesce(m.sale_id, s.id)
+    left join working_orders wo on wo.id = m.working_order_id
  `;
 }

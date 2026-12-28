@@ -581,6 +581,7 @@ export type { PackRecord } from "./recovery-pack-record.js";
 export type { BankAccount, VenueSettings, BusinessDaySettings } from "./venue-settings.js";
 
 export { dayCutoverChanges } from "./schema/day-cutover-changes.js";
+export { dayReports } from "./schema/day-reports.js";
 
 export { staffRoles, personStaffRoles } from "./schema/identity/staff-roles.js";
 

@@ -6,6 +6,7 @@ import {
   billPayments,
   CORE_CHANGE_SOURCES,
   dayCutoverChanges,
+  dayReports,
   departments,
   installChangeFeed,
   readVenueClock,
@@ -241,8 +242,10 @@ function issued(billId: string): boolean {
 }
 
 describe("bills.close_of_day", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     seatHolds = false;
+    // The tests move the clock back and forth over the same days.
+    await venue.db.delete(dayReports);
   });
 
   it("ends yesterday's kitchen retries and copies but keeps receipts and today's tickets", async () => {

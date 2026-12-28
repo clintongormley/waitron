@@ -504,6 +504,7 @@ const ADDED_TABLES = [
   "advance_outcomes",
   "advance_places",
   "bill_kept_tips",
+  "day_reports",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
