@@ -5,6 +5,7 @@ import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ChangeObserver,
   DialogEntryHistory,
+  EMPTY_REQUIRED,
   FormFeedback,
   ListRefusalActions,
   UrlStateController,
@@ -715,7 +716,7 @@ export class TaxOfficeScreen extends LitElement {
       required,
       error:
         required && this.filter[name] === undefined
-          ? t("tax_office.date_required")
+          ? EMPTY_REQUIRED
           : this.refusal?.field === name
             ? this.refusal.message
             : "",

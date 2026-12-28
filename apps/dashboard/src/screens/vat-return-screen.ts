@@ -7,6 +7,7 @@ import {
   saveFile,
   baseStyles,
   pageTitleStyles,
+  EMPTY_REQUIRED,
   FormFeedback,
   type ComboboxOption,
 } from "@waitron/ui";
@@ -197,9 +198,7 @@ export class VatReturnScreen extends LitElement {
       value: type,
       label: t(`vat_return.type_${type}`),
     }));
-    const typeError = this.#typeMissing
-      ? t("vat_return.type_required")
-      : (this.refused.declarationType ?? "");
+    const typeError = this.#typeMissing ? EMPTY_REQUIRED : (this.refused.declarationType ?? "");
     return html`<h1>${t("vat_return.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
       <p class="intro">${t("vat_return.intro")}</p>

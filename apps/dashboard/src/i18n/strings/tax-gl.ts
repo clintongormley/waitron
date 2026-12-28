@@ -45,7 +45,6 @@ export const galicianTax = {
   "tax_office.loading": "Cargando as facturas",
   "tax_office.load_failed": "Non se puideron cargar as facturas.",
   "tax_office.more_failed": "Non se puideron cargar máis facturas.",
-  "tax_office.date_required": "Falta a data",
   "tax_office.refused.range":
     "A data final de emisión é anterior á inicial ou o intervalo supera os 366 días.",
   "tax_office.refused.operation_range": "A data final de operación é anterior á inicial.",
@@ -76,7 +75,6 @@ export const galicianTax = {
   "vat_return.type_I": "I — Ingreso",
   "vat_return.type_N": "N — Sen actividade ou resultado cero",
   "vat_return.type_V": "V — Devolución en conta corrente tributaria",
-  "vat_return.type_required": "Escolle un tipo de declaración",
   "vat_return.year_refused": "O exercicio indicado non é válido",
   "vat_return.period_refused":
     "O período indicado non corresponde a ningún mes nin trimestre válido",

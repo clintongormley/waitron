@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pressOnBox } from "../testing/phone-press.js";
 import { NavigationGuard } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -1927,7 +1928,7 @@ it.each(["from", "to"] as const)(
 
     change("");
     await el.updateComplete;
-    expect(field(el, name).error).toBe("Date missing");
+    expect(field(el, name).error).toBe(EMPTY_REQUIRED);
     expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
     expect(table(el).rows).toHaveLength(1);
 
@@ -2008,7 +2009,7 @@ it("reads nothing and leaves the address alone while an issue date is empty, whe
   expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
   expect(location.pathname).toBe("/invoices/from/2026-10-01/to/2026-10-31");
   expect(field(el, "from").value).toBe("");
-  expect(field(el, "from").error).toBe(en["tax_office.date_required"]);
+  expect(field(el, "from").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "q").value).toBe("Ruiz");
 
   changeField(el, "from", "2026-09-01");

@@ -20,7 +20,6 @@ export const catalanVatReturn = {
   "vat_return.type_I": "I — Ingrés",
   "vat_return.type_N": "N — Sense activitat o resultat zero",
   "vat_return.type_V": "V — Devolució en compte corrent tributari",
-  "vat_return.type_required": "Tria un tipus de declaració",
   "vat_return.year_refused": "L’exercici indicat no és vàlid",
   "vat_return.period_refused": "El període indicat no correspon a cap mes ni trimestre vàlid",
   "vat_return.type_refused": "El tipus de declaració indicat no és vàlid",
