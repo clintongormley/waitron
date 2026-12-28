@@ -152,6 +152,7 @@ it("marks crossing blocks before saving and clears the mark when corrected", asy
   expect(byTest(painter, "cutover-changes")!.textContent).toContain("5 Jan 2027");
   await paint(painter, "3", [dinner]);
   expect(saveButton(painter).disabled).toBe(true);
+  expect(saveButton(painter).variant).toBe("primary");
   frame(painter).dispatchEvent(new CustomEvent("painter-save"));
   await settle(painter);
   expect(request.mock.calls.filter((call) => call[1] === "PUT")).toHaveLength(0);
