@@ -644,6 +644,9 @@ it("reconciles weekly publication across restart and requests fresh bytes only a
   f.loseReply();
   const first = f.input();
   expect(await createCloudArchiveTarget(f.deps).store(first)).toEqual(failed);
+  expect((await createCloudArchiveTarget(f.deps).readCaptureState?.())?.pendingAt).toBe(
+    first.at.getTime(),
+  );
   f.advance(25 * 3600000);
   const target = createCloudArchiveTarget(f.deps);
   expect(await target.reconcile?.(first.signal)).toEqual({ stored: true, errorCode: null });
@@ -657,8 +660,12 @@ it("reconciles weekly publication across restart and requests fresh bytes only a
     throw Error("offline");
   };
   expect(await target.store(f.input())).toEqual(failed);
+  f.advance(12 * 3600000);
   expect(await target.reconcile?.(first.signal)).toEqual(failed);
-  f.advance(86400000);
+  expect((await createCloudArchiveTarget(f.deps).readCaptureState?.())?.pendingAt).toBe(
+    f.input().at.getTime(),
+  );
+  f.advance(12 * 3600000);
   f.deps.upload = upload;
   expect(await target.reconcile?.(first.signal)).toBeUndefined();
   expect(await target.readCaptureState?.()).toMatchObject({ pending: false });

@@ -18,6 +18,7 @@ import { ArchiveReadBudget } from "./archive-read-budget.js";
 import { packArchiveStream, type ArchiveInputEntry } from "./backup-archive-file.js";
 import { backupMarkEntry } from "./backup-mark.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
+import { dayIn } from "./cloud-billing.js";
 import { weeklyCloudDueMs } from "./backup-schedule-weekly.js";
 import type { CloudArchiveTarget } from "./cloud-archive-target.js";
 import type { BackupSchedule } from "./backup-config.js";
@@ -876,6 +877,15 @@ async function weeklyUploadDue(
   try {
     let saved = await cloud.target.readCaptureState?.();
     if (saved?.weeklyVenueId && saved.pending) {
+      const { timeZone } = await cloud.readClock();
+      const today = dayIn(now().toISOString(), timeZone);
+      if (
+        saved.pendingAt !== undefined &&
+        dayIn(new Date(saved.pendingAt).toISOString(), timeZone) === today
+      )
+        return false;
+      const failed = deps.outcomes?.failed.get("cloud");
+      if (failed && dayIn(failed.at, timeZone) === today) return false;
       const result = await cloud.target.reconcile?.(deps.signal);
       if (!result) return true;
       reportCloud(deps, now(), result);

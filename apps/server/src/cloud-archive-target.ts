@@ -25,6 +25,7 @@ const RENEW_GRANT_BELOW_MS = 14 * 60_000 + CLOUD_GRANT_MARGIN_MS;
 interface Pending {
   id: string;
   createdAt: number;
+  attemptedAt?: number;
   keyVersion?: number;
   uploaded?: boolean;
   month?: string;
@@ -61,6 +62,7 @@ export interface CloudArchiveTarget {
         storedAt: number | null;
         pending: boolean;
         weeklyVenueId?: string;
+        pendingAt?: number;
         replacementDueAt?: number;
         confirmedAt?: number;
       }
@@ -137,6 +139,7 @@ async function readState(dir: string): Promise<State | undefined> {
   const p = s.pending;
   if (p) {
     if (!uuid(p.id) || !Number.isFinite(p.createdAt)) unavailable();
+    if (p.attemptedAt !== undefined && !Number.isFinite(p.attemptedAt)) unavailable();
     if (p.uploaded !== undefined && (typeof p.uploaded !== "boolean" || !p.metadata)) unavailable();
     const m = p.metadata;
     if (
@@ -258,6 +261,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         pending: saved.pending !== undefined,
         ...(status?.installation?.weekly && {
           weeklyVenueId: registration.venueId,
+          pendingAt: saved.pending?.attemptedAt ?? saved.pending?.createdAt,
           confirmedAt: saved.confirmedAt,
           replacementDueAt: saved.replacementDueAt,
         }),
@@ -414,6 +418,10 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         };
 
         const previous = state.pending;
+        if (previous && !input && !pendingExpired(previous, now().getTime())) {
+          previous.attemptedAt = now().getTime();
+          await save();
+        }
         let reconciled = false;
         if (previous?.metadata) {
           const metadata = previous.metadata;

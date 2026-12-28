@@ -733,6 +733,7 @@ describe("runOnce (fan-out)", () => {
       storedAt: Date.parse("2026-09-04T00:00Z"),
       pending: false,
       weeklyVenueId: "venue",
+      pendingAt: undefined as number | undefined,
     };
     const readCaptureState = vi.fn(async () => saved);
     const reconcile = vi.fn(async () => {
@@ -767,6 +768,17 @@ describe("runOnce (fan-out)", () => {
     await pass([]);
     expect(archive).not.toHaveBeenCalled();
     saved.pending = true;
+    saved.pendingAt = base.now().getTime() - 3_600_000;
+    await pass([]);
+    await pass([], false);
+    expect(reconcile).not.toHaveBeenCalled();
+    saved.pendingAt -= 2 * 3_600_000;
+    reconcile.mockRejectedValueOnce(Error("offline"));
+    await pass([]);
+    await pass([], false);
+    expect(reconcile).toHaveBeenCalledOnce();
+    base.now = () => new Date("2026-09-06T00:00:00Z");
+    reconcile.mockClear();
     await pass([]);
     expect(reconcile).toHaveBeenCalledOnce();
     expect(archive).not.toHaveBeenCalled();

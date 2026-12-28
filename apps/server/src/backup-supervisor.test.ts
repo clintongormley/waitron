@@ -3424,6 +3424,42 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
     }
   });
 
+  it("skips a fresh weekly file on restart and settings save but sends one for an upgrade", async () => {
+    const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+    const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+    const { sup, clock } = await prepared(
+      { cloud: true, destinations: [], schedule: { kind: "interval", ms: 3600000 } },
+      {
+        readCloudStatus: cloud.client.status,
+        liveCopy: () => true,
+        cloudTarget: {
+          id: "cloud",
+          readCaptureState: async () => ({
+            storedAt: Date.parse("2026-11-16T23:00Z"),
+            pending: false,
+            weeklyVenueId: "venue",
+          }),
+          roomNeeded: async () => 0,
+          store,
+        },
+      },
+    );
+    const signal = new AbortController().signal;
+    try {
+      await cloud.client.refresh();
+      for (const resumeCloudDeadline of [true, false]) {
+        await sup.reload({ resumeCloudDeadline });
+        await sup.pass(clock.now, signal);
+      }
+      expect(store).not.toHaveBeenCalled();
+      expect(await sup.runForUpgrade(signal)).toBe(true);
+      expect(store).toHaveBeenCalledOnce();
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
+  });
+
   it("judges weekly Cloud by the missed Monday or the first loss, even without a live copy", async () => {
     const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
     const storedAt = Date.parse("2026-11-16T23:00Z");
