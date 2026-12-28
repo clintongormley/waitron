@@ -297,13 +297,12 @@ o teña e pídelle que introduza o seu PIN. Se quedaba algo por pagar, o importe
 e cobras a conta como de costume. Tamén podes cambiar o cliente dunha factura con
 [pagamento aprazado](table-service.md#deferred-payment).
 
-Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, **Convérteo en factura completa** e
-**Cambia o cliente** aínda non emiten nada. Despois de introducir os datos, o botón di **Usa a factura
-completa** ou **Cambia o cliente**, e entón ábrese a conta reaberta, que segue aberta. Ata que se
-peche, aínda podes corrixir un erro: escolle **Cambia** xunto ao cliente, enriba dos botóns que pechan a conta
-ou en **Cobra**, ou abre o tícket ou a factura en **Contas**. Despois cambia outra vez o cliente, ou
-volve poñer o anterior. Se escolliches **Cambia** en **Cobra**, vólvese a **Cobra**. Se un tícket debe seguir sendo tícket, escolle **Cambia** na conta, ou **Convérteo en
-factura completa** no tícket, e despois **Usa un tícket**. Só se emite o último que escolliches.
+Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, indicar un cliente aínda non emite nada.
+Para converter o tícket en factura completa, abre a conta na súa mesa e escolle **⋮** → **Factura completa**.
+Introduce os datos e escolle **Usa a factura completa**. A conta segue aberta e mostra o nome do cliente con
+**Cambia**, enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Ata que a conta se
+peche, podes escoller **Cambia** para corrixir os datos ou indicar outro cliente. Se ao final o tícket debe seguir
+sendo tícket, escolle **Cambia** e despois **Usa un tícket**. Só se emite o último que escolliches.
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
 devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto

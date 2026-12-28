@@ -274,13 +274,12 @@ elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún s
 debiendo lo mismo: la cuenta se cobra después como siempre. Una factura de [pago aplazado](table-service.md#deferred-payment)
 también puede pasar a otro cliente.
 
-Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, **Pasar a factura completa** y
-**Cambiar cliente** no emiten nada todavía. Después de introducir los datos, el botón dice **Usar factura
-completa** o **Cambiar cliente**, y la caja abre entonces la cuenta reabierta, que sigue abierta. Hasta que se
-cierre, aún puedes corregir un error: elige **Cambiar** junto al cliente, encima de los botones que cierran la
-cuenta o en **Cobrar**, o abre el ticket o la factura en **Cuentas**. Después cambia otra vez el cliente,
-o vuelve a poner el anterior. Si elegiste **Cambiar** en **Cobrar**, la caja vuelve a **Cobrar**. Si un ticket debe seguir siendo ticket, elige **Cambiar** en la cuenta, o **Pasar a
-factura completa** en el ticket, y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
+Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, indicar un cliente no emite nada todavía.
+Para pasar el ticket a factura completa, abre la cuenta en su mesa y elige **⋮** → **Factura completa**. Introduce
+los datos y elige **Usar factura completa**. La cuenta sigue abierta y muestra el nombre del cliente con
+**Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. Hasta que
+la cuenta se cierre, puedes elegir **Cambiar** para corregir los datos o indicar otro cliente. Si al final el ticket
+debe seguir siendo ticket, elige **Cambiar** y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro, una
 devolución o el dinero de más que se deja de propina la dejan pagada justo

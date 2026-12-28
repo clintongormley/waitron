@@ -263,13 +263,12 @@ tria algú que el tinga i demana-li que introduïsca el seu PIN. Una factura enc
 el mateix: el compte es cobra després com sempre. Una factura de [pagament ajornat](table-service.md#deferred-payment) també pot passar
 a un altre client.
 
-Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, **Passa a factura completa** i
-**Canvia el client** encara no emeten res. Després d’introduir les dades, el botó diu **Fes servir la factura
-completa** o **Canvia el client**, i llavors la caixa obri el compte reobert, que continua obert. Fins que no es
-tanque, encara pots corregir un error: tria **Canvia** al costat del client, damunt dels botons que tanquen el
-compte o en **Cobra**, o obri el tiquet o la factura en **Comptes**. Després torna a canviar el client, o
-torna a posar l’anterior. Si has triat **Canvia** en **Cobra**, la caixa torna a **Cobra**. Si un tiquet ha de continuar sent un tiquet, tria **Canvia** en el compte, o **Passa a
-factura completa** en el tiquet, i després **Fes un tiquet**. Només s’emet l’última tria.
+Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, indicar un client encara no emet res.
+Per a passar el tiquet a factura completa, obri el compte en la seua taula i tria **⋮** → **Factura completa**.
+Introduïx les dades i tria **Fes servir la factura completa**. El compte continua obert i mostra el nom del client
+amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. Fins que el
+compte no es tanque, pots triar **Canvia** per a corregir les dades o indicar un altre client. Si al final el tiquet
+ha de continuar sent un tiquet, tria **Canvia** i després **Fes un tiquet**. Només s’emet l’última tria.
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
 devolució o els diners de més que es deixen de propina el deixen pagat exactament

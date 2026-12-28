@@ -262,13 +262,12 @@ choose someone who does and ask them to enter their PIN. An invoice not paid yet
 owes: the bill is then paid as usual. A [deferred payment](table-service.md#deferred-payment) invoice can go to
 another customer too.
 
-If the bill has been reopened and its receipt or invoice still stands, **Make it a full invoice** and
-**Change customer** issue nothing yet. After you enter the details, the button reads **Use full invoice** or
-**Change customer**, and the till then opens the reopened bill, which stays open. Until it closes, you can
-still put a mistake right: choose **Change** beside the customer, above the buttons that close the bill or on
-**Pay**, or open the receipt or invoice in **Bills**. Then change the customer again, or change it back. If you chose **Change** on **Pay**, the till goes back to **Pay**.
-If a receipt should stay a receipt, choose **Change** on the bill, or **Make it a full invoice** on the receipt,
-then **Receipt instead**. Only your last choice is issued.
+If the bill has been reopened and its receipt or invoice still stands, naming a customer issues nothing yet.
+To make the receipt a full invoice, open the bill at its table and choose **⋮** → **Full invoice**. Enter the
+details and choose **Use full invoice**. The bill stays open and shows the customer's name with **Change**, above
+the buttons that close the bill, or on **Pay** while money is still owed. Until the bill closes, you can choose
+**Change** to correct the details or name another customer. If the receipt should stay a receipt after all, choose
+**Change**, then **Receipt instead**. Only your last choice is issued.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
 refund or extra money kept as a tip leaves it paid exactly
