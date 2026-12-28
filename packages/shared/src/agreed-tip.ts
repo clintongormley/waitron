@@ -1,3 +1,4 @@
+import { centsToDecimal, decimalToCents } from "./cents.js";
 import { equalShare } from "./equal-share.js";
 import { compareDecimal, decimal, subtractDecimal, type Decimal } from "./money.js";
 
@@ -8,9 +9,19 @@ export function agreedTipLeft(agreed: Decimal, paid: Decimal): Decimal | null {
   return compareDecimal(left, decimal("0.00")) <= 0 ? null : left;
 }
 
-/** One guest's equal part of what is left of that tip, null where there is none; `guestsLeft`
- * counts this guest. */
-export function agreedTipShare(agreed: Decimal, paid: Decimal, guestsLeft: number): Decimal | null {
+/** One guest's equal part of what is left of that tip, never above the part they would have had if
+ * everybody before them had taken theirs. Null where there is none; `guestsLeft` counts this guest. */
+export function agreedTipShare(
+  agreed: Decimal,
+  paid: Decimal,
+  guestsLeft: number,
+  guestsPaid = 0,
+): Decimal | null {
   const left = agreedTipLeft(agreed, paid);
-  return guestsLeft < 1 || left === null ? null : equalShare(left, guestsLeft);
+  if (guestsLeft < 1 || left === null) return null;
+  const guests = guestsPaid + guestsLeft;
+  const cents = decimalToCents(agreed);
+  const own = Math.floor(cents / guests) + (guestsPaid < cents % guests ? 1 : 0);
+  const part = Math.min(own, decimalToCents(equalShare(left, guestsLeft)));
+  return part === 0 ? null : centsToDecimal(part);
 }

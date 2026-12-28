@@ -79,7 +79,8 @@ export function splitPress(body: unknown): SplitPress | { field: string } {
 const isLive = ({ state, readerChoice }: { state: string; readerChoice?: string | null }) =>
   state === "received" || (state === "pending" && readerChoice !== "replace");
 
-/** The bill's saved split, and how many people its live payments cover. */
+/** The bill's saved split, and how many people its live payments cover, in all and since it
+ * started. */
 async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBalance) {
   const rows = await tx
     .select({
@@ -104,10 +105,14 @@ async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBal
       if (!latest || split.no > latest.no) latest = split;
     }
   }
-  const covered = payments
-    .filter(isLive)
-    .reduce((sum, p) => sum + (p.kind === "share" ? 1 : (people.get(p.submissionId) ?? 0)), 0);
-  return { latest, covered };
+  let covered = 0;
+  let paidSinceStart = 0;
+  for (const payment of payments.filter(isLive)) {
+    const count = payment.kind === "share" ? 1 : (people.get(payment.submissionId) ?? 0);
+    covered += count;
+    if (!latest?.before.includes(payment.id)) paidSinceStart += count;
+  }
+  return { latest, covered, paidSinceStart };
 }
 
 /** The payments on the bill and on the bills that dishes paid for from it left on. */
@@ -133,7 +138,7 @@ async function tipsSince(tx: Transaction, billId: string, before: readonly strin
  * in turn. Null while the bill has none to show. */
 export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOffered: boolean) {
   if (bill.status !== "open" || bill.saleId || bill.cancelled) return null;
-  const { latest, covered } = await savedSplit(tx, bill);
+  const { latest, covered, paidSinceStart } = await savedSplit(tx, bill);
   if (!latest) return null;
   const left = latest.total - covered;
   if (!isValidGuestCount(left) || decimalToCents(bill.outstanding) < left) return null;
@@ -144,11 +149,12 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
   const tips = shares.map((share, index): string => {
     if (!tip) return ZERO;
     if ("percent" in tip) return guestTipAmount(share, tip.percent)!;
-    const part = agreedTipShare(decimal(tip.amount), paid, left - index) ?? ZERO;
+    const amount = decimal(tip.amount);
+    const part = agreedTipShare(amount, paid, left - index, paidSinceStart + index) ?? ZERO;
     paid = addDecimal(paid, part);
     return part;
   });
-  return { left, paid: covered, shares, tips, tip, tipsPaid };
+  return { left, paid: covered, paidSinceStart, shares, tips, tip, tipsPaid };
 }
 
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */
