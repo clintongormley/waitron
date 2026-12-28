@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { guestBillLabelsFor } from "@waitron/country-packs";
-import { decimal, equalShare, formatMoney, sumDecimals, toScale } from "@waitron/shared";
+import { decimal, sumDecimals, toScale } from "@waitron/shared";
 import {
   answerOwnReceipt,
   balanceOf,
@@ -23,7 +23,6 @@ import {
   money,
   openDeviceSheet,
   offers,
-  openTable,
   paidScreen,
   pressPayDish,
   press,
@@ -33,17 +32,43 @@ import {
   reviewAmount,
   reviewItems,
   showBillFooter,
-  splitAmong,
-  stubApi,
   tableOrder,
   takenOf,
   text,
   till,
   type,
 } from "../test/bill-pay-app.js";
+import {
+  TOTAL,
+  boxOf,
+  CARD_AND_CASH,
+  openPay,
+  inSpanish,
+  guest,
+  share,
+  quietPay,
+  splitShown,
+  inGuest,
+  tap,
+  chosen,
+  acceptAgreedTip,
+  guestAsked,
+  tipRow,
+  focused,
+  tipTaken,
+  changeTip,
+  split,
+  wholeBillTip,
+  typeOnPad,
+  wholeBillTotal,
+  charge,
+  next,
+  settledShown,
+  nextGuest,
+  amount,
+  paidRows,
+} from "../test/guest-share-app.js";
 import { takeCash } from "../test/cash-pay.js";
-import { deviceZonesFixture } from "../test/device-zones.js";
-import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 import type {
   BillBalance,
   BillPaymentAsk,
@@ -57,25 +82,15 @@ import type {
   ItemPaymentResult,
 } from "./api/item-payment-types.js";
 import type { TabLine } from "./api/kitchen-api.js";
-import type { CapabilityFlag } from "./layout.js";
 import { fill, setLocale, t } from "./i18n/t.js";
-import { moneyPlus, refundableOf } from "./state/bill-payment.js";
+import { moneyPlus } from "./state/bill-payment.js";
 import type { TillApp } from "./till-app.js";
 import { ShareGuests } from "./widgets/bill-pay-share-guest.js";
-import {
-  cancelReason,
-  cleanupWidgets,
-  mountWidget,
-  pageAt,
-  resetPage,
-} from "./widgets/test-helpers.js";
+import { cancelReason, cleanupWidgets } from "./widgets/test-helpers.js";
 import "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 usePressClock();
-
-const TOTAL = "73.30";
-const BARRA = equipmentItem("r-1", "Barra", { provider: "stripe" });
 
 beforeEach(() => {
   setLocale("en");
@@ -85,267 +100,6 @@ afterEach(() => {
   vi.useRealTimers();
   cleanupWidgets();
 });
-
-type Outcome = "received" | "pending" | "declined";
-
-/** A box that prices and takes payments on one €73.30 bill, each card ending as `outcomes` says in
- * turn, and received once they run out. */
-function boxOf(outcomes: Outcome[] = [], before: BillPaymentView[] = []) {
-  const payments = [...before];
-  const bill = { id: "wo-4", total: TOTAL };
-  const sum = (state: string, part: "applied" | "tip") =>
-    toScale(
-      sumDecimals(
-        payments
-          .filter((each) => each.state === state)
-          .map((each) => decimal(refundableOf(each)[part])),
-      ),
-      2,
-    );
-  const balance = (): BillBalance => {
-    const [received, reserved] = [sum("received", "applied"), sum("pending", "applied")];
-    const outstanding = (Number(bill.total) - Number(received) - Number(reserved)).toFixed(2);
-    return balanceOf({
-      workingOrderId: bill.id,
-      total: bill.total,
-      received,
-      reserved,
-      outstanding,
-      tips: sum("received", "tip"),
-      status: Number(received) === Number(bill.total) ? "settled" : "open",
-      payments: structuredClone(payments),
-    });
-  };
-  const price = (ask: BillPaymentAsk) => {
-    const left = decimal(balance().outstanding);
-    const applied =
-      ask.kind === "share" ? equalShare(left, ask.shareOf!) : decimal(ask.amount ?? left);
-    const tip = ask.method === "card" ? (ask.addedTip ?? "0.00") : "0.00";
-    const card = ask.method === "card";
-    return {
-      kind: "allocated" as const,
-      applied: toScale(applied, 2),
-      tip,
-      change: card ? null : (Number(ask.tendered) - Number(applied)).toFixed(2),
-      charged: card ? moneyPlus(applied, tip) : null,
-    };
-  };
-  const take = (request: BillPaymentRequest) => {
-    const { applied, tip } = price(request);
-    const outcome = request.method === "card" ? (outcomes.shift() ?? "received") : "received";
-    const payment = cardPaymentOf({
-      id: `pay-${payments.length + 1}`,
-      submissionId: request.submissionId,
-      kind: request.kind === "share" ? "share" : "contribution",
-      shareOf: request.shareOf ?? null,
-      method: request.method,
-      applied,
-      tip,
-      state: outcome,
-    });
-    payments.push(payment);
-    const now = balance();
-    return {
-      outcome: outcome === "pending" ? "timeout" : outcome,
-      payment: structuredClone(payment),
-      balance: now,
-      ...(now.status === "settled" ? { invoice: invoiceOf(TOTAL) } : {}),
-    };
-  };
-  const takeBillPayment = vi.fn(async (_id: string, request: BillPaymentRequest) => take(request));
-  return {
-    bill,
-    payments,
-    sent: () => takeBillPayment.mock.calls.map(([, request]) => request),
-    tips: () => takeBillPayment.mock.calls.map(([, request]) => request.addedTip ?? null),
-    api: {
-      getBillBalance: vi.fn(async () => balance()),
-      getPartyBills: vi.fn(async () => [
-        billOf({
-          total: TOTAL,
-          outstanding: balance().outstanding,
-          hasPayments: payments.length > 0,
-        }),
-      ]),
-      getTabLines: vi.fn(async () => ({
-        lines: bill120,
-        revision: 0,
-        receiptTradingName: "Bar Sur",
-      })),
-      previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => price(ask)),
-      takeBillPayment,
-    },
-  };
-}
-
-const CARD_AND_CASH: CapabilityFlag[] = ["print-receipt", "integrated-card-payment", "take-cash"];
-
-/** A €73.30 table's Pay, its whole-bill guest screen showing where the till shows one. */
-async function openPay(
-  box: { api: object },
-  {
-    phone = false,
-    tillOver = {},
-    api: over = {},
-  }: { phone?: boolean; tillOver?: object; api?: object } = {},
-) {
-  if (phone) {
-    await pageAt(390, 844);
-    onTestFinished(resetPage);
-  }
-  const api = stubApi({
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      tipsEnabled: true,
-      cardProvider: "stripe_terminal",
-      capabilities: CARD_AND_CASH,
-      activeReaders: [{ id: "r-1", name: "Barra", provider: "stripe_terminal" }],
-      defaultReaderId: "r-1",
-      ...tillOver,
-    }),
-    getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(BARRA)),
-    ...(phone
-      ? { getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)) }
-      : {}),
-    putLocale: vi.fn().mockResolvedValue(undefined),
-    ...box.api,
-    ...over,
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: phone });
-  const order = await openTable(el, ["payment.take"]);
-  await showBillFooter(order);
-  order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
-  await flush(el);
-  await vi.waitFor(() => expect(guest(el) ?? quietPay(el)).not.toBeNull());
-  return el;
-}
-
-/** An amount as the guest reads it, its no-break space read as `text` reads one. */
-const inSpanish = (value: string) => formatMoney(value, "es-ES").replace(/\s/g, " ");
-const guest = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
-const share = (el: TillApp) => (guest(el)?.share ? guest(el) : null);
-const quietPay = (el: TillApp) => dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay]") ?? null;
-const splitShown = (el: TillApp) =>
-  dialog(el)?.shadowRoot?.querySelector("till-split-equally") ?? null;
-const inGuest = (el: TillApp, selector: string) =>
-  guest(el)?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
-
-async function tap(el: TillApp, selector: string): Promise<void> {
-  await guest(el)!.updateComplete;
-  const control = inGuest(el, selector) as HTMLElementTagNameMap["wt-button"] | null;
-  expect(control, selector).not.toBeNull();
-  await control!.updateComplete;
-  control!.shadowRoot!.querySelector<HTMLElement>("button")!.click();
-  await flush(el);
-}
-
-/** The percentage the guest's screen shows chosen, "custom" for a typed amount, null for none. */
-function chosen(el: TillApp): string | null {
-  const tiles = [
-    ...guest(el)!.shadowRoot!.querySelectorAll("[data-guest-tip], [data-guest-custom]"),
-  ];
-  const pressed = tiles.filter(
-    (tile) => tile.shadowRoot!.querySelector("button")!.getAttribute("aria-pressed") === "true",
-  );
-  expect(pressed.length).toBeLessThan(2);
-  return pressed.length === 0 ? null : (pressed[0]!.getAttribute("data-guest-tip") ?? "custom");
-}
-
-async function acceptAgreedTip(el: TillApp): Promise<void> {
-  const tile = chosen(el);
-  expect(tile).not.toBeNull();
-  if (tile === "custom") {
-    await tap(el, "[data-guest-custom]");
-    await tap(el, "[data-guest-tip-done]");
-  } else await tap(el, `[data-guest-tip="${tile}"]`);
-}
-
-/** Waits for guest `n` of `of`'s share screen. */
-async function guestAsked(el: TillApp, n: number, of: number): Promise<void> {
-  await expect.poll(() => share(el)?.share).toMatchObject({ guest: n, guests: of });
-  await share(el)!.updateComplete;
-  expect(quietPay(el)).toBeNull();
-}
-
-const tipRow = (el: TillApp) =>
-  dialog(el)?.shadowRoot?.querySelector<HTMLElement>("[data-share-tip]") ?? null;
-const focused = (el: TillApp) => dialog(el)!.shadowRoot!.activeElement;
-
-/** Waits for guest `n` of `of`'s Pay with `tip` under their share, nobody having been asked. */
-async function tipTaken(el: TillApp, n: number, of: number, tip: string): Promise<void> {
-  await expect
-    .poll(() => dialog(el)?.shadowRoot?.querySelector("wt-top-bar")?.heading)
-    .toBe(`Guest ${n} of ${of}`);
-  await expect.poll(() => text(tipRow(el)?.querySelector(".share-tip-amount"))).toBe(money(tip));
-  expect(guest(el)).toBeNull();
-}
-
-/** Presses Change on guest `n` of `of`'s tip, which opens their share. */
-async function changeTip(el: TillApp, n: number, of: number): Promise<void> {
-  tipRow(el)!.querySelector<HTMLElement>("wt-button")!.click();
-  await flush(el);
-  await guestAsked(el, n, of);
-}
-
-async function split(el: TillApp, guests: number): Promise<void> {
-  await splitAmong(el, guests, { guestAsked: true });
-}
-
-async function wholeBillTip(el: TillApp, percent: number): Promise<void> {
-  await tap(el, "[data-guest-leave-tip]");
-  await tap(el, `[data-guest-tip="${percent}"]`);
-  await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
-}
-
-async function typeOnPad(el: TillApp, keys: string): Promise<void> {
-  for (const key of keys) {
-    const pad = inGuest(el, "till-numeric-pad")!;
-    pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
-    await flush(el);
-  }
-}
-
-/** The whole bill's guest types that they pay €80.00, a tip of €6.70, or `total`. */
-async function wholeBillTotal(el: TillApp, total = "80"): Promise<void> {
-  await tap(el, "[data-guest-leave-tip]");
-  await tap(el, "[data-guest-custom]");
-  await typeOnPad(el, total);
-  await tap(el, "[data-guest-tip-done]");
-  await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
-}
-
-async function charge(el: TillApp): Promise<void> {
-  await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
-  await userEvent.click(await readyBillCharge(el));
-  await flush(el);
-}
-
-const nextButton = (el: TillApp) =>
-  paidScreen(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
-
-async function next(el: TillApp): Promise<void> {
-  await expect.poll(() => nextButton(el)).not.toBeNull();
-  nextButton(el)!.click();
-  await flush(el);
-}
-
-/** The Paid screen, in Pay or, once the bill is settled, in the settlement's window. */
-const settledShown = (el: TillApp) =>
-  el
-    .shadowRoot!.querySelector("till-settlement-document-dialog")
-    ?.shadowRoot?.querySelector("till-paid-screen") ?? null;
-
-const nextGuest = (el: TillApp) =>
-  settledShown(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]") ?? null;
-
-const amount = (el: TillApp) => text(inDialog(el, "[data-quiet-pay-amount]"));
-const paidRows = (el: TillApp) =>
-  paidScreen(el)!
-    .querySelector("wt-share-list")
-    ?.shares.map(({ detail }) => detail) ??
-  dialog(el)!
-    .shadowRoot!.querySelector("wt-share-list")!
-    .shares.map(({ detail }) => detail);
 
 describe("each guest's tip on their own share of a bill split equally", () => {
   it("sends a guest's share and tip only after the demo reader approves", async () => {
