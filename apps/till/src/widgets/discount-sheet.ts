@@ -159,6 +159,7 @@ export class TillDiscountSheet extends LitElement {
   @state() private reason: AdjustmentReason | null = null;
   @state() private count: string | null = null;
   @state() private note = "";
+  @state() private noteAttempted = false;
   @state() private kind: DiscountKind = "free";
   @state() private extraId: string | null = null;
   @state() private value = "";
@@ -227,6 +228,7 @@ export class TillDiscountSheet extends LitElement {
       this.reason = null;
       this.count = null;
       this.note = "";
+      this.noteAttempted = false;
       this.#resetValue();
       this.shownRefusal = "";
       this.#asked = null;
@@ -338,6 +340,7 @@ export class TillDiscountSheet extends LitElement {
     if (this.busy || reason === null || target === null) return;
     this.reason = reason;
     this.note = "";
+    this.noteAttempted = false;
     this.#resetValue();
     this.kind = reasonKinds(reason, target)[0] ?? "free";
     this.shownRefusal = "";
@@ -493,6 +496,10 @@ export class TillDiscountSheet extends LitElement {
     const freeOnly = finishesOnTap({ ...reason, noteRequired: false }, this.target!);
     return fewWordsStep({
       refusal: this.#noteRefused() ? "" : this.shownRefusal,
+      attempted: this.noteAttempted,
+      missing: () => {
+        this.noteAttempted = true;
+      },
       note: this.note,
       confirm: freeOnly ? buttonParts(this.#state()!, null).words : t("adjust.continue"),
       busy: this.busy,
