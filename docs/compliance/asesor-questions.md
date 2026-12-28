@@ -4438,6 +4438,9 @@ is the right document.
   SII question is about a wrong issuer, number or date, not a wrong customer.
 - **A changed number:** RD 1619/2012 art. 15.1 requires a corrective, and that FAQ gives type R4 «cuando
   se haya consignado erróneamente algún dato no monetario de la factura».
+- **An invoice AEAT accepted** is still put right by a credit to zero and a new invoice (T18 of the
+  [6 November questions](2026-11-06-adviser-questions.md), and point (c) of question 15 in the
+  [19 November sheet](2026-11-19-adviser-meeting.md)).
 
 > Se rechazó una factura completa porque el NIF del cliente era incorrecto (error 1239), así que la AEAT
 > no tiene nada.

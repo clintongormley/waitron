@@ -81,7 +81,8 @@ mensaxe da AEAT e un só botón, **Envía de novo**. Cando un administrador o pr
 enviar a mesma factura, co mesmo número, a mesma data e os mesmos importes. O caso péchase nese
 momento. Se a AEAT volve rexeitar a factura, ábrese un caso novo. Se a mensaxe di que un NIF «no
 está identificado en el censo», enviar de novo só serve cando a AEAT xa ten ese número. Se o NIF do
-cliente é incorrecto, a AEAT volve rexeitar a factura. Usa **Cambia o cliente** na caixa.
+cliente é incorrecto, a AEAT volve rexeitar a factura. Usa **Cambia o cliente** no punto
+de venda.
 
 Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
 **Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.

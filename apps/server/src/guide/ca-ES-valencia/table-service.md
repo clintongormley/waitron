@@ -251,7 +251,8 @@ Per a canviar el client d’una factura completa, obri-la en **Comptes** i tria 
 client**. La pantalla s’obri amb les dades del client. Corrigix-les i tria **Emet la factura
 actualitzada**: Waitron emet una correcció de factura amb estes dades, i els imports no canvien.
 Amb un altre número fiscal, tipus de document o país emissor, el botó diu **Emet la factura nova**: Waitron anul·la la factura,
-emet una factura nova amb estes dades i l’obri. La línia davall de les dades
+emet una factura nova amb estes dades i l’obri. Si l’AEAT ha rebutjat la factura, el botó continua dient
+**Emet la factura actualitzada** i Waitron només emet la correcció de factura. La línia davall de les dades
 diu on va la correcció de factura, o la factura nova quan se n’emet una; tria **Canvia** per a
 enviar-la a un altre lloc. Necessites **Emet rebuts i factures rectificatius**; si no el tens,
 tria algú que el tinga i demana-li que introduïsca el seu PIN. Una factura encara no cobrada continua devent

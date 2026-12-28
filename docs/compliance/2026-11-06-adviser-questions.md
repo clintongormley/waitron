@@ -135,7 +135,8 @@ without Cloud. See [how a venue gives the tax office access](#how-a-venue-gives-
   - Is comparing a foreign document exactly as typed acceptable, so that a mistyped passport number
     is put right by cancelling and reissuing, not by a correction of details?
   - Is a mistyped Spanish tax number rightly treated as another customer (cancel and reissue), rather
-    than as a correction of details?
+    than as a correction of details? _(2026-12-28, A2559: where AEAT refused the invoice and holds
+    nothing of it, one R4 "S" replacing 0.00 instead; Q73 of the [adviser's questions](asesor-questions.md).)_
 
 ### Confirmations: clocks
 

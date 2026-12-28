@@ -250,7 +250,8 @@ To change the customer on a full invoice, open it in **Bills** and choose **Chan
 customer**. The screen opens with the customer's details. Correct them and choose **Issue updated
 invoice**: Waitron issues an invoice correction with these details, and the amounts stay the same.
 With another tax number, document type or issuing country, the button reads **Issue new invoice**: Waitron cancels the invoice,
-issues a new invoice with these details and opens it. The line under the details
+issues a new invoice with these details and opens it. If AEAT refused the invoice, the button stays
+**Issue updated invoice** and Waitron issues only the invoice correction. The line under the details
 says where the invoice correction goes, or the new invoice when one is issued; choose **Change** to
 send it elsewhere. You need **Issue corrective receipts and invoices**; if you do not have it,
 choose someone who does and ask them to enter their PIN. An invoice not paid yet keeps what it
