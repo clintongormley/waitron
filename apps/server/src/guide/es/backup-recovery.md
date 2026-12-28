@@ -193,7 +193,7 @@ En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que s
 - Nadie más está configurando ni restaurando un servidor de esta empresa.
 
 Elige **Restaurar la copia**. Si aparece «Puede que el servidor anterior siga funcionando»,
-comprueba que está apagado para siempre antes de marcar la casilla adicional. Si usas la
+comprueba que está apagado para siempre antes de marcar la casilla adicional, si aparece. Si ves este aviso al revisar una copia continua de Cloud, no hay casilla que marcar. Mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**. Si usas la
 ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve

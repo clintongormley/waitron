@@ -179,7 +179,7 @@ Under **Before you restore**, tick each statement only when you know it is true.
 - Nobody else is setting up or restoring a box for this business.
 
 Choose **Restore backup**. If you see "The old box may still be working", check that it is
-switched off for good before you tick the extra box. For a backup location, you may see this
+switched off for good before you tick the extra box, if shown. If you see this warning while reviewing a continuous Cloud copy, there is no box to tick. Keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again. For a backup location, you may see this
 question as early as **Review backup**.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back

@@ -94,7 +94,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 - O servidor anterior e os de reserva están apagados.
 - Ninguén máis está configurando nin restaurando un servidor desta empresa.
 
-Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
+Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional, se aparece. Se ves este aviso ao revisar unha copia continua de Cloud, non hai ningunha caixa que marcar. Mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
 
 Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
 

@@ -210,7 +210,7 @@ A **Abans de restaurar**, marca cada casella només quan hages comprovat que l�
 - Ningú més està configurant ni restaurant un servidor d’esta empresa.
 
 Tria **Restaura la còpia**. Si veus «Pot ser que el servidor anterior encara funcione», comprova que està apagat
-definitivament abans de marcar la casella addicional. Si restaures des de la teua ubicació de la còpia de seguretat,
+definitivament abans de marcar la casella addicional, si apareix. Si veus este avís en revisar una còpia contínua de Cloud, no hi ha cap casella per a marcar. Mantín apagat el servidor anterior, espera 11 minuts des de l’última pujada i torna a triar **Revisa la còpia**. Si restaures des de la teua ubicació de la còpia de seguretat,
 pot ser que ja et demane esta confirmació en triar **Revisa la còpia**.
 
 Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et torna a

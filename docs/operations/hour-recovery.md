@@ -75,6 +75,12 @@ prove the file is the newest copy: the box also shows none when it cannot read t
 (`apps/setup/src/screens/restore-check-live-backup.test.ts`,
 `apps/server/src/recovery-backup-preview.test.ts`).
 
+If Waitron Cloud offers **Use the continuous copy instead**, you can review that newer copy
+under the same approval. If **Review backup** says the old box may still be working, keep it
+off and try again 11 minutes after the last upload. The check allows one minute for clock
+differences on top of ten quiet minutes (`apps/server/src/restore-stream.test.ts`, the Cloud
+shutdown confirmation case). There is no checkbox to override this check.
+
 If the box cannot use the copy, "This box cannot restore this backup" gives the reason.
 **Choose another backup** returns to "Join or recover an existing restaurant". For Cloud, it returns
 to the Cloud page and its list of copies (`restore-check.ts`, `restore.cannot.another`).

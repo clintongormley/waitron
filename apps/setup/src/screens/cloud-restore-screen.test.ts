@@ -299,6 +299,38 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(el.readConfirmation().masterKey).toBe(KEY);
   });
+  it("keeps focus on Review when the continuous copy is still active after switching", async () => {
+    const view = approvedView();
+    const newer = {
+      ...view.point,
+      id: "b".repeat(64),
+      kind: "continuous" as const,
+      capturedAt: "2026-09-25T10:00:00.000Z",
+    };
+    const { el, host, previewCloudRestore } = await mountApproved({
+      view: { ...view, points: [newer, view.point] },
+    });
+    await reviewed(el);
+    host.addEventListener("cloud-restore-action", () => {
+      el.busy = true;
+    });
+    inCheck(el, "use-live")!.click();
+    await pageBefore(el);
+    let refuse!: (cause: unknown) => void;
+    previewCloudRestore.mockReturnValueOnce(
+      new Promise<never>((_, reject) => {
+        refuse = reject;
+      }),
+    );
+    el.view = { ...el.view!, point: newer };
+    el.busy = false;
+    await vi.waitFor(() => expect(review(el)?.loading).toBe(true));
+    refuse(LIVE);
+    await vi.waitFor(async () =>
+      expect(await bottomOf(el)).toBe("The old box may still be working."),
+    );
+    expect(el.shadowRoot!.activeElement).toBe(review(el));
+  });
   it("returns focus to the selected backup when switching fails", async () => {
     const view = approvedView();
     const newer = {

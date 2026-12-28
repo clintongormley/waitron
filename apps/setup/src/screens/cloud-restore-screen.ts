@@ -24,6 +24,7 @@ import type { RestoreCheckBackDetail, RestoreCheckConfirmedDetail } from "./rest
 import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
+import { backupLimit, moreBackups } from "../widgets/drive-backups.js";
 import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -42,8 +43,6 @@ export interface CloudRestoreRetry extends CloudRestoreConfirmation {
   /** The refusal is one the check page answers, so the copy is reviewed again by itself. */
   reviewAgain: boolean;
 }
-
-const pageSize = 5;
 
 @customElement("setup-cloud-restore-screen")
 export class SetupCloudRestoreScreen extends LitElement {
@@ -70,7 +69,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       fieldset {
         margin-block: var(--wt-space-4);
       }
-      .backup-choices ul {
+      .backup-choices ul:last-child {
         margin-block-end: 0;
       }
       .where {
@@ -107,7 +106,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  @state() private limit = pageSize;
+  #limit = backupLimit(-1);
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
   private readonly feedback = new FormFeedback(this);
@@ -157,9 +156,11 @@ export class SetupCloudRestoreScreen extends LitElement {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
     if (changed.has("view")) {
-      if (changed.get("view")?.requestId !== this.view?.requestId) this.limit = pageSize;
       const selected = this.view?.points?.findIndex((p) => p.id === this.view?.point?.id) ?? -1;
-      this.limit = Math.max(this.limit, Math.ceil((selected + 1) / pageSize) * pageSize);
+      this.#limit = backupLimit(
+        selected,
+        changed.get("view")?.requestId === this.view?.requestId ? this.#limit : undefined,
+      );
     }
     const binding = this.#currentApprovalBinding();
     if (binding !== this.#approvalBinding) {
@@ -196,11 +197,17 @@ export class SetupCloudRestoreScreen extends LitElement {
       const root = this.shadowRoot!;
       // Chromium 160 leaves focus on a just-disabled control for a frame or two before <body>.
       if (document.activeElement === document.body || root.activeElement?.matches(":disabled")) {
-        (
-          this.#chosenCopy ??
-          root.querySelector<HTMLElement>("[name=backup-copy]:enabled") ??
-          root.querySelector<HTMLElement>("[data-test=open-cloud]")
-        )?.focus();
+        if (this.#return.returned) {
+          const review = root.querySelector<LitElement>("[data-test=review]");
+          void review?.updateComplete.then(() => {
+            if (document.activeElement === document.body) review.focus();
+          });
+        } else
+          (
+            this.#chosenCopy ??
+            root.querySelector<HTMLElement>("[name=backup-copy]:enabled") ??
+            root.querySelector<HTMLElement>("[data-test=open-cloud]")
+          )?.focus();
       }
     }
     if (changed.has("invalidField") && this.#keyRefusal !== undefined) {
@@ -323,7 +330,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
-    const visible = choices?.slice(0, this.limit);
+    const visible = choices?.slice(0, this.#limit);
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
@@ -427,25 +434,15 @@ export class SetupCloudRestoreScreen extends LitElement {
                               </li>`,
                           )}
                         </ul>
-                        ${
-                          visible.length < choices!.length
-                            ? html`<wt-button
-                                class="more"
-                                data-test="show-more"
-                                variant="ghost"
-                                size="sm"
-                                ?disabled=${selectionLocked}
-                                @click=${async () => {
-                                  this.limit += pageSize;
-                                  await this.updateComplete;
-                                  this.shadowRoot!.querySelectorAll<HTMLInputElement>(
-                                    "[name=backup-copy]",
-                                  )[visible.length]?.focus();
-                                }}
-                                >${t("restore.show_more")}</wt-button
-                              >`
-                            : nothing
-                        }
+                        ${moreBackups(
+                          this,
+                          choices!.length,
+                          visible.length,
+                          selectionLocked,
+                          (limit) => {
+                            this.#limit = limit;
+                          },
+                        )}
                       </fieldset>`
                     : choices && !this.retryRead
                       ? emptyReadMessage(t("cloud_restore.no_checked_copies"))
