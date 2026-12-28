@@ -22,7 +22,7 @@ export function activeServiceZones(tx: Transaction, affected?: SQL) {
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(affected, eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+    .orderBy(floorZones.name, floorZones.id);
 }
 
 export async function applyCounterService(

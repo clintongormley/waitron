@@ -1330,21 +1330,32 @@ describe("routing outcomes and menu readiness", () => {
 });
 
 describe("service zone name refusals", () => {
-  it("creates a service zone with its requested display order and department", async () => {
+  it("lists service zones and setup issues by name despite saved positions", async () => {
     await seedFixtureVenue("Ordered zones");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
-    const input = { name: "Terrace", departmentId: department.id, displayOrder: 7 };
-    const zone = await scoped((tx) => createServiceZone(tx, input));
-    const rows = await db
-      .select({ displayOrder: floorZones.displayOrder })
-      .from(floorZones)
-      .where(eq(floorZones.id, zone.id));
-    expect(rows).toEqual([{ displayOrder: 7 }]);
-    expect(await scoped((tx) => listServiceZones(tx))).toEqual([
-      expect.objectContaining({ id: zone.id, departmentId: department.id }),
-    ]);
+    await scoped(async (tx) => {
+      const department = await createDepartment(tx, { name: "Restaurant", orderStart: "counter" });
+      const terrace = await createServiceZone(tx, {
+        name: "Terrace",
+        departmentId: department.id,
+        orderStart: "table",
+      });
+      const bar = await createServiceZone(tx, {
+        name: "Bar",
+        departmentId: department.id,
+        orderStart: "counter",
+      });
+      await tx.update(floorZones).set({ displayOrder: 7 }).where(eq(floorZones.id, bar.id));
+      expect((await listServiceZones(tx)).map((z) => [z.id, z.departmentId])).toEqual([
+        [bar.id, department.id],
+        [terrace.id, department.id],
+      ]);
+      expect(
+        (await listVenueReadiness(tx)).filter((issue) => issue.code === "zone.menu_unpublished"),
+      ).toEqual([
+        { code: "zone.menu_unpublished", zoneId: bar.id, zoneName: "Bar" },
+        { code: "zone.menu_unpublished", zoneId: terrace.id, zoneName: "Terrace" },
+      ]);
+    });
   });
 
   it("keeps a primary-key clash as an internal database error", async () => {

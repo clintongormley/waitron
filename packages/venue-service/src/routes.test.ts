@@ -1251,48 +1251,7 @@ describe("venue service management routes", () => {
     },
   );
 
-  it("saves zone placement with tied ranks and keeps untouched zones in order", async () => {
-    const fx = await fixture();
-    const [source, target, empty] = await withTransaction(db, async (tx) => [
-      await createDepartment(tx, { name: "Source" }),
-      await createDepartment(tx, { name: "Target" }),
-      await createDepartment(tx, { name: "Empty" }),
-    ]);
-    const [first, middle, last] = await withTransaction(db, async (tx) => [
-      await seedZone(tx, { name: "Alpha", departmentId: source.id, displayOrder: 2 }),
-      await seedZone(tx, { name: "Middle", departmentId: target.id, displayOrder: 2 }),
-      await seedZone(tx, { name: "Zulu", departmentId: source.id, displayOrder: 2 }),
-    ]);
-    const path = `/management-api/venue-service/zones/${last.id}`;
-    const order = () =>
-      withTransaction(db, async (tx) =>
-        (await listServiceZones(tx)).map(({ id, departmentId }) => [id, departmentId]),
-      );
-    const move = (departmentId: string, beforeZoneId: string | null) =>
-      send(fx.app, "PUT", path, fx.managerCookie, { departmentId, beforeZoneId });
-
-    expect((await move(source.id, first.id)).status).toBe(204);
-    expect(await order()).toEqual([
-      [last.id, source.id],
-      [first.id, source.id],
-      [middle.id, target.id],
-    ]);
-    expect((await move(target.id, middle.id)).status).toBe(204);
-    expect(await order()).toEqual([
-      [first.id, source.id],
-      [last.id, target.id],
-      [middle.id, target.id],
-    ]);
-    expect((await move(target.id, null)).status).toBe(204);
-    expect((await move(empty.id, null)).status).toBe(204);
-    expect(await order()).toEqual([
-      [first.id, source.id],
-      [middle.id, target.id],
-      [last.id, empty.id],
-    ]);
-  });
-
-  it("keeps the zone's department and ranks when its placement is refused", async () => {
+  it("refuses manual zone positions without changing the department", async () => {
     const fx = await settingsFixture();
     const target = await withTransaction(db, (tx) =>
       createDepartment(tx, { name: "Counter", orderStart: "counter" }),
@@ -1308,7 +1267,7 @@ describe("venue service management routes", () => {
     const path = `/management-api/venue-service/zones/${fx.zoneId}`;
     const read = () => db.select().from(floorZones).orderBy(floorZones.id);
     const before = await read();
-    for (const beforeZoneId of [fx.zoneId, inactive.id, randomUUID(), "abc"]) {
+    for (const beforeZoneId of [active.id, null, fx.zoneId, inactive.id, randomUUID(), "abc"]) {
       const refused = await send(fx.app, "PUT", path, fx.managerCookie, {
         departmentId: target.id,
         beforeZoneId,
@@ -1326,7 +1285,7 @@ describe("venue service management routes", () => {
     expect(await foreignAnchor.json()).toMatchObject({
       error: { code: "management.request_invalid", params: { field: "beforeZoneId" } },
     });
-    const move = { departmentId: target.id, beforeZoneId: active.id };
+    const move = { departmentId: target.id };
     expect((await send(fx.app, "PUT", path, fx.supervisorCookie, move)).status).toBe(403);
     const refused = await send(fx.app, "PUT", path, fx.managerCookie, move);
     expect(refused.status).toBe(409);

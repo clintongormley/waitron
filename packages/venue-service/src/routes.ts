@@ -34,7 +34,6 @@ import {
   type DepartmentEditInput,
   type ZoneServiceSettingsInput,
   configureZone,
-  reorderServiceZone,
   createServiceZone,
   createDepartment,
   listDepartments,
@@ -954,18 +953,10 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["departmentId", "beforeZoneId"]);
+        onlyKeys(body, ["departmentId"]);
         await gated(sessionId, async (tx) => {
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          if (body.beforeZoneId === undefined) {
-            await configureZone(tx, { zoneId, departmentId });
-          } else {
-            const beforeZoneId =
-              body.beforeZoneId === null
-                ? null
-                : requireBodyUuid(body.beforeZoneId, "beforeZoneId");
-            await reorderServiceZone(tx, { zoneId, departmentId, beforeZoneId });
-          }
+          await configureZone(tx, { zoneId, departmentId });
         });
         return c.body(null, 204);
       }),
