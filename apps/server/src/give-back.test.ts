@@ -1680,11 +1680,11 @@ describe("planGiveBack: goodwill and the extra", () => {
 });
 
 describe("planGiveBack: waits answer what the read shows", () => {
-  it("on a receipt AEAT refused: goodwill, the extra and the cancelled paella go back", async () => {
+  it("on a receipt AEAT refused: goodwill, the extra and the still-charged paella go back", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "33.00" }, { reader: "1.00", tip: "2.00" }]);
     const card = await tenderOf(saleId, "card");
-    const cancelId = await cancel(b, "Paella", "1", true);
+    await cancel(b, "Paella", "1", false);
     await inTx(venue, (tx) => refusedByAeat(tx, saleId));
     const view = await read(saleId);
     expect(await preview(saleId, ask("goodwill", "20.00"))).toEqual(
@@ -1696,13 +1696,10 @@ describe("planGiveBack: waits answer what the read shows", () => {
     );
     const paella = [lineOf(view, "Paella").id];
     expect(await preview(saleId, ask("dishes", "18.50", { lineIds: paella }))).toEqual(
-      planned([{ kind: "refund", amount: "18.50", way: "cash", cancellationIds: [cancelId] }]),
+      planned([{ kind: "correction", amount: "18.50", way: "cash", lineIds: paella }]),
     );
     expect(await preview(saleId, ask("dishes", "19.00", { lineIds: paella }))).toEqual(
-      planned([
-        { kind: "refund", amount: "18.50", way: "cash", cancellationIds: [cancelId] },
-        { kind: "correction", amount: "0.50", way: "cash", lineIds: [] },
-      ]),
+      planned([{ kind: "correction", amount: "19.00", way: "cash", lineIds: [] }]),
     );
     const bread = [lineOf(view, "Bread").id];
     expect(await preview(saleId, ask("dishes", "1.00", { lineIds: bread }))).toEqual(
@@ -1710,11 +1707,11 @@ describe("planGiveBack: waits answer what the read shows", () => {
     );
   });
 
-  it("on a receipt another box filed that AEAT has not answered: goodwill, the extra, the cancelled paella and a dish go back at once", async () => {
+  it("on a receipt another box filed that AEAT has not answered: goodwill, the extra, the still-charged paella and a dish go back at once", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "33.00" }, { reader: "1.00", tip: "2.00" }]);
     const card = await tenderOf(saleId, "card");
-    const cancelId = await cancel(b, "Paella", "1", true);
+    await cancel(b, "Paella", "1", false);
     await takeOver(venue);
     const view = await read(saleId);
     expect(view.choices.goodwill).toEqual({ available: true, reason: null });
@@ -1726,7 +1723,7 @@ describe("planGiveBack: waits answer what the read shows", () => {
     );
     const paella = [lineOf(view, "Paella").id];
     expect(await preview(saleId, ask("dishes", "18.50", { lineIds: paella }))).toEqual(
-      planned([{ kind: "refund", amount: "18.50", way: "cash", cancellationIds: [cancelId] }]),
+      planned([{ kind: "correction", amount: "18.50", way: "cash", lineIds: paella }]),
     );
 
     const cheesecake = lineOf(view, "Cheesecake").id;
@@ -1810,9 +1807,12 @@ describe("planGiveBack: more than one payment (D10)", () => {
       }),
     );
     expect(await preview(saleId, ask("goodwill", "47.01"))).toEqual(invalidField("amount"));
-    await cancel(b, "Paella", "1", true);
     const card = await tenderOf(saleId, "card");
     const paella = [lineOf(await read(saleId), "Paella").id];
+    recordsNeedChecking();
+    expect(await preview(saleId, ask("dishes", "17.00", { lineIds: paella, way: card }))).toEqual(
+      planned([{ kind: "refund", amount: "17.00", way: card }], { manual: true }),
+    );
     expect(await preview(saleId, ask("dishes", "18.50", { lineIds: paella, way: card }))).toEqual(
       invalidField("amount"),
     );
@@ -1846,7 +1846,7 @@ describe("readGiveBack and planGiveBack: payments this device's profile does not
   it("on a till taking neither cards nor cash, a receipt paid on a separate terminal offers nothing, with the code the preview answers", async () => {
     const b = await tab(["Paella", "Cheesecake"]);
     const saleId = await pay(b, [{ card: "25.00" }], "1.00");
-    await cancel(b, "Paella", "1", true);
+    await cancel(b, "Paella", "1", false);
     const card = await tenderOf(saleId, "card");
     const device = {
       ...till,
