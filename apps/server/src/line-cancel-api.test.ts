@@ -8,6 +8,7 @@ import { ensureFixtureJobRole, seedDeviceProfiles } from "@waitron/db/testing/se
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentSender } from "./testing/bill-payment-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -415,6 +416,28 @@ describe("the public cancellation read and command", () => {
       expect(after[key]).toEqual(before[key]);
     expect((await post(p, body)).json).toEqual(answer.json);
     expect(await frozen()).toEqual(after);
+  });
+
+  it("checks the manager PIN before locking yesterday's paid bill for one unstarted dish", async () => {
+    const p = await paidFixture();
+    const clock = await clockDayAfter(venue, p.billId);
+    vi.spyOn(venue.clock, "now").mockImplementation(() => clock.now());
+    const body = await bodyFor(p, { quantity: "1" });
+    expect(await post(p, body)).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+    });
+    watchDerivationsAndLock(venue.db, PINS.manager, () =>
+      withTransaction(venue.db, (tx) => tx.execute(sql`select 1`)),
+    );
+    const answer = await post(p, {
+      ...body,
+      approver: { personId: venue.managerId, pin: PINS.manager },
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await watchedOrder()).toEqual(["writer", "derived"]);
+    expect(watchedDerivationCount()).toBe(1);
+    expect(await cancelRows(p)).toMatchObject([{ approvedBy: venue.managerId }]);
   });
 
   async function cancelRows(p: Fixture) {

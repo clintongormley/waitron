@@ -383,27 +383,29 @@ export function mountLineCancelApi(
               { sessionId: session.sessionId, permission: "sale.refund" },
               ask.approver,
             )
-          : ask.outcome !== "remove_charge" ||
-              (ask.expectedContext.stage !== "started" && ask.preparationStarted !== true) ||
-              line === undefined
-            ? undefined
-            : await approverToCheck(
-                deps.db,
-                {
-                  orderId: line.billId,
-                  expectedEdit: ask.expectedEdit,
-                  expectedRevision: ask.expectedBillRevision,
-                  lineId,
-                  ...(ask.lineIds === undefined ? {} : { lineIds: ask.lineIds }),
-                  reasonId: ask.reasonId!,
-                  action: "cancel",
-                  quantity: ask.quantity,
-                  note: ask.note ?? null,
-                  operatorId: session.personId,
-                },
-                ask.approver,
-                requestLocale(c, deps),
-              );
+          : ask.outcome === "remove_charge" && ask.expectedContext.billStatus === "settled"
+            ? ask.approver
+            : ask.outcome !== "remove_charge" ||
+                (ask.expectedContext.stage !== "started" && ask.preparationStarted !== true) ||
+                line === undefined
+              ? undefined
+              : await approverToCheck(
+                  deps.db,
+                  {
+                    orderId: line.billId,
+                    expectedEdit: ask.expectedEdit,
+                    expectedRevision: ask.expectedBillRevision,
+                    lineId,
+                    ...(ask.lineIds === undefined ? {} : { lineIds: ask.lineIds }),
+                    reasonId: ask.reasonId!,
+                    action: "cancel",
+                    quantity: ask.quantity,
+                    note: ask.note ?? null,
+                    operatorId: session.personId,
+                  },
+                  ask.approver,
+                  requestLocale(c, deps),
+                );
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withIssuanceTransaction(
           deps.db,
