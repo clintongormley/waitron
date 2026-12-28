@@ -730,7 +730,7 @@ started. You can’t finish the table while any bill still has money owing.
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 An unserved dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
-If you lack **Take payments**, you can choose **Cancel, still charge** after the refusal. The dish
+If you lack **Take payments**, you can choose **Cancel, still charge** when you go back from the PIN screen. The dish
 stays on the bill.
 
 If you’ve already refunded some or all of a dish, you see the amount returned instead of the
@@ -743,11 +743,10 @@ Check each bill separately. A refund on one bill doesn’t pay off another.
 If there’s still money to pay, take payment or apply a discount.
 
 Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
-✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,
-**Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
-the receipt is from an earlier business day it needs **Issue corrective receipts and invoices**
-instead, and a dish you take off whose preparation has started needs
-**Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
+✕ (**Close**) leaves the table open. To take a dish off today's receipt,
+you need **Take payments**. For an earlier business day, you need **Issue corrective receipts and invoices**
+instead. If the kitchen has started the dish, you also need **Approve discounts**.
+If you lack any of these permissions, one person who has all the ones you lack enters their PIN.
 When a payment was taken in a way this device does not take, the window says
 **This device cannot refund this payment.**
 

@@ -865,6 +865,7 @@ export class FinishTable {
         ...open,
         busy: false,
         approverRights: rights,
+        allowKeepCharge: open.allowKeepCharge === true || rights.includes("payment.take"),
         approval: { authorizers, error: null },
       };
     } catch {
@@ -873,6 +874,7 @@ export class FinishTable {
           ...open,
           busy: false,
           approverRights: rights,
+          allowKeepCharge: open.allowKeepCharge === true || rights.includes("payment.take"),
           command: open.unconfirmed ? open.command : undefined,
           refusal: codeMessage("server.internal"),
         };

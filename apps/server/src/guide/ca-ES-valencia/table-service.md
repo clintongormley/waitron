@@ -740,7 +740,7 @@ no hagen començat. No pots tancar la taula mentres quede res per pagar en algun
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este
 motiu. Quan lleves tots els plats pagats, també es lleven els plats **De franc** que encara no hages servit.
 
-Si no tens **Cobra pagaments**, després del rebuig pots triar **Cancel·la, es cobra**. El plat es queda en el compte.
+Si no tens **Cobra pagaments**, en tornar de la pantalla del PIN pots triar **Cancel·la, es cobra**. El plat es queda en el compte.
 
 Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de les
 opcions. Tanca la taula i retorna la resta des del tiquet.
@@ -751,11 +751,9 @@ Revisa cada compte per separat. Una devolució en un compte no paga el que es de
 
 Si queda res per pagar, cobra l’import pendent o aplica un descompte.
 
-Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**. ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
-et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
+Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**. ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a llevar un plat et cal **Cobra pagaments**.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
-Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos
-últims permisos, una persona que tinga tots els que et falten introduïx el seu PIN.
+Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun permís, una persona que tinga tots els que et falten introduïx el seu PIN.
 Quan un pagament es va fer d’una manera que
 este dispositiu no accepta, la finestra diu **Este dispositiu no pot retornar este pagament.**
 

@@ -807,7 +807,7 @@ non comezasen na cociña. Non podes pechar a mesa mentres quede algo por pagar n
 Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece
 seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde** que aínda non serviches.
 
-Se non tes **Cobra pagamentos**, tras o rexeitamento podes escoller **Cancela e mantén o
+Se non tes **Cobra pagamentos**, ao volver da pantalla do PIN podes escoller **Cancela e mantén o
 cobramento**. O prato queda na conta.
 
 Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto das
@@ -820,11 +820,9 @@ Revisa cada conta por separado. Unha devolución nunha conta non paga o que se d
 Se queda algo por pagar, cobra o importe pendente ou aplica un desconto.
 
 Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
-Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
-precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
+Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para retirar un prato precisas **Cobra pagamentos**.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.
-Se xa empezou a preparación do prato, precisas **Aproba descontos**. Se che falta algún destes
-dous últimos permisos, unha persoa que teña todos os que che faltan introduce o seu PIN.
+Se xa empezou a preparación do prato, precisas **Aproba descontos**. Se che falta algún permiso, unha persoa que teña todos os que che faltan introduce o seu PIN.
 Se se cobrou dun xeito que
 este dispositivo non admite, a xanela indica **Este dispositivo non pode devolver este pagamento.**
 

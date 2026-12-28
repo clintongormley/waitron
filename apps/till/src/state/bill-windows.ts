@@ -73,7 +73,7 @@ export interface CancellingItem {
 }
 
 /** A single approver must hold every missing right for the dishes taken off the bill. */
-export type FinishRight = "sale.rectify" | "adjustment.approve";
+export type FinishRight = "payment.take" | "sale.rectify" | "adjustment.approve";
 
 export interface FinishingTable {
   composition: BillComposition;

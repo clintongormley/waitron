@@ -1230,7 +1230,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
-  it("says a refusal of the operator's own Take payments, which no approver can stand in for, and keeps the table open", async () => {
+  it("asks for Take payments approval to remove a charge and keeps the table open until approved", async () => {
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
@@ -1239,9 +1239,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     await choose(el, true);
     expect(finish).toHaveBeenCalledTimes(2);
-    expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(approval(el)).toBeNull();
-    expect(finishDialog(el)!.refusal).toBe("You don't have permission to take payments");
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("payment.take", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(approval(el)?.authorizers).toEqual([{ personId: "m1", displayName: "Marta" }]);
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(tableOrder(el)).not.toBeNull();
   });
 
@@ -2011,6 +2013,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ...(fired ? { preparationStarted: false } : {}),
       refundHandoff: true,
     });
+    expect(approval(el)).not.toBeNull();
+    emit(approval(el)!, "override-cancel");
+    await flush(el);
     expect(card("cancel.paid_still_charge")).not.toBeNull();
     expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe("");
     expect(card("cancel.paid_still_charge")).toMatchObject({

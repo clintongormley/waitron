@@ -598,6 +598,46 @@ describe("finishing paid food service", () => {
     return { ...one, cancellations: [...one.cancellations, ...two.cancellations] };
   }
 
+  it("records the manager who approves taking a charge off today's bill for a waiter without Take payments", async () => {
+    await letTheTillPrintReceipts(venue);
+    const p = await fixture(true, "hold", false, false, "portions");
+    const body = await confirm(p);
+    const request = {
+      ...body,
+      cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+    };
+    const held = await venue.db
+      .delete(personRoles)
+      .where(eq(personRoles.personId, venue.staffId))
+      .returning();
+    try {
+      expect(await post(p, request)).toMatchObject({
+        status: 403,
+        body: {
+          error: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+        },
+      });
+      const answer = await post(p, {
+        ...request,
+        approver: { personId: venue.managerId, pin: PINS.manager },
+      });
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      const rows = await venue.db
+        .select()
+        .from(billReopenings)
+        .where(eq(billReopenings.workingOrderId, p.billId));
+      expect(rows).toMatchObject([{ reopenedBy: venue.staffId, authorizedBy: venue.managerId }]);
+      const removed = (await snapshot(p)).adjustments.filter(
+        (row) => row.workingOrderId === p.billId,
+      );
+      expect(removed.map((row) => row.approvedBy)).toEqual(
+        request.cancellations.map(() => venue.managerId),
+      );
+    } finally {
+      await venue.db.insert(personRoles).values(held);
+    }
+  });
+
   it("requires correction approval only on yesterday's bill when finishing both days", async () => {
     await letTheTillPrintReceipts(venue);
     const yesterday = await fixture(true, "hold", false, false, "portions");

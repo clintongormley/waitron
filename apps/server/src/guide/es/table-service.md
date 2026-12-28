@@ -760,7 +760,7 @@ no haya empezado. No puedes cerrar la mesa mientras quede algo por pagar en algu
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación** que aún no hayas servido.
 
-Si no tienes **Cobrar pagos**, tras el rechazo puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
+Si no tienes **Cobrar pagos**, al volver de la pantalla del PIN puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
@@ -771,12 +771,7 @@ Revisa cada cuenta por separado. Una devolución en una cuenta no paga lo que se
 
 Si queda algo por pagar, cobra el importe pendiente o aplica un descuento.
 
-Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
-**Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
-sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
-facturas rectificativos**, y un plato que quitas cuya preparación ha
-empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
-faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
+Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para quitar un plato del ticket de hoy, necesitas **Cobrar pagos**. Si el ticket es de un día de trabajo anterior, necesitas **Emitir tickets y facturas rectificativos** en su lugar. Si cocina ya ha empezado el plato, también necesitas **Aprobar descuentos**. Si te falta algún permiso, una persona que tenga todos los que te faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
 acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su

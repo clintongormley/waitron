@@ -141,6 +141,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
+  reopeningApprover?: string | null;
   menuRegroup?: MenuRegroup;
   paymentMode?: "fixed-online-allowed";
   /** Someone the plan's approval admits ({@link approves}). */
@@ -908,7 +909,7 @@ export async function applyAdjustment(
         reduction,
         nominalValue,
         requestedBy: args.operatorId,
-        approvedBy: approved,
+        approvedBy: approved ?? args.reopeningApprover ?? null,
         note: args.note,
         preparationStarted: args.recordedPreparationStarted ?? null,
       });

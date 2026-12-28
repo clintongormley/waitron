@@ -7,7 +7,7 @@ export function finishRightLacking(error: unknown): FinishRight | undefined {
   if (code !== "authorization.not_permitted") return undefined;
   return permission === undefined || permission === "sale.rectify"
     ? "sale.rectify"
-    : permission === "adjustment.approve"
+    : permission === "adjustment.approve" || permission === "payment.take"
       ? permission
       : undefined;
 }

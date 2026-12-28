@@ -246,6 +246,7 @@ async function finish(
     dish: UnservedDish,
     outcome: "keep_charge" | "remove_charge",
     menuRegroup?: MenuRegroup,
+    reopeningApprover?: string | null,
   ) => {
     const item = byLine.get(dish.lineId)!;
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, dish.billId));
@@ -271,7 +272,7 @@ async function finish(
       },
       args.operatorId,
       attendance,
-      { fallbackLocale, menuRegroup },
+      { fallbackLocale, menuRegroup, reopeningApprover },
     );
   };
   for (const dish of dishes)
@@ -286,7 +287,7 @@ async function finish(
     let owes = false;
     for (const [billId, ticked] of reopened) {
       const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
-      await reopenBill(
+      const { authorizedBy } = await reopenBill(
         tx,
         deps,
         deviceCfg,
@@ -301,7 +302,8 @@ async function finish(
         billId,
         ticked.map((d) => [{ id: d.lineId, quantity: stringToThousandths(d.quantity) }]),
       );
-      for (const [i, dish] of ticked.entries()) await cancel(dish, "remove_charge", shares?.[i]);
+      for (const [i, dish] of ticked.entries())
+        await cancel(dish, "remove_charge", shares?.[i], authorizedBy);
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
       for (const quote of args.expectedRefunds ?? []) {
         if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
