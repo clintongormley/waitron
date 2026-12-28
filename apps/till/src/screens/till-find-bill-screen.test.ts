@@ -2352,7 +2352,11 @@ it("counts one recent match in Spanish with a single digit hour", async () => {
   await ready(el);
   await type(el, "9:15");
   await vi.waitFor(() =>
-    expect(resultCount(el)).toBe("1 resultado · últimos 1000 pagos y 1000 devoluciones"),
+    expect(resultCount(el)).toBe(
+      t("find_page.recent_mixed", "es-ES")
+        .replace("{found}", t("find_page.found_one", "es-ES"))
+        .replaceAll("{limit}", "1000"),
+    ),
   );
 });
 it("names the window for a time search within recent payments", async () => {
