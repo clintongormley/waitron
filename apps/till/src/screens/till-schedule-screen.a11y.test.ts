@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -142,10 +143,10 @@ describe.each(["light", "dark"] as const)("till-schedule-screen a11y (%s theme)"
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=cover-colleague]")!
         .error,
-    ).toBe(t("schedule.cover_colleague_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=abs-from]")!.error,
-    ).toBe(t("schedule.absence_from_required"));
+    ).toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
     await chooseOption(root.querySelector("wt-combobox[name=cover-colleague]")!, "col1");
     await el.updateComplete;

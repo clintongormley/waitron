@@ -11,6 +11,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   FormFeedback,
+  EMPTY_REQUIRED,
   draftScopeFor,
   saveActionState,
   submitOnEnter,
@@ -407,15 +408,15 @@ export class TillScheduleScreen extends LitElement {
 
   #coverErrors(): Errors {
     const errors: Errors = {};
-    if (this.coverShiftId === "") errors.fromShiftId = t("schedule.cover_shift_required");
-    if (this.coverColleagueId === "") errors.toPersonId = t("schedule.cover_colleague_required");
+    if (this.coverShiftId === "") errors.fromShiftId = EMPTY_REQUIRED;
+    if (this.coverColleagueId === "") errors.toPersonId = EMPTY_REQUIRED;
     return errors;
   }
 
   #absenceErrors(): Errors {
     const errors: Errors = {};
-    if (this.absFrom === "") errors.startsOn = t("schedule.absence_from_required");
-    if (this.absTo === "") errors.endsOn = t("schedule.absence_to_required");
+    if (this.absFrom === "") errors.startsOn = EMPTY_REQUIRED;
+    if (this.absTo === "") errors.endsOn = EMPTY_REQUIRED;
     else if (this.absFrom !== "" && this.absTo < this.absFrom) {
       errors.endsOn = t("schedule.absence_to_before_from");
     }
