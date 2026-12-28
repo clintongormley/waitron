@@ -15,7 +15,9 @@ export interface ShareListShare {
 }
 
 /** The shares of a bill, one row each, marking which are paid and whose turn it is. The marker is
- * hidden from screen readers, so a state the marker alone would show goes into `detail`. */
+ * hidden from screen readers, so a state the marker alone would show goes into `detail`.
+ *
+ * @slot current - Shown under the current share, starting in line with its name. */
 @customElement("wt-share-list")
 export class WtShareList extends LitElement {
   static override styles = [
@@ -93,6 +95,14 @@ export class WtShareList extends LitElement {
         font-variant-numeric: tabular-nums;
       }
 
+      /* A line of its own, starting where the text beside the marker does. */
+      ::slotted([slot="current"]) {
+        flex: 0 0 100%;
+        box-sizing: border-box;
+        padding-inline-start: calc(var(--wt-space-5) + var(--wt-space-2));
+        font-weight: var(--wt-font-weight-normal);
+      }
+
       li[data-state="current"] {
         background-color: var(--wt-color-surface-lifted);
         font-weight: var(--wt-font-weight-bold);
@@ -166,6 +176,7 @@ export class WtShareList extends LitElement {
               </span>
             </span>
             <span class="amount" data-amount>${share.amount}</span>
+            ${share.state === "current" ? html`<slot name="current"></slot>` : nothing}
           </li>`,
       )}
     </ol>`;

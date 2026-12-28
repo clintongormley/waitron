@@ -511,55 +511,58 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
   });
 
-  it("on a phone on its side, scrolls the paying guest's row into view above the foot, and leaves one already in view", async () => {
-    await page.viewport(844, 390);
-    onTestFinished(() => page.viewport(414, 896));
-    const el = await onPhone();
-    const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
-    el.quoteContext = "table bill";
-    await choose(el, "share");
-    await splitAmong(el, 5);
-    await quoted(el, quotes, "14.66");
-    const body = () =>
-      root(el)
-        .querySelector("[data-quiet-pay]")!
-        .shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
-    const paying = () =>
-      root(el)
-        .querySelector("wt-share-list")!
-        .shadowRoot!.querySelector<HTMLElement>('li[aria-current="step"]')!;
-    expect(body().scrollTop).toBe(0);
+  it.each([
+    ["on its side", 844, 390, 5, "14.66"],
+    ["held upright", 390, 844, 12, "6.00"],
+  ] as const)(
+    "on a phone %s, scrolls the paying guest's row into view above the foot, and leaves one already in view",
+    async (_held, width, height, guests, share) => {
+      await page.viewport(width, height);
+      onTestFinished(() => page.viewport(414, 896));
+      const el = await onPhone();
+      const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+      el.quoteContext = "table bill";
+      await choose(el, "share");
+      await splitAmong(el, guests);
+      await quoted(el, quotes, share);
+      const body = () =>
+        root(el)
+          .querySelector("[data-quiet-pay]")!
+          .shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
+      const paying = () =>
+        root(el)
+          .querySelector("wt-share-list")!
+          .shadowRoot!.querySelector<HTMLElement>('li[aria-current="step"]')!;
+      expect(body().scrollTop).toBe(0);
 
-    const paid: BillPaymentView[] = [];
-    for (const [n, received, outstanding] of [
-      [1, "14.66", "58.64"],
-      [2, "29.32", "43.98"],
-      [3, "43.98", "29.32"],
-      [4, "58.64", "14.66"],
-    ] as const) {
-      paid.push({ ...payment(`p${n}`, "14.66"), shareOf: 5 });
-      await chargeThenNext(
-        el,
-        quotes,
-        "14.66",
-        { received, outstanding, payments: [...paid] },
-        { change: null, paymentId: `p${n}` },
-      );
-    }
-    expect(payTopBar(el).heading).toBe("Guest 5 of 5");
+      const paid: BillPaymentView[] = [];
+      for (let n = 1; n < guests; n += 1) {
+        const received = (Number(share) * n).toFixed(2);
+        const outstanding = (73.3 - Number(received)).toFixed(2);
+        paid.push({ ...payment(`p${n}`, share), shareOf: guests });
+        await chargeThenNext(
+          el,
+          quotes,
+          share,
+          { received, outstanding, payments: [...paid] },
+          { change: null, paymentId: `p${n}` },
+        );
+      }
+      expect(payTopBar(el).heading).toBe(`Guest ${guests} of ${guests}`);
 
-    await expect.poll(() => body().scrollTop).toBeGreaterThan(0);
-    const row = paying().getBoundingClientRect();
-    const visible = body().getBoundingClientRect();
-    const footTop = root(el).querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
-    expect(row.top).toBeGreaterThanOrEqual(visible.top);
-    expect(row.bottom).toBeLessThanOrEqual(Math.min(visible.bottom, footTop) + 0.5);
+      await expect.poll(() => body().scrollTop).toBeGreaterThan(0);
+      const row = paying().getBoundingClientRect();
+      const visible = body().getBoundingClientRect();
+      const footTop = root(el).querySelector(".quiet-pay-footer")!.getBoundingClientRect().top;
+      expect(row.top).toBeGreaterThanOrEqual(visible.top);
+      expect(row.bottom).toBeLessThanOrEqual(Math.min(visible.bottom, footTop) + 0.5);
 
-    body().scrollTop = 0;
-    el.requestUpdate();
-    await settle(el);
-    expect(body().scrollTop).toBe(0);
-  });
+      body().scrollTop = 0;
+      el.requestUpdate();
+      await settle(el);
+      expect(body().scrollTop).toBe(0);
+    },
+  );
 
   it.each([
     [

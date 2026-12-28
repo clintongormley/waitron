@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import {
   compareDecimal,
   decimal,
@@ -9,6 +9,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import type { ShareListShare } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-share-list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -84,20 +85,43 @@ function sharesInTurn(left: Decimal, n: number): Decimal[] {
   return shares;
 }
 
-/** Every guest of the split: the record's guests, this one with `paying`, then the rest's shares of
- * what is left. */
+/** The tip under the paying guest's share, `busy` while it cannot be changed. */
+export interface ShareTip {
+  amount: string;
+  busy: boolean;
+  change: () => void;
+}
+
+const tipRow = ({ amount, busy, change }: ShareTip): TemplateResult =>
+  html`<div slot="current" class="share-tip" data-share-tip>
+    <span>${t("bill_pay.tip")}</span>
+    <span class="share-tip-amount">${money(amount)}</span>
+    <wt-button
+      variant="ghost"
+      data-share-tip-change
+      aria-label=${t("bill_pay.change_tip")}
+      .disabled=${busy}
+      @click=${change}
+      >${t("invoice.pay_change")}</wt-button
+    >
+  </div>`;
+
+/** Every guest of the split: the record's guests, this one with `paying` and any `tip` under it,
+ * then the rest's shares of what is left. */
 export function shareList(
   run: ShareRun,
   stillToPay: number,
   paying: string,
   outstanding: string,
   detail?: "split_equally.next",
+  tip?: ShareTip,
 ): TemplateResult {
   const rest = sharesInTurn(decimal(outstanding), stillToPay).slice(1);
   return html`<wt-share-list
     .label=${t("split_equally.shares")}
     .shares=${shareRows(run.paid, paying, rest, detail)}
-  ></wt-share-list>`;
+    >${tip === undefined ? nothing : tipRow(tip)}</wt-share-list
+  >`;
 }
 
 /** Whether the bill holds money the record's guests did not pay, such as a payment taken on

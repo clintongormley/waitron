@@ -51,6 +51,31 @@ test("marks only the current share as the current step", async () => {
   expect(rows(el).map((row) => row.li.getAttribute("aria-current"))).toEqual([null, "step", null]);
 });
 
+test("shows what is slotted as current on a line of its own under the paying guest's share only", async () => {
+  const el = await list();
+  const given = document.createElement("div");
+  given.slot = "current";
+  given.textContent = "Tip";
+  el.append(given);
+  const [, current] = rows(el);
+  const row = given.assignedSlot!.closest("li");
+  expect(row).toBe(current!.li);
+  expect(getComputedStyle(given).fontWeight).toBe("400");
+  const words = document.createRange();
+  words.selectNodeContents(given);
+  const name = current!.name.getBoundingClientRect();
+  const amount = current!.amount.getBoundingClientRect();
+  expect(words.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+  expect(given.getBoundingClientRect().right).toBeCloseTo(amount.right, 0);
+  expect(given.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    current!.detail.getBoundingClientRect().bottom,
+  );
+
+  el.shares = SHARES.filter(({ state }) => state !== "current");
+  await el.updateComplete;
+  expect(given.assignedSlot).toBeNull();
+});
+
 test("hides every marker from screen readers, and only a paid share's holds a check", async () => {
   const el = await list();
   const markers = rows(el).map((row) => row.marker);
