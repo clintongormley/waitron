@@ -5532,7 +5532,13 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     });
     const screen = await cloudBack(el, await sendCloud(el));
     await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
+    expect(inCloudCheck(el, "[data-test=restore]")).toBeNull();
+    await userEvent.click(
+      inCloudCheck(el, "[data-test=main]").shadowRoot!.querySelector("button")!,
+    );
     expect(cloudTicks(el)).toEqual([true, true, true]);
+    await userEvent.click(inCloudCheck(el, "[data-test=back]"));
+    expect(inCloudCheck(el, "[data-test=spare]")).not.toBeNull();
     await userEvent.click(inCloudCheck(el, "[data-test=back]"));
     await vi.waitFor(() => expect(cloudCheckOf(el)).toBeNull());
     await screen.updateComplete;

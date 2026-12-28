@@ -11,7 +11,7 @@ import { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { localTime, setLocale, t as say } from "./i18n/t.js";
 import { masterKeyFieldWords } from "./i18n/master-key-words.js";
-import { catalogues } from "./i18n/strings.js";
+import { initialOwnerWords } from "./i18n/initial-owner-strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
 import { initial } from "../test/first-setup-browser.js";
 import {
@@ -23,7 +23,6 @@ import {
   chooseDriveFile,
   cleanupWidgets,
   confirmCheckPage,
-  coveredFrom,
   driveChoice,
   enterBucket,
   fakeDriveList,
@@ -136,49 +135,25 @@ it.each([
     api.previewRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId }),
     );
-    const tickOf = () =>
-      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
-      null;
-    const press = () =>
-      checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-    await expect.poll(() => api.restore.mock.calls.length).toBe(1);
-    await expect.poll(tickOf).not.toBeNull();
-    const first = checkPage(app)!;
-    expect(checkTicks(first)).toEqual([true, true, true]);
-    expect(tickOf()!.checked).toBe(false);
-    expect(first.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
-    expect(await checkBottom(first)).toBe(
-      "The replacement box is not confirmed as switched off for good.",
-    );
-    await expect
-      .poll(() => first.shadowRoot!.activeElement)
-      .toBe(first.shadowRoot!.querySelector("[data-test=successor-heading]"));
-    await expect
-      .poll(() => {
-        const question = tickOf()!.closest(".old-box-question")!.getBoundingClientRect();
-        return question.top >= 0 && question.bottom <= coveredFrom(first);
-      })
-      .toBe(true);
-    expect(window.scrollY).toBeGreaterThan(0);
-    expect(first.shadowRoot!.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(false);
-    press();
-    await first.updateComplete;
-    expect(await checkBottom(first)).toBe("1 field is not valid.");
-    expect(api.restore).toHaveBeenCalledOnce();
-
-    tickOf()!.click();
-    await first.updateComplete;
-    press();
-    await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-    await expect.poll(() => checkPage(app) !== null && checkPage(app) !== first).toBe(true);
-    await expect.poll(tickOf).not.toBeNull();
-    const second = checkPage(app)!;
-    expect(checkTicks(second)).toEqual([true, true, true]);
-    expect(tickOf()!.checked).toBe(false);
-
-    tickOf()!.click();
-    await second.updateComplete;
-    press();
+    for (const count of [1, 2]) {
+      await expect.poll(() => api.restore.mock.calls.length).toBe(count);
+      await expect
+        .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=main]") ?? null)
+        .not.toBeNull();
+      const check = checkPage(app)!;
+      expect(inPage(check, "restore")).toBeNull();
+      expect(inPage(check, "spare")).not.toBeNull();
+      expect(await checkBottom(check)).toBe("");
+      await expect
+        .poll(() => check.shadowRoot!.activeElement)
+        .toBe(inPage(check, "successor-heading"));
+      inPage(check, "main")!.click();
+      await check.updateComplete;
+      expect(checkTicks(check)).toEqual([true, true, true]);
+      expect(await checkBottom(check)).toBe("");
+      expect(api.restore).toHaveBeenCalledTimes(count);
+      inPage(check, "restore")!.click();
+    }
     await expect.poll(() => api.restore.mock.calls.length).toBe(3);
     const context = {
       selectedSourceId: RESTORABLE_PREVIEW.sourceId,
@@ -206,15 +181,12 @@ it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
     api.previewRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
     );
-    const question = () =>
-      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
-      null;
-    await expect.poll(question).not.toBeNull();
-    expect(question()!.checked).toBe(false);
-    const words = catalogues[locale]!["shell.restore.successor_unconfirmed"];
-    expect(words).toBeTruthy();
-    expect(words).not.toBe(shellEn["shell.restore.successor_unconfirmed"]);
-    expect(await checkBottom(checkPage(app)!)).toBe(words);
+    const words = initialOwnerWords(locale).anotherBox;
+    expect(words).not.toBe(initialOwnerWords("en-GB").anotherBox);
+    await expect
+      .poll(() => checkPage(app)?.shadowRoot!.querySelector("h1")?.textContent?.trim())
+      .toBe(words);
+    expect(await checkBottom(checkPage(app)!)).toBe("");
   },
 );
 
@@ -707,14 +679,14 @@ it("a location send refused because a replacement was not confirmed off returns 
     structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
   );
   const check = await returnedLocationCheck(app, form);
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(await checkBottom(check)).toBe(
-    "The replacement box is not confirmed as switched off for good.",
-  );
+  expect(inPage(check, "restore")).toBeNull();
+  expect(await checkBottom(check)).toBe("");
   await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
   expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
-  inPage(check, "successor-gone")!.click();
+  inPage(check, "main")!.click();
   await check.updateComplete;
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(await checkBottom(check)).toBe("");
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
   expect(bucketSends(api)[1]!.recoveryContext.successorGone).toBe(true);
@@ -1118,13 +1090,13 @@ it("a Cloud send refused because a replacement was not confirmed off returns to 
     structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
   );
   const check = await returnedCloudCheck(app, form);
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(await checkBottom(check)).toBe(
-    "The replacement box is not confirmed as switched off for good.",
-  );
+  expect(inPage(check, "restore")).toBeNull();
+  expect(await checkBottom(check)).toBe("");
   await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
-  inPage(check, "successor-gone")!.click();
+  inPage(check, "main")!.click();
   await check.updateComplete;
+  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(await checkBottom(check)).toBe("");
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
   expect(cloudCredentials(api)[1]!.recoveryContext.successorGone).toBe(true);

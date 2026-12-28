@@ -10,7 +10,6 @@ import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import {
   checkPreview as preview,
   cleanupWidgets,
-  coveredFrom,
   fakeRecoveryBox,
   expectRestoreReveals,
   mountWithLeave,
@@ -1589,7 +1588,7 @@ it("with no refusal about it, the replacement's question does not take the focus
   );
 });
 
-it("a replacement the box found unconfirmed at the send takes the cursor to its heading, its tick unmarked, with Restore still usable", async () => {
+it("a replacement the box found unconfirmed at the send takes the cursor to its heading, with Restore hidden until Main", async () => {
   await phoneScreen(600);
   const { el } = await mount({
     kept: true,
@@ -1601,16 +1600,18 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(el.shadowRoot!.activeElement).toBe(heading);
-  expect(successorTick(el).checked).toBe(false);
-  expect(errorUnder(successorTick(el))).toBeUndefined();
+  expect(successorTick(el)).toBeNull();
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  for (const choice of ["spare", "main"]) {
+    const row = q(el, `[data-test=${choice}]`)!.getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(0);
+    expect(row.bottom).toBeLessThanOrEqual(
+      Math.min(innerHeight, q(el, "wt-form-actions")!.getBoundingClientRect().top),
+    );
+  }
+  await press(el, "main");
   expect(restoreDisabled(el)).toBe(false);
-  expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
-  await expect
-    .poll(() => {
-      const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
-      return question.top >= 0 && question.bottom <= coveredFrom(el);
-    })
-    .toBe(true);
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("a page that came back for another reason, with a replacement to confirm, opens on its title", async () => {

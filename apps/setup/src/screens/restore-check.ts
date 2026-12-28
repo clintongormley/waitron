@@ -254,16 +254,15 @@ export class SetupRestoreCheck extends LitElement {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     }
     if (changed.has("preview")) {
-      this.recheck = this.copyChanged || (this.mainFor !== undefined && !this.#main);
-      const opensOnSuccessor =
-        !this.#main && this.successorRefused && this.preview?.successorNodeId !== undefined;
+      this.recheck =
+        this.copyChanged || this.successorRefused || (this.mainFor !== undefined && !this.#main);
       this.#oldBoxPrompt.review(this.preview, {
         main: this.#main || this.recheck,
-        focusQuestion: opensOnSuccessor,
+        focusQuestion: false,
       });
-      if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
-      // The old-box question takes the focus only when no message came with it.
-      else if (!opensOnSuccessor && (!this.#askingOldBox || this.errorMessage !== undefined))
+      if (this.recheck) this.#focusAfterUpdate = "h1";
+      else if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
+      else if (!this.#askingOldBox || this.errorMessage !== undefined)
         this.#focusAfterUpdate = "h1";
     }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
@@ -636,7 +635,7 @@ export class SetupRestoreCheck extends LitElement {
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()
-        : !this.copyChanged && this.feedback.shows("refusal")
+        : !this.copyChanged && !this.successorRefused && this.feedback.shows("refusal")
           ? (this.errorMessage ?? null)
           : null,
       invalidFieldsMessage(invalid),
