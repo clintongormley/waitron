@@ -315,8 +315,7 @@ export function sameAllocation(quote: TablePayQuote, b: AllocationPreview): bool
   );
 }
 
-/** The box prices a guest's share otherwise than the bill Pay last read, as somebody has since paid
- * in the phones' split: who is left, and the tip, are to be read again too. */
+/** The box prices a guest's share in the phones' split otherwise than the bill Pay last read. */
 export function splitMoved(
   balance: BillBalance | null,
   { choice }: PayDialog.PayRequest,

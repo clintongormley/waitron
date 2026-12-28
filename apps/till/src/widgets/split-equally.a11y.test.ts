@@ -55,7 +55,7 @@ describe.each(["light", "dark"] as const)("till-split-equally a11y (%s theme)", 
     const root = el.shadowRoot!;
     const minus = root.querySelector("wt-stepper")!.shadowRoot!.querySelector("[data-step='-1']")!;
     if (props.startCount === 1) expect(minus.matches(":disabled")).toBe(true);
-    if (props.busy) expect(root.querySelector<WtButton>("[data-split-start]")!.disabled).toBe(true);
+    if (props.busy) expect(root.querySelector<WtButton>("[data-split-start]")!.loading).toBe(true);
     if (props.failed) expect(root.querySelector("[data-error]")!.textContent).toBe(props.failed);
     if (props.left === "0.02") {
       const stepper = el.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;

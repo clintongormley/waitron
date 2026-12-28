@@ -344,23 +344,25 @@ export class BillPaymentChecks {
         return;
       }
       const preview = await previewPayment(api, open.billId, asked, paidEdit);
-      const moved = quote !== undefined && splitMoved(open.balance, asked, preview);
-      if (moved) await this.host.payResults.rereadBillPaying(open.id, open.billId);
+      // Read after the price, so a phone that paid before or after it is seen.
+      const split = quote && asked.choice.kind === "share" ? open.balance?.split : undefined;
+      const read = split && (await this.host.payResults.rereadBillPaying(open.id, open.billId));
       const now = this.actions.billPayingNow(open.id);
       if (now === null) return;
-      const changed = changedRefusal(asked.card?.entry === "manual");
-      const refusal = moved ? (now.refusal ?? changed) : now.refusal;
+      const moved = split && JSON.stringify(split) !== JSON.stringify(read && now.balance?.split);
+      const refusal = moved ? changedRefusal(asked.card?.entry === "manual") : null;
       const busy = quote !== undefined;
       if (
+        moved ||
         ((quote !== undefined || counterContext !== undefined) && !current()) ||
         (quote !== undefined && quote.request.context !== this.billPayQuoteContext(now))
       )
-        this.billPaying = { ...now, refusal, busy: false };
+        this.billPaying = { ...now, refusal: now.refusal ?? refusal, busy: false };
       else if (quote !== undefined && !sameAllocation(quote, preview))
         this.billPaying = {
           ...now,
           quote: replaceAllocation(quote, preview),
-          refusal: changed,
+          refusal: changedRefusal(asked.card?.entry === "manual"),
           busy: false,
         };
       else this.billPaying = { ...now, asked, preview, expectedEdit: paidEdit, busy };

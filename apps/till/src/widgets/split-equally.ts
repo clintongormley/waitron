@@ -62,7 +62,6 @@ export class TillSplitEqually extends LitElement {
   @property() left = "0.00";
   /** Whether the bill already holds money received or a card in progress. */
   @property({ type: Boolean }) taken = false;
-  /** The table's guest count, or the record's count when there is a record. */
   @property({ attribute: false }) startCount: number | null = null;
   /** The count chosen before the share's Pay was opened; set, it is where the screen starts. */
   @property({ attribute: false }) keptCount: number | null = null;
@@ -76,7 +75,6 @@ export class TillSplitEqually extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) failed = "";
 
-  /** The count chosen; the count shown and started is this held inside the limits. */
   @state() private count = 2;
 
   /** Whether the count is of the guests still to pay, not of all of them. */
@@ -193,7 +191,8 @@ export class TillSplitEqually extends LitElement {
         <wt-button
           data-split-start
           variant="primary"
-          .disabled=${this.busy || shares.length === 0}
+          .loading=${this.busy}
+          .disabled=${shares.length === 0}
           @click=${() => this.#start(shares)}
           >${fill(t("split_equally.start"), {
             guest: guest(paid + 1),
