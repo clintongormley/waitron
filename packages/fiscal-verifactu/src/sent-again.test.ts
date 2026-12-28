@@ -74,7 +74,7 @@ it.each([1241, 1243, 1256, 1288])(
     const { seeded, well, faulty } = await fault(code);
     expect(await pass(faulty, 0)).toMatchObject({ nextDueAt: at(MINUTE), recordsHalted: 0 });
     await appendPendingAlta(suite.db, seeded, 2);
-    await pass(faulty, MINUTE - 1);
+    expect(await pass(faulty, MINUTE - 1)).toMatchObject({ nextDueAt: at(MINUTE) });
     expect(await deliveries()).toEqual([`pendiente ${code}`, "aceptado"]);
     expect((await pass(well, MINUTE)).recordsSubmitted).toBe(1);
     expect(await deliveries()).toEqual(["aceptado", "aceptado"]);
@@ -177,6 +177,7 @@ it("after 4 hours the warning names the code", async () => {
   const read = async (ms: number) =>
     withTransaction(suite.db, (tx) => fiscalSubmissionDelayedSource.read({ tx, now: at(ms) }));
   await pass(faulty, 0);
+  expect(await suite.db.$count(sql`verifactu_submissions where incidencia and csv <> ''`)).toBe(1);
   const params = { count: 1, faulted: true, codigo: "1243" };
   expect(await read(4 * HOUR)).toMatchObject([{ severity: "warning", params }]);
   await pass(unreachable, 4 * HOUR);

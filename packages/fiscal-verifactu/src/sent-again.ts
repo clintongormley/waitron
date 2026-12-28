@@ -8,8 +8,7 @@ export const AGENCY_FAULT_CODES: readonly string[] = ["1241", "1243", "1256", "1
 /** True when AEAT's last answer to the delivery `envio` was a fault of its own, and it waits to be
  * sent again: `./drain.ts` clears the code once an answer is unknown. */
 export function waitsAfterAgencyFault(envio: string): SQL {
-  const e = sql.raw(envio);
-  return sql`(${e}.estado = 'pendiente' and coalesce(${e}.codigo_error, '') in ${AGENCY_FAULT_CODES})`;
+  return sql`(${sql.raw(envio)}.estado = 'pendiente' and coalesce(${sql.raw(envio)}.codigo_error, '') in ${AGENCY_FAULT_CODES})`;
 }
 
 /** True when the delivery `envio` of `record` keeps no later record of its chain waiting: it waits

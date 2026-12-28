@@ -208,7 +208,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
         deps.signal,
         sample,
       );
-      bumpNextDue(result, await nextProbeAt(deps.db, now, deps.environment));
+      bumpNextDue(result, await nextClaimOpportunity(deps.db, now, deps.environment));
     } catch (error) {
       rememberTechnicalFailure(deps.db, deps.environment, now, []);
       try {
