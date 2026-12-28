@@ -14,6 +14,7 @@ export const initialOwnerStrings = {
     settingsNeedKey: "You need the master key. It is on the first page of the recovery pack.",
     settingsUntilChoice:
       "This box cannot be used until you recover from backup or set it up again.",
+    settingsSlow: "Restarting is taking longer than expected.",
     settingsNoOther: "No other box is taking sales for this restaurant.",
     settingsRestore: "Restore settings",
     didNotStart: "Waitron did not start",
@@ -122,6 +123,7 @@ export const initialOwnerStrings = {
       "Necesitas la clave maestra. Está en la primera página del paquete de recuperación.",
     settingsUntilChoice:
       "Este servidor no se puede usar hasta que recuperes desde una copia de seguridad o lo configures de nuevo.",
+    settingsSlow: "El reinicio está tardando más de lo previsto.",
     settingsNoOther: "Ningún otro servidor registra ventas de este restaurante.",
     settingsRestore: "Restaurar los ajustes",
     didNotStart: "Waitron no ha arrancado",
@@ -237,6 +239,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   settingsNeedKey: "Necessites la clau mestra. És a la primera pàgina del paquet de recuperació.",
   settingsUntilChoice:
     "Aquest servidor no es pot fer servir fins que el recuperis des d’una còpia de seguretat o el tornis a configurar.",
+  settingsSlow: "El reinici triga més del previst.",
   settingsNoOther: "Cap altre servidor registra vendes d’aquest restaurant.",
   settingsRestore: "Restaura la configuració",
   didNotStart: "Waitron no s’ha iniciat",
@@ -334,6 +337,8 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  settingsNeedKey:
+    "Necessites la clau mestra. Està en la primera pàgina del paquet de recuperació.",
   settingsUnusable:
     "La configuració d’este servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
@@ -341,6 +346,7 @@ export const initialOwnerValencia = {
   settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
   settingsUntilChoice:
     "Este servidor no es pot fer servir fins que el recuperes des d’una còpia de seguretat o el tornes a configurar.",
+  settingsSlow: "El reinici tarda més del previst.",
   settingsNoOther: "Cap altre servidor registra vendes d’este restaurant.",
   didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
@@ -418,9 +424,10 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsNothingLost:
     "Ao restaurar a configuración non se perden as vendas, a carta nin as facturas.",
   settingsRestoreHeading: "Restaura a configuración",
-  settingsNeedKey: "Precisas a clave mestra. Está na primeira páxina do paquete de recuperación.",
+  settingsNeedKey: "Precisas a chave mestra. Está na primeira páxina do paquete de recuperación.",
   settingsUntilChoice:
     "Este servidor non se pode usar ata que o recuperes desde unha copia de seguridade ou o configures de novo.",
+  settingsSlow: "O reinicio está tardando máis do previsto.",
   settingsNoOther: "Ningún outro servidor rexistra vendas deste restaurante.",
   settingsRestore: "Restaurar a configuración",
   didNotStart: "Waitron non se iniciou",
@@ -542,8 +549,9 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   settingsRestoreHeading: "Leheneratu ezarpenak",
   settingsNeedKey: "Gako nagusia behar duzu. Berreskuratze-paketearen lehen orrian dago.",
   settingsUntilChoice:
-    "Ezin da zerbitzari hau erabili segurtasun-kopiatik berreskuratu edo berriro konfiguratu arte.",
-  settingsNoOther: "Beste zerbitzaririk ez da jatetxe honetako salmentak erregistratzen ari.",
+    "Ezin da zerbitzari hau erabili segurtasun-kopia batetik leheneratu edo berriro konfiguratu arte.",
+  settingsSlow: "Berrabiaraztea espero baino gehiago luzatzen ari da.",
+  settingsNoOther: "Beste zerbitzaririk ez da ari jatetxe honetako salmentak erregistratzen.",
   settingsRestore: "Leheneratu ezarpenak",
   didNotStart: "Waitron ez da abiarazi",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",

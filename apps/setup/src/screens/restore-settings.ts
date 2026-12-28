@@ -118,7 +118,7 @@ export class RestoreSettings {
     };
     if (this.restarting)
       return html`<p role="status">
-        <wt-spinner></wt-spinner> ${this.slow ? t("provisioning.slow") : words.continues}
+        <wt-spinner></wt-spinner> ${this.slow ? words.settingsSlow : ""}
       </p>`;
     if (host.page.protocol !== "https:")
       return html`<p>${words.secureSetup}</p>
@@ -172,6 +172,7 @@ export class RestoreSettings {
         <wt-button
           variant="primary"
           data-test="restore-settings"
+          ?disabled=${this.attempted && (!this.key || !this.checked.size)}
           ?loading=${this.sending}
           @click=${submit}
           >${words.settingsRestore}</wt-button

@@ -74,6 +74,12 @@ export class SetupRecovery {
       .recovery-write time {
         white-space: nowrap;
       }
+      wt-master-key-input + .tick-list {
+        margin-block-end: var(--wt-space-5);
+      }
+      .confirm-heading + p {
+        margin-block-start: var(--wt-space-2);
+      }
       .spare-steps {
         margin: var(--wt-space-3) 0 0;
         padding-inline-start: var(--wt-space-5);

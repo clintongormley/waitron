@@ -18,7 +18,7 @@ export function settingsSpare(locale: string) {
       title: "Cambia ao servidor de reserva",
       steps: [
         "Apaga este servidor.",
-        "Escanea o código QR do servidor de reserva cunha caixa ou un móbil da rede do restaurante.",
+        "Escanea o código QR do servidor de reserva cun punto de venda ou un móbil da rede do restaurante.",
       ],
       alternative: "Ou restaura a configuración",
       stopped: "Este servidor non se pode usar.",
@@ -28,7 +28,7 @@ export function settingsSpare(locale: string) {
       title: "Aldatu ordezko Waitron zerbitzarira",
       steps: [
         "Itzali zerbitzari hau.",
-        "Eskaneatu ordezko zerbitzariaren QR kodea jatetxeko sareko kutxa edo mugikor batekin.",
+        "Eskaneatu ordezko zerbitzariaren QR kodea jatetxearen sarera konektatutako salmenta-puntuko terminal edo mugikor batekin.",
       ],
       alternative: "Edo leheneratu ezarpenak",
       stopped: "Ezin da zerbitzari hau erabili.",

@@ -633,8 +633,7 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
   expect(root.querySelector("small.error")).toBeNull();
   const masterKey = encodeMasterKeyCode(new Uint8Array(16).fill(7));
   await typeMasterKey(el, masterKey);
-  await click(el, "restore-settings");
-  expect(root.activeElement).toBe(tick);
+  expect(q(el, "restore-settings")!.hasAttribute("disabled")).toBe(true);
   await userEvent.click(tick);
   let answer!: (response: Response) => void;
   replies.push(
@@ -657,6 +656,7 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
   await expect.poll(() => key.error).toContain("April");
   expect(root.activeElement).toBe(key);
   expect(tick.checked).toBe(true);
+  expect(q(el, "restore-settings")!.hasAttribute("disabled")).toBe(true);
   expect(key.shadowRoot!.querySelector("wt-input")!.value).toBe("");
   await typeMasterKey(el, masterKey);
   replies.push(refusal("unknown", 500));
@@ -671,6 +671,8 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
 it("offers the existing backup choices for an unusable copy after the right key", async () => {
   const { el, replies } = await damaged();
   await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+  await click(el, "restore-settings");
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("input[type=checkbox]"));
   await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
   replies.push(refusal("backup.artifact_invalid", 409));
   await click(el, "restore-settings");
@@ -697,9 +699,12 @@ it.each(["setup", "health", "recovery"])(
     const now = performance.now();
     using clock = vi.spyOn(performance, "now");
     await click(el, "restore-settings");
-    await expect.poll(() => shown(el)).toContain("This page will continue");
+    await expect.poll(() => shown(el)).toContain("The box is restarting");
+    expect(shown(el)).not.toContain("This page will continue");
     clock.mockReturnValue(now + 65000);
-    await expect.poll(() => shown(el), { timeout: 4000 }).toContain("taking longer than usual");
+    await expect
+      .poll(() => shown(el), { timeout: 4000 })
+      .toContain("Restarting is taking longer than expected.");
     expect(page.assign).not.toHaveBeenCalled();
     if (destination === "setup") {
       await expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();
@@ -736,6 +741,7 @@ it.each([true, false])(
       const key = root.querySelector("wt-master-key-input")!;
       await key.updateComplete;
       const tickList = root.querySelector(".tick-list")!;
+      expect(getComputedStyle(tickList).marginBlockEnd).toBe("24px");
       expect(tickList.getBoundingClientRect().top - key.getBoundingClientRect().bottom).toBe(16);
       await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
       await userEvent.click(root.querySelector<HTMLInputElement>("input[type=checkbox]")!);
