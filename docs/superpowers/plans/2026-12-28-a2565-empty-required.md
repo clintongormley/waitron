@@ -28,10 +28,10 @@ Start with `wt-input`, `wt-textarea`, `wt-combobox` (the picker), `wt-switch`, `
 | 2 Till | 26 | 44 | Cash, people, discounts and hours. Pay and Refund email rows. |
 | 3 Dashboard | 50 | 134 | Sign-in, accounts, equipment and backups. Table QR codes row. |
 | 4 Catalogue and purchases | 16 | 73 | Repeated fields, lists and menu rows. |
-| 5 Dashboard modules | 23 | 22 | Readers, staff, hours and bookings. Start booking work after #7612 lands. Receipt printer row. |
+| 5 Dashboard modules | 23 | 22 | Readers, staff, hours and bookings. Start booking work after #7612 lands. |
 | 6 Setup | 14 | 68 | Conditional fields, keys, files and ticks. Restore and old-box Focus rows. |
 | 7 Box | 9 | 41 | Carry on, shutdown, old-box download, recovery and print agent. |
-| 8 Fiscal · owner | included | included | Move fiscal files and their tests here, including identity conflict from PR 5. |
+| 8 Fiscal · owner | included | included | Move fiscal files and their tests here, including identity conflict and the receipt printer row. |
 
 <details>
 <summary>Lane P’s red cues and rulebook wording</summary>
@@ -60,12 +60,12 @@ Owner 29 Nov 2026 for [field look §2](../specs/2026-11-29-field-look-design.md)
 
 - [ ] Watch each new check fail on the old behaviour first. In PR 1 test the shared controls once for red, focus, required and invalid on the control or group, no error paragraph or dangling description link, button state, correction and reopening. Use Find a bill (`apps/till/src/widgets/find-bill-dialog.ts:369–382`) as the example.
 - [ ] Per form test only what counts as empty, a wrong value retaining its sentence and custom rendering. Keep wrong-password, unavailable-printer and unreadable-file refusals. Remove unused sentences in every language after checking all uses. Update affected staff guides in every language.
-- [ ] PR 1 checks `wt-invoice-recipient-fields`, `wt-invoice-email-dialog`, `cash-from`, `terminal-step` and callers, plus blank and malformed hours in `attendance-correction-dialog` and `fix-my-hours-fields` (two forms, eight test references). Update both shared guides, including `design-system.md:2733`.
+- [ ] PR 1 checks `wt-invoice-email-dialog`, `cash-from`, `terminal-step` and callers, plus blank and malformed hours in `attendance-correction-dialog` and `fix-my-hours-fields` (two forms, eight test references). Update both shared guides, including `design-system.md:2733`.
 - [ ] PR 2 separates missing cash and people from invalid values in `bill-pay-field-errors` and `till-amount-entry`. Check blank versus zero in `discount-sheet`, then `cash-pay`, `finish-table-dialog` and `till-schedule-screen`.
 - [ ] PRs 3–4 stop the marker reaching text in `printers-screen.ts:4329`, `option-list-form.ts:670` and leftover messages in `login-screen.ts:553` and `profile-screen.ts:437`. Cover hidden steps in `fresh-sign-in`, repeated forms in `payments-screen.bill-recovery`, `devices-screen`, `backup-screen.archive-destination` and rows using `widgets/form-fields.ts`.
-- [ ] PR 5 checks `booking-form`, `booking-payment-dialog.delivery` (remove “No printer is selected.” for an empty list, keep “That printer is unavailable.”), `stripe-connect-form`, `sumup-add-reader`, `staff-role-dialog` and `special-day-painter.save`. PR 6 checks `handover-screen.activate`, `restore-bucket-screen`, `restore-check` and `old-box-question`.
+- [ ] PR 5 checks `booking-form`, `stripe-connect-form`, `sumup-add-reader`, `staff-role-dialog` and `special-day-painter.save`. PR 6 checks `handover-screen.activate`, `restore-bucket-screen`, `restore-check` and `old-box-question`.
 - [ ] PR 7 follows `login-screen.ts:701`. On the first code prompt in Carry on, the restricted page (`restricted-page.ts:293`) and the old-box page, reveal and focus the empty authenticator field without red or a sentence. Drop “An authenticator code or recovery code is required.” A blank turns red only on submission. Keep a wrong code’s sentence. When either code will do, mark both if both are empty. Check actual controls in `guide-pages`, `waiting-start`, `boot.stop-mark`, `restricted-page` and `old-box-data-page`, independent of CSS and error IDs. Keep Stop, autofocus and retry without scripts. Check Start again, four password prompts and the print agent URL.
-- [ ] PR 8 marks both identity conflict switches as required and removes “Both confirmations are required.” as their spoken description (`conflict-recovery.ts:463–483`). Check `invoice-details-screen.save-state` and the actual field in `start-clock-waiting-page`. Leave filing and payment behaviour unchanged.
+- [ ] PR 8 keeps `wt-invoice-recipient-fields`, its labels, translations and caller tests together (watcher, 28 Dec 10:57). In `booking-payment-dialog.delivery`, remove “No printer is selected.” for an empty list and keep “That printer is unavailable.” PR 8 marks both identity conflict switches as required and removes “Both confirmations are required.” as their spoken description (`conflict-recovery.ts:463–483`). Check `invoice-details-screen.save-state` and the actual field in `start-clock-waiting-page`. Leave filing and payment behaviour unchanged.
 - [ ] Run named and changed suites singly with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 <file>` and check counts. For lane P show every table row after an empty press at 390 px in English and Galician, light and dark, plus a two-line tick and switch. Check a tick and bar in contrast mode. Check custom layouts at 390 and 1280 px in both themes, English and Spanish, plus Galician where text wraps.
 - [ ] Include `Design rule change:` in each PR, including any missed example. After lane P passes it, request landing from the watcher naming the section. The watcher routes PR 8 to the owner.
 
@@ -106,23 +106,24 @@ files:
 - packages/ui/src/components/wt-price-input*.ts
 - packages/ui/src/components/wt-master-key-input*.ts
 - packages/ui/src/components/wt-delivery-choice*.ts
-- packages/ui/src/components/wt-invoice-recipient-fields*.ts
 - packages/ui/src/components/wt-invoice-email-dialog*.ts
-- packages/ui/src/components/invoice-recipient-labels*.ts
 - packages/ui/src/bill-money/cash-from*.ts
 - packages/ui/src/bill-money/terminal-step*.ts
 - packages/ui/src/bill-money/way-lines*.ts
 - packages/ui/src/i18n/bill-money-strings*.ts
 - packages/workforce/src/hours-ui/attendance-correction-dialog*.ts
+- packages/workforce/src/hours-ui/correction-draft.ts
 - packages/workforce/src/hours-ui/fix-my-hours-fields.ts
 - packages/workforce/src/hours-ui/strings.ts
 - apps/till/src/screens/till-find-bill-screen.test.ts
 - apps/till/src/widgets/give-back-dialog.test.ts
+- apps/till/src/widgets/give-back-dialog.a11y.test.ts
+- apps/till/src/i18n/strings.test.ts
+- apps/till/src/i18n/strings/corrections.ts
 - apps/till/src/widgets/give-back-under-way.test.ts
 - apps/till/src/widgets/bill-refund-dialog.test.ts
 - apps/till/src/widgets/booking-difference-refund.test.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.test.ts
-- packages/bookings/src/dashboard/booking-payment-actions*.test.ts
 ```
 
 ### 2 · Till
@@ -235,7 +236,6 @@ tests: 60-130
 files:
 - DESIGN.md
 - packages/bookings/src/dashboard/booking-form*.ts
-- packages/bookings/src/dashboard/booking-payment-dialog*.ts
 - packages/bookings/src/dashboard/strings.ts
 - packages/payments-stripe/src/dashboard/stripe-connect-form*.ts
 - packages/payments-stripe/src/dashboard/stripe-add-reader*.ts
@@ -319,9 +319,17 @@ files:
 
 ```
 Land-check:
-product: 35-70
-tests: 40-75
+product: 50-100
+tests: 65-125
 files:
+- DESIGN.md
+- packages/ui/src/components/wt-invoice-recipient-fields*.ts
+- packages/ui/src/components/invoice-recipient-labels*.ts
+- apps/till/src/widgets/customer-change-screen*.test.ts
+- apps/till/src/widgets/invoice-recipient-labels.test.ts
+- packages/bookings/src/dashboard/booking-payment-actions*.test.ts
+- packages/bookings/src/dashboard/booking-payment-dialog*.ts
+- packages/bookings/src/dashboard/strings.ts
 - packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts
 - packages/fiscal-verifactu/src/dashboard/conflict-recovery*.test.ts
 - packages/fiscal-verifactu/src/dashboard/conflict-recovery-strings.ts
