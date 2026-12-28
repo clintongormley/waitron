@@ -3170,7 +3170,8 @@ async function bootServer(
     readSealingKey: async () => {
       const key = await readSealingKeyFrom(db, config.stateDir, base);
       if (key === null) return null;
-      // Rotation can put the signing key beyond this process's key ring. The copy needs only the sealed row.
+      // An empty node.db can have a complete schema. Keep the last copy unless this box has a sealed key.
+      // Rotation can put that key beyond the running process's key ring.
       const [identity] = await store.node
         .select({ id: box.nodeId })
         .from(box)

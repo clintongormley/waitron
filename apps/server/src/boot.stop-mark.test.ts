@@ -1055,7 +1055,7 @@ async function markPendingRestore(dir: string) {
 }
 
 it.each(["own signature", "foreign signature", "pending restore"])(
-  "checks a newer backup pointer without node.db (%s)",
+  "checks a newer backup pointer at startup without node.db (%s)",
   async (scenario) => {
     const { cfg, key, streamId } = await configureStartupBucket();
     const bucket = new SwitchableStore(() => new Date());
@@ -1500,13 +1500,13 @@ it.each([
         httpPort,
         start: async (env) => {
           const dir = cloud.stateDir;
-          if (mode === "pending restore" && !lost) {
-            const fail = vi
-              .spyOn(secrets, "reissueBoxLeaf")
-              .mockRejectedValue(new Error("disk full"));
-            onTestFinished(() => fail.mockRestore());
+          if (mode === "pending restore") {
+            const certificate = vi.spyOn(secrets, "reissueBoxLeaf");
+            if (lost) certificate.mockResolvedValue(undefined);
+            else certificate.mockRejectedValue(new Error("disk full"));
+            onTestFinished(() => certificate.mockRestore());
+            await markPendingRestore(dir);
           }
-          if (mode === "pending restore") await markPendingRestore(dir);
           marker = join(dir, "replaced.json");
           await mkdir(join(dir, "cloud"), { recursive: true });
           const vars = {

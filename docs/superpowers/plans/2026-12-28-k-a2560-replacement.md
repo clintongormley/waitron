@@ -18,7 +18,7 @@ Build on #7595 (`ab2e5560d0`), then rebase when it lands. Lane L reads this chan
 
    In `boot.ts` keep skipping refreshes without a master key. Otherwise check that this box has a sealed signing key before each snapshot. A missing key fails the refresh before it writes, even after startup recreates the empty file. Check that the copy still updates after credentials rotation. The running process may have the old credentials, so it must not try to decrypt the key for this check. Record the persistent backup failure in the box backlog.
 
-The watcher cleared this plan at 04:46 on 28 December with one control. Start a never-replaced box without its settings and with a newer pointer signed by another box. It must still accept sales.
+The watcher cleared the public-key check at 04:46 on 28 December with one control. Start a never-replaced box without its settings and with a newer pointer signed by another box. It must still accept sales. The presence check in step 2 replaces decryption after the branch review found that rotation blocked refreshes. The watcher cleared this change and the unfinished-restore cases at 05:16.
 
 Run before and after each fix, checking the failing assertion first and passing counts afterwards.
 
