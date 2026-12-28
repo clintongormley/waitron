@@ -699,6 +699,90 @@ describe("dashboard-box-status-screen", () => {
     expect(row?.hasAttribute("data-state")).toBe(false);
   });
 
+  it("keeps the offered version in the question until saved and refuses a replacement", async () => {
+    const offer = {
+      version: "1.5.0",
+      start: "02:00",
+      end: "04:00",
+      lastAt: "2026-10-21T03:45:00Z",
+    };
+    const pending = deferred<{ result: string }>();
+    const setBoxUpgradePermission = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "upgrade.settings_unavailable" })
+      .mockReturnValue(pending.promise);
+    const api = stubApi({ setBoxUpgradePermission }, health({ upgradeBackup: offer }), [
+      alert("upgrade.waiting", "box", { params: { reason: "backup" } }),
+    ]);
+    const { el } = await mount(api);
+    const action = () => q(el, "[data-test=upgrade-allow]");
+    expect(action()).toBeNull();
+    el.canManageUpgrades = true;
+    await el.updateComplete;
+    expect(text(action())).toBe("Upgrade without a new backup");
+    await userEvent.click(action()!);
+    const dialog = q(el, "[data-test=upgrade-question]")!;
+    expect(text(dialog)).toContain(
+      "The box upgrades to 1.5.0 at the next allowed time, between 02:00 and 04:00.",
+    );
+    expect(text(dialog)).toContain(
+      "outside it (" + formatRecentMinute(offer.lastAt) + ") may be lost.",
+    );
+    await userEvent.click(dialog.querySelector("[slot=cancel]")!);
+    expect(setBoxUpgradePermission).not.toHaveBeenCalled();
+    await userEvent.click(action()!);
+    const confirm = dialog.querySelector("[variant=danger]")!;
+    await userEvent.click(confirm);
+    expect(dialog.querySelector("wt-form-actions")!.error).toBe(
+      "The box could not confirm the save.",
+    );
+    await userEvent.click(confirm);
+    expect(confirm.hasAttribute("loading")).toBe(true);
+    expect(setBoxUpgradePermission).toHaveBeenCalledWith({ version: "1.5.0", allow: true });
+    pending.resolve({ result: "replaced" });
+    await expect
+      .poll(() => dialog.querySelector("wt-form-actions")!.error)
+      .toBe("Version 1.5.0 is no longer offered.");
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(api.getBoxHealth).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps permission visible on a refused withdrawal and hides the action during installation", async () => {
+    const offer = {
+      version: "1.5.0",
+      start: "02:00",
+      end: "04:00",
+      permission: { name: "Sam", at: "2026-10-21T03:45:00Z", reason: "busy" },
+    };
+    const pending = deferred<unknown>();
+    const api = stubApi(
+      {
+        setBoxUpgradePermission: async () => {
+          await pending.promise;
+          throw { code: "upgrade.settings_unavailable" };
+        },
+      },
+      health({ upgradeBackup: offer }),
+    );
+    const { el } = await mount(api);
+    el.canManageUpgrades = true;
+    await el.updateComplete;
+    const wait = () => q(el, "[data-test=upgrade-wait]");
+    expect(text(wait())).toBe("Wait for a backup");
+    await userEvent.click(wait()!);
+    expect(wait()!.hasAttribute("loading")).toBe(true);
+    pending.resolve(undefined);
+    await expect
+      .poll(() => text(q(el, "[data-test=row-upgrade]")))
+      .toContain("The box could not confirm the save.");
+    expect(text(q(el, "[data-test=row-upgrade]"))).toContain("Allowed by Sam");
+    vi.mocked(api.getBoxHealth).mockResolvedValue(
+      health({ upgradeBackup: { ...offer, installing: true } }),
+    );
+    api.liveData.refresh();
+    await expect.poll(wait).toBeNull();
+  });
+
   it("shows permission and the obstacle above the hours without an alert dot", async () => {
     const { el } = await mount(
       stubApi(

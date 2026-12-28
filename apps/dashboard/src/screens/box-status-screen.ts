@@ -208,6 +208,15 @@ export class BoxStatusScreen extends LitElement {
   }
 
   override updated(): void {
+    if (this.#focusUpgrade) {
+      const button = this.renderRoot.querySelector<HTMLElement>(
+        "[data-test=upgrade-" + this.#focusUpgrade + "]",
+      );
+      if (button) {
+        this.#focusUpgrade = null;
+        button.focus();
+      }
+    }
     const panel = this.#focusedRetry;
     if (panel === null) return;
     const network = panel === "network-load-error";
@@ -249,6 +258,109 @@ export class BoxStatusScreen extends LitElement {
         },
       )
       .catch(() => undefined);
+  }
+
+  @state() private upgradeQuestion: BoxHealth["upgradeBackup"];
+  @state() private deciding = false;
+  @state() private upgradeError = "";
+  @state() private replaced = false;
+  #focusUpgrade: "wait" | "allow" | null = null;
+
+  async #decideUpgrade(version: string, allow: boolean) {
+    if (this.deciding) return;
+    this.deciding = true;
+    this.upgradeError = "";
+    try {
+      const { result } = await this.api.setBoxUpgradePermission({ version, allow });
+      if (result === "replaced") {
+        this.replaced = true;
+        this.upgradeError = fill("box_status.upgrade.replaced", { version });
+      } else {
+        this.upgradeQuestion = undefined;
+        this.#focusUpgrade = allow ? "wait" : "allow";
+      }
+      this.api.liveData.refresh();
+    } catch (error) {
+      const code = codeOf(error);
+      this.upgradeError =
+        code === "upgrade.settings_unavailable"
+          ? t("box_status.upgrade_settings.save_unavailable")
+          : codeMessage(code);
+    } finally {
+      this.deciding = false;
+    }
+  }
+
+  #upgradeAction(offer: BoxHealth["upgradeBackup"], row: PartRow) {
+    if (
+      !this.canManageUpgrades ||
+      !offer ||
+      offer.installing ||
+      (!offer.permission && !row.backupFacts)
+    )
+      return nothing;
+    const wait = !!offer.permission;
+    return html`<wt-button
+      variant="secondary"
+      data-test=${wait ? "upgrade-wait" : "upgrade-allow"}
+      ?loading=${wait && this.deciding}
+      ?disabled=${this.deciding}
+      @click=${() => {
+        if (wait) void this.#decideUpgrade(offer.version, false);
+        else {
+          this.upgradeError = "";
+          this.replaced = false;
+          this.upgradeQuestion = offer;
+        }
+      }}
+      >${t(wait ? "box_status.upgrade.wait" : "box_status.upgrade.allow")}</wt-button
+    >`;
+  }
+
+  #upgradeDialog() {
+    if (!this.canManageUpgrades) return nothing;
+    const offer = this.upgradeQuestion;
+    return html`<wt-dialog
+      data-test="upgrade-question"
+      .open=${!!offer}
+      .dismissible=${!this.deciding}
+      heading=${t("box_status.upgrade.question")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.upgradeQuestion = undefined;
+        this.upgradeError = "";
+      }}
+    >
+      ${
+        offer
+          ? html`<p>
+                ${fill("box_status.upgrade.when", { version: offer.version, start: offer.start, end: offer.end })}
+              </p>
+              <p>
+                ${offer.lastAt ? fill("box_status.upgrade.risk_time", { time: boxStatusRecentTime(offer.lastAt) }) : t("box_status.upgrade.risk")}
+              </p>`
+          : nothing
+      }
+      <wt-form-actions slot="footer" .error=${this.upgradeError}>
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          ?disabled=${this.deciding}
+          @click=${() => {
+            this.upgradeQuestion = undefined;
+            this.upgradeError = "";
+          }}
+          >${t("box_status.restart.stop")}</wt-button
+        >
+        <wt-button
+          variant="danger"
+          ?disabled=${this.deciding || this.replaced}
+          ?loading=${this.deciding}
+          @click=${() => offer && void this.#decideUpgrade(offer.version, true)}
+          >${t("box_status.upgrade.confirm")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-dialog>`;
   }
 
   #upgradeEpoch = 0;
@@ -716,8 +828,9 @@ export class BoxStatusScreen extends LitElement {
             >`
       }
       <div class="name">${t(`box_status.part.${row.id}` as StringKey)}</div>
-      <div class="words">
+      <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
         ${renderBoxStatusAlertWords(row, this.canOpen)}
+        ${row.id === "upgrade" && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.disk.reclaimable.backupRunning
             ? html`<p class="aside" data-test="backup-running">
@@ -780,6 +893,7 @@ export class BoxStatusScreen extends LitElement {
       <div class="actions">
         ${outbox === null ? nothing : this.#retryAction(health)}
         ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
+        ${row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
         ${disk ? this.#freeAction(health) : nothing}
         ${row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>
@@ -1346,7 +1460,8 @@ export class BoxStatusScreen extends LitElement {
           : nothing
       }
       ${this.#renderNetwork()} ${this.#renderRestart()} ${this.#renderShutdown()}
-      ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()} ${this.#renderForgetDialog()}
+      ${this.#upgradeDialog()} ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()}
+      ${this.#renderForgetDialog()}
       <dashboard-box-wifi-dialog
         .api=${this.api}
         .blocked=${this.#networkBusy()}
