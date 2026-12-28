@@ -394,6 +394,18 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(await settleCancelledCash(venue, bill.billId, "21.00")).toEqual([{ total: -2100 }]);
   });
 
+  it("credits the entire receipt once when the last paid dishes come off", async () => {
+    const bill = await sent(["Pizza", "Burger"]);
+    expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "21.00")).status).toBe(200);
+    const request = await ask(bill.billId, bill.ids, { reasonId: venue.reasonId.houseVoid });
+    const answer = await post(request);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await settleCancelledCash(venue, bill.billId, "21.00")).toEqual([{ total: -2100 }]);
+    const settled = await everything();
+    expect(await post(request)).toEqual(answer);
+    expect(await everything()).toEqual(settled);
+  });
+
   async function paidBurgers(served: number) {
     const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
     const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);

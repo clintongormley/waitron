@@ -12,14 +12,16 @@ import {
 } from "@waitron/adjustments";
 import {
   billPayments,
+  refunds,
   sales,
+  tenders,
   withTransaction,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { persons, registerModulePermissions } from "@waitron/identity";
-import { thousandthsToDecimal } from "@waitron/shared";
+import { decimal, decimalToCents, thousandthsToDecimal } from "@waitron/shared";
 import { cancelItem, type CancelItemAsk } from "../line-cancel.js";
 import { readCancellationContext } from "../line-cancel-context.js";
 import { partyRevision } from "../parties.js";
@@ -390,7 +392,14 @@ export async function settleCancelledCash(venue: AdjustmentVenue, billId: string
     { overpaid: true, withoutPin: true },
   );
   expect(result.status, JSON.stringify(result.json)).toBe(200);
-  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect(result.json).toMatchObject({ refund: { state: "completed", appliedAmount: amount } });
+  expect(
+    await venue.db
+      .select({ applied: refunds.appliedAmount, state: refunds.state })
+      .from(refunds)
+      .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+      .where(eq(tenders.saleId, receipt!.id)),
+  ).toEqual([{ applied: decimalToCents(decimal(amount)), state: "completed" }]);
   expect(await statusOf(venue, billId)).toBe("settled");
   return venue.db
     .select({ total: sales.total })
