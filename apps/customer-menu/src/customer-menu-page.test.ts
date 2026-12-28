@@ -1217,6 +1217,24 @@ describe("Customer menu page", () => {
     expect(getComputedStyle(detailDiet).color).toBe(getComputedStyle(detail).color);
   });
 
+  it("keeps the open key heading below the section strip at 200% text", async () => {
+    await page.viewport(390, 700);
+    const root = document.documentElement;
+    const original = root.style.fontSize;
+    try {
+      root.style.fontSize = "200%";
+      const { customer } = await openMenu(publishedSections().menu, "light", true);
+      const fold = customer.shadowRoot!.querySelector("wt-disclosure")!;
+      const strip = customer.shadowRoot!.querySelector("nav")!;
+      root.scrollTop = root.scrollHeight;
+      fold.shadowRoot!.querySelector("button")!.click();
+      await fold.whenSettled();
+      expect(fold.getBoundingClientRect().top).toBeCloseTo(strip.getBoundingClientRect().bottom, 0);
+    } finally {
+      root.style.fontSize = original;
+    }
+  });
+
   it("starts each visit with the allergen and diet key closed", async () => {
     const { customer, host } = await openMenu(publishedSections().menu);
     customer.publicMenuPath = "/menu";

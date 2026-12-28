@@ -4331,7 +4331,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
         .querySelector("customer-menu-page")!
         .shadowRoot!.querySelector("[data-dish-retry]")!;
       expect(getComputedStyle(retry!.parentElement!).position).toBe("sticky");
-      await page.viewport(390, 844);
+      await page.viewport(390, 500);
       await page.getByRole("tab", { name: "Menu" }).click();
       await checkKeyClearance(".table-foot");
       await page.getByRole("tab", { name: "Our order" }).click();
@@ -8691,6 +8691,7 @@ async function checkKeyClearance(selector: string, interrupt = false) {
     return;
   }
   await fold.whenSettled();
+  expect(scroll.scrollTop).toBeGreaterThan(before);
   const bar = root.querySelector(selector)!.getBoundingClientRect();
   expect(bar.height).toBeGreaterThan(0);
   expect(fold.querySelectorAll("li")[19]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(

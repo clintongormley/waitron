@@ -728,7 +728,17 @@ export const customerMenuPageStyles = [
       flex: 1 1 max-content;
       max-width: 100%;
     }
-    .table-foot .order-bar .order-summary > span:last-child,
+    .table-foot .order-bar:not([data-bill-bar]) .order-summary {
+      flex-wrap: wrap;
+      justify-content: center;
+      overflow-wrap: normal;
+    }
+    .table-foot .order-bar:not([data-bill-bar]) .order-summary > span:first-child {
+      flex: 1 1 min-content;
+      max-width: max-content;
+      margin-inline-end: auto;
+    }
+    .table-foot .order-bar:not([data-bill-bar]) .order-summary > span:last-child,
     .detail .order-bar .order-summary {
       white-space: nowrap;
     }
