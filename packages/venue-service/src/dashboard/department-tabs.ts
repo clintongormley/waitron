@@ -1,3 +1,4 @@
+import { encodePathSegment } from "@waitron/ui";
 import type { VenueServiceView } from "./client.js";
 export type DepartmentTab =
   "details" | "service" | "tables" | "periods" | "floor-plans" | "receipt" | "transfers";
@@ -21,4 +22,8 @@ export function offeredDepartmentTabs(
     ...(receipts ? (["receipt"] as const) : []),
     ...(transfers ? (["transfers"] as const) : []),
   ];
+}
+
+export function departmentPath(departmentId: string, tab: DepartmentTab) {
+  return `/venue-operations/department/${encodePathSegment(departmentId)}${tab === "details" ? "" : `/view/${tab}`}`;
 }
