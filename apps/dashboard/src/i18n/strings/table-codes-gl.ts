@@ -27,7 +27,8 @@ export const galicianTableCodes = {
   "table_codes.settings_load_failed": "Non se puido cargar esta configuración.",
   "table_codes.link_unavailable": "Esta zona xa non está dispoñible.",
   "table_codes.menu_only": "Os códigos destas mesas só abren a carta.",
-  "table_codes.zone_paid_first": "En {zone} cóbrase antes de enviar o pedido.",
+  "table_codes.zone_paid_first":
+    "En {zone} cóbrase antes de enviar o pedido. Os clientes non poden pagar desde o móbil.",
   "table_codes.change_paid": "Cambia como se cobra en {zone}",
   "table_codes.print_title": "Imprime os códigos",
   "table_codes.all": "Todas",

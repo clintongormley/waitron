@@ -1,3 +1,4 @@
+import { phonePaymentAvailable } from "./table-payment.js";
 import { bodyId } from "./menu-request-fields.js";
 import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-approval.js";
 import { acceptTableOrder, declineTableOrder, payGuestOrder } from "./guest-send.js";
@@ -232,7 +233,14 @@ export function mountTillTableRoutes(
           .select({ id: floorZones.id })
           .from(floorZones)
           .where(and(inArray(floorZones.id, ids), ne(floorZones.tableOrdering, "off")));
-        const showsBillCodes = new Set(origin ? ordering.map((zone) => zone.id) : []);
+        const billCodes = new Set<string>();
+        if (origin) {
+          const canPay =
+            ordering.some(({ id }) => policies.get(id)?.tablePayFirst) &&
+            (await phonePaymentAvailable(tx, deps));
+          for (const { id } of ordering)
+            if (!policies.get(id)?.tablePayFirst || canPay) billCodes.add(id);
+        }
         return visible.map((zone) => {
           const state = states.get(zone.id)!;
           const layout = layouts.get(zone.id)!;
@@ -245,7 +253,7 @@ export function mountTillTableRoutes(
             layoutDue: layoutOffer(layout),
             serviceMode: policies.get(zone.id)?.serviceMode ?? null,
             ...(policies.get(zone.id)?.tablePayFirst === true ? { tablePayFirst: true } : {}),
-            ...(showsBillCodes.has(zone.id) ? { showsBillCodes: true } : {}),
+            ...(billCodes.has(zone.id) ? { showsBillCodes: true } : {}),
           };
         });
       });
@@ -918,7 +926,7 @@ export function mountTillTableRoutes(
         const ring = deps.guestRing;
         if (!origin || !ring || !isUuid(billId)) throw invalid("billId");
         const now = deps.clock.now().instant.getTime();
-        const made = await tillBillLink(tx, ring, partyId, billId, now);
+        const made = await tillBillLink(tx, ring, partyId, billId, now, deps);
         if (made === null) throw invalid("billId");
         return made;
       });

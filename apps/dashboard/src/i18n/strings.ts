@@ -1865,7 +1865,8 @@ export const en = {
   "table_codes.settings_load_failed": "These settings could not be loaded.",
   "table_codes.link_unavailable": "This zone is no longer available.",
   "table_codes.menu_only": "Codes on these tables only open the menu.",
-  "table_codes.zone_paid_first": "{zone} is paid before the order is sent.",
+  "table_codes.zone_paid_first":
+    "{zone} is paid before the order is sent. Guests cannot pay from their phones.",
   "table_codes.change_paid": "Change how {zone} is paid",
   "table_codes.print_title": "Print codes",
   "table_codes.all": "All",
@@ -7463,7 +7464,8 @@ export const es: Record<StringKey, string> = {
   "table_codes.settings_load_failed": "No se ha podido cargar esta configuración.",
   "table_codes.link_unavailable": "Esta zona ya no está disponible.",
   "table_codes.menu_only": "Los códigos de estas mesas solo abren la carta.",
-  "table_codes.zone_paid_first": "En {zone} se cobra antes de enviar el pedido.",
+  "table_codes.zone_paid_first":
+    "En {zone} se cobra antes de enviar el pedido. Los clientes no pueden pagar desde el móvil.",
   "table_codes.change_paid": "Cambiar cómo se cobra en {zone}",
   "table_codes.print_title": "Imprimir códigos",
   "table_codes.all": "Todas",

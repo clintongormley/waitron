@@ -254,6 +254,7 @@ async function openWays(...ways: ("collection" | "tables")[]) {
           replace: vi.fn(),
           watchSettings: (publish: typeof sendSettings) => {
             sendSettings = publish;
+            publish(settings());
             return () => {};
           },
           readSettings: vi.fn(),
@@ -279,8 +280,9 @@ async function openWays(...ways: ("collection" | "tables")[]) {
       sendCollection(...args);
       await drawn();
     },
-    payment: async (card: boolean) => {
-      sendSettings(settings({ card, phonePayment: true }));
+    payment: async (card: boolean | null) => {
+      if (card === null) sendSettings(null, { code: "connection.failed" });
+      else sendSettings(settings({ card, phonePayment: true }));
       await drawn();
     },
     tables: async (...args: Parameters<typeof sendTables>) => {
@@ -353,6 +355,9 @@ it("lists a pay-first zone only while phone payment works", async () => {
     "Paid before sending",
     "On",
   ]);
+  await ways.payment(null);
+  expect(ways.cells()[4]).toBe("On");
+  expect(ways.tablePanel()).toContain("Can't reach");
   await ways.payment(false);
   expect(ways.cells()[0]).toBe("Table QR codes");
   expect(ways.cells()[4]).toBe("Off");

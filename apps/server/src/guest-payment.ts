@@ -1,3 +1,4 @@
+import { paymentSendsDishes } from "./bill-payment-allergy.js";
 import type { Decimal } from "@waitron/shared";
 import type { DishSelection } from "./guest-payment-items.js";
 import type { TableDeps } from "./guest-send.js";
@@ -56,9 +57,9 @@ export async function payingPhone(tx: Transaction, visit: PaymentVisit, now: Dat
   }
   if (resolved.billId !== billId) throw new GuestPaymentRefusal(409, "bill.closed", { billId });
   if (
-    (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst &&
-    (!resolved.partyId ||
-      (await VENUE_SERVICE.readPartyAllergy(tx, resolved.partyId)).answer === null)
+    resolved.partyId &&
+    (await VENUE_SERVICE.readPartyAllergy(tx, resolved.partyId)).answer === null &&
+    (await paymentSendsDishes(tx, billId, resolved.partyId))
   )
     throw new GuestPaymentRefusal(409, "payment.not_offered");
   return resolved.phoneId;

@@ -56,9 +56,7 @@ export class TableCodesZoneDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
-      .choices {
-        text-align: center;
-      }
+
       wt-segmented-control + * {
         margin-block-start: var(--wt-space-4);
       }
@@ -228,7 +226,10 @@ export class TableCodesZoneDialog extends LitElement {
     try {
       await this.enablePayment(payment.revision);
     } catch (error) {
-      this.error = codeMessage(codeOf(error));
+      this.error =
+        codeOf(error) === "settings.out_of_date"
+          ? t("printers.venue_stale")
+          : codeMessage(codeOf(error));
       this.refused = this.permissionContinuation && refusedPermission(error);
     } finally {
       this.busy = false;
@@ -245,10 +246,16 @@ export class TableCodesZoneDialog extends LitElement {
       <div class="choices">
         <p>${fill("table_codes.zone_paid_first", { zone: name })}</p>
         ${
-          payment
-            ? html`${canOffer(payment) ? html`<wt-button variant="primary" ?loading=${this.busy} @click=${() => void this.#enable(payment)}>${t(this.refused ? "permission_sign_in.heading" : "table_codes.enable_payment")}</wt-button>` : missingPayment(payment, this.openPage)}
-                <span>${t("table_codes.or")}</span>`
-            : nothing
+          !payment
+            ? nothing
+            : canOffer(payment)
+              ? html`<wt-button
+                  variant="secondary"
+                  ?loading=${this.busy}
+                  @click=${() => void this.#enable(payment)}
+                  >${t(this.refused ? "permission_sign_in.heading" : "table_codes.enable_payment")}</wt-button
+                >`
+              : html`${missingPayment(payment, this.openPage)}<span>${t("table_codes.or")}</span>`
         }
         ${payment ? change : nothing}
       </div>

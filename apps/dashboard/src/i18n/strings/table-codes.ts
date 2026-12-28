@@ -27,7 +27,8 @@ export const catalanTableCodes = {
   "table_codes.settings_load_failed": "No s’han pogut carregar aquests paràmetres.",
   "table_codes.link_unavailable": "Aquesta zona ja no està disponible.",
   "table_codes.menu_only": "Els codis d’aquestes taules només obren la carta.",
-  "table_codes.zone_paid_first": "A {zone} es cobra abans d’enviar la comanda.",
+  "table_codes.zone_paid_first":
+    "A {zone} es cobra abans d’enviar la comanda. Els clients no poden pagar des del mòbil.",
   "table_codes.change_paid": "Canvia com es cobra a {zone}",
   "table_codes.print_title": "Imprimeix els codis",
   "table_codes.all": "Totes",

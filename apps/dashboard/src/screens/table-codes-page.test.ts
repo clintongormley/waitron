@@ -94,7 +94,7 @@ async function openPage(
     readPrinters: vi.fn(),
     printOn: vi.fn(),
     replace: vi.fn(),
-    watchSettings: () => () => {},
+    ...holding(),
     readSettings: vi.fn(),
     saveLimits: vi.fn(),
     savePayment: vi.fn(),
@@ -268,6 +268,9 @@ it("resumes the saved zone and printing when receipt email comes back", async ()
   payment(true);
   await expect.poll(state).toBe("On");
   expect(print()).toBe("Print codes…");
+  for (const publish of listeners) publish(null, { code: "connection.failed" });
+  await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+  expect(state()).toBe("On");
   payment(false);
   await expect.poll(state).toBe("Needs phone payment");
   expect(print()).toBeUndefined();
@@ -637,6 +640,16 @@ it("turns on payment from the first zone and leaves its order choice to the pers
   expect(save).not.toHaveBeenCalled();
 });
 
+it("names a changed payment setting without offering a nonexistent Save button", async () => {
+  const { button, modal } = await openZone(paidFirst, {
+    savePayment: vi.fn().mockRejectedValue({ code: "settings.out_of_date" }),
+  });
+  await userEvent.click(button("Turn on phone payment in every zone"));
+  await expect
+    .poll(() => modal()?.querySelector("wt-form-actions")?.error)
+    .toBe("These settings changed elsewhere.");
+});
+
 it("offers the missing setup in a pay-first zone", async () => {
   const { buttons, button } = await openZone(paidFirst, holding({ email: false }));
   expect(buttons().map(words)).toContain("Set up email");
@@ -662,11 +675,17 @@ it("a zone paid first says why, and offers Back and its settings", async () => {
   const opened = await openZone(paidFirst);
   const { modal, buttons, button, save } = opened;
   expect(modal()!.heading).toBe("Bar");
-  expect(words(modal()!.querySelector("p")!)).toBe("Bar is paid before the order is sent.");
+  expect(words(modal()!.querySelector("p")!)).toBe(
+    "Bar is paid before the order is sent. Guests cannot pay from their phones.",
+  );
   expect(modal()!.querySelector("wt-segmented-control")).toBeNull();
-  expect(buttons().map(words)).toEqual(["Back", "Change how Bar is paid"]);
+  expect(buttons().map(words)).toEqual([
+    "Turn on phone payment in every zone",
+    "Change how Bar is paid",
+    "Back",
+  ]);
   const settings = button("Change how Bar is paid");
-  expect(settings.variant).toBe("primary");
+  expect(settings.variant).toBe("secondary");
   expect(settings.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     paidFirst.settingsHref,
   );

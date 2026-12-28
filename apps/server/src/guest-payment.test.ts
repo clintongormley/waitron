@@ -1533,36 +1533,57 @@ it.each(["an extra on its own", "half of a single piece"])(
   },
 );
 
-it("offers Pay on a pay-first waiter bill only after the party answers about allergies", async () => {
-  const { db, venue, payer, billId, partyId, write, origin, press, emailReady } = await checkout();
-  const summary = tableSummary(payer.ring, { payment: { invoiceEmailAvailable: emailReady } });
-  const read = () =>
-    inTx(venue, (tx) => summary(tx, payer.pass, venue.clock.now().instant, billId));
-  await db
-    .update(parties)
-    .set({
-      allergyAnswer: null,
-      allergyAnsweredBy: null,
-      allergyAnsweredAt: null,
-      allergyAnsweredByCustomer: false,
-    })
-    .where(eq(parties.id, partyId));
-  await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
-  await db.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId));
-  await expect.soft(read()).resolves.toMatchObject({ table: { phonePayment: false } });
-  expect(await write(payer.pass, press, origin)).toMatchObject({
-    status: 409,
-    error: { code: "payment.not_offered" },
-  });
-  expect(await db.select().from(billPayments)).toEqual([]);
-  await inTx(venue, (tx) =>
-    VENUE_SERVICE.writePartyAllergy(tx, partyId, { answer: "none", guests: [] }, venue.operatorId),
-  );
-  await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
-  expect(await write(payer.pass, press, origin)).toMatchObject({
-    payment: { state: "waiting", amount: "20.00" },
-  });
-});
+it.each([true, false])(
+  "asks about allergies only if payment sends dishes (saved before payment: %s)",
+  async (saved) => {
+    const setup = saved ? await readyToPay() : await checkout();
+    const { db, venue, billId, partyId } = setup;
+    if ("pay" in setup) expect(await setup.pay()).toEqual({ status: 200, json: { billId } });
+    const payer = "payer" in setup ? setup.payer : { ring: setup.deps.ring, pass: setup.pass };
+    const { write, origin, press, emailReady } = phoneCheckout(
+      venue,
+      payer.ring,
+      { billId },
+      "20.00",
+      "0.00",
+    );
+    expect(await db.select().from(ticketItems)).toHaveLength(saved ? 0 : 1);
+    const summary = tableSummary(payer.ring, { payment: { invoiceEmailAvailable: emailReady } });
+    const read = () =>
+      inTx(venue, (tx) => summary(tx, payer.pass, venue.clock.now().instant, billId));
+    await db
+      .update(parties)
+      .set({
+        allergyAnswer: null,
+        allergyAnsweredBy: null,
+        allergyAnsweredAt: null,
+        allergyAnsweredByCustomer: false,
+      })
+      .where(eq(parties.id, partyId));
+    if (!saved) await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
+    await db.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId));
+    if (saved) {
+      await expect.soft(read()).resolves.toMatchObject({ table: { phonePayment: false } });
+      expect(await write(payer.pass, press, origin)).toMatchObject({
+        status: 409,
+        error: { code: "payment.not_offered" },
+      });
+      expect(await db.select().from(billPayments)).toEqual([]);
+      await inTx(venue, (tx) =>
+        VENUE_SERVICE.writePartyAllergy(
+          tx,
+          partyId,
+          { answer: "none", guests: [] },
+          venue.operatorId,
+        ),
+      );
+    }
+    await expect.soft(read()).resolves.toMatchObject({ table: { phonePayment: true } });
+    expect(await write(payer.pass, press, origin)).toMatchObject({
+      payment: { state: "waiting", amount: "20.00" },
+    });
+  },
+);
 
 it("starts Pay for the seated party after phone ordering switches Off", async () => {
   const { db, payer, write, origin, press, page } = await checkout();

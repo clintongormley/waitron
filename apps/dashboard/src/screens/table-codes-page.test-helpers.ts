@@ -95,7 +95,7 @@ export async function openPaper({
     readPrinters: async () => [],
     printOn: async (_, tables) => tables.length,
     replace: async () => {},
-    watchSettings: () => () => {},
+    ...holding(),
     readSettings: async () => settings(),
     saveLimits: async (limits) => limits,
     savePayment: async (payment) => ({ card: true, email: true, ...payment }),

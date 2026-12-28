@@ -58,14 +58,30 @@ export const takingOrders = (payment?: TableCodesPayment) => (zone: TableCodesZo
 export function watchZones(
   provider: TableCodesProvider,
   publish: Parameters<TableCodesProvider["watch"]>[0],
-  paymentChanged: (payment?: TableCodesPayment) => void,
+  paymentChanged: (payment: TableCodesPayment) => void,
+  showCard = false,
 ) {
   let stopPayment: (() => void) | undefined;
+  let latest: TableCodesView | null = null;
+  let ready = false;
   const stop = provider.watch((view, error) => {
-    if (view?.zones.some((zone) => zone.paidBeforeSending)) {
-      stopPayment ??= provider.watchSettings((settings) => paymentChanged(settings?.payment));
-    }
-    publish(view, error);
+    latest = view;
+    if (!view?.zones.some((zone) => zone.paidBeforeSending)) {
+      stopPayment?.();
+      stopPayment = undefined;
+      ready = false;
+      publish(view, error);
+    } else if (!stopPayment) {
+      // Print can only restore its selection once both the zones and payment are known.
+      stopPayment = provider.watchSettings((settings, failure) => {
+        if (!latest) return;
+        ready = !!settings;
+        if (settings) paymentChanged(settings.payment);
+        if (settings || (showCard && latest.zones.some((zone) => zone.mode !== "off")))
+          publish(latest);
+        else publish(null, failure);
+      });
+    } else if (ready) publish(view);
   });
   return () => {
     stopPayment?.();
@@ -185,6 +201,7 @@ export class TableCodesPage extends LitElement {
           (payment) => {
             this.payment = payment;
           },
+          true,
         );
       this.#stop = () => {
         stop?.();
@@ -277,6 +294,7 @@ export class TableCodesPage extends LitElement {
   };
 
   #state(zone: TableCodesZone) {
+    if (zone.paidBeforeSending && !this.payment) return "—";
     const [tone, text]: [StatusDotTone, string] = needsPayment(zone, this.payment)
       ? ["hollow", t("table_codes.needs_payment")]
       : this.#isOn(zone)

@@ -2859,7 +2859,8 @@ async function bootServer(
     isLiveWritable: () =>
       holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced,
   });
-  const routeCtx: ModuleRouteContext = {
+  type BoxRoutes = ModuleRouteContext & Required<Pick<ModuleRouteContext, "phonePaymentAvailable">>;
+  const routeCtx: BoxRoutes = {
     phonePaymentAvailable: (tx) =>
       phonePaymentAvailable(tx, {
         log,

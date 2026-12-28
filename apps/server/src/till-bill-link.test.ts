@@ -167,6 +167,16 @@ it("refuses without a sign-in", async () => {
   expect(await answer.json()).toMatchObject({ error: { code: "session.required" } });
 });
 
+it("withholds the bill code when a pay-first room can only show the menu", async () => {
+  const { partyId, billId } = await eating();
+  await v.db
+    .update(floorZones)
+    .set({ tablePayFirst: true })
+    .where(eq(floorZones.id, v.tables.zoneId));
+  expect.soft(await rooms()).toEqual([]);
+  expect(await (await ask(partyId, billId)).json()).toEqual(refused);
+});
+
 it("marks a room only while its table ordering is on and the restaurant has its online address", async () => {
   const { zoneId } = v.tables;
   expect(await rooms()).toEqual([]);

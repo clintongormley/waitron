@@ -1,3 +1,4 @@
+import { paymentSendsDishes } from "./bill-payment-allergy.js";
 import { endGuestOrders } from "./guest-approval.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 import { compareDecimal } from "@waitron/shared";
@@ -259,17 +260,19 @@ export async function tillBillLink(
   partyId: string,
   billId: string,
   now: number,
+  payment?: TablePaymentDeps,
 ) {
   const table = await currentTable(tx, partyId, "");
   if (!table) return null;
   const at = eq(diningTables.id, table.tableId);
   const [room] = await tx
-    .select({ ordering: floorZones.tableOrdering })
+    .select({ ordering: floorZones.tableOrdering, payFirst: floorZones.tablePayFirst })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
     .where(at);
   // `openBillLink` does not check this; the guest's `openBill` read does.
-  if (room!.ordering === "off") return null;
+  if (room!.ordering === "off" || (room!.payFirst && !(await phonePaymentAvailable(tx, payment))))
+    return null;
   const visit = { ...(await scanTable(tx, at))!, openedAt: now };
   const link = await signBillLink(tx, await orderingSecret(tx, ring), visit, billId);
   return "error" in (await openBillLink(tx, ring, link, now)) ? null : link;
@@ -575,7 +578,14 @@ export function tableSummary(
         }),
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
-        phonePayment: !(chosen && header.payFirst && header.askGuests) && phonePayment,
+        phonePayment:
+          phonePayment &&
+          !(
+            chosen &&
+            header.askGuests &&
+            visit.partyId &&
+            (await paymentSendsDishes(tx, chosen.billId, visit.partyId))
+          ),
       },
     };
   };
