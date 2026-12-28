@@ -105,9 +105,8 @@ run one after another, because they share `apps/till/src/till-app.ts`.
 **3. Close A1308.** Prepare the [A1306 history rewrite](backlog/ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
 and run [the till's physical power-cut test before go-live](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files).
 
-**4. Released by the hold, once A760 lands.** Build order (A446's pre-bill is not scheduled, owner
-2026-11-17):
-the handover bundles.
+**4. Handover bundles.** A760 lifted the hold (#2539). Keep this build order.
+A446’s pre-bill is unscheduled (owner, 2026-11-17).
 
 - [Finish the clock work: a check at every start and every change](backlog/box.md#bundle-finish-the-clock-work-a-check-at-every-start-and-every-change)
 - [Remaining setup and failover gaps](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
@@ -448,51 +447,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders with food still to serve remain.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
-- **A2084. Order first, place it later, and one bar on every till screen (owner, 2026-12-16).** Any
-  till can take an order before choosing where it goes; Send then asks for a table, an open bill or a
-  name. One bar (Tables for the maps, Menu, Bills for the list of open bills, More) on every screen,
-  and leaving an order parks it. All zones now shows zone rows and existing parked counter
-  orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
-  Counter baskets now park on leaving for the floor or signing out. You can see the order number
-  in the Parked list. At a counter you can pay now
-  or send the order unpaid. The counter setting picks the main button. New devices start on **Menu** even without a counter. Choose **Tables** under **This device** to change where you start.
-  With several counters and no saved counter, Send and Pay return you to a blank order
-  in the starting zone or the first selected zone. Tap **Tables** for
-  **All zones** or **Bills** for open bills by room. **Menu** starts an unplaced order even
-  with only seating or with two counters and no saved choice.
-  Opening a menu category shows its dishes together with
-  shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
-  **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.
-  On an order started without a place,
-  Send offers a free table or, where available, a collection name. At a free pay-later table, unchanged dishes
-  that can all go now send straight away. A held course or a changed price calls for a second
-  Send. At a pay-first table, Seat keeps Pay and send and shows the same warnings.
-  Sending an order started without a place to a pay-later table follows **Starts on**,
-  even without a default counter. **Menu** opens a blank order and **Tables** shows the room.
-  After the last payment on a table, a till set to **Menu** offers **New sale** on Paid.
-  The back arrow still returns to the table. The watcher’s 26 December 09:22 decision differs
-  from §5.8 of the design. You tap **New sale** to open Menu, and a till set to **Tables**
-  returns to the table instead of the room page.
-  With one counter, Menu keeps the room’s dishes and **A name** shows the counter.
-  With several counters, an order started in a room asks which counter will handle
-  collection. A changed counter price also needs a second Send. A table or counter can take
-  a dish from another menu when one offer matches the product and variant and the published
-  allergens agree. On an order, use Tables and Menu in the bar.
-  You can return to Tables while the order loads. Pay and bottom dialogs cover the bar.
-  The phone menu and More stop above it.
-  **An open bill** adds dishes to a table bill or a named order already
-  sent for collection. Earlier unsent dishes stay on the table bill. A named order’s
-  changed price needs a second Send before the dishes move.
-  A dish picked from a set menu moves with the order when the table, bill or counter has it in that set.
-  You can add a custom item only on the [Counter](superpowers/specs/2026-11-21-counter-custom-item-design.md).
-  A pay-first table with earlier unsent dishes still
-  refuses the addition, as does a named order with an allergy answer when the parked
-  order carries an allergy. Late counter rounds still need a way to confirm after
-  the dish’s menu period ends.
-  Held named counter orders are not yet a Send destination. Whether to send their own dishes too
-  remains open (Lane H, `receipts/a2110/7/held-named-probe.log`).
-  [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
-  [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
+- **A2084. Order first, place it later, and one bar on every till screen — open.**
+  Let staff confirm late counter rounds after the menu period ends. Decide how to add
+  dishes to a held named order and whether to send its held dishes too.
+  [Detail](backlog/till.md#a2084-order-first-and-the-till-bar)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
@@ -501,49 +459,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
-- **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
-  (TILL-REDESIGN-1).**
-  On the floor, turning tables, the undo notice and the tinted layout banner remain open.
-  Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
-  [A2092](superpowers/specs/2026-12-16-a2092-card-no-answer.md) checks a lost reader reply
-  for a matching whole bill, selected dishes or a part payment. If the box confirms it never
-  received the request and blocks a late charge, Pay offers all available ways to pay again.
-  Direct Counter and the older payment window keep a missing payment unconfirmed.
-  You can check a pending card on Pay and collect the rest of the bill. At the Counter, you can also check
-  the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
-  The box can record a choice to count the card as paid or take another payment after the
-  reader gives up. You can finish a table when received payments and cards counted as paid
-  cover a placed bill. When counting a card covers a bill without a receipt, the box issues
-  the receipt with the choice. The dashboard flags failed delivery and receipts waiting
-  on a switched-off printer. Table Pay and Counter show **Count as paid**
-  beside **Check again** when the box offers the choice. When the card holds the whole
-  balance, you can choose a replacement on table Pay or Counter. The box checks the
-  device’s zones before reporting a late decline or overpayment. When a counted card covers the balance,
-  Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
-  **Bills** for the same choices. Pay warns you before you replace
-  an unanswered card. After a cash replacement, **Check again** on **Paid** checks
-  the original card. On table Pay, at the Counter and in **Bills**, the receipt shows the last
-  check when available and updates when the reader answers. Reopening a bill shows the declined payment and,
-  when different, the amount still owed.
-  In **Bills**, you can choose **Split equally** or **An amount** on an unpaid bill.
-  After the first equal share, choose **Next: Guest 2** to take the next share.
-  If you leave **Check again** with **Back**, a late confirmation can still trigger a
-  [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
-  [A2229](superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
-  Check the earlier card warning for a decline that leaves the balance unchanged
-  or a part payment already counted when the bill was reopened. Check the balance
-  when you reopen Pay before the reader answers. Check which amount the list names if the
-  bill has both an unanswered send and a reader warning. Check how a decline reports a
-  change of balance after Back. Reopening the bill drops the unanswered card warning without
-  naming the declined card; check whether it should name it.
-  Selected dishes and guest shares remain in slice 4.
-  Wide Counter weighing stays inline until there is a drawing for the
-  [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
-  Bring the venue's Other card machines picker to ordinary Counter payments.
-  The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
-  a payment in another dialog, unprinted parked Counter bills (except the amount keypad) and a reader timeout
-  or a second card on a wide Counter till. The phone still offers Take the next in the old window.
-  [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md) · [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
+- **Till and handheld redesign, passes 1 and 2 (TILL-REDESIGN-1) — open.** Finish turning
+  tables, undo, the layout banner and moving deliveries with their bills. Check late card
+  replies and finish payment by item, guest shares, Counter controls and the remaining
+  uses of the old Pay window.
+  [Detail](backlog/till.md#till-and-handheld-redesign-passes-1-and-2-the-floor-the-order-the-menu-and-payment-till-redesign-1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
   December 2026). The server still needs to connect refunds to advance corrections and deliver both
@@ -993,45 +913,10 @@ Not in any track until the standalone primary is done.
   plan yet builds its path, including whose invoice series the new main box takes. A947 3b's table
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
-- **A1342: remaining returned-record facts and qualification.**
-  When staff or a guest try a card refund and SumUp already shows the whole payment returned, before
-  the refund is sent or after SumUp refuses it, Waitron refunds nothing more and from then on
-  refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale
-  if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill
-  paid over on several cards, where the amount left does not go down when SumUp returned one of
-  them, so cash from another card can give back too much; a table left open when the payment on
-  account that holds the money was the one returned; the Dashboard, which refuses that cash without
-  saying why; and Bills, which still says the money is left to refund. Fix Bills before
-  opening online ordering to restaurants (words in the
-  [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
-  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
-  `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
-  one refund, and the old box could then not return its records, because the database allows a SumUp
-  refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
-  read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
-  Correction lines, correction reprints and real-box qualification remain open. Two boxes' corrections of one receipt
-  both arrive now (A2409), and Alerts says so, as it does when both sold one
-  bill ([limits](backlog/fiscal.md#decisions-and-deliberate-limits)).
-  Question 15 on the [19 November sheet](compliance/2026-11-19-adviser-meeting.md) asks what
-  is still owed and which invoice to correct when both boxes issued one.
-  In the emergency switch test both boxes took €37 and the old box was returning €12.
-  All 26 invoices arrived. The alert keeps the amounts, but staff still have to settle the
-  difference. In Lane L’s repeat run the third box received all 26 invoices but the return
-  stayed unfinished when the second box died before the first returned its records. A sale can still exceed the byte limit even with its payments packed together.
-  A document the old box
-  made before the new box's copy but printed after it stays waiting to print in that copy (run,
-  26 December 2026), so the new box can print a second original.
-  Until #7475 (A2497) lands, a bill part-paid before an emergency switch cannot be paid on the new box
-  once the old box's receipt for it is back: 10.00 before the switch, 20.00 on the old box, then 20.00
-  here fails with a server error, because the 10.00 already stands on the old receipt
-  (`tenders.bill_payment_id`; run, 27 December 2026).
-  In server tests the new box can refund €5 against a full invoice or replacement issued only on
-  the old box. Oversized returns can still omit the dishes. Bill payments and tip history stay
-  behind. After an emergency switch, the Alerts page lists missing payments and refunds.
-  In server tests, reopening an unchanged €37 bill after a €5 refund on the old box shows
-  €32 paid and nothing due. Check the printed full invoice and the missing €9.50 overpayment
-  when correction lines return (A2473).
-  Top sellers and category sales can overstate sales after a refund on the old box (A2463).
+- **A1342. Returning records from a stopped box — open.** Fix the refund amount in Bills
+  before opening online ordering to restaurants. Decide who corrects the sale if the old
+  box never returns. Check refunds, missing records, duplicate printing, corrections,
+  reports and recovery on real boxes.
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a
@@ -1213,7 +1098,7 @@ changeover. See the [testing guide](developers/testing-guide.md#a-recent-timesta
 _Formerly parts of B9 and Track C._ Open work:
 [backlog/dependencies.md](backlog/dependencies.md).
 
-- **Clear Dependabot's stored ignore from #766 after #6625 lands.**
+- **Verify removal of Dependabot's Vitest ignore from #766.**
   [Detail](backlog/dependencies.md#dependabots-stored-ignore-from-766)
 
 - **Collapse the two TypeScript entries back into one, once typescript-eslint supports version 7.**
@@ -1282,7 +1167,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 _Formerly entries spread across the old sections._
 
 
-- **A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06).** The AEPD says erasure means blocking, then destroying (Informe 0148/2019; LOPDGDD art. 32). It adds a table, so it waits for the A1308 table hold to lift. [Detail](backlog/data-protection.md#a1405-erasing-a-persons-data-blocks-it-first-inside-the-database-owner-2026-11-06)
+- **A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06).** The AEPD says erasure means blocking, then destroying (Informe 0148/2019; LOPDGDD art. 32). Parked on 11 December until the outside advisers answer. [Detail](backlog/data-protection.md#a1405-erasing-a-persons-data-blocks-it-first-inside-the-database-owner-2026-11-06)
 
 
 - **A1077. The core table `order_group_hold_stations` has no retention row** (added by A756 PR 6;

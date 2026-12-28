@@ -232,7 +232,7 @@ per zone it polls (the counter's, and the open table's while its order shows), a
 reads the till's setup (`readTillSetup`, `apps/server/src/till-setup.ts`) to name `setupRevision`; the token check is one SHA-256 of the token on every read, with nothing
 remembered between reads.
 
-## A893. Owner review of every table state and its look, after A757 lands
+## A893. Owner review of every table state and its look
 
 **A893 (owner, 2026-10-18).** A757 is built (2026-10-22; it was to wait for the whole of A757:
 owner, relayed by the watcher, 2026-10-18); Waiter called (design §4 row 5) cannot be shown until
@@ -411,7 +411,7 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 
 - **A Quantity box in the Change dish window (a started dish's ⋮ → Change… → The kitchen can change it)** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
-  [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
+  [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look)
 - **A856. Moving and clearing share a dashed outline on the till map and a dashed edge in its list** (the
   list's: owner, 2026-12-16). Their words say which action to take.
   Settle the shared outline in the owner's look review.
@@ -1036,34 +1036,15 @@ The paid-serving cases in `line-cancel.test.ts` and `line-cancel-api.test.ts` ch
 fully and partly served dishes, prior cancellations, unchanged rows after refusal and completed
 replay after serving. The unpaid served-food case retains its separate cancellation behavior.
 
-The "native Undo served" cases in `apps/till/src/till-app-parties.test.ts` open a sent dish's ⋮
-sheet on a row of four with three served, choose Undo served, and take back two of the three. They
-check that the how-many window's −, +, Back and confirm buttons are at least 44 px wide and high and
-inside the screen, its accessibility, and the one request it sends. They cover English and Spanish,
-both themes, at 390 and 1280 px. These app checks use a controlled API boundary; server persistence and the physical-till trial
-remain separate. Serve 1 on the
-opened sent row is checked by the "serving from the opened row" cases in the same file: two of three
-served by pressing Serve 1 twice, one request a press, 44 px targets and Undo of the last press, in
-English at one width and theme, plus one Spanish count check; and, since A2311, the sheet closing
-after the last serve at 390 and 1280 px. The quantity buttons use the standard size; their previous small setting measured
-32 px high in the earlier serving cases on 2026-10-19.
+Serve 1 sends one request per press and closes the sheet after the last serve.
+Undo served lets you choose how many to take back. Keep the standard 44 px targets.
+The app checks leave server persistence and the physical till to separate trials.
 
 **2026-11-11:** [R3-owner](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-11-r3-owner-retire-recall.md)
-retires the Recall paths in the following historical test receipt.
+retires the table draft Recall paths.
 
-The [modifiers integration guide](../developers/modifiers.md#ordering-and-stored-facts) distinguishes
-fresh table-draft selections, priced on submission, from recalled sources whose modifier changes
-are saved to their existing bill rows. The 2026-10-19 documentation check ran the complete
-`draft-recall.modifiers`, `draft-recall`, `till-api.drafts` and `order-drafts.db` server suites:
-419 cases passed, including the €28.50-to-€32.50 added-extra example, invalid-choice refusals and
-submission replay. This is a check of those paths, not completion of the whole-branch prose audit.
-
-The native mixed-dish cases in `apps/till/src/till-app-drafts-bills.test.ts` open the table through the
-floor's button, then switch to Menu and back to Order. They retain the four saved dish families,
-their extras, recorded source details, placement and selection through a same-revision focus
-refresh. The checks cover English and Spanish in both themes at 360 and 390 px and scan both views
-for accessibility. Switching views sends no save, submission or takeover request. The API replies
-and sign-in are controlled; these checks do not exercise server persistence or a physical till.
+Moving between Menu and Order keeps the saved dishes, extras, sources, placement and
+selection through a same-revision refresh without saving, sending or taking over the order.
 
 The last-added strip follows a saved line's id when that order is refreshed, including weighed
 lines and lines kept separate. It clears when that id disappears or another order is loaded;
@@ -1774,7 +1755,7 @@ _2026-11-29: A556 is deleted and Waitron issues no F3; a full invoice for a past
 
 **2026-10-27 approved update (owner, about 02:01/02:05/02:12 CET).**
 Read the [authoritative addendum](../superpowers/specs/2026-10-22-a739-owner-payment-and-receipt-flow.md).
-Plan and build are approved; the driver executes inline after E/A948 #2122 lands, preserving F1
+Plan and build are approved. E/A948 (#2122) enabled F1. Preserve F1
 in every environment. (19 November 2026: None was removed by ADVISER-NO-NONE; closing the window now
 prints the receipt unless an original was emailed or sent to an A4 printer.) Dismissed Receipt / Full invoice / None means None, without pending work,
 recovery item, timer or zone fallback. Each reader's “Prints its own slip” setting
@@ -1994,7 +1975,46 @@ during implementation. Each new seating starts at Bill 1
 [Spec](../superpowers/specs/2026-10-18-a803-bills-and-tables-design.md);
 [plan](../superpowers/plans/2026-10-19-a803-bills-and-tables.md).
 
+## A2084. Order first and the till bar
+
+**Open (owner, 16 December 2026).** Decide how to confirm a late counter round after
+the dish’s menu period ends. A pay-first table with earlier unsent dishes refuses
+adding a parked order to an open bill. So does a named order with an allergy answer if the parked order carries an allergy.
+Custom items are [Counter only](../superpowers/specs/2026-11-21-counter-custom-item-design.md).
+Held named counter orders are not Send destinations. Decide whether to send their own
+dishes too (Lane H, `receipts/a2110/7/held-named-probe.log`).
+
+The watcher’s 26 December 09:22 decision differs from §5.8. After the last payment on
+a table, a till set to **Menu** offers **New sale** on Paid. Back returns to the table.
+A till set to **Tables** returns to the table instead of the room page.
+[Spec](../superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
+[implementation plan](../superpowers/plans/2026-12-16-a2084-order-first.md).
+
 ## Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment (TILL-REDESIGN-1)
+
+**Still open on the floor and at payment**
+
+On the floor, turning tables, the undo notice and the tinted layout banner remain open.
+Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
+
+[A2092](../superpowers/specs/2026-12-16-a2092-card-no-answer.md) covers lost reader replies.
+Direct Counter and the old payment window leave a missing payment unconfirmed.
+If you leave **Check again** with **Back**, a late confirmation can still trigger a
+[receipt request](../superpowers/plans/2026-12-22-a2229-guest-two.md).
+[A2229](../superpowers/plans/2026-12-21-a2229-one-pay.md) still needs payment by item.
+Check the earlier card warning for a decline that leaves the balance unchanged
+or a part payment already counted when the bill was reopened. Check the balance
+when you reopen Pay before the reader answers. Check which amount the list names if the
+bill has both an unanswered send and a reader warning. Check how a decline reports a
+change of balance after Back. Reopening the bill drops the unanswered card warning without
+naming the declined card; check whether it should name it.
+Selected dishes and guest shares remain in slice 4.
+Wide Counter weighing stays inline until there is a drawing for the
+[weighing sheet](../superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
+Bring the venue's Other card machines picker to ordinary Counter payments.
+The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
+a payment in another dialog, unprinted parked Counter bills (except the amount keypad) and a reader timeout
+or a second card on a wide Counter till. The phone still offers Take the next in the old window.
 
 **Till and handheld redesign, passes 1 and 2: the floor, the order, the menu and payment
 (TILL-REDESIGN-1).** Design decided with the owner on 26 November 2026, one picture at a time; pass

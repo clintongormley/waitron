@@ -1077,11 +1077,8 @@ The incident payloads at `:413` and `:446` retain a record ID and invoice identi
 query response or local/reported-state snapshots. An alert is a saved classification, not evidence
 of the authority's current state. Existing acknowledgement remains separate from recovery.
 
-Unchanged local checks passed: 61 fiscal cases across `reconcile.test.ts`,
-`reconcile.period.test.ts`, `acks.test.ts`, `write-path.e2e.test.ts` and `inmutabilidad.test.ts`,
-including the 20 protected cases; 64 server cases across alert, alert-API and payment-duty suites.
-They exercise fake-authority library behavior and separate alert/payment adapters. They do not
-qualify a production fiscal caller, live AEAT, a new inspection screen or persistent repair.
+The checks used a simulated authority and separate alert and payment adapters.
+They leave a production caller, live AEAT, an inspection screen and persistent repair untested.
 
 The [concrete inspection and caller-scope proposal](../superpowers/specs/2026-10-29-a1089-fiscal-reconcile-recovery-design.md)
 asks whether to plan inspection of already-recorded evidence first, keeping a live fiscal caller
@@ -1137,18 +1134,8 @@ At source revision `1b841a8ff`, the following boundaries were traced:
 | Authority | `apps/server/src/fiscal-certificate-api.ts:51` mounts a card read authorised by `fiscal.view`; `:69` mounts replacement authorised by `system.manage`. That route file mounts no separate diagnostic endpoint. |
 | Evidence | The refusal log retains reason and optional field (`packages/fiscal-verifactu/src/certificate-install.ts:170`). The HTTP refusal logging test expects the reason alone (`certificate-install.test.ts:619`). Those logged fields do not distinguish the two `check_failed` causes above. |
 
-Executed in the registered `docs/a1089-certificate-diagnosis` worktree:
-
-```sh
-pnpm --filter @waitron/fiscal-verifactu exec vitest run src/certificate-check.test.ts src/certificate-install.test.ts src/certificate-install.concurrency.test.ts
-# 3 files, 60 tests passed
-pnpm --filter @waitron/server exec vitest run src/fiscal-certificate-api.test.ts src/fiscal-certificate-api.verifactu.test.ts
-# 2 files, 21 tests passed
-```
-
-These existing tests qualify the named local fixtures, installation preservation and route
-boundaries. They do not exercise a proposed diagnostic screen, live AEAT, or a host-network
-repair. No production code or test assertion changed in this audit.
+Local certificate fixtures cover installation preservation and route boundaries.
+The diagnostic screen, live AEAT and host-network repair remain untested here.
 
 _2026-10-29 update: the owner approved the read-only build at 08:07. The
 certificate-diagnosis branch now includes the module panel, optional route,

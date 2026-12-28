@@ -4,23 +4,9 @@ The open entries are listed in [the backlog](../backlog.md), under "Replication,
 
 ## A1018. Agree and build the hosted writer stop-proof contract
 
-**Local completion audit, 14 November 2026:** A947 3b-F
-([#3172](https://github.com/clintongormley/waitron/pull/3172), main 5cdf681c05)
-adds the controlled handover and reset/rejoin emergency takeover test. Running
-`pnpm --filter @waitron/server exec vitest run src/handover-two-boxes.test.ts`
-on main 95275f0bca gives one pass and one failure: the emergency fixture at line 464 sends only the
-preview's identifier and time; the declaration API requires its source too
-(`handover-emergency-api.ts:152–155`, added by A1188 part 0, #3142).
-It returns `handover.request_invalid` for `expectedCopy.source` before activation.
-This contract mismatch still needs correction and a passing two-box run. Physical-box
-qualification remains the owner's; hosted placements remain A1188 and A1505. The earlier
-simulated-slice receipts below do not qualify those settings.
-
-**14 November fixture correction:** the test sends the complete preview copy, retaining its
-source, as the sibling declaration tests do. The command above now passes both cases, including
-the fresh identities, invoice writes and preservation of the copied fiscal rows. Every existing
-assertion is retained. This resolves the fixture mismatch between the separately CI-passed #3172
-and #3142 branches; it changes no production request contract. Physical qualification remains open.
+The two-box fixture now sends the preview source required by #3142 along with its identifier
+and time (#3172). Physical-box qualification remains the owner's. Hosted placements remain
+with A1188 and A1505.
 
 **Owner design approval, 24 October 2026, 04:07.** The owner approved the
 [current design](../superpowers/specs/2026-10-23-a1018-simple-handover-design.md)
@@ -323,6 +309,40 @@ similar hardware, so it could also be a spare. Needs a design: how a second spar
 stream, which spare takes over, and how alerts and the update order (A950) work with two.
 
 ## A1342: return a stopped box's records before reset
+
+**Refunds and checks still open**
+
+When staff or a guest try a card refund and SumUp already shows the whole payment returned, before
+the refund is sent or after SumUp refuses it, Waitron refunds nothing more and from then on
+refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale
+if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill
+paid over on several cards, where the amount left does not go down when SumUp returned one of
+them, so cash from another card can give back too much; a table left open when the payment on
+account that holds the money was the one returned; the Dashboard, which refuses that cash without
+saying why; and Bills, which still says the money is left to refund. Fix Bills before
+opening online ordering to restaurants (words in the
+[plan](../superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+A trial that counted the old box's refund on the new box (24 December 2026, not landed;
+`~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
+one refund, and the old box could then not return its records, because the database allows a SumUp
+refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
+read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
+Two boxes' corrections of one receipt
+both arrive now (A2409), and Alerts says so, as it does when both sold one
+bill ([limits](fiscal.md#decisions-and-deliberate-limits)).
+Question 15 on the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks what
+is still owed and which invoice to correct when both boxes issued one.
+Staff still have to settle differences between the two boxes’ payments and refunds.
+A sale can still exceed the byte limit even with its payments packed together.
+A document the old box
+made before the new box's copy but printed after it stays waiting to print in that copy (run,
+26 December 2026), so the new box can print a second original.
+In server tests the new box can refund €5 against a full invoice or replacement issued only on
+the old box. Oversized returns can still omit the dishes.
+In server tests, reopening an unchanged €37 bill after a €5 refund on the old box shows
+€32 paid and nothing due. Check the printed full invoice and the missing €9.50 overpayment
+when correction lines return (A2473).
+Top sellers and category sales can overstate sales after a refund on the old box (A2463).
 
 Returning sales does not copy bill payments or tip history. After an emergency switch,
 the Alerts page lists missing cash and card payments and completed refunds, including money

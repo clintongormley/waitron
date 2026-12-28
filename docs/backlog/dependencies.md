@@ -18,10 +18,10 @@ or the alias kept for them, before that move. The arrangement is in
 
 ## Dependabot's stored ignore from #766
 
-After #6625 lands, clear the
-[`@vitest/browser-playwright` ignore](https://github.com/clintongormley/waitron/pull/6577#issuecomment-7890251853)
-and check the replacement pull request for remaining ignores. See the
-[Dependabot instructions](../developers/workflow-guide.md).
+#6625 upgraded Vitest. Dependabot still [listed the version 5 ignore](https://github.com/clintongormley/waitron/pull/7537#issuecomment-8154576997)
+on 28 December. Check the [request to clear it](https://github.com/clintongormley/waitron/pull/7537#issuecomment-8154590603)
+and confirm that the replacement pull request lists no ignore for `@vitest/browser-playwright`.
+See the [Dependabot instructions](../developers/workflow-guide.md).
 
 ## The default browser floor rose, and no BROWSER floor is stated anywhere in the repo
 

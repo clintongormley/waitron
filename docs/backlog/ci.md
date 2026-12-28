@@ -539,9 +539,10 @@ Actions, Git Operations, API Requests or Webhooks incident across the measured
 run, and the log scan identified no download HTTP 5xx. In that run setup's
 2,792 tests passed but its statement coverage was 97.95%, below 98%. With the
 tests that the pull request "Cover the handover screen's paths #3219 left
-untested" adds, setup's statement coverage measured 98.52% locally; the first
-full main run after it lands is the check. This closes the watcher's remaining
-A1398-2 qualification; it does not make the whole full run green.
+untested" (#3305) added, setup's statement coverage measured 98.52% locally.
+Check setup coverage in the first full main run after #3305 against the 98% floor.
+The shard results close the watcher's A1398-2 qualification. They do not establish
+that the whole run passed.
 
 Earlier cuts and their limits remain in their dated plans:
 [dashboard packing](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-14-a1398-next-browser-cut.md),
