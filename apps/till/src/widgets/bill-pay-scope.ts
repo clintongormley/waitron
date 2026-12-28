@@ -4,7 +4,7 @@ import { typedAmount } from "../state/bill-payment.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
 import type { PayLine, PayRequest, PayWay } from "./bill-pay-dialog.js";
 import { pickedDishNames, reviewedPicks } from "./items-pay.js";
-import { PEOPLE } from "./split-equally-pay.js";
+import { PEOPLE } from "./share-pay.js";
 
 interface PayScope {
   way: PayWay;

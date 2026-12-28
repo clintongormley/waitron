@@ -1,6 +1,15 @@
 import { expect, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { decimal, equalShare, formatMoney, sumDecimals, toScale } from "@waitron/shared";
+import {
+  addDecimal,
+  agreedTipShare,
+  decimal,
+  equalShare,
+  equalShares,
+  formatMoney,
+  sumDecimals,
+  toScale,
+} from "@waitron/shared";
 import {
   balanceOf,
   bill120,
@@ -28,6 +37,7 @@ import type {
   BillPaymentAsk,
   BillPaymentRequest,
   BillPaymentView,
+  GuestSplit,
 } from "../src/api/payments-api.js";
 import type { CapabilityFlag } from "../src/layout.js";
 import { moneyPlus, refundableOf } from "../src/state/bill-payment.js";
@@ -53,6 +63,25 @@ export function boxOf(outcomes: Outcome[] = [], before: BillPaymentView[] = []) 
       ),
       2,
     );
+  const phones: { split: { people: number; tip: string | null } | null } = { split: null };
+  /** The phones' split as the box works it out: who is left, and each one's share and tip. */
+  const splitOf = (outstanding: string): { split?: GuestSplit } => {
+    if (phones.split === null) return {};
+    const covered = payments.filter(({ kind, entry }) => kind === "share" || entry === "online");
+    const left = phones.split.people - covered.length;
+    if (left < 1 || Number(outstanding) === 0) return {};
+    const shares = equalShares(decimal(outstanding), left);
+    const total = phones.split.tip;
+    let paid = sumDecimals([decimal("0.00"), ...covered.map(({ tip }) => decimal(tip))]);
+    const tips = shares.map((_share, index) => {
+      if (total === null) return "0.00";
+      const part = agreedTipShare(decimal(total), paid, left - index, covered.length + index);
+      paid = addDecimal(paid, part ?? decimal("0.00"));
+      return part ?? "0.00";
+    });
+    const tip = total === null ? null : { amount: total };
+    return { split: { left, paid: covered.length, shares, tips, tip } };
+  };
   const balance = (): BillBalance => {
     const [received, reserved] = [sum("received", "applied"), sum("pending", "applied")];
     const outstanding = (Number(bill.total) - Number(received) - Number(reserved)).toFixed(2);
@@ -65,6 +94,7 @@ export function boxOf(outcomes: Outcome[] = [], before: BillPaymentView[] = []) 
       tips: sum("received", "tip"),
       status: Number(received) === Number(bill.total) ? "settled" : "open",
       payments: structuredClone(payments),
+      ...splitOf(outstanding),
     });
   };
   const price = (ask: BillPaymentAsk) => {
@@ -107,13 +137,20 @@ export function boxOf(outcomes: Outcome[] = [], before: BillPaymentView[] = []) 
   return {
     bill,
     payments,
+    phones,
+    /** The next guest pays their share and part of the tip on a phone. */
+    phonePays: () => {
+      const { shares, tips } = balance().split!;
+      const id = `phone-${payments.length + 1}`;
+      payments.push(cardPaymentOf({ id, applied: shares[0]!, tip: tips[0]!, entry: "online" }));
+    },
     sent: () => takeBillPayment.mock.calls.map(([, request]) => request),
     tips: () => takeBillPayment.mock.calls.map(([, request]) => request.addedTip ?? null),
     api: {
       getBillBalance: vi.fn(async () => balance()),
       getPartyBills: vi.fn(async () => [
         billOf({
-          total: TOTAL,
+          total: bill.total,
           outstanding: balance().outstanding,
           hasPayments: payments.length > 0,
         }),

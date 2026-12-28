@@ -1,14 +1,17 @@
-import { html, type ReactiveElement, type TemplateResult } from "lit";
+import { html, type PropertyValues, type ReactiveElement, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import "./split-equally.js";
 import type { SplitEquallyStartDetail } from "./split-equally.js";
 import type { BillBalance } from "../api/payments-api.js";
+import type { PaymentDraft } from "./bill-pay-draft.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { EntryOptions } from "./bill-pay-entry.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
 import type { TillNavigation } from "../till-navigation.js";
+import { PEOPLE } from "./share-pay.js";
 import { focusIn } from "./focus-in.js";
 
-export const PEOPLE = /^[1-9]\d{0,2}$/;
 export type PayHistory = Pick<
   TillNavigation,
   | "enterSplit"
@@ -32,15 +35,18 @@ interface SplitShown {
   readonly startCount: number | null;
   readonly left: string;
   readonly paid: readonly PaidShare[];
+  readonly byPhone: boolean;
 }
 
 function shown({ balance, receiptGuests, run }: SplitSource): SplitShown {
   const held = balance === null ? decimal("0") : moneyPlus(balance.received, balance.reserved);
+  const split = balance?.split;
   return {
     taken: compareDecimal(held, decimal("0")) > 0,
-    startCount: run.of ?? receiptGuests,
+    startCount: split ? run.paidCount + split.left : (run.of ?? receiptGuests),
     left: balance?.outstanding ?? "0.00",
     paid: run.paid,
+    byPhone: split !== undefined,
   };
 }
 
@@ -69,6 +75,31 @@ export class SplitOpening {
   }
 }
 
+/** Whether Pay has read the bill again. Not where it answers a payment, which the record must count
+ * on the number that payment was sent for. */
+export const billRead = (pay: TillBillPayDialog, changed: PropertyValues): boolean =>
+  !pay.busy &&
+  (changed.has("balance") || changed.has("busy")) &&
+  (!changed.has("taken") || pay.taken === null || pay.taken.settled === true);
+
+/** Counts the guests still to pay as the phones' split does, while there is one. True where the
+ * draft Pay opened with, `kept`, follows too. */
+export function followSplit(
+  balance: BillBalance | null,
+  pay: Pick<EntryOptions, "chosenWay" | "people" | "run" | "setPeople" | "splitsOnScreen">,
+  kept: PaymentDraft | undefined,
+): boolean {
+  const left = balance?.split?.left;
+  if (left === undefined || !pay.splitsOnScreen()) return false;
+  pay.run().regroup(pay.run().paidCount + left);
+  const before = pay.people();
+  if (pay.chosenWay() !== "share" || before === "" || before === String(left)) return false;
+  pay.setPeople(String(left));
+  if (kept?.people !== before) return false;
+  kept.people = String(left);
+  return true;
+}
+
 const SHARE_WAY = '[data-quiet-pay-way="share"], input[name="way"][value="share"]';
 export const focusPayWay = (host: ReactiveElement): void => void focusIn(host, SHARE_WAY);
 
@@ -88,6 +119,7 @@ export function splitEquallyScreen(
     .startCount=${now.startCount}
     .keptCount=${now.keptCount}
     .paid=${now.paid}
+    .byPhone=${now.byPhone}
     @split-equally-back=${(event: Event) => {
       event.stopPropagation();
       if (history) history.leaveSplit(back);

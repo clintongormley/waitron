@@ -764,7 +764,7 @@ export async function splitAmong(
   if (shareField(el) === null && splitScreen(el) === null) await openSplit(el);
   const screen = splitScreen(el);
   const stepper = shareField(el) ?? screen!.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
-  const target = n + (screen?.paid.length ?? 0);
+  const target = n + (screen?.byPhone ? 0 : (screen?.paid.length ?? 0));
   while (stepper.value !== target) {
     const step = stepper.value! < target ? 1 : -1;
     const button = stepper.shadowRoot!.querySelector<HTMLButtonElement>(

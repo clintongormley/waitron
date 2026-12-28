@@ -5,6 +5,8 @@ import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { settledTaken, takenPayment, type PaidItems } from "../state/items-paid.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { ShareRun } from "../state/share-run.js";
+import { nextShareLabel } from "./next-share-label.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
@@ -58,7 +60,8 @@ export function takenOnReaderText(amount: string, reader: string): TemplateResul
 
 export function nextPaymentActions(next: {
   body: TemplateResult | typeof nothing;
-  label: string | TemplateResult;
+  /** The equal shares this payment leaves guests still to pay in, null for none. */
+  shares: ShareRun | null;
   error: string;
   recovery: TemplateResult | typeof nothing;
   busy: boolean;
@@ -79,7 +82,7 @@ export function nextPaymentActions(next: {
         ${t("bill_pay.close")}
       </wt-button>
       <wt-button variant="primary" data-pay-next .disabled=${next.busy} @click=${next.proceed}>
-        ${next.label}
+        ${next.shares ? nextShareLabel(next.shares.paidCount + 1, next.shares.of!) : t("bill_pay.next")}
       </wt-button>
     </wt-form-actions>`,
   };

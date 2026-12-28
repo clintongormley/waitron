@@ -37,7 +37,7 @@ import {
   type SentCard,
   type SimulationOutcome,
 } from "./card-waiting.js";
-import { PEOPLE } from "./split-equally-pay.js";
+import { PEOPLE } from "./share-pay.js";
 import type { PayChild } from "../till-history-steps.js";
 import { payCaptureWarning } from "./bill-payments-list.js";
 import { shareTitle } from "./share-pay.js";

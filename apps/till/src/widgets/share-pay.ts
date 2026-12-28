@@ -86,18 +86,21 @@ function sharesInTurn(left: Decimal, n: number): Decimal[] {
   return shares;
 }
 
+export const PEOPLE = /^[1-9]\d{0,2}$/;
+
 /** What Pay asks for on `way` before the box has priced it, null while that is not known.
- * `guests` still to pay is null while it is not a number. */
+ * `people` is the number still to pay, as typed. */
 export function unpricedAmount(
   way: PayWay,
   balance: BillBalance | null,
   typed: string,
-  guests: number | null,
+  people: string,
 ): Decimal | null {
   if (way === "contribution") return typedMoney(typed);
   if (way === "items" || balance === null) return null;
   const available = decimal(balance.outstanding);
-  return way === "share" && guests !== null ? equalShare(available, guests) : available;
+  const guests = people.trim();
+  return way === "share" && PEOPLE.test(guests) ? equalShare(available, Number(guests)) : available;
 }
 
 /** The tip under the paying guest's share, `busy` while it cannot be changed. */

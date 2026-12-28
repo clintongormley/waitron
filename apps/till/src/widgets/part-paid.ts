@@ -8,6 +8,7 @@ import { countsOnBill, receivedContribution, takenPayment } from "../state/items
 import { leftOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
+import type { TillBillPayDialog, PayWay } from "./bill-pay-dialog.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
 import { takenOnReaderText, type PayTaken } from "./payment-taken.js";
@@ -26,13 +27,27 @@ interface PartPaid extends PaidContinuation {
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
 
-export function recoveredShare(balance: BillBalance | null, taken: PayTaken | null) {
+function recoveredShare(balance: BillBalance | null, taken: PayTaken | null) {
   const payment = takenPayment(balance, taken);
   return payment?.kind === "share" && payment.state === "received" ? payment : undefined;
 }
 
 export function paidContribution(balance: BillBalance | null, taken: PayTaken | null) {
   return taken?.pending === undefined ? receivedContribution(balance, taken) : undefined;
+}
+
+/** The payment Pay's Paid screen shows as a part of the bill, `sharesLeft` being the guests a split
+ * still waits for. */
+export function partPaidOn(
+  pay: Pick<TillBillPayDialog, "quiet" | "showsTaken" | "foundBill" | "balance" | "taken">,
+  sharesLeft: number,
+  takenWay: PayWay | undefined,
+): BillPaymentView | undefined {
+  if (!pay.quiet || !pay.showsTaken) return undefined;
+  const share = pay.foundBill && !sharesLeft ? recoveredShare(pay.balance, pay.taken) : undefined;
+  return (
+    share ?? (takenWay === "contribution" ? paidContribution(pay.balance, pay.taken) : undefined)
+  );
 }
 
 export function partPaidScreen(paid: PartPaid): TemplateResult | null {

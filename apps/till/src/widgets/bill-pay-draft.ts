@@ -1,10 +1,11 @@
 import type { LeaveCoordinator } from "@waitron/ui";
-import type { OutsideCardDetails } from "../api/payments-api.js";
+import type { AllocationPreview, OutsideCardDetails } from "../api/payments-api.js";
 import { typedMoney } from "../state/bill-payment.js";
+import type { PayChild } from "../till-history-steps.js";
 import type { PayWay } from "./bill-pay-dialog.js";
 import type { Method } from "./bill-pay-refusal-field.js";
 import { outsideCardValues } from "./outside-card.js";
-import { PEOPLE } from "./split-equally-pay.js";
+import { PEOPLE } from "./share-pay.js";
 
 export interface PaymentDraft {
   way: PayWay;
@@ -77,6 +78,9 @@ export function paymentDraftScope(
     restore,
   });
 }
+
+export const previewBlocksBack = (preview: AllocationPreview | null, phase: PayChild): boolean =>
+  preview !== null && phase !== "confirm" && phase !== "qr" && phase !== "refund-acknowledgment";
 
 export async function leavePaymentDraft(
   leave: LeaveCoordinator | undefined,

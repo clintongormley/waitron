@@ -366,7 +366,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     expect(chosen(el)).toBeNull();
   });
 
-  it("asks once somebody has paid by phone since the table typed its tip, where Skip leaves none", async () => {
+  it("asks once somebody has paid by phone since the table typed its tip on a bill not split by phone, where Skip leaves none", async () => {
     const box = boxOf();
     const el = await tenEurosForFour(box);
     box.payments.push(
@@ -380,6 +380,15 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await next(el);
     await guestAsked(el, 2, 4);
     expect(box.tips()).toEqual([null]);
+  });
+
+  it("asks nobody once somebody has paid by phone since the table typed its tip, where the phones' split has one", async () => {
+    const box = boxOf();
+    const el = await tenEurosForFour(box);
+    box.phones.split = { people: 4, tip: "8.00" };
+    box.phonePays();
+    await dialog(el)!.keep!.reread();
+    await tipTaken(el, 1, 3, "2.00");
   });
 
   it("shares out the whole agreed tip when the bill still holds an earlier one", async () => {

@@ -67,12 +67,16 @@ export class TillSplitEqually extends LitElement {
   /** The guests the record counts as paid, in order. */
   @property({ attribute: false }) paid: readonly PaidShare[] = [];
 
+  /** Whether guests are splitting the bill on their phones: the count is then of those still to pay,
+   * wherever the others paid. */
+  @property({ type: Boolean }) byPhone = false;
+
   /** The count chosen; the count shown and started is this held inside the limits. */
   @state() private count = 2;
 
-  /** Money is on the bill and no record says whose, so the count is of the guests still to pay. */
+  /** Guests are splitting by phone, or money is on the bill and no record says whose, so the count is of the guests still to pay. */
   get #asksLeft(): boolean {
-    return this.taken && this.paid.length === 0;
+    return this.byPhone || (this.taken && this.paid.length === 0);
   }
 
   get #shown(): number {
@@ -80,7 +84,12 @@ export class TillSplitEqually extends LitElement {
   }
 
   get #min(): number {
-    return Math.max(2, this.paid.length + 1);
+    return Math.max(this.byPhone ? 1 : 2, this.paid.length + 1);
+  }
+
+  /** The paid guests the number on screen leaves out. */
+  get #uncounted(): number {
+    return this.byPhone ? this.paid.length : 0;
   }
 
   get #max(): number {
@@ -102,7 +111,8 @@ export class TillSplitEqually extends LitElement {
       changed.has("left") ||
       (changed.has("paid") && paidBefore?.length !== this.paid.length)
     )
-      this.count = this.keptCount ?? (this.#asksLeft ? 2 : (this.startCount ?? this.#min));
+      this.count =
+        this.keptCount ?? (this.#asksLeft && !this.byPhone ? 2 : (this.startCount ?? this.#min));
   }
 
   protected override firstUpdated(): void {
@@ -119,7 +129,7 @@ export class TillSplitEqually extends LitElement {
 
   #onCount(event: CustomEvent<{ value: number }>): void {
     event.stopPropagation();
-    this.count = event.detail.value;
+    this.count = event.detail.value + this.#uncounted;
   }
 
   #start(shares: readonly Decimal[]): void {
@@ -162,9 +172,9 @@ export class TillSplitEqually extends LitElement {
       <div class="count">
         <wt-stepper
           variant="round"
-          .value=${count}
-          .min=${this.#min}
-          .max=${this.#max}
+          .value=${count - this.#uncounted}
+          .min=${this.#min - this.#uncounted}
+          .max=${this.#max - this.#uncounted}
           .label=${t("seat.guest_count")}
           .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
           .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}

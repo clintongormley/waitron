@@ -8,7 +8,7 @@ import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-paymen
 import { pickedDishCount, reconcileItemPicks, type PayLine } from "./items-pay.js";
 import { type TablePayQuote } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction, PayNotice } from "./pay-equipment.js";
-import { paidContribution, partPaidScreen, recoveredShare } from "./part-paid.js";
+import { paidContribution, partPaidOn, partPaidScreen } from "./part-paid.js";
 import {
   lateCardRefusal,
   nextPaymentActions,
@@ -60,8 +60,13 @@ import {
 } from "./pay-equipment.js";
 import { DemoReaderStep, readerStopControl, type BillReaderStopStatus } from "./card-waiting.js";
 import { trackDialog } from "./track-dialog.js";
-import { nextShareLabel } from "./next-share-label.js";
-import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
+import {
+  SplitOpening,
+  billRead,
+  focusPayWay,
+  followSplit,
+  splitEquallyScreen,
+} from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import {
@@ -99,6 +104,7 @@ import {
   comparablePayment,
   leavePaymentDraft,
   paymentDraftScope,
+  previewBlocksBack,
   type PaymentDraft,
 } from "./bill-pay-draft.js";
 import { PayFeedback } from "./bill-pay-field-errors.js";
@@ -587,6 +593,7 @@ export class TillBillPayDialog extends LitElement {
       this.tableTip.showing(bill);
     }
     if ((changed as Map<string, unknown>).has("ownReceipt")) this.delivery.clear();
+    if (billRead(this, changed)) this.#followSplit();
     this.#askAgain();
     if (this.#guests.asking) {
       if (
@@ -828,10 +835,16 @@ export class TillBillPayDialog extends LitElement {
 
   #offerNext(taken: PayTaken): void {
     this.#run.taken(taken, this.#printer());
+    this.#followSplit();
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
     this.nextOffered = this.#owing();
+  }
+
+  #followSplit(): void {
+    if (followSplit(this.balance, this.#options, this.#entryBaseline))
+      this.#entry?.commit(this.#entryBaseline!);
   }
 
   #printer() {
@@ -1074,8 +1087,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietAmount(): Decimal | null {
-    const guests = PEOPLE.test(this.people.trim()) ? Number(this.people.trim()) : null;
-    return unpricedAmount(this.chosenWay, this.balance, this.typedAmountValue, guests);
+    return unpricedAmount(this.chosenWay, this.balance, this.typedAmountValue, this.people);
   }
 
   get #splitsOnScreen(): boolean {
@@ -1197,12 +1209,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #paidContribution() {
-    if (!this.quiet || !this.showsTaken || !this.#owing()) return;
-    if (this.foundBill && (this.chosenWay !== "share" || !this.#run.left)) {
-      const share = recoveredShare(this.balance, this.taken);
-      if (share) return share;
-    }
-    if (this.#takenWay === "contribution") return paidContribution(this.balance, this.taken);
+    return this.#owing() ? partPaidOn(this, this.#sharesLeft(), this.#takenWay) : undefined;
   }
 
   #syncPaidStep(): void {
@@ -1253,17 +1260,8 @@ export class TillBillPayDialog extends LitElement {
     return phase === "other-card" ? this.#manual : undefined;
   }
 
-  #previewBlocksBack(phase: PayChild): boolean {
-    return (
-      this.preview !== null &&
-      phase !== "confirm" &&
-      phase !== "qr" &&
-      phase !== "refund-acknowledgment"
-    );
-  }
-
   payChildNeedsLeave(phase: PayChild): boolean {
-    return this.#previewBlocksBack(phase) || (this.#childDraft(phase)?.isDirty() ?? false);
+    return previewBlocksBack(this.preview, phase) || (this.#childDraft(phase)?.isDirty() ?? false);
   }
 
   async requestPayChildBack(
@@ -1273,7 +1271,7 @@ export class TillBillPayDialog extends LitElement {
   ): ReturnType<typeof leavePaymentDraft> {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked)
       return "kept" as const;
-    if (this.#previewBlocksBack(phase)) {
+    if (previewBlocksBack(this.preview, phase)) {
       this.#backFromChild("confirm");
       return "kept" as const;
     }
@@ -1415,10 +1413,9 @@ export class TillBillPayDialog extends LitElement {
     return paymentResult(this, this.#takenWay, this.#payEntry, step, this.nextOffered);
   }
   #nextActions(): SheetView {
-    const left = this.taken?.pending === undefined ? this.#sharesLeft() : 0;
     return nextPaymentActions({
       body: payNotice(this.notice),
-      label: left > 0 ? nextShareLabel(this.#run.paidCount + 1, this.#run.of!) : t("bill_pay.next"),
+      shares: this.taken?.pending === undefined && this.#sharesLeft() > 0 ? this.#run : null,
       error: this.#messages.bottom(),
       recovery: recoveryLink(this.#shownRefusal),
       busy: this.busy,
