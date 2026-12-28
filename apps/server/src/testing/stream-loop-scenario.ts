@@ -57,6 +57,8 @@ import {
   newestUpload,
   SentPointers,
   StreamSupervisor,
+  TICK_MS,
+  abortableSleep,
   createS3ObjectStore,
   probeBucket,
   readPointer,
@@ -836,13 +838,16 @@ export async function runCloudRestart(
   folder: string,
   litestreamBin: string,
   server: S3TestServer,
-  immediate: boolean,
+  immediate: boolean | "offline",
 ) {
   const dirs = await boxDirs(folder, "cloud");
   const { nodeId, seriesId, streamId, publicKey } = await cloudBox(dirs);
   const ring = loadKeyRing(parseEnvFile(await readFile(join(dirs.state, "secrets.env"), "utf8")));
   const { endpoint, region, bucket, accessKeyId, secretAccessKey } = server;
   const local = { endpoint, region, bucket, prefix: "loop/", accessKeyId, secretAccessKey };
+  const store = createS3ObjectStore(local);
+  let denied = 0;
+  let offline = false;
   let grants = 0;
   const common = {
     litestreamBin,
@@ -853,6 +858,10 @@ export async function runCloudRestart(
       accessKeyId: "",
       secretAccessKey: "",
       credentials: async () => {
+        if (offline) {
+          denied++;
+          throw new Error("Cloud unavailable");
+        }
         grants++;
         // versitygw refuses synthetic session tokens. The loopback client tests the token header.
         return {
@@ -866,7 +875,31 @@ export async function runCloudRestart(
   };
   let generation = "";
   let saleId = "";
-  for (const restart of [false, true]) {
+  const confirmed = async () => (await newestUpload(store, generation, {}))?.getTime();
+  let original: number | undefined;
+  let lastReported: string | undefined;
+  const phases = immediate === "offline" ? ["first", "offline", "resume"] : ["first", "sale"];
+  for (const phase of phases) {
+    offline = phase === "offline";
+    if (offline) {
+      // A short restart reports level zero. Restore also sees later compactions of the same sale.
+      lastReported = (await newestUpload(store, generation, { level: 0 }))?.toISOString();
+      expect(lastReported).toBeDefined();
+      original = await confirmed();
+      expect(original).toBeDefined();
+      await delay(1100);
+    }
+    if (phase === "resume") {
+      expect(await confirmed()).toBe(original);
+      const old = join(folder, "before-restart.db");
+      await restoreGeneration({ ...common, generation, outPath: old, ceilingMs: 30000 });
+      const previous = new DatabaseSync(old);
+      try {
+        expect(previous.prepare("select id from sales where id=?").get(saleId)).toBeUndefined();
+      } finally {
+        previous.close();
+      }
+    }
     const db = await openVenueDatabase(dirs.venue);
     try {
       const key = await readNodeSigningKey(db.node, ring, nodeId);
@@ -879,7 +912,11 @@ export async function runCloudRestart(
         recovery: { signerPublicKey: publicKey, keyNumber: 1, masterKeyId: "0123456789abcdef" },
         venueDbPath: join(dirs.venue, VENUE_FILE),
         configDir: join(dirs.state, "stream"),
-        store: createS3ObjectStore(local),
+        store,
+        ...(offline && {
+          sleep: (ms: number, signal: AbortSignal) =>
+            abortableSleep(ms === TICK_MS ? 100 : ms, signal),
+        }),
         sentPointers: new SentPointers(),
         onCommit: (listener) => db.venue.onCommit(listener),
         foldBack: () => db.venue.checkpointTruncate(),
@@ -892,17 +929,27 @@ export async function runCloudRestart(
         const atStart = grants;
         await writer.start();
         await vi.waitFor(() => expect(writer.status().state).toBe("streaming"), { timeout: 20000 });
-        if (!restart) {
+        if (phase === "first") {
           generation = writer.status().generation!;
           continue;
         }
         expect(writer.status().generation).toBe(generation);
+        if (phase === "resume") {
+          await vi.waitFor(async () => expect(await confirmed()).toBeGreaterThan(original!), {
+            timeout: 20000,
+          });
+          continue;
+        }
         const level = join(folder, "s3", "data", bucket, "loop", generation, "0000");
         const files = async () => (await readdir(level)).filter((f) => f.endsWith(".ltx")).sort();
         const before = await files();
         const issued = grants;
-        await delay(2100);
-        expect(grants).toBeGreaterThan(atStart);
+        if (offline) {
+          await vi.waitFor(() => expect(denied).toBeGreaterThan(0), { timeout: 20000 });
+        } else {
+          await delay(2100);
+          expect(grants).toBeGreaterThan(atStart);
+        }
         saleId = (
           await recordFixtureSale(db.venue, {
             nodeId,
@@ -912,6 +959,11 @@ export async function runCloudRestart(
             vatRate: "10.00",
           })
         ).saleId;
+        if (offline) {
+          await vi.waitFor(() => expect(writer.status().lastConfirmedUploadAt).toBe(lastReported), {
+            timeout: 20000,
+          });
+        }
         if (immediate) continue;
         await vi.waitFor(
           async () => expect((await files()).length).toBeGreaterThan(before.length),

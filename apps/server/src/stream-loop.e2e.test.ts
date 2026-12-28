@@ -185,7 +185,7 @@ describe("the stream loop: stream, rebuild from the bucket, sell under a fresh c
 
 const replacements =
   process.env.WAITRON_LARGE_CLOUD_BACKUP_TEST === "1" ? ["blank replacement" as const] : [];
-it.for([false, true, ...replacements])(
+it.for([false, true, "offline" as const, ...replacements])(
   "resumes Cloud and restores the sale with immediate stop %s",
   { timeout: 120000 },
   async (immediate, ctx) => {
