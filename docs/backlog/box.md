@@ -1712,8 +1712,10 @@ that sealed it, even if the venue has since changed the master key. See `boot.re
 and the refresh in `boot.ts`.
 
 If the main box loses its settings and cannot read the master keys or its saved copy,
-it stops before trading. The settings page offers no repair from that copy. If the box
-cannot read its membership either, a previous join or an unreadable join marker triggers
+it stops before trading. After a failed inspection, the settings page checks again
+when you request its status. It offers no repair while damage prevents a complete
+read, even if the damaged table is unrelated and the saved copy is readable.
+If the box cannot read its membership either, a previous join or an unreadable join marker triggers
 the same start refusal as an unreadable venue database. See the settings recovery cases
 in `apps/server/src/first-setup-resolution.boot.test.ts`.
 

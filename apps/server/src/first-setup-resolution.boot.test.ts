@@ -1179,7 +1179,10 @@ describe("settings recovery", () => {
     },
   );
 
-  async function damageTable(venueDir: string, table: "master_keys" | "node_membership") {
+  async function damageTable(
+    venueDir: string,
+    table: "master_keys" | "node_membership" | "activity_log",
+  ) {
     const file = join(venueDir, "venue.db");
     const db = new DatabaseSync(file);
     const row = db.prepare("select rootpage from sqlite_schema where name=?").get(table)!;
@@ -1231,6 +1234,15 @@ describe("settings recovery", () => {
     }
   });
 
+  it("withholds a readable copy when another table is damaged", async () => {
+    const { roots, file, start } = await soloSettings(true);
+    await rm(file);
+    await damageTable(roots.venueDir, "activity_log");
+    using db = new DatabaseSync(join(roots.venueDir, "venue.db"), { readOnly: true });
+    expect(db.prepare("select * from node_sealed_state").all()).toHaveLength(1);
+    await expectNoCopy(await start());
+  });
+
   it("keeps a missing venue on the normal setup path", async () => {
     const { roots, file, start } = await soloSettings();
     await rm(file);
@@ -1265,13 +1277,20 @@ describe("settings recovery", () => {
     });
   });
 
-  it("stops and warns if the copy read fails", async () => {
+  it("stops and warns, then offers repair only when the copy read succeeds", async () => {
     const { roots, env, file } = await soloSettings(true);
     await writeFile(file, "bad database");
     const log = vi.fn();
-    vi.spyOn(sealed, "readSealedStateRow").mockRejectedValueOnce(new Error("read failed"));
-    await expectNoCopy(await resolveFirstSetupEntry(roots, env, undefined, log));
+    vi.spyOn(sealed, "readSealedStateRow")
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockRejectedValueOnce(new Error("still unavailable"));
+    const result = await resolveFirstSetupEntry(roots, env, undefined, log);
+    await expectNoCopy(result);
     expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", expect.anything());
+    if (result.kind !== "resolution") throw new Error(result.kind);
+    expect(await (await result.app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+      settings: { copy: true, spare: false },
+    });
   });
 
   it("refuses a previously offered repair when the copy becomes unreadable", async () => {

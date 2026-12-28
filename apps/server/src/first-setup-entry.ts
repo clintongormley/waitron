@@ -291,11 +291,13 @@ async function resolveLegacyFirstSetupEntry(
     if (pair && !pair.publicationComplete) return;
     return settingsRecovery(roots, environment, log);
   };
-  const lost = await settings().catch((error: unknown) => {
-    log("warn", "settings.inspection_failed", {
-      code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
+  const inspectSettings = () =>
+    settings().catch((error: unknown) => {
+      log("warn", "settings.inspection_failed", {
+        code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
+      });
     });
-  });
+  const lost = await inspectSettings();
   if (lost) {
     if (
       "unknownRole" in lost &&
@@ -309,7 +311,10 @@ async function resolveLegacyFirstSetupEntry(
       retry: undefined,
       roots,
       ...(await resolutionApp(roots, environment, requestRestart, log, spare, {
-        status: lost.status,
+        status: async () =>
+          "inspectionFailed" in lost
+            ? ((await inspectSettings())?.status ?? lost.status)
+            : lost.status,
         read: settings,
       })),
     };
@@ -339,7 +344,7 @@ async function resolutionApp(
   log: Logger = () => {},
   spare?: SpareOption,
   settings?: {
-    status: { copy: boolean; spare: boolean };
+    status: () => Promise<{ copy: boolean; spare: boolean }>;
     read: () => ReturnType<typeof settingsRecovery>;
   },
 ) {
@@ -391,7 +396,7 @@ async function resolutionApp(
         resolution: true,
         ...(settings && {
           settings: {
-            ...settings.status,
+            ...(await settings.status()),
             reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
           },
         }),

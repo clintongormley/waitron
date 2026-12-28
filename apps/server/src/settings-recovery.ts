@@ -219,6 +219,7 @@ export async function settingsRecovery(
     code: "code" in result ? result.code : "incomplete_read",
   });
   return {
+    inspectionFailed: true,
     unknownRole: !role,
     status: { copy: false, spare: role?.spare ?? false },
     restore: async () => {
