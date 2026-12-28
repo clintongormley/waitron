@@ -57,7 +57,7 @@ const suggestions = (): ContentSuggestionRead => ({
   waitingFixes: 0,
   run: null,
   suggestions: [],
-  next: "suggestion-next",
+  next: "product:next",
   service: "on",
   cloudOrigin: null,
 });

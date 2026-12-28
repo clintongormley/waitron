@@ -112,7 +112,7 @@ describe("bounded multilingual translation reads", () => {
   it("opens one item page and one suggestion page without following either cursor", async () => {
     const { reader, api } = setup();
     api.items.mockResolvedValue(items([row("001")], cursor("001")));
-    api.suggestions.mockResolvedValue(suggestions("suggestion-100"));
+    api.suggestions.mockResolvedValue(suggestions("product:100"));
     await reader.open();
     expect(api.items).toHaveBeenCalledExactlyOnceWith({
       languages: ["en", "es", "fr"],
@@ -121,7 +121,7 @@ describe("bounded multilingual translation reads", () => {
     expect(api.suggestions).toHaveBeenCalledExactlyOnceWith({});
     expect(api.cells).not.toHaveBeenCalled();
     expect(reader.page?.rows.map((value) => value.id)).toEqual(["001"]);
-    expect(reader.suggestions?.next).toBe("suggestion-100");
+    expect(reader.suggestions?.next).toBe("product:100");
   });
 
   it("fetches one next page, discards old display rows and uses cursor-only previous navigation", async () => {
@@ -295,7 +295,7 @@ describe("bounded multilingual translation reads", () => {
   it("replaces the suggestion page only on explicit next and binds continuation to its configuration", async () => {
     const { reader, api } = setup();
     const first = {
-      ...suggestions("s-100"),
+      ...suggestions("product:100"),
       suggestions: [
         {
           id: "s-001",
@@ -312,31 +312,46 @@ describe("bounded multilingual translation reads", () => {
         },
       ],
     };
-    api.suggestions.mockResolvedValueOnce(first).mockResolvedValueOnce(suggestions("s-200"));
+    api.suggestions.mockResolvedValueOnce(first).mockResolvedValueOnce(suggestions("product:200"));
     await reader.open();
     expect(reader.drafts.value(cell("001"))).toBe("Sugerida");
     await reader.nextSuggestions();
     expect(api.suggestions).toHaveBeenNthCalledWith(2, {
-      after: "s-100",
+      after: "product:100",
       configuration: "configuration-one",
     });
     expect(reader.suggestions?.suggestions).toEqual([]);
     expect(reader.drafts.value(cell("001"))).toBe("Sugerida");
   });
 
-  it.each(["s-100", "s-099"])(
-    "rejects repeated or backward suggestion cursors %s",
-    async (next) => {
-      const { reader, api } = setup();
-      api.suggestions
-        .mockResolvedValueOnce(suggestions("s-100"))
-        .mockResolvedValueOnce(suggestions(next));
-      await reader.open();
-      await reader.nextSuggestions();
-      expect(reader.suggestions?.next).toBe("s-100");
-      expect(reader.suggestionError).toBeInstanceOf(Error);
-    },
-  );
+  it.each([
+    ["product:100", "product:100"],
+    ["product:100", "product:099"],
+    ["course:100", "product:200"],
+    ["product:100", "s-200"],
+    ["product:100", "dish:200"],
+    ["product:100", "product:"],
+  ])("after the suggestion cursor %s, refuses %s, which does not advance", async (first, next) => {
+    const { reader, api } = setup();
+    api.suggestions
+      .mockResolvedValueOnce(suggestions(first))
+      .mockResolvedValueOnce(suggestions(next));
+    await reader.open();
+    await reader.nextSuggestions();
+    expect(reader.suggestions?.next).toBe(first);
+    expect(reader.suggestionError).toBeInstanceOf(Error);
+  });
+
+  it("goes on from the last dish to the first course, which text order puts earlier", async () => {
+    const { reader, api } = setup();
+    api.suggestions
+      .mockResolvedValueOnce(suggestions("product:100"))
+      .mockResolvedValueOnce(suggestions("course:050"));
+    await reader.open();
+    await reader.nextSuggestions();
+    expect(reader.suggestions?.next).toBe("course:050");
+    expect(reader.suggestionError).toBeNull();
+  });
 
   it("keeps translations usable when the suggestion service read fails", async () => {
     const { reader, api } = setup();
@@ -807,7 +822,7 @@ describe("bounded multilingual translation reads", () => {
 
   it("keeps a deliberate clear when a hidden suggestion page is loaded", async () => {
     const { reader, api } = setup();
-    api.suggestions.mockResolvedValueOnce(suggestions("s-100")).mockResolvedValueOnce({
+    api.suggestions.mockResolvedValueOnce(suggestions("product:100")).mockResolvedValueOnce({
       ...suggestions(),
       suggestions: [
         {
@@ -842,7 +857,7 @@ describe("bounded multilingual translation reads", () => {
 
   it("does not publish a late suggestion continuation or its error after reopening", async () => {
     const { reader, api } = setup();
-    api.suggestions.mockResolvedValueOnce(suggestions("s-100"));
+    api.suggestions.mockResolvedValueOnce(suggestions("product:100"));
     await reader.open();
     const late = deferred<ContentSuggestionRead>();
     api.suggestions.mockReturnValueOnce(late.promise).mockResolvedValueOnce(suggestions());
@@ -1027,7 +1042,7 @@ describe("bounded multilingual translation reads", () => {
 
   it("retains hidden personal edits while resolving another page's fresh suggestions", async () => {
     const { reader, api } = setup();
-    api.suggestions.mockResolvedValueOnce(suggestions("s-100")).mockResolvedValueOnce({
+    api.suggestions.mockResolvedValueOnce(suggestions("product:100")).mockResolvedValueOnce({
       ...suggestions(),
       suggestions: [
         {
@@ -1056,29 +1071,38 @@ describe("bounded multilingual translation reads", () => {
   it("keeps a current suggestion error after an independent item read recovers", async () => {
     const { reader, api } = setup();
     api.suggestions
-      .mockResolvedValueOnce(suggestions("s-100"))
+      .mockResolvedValueOnce(suggestions("product:100"))
       .mockRejectedValueOnce(new Error("unavailable"));
     await reader.open();
     await reader.nextSuggestions();
     await reader.refresh();
     expect(reader.suggestionError).toEqual(new Error("unavailable"));
     expect(reader.readError).toBeNull();
-    expect(reader.suggestions?.next).toBe("s-100");
+    expect(reader.suggestions?.next).toBe("product:100");
   });
   it("ignores a successful suggestion continuation answered after the editor reopens", async () => {
     const { reader, api } = setup();
-    api.suggestions.mockResolvedValueOnce(suggestions("s-100"));
+    api.suggestions.mockResolvedValueOnce(suggestions("product:100"));
     await reader.open();
     const late = deferred<ContentSuggestionRead>();
     api.suggestions.mockReturnValueOnce(late.promise).mockResolvedValueOnce(suggestions());
     const pending = reader.nextSuggestions();
     reader.close();
     await reader.open();
-    late.resolve({ ...suggestions("s-old"), service: "off" });
+    late.resolve({ ...suggestions("product:old"), service: "off" });
     await pending;
     expect(reader.suggestions?.next).toBeNull();
     expect(reader.suggestions?.service).toBe("on");
     expect(reader.suggestionError).toBeNull();
+  });
+  it("starts at the first suggestion page when the editor reopens after a later one", async () => {
+    const { reader, api } = setup();
+    api.suggestions.mockResolvedValueOnce(suggestions("product:100"));
+    await reader.open();
+    await reader.nextSuggestions();
+    reader.close();
+    await reader.open();
+    expect(api.suggestions).toHaveBeenLastCalledWith({});
   });
   it("publishes the fresh placeholder facts together with a staged suggestion's current token", async () => {
     const { reader, api } = setup();
@@ -1170,9 +1194,154 @@ it("keeps the first suggestion page summary across a continuation without a run"
   const continuation = suggestions();
   delete continuation.run;
   api.suggestions
-    .mockResolvedValueOnce({ ...suggestions("s-100"), run })
+    .mockResolvedValueOnce({ ...suggestions("product:100"), run })
     .mockResolvedValueOnce(continuation);
   await reader.open();
   await reader.nextSuggestions();
   expect(reader.suggestions?.run).toEqual(run);
+});
+
+describe("suggestions read again while a later page is displayed", () => {
+  const suggested = (id: string) => ({
+    id: `s-${id}`,
+    kind: "product" as const,
+    itemId: id,
+    item: { name: id },
+    language: "es",
+    text: `Sugerida ${id}`,
+    placeholder: false,
+    fix: null,
+    stale: false,
+    cell: { kind: "product" as const, id, language: "es", field: "name" as const },
+    expected: `v1-${id}-es`,
+  });
+  const run = (progress: number): NonNullable<ContentSuggestionRead["run"]> => ({
+    state: "running",
+    total: 9,
+    progress,
+    done: progress,
+    failed: 0,
+    code: null,
+    fits: null,
+    waiting: 0,
+    finishedAt: null,
+    opened: false,
+  });
+  const firstPage = (progress = 1) => ({
+    ...suggestions("product:100"),
+    run: run(progress),
+    suggestions: [suggested("001")],
+  });
+  const laterPage = (ids: string[], next: string | null = null) => {
+    const page = { ...suggestions(next), suggestions: ids.map(suggested) };
+    delete page.run;
+    return page;
+  };
+  const shown = (reader: TranslationPages) =>
+    reader.suggestions?.suggestions.map((view) => view.itemId);
+  async function onPageTwo() {
+    const { reader, api } = setup();
+    api.suggestions
+      .mockResolvedValueOnce(firstPage())
+      .mockResolvedValueOnce(laterPage(["101", "102"], "product:200"));
+    await reader.open();
+    await reader.nextSuggestions();
+    expect(shown(reader)).toEqual(["101", "102"]);
+    api.suggestions.mockClear();
+    return { reader, api };
+  }
+  const pageTwo = { after: "product:100", configuration: "configuration-one" };
+
+  it("keeps the displayed page, with the run's progress from the first", async () => {
+    const { reader, api } = await onPageTwo();
+    api.suggestions
+      .mockResolvedValueOnce(firstPage(5))
+      .mockResolvedValueOnce(laterPage(["102"], "product:200"));
+    await reader.refreshSuggestions();
+    expect(api.suggestions.mock.calls).toEqual([[{}], [pageTwo]]);
+    expect(shown(reader)).toEqual(["102"]);
+    expect(reader.suggestions?.run?.progress).toBe(5);
+    expect(reader.suggestionQuery).toEqual(pageTwo);
+    expect(reader.suggestionError).toBeNull();
+  });
+
+  it("keeps an emptied page that has another after it", async () => {
+    const { reader, api } = await onPageTwo();
+    api.suggestions
+      .mockResolvedValueOnce(firstPage())
+      .mockResolvedValueOnce(laterPage([], "product:200"));
+    await reader.refreshSuggestions();
+    expect(shown(reader)).toEqual([]);
+    expect(reader.suggestions?.next).toBe("product:200");
+  });
+
+  it("shows the first page once the displayed one is empty with nothing after it", async () => {
+    const { reader, api } = await onPageTwo();
+    api.suggestions.mockResolvedValueOnce(firstPage(5)).mockResolvedValueOnce(laterPage([]));
+    await reader.refreshSuggestions();
+    expect(shown(reader)).toEqual(["001"]);
+    expect(reader.suggestions?.run?.progress).toBe(5);
+    expect(reader.suggestionQuery).toEqual({});
+  });
+
+  it("shows the first page after the configuration changed", async () => {
+    const { reader, api } = await onPageTwo();
+    api.items.mockResolvedValue({ ...items(), configuration: "configuration-two" });
+    api.cells.mockImplementation(async (refs) => ({
+      ...cells(refs.map((ref) => cell(ref.id, ref.language))),
+      configuration: "configuration-two",
+    }));
+    api.suggestions.mockResolvedValue({ ...firstPage(), configuration: "configuration-two" });
+    // The answer arrives before the names are read again.
+    await reader.refreshSuggestions();
+    expect(api.suggestions.mock.calls).toEqual([[{}]]);
+    await reader.refresh();
+    await reader.refreshSuggestions();
+    expect(api.suggestions.mock.calls).toEqual([[{}], [{}]]);
+    expect(shown(reader)).toEqual(["001"]);
+    expect(reader.suggestionQuery).toEqual({});
+  });
+
+  it("starts from the first page when the fixes filter changes", async () => {
+    const { reader, api } = await onPageTwo();
+    api.suggestions.mockResolvedValue(firstPage());
+    await reader.select({ missing: { mode: "all" }, waitingFixes: true });
+    expect(api.suggestions.mock.calls).toEqual([[{ fixesOnly: true }]]);
+    expect(shown(reader)).toEqual(["001"]);
+    expect(reader.suggestionQuery).toEqual({ fixesOnly: true });
+  });
+
+  it("publishes neither a displayed page answered after the editor closed nor its fault", async () => {
+    const { reader, api } = await onPageTwo();
+    const late = deferred<ContentSuggestionRead>();
+    api.suggestions.mockResolvedValueOnce(firstPage(5)).mockReturnValueOnce(late.promise);
+    const pending = reader.refreshSuggestions();
+    await vi.waitFor(() => expect(api.suggestions).toHaveBeenCalledTimes(2));
+    reader.close();
+    late.resolve(laterPage(["102"], "product:100"));
+    await pending;
+    expect(shown(reader)).toEqual(["101", "102"]);
+    expect(reader.suggestionError).toBeNull();
+  });
+
+  it.each(["success", "failure"])(
+    "ignores a first page's late %s after the editor reopens",
+    async (outcome) => {
+      const { reader, api } = await onPageTwo();
+      const late = deferred<ContentSuggestionRead>();
+      api.suggestions.mockReturnValueOnce(late.promise).mockResolvedValueOnce(firstPage(5));
+      const pending = reader.refreshSuggestions();
+      reader.close();
+      await reader.open();
+      expect(shown(reader)).toEqual(["001"]);
+      if (outcome === "success")
+        late.resolve({ ...firstPage(), configuration: "configuration-old" });
+      else late.reject(new Error("late"));
+      await pending;
+      expect(shown(reader)).toEqual(["001"]);
+      expect(reader.suggestions?.run?.progress).toBe(5);
+      expect(reader.suggestionError).toBeNull();
+      expect(api.suggestions).toHaveBeenCalledTimes(2);
+    },
+  );
 });

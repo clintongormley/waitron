@@ -3,7 +3,11 @@ import { eq, inArray } from "drizzle-orm";
 import { contentSuggestions, products } from "@waitron/db";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
-import { listContentSuggestions, storeSuggestionPage } from "./content-suggestion-store.js";
+import {
+  discardContentSuggestion,
+  listContentSuggestions,
+  storeSuggestionPage,
+} from "./content-suggestion-store.js";
 import {
   addPlainProducts,
   context,
@@ -92,7 +96,7 @@ it("examines 100 stored rows then the remaining one without repeating ids", asyn
   });
   const first = await list();
   expect(first.suggestions).toHaveLength(100);
-  expect(first.next).toBe([...stored].sort((a, b) => a.id.localeCompare(b.id))[99]!.id);
+  expect(first.next).toBe(`product:${stored.map((row) => row.itemId).sort()[99]!}`);
   const second = await list({ after: first.next!, configuration: first.configuration });
   expect(second.suggestions).toHaveLength(1);
   expect(Object.hasOwn(second, "run")).toBe(false);
@@ -101,6 +105,103 @@ it("examines 100 stored rows then the remaining one without repeating ids", asyn
     stored.map((row) => row.id).sort(),
   );
 });
+
+/** Two languages for each item, all of one stored before any of the other. */
+const inTwoLanguages = (kind: "product" | "course", itemIds: readonly string[]) =>
+  ["en", "es"].flatMap((language) =>
+    itemIds.map((itemId) => ({
+      kind,
+      itemId,
+      language,
+      text: `CLIENT ${language}`,
+      expected: "{}",
+    })),
+  );
+
+it("keeps every language of a dish on one page, and shows each suggestion once", async () => {
+  const venue = await seedSuggestionVenue(suite.db);
+  const stored = await app(async (tx) => {
+    const ids = await addPlainProducts(tx, venue.menuId, 120);
+    // One dish with a row of its own, so that a page's hundredth row falls inside a dish.
+    const lowest = [...ids].sort()[0]!;
+    return tx
+      .insert(contentSuggestions)
+      .values([
+        ...inTwoLanguages("product", ids),
+        { kind: "product" as const, itemId: lowest, language: null, placeholder: true },
+      ])
+      .returning();
+  });
+  const pages = [await list()];
+  while (pages.at(-1)!.next !== null && pages.length < 9)
+    pages.push(await list({ after: pages.at(-1)!.next!, configuration: pages[0]!.configuration }));
+  expect(pages.map((page) => page.suggestions.length)).toEqual([99, 100, 42]);
+  for (const { suggestions } of pages)
+    for (const { itemId } of suggestions)
+      expect(
+        suggestions.flatMap((view) =>
+          view.itemId === itemId && view.language !== null ? [view.language] : [],
+        ),
+      ).toEqual(["en", "es"]);
+  expect(pages.flatMap((page) => page.suggestions.map((view) => view.id)).sort()).toEqual(
+    stored.map((row) => row.id).sort(),
+  );
+});
+
+it("reaches the last page when every suggestion on each page is discarded first", async () => {
+  const venue = await seedSuggestionVenue(suite.db);
+  await app(async (tx) => {
+    const ids = await addPlainProducts(tx, venue.menuId, 120);
+    await tx.insert(contentSuggestions).values(inTwoLanguages("product", ids));
+  });
+  const sizes: number[] = [];
+  let page = await list();
+  for (;;) {
+    const shown = page.suggestions.map((view) => view.id);
+    sizes.push(shown.length);
+    await app(async (tx) => {
+      for (const id of shown) await discardContentSuggestion(tx, id);
+    });
+    if (page.next === null || sizes.length > 9) break;
+    page = await list({ after: page.next, configuration: page.configuration });
+  }
+  expect(sizes).toEqual([100, 100, 40]);
+  expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
+});
+
+it("goes on from one kind to the next in the editor's order, not the alphabet's", async () => {
+  const venue = await seedSuggestionVenue(suite.db);
+  await app(async (tx) => {
+    const ids = await addPlainProducts(tx, venue.menuId, 50);
+    await tx.insert(contentSuggestions).values([
+      ...inTwoLanguages("product", ids),
+      ...inTwoLanguages(
+        "course",
+        Array.from({ length: 60 }, (_, i) => `-gone-${String(i).padStart(2, "0")}`),
+      ),
+    ]);
+  });
+  const first = await list();
+  expect(first.suggestions).toHaveLength(100);
+  expect(first.next).toMatch(/^product:/);
+  const second = await list({ after: first.next!, configuration: first.configuration });
+  // The items are gone, so none is shown, but the page still moves on past them.
+  expect(second.suggestions).toEqual([]);
+  expect(second.next).toBe("course:-gone-49");
+  const third = await list({ after: second.next!, configuration: first.configuration });
+  expect(third.next).toBeNull();
+});
+
+it.each(["last-id", "product:", ":id", "dish:id"])(
+  "refuses %s, which is not a kind and an id, as a place to go on from",
+  async (after) => {
+    await seedSuggestionVenue(suite.db);
+    const { configuration } = await list();
+    await expect(list({ after, configuration })).rejects.toMatchObject({
+      code: "content.translation_invalid",
+    });
+  },
+);
 
 it.each(["inactive", "wrong role", "disabled generated language", "fixes only"] as const)(
   "advances past a fully filtered stored page: %s",
@@ -127,12 +228,13 @@ it.each(["inactive", "wrong role", "disabled generated language", "fixes only"] 
           .update(contentSuggestions)
           .set({ kind: "variant" })
           .where(inArray(contentSuggestions.itemId, ids));
-      return rows.sort((a, b) => a.id.localeCompare(b.id));
+      const kind = reason === "wrong role" ? "variant" : "product";
+      return rows.map((row) => `${kind}:${row.itemId}`).sort();
     });
     const query = reason === "fixes only" ? { fixesOnly: true as const } : {};
     const first = await list(query);
     expect(first.suggestions).toEqual([]);
-    expect(first.next).toBe(stored[99]!.id);
+    expect(first.next).toBe(stored[99]!);
     const second = await list({ ...query, after: first.next!, configuration: first.configuration });
     expect(second.suggestions).toEqual([]);
     expect(second.next).toBeNull();
@@ -238,7 +340,7 @@ it("counts complete-row fixes and notes independently of run text, cursor and fi
       .filter((row) => row.language === null)
       .every((row) => row.cell === null && row.expected === null),
   ).toBe(true);
-  const past = await list({ after: "zzzz", configuration: page.configuration });
+  const past = await list({ after: "variant:zzzz", configuration: page.configuration });
   expect(past.suggestions).toEqual([]);
   expect(past.waitingFixes).toBe(4);
   await app((tx) => tx.update(products).set({ active: false }).where(eq(products.id, venue.water)));
