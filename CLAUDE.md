@@ -509,10 +509,10 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   `scripts/ci-workflow.test.mjs`, weaker than the rule.
   [Detail](docs/developers/conventions-data.md#a-change-of-producer-opens-a-new-installation) and
   [publish job](docs/developers/ci-and-gates.md#the-publish-job-requires-guards-and-checks-the-producers-settings).
-- **Restore and promotion start a new chain under a new installation name.**
-  Setup/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
+- **Restore, promotion and Go live start a new chain under a new installation name.**
+  Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
-  on by itself, and AEAT's time is not read for it (owner, 2026-11-11; 2026-11-13);
+  on by itself, and AEAT's time is not read for it (owner, 2026-11-11; 2026-11-13); Go live accepts nothing else;
   another machine's clock counts only once the person proved on that page (the browser's hold on first setup,
   `X-Waitron-Setup-Owner`, the backup's master key on restore, a `node.manage` sign-in on promotion, the venue's
   current master key on the conflict switch) confirms both times or sets the box's clock from that
@@ -529,7 +529,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   [conventions-data.md](docs/developers/conventions-data.md#root-receipts-moved-on-2026-11-06). Only
   preproduction throwaway skips second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there.
   Restore takes one source; working-time chain continues from its head. Guards:
-  hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
+  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
   suites (the last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`,
   weaker than the rule.
 - **A box holding a `node_handover_restriction` row starts restricted, before every worker; a

@@ -6993,6 +6993,15 @@ against the database being written (`packages/fiscal-verifactu/src/allocation.ts
 `validateForActivation`; `packages/fiscal-verifactu/src/hour-standby-activation.test.ts`, "also
 refuses reuse after the original SIF and every original series are retired").
 
+A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
+`apps/server/src/go-live-build.ts`), with two differences. Only the box's time service confirms
+the time: nobody can confirm it from another machine, and a run is refused while the service is not
+synchronised (`apps/server/src/go-live-refusals.test.ts`, "a time service not synchronised"). Its
+wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
+tax number: the second begins just after the first has its name; the names differ"). The names it
+compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
+checks it).
+
 What this accepts. A restore of a backup whose invoices are dated after the box's time completes
 (`apps/server/src/hour-recovery-host.test.ts`, "a restore below the backup's newest invoice names
 its minute, and the sale after it is taken, dated by the box's clock"; the case runs the restore's
@@ -7439,7 +7448,8 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
 
 ### An installation name's minute: waits, refusals and repeats
 
-- **Restore and promotion start a new chain under a new installation name.**
+- **Restore and promotion start a new chain under a new installation name**, and so does Go live
+  ([its differences](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name)).
   Setup/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
@@ -7920,8 +7930,8 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 `prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
 
-`createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it; only tests call that yet. A run
-checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
+`createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
+(`go-live-api.ts`); no screen calls that yet. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
 caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
@@ -7969,7 +7979,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 ### One file says whether the box is practice or live (2026-12-27, A2370)
 
 `go-live/swap.json` (`packages/provisioning/src/go-live-swap.ts`) names the restaurant the box is to
-be and what comes in. Only tests start a Go live yet. `save` (`apps/server/src/go-live-keep.ts`) moves the
+be and what comes in. `save` (`apps/server/src/go-live-keep.ts`) moves the
 finished live restaurant to `go-live/live/`, writes the planned-restart mark and then this file: the
 write that makes the box live. The next start moves the files, before the server starts.
 
@@ -8018,8 +8028,9 @@ write that makes the box live. The next start moves the files, before the server
   key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
   live's current key, or the note cannot be read or holds no key id, the job leaves the slots and key files alone, so
   that practice's pack still opens the disk, and the Dashboard shows
-  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. Nothing removes the note once the pack is handed out yet; an undone `save` and the way back
-  do. No start reads it.
+  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. The note goes once the page
+  says that it holds the pack (`POST /api/box/go-live/pack/received`), after an undone `save` and on
+  the way back. No start reads it.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does
