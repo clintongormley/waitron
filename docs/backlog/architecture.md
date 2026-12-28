@@ -638,7 +638,7 @@ without an expiry. The exception is `guest.split`, a bill's equal split: a resto
 switch deletes those rows (`apps/server/src/bills-left-for-staff.ts`). Reopen retention if measured
 disk use or query cost justifies it. Watcher decision, 25 November 2026 at 21:54. A2277 (27 December
 2026) added the exception and this caution: some rows are read as more than a retry's answer. Guests'
-phones read an open bill's split from its `guest.split` and `guest.share` rows, so any retention keeps
+phones and the till read an open bill's split from its `guest.split` and `guest.share` rows, so any retention keeps
 those; check the other readers of `service_commands` first.
 
 ### Bundle: Small checks and indexes that are cheap only inside A1308's fresh tables
