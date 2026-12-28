@@ -147,7 +147,7 @@ import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./
 import { refuseUnreleasedBuild } from "./release-check.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
-import { assertDeploymentMatches, resolveMode } from "./deployment-guard.js";
+import { assertDeploymentMatches, isPractice, resolveMode } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
 import { promoteMirrorToPrimary, type PromoteRunResult } from "./promote.js";
 import type {
@@ -2313,7 +2313,7 @@ async function bootServer(
         maxSleepMs: 60_000,
       }),
     );
-    const demoPrinter = await configureDemoPrinter(db, tradingContext.practiceMode === true);
+    const demoPrinter = await configureDemoPrinter(db, isPractice(config.onboardingIntent));
     if (demoPrinter !== null) {
       jobRunner.add(demoPrinterJob(db, demoPrinter, log));
     }
@@ -2378,6 +2378,7 @@ async function bootServer(
         bus: liveEvents,
         stopping: AbortSignal.any([handoverGate.closed, printStop.signal]),
         cfg: tradingContext,
+        practicePrinter: demoPrinter !== null,
         readMembership: () => readNodeMembership(db),
         pairingMode,
         venueLocale,

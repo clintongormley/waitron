@@ -53,3 +53,8 @@ export async function resolveMode(
   if (mode === undefined) log("warn", "server.mode_unknown");
   return mode;
 }
+
+/** Known to be Demo or Preparation; false on a box that knows no mode, which takes no practice printer. */
+export function isPractice(mode: OnboardingIntent | undefined): boolean {
+  return mode === "demo" || mode === "prepare";
+}

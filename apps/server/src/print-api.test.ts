@@ -201,6 +201,7 @@ function mountApp(
       bus: opts.bus,
       stopping: opts.stopping,
       cfg: { ...cfg, practiceMode: opts.practiceMode },
+      practicePrinter: opts.practiceMode,
       pairingMode,
       readMembership: async () => MEMBERSHIP,
       readInvoiceDocument: () => Promise.reject(new Error("No invoice is read here")),
