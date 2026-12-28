@@ -28,8 +28,8 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
         when e.estado is not 'rechazado' then 'unanswered'
         when coalesce(e.codigo_error, '3000') = '3000' or r.sif_id is not ${sifId}
           or (e.codigo_error = '1112' and r.sale_id = ${saleId}) then 'unclear'
-        when s.id in (select corrects_sale_id from invoice cross join sales on sales.id = invoice.id
-          where replaces_original = 1) then 'replaced'
+        when s.id in (select corrects_sale_id from sales where replaces_original = 1
+          and corrects_sale_id in (select id from invoice)) then 'replaced'
         when e.case_resolved_at is null then 'open' else 'refused' end as answer
     from sales s join verifactu_records r on r.sale_id = s.id
     left join verifactu_submissions e on e.registro_id = r.id

@@ -67,7 +67,7 @@ export interface CustomerChangeView {
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
   alwaysMoves: boolean;
-  /** Whether a press naming another customer keeps the invoice ({@link heldOf}), as `moveDelivery`. */
+  /** Whether any press keeps the invoice ({@link heldOf}); it is sent as `moveDelivery` says. */
   neverMoves?: true;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to

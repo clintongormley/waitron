@@ -17,7 +17,7 @@ export interface CustomerChangeView {
   /** Whether a press naming another customer keeps the invoice too, sent as `moveDelivery` says. */
   neverMoves?: true;
   delivery: CorrectiveChoice;
-  /** What the form offers for the new invoice of a move. */
+  /** What the form offers for the new invoice of a move, or for an update under `neverMoves`. */
   moveDelivery: CorrectiveChoice;
 }
 

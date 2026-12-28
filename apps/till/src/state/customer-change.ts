@@ -46,7 +46,7 @@ export class CustomerChange {
   }
 
   /** The press's body. A move's kept default is sent as no way at all, so the box works out the
-   * new invoice's way itself and never takes the old customer's address for it. */
+   * new invoice's way itself and never takes the old customer's address; `neverMoves` too. */
   body(recipient: InvoiceRecipient): CustomerChangeRequest {
     const request = {
       submissionId: this.submissionId,

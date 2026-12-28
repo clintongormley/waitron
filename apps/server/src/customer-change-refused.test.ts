@@ -126,27 +126,22 @@ async function invoiced(fromReceipt: boolean, refuses: (sale: Document) => numbe
   };
 }
 
-/** AEAT answers what waits, holds `total` and has no refusal left open. */
-async function settlesAt(bill: Awaited<ReturnType<typeof invoiced>>, total: string) {
+/** AEAT answers what waits, holds `total` and has no case left open. */
+async function settlesAt(bill: Awaited<ReturnType<typeof invoiced>>, total: string, alerts = 0) {
   await bill.answer();
   expect(await bill.holds()).toBe(total);
-  expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
+  expect(await bill.open()).toEqual({ cases: 0, alerts });
 }
 
 /** Presses the filing page's `kind` for the record of `saleId`. */
 async function pressOnPage(saleId: string, kind: "record-correction" | "repeat-correction") {
   const app = new Hono();
-  const recordGeneration = {
-    nodeId: venue.cfg.nodeId,
-    environment: "preproduction" as const,
-    clock: venue.clock,
-    requireClockConfirmed: () => {},
-    requireWritable: () => {},
-  };
-  mountRecordRemedies(app, { db: venue.db, recordGeneration }, () => {});
-  const [record] = venue.db.all<{ id: string }>(
-    sql`select id from verifactu_records where sale_id = ${saleId}`,
-  );
+  const pass = () => {};
+  const allowed = { requireClockConfirmed: pass, requireWritable: pass, clock: venue.clock };
+  const seat = { nodeId: venue.cfg.nodeId, environment: "preproduction" as const, ...allowed };
+  mountRecordRemedies(app, { db: venue.db, recordGeneration: seat }, pass);
+  const filed = sql`select id from verifactu_records where sale_id = ${saleId}`;
+  const [record] = venue.db.all<{ id: string }>(filed);
   const { description } = records.filedInvoicesOf(venue.db, saleId, new Date())[0]!;
   const ids = { caseRecordId: record!.id, recordId: record!.id, actionKey: randomUUID() };
   const facts = kind === "record-correction" ? { description } : undefined;
@@ -168,18 +163,13 @@ describe.each([
     expect((await bill.form()).neverMoves).toBe(true);
     expect(await bill.change(RIGHT)).toBe("details");
     const updated = bill.newest();
-    expect(bill.filed(updated)).toMatchObject({
-      kind: "R4",
-      correctionKind: "S",
-      total: "42.00",
-      vatTotal: "3.82",
-      rectifiedAmount: { base: "0.00", vat: "0.00" },
-      corrects: [{ number: bill.filed(bill.saleId).number }],
-    });
+    const rectifiedAmount = { base: "0.00", vat: "0.00" };
+    const sums = { kind: "R4", correctionKind: "S", total: "42.00", vatTotal: "3.82" };
+    const corrects = [{ number: bill.filed(bill.saleId).number }];
+    expect(bill.filed(updated)).toMatchObject({ ...sums, rectifiedAmount, corrects });
     expect(records.filedRecipientsOf(venue.db, updated)).toMatchObject([{ taxId: RIGHT.taxId }]);
     expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
-    await bill.answer();
-    expect(await bill.holds()).toBe("42.00");
+    await settlesAt(bill, "42.00");
     expect(await bill.form()).not.toHaveProperty("neverMoves");
     expect(await bill.change(SECOND_WRONG)).toBe("sale.reissue_not_admitted");
     await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
@@ -191,12 +181,11 @@ describe.each([
     const bill = await invoiced(fromReceipt, unknownNumber);
     await bill.answer();
     expect(await bill.change(SECOND_WRONG)).toBe("details");
-    const first = bill.newest();
+    const { number } = bill.filed(bill.newest());
     expect(await bill.change(RIGHT)).toBe("customer_change.unanswered");
     await bill.answer();
     expect(await bill.change(RIGHT)).toBe("details");
-    const { corrects } = bill.filed(bill.newest());
-    expect(corrects).toMatchObject([{ number: bill.filed(first).number }]);
+    expect(bill.filed(bill.newest())).toMatchObject({ corrects: [{ number }] });
     await settlesAt(bill, "42.00");
   });
 
@@ -204,6 +193,7 @@ describe.each([
     const bill = await invoiced(fromReceipt, unknownName);
     await bill.answer();
     await fileCorrectiveOf(venue, brandSaleId(bill.saleId), "12.00", sessionId);
+    expect(await bill.open()).toEqual({ cases: 1, alerts: 1 });
     expect((await bill.form()).refusal).toEqual({ code: "customer_change.unanswered" });
     expect(await bill.change(RIGHT_NAME)).toBe("customer_change.unanswered");
     await bill.answer();
@@ -240,9 +230,7 @@ describe.each([
       expect(await bill.holds()).toBe("0.00");
       if (where === "the filing page") await pressOnPage(first, "repeat-correction");
       else expect(await bill.change({ ...RIGHT, legalName: "Harbour Foods SL" })).toBe("details");
-      await bill.answer();
-      expect(await bill.holds()).toBe("42.00");
-      expect(await bill.open()).toEqual({ cases: 0, alerts: where === "the filing page" ? 1 : 0 });
+      await settlesAt(bill, "42.00", where === "the filing page" ? 1 : 0);
     },
   );
 });
@@ -260,12 +248,15 @@ it("files 42.00 when AEAT refused the receipt's -42.00 too, once that is sent ag
   await settlesAt(bill, "42.00");
 });
 
-it("prints the updated invoice of an emailed one when the old address is only the default", async () => {
-  const bill = await invoiced(true, unknownNumber);
+it.each([
+  ["refused", unknownNumber, RIGHT, true, "receipt"],
+  ["accepted", () => undefined, RIGHT_NAME, undefined, "email"],
+])("an emailed invoice AEAT %s: its update's default way", async (_, refuses, to, kept, medium) => {
+  const bill = await invoiced(true, refuses);
   const emailed = { medium: "email" as const, recipient: "accounts@wrong.test" };
   await gb.markDelivered(venue, bill.saleId, emailed);
   await bill.answer();
-  await bill.change(RIGHT, { ...emailed, byDefault: true });
+  await bill.change(to, kept ? { ...emailed, byDefault: true } : undefined);
   const sentTo = sql`select medium from invoice_deliveries where sale_id = ${bill.newest()}`;
-  expect(venue.db.all(sentTo)).toEqual([{ medium: "receipt" }]);
+  expect(venue.db.all(sentTo)).toEqual([{ medium }]);
 });

@@ -84,8 +84,8 @@ interface CustomerAsk {
 /**
  * Files `ask.recipient` on the full invoice `ids.saleId`: the same customer's details as one R4 "S"
  * (`recordCustomerCorrection`), sent the way `ask.delivery` names, else the way the give-back form
- * would show (`readShownCorrectiveDelivery`), as is another customer's where the authority holds
- * nothing of the invoice ({@link heldOf}); any other customer, or any change to an invoice holding a
+ * would show (`readShownCorrectiveDelivery`); where {@link heldOf} is `nothing`, any customer's, and
+ * never by default by email; else another customer, or any change to an invoice holding a
  * correction by differences, by {@link moveToCustomer}.
  */
 export async function fileCustomer(
@@ -105,14 +105,12 @@ export async function fileCustomer(
     if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
     throw error;
   }
-  // As a move's new invoice: never by default to the address the refused invoice went to.
-  const email = keeps ? { invoiceEmailAvailable: () => Promise.resolve(false) } : deps;
   const chosen = keeps && ask.delivery?.byDefault === true ? undefined : ask.delivery;
   const delivery = await storedCorrectiveDelivery(
     tx,
     cfg,
     ids.contactId,
-    chosen ?? (await readShownCorrectiveDelivery(tx, email, cfg, ids.contactId)),
+    chosen ?? (await readShownCorrectiveDelivery(tx, keeps ? {} : deps, cfg, ids.contactId)),
   );
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,
