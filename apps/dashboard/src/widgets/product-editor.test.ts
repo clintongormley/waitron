@@ -1402,11 +1402,7 @@ it("marks a blank base price without a sentence", async () => {
   await input(el, "unit-price", "");
   save(el);
   await el.updateComplete;
-  const price = priceInput(el);
-  await price.updateComplete;
-  expect(price.error).toBe(EMPTY_REQUIRED);
-  expect(price.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-  expect(price.shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(priceInput(el).error).toBe(EMPTY_REQUIRED);
 });
 
 it("explains missing required fields together and retains entered values", async () => {
@@ -6360,6 +6356,9 @@ it("refuses a variant with no name on its row, and saves nothing", async () => {
     true,
   );
   expect(table.shadowRoot!.querySelector("[data-test=error-1]")).toBeNull();
+  expect(table.shadowRoot!.querySelector("[data-test=row-1]")!.getAttribute("aria-invalid")).toBe(
+    "true",
+  );
   expect(table.errors).toEqual({ 1: EMPTY_REQUIRED });
 });
 

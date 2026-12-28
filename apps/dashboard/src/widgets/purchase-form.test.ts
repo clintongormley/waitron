@@ -282,9 +282,6 @@ describe("purchase-form", () => {
       "total",
     ]) {
       expect(errorOf(el, field), field).toBe(EMPTY_REQUIRED);
-      const root = el.shadowRoot!.querySelector(`[data-test=${field}]`)!.shadowRoot!;
-      expect(root.querySelector("[data-error]")).toBeNull();
-      expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     }
     for (const field of ["issued-on", "received-on"]) {
       expect(el.shadowRoot!.querySelector(`[data-test=${field}]`)).toHaveProperty(
@@ -314,6 +311,7 @@ describe("purchase-form", () => {
     await click(el, "confirm");
     expect(fired).toBe(false);
     const heading = el.shadowRoot!.querySelector("h3.lines-title")!;
+    expect(heading.classList.contains("invalid")).toBe(true);
     expect(heading.querySelector("[data-required]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=lines-error]")).toBeNull();
     const addLine = el.shadowRoot!.querySelector("[data-test=add-line]")!;

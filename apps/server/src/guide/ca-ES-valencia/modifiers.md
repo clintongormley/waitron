@@ -71,8 +71,8 @@ que has escrit. Consulta els [idiomes](content-and-images.md).
 
 Cada llista té un interruptor **Activa** i a la seua pàgina hi diu **Activa** o **Desactivada**.
 Per guardar una llista activa cal que tinga algun producte si és d’extres o alguna opció disponible
-si és d’opcions. Si no en té cap, el formulari et demana que n’afiges un, que actives una
-opció si escau o que desactives la llista.
+si és d’opcions. Afig un producte o afig o activa una opció. Si encara estàs preparant la
+llista, desactiva-la fins que estiga a punt.
 
 L’opció **Per defecte** s’aplica a les eleccions noves. Si s’esgota, continua marcada a la
 llista, però la caixa deixa la tria en blanc fins que torna a estar disponible. Pots triar

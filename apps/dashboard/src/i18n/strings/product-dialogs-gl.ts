@@ -54,7 +54,6 @@ export const galicianProductDialogs = {
   "kitchen.add_course": "Engade unha quenda de pratos",
   "kitchen.course_actions": "Accións da quenda de pratos",
   "kitchen.course_name": "Nome",
-  "kitchen.course_name_required": "Falta o nome da quenda de pratos.",
   "kitchen.delete_course": "Queres eliminar «{name}»?",
   "kitchen.delete_course_ends": "Traballo que remata",
   "kitchen.delete_course_products": "{count} produtos enviaranse á cociña en canto se pidan.",

@@ -204,6 +204,12 @@ it("renames the chosen style once its name changes, and stays on it", async () =
   await expect.element(button("Rename")).toBeDisabled();
   await nameField().fill("Terrace ");
   await expect.element(button("Rename")).toBeDisabled();
+  await nameField().fill("");
+  expect(button("Rename").element()).not.toHaveAttribute("disabled");
+  await button("Rename").click();
+  await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
+  expect(focusedIn(el)).toBe("name");
+  await expect.element(button("Rename")).toBeDisabled();
   await nameField().fill("Garden");
   await button("Rename").click();
   await expect.element(styleChoice("Garden")).toBeVisible();

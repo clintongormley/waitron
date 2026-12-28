@@ -1792,6 +1792,8 @@ it("focuses New option when the active list is empty", async () => {
   await new Promise((resolve) => setTimeout(resolve));
 
   expect(el.shadowRoot!.activeElement).toBe(field(el, "new-option"));
+  await type(el, "new-option", "Rare");
+  expect(field(el, "new-option").error).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
 

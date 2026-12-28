@@ -71,8 +71,8 @@ que has escrit. Consulta els [idiomes](content-and-images.md).
 
 Cada llista té un interruptor **Activa** i a la seva pàgina hi diu **Activa** o **Desactivada**.
 Per desar una llista activa cal que tingui algun producte si és d’extres o alguna opció disponible
-si és d’opcions. Si no en té cap, el formulari et demana que n’afegeixis un, que activis una
-opció si escau o que desactivis la llista.
+si és d’opcions. Afegeix un producte o afegeix o activa una opció. Si encara estàs preparant la
+llista, desactiva-la fins que estigui a punt.
 
 L’opció **Per defecte** s’aplica a les eleccions noves. Si s’esgota, continua marcada a la
 llista, però la caixa deixa la tria en blanc fins que torna a estar disponible. Pots triar

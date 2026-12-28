@@ -50,7 +50,6 @@ export const catalanProductDialogs = {
   "kitchen.add_course": "Afegeix un ordre de plat",
   "kitchen.course_actions": "Accions de l’ordre de plat",
   "kitchen.course_name": "Nom",
-  "kitchen.course_name_required": "Introdueix un nom per a l’ordre de plat.",
   "kitchen.delete_course": "Vols eliminar {name}?",
   "kitchen.delete_course_ends": "Què s’acaba",
   "kitchen.delete_course_products": "{count} productes aniran a la cuina tan bon punt es demanin.",
@@ -118,7 +117,6 @@ export const valencianProductDialogs = {
   "extras.reorder": "Arrossega per a reordenar",
   "extras.search_product": "Busca productes",
   "kitchen.add_course": "Afig un ordre de plat",
-  "kitchen.course_name_required": "Introduïx un nom per a l’ordre de plat.",
   "kitchen.delete_course_products":
     "{count} productes aniran a la cuina tan prompte com es demanen.",
   "kitchen.delete_course_products_one": "1 producte anirà a la cuina tan prompte com es demane.",

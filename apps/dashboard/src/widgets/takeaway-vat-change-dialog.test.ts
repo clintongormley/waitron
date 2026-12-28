@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtButton, WtCombobox, WtFormActions, WtInput } from "@waitron/ui";
@@ -73,8 +74,8 @@ it("says nothing about errors until Save is pressed, then marks each failing fie
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("Choose a day.");
-  expect(rate().error).toBe("Choose a rate.");
+  expect(from().error).toBe(EMPTY_REQUIRED);
+  expect(rate().error).toBe(EMPTY_REQUIRED);
   expect(bottom()).toBe("");
   expect(save().disabled).toBe(true);
   expect(save().variant).toBe("primary");
@@ -111,11 +112,12 @@ it("gives a partial date typed in the real date field the words for a missing da
   await userEvent.clear(native);
   await userEvent.type(native, "12");
   await el.updateComplete;
-  expect(native.validity.badInput || native.value === "").toBe(true);
+  expect(native.validity.badInput).toBe(true);
   await userEvent.click(save());
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
-  expect(from().error).toBe("Choose a day.");
+  expect(from().error).toBe(EMPTY_REQUIRED);
+  expect(from().shadowRoot!.querySelector("[data-error]")?.textContent).toContain("Choose a day.");
 });
 
 it("sends one save with the rate and the day, and sends nothing while its host is busy", async () => {

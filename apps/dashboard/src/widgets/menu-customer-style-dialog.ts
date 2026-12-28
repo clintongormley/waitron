@@ -18,6 +18,7 @@ import {
 } from "@waitron/shared";
 import {
   baseStyles,
+  EMPTY_REQUIRED,
   draftScopeFor,
   FormFeedback,
   leaveCoordinatorFor,
@@ -370,10 +371,11 @@ export class MenuCustomerStyleDialog extends LitElement {
     );
   };
 
-  async #checkColours(): Promise<boolean> {
-    this.#feedback.press(...colors, "_form");
-    if (!colors.some((key) => this.#invalid(key))) return true;
-    await this.#feedback.focus(this.renderRoot);
+  #valid(): boolean {
+    this.#feedback.press(...colors, "name", "_form");
+    if (this.copyName !== null ? !!this.copyName.trim() : !colors.some((key) => this.#invalid(key)))
+      return true;
+    void this.#feedback.focus(this.renderRoot);
     return false;
   }
 
@@ -384,9 +386,10 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   async #startCopy(): Promise<void> {
-    if (this.#fontRequests.size || this.busy || !(await this.#checkColours())) return;
+    if (this.#fontRequests.size || this.busy || !this.#valid()) return;
     this.refusal = undefined;
     this.#namingWithPaper = this.#showingPaper;
+    this.#feedback.reset();
     this.copyName = "";
     await this.updateComplete;
     this.renderRoot
@@ -432,7 +435,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const style = this.#selected;
     if (this.busy || !action || !style) return;
     const name = this.copyName?.trim() ?? "";
-    if (action === "rename" && (!name || style.name === name)) return;
+    if (action === "rename" && (style.name === name || !this.#valid())) return;
     this.busy = true;
     this.refusal = undefined;
     let styles: CustomerMenuStyle[];
@@ -503,9 +506,8 @@ export class MenuCustomerStyleDialog extends LitElement {
     const style = this.#selected;
     if (this.#fontRequests.size || this.busy || !style) return;
     const name = this.copyName?.trim();
-    if (name === undefined) {
-      if (saveActionState(this.#scope).unchanged || !(await this.#checkColours())) return;
-    } else if (!name) return;
+    if (name === undefined && saveActionState(this.#scope).unchanged) return;
+    if (!this.#valid()) return;
     this.busy = true;
     this.refusal = undefined;
     let saved: CustomerMenuStyle;
@@ -854,8 +856,10 @@ export class MenuCustomerStyleDialog extends LitElement {
       ),
     );
     if (fontField && fontError && !fontHidden) errors[fontField] = fontError;
-    const nameError =
-      refusalField === "name" && this.#feedback.shows("name")
+    const missingName = this.#feedback.attempted && this.copyName?.trim() === "";
+    const nameError = missingName
+      ? EMPTY_REQUIRED
+      : refusalField === "name" && this.#feedback.shows("name")
         ? codeMessage(codeOf(this.refusal))
         : "";
     const logoError =
@@ -906,7 +910,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const cannotSubmit =
       this.#fontRequests.size > 0 ||
       (naming
-        ? !name || (renaming && this.#selected?.name === name)
+        ? missingName || (renaming && this.#selected?.name === name)
         : !confirming && !use && (action.unchanged || invalid));
     const variant = confirming || use || (naming && !renaming && name) ? "primary" : action.variant;
     const nameField = naming

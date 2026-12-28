@@ -961,6 +961,7 @@ export class ProductEditor extends LitElement {
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
   }
 
+  // Keep errors in field order because Save focuses the first key.
   private validate(): Record<string, string> {
     const errors: Record<string, string> = {};
     if (!this.draft.name.trim()) errors.name = EMPTY_REQUIRED;

@@ -737,7 +737,7 @@ export class OptionListForm extends LitElement {
         <wt-input
           name="new-option"
           .required=${this.active && !this.labels.some((label) => label.available)}
-          .error=${errors.labels === EMPTY_REQUIRED ? EMPTY_REQUIRED : ""}
+          .error=${errors.labels === EMPTY_REQUIRED && !pendingName ? EMPTY_REQUIRED : ""}
           label=${t("options.new_option")}
           hint=${t("options.new_option_hint")}
           .value=${this.newOption}

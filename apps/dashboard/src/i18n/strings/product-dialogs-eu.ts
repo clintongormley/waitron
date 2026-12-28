@@ -55,7 +55,6 @@ export const basqueProductDialogs = {
   "kitchen.add_course": "Gehitu plater-taldea",
   "kitchen.course_actions": "Plater-taldearen ekintzak",
   "kitchen.course_name": "Izena",
-  "kitchen.course_name_required": "Plater-taldearen izena falta da.",
   "kitchen.delete_course": "«{name}» ezabatu?",
   "kitchen.delete_course_ends": "Amaituko den lana",
   "kitchen.delete_course_products":
