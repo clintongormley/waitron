@@ -1,5 +1,4 @@
 import { isRecord } from "./request-keys.js";
-import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { sql } from "drizzle-orm";
 import { getCountryPack } from "@waitron/country-packs";
 import {
@@ -626,7 +625,7 @@ function validateOrderStarts(tables: Tables): void {
   for (const table of ["departments", "floor_zones"] as const) {
     for (const row of tables[table] ?? []) {
       const value = row.order_start;
-      if (value === undefined || (table === "floor_zones" && value === null)) continue;
+      if (table === "departments" && value === undefined) continue;
       if (typeof value !== "string" || (value !== "table" && value !== "counter"))
         refuse(`${table}.order_start`);
     }
@@ -634,20 +633,8 @@ function validateOrderStarts(tables: Tables): void {
 }
 
 function validateCounterTables(tables: Tables): void {
-  type ValidatedOrderStart = OrderStart | null | undefined;
-  const departmentOrders = new Map(
-    tables.departments?.map((row) => [row.id, row.order_start as ValidatedOrderStart]),
-  );
   const counterIds = new Set(
-    (tables.floor_zones ?? [])
-      .filter(
-        (row) =>
-          effectiveOrderStart(
-            row.order_start as ValidatedOrderStart,
-            departmentOrders.get(row.department_id),
-          ) === "counter",
-      )
-      .map((row) => row.id),
+    (tables.floor_zones ?? []).filter((row) => row.order_start === "counter").map((row) => row.id),
   );
   // Imports omit on_floor, so a retained dining row cannot supply today's layout.
   if (tables.floor_plan_tables?.some((row) => counterIds.has(row.zone_id)))

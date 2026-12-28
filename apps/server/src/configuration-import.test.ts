@@ -692,6 +692,7 @@ describe("routing cells in a staged import", () => {
         });
         const zone = await createServiceZone(tx, {
           name: "Terrace",
+          orderStart: "table",
           departmentId: department.id,
         });
         const [station] = await tx.insert(kitchenStations).values({ name: "Bar" }).returning();

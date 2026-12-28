@@ -1287,7 +1287,11 @@ describe("configuration transfer database path", () => {
     });
     await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, { name: "Pickup", orderStart: "table" });
-      const zone = await createServiceZone(tx, { name: "Pickup", departmentId: department.id });
+      const zone = await createServiceZone(tx, {
+        name: "Pickup",
+        orderStart: "table",
+        departmentId: department.id,
+      });
       await tx.insert(diningTables).values({ zoneId: zone.id, label: "Former table" });
       await configureZone(tx, {
         zoneId: zone.id,
@@ -4581,6 +4585,7 @@ async function shortNamedBundle(taxId: string) {
     const department = await createDepartment(tx, { name: "Short service", orderStart: "table" });
     const zone = await createServiceZone(tx, {
       name: "Short zone",
+      orderStart: "table",
       departmentId: department.id,
     });
     await createTable(tx, { label: "Rt table 1", zoneId: zone.id, shortName: "Rt1" });
@@ -5237,7 +5242,11 @@ it("leaves a retired receiving profile behind while its department and zone stil
     .from(departments)
     .where(eq(departments.isDefault, true));
   await withTransaction(suite.db, async (tx) => {
-    await createServiceZone(tx, { name: "Receiving zone", departmentId: department!.id });
+    await createServiceZone(tx, {
+      name: "Receiving zone",
+      orderStart: "counter",
+      departmentId: department!.id,
+    });
     await tx
       .update(departments)
       .set({ transferDeskProfileId: retired!.id })
@@ -5384,9 +5393,14 @@ describe("device profile scope round trip (M4)", () => {
       const ids = await withTransaction(suite.db, async (tx) => {
         const home = await createDepartment(tx, { name: "Home department", orderStart: "table" });
         const other = await createDepartment(tx, { name: "Other department", orderStart: "table" });
-        const moved = await createServiceZone(tx, { name: "Moved zone", departmentId: home.id });
+        const moved = await createServiceZone(tx, {
+          name: "Moved zone",
+          orderStart: "table",
+          departmentId: home.id,
+        });
         const retained = await createServiceZone(tx, {
           name: "Retained zone",
+          orderStart: "table",
           departmentId: home.id,
         });
         const [desk, remaining] = await seedDeviceProfiles(tx, [
@@ -5509,10 +5523,12 @@ describe("device profile scope round trip (M4)", () => {
       });
       const start = await createServiceZone(tx, {
         name: "Scope dining room",
+        orderStart: "table",
         departmentId: department.id,
       });
       const closed = await createServiceZone(tx, {
         name: "Scope terrace",
+        orderStart: "table",
         departmentId: department.id,
       });
       const [profile] = await seedDeviceProfiles(tx, {
@@ -5583,9 +5599,14 @@ it("transfers a profile's department and zones, leaving a retired profile's behi
       name: "Restaurant",
       orderStart: "table",
     });
-    await createServiceZone(tx, { name: "Dining room", departmentId: restaurant.id });
+    await createServiceZone(tx, {
+      name: "Dining room",
+      orderStart: "table",
+      departmentId: restaurant.id,
+    });
     const terrace = await createServiceZone(tx, {
       name: "Terrace",
+      orderStart: "table",
       departmentId: restaurant.id,
     });
     const [live, retired] = await seedDeviceProfiles(tx, [
@@ -5678,10 +5699,12 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
     });
     const terrace = await createServiceZone(tx, {
       name: "Terrace",
+      orderStart: "table",
       departmentId: restaurant.id,
     });
     const inactiveZone = await createServiceZone(tx, {
       name: "Former dining room",
+      orderStart: "table",
       departmentId: restaurant.id,
     });
     const [grill, inactive] = await tx
@@ -6549,10 +6572,12 @@ it("A725 transfers station and department choices", async () => {
     });
     const explicit = await createServiceZone(tx, {
       name: "Explicit receipts",
+      orderStart: "table",
       departmentId: department.id,
     });
     await createServiceZone(tx, {
       name: "Inherited receipts",
+      orderStart: "table",
       departmentId: department.id,
     });
     await tx
@@ -6612,6 +6637,7 @@ it("transfers a department's customer and staff period menus to its zone under t
     });
     const bar = await createServiceZone(tx, {
       name: "Menus bar",
+      orderStart: "table",
       departmentId: department.id,
     });
     const drinks = await createMenu(tx, { name: "Transferred drinks" });
@@ -6708,10 +6734,12 @@ it("exports and imports all seven cell classes into another venue, keeping every
     });
     const terrace = await createServiceZone(tx, {
       name: "Routes terrace",
+      orderStart: "table",
       departmentId: department.id,
     });
     const lounge = await createServiceZone(tx, {
       name: "Routes lounge",
+      orderStart: "table",
       departmentId: department.id,
     });
     const [bar, griddle] = await tx
@@ -6818,6 +6846,7 @@ it("carries a cell's period choices with their cell, including a period whose me
     });
     const terrace = await createServiceZone(tx, {
       name: "Periods terrace",
+      orderStart: "table",
       departmentId: department.id,
     });
     const [bar, griddle] = await tx
@@ -7431,6 +7460,7 @@ it("round-trips departmental transfer directions and desks with the same ids, le
     });
     const zone = await createServiceZone(tx, {
       name: "Transfer receiving zone",
+      orderStart: "table",
       departmentId: b.id,
     });
     const [profile] = await seedDeviceProfiles(tx, {
@@ -7525,7 +7555,11 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
       orderStart: "table",
     });
     const customer = await createMenu(tx, { name: "Period customer" });
-    const zone = await createServiceZone(tx, { name: "Night patio", departmentId: department.id });
+    const zone = await createServiceZone(tx, {
+      name: "Night patio",
+      orderStart: "table",
+      departmentId: department.id,
+    });
     const patio = await createMenu(tx, { name: "Patio prices" });
     const zoneChoice = { zoneId: zone.id, menuId: patio.id };
     const staff = [
@@ -7718,19 +7752,17 @@ it("transfers order start policies under the same department and zone ids", asyn
       name: "Order start department",
       orderStart: "table",
     });
-    const explicit = await createServiceZone(tx, {
-      name: "Counter override",
+    const counter = await createServiceZone(tx, {
+      name: "Counter zone",
+      orderStart: "counter",
       departmentId: department.id,
     });
-    const inherited = await createServiceZone(tx, {
-      name: "Department follower",
+    const table = await createServiceZone(tx, {
+      name: "Table zone",
+      orderStart: "table",
       departmentId: department.id,
     });
-    await tx.execute(sql`update departments set order_start = 'table'
-      where id = ${department.id}`);
-    await tx.execute(sql`update floor_zones set order_start = 'counter'
-      where id = ${explicit.id}`);
-    return { departmentId: department.id, explicitId: explicit.id, inheritedId: inherited.id };
+    return { departmentId: department.id, counterId: counter.id, tableId: table.id };
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
   const exported = await buildConfigurationBundle(
@@ -7744,11 +7776,11 @@ it("transfers order start policies under the same department and zone ids", asyn
     exported.tables.departments!.find((row) => row.id === sourceIds.departmentId)!.order_start,
   ).toBe("table");
   expect(
-    exported.tables.floor_zones!.find((row) => row.id === sourceIds.explicitId)!.order_start,
+    exported.tables.floor_zones!.find((row) => row.id === sourceIds.counterId)!.order_start,
   ).toBe("counter");
   expect(
-    exported.tables.floor_zones!.find((row) => row.id === sourceIds.inheritedId)!.order_start,
-  ).toBeNull();
+    exported.tables.floor_zones!.find((row) => row.id === sourceIds.tableId)!.order_start,
+  ).toBe("table");
   const decoded = decodeConfigurationBundle(
     encodeConfigurationBundle(exported, "a strong passphrase"),
     "a strong passphrase",
@@ -7763,7 +7795,7 @@ it("transfers order start policies under the same department and zone ids", asyn
     zone_id: string;
     name: string;
     department_start: string;
-    zone_start: string | null;
+    zone_start: string;
   }>(sql`select d.id as department_id, z.id as zone_id, z.name,
     d.order_start as department_start, z.order_start as zone_start
     from floor_zones z
@@ -7776,14 +7808,12 @@ it("transfers order start policies under the same department and zone ids", asyn
       zone_start,
     })),
   ).toEqual([
-    { name: "Counter override", department_start: "table", zone_start: "counter" },
-    { name: "Department follower", department_start: "table", zone_start: null },
+    { name: "Counter zone", department_start: "table", zone_start: "counter" },
+    { name: "Table zone", department_start: "table", zone_start: "table" },
   ]);
   for (const row of imported.rows) {
     expect(row.department_id).toBe(sourceIds.departmentId);
-    expect(row.zone_id).toBe(
-      row.name === "Counter override" ? sourceIds.explicitId : sourceIds.inheritedId,
-    );
+    expect(row.zone_id).toBe(row.name === "Counter zone" ? sourceIds.counterId : sourceIds.tableId);
   }
 });
 
@@ -8326,6 +8356,7 @@ it("round-trips a deleted service hierarchy behind, keeping its live namesake an
     });
     const zone = await createServiceZone(tx, {
       name: "Shared zone name",
+      orderStart: "table",
       departmentId: old.id,
     });
     await seedDepartmentReceipt(tx, old.id, { headerSubtitle: { "es-ES": "Retained subtitle" } });
@@ -8343,6 +8374,7 @@ it("round-trips a deleted service hierarchy behind, keeping its live namesake an
     });
     const liveZone = await createServiceZone(tx, {
       name: "Shared zone name",
+      orderStart: "table",
       departmentId: live.id,
     });
     await seedDepartmentReceipt(tx, live.id, { headerSubtitle: { "es-ES": "Live subtitle" } });
@@ -8451,6 +8483,7 @@ it("carries Long table's parts, naming the imported tables", async () => {
     const department = await createDepartment(tx, { name: "Joined service", orderStart: "table" });
     const zone = await createServiceZone(tx, {
       name: "Joined zone",
+      orderStart: "table",
       departmentId: department.id,
     });
     const { ids } = await saveLayout(
@@ -8517,6 +8550,7 @@ it("carries a kept size, naming the imported table", async () => {
     const department = await createDepartment(tx, { name: "Sized service", orderStart: "table" });
     const zone = await createServiceZone(tx, {
       name: "Sized zone",
+      orderStart: "table",
       departmentId: department.id,
     });
     const { ids } = await saveLayout(
@@ -8814,6 +8848,7 @@ describe("seasons in a configuration transfer", () => {
       });
       const terrace = await createServiceZone(tx, {
         name: "Season terrace",
+        orderStart: "table",
         departmentId: department.id,
       });
       await replaceZoneClosedWeek(
@@ -8932,6 +8967,7 @@ describe("special days in a configuration transfer", () => {
       });
       const terrace = await createServiceZone(tx, {
         name: "Fiesta terrace",
+        orderStart: "table",
         departmentId: department.id,
       });
       const [fiesta, fifteenth, sixteenth, terraceDay] = [1, 2, 3, 4].map(() => randomUUID());
