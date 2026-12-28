@@ -710,8 +710,8 @@ or the box is not the primary. When one is set up but did not start it reads `of
 unfinished, which holds the copy) and a `stateSince`. Otherwise it is the running copy's own status:
 its `state` (`opening`, `streaming`, `paused`, `refused`, or `off` with the reason it stopped),
 `lagMs` (how long the oldest unconfirmed change has waited since this start),
-`lastConfirmedUploadAt` (the box time just before its last successful comparison of local and
-uploaded transaction numbers) and `bucketProblem`. The name of the
+`lastConfirmedUploadAt` (the box time just before the latest check whose local transaction
+number the copy has reached) and `bucketProblem`. The name of the
 generation being written is left out, because it carries the node id. `stream` never changes the
 status code: the container's healthcheck reads it (`deploy/compose.yml`), and an install or update
 waits for a healthy container (`deploy/waitron.sh`), so a bucket outage must not hold either. The

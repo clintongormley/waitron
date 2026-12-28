@@ -578,7 +578,7 @@ export class StreamHost {
       const launch = async (bucket: BucketConfig, streamId: string, cloud: boolean) => {
         const venueDbPath = join(this.#deps.venueDir, VENUE_FILE);
         const supervisor = new StreamSupervisor({
-          preserveBucketProblemSince: this.#pipe !== undefined,
+          toSpare: this.#pipe !== undefined,
           prepareShutdownSync: true,
           litestreamBin: this.#deps.litestreamBin,
           venueDbPath,

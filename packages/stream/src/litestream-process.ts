@@ -122,15 +122,15 @@ export function spawnLitestream(
   };
 }
 
-export async function checkReplicatedPosition(
+export async function readReplicatedPosition(
   spawn: SpawnFn,
   bin: string,
   cwd: string,
   socket: string,
   dbPath: string,
   signal: AbortSignal,
-): Promise<boolean> {
-  if (signal.aborted) return false;
+): Promise<{ local: number; uploaded: number } | undefined> {
+  if (signal.aborted) return undefined;
   const command = spawn(bin, ["sync", "-wait", "-json", "-socket", socket, dbPath], {}, { cwd });
   const timer = new AbortController();
   // Leave the CLI its 30-second request deadline, then bound a child that fails to exit.
@@ -144,21 +144,23 @@ export async function checkReplicatedPosition(
       command.kill();
       await command.exited;
     }
-    if (code !== 0 || signal.aborted) return false;
+    if (code !== 0 || signal.aborted) return undefined;
     const reply = JSON.parse(command.output()) as {
       db_path?: unknown;
       txid?: number;
       replica_txid?: number;
     } | null;
-    return (
-      reply?.db_path === dbPath &&
-      Number.isSafeInteger(reply.txid) &&
-      reply.txid! > 0 &&
-      Number.isSafeInteger(reply.replica_txid) &&
-      reply.replica_txid! >= reply.txid!
-    );
+    if (
+      reply?.db_path !== dbPath ||
+      !Number.isSafeInteger(reply.txid) ||
+      reply.txid! <= 0 ||
+      !Number.isSafeInteger(reply.replica_txid) ||
+      reply.replica_txid! < 0
+    )
+      return undefined;
+    return { local: reply.txid!, uploaded: reply.replica_txid! };
   } catch {
-    return false;
+    return undefined;
   } finally {
     timer.abort();
   }

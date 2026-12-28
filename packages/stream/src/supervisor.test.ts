@@ -62,7 +62,7 @@ const hex16 = (n: number) => n.toString(16).padStart(16, "0");
 interface HarnessOptions {
   recovery?: SupervisorDeps["recovery"];
   persistPointers?: (entries: string[]) => Promise<void>;
-  preserveBucketProblemSince?: boolean;
+  toSpare?: boolean;
   term?: number;
   streamId?: string;
   bucket?: BucketConfig;
@@ -130,7 +130,7 @@ async function harness(options: HarnessOptions = {}) {
   const sentPointers = new SentPointers(options.persistPointers);
   const deps: SupervisorDeps = {
     recovery: options.recovery,
-    preserveBucketProblemSince: options.preserveBucketProblemSince,
+    toSpare: options.toSpare,
     litestreamBin: options.litestreamBin ?? "litestream",
     venueDbPath,
     configDir: join(directory, "stream"),
@@ -842,7 +842,7 @@ describe("opening a generation", () => {
   it.each([false, true])(
     "keeps continuous refusal time only when requested (%s)",
     async (preserve) => {
-      const h = await harness({ preserveBucketProblemSince: preserve });
+      const h = await harness({ toSpare: preserve });
       h.store.honoursConditions = false;
       await h.supervisor.start();
       await vi.waitFor(() =>
@@ -2765,6 +2765,83 @@ describe("freshness", () => {
     await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
   });
 
+  it.each([100, 5000])(
+    "keeps a healthy spare below its alert threshold with a %i ms reply",
+    async (replyMs) => {
+      const position = positions();
+      const h = await streaming({ sync: position.sync, toSpare: true });
+      await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).not.toBeNull());
+      h.clock.advance(1);
+      h.commit();
+      position.local = position.uploaded = 2;
+      position.hold = true;
+      await h.clock.next();
+      await vi.waitFor(() => expect(position.commands).toHaveLength(2));
+      h.clock.advance(replyMs);
+      expect(h.supervisor.status().lagMs).toBeLessThanOrEqual(MINUTE);
+      position.commands[1]!.exit(0);
+      await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
+    },
+  );
+
+  it("still lists a quiet spare every ten minutes without another position check", async () => {
+    const position = positions();
+    const h = await streaming({ sync: position.sync, toSpare: true });
+    await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).not.toBeNull());
+    const opened = h.clock.monotonic();
+    await h.clock.until(() => listingsOf(h, "0000") === 2);
+    expect(h.clock.monotonic() - opened).toBe(10 * MINUTE);
+    expect(position.commands).toHaveLength(1);
+  });
+
+  it.each([true, false])(
+    "tracks sales every 300 ms during 500 ms checks with uploads flowing %s",
+    async (flowing) => {
+      const position = positions();
+      const h = await streaming({ sync: position.sync, cloud: true });
+      await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).not.toBeNull());
+      const opened = h.supervisor.status().lastConfirmedUploadAt;
+      position.hold = true;
+      const sale = () => {
+        h.commit();
+        position.local++;
+      };
+      let previous = opened;
+      let nextSale = h.clock.monotonic() + 300;
+      let deadline = h.clock.monotonic();
+      for (let tick = 1; tick <= 20; tick++) {
+        await h.clock.asleep();
+        deadline += MINUTE;
+        while (nextSale <= deadline) {
+          h.clock.advance(nextSale - h.clock.monotonic());
+          nextSale += 300;
+          sale();
+        }
+        if (flowing) position.uploaded = position.local - 1;
+        await h.clock.next();
+        if (tick % 5 !== 0) continue;
+        const at = h.clock.now().toISOString();
+        await vi.waitFor(() => expect(position.commands).toHaveLength(1 + tick / 5));
+        h.clock.advance(300);
+        sale();
+        nextSale += 300;
+        h.clock.advance(200);
+        position.commands.at(-1)!.exit(0);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(h.supervisor.status().lastConfirmedUploadAt).toBe(flowing ? previous : opened);
+        previous = at;
+      }
+      const lag = h.supervisor.status().lagMs;
+      expect(lag).toBeGreaterThan(0);
+      if (flowing) expect(lag).toBeLessThan(6 * MINUTE);
+      else expect(lag).toBeGreaterThan(15 * MINUTE);
+      position.hold = false;
+      position.uploaded = position.local;
+      for (let tick = 0; tick < 5; tick++) await h.clock.next();
+      await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
+    },
+  );
+
   it("counts a restart with storage down even before another sale", async () => {
     const h = await harness({ sync: positions().sync });
     h.store.down = true;
@@ -2776,7 +2853,7 @@ describe("freshness", () => {
   it("confirms the opening copy immediately and leaves a sale during the check waiting", async () => {
     const position = positions();
     position.hold = true;
-    const h = await harness({ sync: position.sync, bucketAheadMs: 30 * MINUTE });
+    const h = await harness({ sync: position.sync, bucketAheadMs: -30 * MINUTE });
     await h.supervisor.start();
     await h.clock.until(() => h.litestream.running() !== undefined);
     h.commit();
