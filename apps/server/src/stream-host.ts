@@ -867,13 +867,28 @@ export class StreamHost {
 
   status(): HostStreamView {
     const view = this.#supervisor?.status();
-    if (this.#cloudSince !== undefined && this.#deps.isPrimary()) {
+    const since = this.#cloudSince;
+    const cloud = since !== undefined && this.#deps.isPrimary();
+    const notStarted = this.#notStarted;
+    if (!view && notStarted?.reason === "access_denied") {
+      return {
+        state: "off",
+        ...(cloud ? { toCloud: true as const } : {}),
+        generation: null,
+        reason: notStarted.reason,
+        stateSince: notStarted.stateSince,
+        bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
+        lagMs: 0,
+        lastConfirmedUploadAt: notStarted.lastConfirmedUploadAt ?? null,
+      };
+    }
+    if (cloud) {
       const last = this.#lastCopy;
       return {
         ...(view ??
-          this.#notStarted ?? {
+          notStarted ?? {
             state: "opening",
-            stateSince: this.#cloudSince,
+            stateSince: since,
             generation: null,
             reason: null,
             bucketProblem: null,
@@ -887,19 +902,7 @@ export class StreamHost {
       };
     }
     if (view === undefined) {
-      const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };
-      if (notStarted.reason === "access_denied") {
-        return {
-          state: "off",
-          generation: null,
-          reason: notStarted.reason,
-          stateSince: notStarted.stateSince,
-          bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
-          lagMs: 0,
-          lastConfirmedUploadAt: notStarted.lastConfirmedUploadAt ?? null,
-        };
-      }
       return this.#notStartedToSpare ? { ...notStarted, toSpare: true } : notStarted;
     }
     const pipe = this.#pipe;

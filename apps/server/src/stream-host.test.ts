@@ -850,6 +850,7 @@ describe("the live copy's wiring", () => {
           await vi.waitFor(() =>
             expect(rt.status()).toMatchObject({ bucketProblem: { reason: "access_denied" } }),
           );
+          expect(rt.status().toCloud).toBe(true);
           expect(streamService(rt, () => true).describe()).toMatchObject({
             running: false,
             reason: "access_denied",
