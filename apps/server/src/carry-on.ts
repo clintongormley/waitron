@@ -131,8 +131,13 @@ ${link}`;
 }
 
 /** A sign-in form's email field, holding `value`; `invalid` is its error attributes or "". */
-export function emailInput(id: string, value: string, invalid: string): string {
-  return `<input type="email" id="${escapeHtml(id)}" name="email" autocomplete="username" required value="${escapeHtml(value)}"${invalid}>`;
+export function emailInput(
+  id: string,
+  value: string,
+  invalid: string,
+  nativeRequired = true,
+): string {
+  return `<input type="email" id="${escapeHtml(id)}" name="email" autocomplete="username" ${nativeRequired ? "required" : 'aria-required="true"'} value="${escapeHtml(value)}"${invalid}>`;
 }
 
 /** A sign-in form's authenticator code field; `invalid` is its error attributes or "". */
@@ -167,36 +172,34 @@ function formSection(
 <p>${escapeHtml(words.intro[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.intro[1])}</p>`;
   const choices = shutdown
     ? ""
-    : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" required${checked(view.switchedOff)}${invalid("switchedOff")}> ${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])} <span class="required">*</span></label></p>
-<p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" required${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
+    : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true"${checked(view.switchedOff)}${invalid("switchedOff")}> ${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])} <span class="required">*</span></label></p>
+<p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" aria-required="true"${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
 `;
   const actions = shutdown
     ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
     : `<button type="submit">${escapeHtml(words.action)}</button>`;
   return `${intro}
-<form method="post" action="/carry-on" id="carry-on" class="box-form" novalidate>
+<form method="post" action="/carry-on" id="carry-on" class="box-form">
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
 <p><label for="carry-on-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
-<p>${emailInput("carry-on-email", view.email, invalid("email"))}</p>
+<p>${emailInput("carry-on-email", view.email, invalid("email"), false)}</p>
 <p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" required${invalid("password")}></p>
+<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${invalid("password")}></p>
 ${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
 (() => {
   const form = document.getElementById("carry-on");
-  const email = form.elements.email;
-  const required = [...form.querySelectorAll('[required][aria-invalid="true"]')];
-  const codes = [form.elements.totp, form.elements.recoveryCode].filter((field) => field?.ariaInvalid === "true");
+  const required = [...form.querySelectorAll('[aria-required=true]:not([name=totp])')];
+  const codes = [form.elements.totp, form.elements.recoveryCode].filter(Boolean);
   const filled = (field) => (field.type === "checkbox" ? field.checked : field.value.trim() !== "");
   const invalid = form.querySelector('[aria-invalid="true"]');
   const update = () => {
-    form.noValidate = !email.validity.typeMismatch;
     if (!invalid) return;
     const needsCode = codes.length > 0 && !codes.some(filled);
     for (const field of required) field.ariaInvalid = filled(field) ? null : "true";
     for (const field of codes) field.ariaInvalid = needsCode ? "true" : null;
-    const ready = !email.validity.typeMismatch && required.every(filled) && !needsCode;
+    const ready = required.every(filled) && !needsCode;
     for (const button of form.querySelectorAll("button")) button.disabled = !ready;
   };
   form.addEventListener("input", update);

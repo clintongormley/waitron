@@ -1146,7 +1146,7 @@ describe("the waiting start", () => {
       expect(blank).toContain(BOX_FORM_STYLE);
       expect(blank.indexOf(BOX_FORM_STYLE)).toBeLessThan(blank.indexOf("</head>"));
       expect(blank).toContain(
-        '<form method="post" action="/carry-on" id="carry-on" class="box-form" novalidate>',
+        '<form method="post" action="/carry-on" id="carry-on" class="box-form">',
       );
       expect(blank).toContain(
         '<label for="carry-on-email">Email <span class="required">*</span></label>',
@@ -1192,14 +1192,16 @@ describe("the waiting start", () => {
     it("requires both statements before accepting Carry on", async () => {
       const blank = await page();
       expect(blank).toContain(
-        '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" required>',
+        '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true">',
       );
       expect(blank).toContain("<strong>Spare</strong> is switched off");
       expect(blank).toContain(
         "Nobody is restoring this venue from a backup or switching it to another box right now",
       );
       const ticked = await (await post({ ...ADMIN, password: "wrong", ...BOTH })).text();
-      expect(ticked).toContain('name="password" autocomplete="current-password" required>');
+      expect(ticked).toContain(
+        'name="password" autocomplete="current-password" aria-required="true">',
+      );
       expect(ticked).not.toContain('value="wrong"');
       for (const missing of ["switchedOff", "noOtherRecovery"] as const) {
         const one: Record<string, string> = { ...BOTH };
@@ -1208,7 +1210,7 @@ describe("the waiting start", () => {
         expect(answer.status).toBe(400);
         const html = await answer.text();
         expect(html).toContain(
-          `name="${missing}" value="yes" required autofocus aria-invalid="true">`,
+          `name="${missing}" value="yes" aria-required="true" autofocus aria-invalid="true">`,
         );
         expect(html).not.toContain("This statement has not been confirmed.");
         expect(html).not.toContain('id="carry-on-message"');
@@ -1247,6 +1249,10 @@ describe("the waiting start", () => {
         expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
         if (!javaScriptEnabled) {
           expect(await action.isEnabled()).toBe(true);
+          await tab.locator("#carry-on-email").fill("ana@");
+          expect(
+            await tab.locator("#carry-on").evaluate((form: HTMLFormElement) => form.noValidate),
+          ).toBe(false);
           return;
         }
         expect(await action.isEnabled()).toBe(false);
@@ -1257,8 +1263,13 @@ describe("the waiting start", () => {
         await tab.locator("#carry-on-no-other-recovery").check();
         expect(await action.isEnabled()).toBe(true);
         expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(0);
+        await tab.locator("#carry-on-email").fill("ana@");
+        expect.soft(await action.isEnabled()).toBe(true);
         await tab.setContent(await (await post({ password: ADMIN.password, ...BOTH })).text());
         await tab.locator("#carry-on-email").fill(ADMIN.email);
+        expect(await tab.locator("#carry-on-password[aria-invalid=true]").count()).toBe(1);
+        expect(await action.isEnabled()).toBe(false);
+        await tab.locator("#carry-on-password").fill(ADMIN.password);
         expect(await action.isEnabled()).toBe(true);
       } finally {
         await browser.close();

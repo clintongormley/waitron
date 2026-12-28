@@ -282,10 +282,11 @@ function refusalMessages(
     case "wipeUnderWay":
       return {};
     case "bothMissing":
-      return { email: true, password: true };
+      return { email: true, password: true, totp: download.askCode };
     case "fieldsMissing":
       // The route keeps the email it read; with one kept, the password was the missing field.
       return {
+        totp: download.askCode,
         ...(download.email === "" ? { email: true } : { password: true }),
       };
     case "totpRequired":
@@ -317,8 +318,8 @@ const PASSKEY_SCRIPT = `(() => {
   const clear = () => {
     document.getElementById("old-box-data-message")?.remove();
     document.getElementById("old-box-data-passkey-message")?.remove();
-    // A field's mark goes with the line above the button that explained it.
     const section = form.closest("section");
+    section.querySelector('button[type="submit"]').disabled = false;
     for (const error of section.querySelectorAll('[id$="-error"]')) error.remove();
     for (const field of section.querySelectorAll("[aria-invalid]")) {
       field.removeAttribute("aria-invalid");

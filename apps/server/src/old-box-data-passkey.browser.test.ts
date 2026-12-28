@@ -236,12 +236,20 @@ async function drawCodeRefusal(): Promise<void> {
   expect(await page.locator("button[type=submit]").isDisabled()).toBe(true);
 }
 
+it("lets a different administrator submit without the first account's code", async () => {
+  await drawCodeRefusal();
+  await page.fill("#old-box-data-email", "other@example.org");
+  expect(await page.locator("button[type=submit]").isEnabled()).toBe(true);
+  expect(await page.locator("#old-box-data-totp").getAttribute("aria-invalid")).toBeNull();
+});
+
 it("shows its one failure line above the button, in place of the page's refusal line and field marks", async () => {
   await drawCodeRefusal();
   await page.route("**/old-box-data/passkey-options", (route) => route.fulfill({ status: 500 }));
   await page.getByRole("button", { name: words.passkeyAction }).click();
   const line = page.locator("#old-box-data-passkey-message");
   await expect.poll(() => line.textContent()).toBe(words.passkeyCancelled);
+  expect(await page.locator("button[type=submit]").isEnabled()).toBe(true);
   const drawn = formLine(words.passkeyCancelled, "old-box-data-passkey-message");
   expect(
     await line.evaluate((alert, markup) => {

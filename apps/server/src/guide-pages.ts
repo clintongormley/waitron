@@ -55,10 +55,14 @@ document.addEventListener("input", () => {
   for (const line of document.querySelectorAll(".form-message")) line.remove();
 });
 document.addEventListener("DOMContentLoaded", () => {
-  for (const form of document.querySelectorAll("form.box-form:not(#carry-on)[novalidate]:has(input[type=password][required])")) {
+  for (const form of document.querySelectorAll("form.box-form[novalidate]:has(input[type=password][required])")) {
     const fields = [...form.querySelectorAll("input[required]")];
+    const email = form.elements.email;
     const update = () => {
-      const missing = fields.filter(field => field.validity.valueMissing);
+      for (const line of form.querySelectorAll('.form-message, [id$="-error"]')) line.remove();
+      for (const field of fields) field.removeAttribute("aria-describedby");
+      const missing = fields.filter(field => field.validity.valueMissing &&
+        (field.name !== "totp" || email.value === email.defaultValue));
       for (const field of fields) {
         if (missing.includes(field)) field.ariaInvalid = "true";
         else field.removeAttribute("aria-invalid");

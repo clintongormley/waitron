@@ -432,6 +432,19 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
     expect(await page.locator('input[type="password"]:focus[aria-invalid=true]').count()).toBe(1);
     await page.locator('input[type="password"]').fill("pw");
     expect(await discard.isEnabled()).toBe(true);
+    const wrong = await f.request("/recovery-api/restore/discard", "choice=move&password=wrong");
+    await page.setContent(await wrong.text());
+    expect(await page.locator("#environment-password-error").count()).toBe(1);
+    await discard.click();
+    expect(await page.locator("#environment-password-error, input[aria-describedby]").count()).toBe(
+      0,
+    );
+    expect(
+      await page
+        .locator("label[for]")
+        .first()
+        .evaluate((node) => getComputedStyle(node).color),
+    ).toBe("rgb(179, 38, 30)");
     expect(await stop.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
       "rgb(255, 255, 255)",
     );
