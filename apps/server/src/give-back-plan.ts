@@ -186,6 +186,7 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     Object.values(allocation).some(({ count }) => count > 0)
   )
     throw invalid("allocation");
+  if (body.fromCancel !== undefined) throw invalid("fromCancel");
   const id = body.cancelCollectionId;
   if (id !== undefined && (typeof id !== "string" || !isUuid(id)))
     throw invalid("cancelCollectionId");
@@ -202,7 +203,6 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
       ? {}
       : { portionCounts: countsOf(body.portionCounts, lineIds ?? []) }),
     ...(allocation === undefined ? {} : { allocation }),
-    ...(body.fromCancel === undefined ? {} : { fromCancel: idsOf(body.fromCancel, "fromCancel") }),
     ...(body.correctiveDelivery === undefined
       ? {}
       : { correctiveDelivery: parseCorrectiveDelivery(body.correctiveDelivery) }),
