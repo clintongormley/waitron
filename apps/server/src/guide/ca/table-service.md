@@ -738,13 +738,7 @@ Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 Quan treus un altre plat, l’import que es retorna pot baixar si un menú perd el descompte.
 Revisa cada compte per separat. Una devolució en un compte no paga el que es deu en un altre.
 
-Si treus plats, els clients poden perdre el descompte d’un menú i acabar pagant més.
-Per exemple, han pagat 14 € per dos menús amb descompte. Sense les dues sopes i el filet,
-el llobarro i l’aigua costen 21 €. Si vols mantenir el total en 14 €, tanca la finestra,
-tria **Reobre el compte** i cancel·la els tres plats alhora. Tria **Aplica un descompte al compte**
-i descompta 7 €. Tria **Treu-lo** per a cadascun dels dos descomptes de menú que ja
-no s’apliquen. Per tancar el compte en 14 €, tria **Imprimeix el tiquet corregit** o
-**Envia el tiquet corregit**.
+Si queda res per pagar, cobra l’import pendent o aplica un descompte.
 
 Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**.
 ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**

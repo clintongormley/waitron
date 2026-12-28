@@ -359,7 +359,6 @@ export class TillFinishTableDialog extends LitElement {
     return (
       this.dishes.length > 0 &&
       (!this.preview || !!this.quote) &&
-      !this.#balances().some((row) => row.debt) &&
       this.draft.choices.every((choice) => choice.preparationStarted !== null) &&
       this.#reason() !== undefined &&
       !this.#noteInvalid()
@@ -635,18 +634,6 @@ export class TillFinishTableDialog extends LitElement {
     const total = sumDecimals(
       balances.flatMap(({ amount, debt }) => (amount && !debt ? [amount] : [])),
     );
-    const debts = balances.flatMap(({ label, debt, amount }) =>
-      debt && label
-        ? [
-            label +
-              " · " +
-              t("paid.still_to_pay") +
-              " " +
-              formatMoney(negateDecimal(amount!), currentLocale()),
-          ]
-        : [],
-    );
-
     const onField = this.refusalField === "reason" || this.refusalField === "note";
     const serverField = onField && !this.refusalCleared ? this.refusalField : null;
     const invalidReason = this.attempted && this.#reason() === undefined;
@@ -771,7 +758,7 @@ export class TillFinishTableDialog extends LitElement {
               : nothing
         }
         <wt-foot-button-bar>
-          ${footLine(balances.length > 1 && debts.length ? [...debts, ...(message ? [message] : [])] : message)}
+          ${footLine(message)}
           <wt-button
             data-confirm
             variant=${disabled && !cancelling ? "secondary" : "danger"}

@@ -1722,15 +1722,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)?.party?.revision).toBe(4);
   });
 
-  it("adds ordinary and menu refunds but never offsets another bill's debt", async () => {
+  it("submits each quoted balance without offsetting another bill's debt", async () => {
     drafts.bills.add("wo-new");
     const rows = [
       { ...unserved("soup"), needsFinishPreview: true },
       { ...unserved("steak"), billId: "wo-check", needsFinishPreview: true },
       { ...unserved("water"), billId: "wo-new" },
     ];
+    const finishTable = vi.fn().mockRejectedValue(refusal(rows));
     const { el } = await mountFinish({
-      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      finishTable,
+      listAdjustmentReasons: async () => [{ ...cancelReason, startsFinishTable: true }],
       getPartyBills: async () =>
         [tabBill, checkBill, { ...tabBill, workingOrderId: "wo-new" }].map((row, i) => ({
           ...row,
@@ -1754,11 +1756,18 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "€7.00",
       "€8.00",
     ]);
-    expect(root.querySelector("wt-form-actions")!.error).toContain("Bill 2 · Still to pay €7.00");
+    expect(root.querySelector("wt-form-actions")!.error).toBe("");
     const action = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
     expect(action.textContent).toContain("€11.50");
-    expect(action.disabled).toBe(true);
+    expect(action.disabled).toBe(false);
     expect(root.querySelectorAll('[data-answer="cancel.paid_still_charge"]')).toHaveLength(1);
+    pastEarlyPress();
+    await userEvent.click(action);
+    await flush(el, 8);
+    expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+      { billId: "wo-4", overpaid: "3.50" },
+      { billId: "wo-check", overpaid: "-7.00" },
+    ]);
   });
 
   it("withholds both totals until both bills answer and retries them together", async () => {

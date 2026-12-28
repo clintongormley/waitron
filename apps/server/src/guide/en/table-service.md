@@ -740,13 +740,7 @@ When you refund part of the whole bill, each paid dish shows its share.
 Taking another dish off can reduce the refund if a set menu loses its discount.
 Check each bill separately. A refund on one bill doesn’t pay off another.
 
-Taking dishes off can cost the guests more if they lose a set menu discount.
-Suppose they paid €14 for two discounted menus. Without the two soups and the sirloin,
-the sea bass and water alone cost €21. If you want to keep the total at €14,
-close the window, choose **Reopen bill** and cancel all three dishes together.
-Choose **Discount the bill** and take €7 off. Choose **Remove it** for each of the
-two menu discounts that no longer apply. Choose **Print corrected receipt** or
-**Email corrected receipt** to close the bill at €14.
+If there’s still money to pay, take payment or apply a discount.
 
 Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
 ✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,

@@ -1114,7 +1114,7 @@ it("keeps both unstarted dishes editable after an advance refusal", async () => 
 });
 
 it.each(["soup", "soup-2"])(
-  "blocks a €7 debt until staff leave %s charged and lets them undo",
+  "allows €7 still to pay before and after undoing the charge for %s",
   async (keep) => {
     const dishes = ["soup", "soup-2", "steak"].map((lineId) => ({
       ...unsentDessert(),
@@ -1140,14 +1140,14 @@ it.each(["soup", "soup-2"])(
     const total = () => root(el).querySelector("[aria-live=polite] dl")!;
     expect(total()?.textContent).toContain("Still to pay");
     expect(total().textContent).toContain("€7.00");
-    expect(button(el).disabled).toBe(true);
+    expect(button(el).disabled).toBe(false);
     expect(asked).toEqual([["soup", "soup-2", "steak"]]);
     const tap = (key: string) => click(el, `[data-dish="${keep}"] [data-answer="${key}"]`);
     await tap("cancel.paid_still_charge");
     expect(total().textContent).toContain("Refund");
     expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
     await tap("cancel.off_bill");
-    expect(button(el).disabled).toBe(true);
+    expect(button(el).disabled).toBe(false);
     await tap("cancel.paid_still_charge");
     await click(el, "[data-confirm]");
     expect(calls).toMatchObject([{ expectedRefunds: [{ billId: "bill", overpaid: "7.00" }] }]);
