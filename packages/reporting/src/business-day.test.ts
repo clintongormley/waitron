@@ -611,6 +611,12 @@ describe("the trading day of a reported sale", () => {
       expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 0, gross: "22.00" });
       expect(await correctionsOn(tuesday)).toEqual(none);
       expect(await correctionsOn(wednesday)).toEqual({ sales: 1, corrections: 1, gross: "9.90" });
+      const madeHere = { invoiceNumber: 4, issuedAt: returnedAt, total: "11.00", lines };
+      for (const cancelled of [saleId, await seedSale(suite.db, venue, madeHere)])
+        await seedVoid(suite.db, { saleId: cancelled }, returnedAt);
+      suite.db.run(sql`insert into returned_rows select id, ${returnedAt} from sale_voids`);
+      const close = await computeDailyClose(suite.db, { ...clock, businessDay: wednesday });
+      expect([close.vat.grossTotal, close.fromOldBox?.gross]).toEqual(["-1.10", "-12.10"]);
     });
 
     it("counts one a person filed on the day it was filed", async () => {

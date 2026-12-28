@@ -123,7 +123,7 @@ export async function computeVatSummary(
   return aggregateVatByRate(tx, {
     nodeIds: input.nodeIds,
     counted: sql`${issuedSalesClause(window)} ${and(sql`s.id`)}`,
-    reversed: sql`${reversedSalesClause(window)} ${and(sql`sv.id`)}`,
+    reversed: sql`${reversedSalesClause(window, and(sql`s.id`))} ${and(sql`sv.id`)}`,
   });
 }
 

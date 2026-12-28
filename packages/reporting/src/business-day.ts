@@ -317,9 +317,9 @@ export function issuedSalesClause(window: WindowClause): SQL {
  * (`apps/server/src/working-order-counter.ts`) voids an order's own sale, and they have no order.
  * `recordVoid` itself does not refuse them; nothing guards it.
  */
-export function reversedSalesClause(window: WindowClause): SQL {
+export function reversedSalesClause(window: WindowClause, andSale = sql``): SQL {
   return sql`${countsIn(window, sql`sv.id`, sql`sv.voided_at`)}
-      and not (${saleInTradingWindow(window)})
+      and not (${saleInTradingWindow(window)} ${andSale})
       and ${notReplacementClause()}`;
 }
 
