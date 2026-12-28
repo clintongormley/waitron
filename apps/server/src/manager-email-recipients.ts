@@ -33,7 +33,7 @@ export async function readStaffEmailRecipients(
   const outside =
     outsideHostname && personId
       ? or(
-          isNotNull(persons.totpSecret),
+          isNotNull(persons.passwordHash),
           exists(
             tx
               .select({ id: webauthnCredentials.id })

@@ -93,7 +93,7 @@ it.each(["send", "resolved", "moved"])(
       });
       await suite.db
         .update(persons)
-        .set({ totpSecret: "sealed" })
+        .set({ passwordHash: "hash" })
         .where(eq(persons.id, manager!.id));
       outside = "staff.test";
       const remote = await owner.claim(suite.db, mail, now);

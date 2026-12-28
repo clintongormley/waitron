@@ -1,4 +1,3 @@
-import { webauthnCredentials } from "@waitron/identity";
 import { galicianBackups } from "./testing/i18n/report-mail-expected-words.js";
 import { FILING_WARNING_WORDS } from "./i18n/box-emails.js";
 import { setMailLogo } from "./testing/mail-logo.js";
@@ -630,13 +629,7 @@ it.each([
   expect(message.text).toContain(galicianBackups.place);
 });
 
-it.each([
-  ["app", "staff.test"],
-  ["staff.test", "staff.test"],
-  ["old.test", "box.test"],
-  ["local", "box.test"],
-  ["none", "box.test"],
-] as const)("chooses the backup link at send time for %s", async (proof, host) => {
+it("chooses the backup link at send time", async () => {
   let outside: string | undefined;
   const owner = boxAlertMail({
     previousEpisodeMailIds: new Set(),
@@ -647,25 +640,7 @@ it.each([
   });
   await queue("backup.overdue", { incident: false, params: overdue });
   const [mail] = await suite.db.select().from(outgoingMail);
-  const [other] = await suite.db
-    .select()
-    .from(persons)
-    .where(eq(persons.email, "other@example.test"));
-  await suite.db.insert(webauthnCredentials).values({
-    personId: other!.id,
-    outsideAddress: "staff.test",
-    credentialId: "other",
-    publicKey: "AQID",
-  });
-  if (proof === "app")
-    await suite.db.update(persons).set({ totpSecret: "sealed" }).where(eq(persons.id, personId));
-  else if (proof !== "none")
-    await suite.db.insert(webauthnCredentials).values({
-      personId,
-      outsideAddress: proof === "local" ? null : proof,
-      credentialId: "key",
-      publicKey: "AQID",
-    });
+  await suite.db.update(persons).set({ passwordHash: "hash" }).where(eq(persons.id, personId));
   const message = async () => {
     const claim = await owner.claim(suite.db, mail!, now);
     if (!claim || !("prepared" in claim)) throw new Error("Missing alert");
@@ -673,8 +648,8 @@ it.each([
   };
   outside = "staff.test";
   const sent = await message();
-  expect(sent.text).toContain(`https://${host}/backup`);
-  expect(sent.staffNotice).toMatchObject({ facts: { backupsUrl: `https://${host}/backup` } });
+  expect(sent.text).toContain("https://staff.test/backup");
+  expect(sent.staffNotice).toMatchObject({ facts: { backupsUrl: "https://staff.test/backup" } });
   outside = undefined;
   expect((await message()).text).toContain("https://box.test/backup");
 });

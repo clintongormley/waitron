@@ -441,11 +441,11 @@ it("lists who still held a float at the business day boundary", async () => {
   expect(text).not.toContain("Started later");
 });
 
-it("sends the outside report link only to the manager with an app", async () => {
+it("sends the outside report link only to the manager with a password", async () => {
   const venue = await provisionBillVenue(suite.db);
   await withTransaction(suite.db, async (tx) => {
     const managers = await seedPersons(tx, [
-      { displayName: "Alex", email: "alex@example.test", role: "manager", totpSecret: "sealed" },
+      { displayName: "Alex", email: "alex@example.test", role: "manager", passwordHash: "hash" },
       { displayName: "Sam", email: "sam@example.test", role: "manager" },
     ]);
     await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
