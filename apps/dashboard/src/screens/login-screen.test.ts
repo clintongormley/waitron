@@ -667,6 +667,9 @@ describe("login-screen", () => {
     expect(login).toHaveBeenCalledOnce();
     expect(field(el, "password")).toBeNull();
     expect(await bottomOf(el)).toBe(t("form.password_required"));
+    click(el, "back-to-password");
+    await flush(el);
+    expect(field(el, "password").value).toBe("");
   });
 
   it("marks an empty authenticator submission without repeating the password check", async () => {
@@ -2162,7 +2165,7 @@ describe("login-screen: password and second factor", () => {
     await flush(el);
   });
 
-  it("signs in with a recovery code, then asks for an authenticator code before adding a passkey", async () => {
+  it.each([false, true])("adds a passkey after recovery (blank first: %s)", async (blank) => {
     const login = vi
       .fn()
       .mockRejectedValueOnce({ code: "totp.required" })
@@ -2198,10 +2201,12 @@ describe("login-screen: password and second factor", () => {
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
     expect(field(el, "one-time-code").label).toBe(t("login.authenticator_code"));
     expect(field(el, "one-time-code").value).toBe("");
-    click(el, "setup-passkey");
-    await flush(el);
-    expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
-    expect(field(el, "one-time-code").error).toBe(EMPTY_REQUIRED);
+    if (blank) {
+      click(el, "setup-passkey");
+      await flush(el);
+      expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
+      expect(field(el, "one-time-code").error).toBe(EMPTY_REQUIRED);
+    }
     input(el, "one-time-code", "654321");
     await el.updateComplete;
     pressEnter(el, "one-time-code");
