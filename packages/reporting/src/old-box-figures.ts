@@ -8,7 +8,7 @@ import type { DailyCloseInput, OldBoxFigures } from "./types.js";
 import { computeVatSummary } from "./vat-summary.js";
 
 /** What of the day's sales and of its money received came from an old box handing its records back
- * that day; undefined when none did. */
+ * that day; undefined when both come to zero. */
 export async function computeOldBoxFigures(
   tx: Transaction,
   input: DailyCloseInput,
@@ -22,5 +22,7 @@ export async function computeOldBoxFigures(
     select cast(coalesce(sum(m.amount), 0) as text) as received
     from (${cashMovements(input)}) m
     where m.method <> 'deferred' and ${back(sql`coalesce(m.refund_id, m.payment_id)`)}`);
-  return { gross: grossTotal, received: rawCentsToDecimal(rows[0]!.received) };
+  const received = rawCentsToDecimal(rows[0]!.received);
+  if (!Number(grossTotal) && !Number(received)) return undefined;
+  return { gross: grossTotal, received };
 }
