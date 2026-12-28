@@ -29,9 +29,11 @@ function box() {
   const app = new Hono();
   app.use(shutdown.middleware);
   app.post("/management-api/session", (c) => c.body(null, 204));
-  const signIn = async () =>
-    (await app.request("/management-api/session", { method: "POST" })).status;
-  return { shutdown, page, jobs, removed, signIn };
+  app.post("/api/box/free-space", (c) => c.body(null, 204));
+  const post = async (path: string) => (await app.request(path, { method: "POST" })).status;
+  const signIn = () => post("/management-api/session");
+  const freeSpace = () => post("/api/box/free-space");
+  return { shutdown, page, jobs, removed, signIn, freeSpace };
 }
 
 function ownWork(over: Partial<ShutdownWork> = {}) {
@@ -176,4 +178,32 @@ it("a Dashboard sign-in is answered once a Go live has failed, and throughout an
   expect(await signIn()).toBe(204);
   await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
   expect(await signIn()).toBe(204);
+});
+
+it("Free up space is answered only while a failed Go live holds the box closed", async () => {
+  const { shutdown, page, freeSpace } = box();
+  const checking = gate();
+  onTestFinished(checking.open);
+  const stop = shutdown.stopFor(ownWork({ check: () => checking.opened.then(fails) }));
+  expect(await freeSpace()).toBe(503);
+  checking.open();
+  await stop.done;
+  expect(await freeSpace()).toBe(204);
+  await stop.cancel();
+
+  const refusedWhile = async (phase: string) => {
+    await vi.waitFor(() => expect(shutdown.status().phase).toBe(phase));
+    expect(await freeSpace(), phase).toBe(503);
+  };
+  shutdown.start(actor);
+  await refusedWhile("checking");
+  await refusedWhile("download");
+  await shutdown.cancel();
+  page.check.mockRejectedValueOnce(failure);
+  shutdown.start(actor);
+  await refusedWhile("paused");
+  await shutdown.cancel();
+
+  await shutdown.stopFor(ownWork()).done;
+  await refusedWhile("ready");
 });

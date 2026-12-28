@@ -7957,7 +7957,7 @@ The shutdown status carries `goLive: true` while the stop is a Go live's. A run 
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
 caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
-succeeds), somebody's own Shut down is under way, or the server is closing. Tests:
+succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
 `go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password sign-in to the Dashboard is refused during its stop until the stop
 fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
 link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
@@ -7971,8 +7971,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   folder starts empty and is readable by its owner only".
 - A run only reads practice's database (no test checks all of it), but for one mark: when no
   certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
-  installed certificate that was tested gets the date, which its card shows until another is
-  installed. The agency's reason is not kept. Tests: "the tax agency does not accept practice's
+  installed certificate that was tested gets the date, which its card shows. The agency's reason is
+  not kept. Tests: "the tax agency does not accept practice's
   certificate: its card says since when" and "the installed certificate is not marked when %s".
 - Practice's disk key stays. Test: "the disk host is asked for exactly one slot to be added, and for
   none to be removed".
@@ -7996,12 +7996,20 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - `checkLive` is `finish()`'s last check: production, one box, none of those four kinds of row, four
   series, and a certificate login the box's key decrypts; it does not open the certificate file
   again. Test: "a live restaurant %s is refused" in `go-live-check.test.ts`.
-- After a failure `createGoLive` cancels its own stop if one began, runs `close()`, then
-  `discardLive`; it discards nothing when that cancel fails or the closing server leaves the stop
-  unfinished. Test: "a failure at %s leaves practice selling and nothing behind (%s)". The disk takes
+- After a failure `createGoLive` cancels its own stop if one began. Undoing the stop runs the
+  caller's `clear`, closes live's database, then `discardLive`, in that order and before practice
+  sells again; a Cancel on the shutdown page after a failed `clear` runs all three. What
+  `discardLive` cannot delete stays, with a line in the log. With no stop, `close()` and
+  `discardLive` run by themselves. Nothing is deleted when `clear` fails or the closing server leaves
+  the stop unfinished. Tests: "a failure at %s leaves practice selling and nothing behind (%s)", "a
+  clear that fails: practice stays stopped, another run is refused, and the live folder is kept until
+  Cancel on the page" and "the server closes after a failed save: nothing is deleted". The disk takes
   three master-key slots, so a new try first removes all of those but practice's. Tests: "after a
   discard the host has practice's slot only" and "the host does not answer: a new try is refused and
   nothing is made".
+- Free up space (`POST /api/box/free-space`) is answered while a failed Go live holds the box
+  stopped, and refused during the stop's checks, once live is saved and in an ordinary Shut down.
+  Test: "Free up space is answered only while a failed Go live holds the box closed".
 - Nothing here looks for an unfinished ordinary upgrade, so one does not stop it.
 
 ### One file says whether the box is practice or live (2026-12-27, A2370)
