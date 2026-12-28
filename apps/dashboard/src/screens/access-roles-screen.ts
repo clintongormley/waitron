@@ -6,6 +6,7 @@ import {
   draftScopeFor,
   saveActionState,
   submitOnEnter,
+  EMPTY_REQUIRED,
   FormFeedback,
   itemEditLink,
   navigationGuardFor,
@@ -603,8 +604,7 @@ export class AccessRolesScreen extends LitElement {
     const admin = role?.builtInKey === "admin";
     const save = saveActionState(this.#scope);
     const nameError =
-      this.nameRefusal ||
-      (this.#feedback.attempted && !this.name.trim() ? t("access_roles.name_required") : "");
+      this.nameRefusal || (this.#feedback.attempted && !this.name.trim() ? EMPTY_REQUIRED : "");
     const permissions = this.roles.find((r) => r.builtInKey === "admin")!.permissions;
     const canChange = !role || this.#canChange(role);
     return html`<div class="editor" data-test="editor">
@@ -747,8 +747,7 @@ export class AccessRolesScreen extends LitElement {
   #renderConfirmation() {
     if (this.confirmation !== "copy") return nothing;
     const fieldError =
-      this.copyNameRefusal ||
-      (this.copyAttempted && !this.copyName.trim() ? t("access_roles.name_required") : "");
+      this.copyNameRefusal || (this.copyAttempted && !this.copyName.trim() ? EMPTY_REQUIRED : "");
     const save = saveActionState(this.#copyScope);
     return html`<wt-dialog
       .open=${true}

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { css, html, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -75,7 +76,7 @@ export class BankAccountDialog extends TaxpayerFieldDialog<BankAccountValue, Ban
     const errors: Record<string, string> = {};
     const { refusals } = this.settings;
     if (iban === "") {
-      if (bankName !== "") errors.iban = t(refusals.required!);
+      if (bankName !== "") errors.iban = EMPTY_REQUIRED;
     } else {
       const problem = ibanProblem(iban);
       if (problem !== undefined) errors.iban = t(refusals[problem]!);
@@ -97,6 +98,7 @@ export class BankAccountDialog extends TaxpayerFieldDialog<BankAccountValue, Ban
     const field = (name: keyof BankAccountValue, label: string) =>
       html`<wt-input
         name=${name}
+        ?required=${name === "iban" && normalizedText(view.draft.bankName) !== ""}
         autocomplete="off"
         label=${label}
         .value=${view.draft[name]}

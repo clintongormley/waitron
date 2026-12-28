@@ -2,7 +2,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { registerIcons, setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons, setHelpMode } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type { AccessRole } from "../api/staff-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -806,6 +806,7 @@ it("submits a new role with Enter and focuses a missing required name", async ()
     .poll(() => name.shadowRoot!.activeElement)
     .toBe(name.shadowRoot!.querySelector("input"));
   expect(create).not.toHaveBeenCalled();
+  expect(name.error).toBe(EMPTY_REQUIRED);
   expect(q(el, "form-actions").getAttribute("error")).toBe("1 field is not valid.");
   expect((q(el, "save") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   change(el, "role-name", "Cashier");

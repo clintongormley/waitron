@@ -41,7 +41,6 @@ export const basqueUsersAndAccessRoles = {
     "{count} pertsonak dute «{role}» rola. Ezabatzen baduzu, galdu egingo dute.",
   "access_roles.load_error": "Ezin izan dira sarbide-rolak kargatu.",
   "access_roles.empty": "Ez dago sarbide-rolik.",
-  "access_roles.name_required": "Idatzi rolaren izena.",
   "access_roles.limited":
     "Rol bat aldatzeko edo kopiatzeko, rol horren baimen guztiak behar dituzu.",
   "access_roles.actions": "Rolaren ekintzak",

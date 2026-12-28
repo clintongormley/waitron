@@ -143,7 +143,6 @@ export const catalanPaymentChecks = {
   "payments.held.guide": "Com resoldre un pagament amb targeta retingut",
   "payments.held.note": "Nota",
   "payments.held.confirm": "Registra",
-  "payments.held.outcome_required": "Tria què s’ha fet.",
   "payments.held.recorded": "Resultat registrat. El pagament ja no està pendent de comprovació.",
   "payments.bill.provider_unknown": "Proveïdor sense registrar",
   "payments.bill.provider_state": "Registre del pagament",
@@ -189,9 +188,6 @@ export const catalanPaymentChecks = {
   "payments.bill.pin": "PIN d’encarregat",
   "payments.bill.show_manager_pin": "Mostra el PIN d’encarregat",
   "payments.bill.hide_manager_pin": "Amaga el PIN d’encarregat",
-  "payments.bill.outcome_required": "Tria el resultat que ha confirmat el proveïdor.",
-  "payments.bill.note_required": "Escriu què ha confirmat el proveïdor.",
-  "payments.bill.pin_required": "Introdueix el teu PIN d’encarregat.",
   "payments.bill.received": "Pagament rebut. S’ha actualitzat el compte.",
   "payments.bill.not_charged": "Pagament no cobrat. S’ha actualitzat el compte.",
   "payments.bill.completed": "Devolució completada. S’ha actualitzat el compte.",
@@ -239,5 +235,4 @@ export const valencianPaymentChecks = {
   "payments.bill.check_heading": "Vols comprovar esta operació del compte amb el proveïdor?",
   "payments.bill.attest_body":
     "Comprova {order} en el tauler del proveïdor o consulta el seu servici d’assistència. Un tauler buit o un total que no ha canviat no confirmen cap resultat. Registra només el que confirme el proveïdor. La nota i el PIN d’encarregat es guarden en el registre d’auditoria.",
-  "payments.bill.pin_required": "Introduïx el teu PIN d’encarregat.",
 } satisfies Partial<Record<keyof typeof catalanPaymentChecks, string>>;

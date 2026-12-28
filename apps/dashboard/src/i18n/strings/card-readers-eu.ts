@@ -94,7 +94,6 @@ export const basqueCardReaders = {
   "payments.filter_status_all": "Edozein egoera",
   "payments.last_seen": "Azken konexioa",
   "payments.model": "Modeloa",
-  "payments.name_required": "Irakurgailuak ez du izenik.",
   "payments.pair_new": "Parekatu irakurgailu berri bat",
   "payments.prints_own_slip": "Bere ordainagiria inprimatzen du",
   "payments.prints_own_slip_hint":

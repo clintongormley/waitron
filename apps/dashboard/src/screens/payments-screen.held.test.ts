@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -435,7 +436,7 @@ describe("the Record what was done dialog", () => {
     expect(record(el).textContent!.trim()).toBe("Registrar");
   });
 
-  it("marks a missing outcome and says so at the bottom, sending nothing", async () => {
+  it("marks a missing outcome without a sentence, sending nothing", async () => {
     const recordHeldOutcome = vi.fn();
     const el = await mount(stubApi({ recordHeldOutcome }));
     await open(el);
@@ -445,7 +446,7 @@ describe("the Record what was done dialog", () => {
     expect(record(el).disabled).toBe(false);
     await submit(el);
     expect(recordHeldOutcome).not.toHaveBeenCalled();
-    expect(field(el, "outcome").error).toBe("Choose what was done.");
+    expect(field(el, "outcome").error).toBe(EMPTY_REQUIRED);
     expect(field(el, "pin").error).toBe("");
     expect(field(el, "note").error).toBe("");
     expect(await bottom(el)).toBe("");
@@ -460,7 +461,7 @@ describe("the Record what was done dialog", () => {
     await flush(el);
     await submit(el);
     expect(recordHeldOutcome).not.toHaveBeenCalled();
-    expect(field(el, "pin").error).toBe(t("payments.bill.pin_required"));
+    expect(field(el, "pin").error).toBe(EMPTY_REQUIRED);
   });
 
   it.each(["pin.invalid", "pin.throttled"])(

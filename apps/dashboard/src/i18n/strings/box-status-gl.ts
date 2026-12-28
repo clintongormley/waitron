@@ -49,7 +49,6 @@ export const galicianBoxStatus = {
   "box_status.network.scan_again": "Volve buscar",
   "box_status.network.join": "Conecta",
   "box_status.network.password": "Contrasinal da wifi",
-  "box_status.network.password_required": "Introduce o contrasinal da wifi.",
   "box_status.network.empty": "Non se atopou ningunha rede.",
   "box_status.network.unsupported": "Seguridade non compatible",
   "box_status.network.warning":
