@@ -1,4 +1,4 @@
-import { saveDepartmentZones } from "./department-routes.js";
+import { refuseZoneRow, saveDepartmentZones } from "./department-routes.js";
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
@@ -208,14 +208,18 @@ function zoneSettingsBody(body: Record<string, unknown>) {
 
 function departmentZones(value: unknown) {
   if (!Array.isArray(value)) throw new AppError("management.request_invalid", { field: "zones" });
-  return value.map((row) => {
-    if (!isRecord(row)) throw new AppError("management.request_invalid", { field: "zones" });
-    onlyKeys(row, ["id", "name", "orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
-    return {
-      ...(row.id === undefined ? {} : { id: requireBodyUuid(row.id, "zoneId") }),
-      name: requireName(row.name, "name"),
-      ...zoneSettingsBody(row),
-    };
+  return value.map((row, zoneIndex) => {
+    try {
+      if (!isRecord(row)) throw new AppError("management.request_invalid", { field: "zones" });
+      onlyKeys(row, ["id", "name", "orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
+      return {
+        ...(row.id === undefined ? {} : { id: requireBodyUuid(row.id, "zoneId") }),
+        name: requireName(row.name, "name"),
+        ...zoneSettingsBody(row),
+      };
+    } catch (error) {
+      refuseZoneRow(error, zoneIndex);
+    }
   });
 }
 

@@ -394,6 +394,22 @@ describe("whole service settings saves", () => {
     );
   });
 
+  it("identifies the zone missing a service and rolls back the department", async () => {
+    const fx = await settingsFixture();
+    const before = await settingsSnapshot(fx);
+    const result = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+      ...departmentSettings,
+      zones: [
+        { name: "New", ...zoneSettings },
+        { name: "Bar", ...zoneSettings, orderStart: null },
+      ],
+    });
+    expect(await result.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "orderStart", zoneIndex: 1 } },
+    });
+    expect(await settingsSnapshot(fx)).toEqual(before);
+  });
+
   it("rolls back earlier rows and the department for a taken name or a zone in another department", async () => {
     const fx = await settingsFixture();
     const other = await withTransaction(db, async (tx) => {
@@ -402,6 +418,7 @@ describe("whole service settings saves", () => {
     });
     const before = await settingsSnapshot(fx);
     for (const [row, code] of [
+      [{ name: "New" }, "zone.name_taken"],
       [{ name: "Garden" }, "zone.name_taken"],
       [{ id: other.id, name: "Side" }, "service_zone.not_found"],
     ] as const) {
@@ -412,7 +429,7 @@ describe("whole service settings saves", () => {
           { ...row, ...zoneSettings },
         ],
       });
-      expect(await result.json()).toMatchObject({ error: { code } });
+      expect(await result.json()).toMatchObject({ error: { code, params: { zoneIndex: 1 } } });
       expect(await settingsSnapshot(fx)).toEqual(before);
     }
   });
@@ -606,7 +623,14 @@ describe("whole service settings saves", () => {
       const answer = await send(fx.app, method, resource, fx.managerCookie, body);
       expect(answer.status).toBe(409);
       expect(await answer.json()).toEqual({
-        error: { code: "zone.counter_has_tables", params: { field: "orderStart", zoneName } },
+        error: {
+          code: "zone.counter_has_tables",
+          params: {
+            field: "orderStart",
+            zoneName,
+            ...(resource === fx.departmentPath ? { zoneIndex: 0 } : {}),
+          },
+        },
       });
       expect(await settingsSnapshot(fx)).toEqual(before);
     }

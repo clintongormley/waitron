@@ -20,14 +20,29 @@ export async function saveDepartmentZones(
       .filter((zone) => zone.departmentId === departmentId)
       .map((zone) => zone.id),
   );
-  for (const { id, ...edit } of rows) {
-    if (id !== undefined && !existing.delete(id))
-      throw new AppError("service_zone.not_found", { zoneId: id });
-    const zoneId =
-      id ??
-      (await createServiceZone(tx, { departmentId, name: edit.name, orderStart: edit.orderStart }))
-        .id;
-    await saveZoneSettings(tx, zoneId, edit, phonePaymentAvailable);
+  for (const [zoneIndex, { id, ...edit }] of rows.entries()) {
+    try {
+      if (id !== undefined && !existing.delete(id))
+        throw new AppError("service_zone.not_found", { zoneId: id });
+      const zoneId =
+        id ??
+        (
+          await createServiceZone(tx, {
+            departmentId,
+            name: edit.name,
+            orderStart: edit.orderStart,
+          })
+        ).id;
+      await saveZoneSettings(tx, zoneId, edit, phonePaymentAvailable);
+    } catch (error) {
+      refuseZoneRow(error, zoneIndex);
+    }
   }
   await clearLoneCounterOverrides(tx, departmentId);
+}
+
+export function refuseZoneRow(error: unknown, zoneIndex: number): never {
+  if (!(error instanceof AppError)) throw error;
+  const params = { ...error.params, zoneIndex };
+  throw new AppError(error.code, params, { reason: error.reason });
 }
