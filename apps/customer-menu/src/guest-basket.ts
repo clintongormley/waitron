@@ -212,7 +212,7 @@ export class GuestBasket {
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
   restoreCollection(menu: PublicGuestMenu, lines: CollectionLines) {
-    const key = collectionValue("collection-order-key");
+    const key = collectionValue(this.keys!.order);
     const paid =
       this.isEmpty() &&
       key &&
@@ -230,7 +230,7 @@ export class GuestBasket {
     this.#recheck = (!this.#removed && paid) || true;
     if (key) {
       sessionStorage.removeItem("collection-change:" + key);
-      sessionStorage.removeItem("collection-order-key");
+      sessionStorage.removeItem(this.keys!.order);
     }
   }
   #save(previousKey?: string) {

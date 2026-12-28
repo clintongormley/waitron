@@ -109,7 +109,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
-  if (order?.place === "collect") openCollectionPage(order.departmentId);
+  if (order?.place === "collect") order.departmentId = openCollectionPage(order.departmentId);
   if (order?.visit) void guestVisit(main, pendingTableOrder()?.pass);
   const language = location.hash.slice(1).split("/")[0];
   if (
@@ -195,7 +195,7 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const currentOrder = Array.isArray(refusal) ? null : collectionValue("collection-order-key");
+      const currentOrder = Array.isArray(refusal) ? null : collectionValue(keys.order);
       const key = pending ? null : (previousOrder ?? currentOrder);
       const loading = () =>
         watchFirstRead((stage) => {
@@ -209,8 +209,8 @@ function showMenu(
             panel,
           );
         });
-      const savedOrder = collectionValue("collection-menu-order");
-      if (!pending && !key && hasOtherPayment(savedOrder)) {
+      const savedOrder = collectionValue(keys.menuOrder);
+      if (!pending && !key && hasOtherPayment(savedOrder, keys)) {
         const stopLoading = loading();
         panel.className = "collection-status payment-return";
         page.append(panel);
@@ -218,7 +218,7 @@ function showMenu(
         async function check() {
           if (!panel.isConnected) return;
           try {
-            const other = await checkOtherPayment();
+            const other = await checkOtherPayment(keys);
             if (!panel.isConnected) return;
             if (other) paymentReturn(main, other, true, snapshot);
             else showMenu(doc, main, snapshot, unanswered, refusal);
@@ -239,8 +239,13 @@ function showMenu(
         return;
       }
       const links = () =>
-        orderLinks(page, text.yourOrder!, key, currentOrder ?? savedOrder, (earlier) =>
-          showMenu(doc, main, snapshot, false, undefined, earlier),
+        orderLinks(
+          page,
+          text.yourOrder!,
+          key,
+          currentOrder ?? savedOrder,
+          (earlier) => showMenu(doc, main, snapshot, false, undefined, earlier),
+          keys,
         );
       if (!pending && !key && !collectionValue(keys.pending)) links();
       const orderSummary = (
@@ -259,7 +264,7 @@ function showMenu(
           <wt-input readonly label=${text.collectionName!} .value=${saved.name}></wt-input>
           <wt-input readonly label=${text.receiptEmail!} .value=${saved.email}></wt-input> `;
       if (key) {
-        if (!previousOrder) sessionStorage.removeItem("collection-menu-order");
+        if (!previousOrder) sessionStorage.removeItem(keys.menuOrder);
         panel.className = "collection-status";
         const stopLoading = loading();
         page.append(panel);
@@ -269,8 +274,8 @@ function showMenu(
           if (!recoverable) rememberOrder(key, null);
           if (previousOrder) {
             if (currentOrder) {
-              sessionStorage.setItem("collection-menu-order", currentOrder);
-              sessionStorage.removeItem("collection-order-key");
+              sessionStorage.setItem(keys.menuOrder, currentOrder);
+              sessionStorage.removeItem(keys.order);
             }
             return showMenu(doc, main, snapshot);
           }
@@ -280,8 +285,8 @@ function showMenu(
             saveCollectionValue(keys.contact, JSON.stringify({ name, email }));
             if (time) saveCollectionValue(keys.time, time);
           }
-          if (recoverable) sessionStorage.setItem("collection-menu-order", key);
-          sessionStorage.removeItem("collection-order-key");
+          if (recoverable) sessionStorage.setItem(keys.menuOrder, key);
+          sessionStorage.removeItem(keys.order);
           showMenu(doc, main, snapshot);
         };
         let linked = false;
@@ -507,7 +512,7 @@ function showMenu(
             .catch(() => undefined);
           if (!panel.isConnected || savedChange()?.id !== result.id) return;
           if (Array.isArray(live) || live?.ordering.state !== "open") return showCancelled(view);
-          prepareChange(key, result, view.number, keys.time);
+          prepareChange(key, result, view.number, keys);
           showMenu(doc, main, snapshot, false, result.basket.lines);
         };
         let cancelling = false;
@@ -625,7 +630,7 @@ function showMenu(
             );
           };
           try {
-            const returned = sessionStorage.getItem("collection-return");
+            const returned = sessionStorage.getItem(keys.returned);
             const id =
               checkoutFor(key)?.paymentId ??
               (returned && sessionStorage.getItem("collection-payment:" + returned) === key

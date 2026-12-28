@@ -13,7 +13,7 @@ export async function sendCollection(
   const retrying = !!body;
   if (!body) {
     if (!basket) return null;
-    if (await checkOtherPayment()) throw new Error("Payment pending");
+    if (await checkOtherPayment(keys)) throw new Error("Payment pending");
     localStorage.setItem("collection-storage-check", "1");
     localStorage.removeItem("collection-storage-check");
     body = JSON.stringify({ ...basket, submissionId: crypto.randomUUID() });
@@ -33,7 +33,7 @@ export async function sendCollection(
   const order = (await response.json()) as { workingOrderId: string; orderKey: string };
   if (typeof order.orderKey !== "string" || !order.orderKey) throw new Error("Missing order key");
   prepareCheckout(order.orderKey, body, keys);
-  sessionStorage.setItem("collection-order-key", order.orderKey);
+  sessionStorage.setItem(keys.order, order.orderKey);
   sessionStorage.removeItem(pending);
   sessionStorage.removeItem(keys.time);
   sessionStorage.removeItem(keys.contact);

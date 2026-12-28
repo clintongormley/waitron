@@ -1,11 +1,6 @@
-import { collectionKeys } from "./collection-page.js";
-const storage = "collection-checkout";
+import { keysForOrder, type CollectionKeys } from "./collection-page.js";
 
-export function prepareCheckout(
-  orderKey: string,
-  body: string,
-  keys: ReturnType<typeof collectionKeys>,
-) {
+export function prepareCheckout(orderKey: string, body: string, keys: CollectionKeys) {
   const { expectedTotal, collection } = JSON.parse(body) as {
     expectedTotal: string;
     collection: { name: string; email: string };
@@ -14,11 +9,12 @@ export function prepareCheckout(
   const { entries, draftKey, draft, summary, dishes } = JSON.parse(
     sessionStorage.getItem(keys.contact) ?? "{}",
   ) as Pick<Checkout, "entries" | "draft" | "draftKey" | "summary" | "dishes">;
+  if (keys.departmentId)
+    sessionStorage.setItem("collection-department:" + orderKey, keys.departmentId);
   sessionStorage.setItem(
-    storage,
+    keys.storage,
     JSON.stringify({
       orderKey,
-      departmentId: keys.departmentId,
       expectedTotal,
       name,
       email,
@@ -35,14 +31,11 @@ export function prepareCheckout(
 export function rememberPaidCollection(key: string) {
   const checkout = checkoutFor(key);
   if (!checkout) return;
+  const { active, storage, last } = keysForOrder(key);
   const { name, email, entries, draftKey, paymentId } = checkout;
   try {
     if (paymentId && localStorage.getItem(active) === paymentId) localStorage.removeItem(active);
-    if (entries)
-      localStorage.setItem(
-        collectionKeys(checkout.departmentId).last,
-        JSON.stringify({ name, email, entries }),
-      );
+    if (entries) localStorage.setItem(last, JSON.stringify({ name, email, entries }));
   } catch {
     // Refused storage must not hide a confirmed order.
   }
@@ -111,7 +104,6 @@ type Checkout = {
   summary?: string;
   dishes?: string[];
   entries?: unknown[];
-  departmentId?: string;
   draftKey?: string;
   draft?: string;
   submissionId?: string;
@@ -133,7 +125,9 @@ type Payment = PaymentStatus & {
 };
 
 export function checkoutFor(key: string) {
-  const checkout = JSON.parse(sessionStorage.getItem(storage) ?? "null") as Checkout | null;
+  const checkout = JSON.parse(
+    sessionStorage.getItem(keysForOrder(key).storage) ?? "null",
+  ) as Checkout | null;
   return checkout?.orderKey === key ? checkout : null;
 }
 
@@ -158,7 +152,10 @@ export async function stopPayment(key: string, id: string, alreadyStopped: boole
   const markStopping = () => {
     const checkout = checkoutFor(key);
     if (checkout?.paymentId === id)
-      sessionStorage.setItem(storage, JSON.stringify({ ...checkout, stopping: true }));
+      sessionStorage.setItem(
+        keysForOrder(key).storage,
+        JSON.stringify({ ...checkout, stopping: true }),
+      );
   };
   if (!alreadyStopped) markStopping();
   const response = await postCollection(
@@ -180,9 +177,7 @@ type Refusal =
   | { code: "copied_bill.unanswered" };
 
 // Only the public status reference crosses tabs. The order key stays in its tab.
-const active = "collection-active-payment";
-
-async function otherPayment(own?: string) {
+async function otherPayment(active: string, own?: string) {
   const id = localStorage.getItem(active);
   if (!id || id === own) return;
   const status = await readPayment(id, AbortSignal.timeout(10000)).catch((error) => {
@@ -200,12 +195,11 @@ async function otherPayment(own?: string) {
   return { ...status, paymentId: id };
 }
 
-const starting = "collection-starting";
-let unanswered: { key: string; release: () => Promise<void> } | undefined;
+const unanswered = new Map<string, () => Promise<void>>();
 
 export class PaymentPending extends Error {}
 
-export function hasOtherPayment(savedOrder: string | null) {
+export function hasOtherPayment(savedOrder: string | null, { active, starting }: CollectionKeys) {
   try {
     const id = localStorage.getItem(active);
     if (savedOrder) {
@@ -224,15 +218,15 @@ export function hasOtherPayment(savedOrder: string | null) {
   }
 }
 
-export async function checkOtherPayment() {
-  if (!localStorage.getItem(starting)) return otherPayment();
-  return withPaymentLock(() => {
+export async function checkOtherPayment({ active, starting }: CollectionKeys) {
+  if (!localStorage.getItem(starting)) return otherPayment(active);
+  return withPaymentLock(active, () => {
     localStorage.removeItem(starting);
-    return otherPayment();
+    return otherPayment(active);
   });
 }
 
-function withPaymentLock<T>(action: () => Promise<T>) {
+function withPaymentLock<T>(active: string, action: () => Promise<T>) {
   return navigator.locks.request(active, { ifAvailable: true }, (lock) => {
     if (!lock) throw new PaymentPending("Payment pending");
     return action();
@@ -240,17 +234,20 @@ function withPaymentLock<T>(action: () => Promise<T>) {
 }
 
 export async function releaseUnanswered(key: string) {
-  if (unanswered?.key !== key) return;
-  const { release } = unanswered;
-  unanswered = undefined;
+  const release = unanswered.get(key);
+  if (!release) return;
+  unanswered.delete(key);
+  const { starting } = keysForOrder(key);
   localStorage.removeItem(starting);
   await release();
 }
 
 export async function payCollection(key: string, restart = false, confirmed?: string) {
   await releaseUnanswered(key);
-  return withPaymentLock(async () => {
+  const { active, starting } = keysForOrder(key);
+  return withPaymentLock(active, async () => {
     const other = await otherPayment(
+      active,
       restart || confirmed ? undefined : checkoutFor(key)?.paymentId,
     );
     if (other) return { other };
@@ -268,13 +265,10 @@ export async function payCollection(key: string, restart = false, confirmed?: st
           release = resolve;
         });
         const held = navigator.locks.request(active, () => hold);
-        unanswered = {
-          key,
-          release: () => {
-            release();
-            return held;
-          },
-        };
+        unanswered.set(key, () => {
+          release();
+          return held;
+        });
       }
       throw error;
     }
@@ -284,10 +278,11 @@ export async function payCollection(key: string, restart = false, confirmed?: st
 async function startPayment(key: string, restart: boolean, confirmed?: string) {
   const checkout = checkoutFor(key);
   if (!checkout) throw new Error("Missing checkout");
+  const { storage, active, returned } = keysForOrder(key);
   const stopped = restart && checkout.paymentId ? { ...checkout } : undefined;
   if (confirmed) checkout.expectedTotal = confirmed;
   if (restart || confirmed) {
-    sessionStorage.removeItem("collection-return");
+    sessionStorage.removeItem(returned);
     delete checkout.statusOnly;
     delete checkout.paymentId;
     delete checkout.submissionId;

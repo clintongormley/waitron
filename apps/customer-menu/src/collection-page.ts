@@ -15,6 +15,12 @@ export function collectionKeys(departmentId?: string) {
   const suffix = departmentId ? ":" + departmentId : "";
   return {
     departmentId,
+    order: "collection-order-key" + suffix,
+    menuOrder: "collection-menu-order" + suffix,
+    storage: "collection-checkout" + suffix,
+    active: "collection-active-payment" + suffix,
+    starting: "collection-starting" + suffix,
+    returned: "collection-return" + suffix,
     contact: "collection-contact" + suffix,
     time: "collection-time" + suffix,
     pending: "collection-pending" + suffix,
@@ -22,7 +28,19 @@ export function collectionKeys(departmentId?: string) {
   };
 }
 
+export function keysForOrder(key: string) {
+  return collectionKeys(sessionStorage.getItem("collection-department:" + key) ?? undefined);
+}
+
 export type CollectionKeys = ReturnType<typeof collectionKeys>;
+
+export function openSavedOrder(key: string) {
+  const keys = keysForOrder(key);
+  sessionStorage.setItem(keys.order, key);
+  if (keys.departmentId) sessionStorage.setItem("collection-page", keys.departmentId);
+  else sessionStorage.removeItem("collection-page");
+  return keys;
+}
 
 export function openCollectionPage(departmentId?: string) {
   const entry = parseCustomerMenuPath(location.pathname);
@@ -36,6 +54,14 @@ export function openCollectionPage(departmentId?: string) {
   if (location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
     history.replaceState(null, "", "/_order/collect" + location.hash);
-    sessionStorage.setItem("collection-order-key", key);
+    return openSavedOrder(key).departmentId;
   }
+  if (!entry?.ordering && location.pathname === "/_order/collect" && !departmentId) {
+    try {
+      return sessionStorage.getItem("collection-page") ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return departmentId;
 }

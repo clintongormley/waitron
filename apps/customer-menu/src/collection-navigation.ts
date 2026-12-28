@@ -1,3 +1,4 @@
+import { keysForOrder, openSavedOrder, type CollectionKeys } from "./collection-page.js";
 import { saveCollectionValue } from "./collection-send.js";
 
 const prefix = "collection-number:";
@@ -13,6 +14,7 @@ export function orderLinks(
   current: string | null,
   latest: string | null,
   openOrder: (earlier?: string) => void,
+  keys: CollectionKeys,
 ) {
   const link = (label: string, open: () => void) => {
     const reopen = page.ownerDocument.createElement("wt-button");
@@ -24,7 +26,7 @@ export function orderLinks(
 
   if (latest && latest !== current)
     link(title, () => {
-      sessionStorage.setItem("collection-order-key", latest);
+      sessionStorage.setItem(keys.order, latest);
       openOrder();
     });
   try {
@@ -32,7 +34,8 @@ export function orderLinks(
     const number = (entry: string) => Number(sessionStorage.getItem(entry));
     for (const entry of entries.sort((a, b) => number(a) - number(b))) {
       const key = entry.slice(prefix.length);
-      if (key === current || key === latest) continue;
+      if (key === current || key === latest || keysForOrder(key).departmentId !== keys.departmentId)
+        continue;
       link(title + " " + sessionStorage.getItem(entry), () => openOrder(key));
     }
   } catch {
@@ -48,8 +51,8 @@ export function redirectAfterPayment(id: string) {
   }
   const key = sessionStorage.getItem("collection-payment:" + id);
   if (key) {
-    sessionStorage.setItem("collection-order-key", key);
-    sessionStorage.setItem("collection-return", id);
+    const keys = openSavedOrder(key);
+    sessionStorage.setItem(keys.returned, id);
     const selected = sessionStorage.getItem("collection-language:" + id);
     location.replace("/_order/collect" + (selected ? "#" + encodeURIComponent(selected) : ""));
     return true;

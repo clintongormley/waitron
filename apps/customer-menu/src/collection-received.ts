@@ -195,12 +195,12 @@ export function prepareChange(
   key: string,
   result: ChangedOrder,
   number: number | null,
-  timeKey: string,
+  keys: import("./collection-page.js").CollectionKeys,
 ) {
   rememberOrder(key, number);
   const { wantedAt, menuVersionId } = result.basket;
-  saveCollectionValue(timeKey, wantedAt + "|" + menuVersionId);
-  saveCollectionValue("collection-order-key", key);
+  saveCollectionValue(keys.time, wantedAt + "|" + menuVersionId);
+  saveCollectionValue(keys.order, key);
 }
 
 export function orderActions({

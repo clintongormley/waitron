@@ -1,4 +1,5 @@
-import { payCollection, rememberPaidCollection } from "./collection-checkout.js";
+import { collectionKeys } from "./collection-page.js";
+import { checkoutFor, payCollection, rememberPaidCollection } from "./collection-checkout.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { sendCollection } from "./collection-send.js";
 
@@ -134,4 +135,63 @@ it("releases the paid reference without depending on storage to show receipt", (
     return read.call(this, name);
   });
   expect(() => rememberPaidCollection(key)).not.toThrow();
+});
+
+it("keeps two counters' payments independent while blocking duplicates at each counter", async () => {
+  const deli = collectionKeys("deli");
+  const restaurant = collectionKeys("restaurant");
+  const orders = ["first", "second"];
+  const payments = ["one", "two"];
+  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/orders") return Response.json({ orderKey: orders.shift() });
+    if (url === "/_order/api/payments")
+      return Response.json({ payment: { paymentId: payments.shift(), state: "waiting" } });
+    return Response.json({ version: 1, state: "waiting" });
+  });
+  try {
+    await sendCollection(basket, undefined, deli);
+    await payCollection("first");
+    await expect(sendCollection(basket, undefined, deli)).rejects.toThrow("Payment pending");
+    await sendCollection({ ...basket, expectedTotal: "8.00" }, undefined, restaurant);
+    await payCollection("second");
+    expect(checkoutFor("first")).toMatchObject({ paymentId: "one", expectedTotal: "6.50" });
+    expect(checkoutFor("second")).toMatchObject({ paymentId: "two", expectedTotal: "8.00" });
+    rememberPaidCollection("first");
+    expect(localStorage.getItem("collection-active-payment:deli")).toBeNull();
+    expect(localStorage.getItem("collection-active-payment:restaurant")).toBe("two");
+  } finally {
+    for (const id of ["deli", "restaurant"])
+      localStorage.removeItem("collection-active-payment:" + id);
+  }
+});
+
+it("reopens each payment at its own counter and keeps earlier orders there", async () => {
+  const { redirectAfterPayment, rememberOrder, orderLinks } =
+    await import("./collection-navigation.js");
+  const { openCollectionPage } = await import("./collection-page.js");
+  const navigation = (window as Window & { navigation: EventTarget }).navigation;
+  const prevent = (event: Event) => event.preventDefault();
+  const original = location.href;
+  history.replaceState(null, "", "/_order/collect");
+  navigation.addEventListener("navigate", prevent);
+  try {
+    for (const id of ["deli", "restaurant"]) {
+      vi.spyOn(window, "fetch").mockResolvedValueOnce(Response.json({ orderKey: id + "-order" }));
+      await sendCollection(basket, undefined, collectionKeys(id));
+      sessionStorage.setItem("collection-payment:" + id, id + "-order");
+      rememberOrder(id + "-order", id === "deli" ? 11 : 22);
+    }
+    for (const id of ["deli", "restaurant"]) {
+      expect(redirectAfterPayment(id)).toBe(true);
+      expect(openCollectionPage()).toBe(id);
+      expect(sessionStorage.getItem("collection-order-key:" + id)).toBe(id + "-order");
+      expect(sessionStorage.getItem("collection-return:" + id)).toBe(id);
+      const page = document.createElement("section");
+      orderLinks(page, "Order", null, null, () => {}, collectionKeys(id));
+      expect(page.textContent).toBe(id === "deli" ? "Order 11" : "Order 22");
+    }
+  } finally {
+    navigation.removeEventListener("navigate", prevent);
+    history.replaceState(null, "", original);
+  }
 });
