@@ -81,7 +81,7 @@ export class SetupRecovery {
   constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
   }
-  private successor?: string | null;
+  successor?: string | null;
   private checked = false;
   private invalid = false;
   private original: "role" | "mode" = "mode";

@@ -106,6 +106,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** What Review was refused for, when `request.oldBoxGone` answered it on this page. */
   @property({ attribute: false }) answered?: OldBoxLive;
+  @property({ attribute: false }) mainFor?: string | null;
   /** The refused send asked for another master key, naming it if it could. */
   @property({ attribute: false }) otherKey?: { keyName?: string };
   /** The send was refused because the replacement box was not confirmed off. */
@@ -614,6 +615,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         .retained=${this.request?.storage?.retained}
         .selectionId=${this.results?.selected?.kind === "file" ? JSON.stringify([this.results.selected.prefix, this.results.selected.key]) : undefined}
         .masterKey=${this.masterKey}
+        .mainFor=${this.mainFor}
         .oldBoxGone=${this.#answeredOldBox}
         .answeredLastWriteAt=${this.asked?.liveSince}
         @recovery-preview=${(

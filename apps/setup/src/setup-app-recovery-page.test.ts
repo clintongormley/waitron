@@ -10,7 +10,13 @@ import { userEvent } from "vitest/browser";
 import type { WtChoiceRow } from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { SetupApp } from "./setup-app.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
+import {
+  enterBucket,
+  RESTORABLE_PREVIEW,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 
 const destination = "waitron-setup-after-recovery";
@@ -272,6 +278,59 @@ it.each([
     await expect.poll(() => q(el, "screen-role")).not.toBeNull();
   }
 });
+
+it.each(["continue", "reload", "spare", "recent"])(
+  "Main after recovery polling: %s",
+  async (route) => {
+    const { el } = await stopped(true, "restore.successor_unconfirmed");
+    await click(el, "recover-backup");
+    await click(el, "main");
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+    let app = el;
+    if (route === "reload") {
+      cleanupWidgets();
+      sessionStorage.setItem(destination, "role");
+      app = (await mountWidget<SetupApp>("setup-app", { api: wizardApi().api })).el;
+      await expect.poll(() => q(app, "screen-role")).not.toBeNull();
+    }
+    const choose = async (choice: string) => {
+      const role = q<LitElement>(app, "screen-role")!;
+      await role.updateComplete;
+      const row = role.shadowRoot!.querySelector<WtChoiceRow>(`[data-test=choose-${choice}]`)!;
+      await userEvent.click(row.shadowRoot!.querySelector("button")!);
+    };
+    if (route === "spare") {
+      await choose("mirror");
+      const spare = q<LitElement>(app, "screen-connect")!;
+      await spare.updateComplete;
+      await userEvent.click(spare.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
+      await expect.poll(() => q(app, "screen-role")).not.toBeNull();
+    }
+    await choose("restore-bucket");
+    const page = app.shadowRoot!.querySelector("setup-restore-bucket-screen")!;
+    await page.updateComplete;
+    const preview = vi
+      .spyOn(page.api, "previewBucketRestore")
+      .mockRejectedValueOnce({
+        code: "restore.stream_source_unchecked",
+        params: route === "recent" ? { lastChangeAt: "2026-12-28T08:03:00Z" } : {},
+      })
+      .mockResolvedValue(RESTORABLE_PREVIEW);
+    await enterBucket(page);
+    const reviewed = new Promise<void>((resolve) => {
+      page
+        .shadowRoot!.querySelector("setup-recovery-copy")!
+        .addEventListener("recovery-preview", (event) => {
+          if (!(event as CustomEvent).detail.reviewing) resolve();
+        });
+    });
+    await userEvent.click(page.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!);
+    await reviewed;
+    expect(preview.mock.calls.map(([, gone]) => gone)).toEqual(
+      route === "continue" ? [false, true] : [false],
+    );
+  },
+);
 
 it("refocuses Spare after failure and keeps the confirmation through a full disk", async () => {
   const { el, requests } = await stopped(true, "restore.successor_unconfirmed");

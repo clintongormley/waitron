@@ -67,6 +67,8 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) newerCloudCopyAt?: string;
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
+  /** Main chosen during recovery, with null for an unnamed replacement. */
+  @property({ attribute: false }) mainFor?: string | null;
   /** The person's answer to the old-box question, given before Review. */
   @property({ type: Boolean }) oldBoxGone = false;
   /** When the old box last wrote to the location, from the refusal `oldBoxGone` answers. */
@@ -475,8 +477,8 @@ export class SetupRecoveryCopy extends LitElement {
           ? await checkThenRetry(
               (gone) => api.previewBucketRestore({ bucket, masterKey }, gone),
               current,
-              this.oldBoxGone,
-              this.answeredLastWriteAt,
+              this.oldBoxGone || this.mainFor !== undefined,
+              this.oldBoxGone ? this.answeredLastWriteAt : undefined,
             )
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)

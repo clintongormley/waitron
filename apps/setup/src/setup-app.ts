@@ -947,6 +947,7 @@ export class SetupApp extends LitElement {
   #rootGeneration = 0;
 
   override disconnectedCallback(): void {
+    this.#mainFor = undefined;
     ++this.#rootGeneration;
     ++this.#firstGeneration;
     void this.#firstSession?.dispose();
@@ -1264,6 +1265,7 @@ export class SetupApp extends LitElement {
   #joinAbort = new AbortController();
 
   #recoveryJoin = false;
+  #mainFor?: string | null;
   #connectBackScreen: "mode" | "role" = "role";
 
   override willUpdate(changed: PropertyValues): void {
@@ -1280,6 +1282,10 @@ export class SetupApp extends LitElement {
     const from = changed.get("screen") as Screen | undefined;
     if (from !== this.screen) diag.record("info", "nav", { screen: this.screen });
     if (this.screen !== "connect") this.#recoveryJoin = false;
+    if (
+      !["role", "restore", "restore-bucket", "cloud-restore", "provisioning"].includes(this.screen)
+    )
+      this.#mainFor = undefined;
     if (this.screen === "connect" && (from === "mode" || from === "role"))
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
@@ -3006,6 +3012,7 @@ export class SetupApp extends LitElement {
           };
         void this.#firstSession?.dispose();
         this.#firstSession = this.firstInspection = undefined;
+        this.#mainFor = screen === "role" ? this.#recovery.successor : undefined;
         this.#recoveryJoin = screen === "connect";
         this.#recovery = new SetupRecovery();
         this.screen = screen;
@@ -3170,6 +3177,7 @@ export class SetupApp extends LitElement {
       case "restore-bucket":
         return html`<setup-restore-bucket-screen
           data-test="screen-restore-bucket"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .errorMessage=${this.bucketRestoreError?.()}
