@@ -107,11 +107,25 @@ describe("till-custom-item-rates-dialog", () => {
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   });
 
-  it("keeps Choose disabled and quiet until every item has a rate, then sends them in basis points once", async () => {
+  it("marks missing rates on Choose, then sends all rates in basis points once", async () => {
     const { el, chosen } = await mountDialog();
-    expect(chooseButton(el).disabled).toBe(true);
+    const triggers = fields(el).map((field) => field.shadowRoot!.querySelector("button")!);
+    const invalid = () => triggers.map((button) => button.getAttribute("aria-invalid"));
+    expect(invalid()).toEqual(["false", "false"]);
+    expect(chooseButton(el).disabled).toBe(false);
     expect(chooseButton(el).variant).toBe("secondary");
+    chooseButton(el).focus();
+    chooseButton(el).click();
+    await el.updateComplete;
+    expect(chosen).toEqual([]);
+    expect(chooseButton(el).disabled).toBe(true);
+    expect(invalid()).toEqual(["true", "true"]);
+    await expect.poll(() => fields(el)[0]!.shadowRoot!.activeElement).toBe(triggers[0]);
+    for (const field of fields(el)) {
+      expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    }
     await choose(el, 0, "21.00");
+    expect(invalid()).toEqual(["false", "true"]);
     expect(chooseButton(el).disabled).toBe(true);
     await choose(el, 1, "10.00");
     expect(chooseButton(el).disabled).toBe(false);
@@ -125,6 +139,8 @@ describe("till-custom-item-rates-dialog", () => {
     const { el } = await mountDialog([{ key: "a", name: "Cake" }]);
     await choose(el, 0, "7.00");
     expect(fields(el)[0]!.value).toBe("");
+    chooseButton(el).click();
+    await el.updateComplete;
     expect(chooseButton(el).disabled).toBe(true);
   });
 
