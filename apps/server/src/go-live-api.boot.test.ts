@@ -11,6 +11,7 @@ import type { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   dashboardSessions,
+  dayCutoverChanges,
   openVenueDatabase,
   persons,
   withFoldedPersonChanges,
@@ -18,6 +19,7 @@ import {
   type Database,
 } from "@waitron/db";
 import { resolveManagementSession, startManagementSession } from "@waitron/identity";
+import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { readGoLiveSwap } from "@waitron/provisioning";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -73,7 +75,9 @@ const EMAIL = {
   ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
   ...{ user: "till", password: "mail-SECRET-word", from: "owner@example.test" },
 };
-const DETAILS = { venue, aeatCert: CERTIFICATE, email: EMAIL };
+/** What the page shows of practice, and sends back with the press. */
+const SHOWN = { legalName: venue.legalName, taxId: venue.taxId };
+const DETAILS = { shown: SHOWN, venue, aeatCert: CERTIFICATE, email: EMAIL };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
@@ -224,6 +228,100 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
     expect(await taken()).toBe(404);
   });
 });
+
+const PAGE = `${PATH}/page`;
+const showing = (cookie: string) => box.answer(PAGE, { headers: { cookie } });
+
+it("shows the page two of practice's details, and only to who may press", LONG, async () => {
+  await served(async (app) => {
+    const asked = { headers: { cookie: owner } };
+    const got = await box.fetched(PAGE, asked, async (answer) => ({
+      ...{ status: answer.status, cache: answer.headers.get("cache-control") },
+      body: await answer.json(),
+    }));
+    expect(got).toEqual({ status: 200, cache: "no-store", body: SHOWN });
+    const permission = { permission: "system.manage" };
+    expect(await showing("")).toEqual(refused(401, "management_session.required"));
+    expect(await showing(waiter)).toEqual(refused(403, "authorization.not_permitted", permission));
+    const elsewhere = { headers: { cookie: owner, "Sec-Fetch-Site": "cross-site" } };
+    expect(await box.answer(PAGE, elsewhere)).toEqual(refused(403, "node.operation_page_required"));
+    expect((await app.request(`http://box.test${PAGE}`, asked)).status).toBe(403);
+  });
+});
+
+it(
+  "refuses in the answer to the press what the page showed wrongly, and another's certificate",
+  LONG,
+  async () => {
+    const { pfx, passphrase } = makeAuthority().issue({
+      organizationIdentifier: "VATES-B12345674",
+    });
+    const others = { pfxBase64: pfx.toString("base64"), passphrase };
+    const [invalid, changed] = ["setup.request_invalid", { reason: "details_changed" }];
+    const wrong: [object, object][] = [
+      [{ aeatCert: CERTIFICATE }, refused(400, invalid, { field: "shown" })],
+      [{ shown: { legalName: SHOWN.legalName } }, refused(400, invalid, { field: "shown.taxId" })],
+      [{ shown: { ...SHOWN, legalName: "Roble SL" } }, refused(409, "go_live.refused", changed)],
+      [{ shown: { ...SHOWN, taxId: "B12345674" } }, refused(409, "go_live.refused", changed)],
+      [
+        { shown: SHOWN, aeatCert: others },
+        refused(400, "setup.certificate_refused", {
+          ...{ field: "pfxBase64", reason: "other_taxpayer" },
+          ...{ certificateTaxId: "B12345674", taxId: SHOWN.taxId },
+        }),
+      ],
+    ];
+    await served(async () => {
+      for (const [details, answer] of wrong)
+        expect(await box.answer(PATH, pressed(owner, details))).toEqual(answer);
+      expect(await read(owner)).toEqual(IDLE);
+    });
+  },
+);
+
+it(
+  "still shows the page while a new start of the day waits, and refuses the press for it",
+  LONG,
+  async () => {
+    const practice = await box.openBox();
+    const change = { effectiveBusinessDay: "2099-01-01", dayCutover: "05:00:00" };
+    await practice.venue.insert(dayCutoverChanges).values(change);
+    await practice.close();
+    await served(async () => {
+      expect(await showing(owner)).toEqual({ status: 200, body: SHOWN });
+      const waiting = refused(409, "go_live.refused", { reason: "business_day_waiting" });
+      expect(await box.answer(PATH, pressed(owner, { shown: SHOWN }))).toEqual(waiting);
+      expect(await read(owner)).toEqual(IDLE);
+    });
+  },
+);
+
+it(
+  "makes live with practice's details as they are at the press, not as the page opened",
+  LONG,
+  async () => {
+    const domicile = "Calle Menor 2, 28013 Madrid, Madrid";
+    await served(async () => {
+      const { body: shown } = await showing(owner);
+      const change = { taxpayerDomicile: domicile, expected: venue.taxpayerDomicile };
+      const headers = { cookie: owner, ...JSON_TYPE };
+      const put = { method: "PUT", headers, body: JSON.stringify(change) };
+      const path = "/management-api/venue-details/registered-address";
+      expect(await box.ask(path, put)).toBe(200);
+      const details = { shown, aeatCert: CERTIFICATE };
+      expect((await box.answer(PATH, pressed(owner, details))).status).toBe(202);
+      await ended("saved");
+    });
+    const { venue: db, close } = await openVenueDatabase(join(box.stateDir, "go-live/live/venue"));
+    expect(rowsIn(db, "taxpayer")).toMatchObject([
+      { tax_id: SHOWN.taxId, legal_name: SHOWN.legalName, taxpayer_domicile: domicile },
+    ]);
+    const codes = rowsIn(db, "invoice_series").map(({ code }) => String(code));
+    // Practice's own invoice name after the dash would make a second dash.
+    expect(codes.map((code) => code.replace(/-[^-]+$/, "")).sort()).toEqual(["A", "FF", "FR", "R"]);
+    await close();
+  },
+);
 
 it("gives what a run was refused for, and may be pressed again", LONG, async () => {
   const fixed = { ...box.env, WAITRON_NODE_ID: box.nodeId };

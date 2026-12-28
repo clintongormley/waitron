@@ -17,8 +17,9 @@ import type { BackupRuntimeStatus, BackupSupervisor } from "./backup-supervisor.
 import { createTurns } from "./backup-turns.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import type { ServerConfig } from "./config.js";
-import type { BuiltLive, GoLiveRequest } from "./go-live-build.js";
-import { createGoLive } from "./go-live.js";
+import type { BuiltLive } from "./go-live-build.js";
+import { readDetails } from "./go-live-refusals.js";
+import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { createJobRunner } from "./job-runner.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { fullPractice, ring, SESSIONS } from "./testing/full-practice.js";
@@ -106,7 +107,7 @@ async function practiceBox() {
   const openAtSlot: boolean[] = [];
   const nothing = async () => {};
   const at = { wait: nothing, look: nothing, making: nothing, save: nothing, clear: nothing };
-  const goLive = createGoLive({
+  const deps: GoLiveDeps = {
     ...{ practice: { venue: source.db, node: source.node }, practiceNodeId: nodeId, ring, config },
     ...{ environment: {}, baseEnv: {}, build: "test", turns, log },
     release: { bundled: true, version: "1.2.3" },
@@ -129,11 +130,13 @@ async function practiceBox() {
       clock.advance(ms);
       await at.wait();
     },
-  });
+  };
+  const goLive = createGoLive(deps);
   const { admin, ...venue } = practiceRequest();
   void admin;
-  const request: GoLiveRequest = {
+  const request: GoLiveRun = {
     ...{ personId: administrator, sessionId: SESSIONS.ann, venue },
+    before: await readDetails(deps),
     ...{ aeatCert: CERTIFICATE, email: EMAIL },
   };
   const saved: BuiltLive[] = [];
@@ -327,6 +330,13 @@ it("closing during the wait ends the run, and waits until its folder is gone", a
   };
   await expect(box.run()).rejects.toMatchObject({ name: "AbortError" });
   expect(await gone).toBe(true);
+});
+
+it("a change to practice between the press and the first look is refused", async () => {
+  const box = await practiceBox();
+  await correctAddress();
+  expect(await box.ending()).toBe("details_changed");
+  expect(box.saved).toEqual([]);
 });
 
 it("another tax ID goes through", async () => {

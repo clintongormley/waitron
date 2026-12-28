@@ -128,7 +128,9 @@ export async function moneyOpen(db: Database): Promise<boolean> {
   return charges.length > 0;
 }
 
-async function businessDayWaiting({ practice, now }: GoLiveRefusalDeps): Promise<boolean> {
+type DetailsDeps = Pick<GoLiveRefusalDeps, "practice" | "practiceNodeId" | "now">;
+
+async function businessDayWaiting({ practice, now }: DetailsDeps): Promise<boolean> {
   const clock = await practice.venue.withReadTransaction((tx) => readVenueClock(tx));
   return splitBusinessDayChanges(clock, businessDayAt(clock, now())).waiting.length > 0;
 }
@@ -166,10 +168,16 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
 
 export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;
 
+/** Only the module that files knows an invoice series' code without practice's own invoice name. */
+const FILING_MODULES = ALL_MODULES.filter(({ fiscal }) => fiscal !== undefined);
+
 /** Practice's own business details and the modules it has on. */
-export async function readDetails({ practice, practiceNodeId, now }: GoLiveRefusalDeps) {
+export async function readDetails(deps: DetailsDeps) {
+  const { practice, practiceNodeId, now } = deps;
+  // The bundle answers this with a refusal that names a field.
+  if (await businessDayWaiting(deps)) refuseGoLive("business_day_waiting");
   const { venue } = await practice.venue.withReadTransaction((tx) =>
-    buildConfigurationBundle(tx, { nodeId: practiceNodeId }, [], now(), {}),
+    buildConfigurationBundle(tx, { nodeId: practiceNodeId }, FILING_MODULES, now(), {}),
   );
   const modules = enabledModules(ALL_MODULES, await readModuleConfig(practice.venue));
   return { venue, modules: modules.map(({ name }) => name) };

@@ -14,13 +14,16 @@ import { discardLive } from "./go-live-discard.js";
 import {
   assertDetailsUnchanged,
   assertMayGoLive,
-  readDetails,
   type GoLiveRefusalDeps,
+  type PracticeDetails,
 } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 
 export type GoLiveDeps = LiveBuildDeps &
   GoLiveRefusalDeps & { shutdown: Pick<AdminShutdown, "status" | "stopFor"> };
+
+/** `before` is practice as it was when `venue` was taken from it. */
+export type GoLiveRun = GoLiveRequest & { before: PracticeDetails };
 
 export interface GoLiveKeep {
   /** Practice stays stopped once this is done. */
@@ -45,10 +48,9 @@ export function createGoLive(deps: GoLiveDeps) {
     await discardLive({ ...deps, practice: practice.venue, stateDir: config.stateDir });
   }
 
-  async function make(request: GoLiveRequest, keep: GoLiveKeep): Promise<BuiltLive> {
+  async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
     await assertMayGoLive(deps, request.personId);
-    const before = await readDetails(deps);
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
@@ -57,7 +59,7 @@ export function createGoLive(deps: GoLiveDeps) {
       stop = shutdown.stopFor({
         async check(signal) {
           await assertMayGoLive(deps, request.personId);
-          await assertDetailsUnchanged(deps, before);
+          await assertDetailsUnchanged(deps, request.before);
           signal.throwIfAborted();
           built = await live.finish();
         },
@@ -80,7 +82,7 @@ export function createGoLive(deps: GoLiveDeps) {
   }
 
   return {
-    async run(request: GoLiveRequest, keep: GoLiveKeep): Promise<BuiltLive> {
+    async run(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
       if (running !== undefined) refuseGoLive("running");
       running = make(request, keep).finally(() => (running = undefined));
       return running;

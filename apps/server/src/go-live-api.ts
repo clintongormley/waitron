@@ -1,6 +1,6 @@
 import "./errors.js";
 import type { Context, Hono } from "hono";
-import type { Database } from "@waitron/db";
+import { readTaxpayer, type Database } from "@waitron/db";
 import {
   authorizeManager,
   requireFreshManagementSignIn,
@@ -10,13 +10,14 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
-import type { GoLiveRequest } from "./go-live-build.js";
+import { refuseGoLive } from "./go-live-refused.js";
+import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
 import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
-import { asObject, invalidRequest } from "./setup-request-fields.js";
+import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
 
@@ -34,17 +35,26 @@ const run = createErrorBoundary(
   "go_live.failed",
 );
 
-/** A certificate or a mail server left out is the one practice has saved. */
-async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId" | "sessionId">> {
-  const { venue: typed, aeatCert, email } = asObject(raw, "body");
-  const venue = parseVenueDetails(typed);
+/** Business details, a certificate or a mail server left out are the ones practice has saved. */
+async function parseDetails(
+  raw: unknown,
+  look: ServerGoLive["look"],
+): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
+  const { shown: sent, venue: typed, aeatCert, email } = asObject(raw, "body");
+  const shown = asObject(sent, "shown");
+  const legalName = asString(shown.legalName, "shown.legalName");
+  const taxId = asString(shown.taxId, "shown.taxId");
+  const before = await look();
+  if (legalName !== before.venue.legalName || taxId !== before.venue.taxId)
+    refuseGoLive("details_changed");
+  const venue = parseVenueDetails(typed === undefined ? before.venue : typed);
   const { provisioningSecret } = checkVenueDetails(venue, "live");
   if (aeatCert !== undefined) {
     if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
     await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
   }
   if (email !== undefined) parseEmailSettings(asObject(email, "email"));
-  return { venue, aeatCert, email };
+  return { before, venue, aeatCert, email };
 }
 
 export function mountGoLiveApi(
@@ -68,13 +78,21 @@ export function mountGoLiveApi(
     }),
   );
 
+  app.get(`${GO_LIVE_PATH}/page`, (c) =>
+    run(c, log, async () => {
+      await authorize(c);
+      const { legalName, taxId } = (await db.withReadTransaction(readTaxpayer))!;
+      return c.json({ legalName, taxId });
+    }),
+  );
+
   app.post(GO_LIVE_PATH, (c) =>
     run(c, log, async () => {
       const token = await authorize(c);
       const noCode = { allowRecoveryCode: false };
       const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, noCode);
       // Room for the largest certificate, in base64.
-      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024));
+      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);
