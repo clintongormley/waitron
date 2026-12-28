@@ -127,7 +127,7 @@ it.each(["bin.ts", "node-entry.ts"])(
         claimed: true,
         resolution: true,
         mayHaveSales: true,
-        damage: "sales",
+        salesReadable: false,
       });
       expect(output.match(/"event":"recovery.listening"/g)).toHaveLength(1);
       await expect(stat(join(venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });

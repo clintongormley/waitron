@@ -152,7 +152,7 @@ it.each([
         claimed: true,
         resolution: true,
         mayHaveSales,
-        ...(mayHaveSales && { damage: "sales" }),
+        ...(mayHaveSales && { salesReadable: false }),
       });
       const inspection = await fetch(`${base}/setup-api/first-setup/resolution`);
       expect(inspection.status).toBe(200);

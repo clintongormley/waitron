@@ -13,7 +13,7 @@ import { readdir } from "node:fs/promises";
 import { checkpointed, damagePages } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
 import { dirname, join } from "node:path";
-import { FIRST_SETUP_FILE, TRADING_ENV_FILE, TLS_JOINED_FILE } from "@waitron/store";
+import { FIRST_SETUP_FILE, TLS_JOINED_FILE } from "@waitron/store";
 import { openVenueDatabase } from "@waitron/db";
 import { classifyBootFailure } from "./boot-failure.js";
 import { readRestoreFlow, updateRestoreFlow } from "./restore-flow.js";
@@ -71,7 +71,9 @@ it.each(["complete", "partial"])(
       claimed: true,
       resolution: true,
       mayHaveSales: true,
-      ...(kind === "partial" ? { damage: "sales" } : { damage: "settings", unsentRecords: 1 }),
+      ...(kind === "partial"
+        ? { salesReadable: false }
+        : { salesReadable: true, unsentRecords: 1 }),
     });
   },
 );
@@ -88,7 +90,7 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
     claimed: true,
     resolution: true,
     mayHaveSales: true,
-    damage: "sales",
+    salesReadable: false,
   });
   expect((await confirmRecovery(entry.app, true)).status).toBe(200);
   const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
@@ -345,7 +347,7 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
         expect(await reply.json()).toMatchObject({
           resolution: true,
           mayHaveSales: true,
-          damage: "sales",
+          salesReadable: false,
         });
       });
       await runEntry({
@@ -454,96 +456,70 @@ it.each(["empty", "missing", "invalid", "pages", "log", "short"])(
   },
 );
 
-it.each(["short venue", "empty venue", "damaged node", "damaged node without setup"])(
-  "direct entry serves recovery choices for %s",
-  async (kind) => {
-    const f = await heldSetup({ status: "complete", invoices: kind === "empty venue" ? 0 : 2 });
-    const { stateDir, venueDir } = f.roots;
-    if (kind === "short venue") {
-      await writeFile(venueDb(f), "x");
-      foreignWal(venueDb(f) + "-wal", "page-1");
-    } else {
-      await writeFile(join(venueDir, "node.db"), Buffer.alloc(512, 42));
-      if (kind.includes("without")) await rm(join(stateDir, FIRST_SETUP_FILE));
-    }
-    const before = await readFile(venueDb(f));
-    const unchanged = unchangedVenue(venueDb(f));
-    const startServer = vi.fn(async () => ({ close: async () => {} }));
-    const serveResolution = vi.fn(async (app: import("hono").Hono) => {
-      const reply = await app.request("/setup-api/first-setup/status");
-      expect(reply.status).toBe(200);
-      expect(await reply.json()).toEqual({
-        claimed: true,
-        resolution: true,
-        mayHaveSales: true,
-        damage: kind === "short venue" ? "sales" : "settings",
-        ...(!["short venue", "empty venue"].includes(kind) && { unsentRecords: 2 }),
-      });
-      return { close: async () => {} };
-    });
-    const handle = await startServerOrFirstSetupResolution(
-      { WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
-      {},
-      { startServer, serveResolution },
-    );
-    await handle.close();
-    expect(startServer).not.toHaveBeenCalled();
-    expect(serveResolution).toHaveBeenCalledOnce();
-    if (kind === "short venue") unchanged();
-    else {
-      expect((await readFile(venueDb(f))).equals(before)).toBe(true);
-      expect(await readFile(venueDb(f) + "-wal")).toHaveLength(0);
-    }
+it.each(["", "broken settings"])(
+  "leaves settings alone on ordinary entry (%j)",
+  async (contents) => {
+    const f = await heldSetup({ status: "complete", invoices: 2 });
+    const node = join(f.roots.venueDir, "node.db");
+    await writeFile(node, contents);
+    const unchanged = unchangedVenue(node);
+    expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+    unchanged();
   },
 );
 
-it("checking a healthy node before startup leaves no new logs", async () => {
-  const f = await heldSetup({ status: "complete" });
-  const unchanged = unchangedVenue(join(f.roots.venueDir, "node.db"));
-  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+it("counts unsent records from the readable copy with a leftover journal", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 2 });
+  const file = venueDb(f);
+  await writeFile(file + "-journal", "leftover");
+  const unchanged = unchangedVenue(file);
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    salesReadable: true,
+    unsentRecords: 2,
+  });
   unchanged();
 });
 
-it("continues an interrupted first creation with an empty node file", async () => {
-  const f = await heldSetup({ status: "complete" });
-  await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
-  await rm(venueDb(f));
-  const db = new DatabaseSync(venueDb(f));
-  db.exec("vacuum");
-  db.close();
-  await writeFile(join(f.roots.venueDir, "node.db"), "");
-  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
-  await writeFile(join(f.roots.stateDir, TRADING_ENV_FILE), "WAITRON_NODE_ID=existing");
-  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("resolution");
-});
-
-it("keeps a joined box off the sales page unless the venue identifies it as main", async () => {
+it("keeps a joined box off the recovery page for a short venue with a log", async () => {
   const f = await heldSetup({ status: "complete", invoices: 1 });
   const joined = join(f.roots.stateDir, TLS_JOINED_FILE);
   await mkdir(dirname(joined), { recursive: true });
   await writeFile(joined, "{}");
-  const node = join(f.roots.venueDir, "node.db");
-  await writeFile(node, Buffer.alloc(512, 42));
-  const id = (await f.host.store.readResumable())!.state.frozen.nodeId;
-  await rm(join(f.roots.stateDir, FIRST_SETUP_FILE));
-  expect((await resolveFirstSetupEntry(f.roots, { WAITRON_NODE_ID: "spare" })).kind).toBe(
-    "refused",
-  );
-  expect((await resolveFirstSetupEntry(f.roots, { WAITRON_NODE_ID: id })).kind).toBe("resolution");
+  await writeFile(venueDb(f), "x");
+  foreignWal(venueDb(f) + "-wal", "page-1");
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("refused");
 });
 
-it("checks a damaged node with an unusable log on a copy and logs the stop", async () => {
-  const f = await heldSetup({ status: "complete" });
-  const node = join(f.roots.venueDir, "node.db");
-  await writeFile(node, Buffer.alloc(512, 42));
-  await writeFile(node + "-wal", "broken");
-  const unchanged = unchangedVenue(node);
-  const log = vi.fn();
-  expect((await resolveFirstSetupEntry(f.roots, {}, undefined, log)).kind).toBe("resolution");
-  expect(log).toHaveBeenCalledWith(
-    "warn",
-    "recovery.serving_refused_start",
-    expect.objectContaining({ file: "node.db" }),
+it("direct entry serves recovery for a short sales file beside a log", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 2 });
+  const { stateDir, venueDir } = f.roots;
+  await writeFile(venueDb(f), "x");
+  foreignWal(venueDb(f) + "-wal", "page-1");
+  const unchanged = unchangedVenue(venueDb(f));
+  const startServer = vi.fn(async () => ({ close: async () => {} }));
+  const serveResolution = vi.fn(async (app: import("hono").Hono) => {
+    const reply = await app.request("/setup-api/first-setup/status");
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      salesReadable: false,
+    });
+    return { close: async () => {} };
+  });
+  const handle = await startServerOrFirstSetupResolution(
+    { WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
+    {},
+    { startServer, serveResolution },
   );
+  await handle.close();
+  expect(startServer).not.toHaveBeenCalled();
+  expect(serveResolution).toHaveBeenCalledOnce();
   unchanged();
 });

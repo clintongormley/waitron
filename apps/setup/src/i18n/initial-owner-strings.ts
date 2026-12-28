@@ -6,7 +6,6 @@ export const initialOwnerStrings = {
     startOptions:
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
     restaurantClosed: "Waitron cannot open this restaurant's data",
-    settingsClosed: "Waitron cannot open this box's settings",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
     salesWarning: "Sales made after the last backup may be lost.",
@@ -92,7 +91,6 @@ export const initialOwnerStrings = {
     startOptions:
       "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
     restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
-    settingsClosed: "Waitron no puede abrir los ajustes de este servidor",
     unsentOne:
       "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
     unsentMany:
@@ -184,7 +182,6 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   startOptions:
     "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
   restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
-  settingsClosed: "Waitron no pot obrir la configuració d’aquest servidor",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
@@ -269,7 +266,6 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 
 export const initialOwnerValencia = {
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
-  settingsClosed: "Waitron no pot obrir la configuració d’este servidor",
   unsentOne:
     "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
@@ -329,7 +325,6 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   startOptions:
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
   restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
-  settingsClosed: "Waitron non pode abrir a configuración deste servidor",
   unsentOne: "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
   unsentMany:
     "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
@@ -428,7 +423,6 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   startOptions:
     "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
-  settingsClosed: "Waitronek ezin ditu zerbitzari honen ezarpenak ireki",
   unsentOne:
     "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
   unsentMany:

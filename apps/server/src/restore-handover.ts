@@ -25,7 +25,7 @@ type Roots = { stateDir: string; venueDir: string };
 // Only a private copy may roll back a journal or rebuild a missing WAL index.
 export async function readOnCopy<T>(
   roots: Roots,
-  read: (db: Database & NodeDatabase, file: DatabaseSync) => Promise<T>,
+  read: (db: Database & NodeDatabase) => Promise<T>,
   name: typeof VENUE_FILE | typeof NODE_FILE = NODE_FILE,
 ) {
   return withBackupReadScratch(roots.stateDir, "handover-", async (scratch) => {
@@ -35,7 +35,7 @@ export async function readOnCopy<T>(
     if (!(await copyVenueFiles(roots.venueDir, scratch, refuse, name))) return null;
     using file = new DatabaseSync(join(scratch, name));
     const db = drizzleNodeSqlite(connectionPair(file, file), { schema: {} });
-    return await read(db as unknown as Database & NodeDatabase, file);
+    return await read(db as unknown as Database & NodeDatabase);
   });
 }
 

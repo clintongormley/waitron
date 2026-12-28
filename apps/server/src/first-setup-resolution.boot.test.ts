@@ -123,7 +123,7 @@ it("direct entry serves resolution before strict boot or creating a missing data
     claimed: true,
     resolution: true,
     mayHaveSales: true,
-    damage: "sales",
+    salesReadable: false,
   });
   for (const path of [
     "/setup-api/provision",

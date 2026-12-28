@@ -101,7 +101,7 @@ async function stopped(
   refusal?: string,
   unavailable = () => false,
   unsentRecords?: number,
-  damage?: "sales" | "settings",
+  salesReadable?: boolean,
 ) {
   let changed = false;
   let restarted = false;
@@ -137,7 +137,7 @@ async function stopped(
                 resolution: true,
                 mayHaveSales: changed || mayHaveSales,
                 unsentRecords,
-                damage,
+                salesReadable,
                 moveUnavailable: unavailable(),
                 diskFull: refusal === "full",
               },
@@ -305,22 +305,20 @@ it("offers a fresh choice if a lost request never reached the box", async () => 
   expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
 });
 
-it.each(["sales", "settings"] as const)(
-  "asks again when clearing discovers %s damage",
-  async (damage) => {
+it.each([false, true])(
+  "asks again when clearing discovers sales (readable %s)",
+  async (salesReadable) => {
     const { el, requests } = await stopped(
       false,
       "setup.attempt_conflict",
       undefined,
       undefined,
-      damage,
+      salesReadable,
     );
     await click(el, "start-again");
     await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
     await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
-    expect(shown(el)).toContain(
-      damage === "sales" ? "this restaurant's data" : "this box's settings",
-    );
+    expect(shown(el)).toContain(salesReadable ? "Recover a restaurant" : "this restaurant's data");
     expect(shown(el)).not.toContain("Request unsuccessful");
     expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
     await click(el, "start-again");
@@ -337,7 +335,7 @@ it.each([
   [1, "1 invoice record on this box has"],
   [1250, "1,250 invoice records on this box have"],
 ] as const)("shows %i unsent records through confirmation", async (count, phrase) => {
-  const { el } = await stopped(true, "restore.successor_unconfirmed", undefined, count, "settings");
+  const { el } = await stopped(true, "restore.successor_unconfirmed", undefined, count, true);
   expect(shown(el)).toContain(phrase);
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
@@ -345,16 +343,16 @@ it.each([
 });
 
 it.each([
-  ["sales", 3, "this restaurant's data"],
-  [undefined, 3, "this restaurant's data"],
-  ["settings", 0, "this box's settings"],
-  ["settings", undefined, "this box's settings"],
+  [false, 3, "Waitron cannot open this restaurant's data"],
+  [undefined, 3, "Waitron cannot open this restaurant's data"],
+  [true, 0, "Recover a restaurant"],
+  [true, undefined, "Recover a restaurant"],
 ] as const)(
-  "names %s damage without an unreliable or empty count (%s)",
-  async (damage, count, title) => {
-    const { el } = await stopped(true, undefined, undefined, count, damage);
+  "identifies readable sales (%s) without an unreliable or empty count (%s)",
+  async (salesReadable, count, title) => {
+    const { el } = await stopped(true, undefined, undefined, count, salesReadable);
     const heading = el.shadowRoot!.querySelector("h1")!;
-    expect(heading.textContent!.trim()).toBe("Waitron cannot open " + title);
+    expect(heading.textContent!.trim()).toBe(title);
     expect(shown(el)).not.toContain("invoice record");
     expect(el.shadowRoot!.activeElement).toBe(heading);
   },
@@ -374,6 +372,7 @@ it.each(["recover-backup", "start-again"])(
     expect(rows).toHaveLength(2);
     for (const row of rows) {
       expect(row.closest("[inert]")).not.toBeNull();
+      expect(getComputedStyle(row.parentElement!).opacity).toBe("0.5");
       row.shadowRoot!.querySelector("button")!.click();
     }
     expect(send).toHaveBeenCalledTimes(1);
@@ -383,6 +382,7 @@ it.each(["recover-backup", "start-again"])(
       .poll(() => alert()?.textContent?.trim())
       .toBe("Request unsuccessful, please try again.");
     expect(rows[0]!.getBoundingClientRect().top - alert()!.getBoundingClientRect().bottom).toBe(12);
+    expect(getComputedStyle(rows[0]!.parentElement!).opacity).toBe("1");
     const choice = q(el, name)!;
     expect(choice.shadowRoot!.activeElement).toBe(choice.shadowRoot!.querySelector("button"));
     await click(el, name);
@@ -398,10 +398,20 @@ it("keeps backup recovery available after the replacement check", async () => {
   await click(el, "recover-backup");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("wt-choice-row")).toBeNull();
+  expect(shown(el)).not.toContain("Only if there is no backup");
+  expect(shown(el)).not.toContain("Sales made after the last backup");
   el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
   await click(el, "recover-backup");
   await expect.poll(() => q(el, "screen-role")).not.toBeNull();
   expect(requests.filter((r) => r.path.endsWith("/recover")).map((r) => r.body)).toEqual(
     [false, true].map((confirmed) => expect.objectContaining({ confirmed, mayHaveSales: true })),
   );
+});
+
+it("reports a refused choice if a fresh inspection still offers the same two choices", async () => {
+  const { el, requests } = await stopped(true, "setup.attempt_conflict");
+  await click(el, "recover-backup");
+  await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+  expect(q(el, "recover-backup")).not.toBeNull();
 });

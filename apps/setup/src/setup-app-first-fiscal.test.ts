@@ -652,9 +652,15 @@ it.each(["claimed", "consumption-intent"])(
 it("a reload while the box is on its repair page reads the inspection and offers Start again", async () => {
   const { app, requests } = await reloadHoldingKey(function (path, _body, headers) {
     if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
-      return Response.json({ claimed: true, resolution: true });
+      return Response.json({
+        claimed: true,
+        resolution: true,
+        salesReadable: true,
+        unsentRecords: 2,
+      });
   });
   const owner = await screen(app, "first-owner");
+  expect(owner.textContent).toContain("2 invoice records on this box");
   const row = owner.querySelector("wt-choice-row[data-test=start-again]")!;
   expect(row.closest("[inert]")).toBeNull();
   await expect.poll(() => row.shadowRoot?.querySelector("button")?.disabled).toBe(false);

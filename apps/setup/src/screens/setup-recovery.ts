@@ -48,7 +48,7 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   return stopped && current() ? "stopped" : false;
 }
 
-import { html, nothing, type LitElement } from "lit";
+import { css, html, nothing, type LitElement } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
@@ -61,7 +61,16 @@ import {
 import type { ApiError } from "../api/client.js";
 
 export class SetupRecovery {
-  static styles = [pageTitleStyles, tickListStyles, oldBoxStyles];
+  static styles = [
+    pageTitleStyles,
+    tickListStyles,
+    oldBoxStyles,
+    css`
+      .recovery-choices[inert] {
+        opacity: var(--wt-opacity-disabled);
+      }
+    `,
+  ];
   private phase: "ready" | "sending" | "waiting" | "offline" | "full" | "failed";
 
   constructor(initial: "ready" | "failed" = "ready") {
@@ -77,7 +86,7 @@ export class SetupRecovery {
     api: SetupApi,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    status: Pick<FirstSetupStatus, "damage" | "unsentRecords">,
+    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords">,
     arrive: (
       screen: "role" | "mode" | "connection" | "retry" | "changed",
       status?: SetupStatus,
@@ -110,7 +119,7 @@ export class SetupRecovery {
           );
         } catch (error) {
           const { code, params } = error as ApiError;
-          if (code === "setup.attempt_conflict") return arrive("changed");
+          if (code === "setup.attempt_conflict") return arrive(sales ? "retry" : "changed");
           if (code === "setup.connection_insecure") return arrive("connection");
           this.phase = code === "storage.disk_full" ? "full" : "failed";
           if (code === "restore.successor_unconfirmed") {
@@ -155,12 +164,12 @@ export class SetupRecovery {
     const full = this.phase === "full";
     const waiting = this.phase === "waiting";
     const sending = this.phase === "sending";
-    const settings = status.damage === "settings";
-    const unsent = settings ? status.unsentRecords : undefined;
+    const readable = status.salesReadable;
+    const unsent = readable ? status.unsentRecords : undefined;
     const title = !sales
       ? words.setupStopped
-      : settings
-        ? words.settingsClosed
+      : readable
+        ? t("mode.recover.heading")
         : words.restaurantClosed;
     const error = offline
       ? words.boxMissing
@@ -177,7 +186,7 @@ export class SetupRecovery {
       return html`<section data-test="screen-first-owner">
         <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
         ${count} ${formMessage(error)}
-        <div ?inert=${sending}>
+        <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"
             heading=${words.recoverBackup}
@@ -203,22 +212,21 @@ export class SetupRecovery {
             ? nothing
             : full
               ? html`<p>${t("shell.configuration.disk_full")}</p>`
-              : html` <p>${sales ? words.salesWarning : words.cannotContinue}</p>
-                  ${count}
-                  <p>${sales ? words.withoutBackup : words.startOptions}</p>
-                  ${oldBoxQuestion({
-                    successorNodeId: this.successor,
-                    reason: sales ? words.otherBox : null,
-                    liveSince: undefined,
-                    liveUnknown: false,
-                    checked: this.checked,
-                    invalid: this.invalid,
-                    onChange: (value) => {
-                      this.checked = value;
-                      this.invalid = false;
-                      update();
-                    },
-                  })}`
+              : html` ${sales ? nothing : html`<p>${words.cannotContinue}</p>`} ${count}
+                ${sales ? nothing : html`<p>${words.startOptions}</p>`}
+                ${oldBoxQuestion({
+                  successorNodeId: this.successor,
+                  reason: sales ? words.otherBox : null,
+                  liveSince: undefined,
+                  liveUnknown: false,
+                  checked: this.checked,
+                  invalid: this.invalid,
+                  onChange: (value) => {
+                    this.checked = value;
+                    this.invalid = false;
+                    update();
+                  },
+                })}`
       }
       ${
         waiting

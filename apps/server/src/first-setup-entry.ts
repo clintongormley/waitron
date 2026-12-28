@@ -3,30 +3,16 @@ import { listBoxIpv4 } from "./box-reach.js";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
-import { damageOf } from "./first-setup-database-holdings.js";
-import { sql } from "drizzle-orm";
-import { fileExists, joinedAnotherBox } from "./box-tls-install.js";
-import { servingPrimaryNodeId } from "@waitron/membership";
-import { readOnCopy } from "./restore-handover.js";
-import { readRecoveryDatabase, venueFile } from "./recovery-environment.js";
-import {
-  TRADING_ENV_FILE,
-  SQLITE_HEADER_BYTES,
-  NODE_FILE,
-  venuePageRisk,
-  JOURNAL_SUFFIX,
-  VENUE_FILE,
-} from "@waitron/store";
+import { joinedAnotherBox } from "./box-tls-install.js";
+import { venuePageRisk, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
 import { isUnset } from "./env-value.js";
-import { loadBoxEnv, keyRingVariables } from "./box-env.js";
+import { keyRingVariables } from "./box-env.js";
 import { Hono } from "hono";
-import { readNodeMembership, deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
+import { deploymentEnvironmentFor, lockVenueDatabase } from "@waitron/db";
 import { ALL_MODULES } from "@waitron/composition";
 import {
-  openImmutableWhenWalEmpty,
-  openWalInPlace,
   assertStartAgainNotKept,
   canonicalFirstSetupDirectory,
   classifyStartAgainRefusal,
@@ -92,35 +78,6 @@ async function needsResolution(
   return { claimed: true, unresolved, retry: false };
 }
 
-async function damagedNode(roots: FirstSetupRoots) {
-  try {
-    const info = await venueFile(roots, NODE_FILE);
-    if (!info?.isFile()) return false;
-    if (!info.size && !venuePageRisk(join(roots.venueDir, NODE_FILE))) {
-      if (await fileExists(join(roots.stateDir, TRADING_ENV_FILE))) return true;
-      if (!(await venueFile(roots))) return false;
-      return await readRecoveryDatabase(
-        roots,
-        async (db) => (await db.all(sql`SELECT 1 FROM sqlite_schema LIMIT 1`)).length > 0,
-      );
-    }
-    if (info.size < SQLITE_HEADER_BYTES) return true;
-    const file = join(roots.venueDir, NODE_FILE);
-    const first = await openImmutableWhenWalEmpty(file);
-    if (first.kind === "failed") throw first.error;
-    const opened = first.kind === "wal" ? await openWalInPlace(file) : first;
-    if (opened.kind !== "open") {
-      await readOnCopy(roots, async (_, copy) => copy.exec("SELECT 1 FROM sqlite_schema LIMIT 1"));
-      return false;
-    }
-    using db = opened.connection;
-    db.exec("SELECT 1 FROM sqlite_schema LIMIT 1");
-    return false;
-  } catch (error) {
-    return !!damageOf(error);
-  }
-}
-
 export async function resolveFirstSetupEntry(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
@@ -131,25 +88,17 @@ export async function resolveFirstSetupEntry(
   const refused = await refusedAtStart(roots, environment);
   if (refused !== undefined) return refused;
   const risk = venuePageRisk(join(roots.venueDir, VENUE_FILE));
-  if (risk || (await damagedNode(roots))) {
+  if (risk) {
     const phase = await readRestoreFlowPhase(roots.stateDir);
     if (phase === "staged" || phase === "placing")
       return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
     log("warn", "recovery.serving_refused_start", {
       errorCode: "provisioning.database_unreachable",
-      file: risk ? VENUE_FILE : NODE_FILE,
+      file: VENUE_FILE,
     });
     const joined = await joinedAnotherBox(roots.stateDir).catch(() => true);
-    const main =
-      joined &&
-      !risk &&
-      (await readRecoveryDatabase(roots, async (db) => {
-        const chart = await readNodeMembership(db);
-        const id = readVariable(await loadBoxEnv(environment, roots.stateDir), "WAITRON_NODE_ID");
-        return id && chart && servingPrimaryNodeId(chart) === id;
-      }).catch(() => false));
     if (
-      (!joined || main) &&
+      !joined &&
       (await lstat(roots.venueDir).then(
         (info) => info.isDirectory(),
         () => false,

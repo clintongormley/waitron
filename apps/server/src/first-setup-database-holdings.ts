@@ -74,6 +74,7 @@ const codeOf = (error: unknown) => {
 export async function readSetupDatabase(
   roots: Pick<FirstSetupRoots, "stateDir" | "venueDir">,
   modules: readonly WaitronModule[],
+  onComplete?: (connection: DatabaseSync) => Promise<void>,
 ): Promise<SetupDatabaseRead> {
   const database = join(roots.venueDir, VENUE_FILE);
   let scratch: string | undefined;
@@ -134,7 +135,10 @@ export async function readSetupDatabase(
     // too.
     const holdings =
       opened.kind === "wal" ? larger(read, await readMainFile(database, modules)) : read;
-    if (damage === undefined) return { kind: "read", holdings };
+    if (damage === undefined) {
+      await onComplete?.(connection);
+      return { kind: "read", holdings };
+    }
     // Another database's journal rolled into the copy fails an intact database in the same way.
     if (journal) notReady(`journal beside a damaged read: ${damage}`);
     // An invoice committed only into the -wal may be unreadable through the damaged main file. A

@@ -5,15 +5,17 @@ import {
   VENUE_FILE,
   VENUE_WAL_FILE,
   parseEnvFile,
+  connectionPair,
+  drizzleNodeSqlite,
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
 import { inspectSetupMove, moveSetupFiles } from "./restore-handover.js";
-import { readDeploymentEnvironment } from "@waitron/db";
+import { type Database, readDeploymentEnvironment } from "@waitron/db";
 import { enabledModules, fiscalSlot } from "@waitron/module";
 import { ALL_MODULES } from "@waitron/composition";
 import { readModuleConfig } from "./module-config.js";
-import { clearMove, readRecoveryDatabase, venueFile } from "./recovery-environment.js";
+import { clearMove, venueFile } from "./recovery-environment.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -435,14 +437,25 @@ export function createFirstSetupResolutionActions(
       databaseUnreadable,
     };
   };
-  async function salesRisk() {
+  async function countUnsent(connection: import("node:sqlite").DatabaseSync) {
+    const db = drizzleNodeSqlite(connectionPair(connection, connection), {
+      schema: {},
+    }) as unknown as Database;
+    if ((await readDeploymentEnvironment(db)) !== "production") return;
+    const { outbox } = fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null);
+    return outbox?.countUnsent(db);
+  }
+  async function salesRisk(includeCount = false) {
+    let unsentRecords: number | undefined;
     const pair = await host.store.readResumable().catch(() => null);
     const stage = pair?.state.status;
     const early =
       stage === "claimed" || stage === "consumption-intent" || stage === "activation-started";
     let read: SetupDatabaseRead | undefined;
     if (host.modules && (await venueFile(roots))) {
-      read = await readSetupDatabase(roots, host.modules).catch((error: unknown) => {
+      read = await readSetupDatabase(roots, host.modules, async (connection) => {
+        if (includeCount) unsentRecords = await countUnsent(connection).catch(() => undefined);
+      }).catch((error: unknown) => {
         // A short file beside its log may be unreadable without a failed system call.
         if (error instanceof SetupDatabaseReadFailed && error.failure !== undefined) throw error;
         if (!(error instanceof AppError) || error.code !== "setup.not_ready") throw error;
@@ -453,7 +466,7 @@ export function createFirstSetupResolutionActions(
     const found = counts !== undefined && (counts.kept > 0 || counts.records > 0);
     const complete = read?.kind === "read";
     const mayHaveSales = found || (!early && (!complete || !pair || stage === "complete"));
-    return { mayHaveSales, complete };
+    return { mayHaveSales, complete, unsentRecords };
   }
   return {
     recover(request: StartAgainSummaryRequest, shown: boolean, confirmed: boolean) {
@@ -499,24 +512,15 @@ export function createFirstSetupResolutionActions(
         host.coordinator.run(async () => {
           let sales = true;
           try {
-            const risk = await salesRisk();
+            const risk = await salesRisk(true);
             sales = risk.mayHaveSales;
             // The source only selects the name in the confirmation question.
             await inspectSetupMove(roots, "");
             if (!sales) return { mayHaveSales: false };
-            if (!risk.complete) return { mayHaveSales: true, damage: "sales" };
-            const unsentRecords = await readRecoveryDatabase(roots, async (db) => {
-              if ((await readDeploymentEnvironment(db)) !== "production") return;
-              const { outbox } = fiscalSlot(
-                enabledModules(ALL_MODULES, await readModuleConfig(db)),
-                null,
-              );
-              return outbox?.countUnsent(db);
-            }).catch(() => undefined);
             return {
               mayHaveSales: true,
-              damage: "settings",
-              unsentRecords: unsentRecords || undefined,
+              salesReadable: risk.complete,
+              unsentRecords: risk.unsentRecords || undefined,
             };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
