@@ -238,3 +238,32 @@ export async function publishCloudCapture(
     verification: v.verification as CloudCapturePoint["verification"],
   };
 }
+
+export function cloudCaptureMethods(
+  run: <T>(work: () => Promise<T>, wait: boolean, signal?: AbortSignal) => Promise<T>,
+  captureState: (signal?: AbortSignal) => Promise<SavedCloudState>,
+) {
+  return {
+    async checkCapture(id: string, signal?: AbortSignal) {
+      return run(
+        async () => checkCloudCapture(await captureState(signal), id, signal),
+        true,
+        signal,
+      );
+    },
+    async reserveCapture(id: string, signal?: AbortSignal) {
+      return run(
+        async () => reserveCloudCapture(await captureState(signal), id, signal),
+        true,
+        signal,
+      );
+    },
+    async publishCapture(id: string, metadata: CloudCaptureMetadata, signal?: AbortSignal) {
+      return run(
+        async () => publishCloudCapture(await captureState(signal), id, metadata, signal),
+        true,
+        signal,
+      );
+    },
+  };
+}
