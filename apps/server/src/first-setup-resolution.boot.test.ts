@@ -19,6 +19,7 @@ import {
 } from "@waitron/provisioning";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { settingsRecovery } from "./settings-recovery.js";
+import { createProblemReportStore } from "./problem-report-store.js";
 import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { writeSealedStateRow, sealNodeState } from "./sealed-state.js";
@@ -1231,6 +1232,26 @@ describe("settings recovery", () => {
     },
   );
 
+  it("reports lost settings once and shows acceptance only after delivery", async () => {
+    const { roots, env } = await soloSettings(true);
+    let delivered = false;
+    const reports = {
+      keepSending: vi.fn(async () => {}),
+      acceptedFor: async (code: string | null) => delivered && code === "credentials.missing",
+    };
+    const entry = await resolveFirstSetupEntry(roots, env, vi.fn(), undefined, {
+      ...roots,
+      logDir: roots.stateDir,
+      reports,
+    });
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const read = async () => (await entry.app.request("/setup-api/first-setup/status")).json();
+    expect(await read()).toMatchObject({ settings: { reportSent: false } });
+    delivered = true;
+    expect(await read()).toMatchObject({ settings: { reportSent: true } });
+    expect(reports.keepSending).toHaveBeenCalledExactlyOnceWith("credentials.missing");
+  });
+
   it("refuses settings recovery over HTTP even with forwarded HTTPS", async () => {
     const { roots, env } = await soloSettings(true);
     const entry = await resolveFirstSetupEntry(roots, env, vi.fn());
@@ -1309,6 +1330,16 @@ describe("settings recovery", () => {
     const names = await readdir(kept);
     expect(names).toHaveLength(1);
     const previous = join(kept, names[0]!, "node.db");
+    const reports = createProblemReportStore(
+      roots.stateDir,
+      () => true,
+      () => new Date(),
+    );
+    const [report] = await reports.list();
+    expect(report).toBeDefined();
+    expect(await reports.read(report!.reportId)).toContain(
+      join("kept-settings", names[0]!, "node.db"),
+    );
     expect(await readFile(previous)).toEqual(old);
     expect(await readFile(previous + "-journal", "utf8")).toBe("leftover");
     expect(await readFile(previous + "-shm", "utf8")).toBe("index");

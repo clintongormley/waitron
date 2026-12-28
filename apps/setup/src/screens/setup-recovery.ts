@@ -234,7 +234,8 @@ export class SetupRecovery {
       const heading = html`<h1 data-test="recovery-title" tabindex="-1">${title}</h1>
         ${
           settings
-            ? html`${formMessage(this.repair.unusable ? words.settingsUnusable : words.settingsFault)}
+            ? html`${settings.reportSent ? html`<p>${words.reportSent}</p>` : nothing}
+                ${formMessage(this.repair.unusable ? words.settingsUnusable : words.settingsFault)}
                 <p>
                   ${canRepair ? words.settingsUntil : (spare?.stopped ?? words.settingsUntilChoice)}
                 </p>`

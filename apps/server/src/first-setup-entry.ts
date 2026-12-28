@@ -1,3 +1,4 @@
+import type { StartReports } from "./start-reports.js";
 import { settingsRecovery } from "./settings-recovery.js";
 import { mountBoxScreen } from "./box-screen-page.js";
 import { listBoxIpv4 } from "./box-reach.js";
@@ -125,6 +126,7 @@ export interface SpareOption {
   venueDir: string;
   logDir: string;
   statfs?: Statfs;
+  reports?: Pick<StartReports, "keepSending" | "acceptedFor">;
   settingsRestored?: () => Promise<void>;
 }
 
@@ -288,7 +290,8 @@ async function resolveLegacyFirstSetupEntry(
     return settingsRecovery(roots, environment);
   };
   const lost = await settings().catch(() => undefined);
-  if (lost)
+  if (lost) {
+    void spare?.reports?.keepSending("credentials.missing");
     return {
       kind: "resolution" as const,
       retry: undefined,
@@ -298,6 +301,7 @@ async function resolveLegacyFirstSetupEntry(
         read: settings,
       })),
     };
+  }
   return {
     kind: "normal" as const,
     roots,
@@ -373,7 +377,12 @@ async function resolutionApp(
       {
         claimed: true,
         resolution: true,
-        ...(settings && { settings: settings.status }),
+        ...(settings && {
+          settings: {
+            ...settings.status,
+            reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
+          },
+        }),
         ...(await actions
           .recoveryStatus(() => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs))
           .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),

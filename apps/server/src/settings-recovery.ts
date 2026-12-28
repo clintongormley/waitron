@@ -1,5 +1,7 @@
 import { lstat, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { join, relative } from "node:path";
 import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, nodeSigningPublicKey, masterKeyId } from "@waitron/credentials";
 import {
@@ -45,7 +47,7 @@ async function present(file: string) {
   );
 }
 
-async function keepSettings(venueDir: string) {
+async function keepSettings({ venueDir, stateDir }: FirstSetupRoots) {
   const parent = join(venueDir, KEPT_SETTINGS_DIR);
   let kept: string | undefined;
   // Move the main file first so an interruption cannot boot it without its committed log.
@@ -62,6 +64,21 @@ async function keepSettings(venueDir: string) {
     await rename(source, join(kept, name));
     await reachDisk(kept);
     await reachDisk(venueDir);
+    if (!suffix) {
+      const reports = createProblemReportStore(
+        stateDir,
+        () => true,
+        () => new Date(),
+      );
+      await reports
+        .save("setup", {
+          reportId: randomUUID(),
+          deviceName: "Setup",
+          description: "Box settings kept",
+          text: JSON.stringify({ file: relative(venueDir, join(kept, name)) }),
+        })
+        .catch(() => undefined);
+    }
   }
 }
 
@@ -160,7 +177,7 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
           });
           if (nodeSigningPublicKey(key) !== expected)
             throw new AppError("backup.artifact_invalid", { reason: "node.identity_mismatch" });
-          await keepSettings(venueDir);
+          await keepSettings(roots);
           await publishNodeDb(staged, venueDir);
         } finally {
           await rm(dir, { recursive: true, force: true });

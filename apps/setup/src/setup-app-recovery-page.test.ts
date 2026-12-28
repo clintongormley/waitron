@@ -570,8 +570,8 @@ it.each([true, false])(
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { typeMasterKey } from "./widgets/test-helpers.js";
 
-async function damaged(copy = true, protocol = "https:", spare = false) {
-  const state = { copy, spare };
+async function damaged(copy = true, protocol = "https:", spare = false, reportSent = false) {
+  const state = { copy, spare, reportSent };
   const health = { waiting: false };
   const replies: Promise<Response>[] = [];
   const page = { protocol, assign: vi.fn() };
@@ -607,6 +607,11 @@ async function damaged(copy = true, protocol = "https:", spare = false) {
     posts: () => requests.filter((r) => r.path.endsWith("/settings")),
   };
 }
+
+it.each([true, false])("shows the report line only for an accepted report (%s)", async (sent) => {
+  const { el } = await damaged(true, "https:", false, sent);
+  expect(shown(el).includes("A report has been sent to Waitron.")).toBe(sent);
+});
 
 it("offers the secure connection instead of a key field on HTTP", async () => {
   const { el } = await damaged(true, "http:");

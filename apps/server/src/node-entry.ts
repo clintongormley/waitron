@@ -363,6 +363,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         venueDir: deps.venueDir,
         logDir: deps.logDir ?? join(deps.stateDir, LOGS_DIR),
         statfs: deps.statfs,
+        reports,
         settingsRestored: () => persistState(deps, cleared),
       },
     ));
