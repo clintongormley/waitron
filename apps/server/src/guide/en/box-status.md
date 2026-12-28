@@ -128,7 +128,7 @@ it may not show every problem.
 
 ## Set the overnight upgrade hours {#automatic-upgrades}
 
-In **System → Box status → Upgrades**, choose **Automatic upgrades**. Enter the start and end in the venue’s
+In **System → Box status → Upgrades**, **Automatic upgrades** shows whether upgrades are on and at what times. Choose **Change**. Enter the start and end in the venue’s
 local time, with at least 60 minutes between them. You can end after midnight.
 
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by

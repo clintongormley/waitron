@@ -141,7 +141,7 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
-En **Sistema → Estado del servidor → Actualizaciones**, elige **Actualizaciones automáticas**. Introduce las horas
+En **Sistema → Estado del servidor → Actualizaciones**, **Actualizaciones automáticas** indica si están activadas y en qué horario. Elige **Cambiar**. Introduce las horas
 de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
 hora de fin puede ser después de medianoche.
 

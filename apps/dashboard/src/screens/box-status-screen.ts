@@ -12,6 +12,12 @@ import {
   type BoxTab,
 } from "./box-status-tabs.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
+import {
+  automaticUpgrades,
+  settingsDialog,
+  readHours,
+  upgradeRisk,
+} from "./box-status-upgrades.js";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -33,6 +39,7 @@ import type { DashboardApi } from "../api/client.js";
 import type {
   AlertView,
   BoxHealth,
+  BoxUpgradeSettings,
   BoxNetwork,
   FiscalRetryView,
   ShutdownDecision,
@@ -232,7 +239,11 @@ export class BoxStatusScreen extends LitElement {
     void this.#watchAlerts();
   }
 
-  override willUpdate(): void {
+  override willUpdate(changes: Map<PropertyKey, unknown>): void {
+    if (changes.has("canManageUpgrades") && this.canManageUpgrades)
+      void readHours(this.api).then((hours) => {
+        this.hours ??= hours;
+      });
     this.#recoverFocus = recoveryControl(this.shadowRoot);
     this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
     if (this.health && !this.#healthPending && this.#recoverFocus) {
@@ -371,16 +382,7 @@ export class BoxStatusScreen extends LitElement {
         this.upgradeError = "";
       }}
     >
-      ${
-        offer
-          ? html`<p>
-                ${fill("box_status.upgrade.when", { version: offer.version, start: offer.start, end: offer.end })}
-              </p>
-              <p>
-                ${offer.lastAt ? fill("box_status.upgrade.risk_time", { time: boxStatusRecentTime(offer.lastAt) }) : t("box_status.upgrade.risk")}
-              </p>`
-          : nothing
-      }
+      ${upgradeRisk(offer)}
       <wt-form-actions slot="footer" .error=${this.upgradeError}>
         <wt-button
           slot="cancel"
@@ -1448,18 +1450,12 @@ export class BoxStatusScreen extends LitElement {
   #automaticUpgrades() {
     if (!this.canManageUpgrades) return nothing;
     if (this.#stopping) return html`<p class="note">${t("box_status.upgrade_settings.title")}</p>`;
-    return html`<div class="box-upgrades">
-      <wt-button
-        variant="secondary"
-        data-test="automatic-upgrades"
-        @click=${(event: Event) =>
-          this.renderRoot
-            .querySelector("dashboard-upgrade-settings-dialog")
-            ?.show(event.currentTarget as HTMLElement)}
-        >${t("box_status.upgrade_settings.title")}</wt-button
-      >
-    </div>`;
+    return automaticUpgrades(this.health, this.hours, (button) =>
+      this.renderRoot.querySelector("dashboard-upgrade-settings-dialog")?.show(button),
+    );
   }
+
+  @state() private hours?: BoxUpgradeSettings | null;
 
   override render(): TemplateResult {
     return html`
@@ -1469,17 +1465,20 @@ export class BoxStatusScreen extends LitElement {
       ${this.#shutdownDialog()}
       ${
         this.canManageUpgrades
-          ? html`<dashboard-upgrade-settings-dialog
-              @upgrades-paused=${() => {
+          ? settingsDialog(
+              this.api,
+              (hours) => {
+                this.hours = hours;
+              },
+              () => {
                 this.#upgradeEpoch++;
                 if (this.health?.upgradeBackup) {
                   const next = { ...this.health };
                   delete next.upgradeBackup;
                   this.health = next;
                 }
-              }}
-              .api=${this.api}
-            ></dashboard-upgrade-settings-dialog>`
+              },
+            )
           : nothing
       }
       <dashboard-box-wifi-dialog

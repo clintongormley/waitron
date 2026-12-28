@@ -89,6 +89,10 @@ export const catalanBoxStatus = {
   "box_status.part.clock": "Rellotge",
   "box_status.part.disk": "Espai al disc",
   "box_status.part.upgrade": "Versió de Waitron",
+  "box_status.upgrades.on": "Activades, entre les {start} i les {end}",
+  "box_status.upgrades.off": "Desactivades",
+  "box_status.upgrades.spare": "Desactivades mentre hi hagi un servidor de reserva",
+  "box_status.upgrades.change": "Canvia",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
   "box_status.upgrade_settings.start": "Hora d’inici",
   "box_status.upgrade_settings.end": "Hora de finalització",
@@ -338,6 +342,7 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.upgrades.spare": "Desactivades mentre hi haja un servidor de reserva",
   "box_status.readers.other": "Es cobra amb targeta en {name}",
   "box_status.upgrade.not_recorded":
     "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",

@@ -142,7 +142,7 @@ la pàgina t’avisa que hi pot faltar algun problema.
 
 ## Horari nocturn de les actualitzacions {#automatic-upgrades}
 
-A **Sistema → Estat del servidor → Actualitzacions**, tria **Actualitzacions automàtiques**. Introdueix l’hora
+A **Sistema → Estat del servidor → Actualitzacions**, **Actualitzacions automàtiques** indica si estan activades i en quin horari. Tria **Canvia**. Introdueix l’hora
 d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
 les dues hores. Pots acabar després de mitjanit.
 

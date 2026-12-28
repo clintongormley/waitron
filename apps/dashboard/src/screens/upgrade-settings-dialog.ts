@@ -99,8 +99,10 @@ export class UpgradeSettingsDialog extends LitElement {
   async #read(): Promise<void> {
     const generation = ++this.#generation;
     try {
-      const { revision, automatic, start, end } = await this.api.getBoxUpgradeSettings();
+      const settings = await this.api.getBoxUpgradeSettings();
       if (generation !== this.#generation) return;
+      this.dispatchEvent(new CustomEvent("hours-loaded", { detail: settings }));
+      const { revision, automatic, start, end } = settings;
       this.readError = undefined;
       this.#revision = revision;
       this.draft = { automatic, start: start ?? "", end: end ?? "" };
@@ -171,9 +173,10 @@ export class UpgradeSettingsDialog extends LitElement {
     const generation = this.#generation;
     this.saving = true;
     try {
-      await this.api.saveBoxUpgradeSettings(edit);
+      const saved = await this.api.saveBoxUpgradeSettings(edit);
       if (generation !== this.#generation) return;
       this.#scope?.commit(draft);
+      this.dispatchEvent(new CustomEvent("hours-loaded", { detail: saved }));
       if (!edit.automatic || !edit.start || !edit.end)
         this.dispatchEvent(new Event("upgrades-paused"));
       this.renderRoot.querySelector<WtDialog>("wt-dialog")?.closeAfter("saved");

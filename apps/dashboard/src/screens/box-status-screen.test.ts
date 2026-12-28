@@ -619,11 +619,13 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(api);
     expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
 
-    Object.assign(el, { canManageUpgrades: true });
-    await el.updateComplete;
     expect(getBoxUpgradeSettings).not.toHaveBeenCalled();
+    Object.assign(el, { canManageUpgrades: true });
+    const row = () => q(el, "[data-test=row-automatic]");
+    await expect.poll(() => text(row())).toContain("On, between 03:00 and 05:00");
+    expect(row()?.querySelector(".dot.ok")).toBeTruthy();
     const button = q(el, "[data-test=automatic-upgrades]");
-    expect(text(button)).toBe("Automatic upgrades");
+    expect(text(button)).toBe("Change");
     await userEvent.click(button!);
     const dialog = q(el, "dashboard-upgrade-settings-dialog");
     const start = () =>
@@ -635,7 +637,36 @@ describe("dashboard-box-status-screen", () => {
     api.liveData.refresh();
     await expect.poll(() => text(q(el, "[data-test=legend]"))).toContain("19:50");
     expect(start()?.value).toBe("02:00");
-    expect(getBoxUpgradeSettings).toHaveBeenCalledTimes(1);
+    expect(getBoxUpgradeSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it("recovers the hours when Change can read them after a failed page read", async () => {
+    openTab("upgrades");
+    const getBoxUpgradeSettings = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({
+      version: 1,
+      revision: 1,
+      automatic: true,
+      start: "23:00",
+      end: "02:00",
+    });
+    const { el } = await mount(stubApi({ getBoxUpgradeSettings }));
+    el.canManageUpgrades = true;
+    const line = () => text(q(el, "[data-test=row-automatic] .words"));
+    await expect.poll(line).toBe("The box could not read upgrade settings.");
+    await userEvent.click(q(el, "[data-test=automatic-upgrades]")!);
+    await expect.poll(line).toBe("On, between 23:00 and 02:00");
+  });
+
+  it("shows why automatic upgrades are off with a spare and offers no change", async () => {
+    openTab("upgrades");
+    const { el } = await mount(
+      stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
+    );
+    el.canManageUpgrades = true;
+    await el.updateComplete;
+    const row = q(el, "[data-test=row-automatic]");
+    expect(text(row)).toContain("Off while there is a spare box");
+    expect(row?.querySelector(".dot, wt-button")).toBeNull();
   });
 
   it.each([
@@ -838,6 +869,8 @@ describe("dashboard-box-status-screen", () => {
     await expect.poll(() => getBoxHealth.mock.calls.length).toBe(2);
     await userEvent.click(dialog.querySelector("[data-test=save]")!);
     await expect.poll(go).toBeNull();
+    expect(text(q(el, "[data-test=row-automatic] .words"))).toBe("Off");
+    expect(q(el, "[data-test=row-automatic] .dot")).toBeNull();
     pending.resolve({ ...previous, at: "2026-10-22T19:51:00.000Z" });
     await expect.poll(() => text(q(el, "[data-test=legend]"))).toContain("19:51");
     expect(go()).toBeNull();
@@ -3650,7 +3683,10 @@ it("keeps Automatic upgrades pressable when no offer can be refreshed", async ()
     button,
   );
   expect
-    .soft(rect.top - q(el, "[data-test=load-error]")!.getBoundingClientRect().bottom)
+    .soft(
+      q(el, "[data-test=row-automatic]")!.getBoundingClientRect().top -
+        q(el, "[data-test=load-error]")!.getBoundingClientRect().bottom,
+    )
     .toBeCloseTo(16);
   expect.soft(getComputedStyle(q(el, ".legend")!).opacity).toBe("0.5");
   expect(getComputedStyle(q(el, "[slot=leading-box]")!).opacity).toBe(
