@@ -60,7 +60,7 @@ export interface CancellingItem {
   reasons?: AdjustmentReason[];
   reasonsLoading?: boolean;
   reasonsFailure?: FailedReadView;
-  refusalField?: "quantity" | "reason" | "note" | null;
+  refusalField?: "quantity" | "reason" | "note" | "payment" | null;
   /** The discounts a refusal for leaving the bill below what was paid listed. */
   belowPaid?: ListedDiscount[] | null;
   approval?: {

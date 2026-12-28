@@ -107,7 +107,8 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
   @property() refusal = "";
-  @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | null = null;
+  @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | "payment" | null =
+    null;
   /** The cancel would leave the bill below what was paid, while a discount it lists still stands. */
   @property({ attribute: false }) belowPaid: CancelBelowPaidView | null = null;
   @property({ type: Boolean }) counter = false;
@@ -133,6 +134,7 @@ export class TillCancelSheet extends LitElement {
     { locale: currentLocale },
   );
   @state() private step: Step = { kind: "answers" };
+  @state() private paymentBlocked = false;
   @state() private quantity = "";
   @state() private started: boolean | null = null;
   @state() private note = "";
@@ -174,6 +176,10 @@ export class TillCancelSheet extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) {
+      if (this.refusalField === "payment" && this.refusal) {
+        this.paymentBlocked = true;
+        this.step = { kind: "answers" };
+      }
       this.shownRefusal = this.refusal;
       this.shownRefusalField = this.refusalField;
       this.sending = false;
@@ -190,6 +196,7 @@ export class TillCancelSheet extends LitElement {
     // ends the send.
     if ((changed.has("busy") && !this.busy) || changed.has("approval")) this.sending = false;
     if (!this.#busy()) this.tapped = null;
+    if (changed.has("selected")) this.paymentBlocked = false;
     if (this.#key !== undefined && !KEYED.some((name) => changed.has(name))) return;
     const key = JSON.stringify([
       this.lineId,
@@ -200,6 +207,7 @@ export class TillCancelSheet extends LitElement {
     ]);
     if (key !== this.#key) {
       this.#key = key;
+      this.paymentBlocked = false;
       const remaining = cancelRemaining(this.#facts());
       // One tap sends with no Undo, so counted dishes start at one portion.
       this.quantity = this.wholeLine
@@ -326,12 +334,26 @@ export class TillCancelSheet extends LitElement {
       @wt-count-change=${(event: CustomEvent<{ value: number }>) => {
         if (this.#busy()) return;
         this.quantity = String(event.detail.value);
-        this.#clearRefusal("quantity");
+        this.#clearRefusal(this.paymentBlocked ? undefined : "quantity");
+        this.paymentBlocked = false;
       }}
     ></wt-count-row>`;
   }
   #answersStep() {
-    const { asksStarted, answers, remaining, freeServed } = this.#answers();
+    const { asksStarted, answers: available, remaining, freeServed } = this.#answers();
+    const answers = [...available];
+    const removal = answers.find((a) => a.choice.outcome === "remove_charge");
+    if (
+      this.paymentBlocked &&
+      removal &&
+      (asksStarted || !answers.some((a) => a.choice.outcome === "keep_charge"))
+    ) {
+      answers.push({
+        words: asksStarted ? "cancel.not_started_charge" : "cancel.paid_still_charge",
+        reason: "optional",
+        choice: { ...removal.choice, outcome: "keep_charge" },
+      });
+    }
     const busy = this.#busy();
     const paid = this.#paid();
     const question = asksStarted && paid;
@@ -359,6 +381,7 @@ export class TillCancelSheet extends LitElement {
               const free = answer.free ?? [];
               return html`<wt-answer-row
                 data-answer=${answer.words}
+                .disabled=${this.paymentBlocked && answer.choice.outcome === "remove_charge"}
                 ?data-sheet-start=${index === 0}
                 label=${this.#answerLabel(answer)}
                 description=${

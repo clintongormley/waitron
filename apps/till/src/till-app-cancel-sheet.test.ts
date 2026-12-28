@@ -1429,9 +1429,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
 describe("a table's dish cancel", () => {
   type Component = CancellationRead["context"]["components"][number];
-  /** The cancel read of a dish the kitchen has not been asked to make yet, so its one answer is
-   * Take it off the bill. */
-  function unfiredReads() {
+  function waitingReads(firedAt: string | null = null) {
     const read = portionReads();
     return async (target: unknown, lineId: string, options?: { lineIds?: string[] }) => {
       const one = await read(target, lineId, options);
@@ -1443,7 +1441,7 @@ describe("a table's dish cancel", () => {
           components: one.context.components.map((component: Component) => ({
             ...component,
             state: "queued" as const,
-            firedAt: null,
+            firedAt,
           })),
         },
       };
@@ -1466,7 +1464,7 @@ describe("a table's dish cancel", () => {
         workingOrderId: named,
       })
       .mockRejectedValue({ code: "tab.portions_too_many", status: 409 });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(said);
@@ -1482,7 +1480,7 @@ describe("a table's dish cancel", () => {
       status: 409,
       advances: "10.00",
     });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     const sheet = stepSheet(el);
@@ -1496,11 +1494,47 @@ describe("a table's dish cancel", () => {
     );
     expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
     expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    expect(choice).toMatchObject({ disabled: true });
+    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    expect(sentBody(cancelItem, 1)).toMatchObject({ outcome: "keep_charge", quantity: "1" });
+  });
+
+  it("offers keeping an unstarted charge only for the quantity the box refused", async () => {
+    const el = await tableWithSentWine({
+      getCancellation: vi.fn(waitingReads(fired)),
+      cancelItem: vi
+        .fn()
+        .mockRejectedValue({ code: "bill.below_advances", status: 409, advances: "10.00" }),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    const sheet = stepSheet(el);
+    const count = sheet.querySelector("wt-count-row")!;
+    const keep = () => sheet.querySelector('[data-answer="cancel.not_started_charge"]');
+    expect(keep()).toBeNull();
+    emit(count, "wt-count-change", { value: 2 });
+    await tapInSheet(el, '[data-answer="table.sent_not_started"]');
+    await expect.poll(() => sheetRefusal(sheet)).toContain("10.00");
+    expect(keep()).toMatchObject({ disabled: false });
+    expect(sheet.querySelector('[data-answer="cancel.started_charge"]')).toMatchObject({
+      disabled: false,
+    });
+    expect(sheet.querySelector('[data-answer="cancel.started_no_charge"]')).toMatchObject({
+      disabled: true,
+    });
+    emit(count, "wt-count-change", { value: 1 });
+    await flush(el);
+    expect(keep()).toBeNull();
+    expect(sheet.querySelector('[data-answer="table.sent_not_started"]')).toMatchObject({
+      disabled: false,
+    });
+    expect(sheetRefusal(sheet)).toBe("");
   });
 
   it("sends once when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     await expect.poll(() => cancelSheet(el)).toBeNull();
@@ -1654,6 +1688,30 @@ describe("a table's dish cancel", () => {
     await expect
       .poll(() => sheetRefusal(stepSheet(el)))
       .toBe("Bill 2: This order already has a card payment in progress.");
+  });
+
+  it("returns from the reason to a single keep option for a started and an unsent dish blocked by a booking", async () => {
+    const cancelItems = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "advance.exceeds_bill",
+        advances: "10.00",
+        mealTotal: "5.00",
+        status: 409,
+      })
+      .mockResolvedValue({ revision: 4 });
+    const { el } = await selectedWineAndWater(cancelItems, (water) => {
+      water.context.stage = "not_started";
+      water.context.components[0]!.state = "queued";
+      water.context.components[0]!.firedAt = null;
+    });
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect.poll(() => sheetRefusal(stepSheet(el))).toContain("€5.00");
+    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    expect(cancelItems.mock.calls[1]![1]).toMatchObject({ outcome: "keep_charge" });
+    expect(cancelItems.mock.calls[1]![2]).toHaveLength(2);
   });
 
   it("gets one PIN for the selection and sends the same two dishes once", async () => {
@@ -2166,7 +2224,7 @@ describe("a table's dish cancel", () => {
         revision: 1,
       }),
       readCurrentOrders: vi.fn().mockResolvedValue(twoDishes),
-      getCancellation: vi.fn(unfiredReads()),
+      getCancellation: vi.fn(waitingReads()),
       cancelItem,
     });
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });

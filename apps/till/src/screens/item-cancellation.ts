@@ -888,7 +888,12 @@ export class ItemCancellation {
         approval: undefined,
         refusal: belowPaid === null ? said : "",
         belowPaid,
-        refusalField: field === "quantity" || field === "reason" || field === "note" ? field : null,
+        refusalField:
+          code === "bill.below_advances" || code === "advance.exceeds_bill"
+            ? "payment"
+            : field === "quantity" || field === "reason" || field === "note"
+              ? field
+              : null,
         reasons:
           code === "adjustment.note_required"
             ? open.reasons?.map((reason) =>
