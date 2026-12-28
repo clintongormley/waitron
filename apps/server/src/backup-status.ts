@@ -58,7 +58,7 @@ export type PlannedAfter = (last: Date) => Promise<number>;
 /** Dated over `staleAfterMs` ahead, or over that old and a day past the next backup planned after
  * it, if that can be worked out. A backup stored within an hour before a planned time counts as
  * that one: the scheduler plans from the end of the whole run, and a storage's clock can be behind. */
-async function isOverdue(
+export async function isOverdue(
   storedAtMs: number,
   staleAfterMs: number,
   now: Date,

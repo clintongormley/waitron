@@ -480,9 +480,11 @@ estos casos.
 - El servidor ha ajustat el rellotge o ho ha intentat sense poder confirmar el canvi.
 - Ha eliminat còpies antigues per a fer espai.
 - No s’ha fet una còpia per falta d’espai.
-- Les còpies en un lloc fa un dia que fallen i l’última correcta té més de dos dies. Rebràs un altre
-  correu quan s’hi torne a guardar una còpia. Rebràs els mateixos dos correus per la còpia contínua
-  o la còpia al servidor de reserva; el segon, quan torne a estar al dia.
+- Una còpia programada en un lloc va amb retard i l’última correcta en aquell lloc té més de dos
+  dies. Després d’un dia amb el servidor encés, pots rebre el correu encara que no s’haja registrat
+  cap error. Si mai no s’hi ha guardat cap còpia, els dos dies compten des del primer error. Rebràs
+  un altre correu quan s’hi guarde una còpia. Per a la còpia contínua o la del servidor de reserva,
+  rebràs un avís si el problema persistix i un altre quan la còpia es pose al dia.
 
 Quan algú [descarrega una còpia de seguretat](backups.md#download), el servidor també envia un
 correu a tots els administradors que tinguen adreça electrònica.

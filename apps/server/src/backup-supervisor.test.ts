@@ -1197,18 +1197,34 @@ describe("BackupSupervisor lifecycle (a real migrated venue directory)", () => {
     const venueDir = await makeDestDir();
     await writeFile(join(venueDir, "venue.db"), "not a database, just bytes");
     const refs: Refs = {
-      config: localFsConfig([dest], STRONG_KEY_1),
+      config: { ...localFsConfig([dest], STRONG_KEY_1), revision: "saved", cloud: true },
       role: "primary",
       venueDir,
       logs: [],
     };
-    const sup = makeSupervisor(refs, await makeStateDir());
+    const repaired = await makeVenueDir();
+    let directory = venueDir;
+    const sup = makeSupervisor(refs, await makeStateDir(), {
+      openVenue: () => openVenueDatabase(directory),
+    });
     try {
       await expect(sup.reload()).resolves.toBeUndefined();
       expect(refs.logs.some((l) => l.event === "backup.disabled_open_failed")).toBe(true);
+      expect(sup.openFailed).toBe(true);
       expect(sup.current().enabled).toBe(false);
       await new Promise((r) => setTimeout(r, 300));
       expect(await listArchives(dest)).toEqual([]);
+      expect(sup.plannedAfter()).toBeTypeOf("function");
+      expect(sup.watchSettings()).toMatchObject({
+        revision: "saved",
+        cloud: true,
+        destinations: [{ id: "primary" }],
+      });
+      expect((await sup.status()).backupStatus).toEqual({ configured: false });
+      directory = repaired;
+      await sup.reload();
+      expect(sup.openFailed).toBe(false);
+      expect(sup.current().enabled).toBe(true);
     } finally {
       await sup.stop();
     }
@@ -2787,6 +2803,7 @@ describe("scheduled backup passes", () => {
       published.length = 0;
       manual = sup.runNow();
       await copy.reached;
+      expect(sup.runStartedAt).toBe(now.toISOString());
       expect(await published[0]).toMatchObject({
         activeRun: { kind: "manual", startedAt: now.toISOString() },
       });

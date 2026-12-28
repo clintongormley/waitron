@@ -50,10 +50,14 @@ let sent: { to: string; subject: string; text: string }[];
 let current: Partial<BackupRuntimeStatus>;
 let stream: HostStreamView;
 let running: boolean;
+let runStart: string;
+let openFailed: boolean;
+let elapsed: number;
 let statusReads: number;
 let duringStatusRead: () => void;
 let awaitingFirst: boolean;
 let readSpare: NonNullable<BackupReads["readSpare"]>;
+let planned: import("./backup-status.js").PlannedAfter | undefined;
 let isOverdue: (stored: number) => boolean | Promise<boolean>;
 let outcomes: BackupOutcomeHolder;
 let duty: ReturnType<typeof createBoxEmailDuty>;
@@ -64,6 +68,8 @@ let nodeId: string;
 let installedAt: Date | null;
 
 async function start(): Promise<void> {
+  elapsed = 0;
+  openFailed = false;
   outcomes = { failed: new Map() };
   running = false;
   const isPrimary = () => primary;
@@ -124,6 +130,7 @@ async function start(): Promise<void> {
       if (event === "box_email.check_failed") throw new Error(JSON.stringify(fields) + level);
     },
     backupReads: {
+      monotonicMs: () => elapsed,
       nodeId,
       readInstallationStart: async () => installedAt,
       outcomes,
@@ -131,7 +138,7 @@ async function start(): Promise<void> {
       readStream: () => stream,
       readSpare: () => readSpare(),
       supervisor: {
-        current: () =>
+        watchSettings: () =>
           ({
             enabled: true,
             isPrimary: primary,
@@ -142,16 +149,20 @@ async function start(): Promise<void> {
             destinations: ids.filter((id) => id !== "cloud").map((id) => ({ id })),
             ...current,
           }) as BackupRuntimeStatus,
-        get running() {
-          return running;
+        get openFailed() {
+          return openFailed;
         },
+        get runStartedAt() {
+          return running ? runStart : undefined;
+        },
+        plannedAfter: () => planned,
       },
       listStatus: async () => {
         statusReads++;
         duringStatusRead();
         if (current.loadErrorCode)
           return { configured: false, loadErrorCode: current.loadErrorCode };
-        if (ids.length === 0) return { configured: false };
+        if (openFailed || ids.length === 0) return { configured: false };
         return {
           configured: true,
           destinations: await Promise.all(
@@ -182,6 +193,7 @@ async function check(): Promise<void> {
 
 /** The box stays on for `ms`, looking once at the end. */
 async function on(ms: number): Promise<void> {
+  elapsed += ms;
   now = new Date(now.getTime() + ms);
   await check();
 }
@@ -229,6 +241,7 @@ beforeEach(async () => {
   duringStatusRead = () => {};
   awaitingFirst = false;
   readSpare = async () => null;
+  planned = undefined;
   isOverdue = (stored) => now.getTime() - stored > BACKUP_STALE_AFTER_MS;
   primary = true;
   quiet = false;
@@ -344,19 +357,99 @@ describe("when a backup has stopped", () => {
     );
   });
 
-  it("says nothing while no backup has failed, though the alert says overdue", async () => {
+  it("warns once when late without a failure, strictly past 48 hours", async () => {
     await run({ bucket: "ok" });
-    await on(3 * DAY);
-    await run({ bucket: "ok" });
+    await on(2 * DAY - 60_000);
+    expect(statusReads).toBe(0);
     expect(sent).toEqual([]);
+    await on(60_000);
+    await on(HOUR);
+    expect(sent).toEqual([
+      {
+        to: "ben@example.test",
+        subject: STOPPED,
+        text: `Not working:\n\nOff-box storage: last good backup 21 Dec 2026.${LINK}`,
+      },
+    ]);
+    await run({ bucket: "ok" });
+    expect(subjects()).toEqual([STOPPED, BACK]);
   });
 
-  it("sends nothing before a backup fails again after a restart", async () => {
+  it("after a restart with a saved failure waits a steady day without a new attempt", async () => {
     await run({ bucket: "ok" });
     await run({ bucket: "fails" });
     await off(4 * DAY);
     await check();
+    now = new Date(now.getTime() + DAY);
+    await on(DAY - 1);
     expect(sent).toEqual([]);
+    await on(1);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("stays quiet on Monday morning after a Sunday closure and failed startup backup", async () => {
+    now = new Date("2026-12-26T10:00:00+01:00");
+    await run({ bucket: "ok" });
+    await off(2 * DAY + 14 * 60_000);
+    await run({ bucket: "fails" });
+    await on(HOUR);
+    expect(sent).toEqual([]);
+  });
+
+  it("checks again after a run has hung for a day", async () => {
+    await run({ bucket: "ok" });
+    await on(2 * DAY - 60_000);
+    runStart = now.toISOString();
+    running = true;
+    await on(DAY - 1);
+    expect(statusReads).toBe(0);
+    await on(1);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("warns if the backup database cannot open after a good backup", async () => {
+    await run({ bucket: "ok" });
+    await off(3 * DAY);
+    openFailed = true;
+    await on(DAY);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("a failed open confirms a saved failure only for the remaining place", async () => {
+    ids = ["primary", "bucket"];
+    await run({ primary: "ok", bucket: "ok" });
+    await run({ primary: "fails", bucket: "fails" });
+    await off(3 * DAY);
+    ids = ["bucket"];
+    openFailed = true;
+    await on(HOUR);
+    expect(sent.map((m) => m.text)).toEqual([
+      `Not working:\n\nOff-box storage: last good backup 21 Dec 2026.${LINK}`,
+    ]);
+  });
+
+  it("without a good backup a restart still needs a fresh failure", async () => {
+    await run({ bucket: "fails" });
+    await off(3 * DAY);
+    await on(DAY);
+    expect(sent).toEqual([]);
+    await run({ bucket: "fails" });
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("daily Cloud does not wait for the folder schedule", async () => {
+    ids = ["cloud"];
+    await run({ cloud: "ok" });
+    planned = async () => now.getTime();
+    await on(2 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("never lists or queues mail when never configured", async () => {
+    ids = [];
+    await on(3 * DAY);
+    expect(statusReads).toBe(0);
+    expect(await rows()).toEqual([]);
   });
 
   it("sends nothing more for a place the alert does not call overdue", async () => {
@@ -371,11 +464,14 @@ describe("when a backup has stopped", () => {
   });
 
   it.each([
+    ["the folder cannot be read and no run fails", null],
     ["only the planned backups fail", false],
     ["one a person starts on Saturday fails first", true],
   ])("on a Monday to Friday plan, emails on Tuesday night when %s", async (_name, saturday) => {
     const clock = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
     const at = { hour: 23, minute: 0 };
+    planned = async (last) =>
+      nextFireMs({ kind: "wall-clock", days: [1, 2, 3, 4, 5], at }, clock, last, "seed");
     isOverdue = async (stored) => {
       const key = backupArchiveKey(new Date(stored), { nodeId: BACKUP_NODE_ID });
       const folder = { id: "bucket", list: async () => [{ key, size: 1, mtimeMs: stored }] };
@@ -385,19 +481,19 @@ describe("when a backup has stopped", () => {
         now,
         BACKUP_NODE_ID,
         undefined,
-        async (last) =>
-          nextFireMs({ kind: "wall-clock", days: [1, 2, 3, 4, 5], at }, clock, last, "seed"),
+        planned,
       );
       return (await read.status).stale;
     };
     now = new Date("2026-12-25T23:00:00+01:00");
     await run({ bucket: "ok" });
     now = new Date("2026-12-26T12:00:00+01:00");
+    if (saturday === null) storage["bucket"]!.unreadable = true;
     if (saturday) await run({ bucket: "fails" });
     const monday = Date.parse("2026-12-28T23:00:00+01:00");
     while (now.getTime() + HOUR < monday) await on(HOUR);
     now = new Date(monday);
-    await run({ bucket: "fails" });
+    if (saturday !== null) await run({ bucket: "fails" });
     now = new Date(monday);
     await on(DAY);
     expect(sent).toEqual([]);
@@ -616,6 +712,7 @@ describe("when email does not work", () => {
 
 it("writes once for each run that stored, and nothing between", async () => {
   ids = ["primary", "bucket"];
+  runStart = now.toISOString();
   running = true;
   recordBackupOutcome(outcomes, "primary", true, now.toISOString());
   await on(60_000);

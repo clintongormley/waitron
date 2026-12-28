@@ -18,6 +18,8 @@ import {
 import { streamUpToDate, type backupAlertSource } from "./alert-sources.js";
 import { LOCAL_ID } from "./archive-settings.js";
 import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
+import { isOverdue } from "./backup-status.js";
+import { quietStart } from "./job-runner.js";
 import type { BackupSupervisor } from "./backup-supervisor.js";
 import { dayIn } from "./cloud-billing.js";
 import type { ManagerEmailRecipient } from "./manager-email-recipients.js";
@@ -58,7 +60,11 @@ export const BACKUP_WATCH = defineSettingsDocument<BackupWatch>({
 });
 
 export type BackupReads = Parameters<typeof backupAlertSource>[0] & {
-  supervisor: Pick<BackupSupervisor, "current" | "running">;
+  monotonicMs?: () => number;
+  supervisor: Pick<
+    BackupSupervisor,
+    "watchSettings" | "runStartedAt" | "openFailed" | "plannedAfter"
+  >;
   nodeId: string;
   readInstallationStart: () => Promise<Date | null>;
 };
@@ -89,16 +95,8 @@ async function readTold(db: Database | Transaction) {
   }));
 }
 
-/**
- * Emails the managers once when backups in a place have been failing for a day and the last good one
- * there is over two days old (or, with none known, they have been failing for two days), and once
- * when one is stored there again. For scheduled backups the place's overdue alert must also be raised
- * (`backup.destination_overdue` in `backup-alert-errors.ts`) or the settings be unusable; their
- * storage is read only when an email looks due. The first email is queued only once a backup has
- * failed, or the settings could not be used, since this start. The continuous copy fails and is
- * back by the rules in `noteCopy`. While `quiet`, nothing is saved or queued
- * unless a waiting email must be cancelled.
- */
+/** After a closure, give scheduled backups a day to catch up before lateness alone counts.
+ * The continuous copy has no schedule and still needs evidence of failure since this start. */
 export function createBackupWatch(
   deps: BackupReads & {
     db: Database;
@@ -112,6 +110,7 @@ export function createBackupWatch(
   let copy:
     | { id?: Copy; state: "good" | "bad" | "off" | "unheard"; forMs: number; good?: string }
     | undefined;
+  const firstDay = quietStart(DAY_MS, deps.monotonicMs);
   let lookedAt = deps.now().getTime();
   let spareLagMs: number | null = null;
 
@@ -166,18 +165,20 @@ export function createBackupWatch(
   }
 
   return async function check() {
-    if (deps.supervisor.running) return;
+    const { runStartedAt, openFailed } = deps.supervisor;
+    if (runStartedAt && deps.now().getTime() - Date.parse(runStartedAt) < DAY_MS) return;
     const { outcomes } = deps;
     const now = deps.now();
     const nowIso = now.toISOString();
-    const settings = deps.supervisor.current();
+    const settings = deps.supervisor.watchSettings();
     const stopped =
       outcomes.runStopped?.code === "backup.settings_changed" ? undefined : outcomes.runStopped;
     const failedAt = (id: string) =>
       outcomes.failed.get(id)?.at ??
       (isCopy(id)
         ? undefined
-        : (stopped?.since ?? (settings.loadErrorCode === null ? undefined : nowIso)));
+        : (stopped?.since ??
+          (settings.loadErrorCode === null && !openFailed ? undefined : nowIso)));
 
     const saved = await readSettings(deps.db, BACKUP_WATCH);
     const box = `${deps.nodeId} ${(await deps.readInstallationStart())?.toISOString() ?? ""}`;
@@ -218,28 +219,38 @@ export function createBackupWatch(
     if (deps.quiet() && !ended.some(([, place]) => naming(place).some((mail) => mail.waiting)))
       return;
     const untold = (id: string) => !naming(places[id]).some((mail) => mail.waiting || mail.reached);
-    let failing = Object.entries(places).flatMap(([id, { lastGood, failingSince }]) =>
-      failingSince !== undefined &&
-      failedAt(id) !== undefined &&
-      olderThan(failingSince, DAY_MS) &&
-      olderThan(lastGood ?? failingSince, BACKUP_STALE_AFTER_MS)
-        ? [id]
-        : [],
-    );
+    let failing: string[] = [];
+    const planned = deps.supervisor.plannedAfter();
+    for (const [id, { lastGood, failingSince }] of Object.entries(places)) {
+      const failed =
+        failingSince !== undefined && failedAt(id) !== undefined && olderThan(failingSince, DAY_MS);
+      if (!failed && (isCopy(id) || !lastGood || firstDay())) continue;
+      if (!olderThan(lastGood ?? failingSince!, BACKUP_STALE_AFTER_MS)) continue;
+      if (
+        lastGood &&
+        !isCopy(id) &&
+        id !== "cloud" &&
+        planned &&
+        !(await isOverdue(Date.parse(lastGood), BACKUP_STALE_AFTER_MS, now, planned))
+      )
+        continue;
+      failing.push(id);
+    }
     const recipients = failing.some(untold) ? await deps.recipients() : [];
     if (recipients.length > 0) {
       const status = await deps.listStatus();
       if (status.configured) {
         const overdue = status.destinations.filter((d) => d.stale).map((d) => d.id);
         failing = failing.filter((id) => isCopy(id) || overdue.includes(id));
-      } else if (status.loadErrorCode === undefined) failing = failing.filter(isCopy);
+      } else if (!openFailed && status.loadErrorCode === undefined)
+        failing = failing.filter(isCopy);
     }
     const notify = recipients.length > 0 && failing.some(untold);
     if (!notify && JSON.stringify(places) === JSON.stringify(saved.doc.places)) return;
 
     await withTransaction(deps.db, async (tx) => {
       if (!deps.isPrimary()) return;
-      if (deps.supervisor.current().revision !== settings.revision) return;
+      if (deps.supervisor.watchSettings().revision !== settings.revision) return;
       const queue = async (
         key: string,
         people: string[],
