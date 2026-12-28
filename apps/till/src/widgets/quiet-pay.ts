@@ -149,7 +149,6 @@ const quietPanelStyles = css`
     margin-block: calc(-1 * var(--wt-space-2)) calc(var(--wt-space-1) / 4 - var(--wt-space-3));
     margin-inline-end: calc(-1 * var(--wt-field-line-width));
     --wt-focus-offset: calc(-1 * var(--wt-field-line-width-active));
-    --wt-button-justify: flex-end;
     --wt-button-padding-inline: 0;
     --wt-action-text: var(--wt-color-primary-text);
     --wt-action-border-color: transparent;
