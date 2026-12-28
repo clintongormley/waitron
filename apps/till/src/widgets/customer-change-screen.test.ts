@@ -1,8 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
-import { page, userEvent } from "vitest/browser";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { page } from "vitest/browser";
 import { invalidFieldsMessage, setLocale } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
@@ -15,6 +14,7 @@ import {
   fill,
   screenProps,
 } from "../../test/customer-change-screen.js";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import "./customer-change-screen.js";
 import type { TillCustomerChangeScreen } from "./customer-change-screen.js";
 
@@ -294,7 +294,7 @@ describe("Change customer screen", () => {
       const sheet = await openWay(screen, way);
       if (typed !== undefined) {
         const input = address(screen)!.shadowRoot!.querySelector("input")!;
-        await userEvent.fill(page.elementLocator(input), typed);
+        await page.elementLocator(input).fill(typed);
         await sheet.updateComplete;
       }
       sheet.shadowRoot!.querySelector<HTMLElement>("[data-corrective-done]")!.click();
