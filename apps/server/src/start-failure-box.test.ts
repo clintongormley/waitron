@@ -95,7 +95,7 @@ async function shown(app: Hono | undefined) {
   return {
     // The report's line stands empty until Waitron has the report.
     lines: texts(/<p class="line"[^>]*>(.*?)<\/p>/g).filter((line) => line !== ""),
-    ways: texts(/<(?:h2|li)>(.*?)<\/(?:h2|li)>/g),
+    ways: texts(/(?:<(?:h2|li)>|value="move">)(.*?)</g),
   };
 }
 
@@ -152,6 +152,9 @@ const chart: Arrange = ({ db }) => {
   return writeNodeMembership(db, signedMembershipDoc(2, { nodes }));
 };
 const elsewhere = { [UNKNOWN]: page([ELSEWHERE]), [VERSION]: REPLACED, [FULL]: REPLACED };
+const WRONG = "deployment.environment_mismatch";
+const REAL = "The data is from real sales, and this box is set up for practice.";
+const replaced = { ...elsewhere, [WRONG]: page([ELSEWHERE, REAL]) };
 const silent = { [UNKNOWN]: NOTHING, [VERSION]: STOPPED, [FULL]: STOPPED };
 const alone = { [UNKNOWN]: NOTHING, [VERSION]: RECOVER, [FULL]: RECOVER };
 
@@ -168,6 +171,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     paired,
     {
       [UNKNOWN]: page([], ...SWITCH),
+      [WRONG]: page([REAL], "Open setup"),
       [FULL]: page([UNUSABLE], ...SWITCH),
       [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
@@ -181,6 +185,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     all(spare, link("serves", "copied")),
     {
       [UNKNOWN]: IS_SPARE,
+      [WRONG]: page([SPARE, REAL]),
       [VERSION]: page([SPARE, UNUSABLE]),
       "node.emergency_copy_unactivated": page([COPY, UNUSABLE]),
       "provisioning.database_holder_stalled": page([STUCK]),
@@ -188,7 +193,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     },
   ],
   ["a spare taking over", all(spare, move(other, nodeId)), { ...silent, ...handovers }],
-  ["a box with a replacement mark", all(paired, mark("replaced.json")), elsewhere],
+  ["a box with a replacement mark", all(paired, mark("replaced.json")), replaced],
   ["a box with a handover mark", all(paired, handedOver), elsewhere],
   ["a box with a restriction", all(paired, superseded), elsewhere],
   ["a main box made secondary", all(paired, role("primary", "secondary")), elsewhere],

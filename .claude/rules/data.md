@@ -104,7 +104,7 @@ are relative to this file.
   (`packages/provisioning/src/go-live-swap.ts`) turns a box back, and only from a live restaurant that
   never opened and holds no sale, payment, refund or invoice record. After `go_live.swap_unfinished`, a
   swap between practice and live that the start could not finish, it offers only **Try again**. An open
-  page asks `/recovery-api/report-sent` whether Cloud has the report, never `/`: a visit to `/` restarts the
+  page asks `/recovery-api/report-sent` whether Cloud has the report, and opens `/` only when another start answers: a visit to `/` restarts the
   five minutes after which the box tries again by itself. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:

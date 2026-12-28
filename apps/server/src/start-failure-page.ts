@@ -208,7 +208,7 @@ const ask = (path, accept) =>
 const held = () =>
   document.querySelector('setup-recovery-reset [role="status"]') ||
   [...document.querySelectorAll('input[type=password], wt-input')].some(({ value }) => value);
-// It never asks for the page itself, which would put off the box's next start.
+// It opens the page again only when another start answers: each visit puts off the box's next start.
 const look = async () => {
   const line = document.querySelector("[data-report]");
   const language = "?${BOX_LANGUAGE}=" + root.lang;

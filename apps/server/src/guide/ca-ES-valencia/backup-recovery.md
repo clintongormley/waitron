@@ -66,7 +66,7 @@ Torna a carregar la pestanya que has fet servir per configurar el servidor. Si v
 Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
 Si s’interromp **Torna a començar** i el servidor troba fitxers que esta operació no ha creat, com ara un local copiat
-d’una còpia de seguretat, el servidor no arranca. Si la pàgina mostra els fitxers, també et demana, per la connexió
+d’una còpia de seguretat, el servidor no s’inicia. Si la pàgina mostra els fitxers, també et demana, per la connexió
 segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
 
 **Conservar-ho tot i parar** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.

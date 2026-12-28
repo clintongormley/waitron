@@ -254,6 +254,9 @@ export function recoveryApp(given: RecoveryDeps) {
       const lastErrorCode = "setup.environment_move_unfinished";
       return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
     }
+    // The restaurant sells on another box, so nothing here may lead to a second one.
+    const { is } = (await deps.place) ?? {};
+    if (is === "spare" || is === "replaced") return renderPage(deps, locale, around);
     const box = deps.environment && (await boxEnvironment(deps.environment));
     const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
     return renderPage(deps, locale, { ...around, section });

@@ -1521,7 +1521,7 @@ Preparation**. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
 `/?reset`, `/?discard`), over HTTPS only. **Start without bookings** stands only where the page names
-no cause. Below come the steps to the spare box, or to another box for a live restaurant, where the
+no cause. A spare or replaced box shows no form on the page for wrong data: the restaurant sells on another box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
 do not say, or a main box whose chart cannot be read, give both ways where the cause calls for steps to
@@ -1535,7 +1535,7 @@ The page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
 ([how](cloud-connection.md#reports-of-failed-starts)). An open page asks for that sentence itself at
 `GET /recovery-api/report-sent` (204 until then), three seconds after the last answer or its five-second
-time-out. It never asks for `/`, because a visit to `/` restarts the five minutes after which the box
+time-out. It opens `/` only as said below, because a visit to `/` restarts the five minutes after which the box
 tries again. Each served page names its start in `<meta name="waitron-start">`, and that address names
 the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
 opens `/` in its own language, or `/box-screen` in the box's own browser. It asks again after a network
