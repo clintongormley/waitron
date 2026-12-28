@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { codeMessage } from "../i18n/codes.js";
 import { page } from "vitest/browser";
-import { chooseTheme, THEME_STORAGE_KEY, type WtThemeChooser } from "@waitron/ui";
+import { EMPTY_REQUIRED, chooseTheme, THEME_STORAGE_KEY, type WtThemeChooser } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { expectChooserFaces, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillEnrolScreen } from "./till-enrol-screen.js";
@@ -126,7 +126,7 @@ it("asks only for a name — no key field, no profile picker, no binding picker"
   expect(query(el, "[data-submit]")!.hasAttribute("disabled")).toBe(false);
 });
 
-it("explains an attempted empty submission beside the field with an empty footer", async () => {
+it("marks an empty name without a sentence and focuses it", async () => {
   const join = vi.fn();
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
     api: stubApi({ join }),
@@ -136,7 +136,7 @@ it("explains an attempted empty submission beside the field with an empty footer
   await el.updateComplete;
   expect(join).not.toHaveBeenCalled();
   const field = query(el, "[data-name]")!;
-  expect((field as HTMLElement & { error: string }).error).toBe(t("form.name_required"));
+  expect((field as HTMLElement & { error: string }).error).toBe(EMPTY_REQUIRED);
   expect(bottomMessage(el)).toBe("");
   expect(query(el, "wt-form-error-summary")).toBeNull();
   expect(submitButton(el).disabled).toBe(true);
@@ -628,7 +628,7 @@ it("keeps a refusal message until the next press", async () => {
   await flush(el);
 });
 
-it("shows a refusal and the name's own message together when the name is emptied after a refusal", async () => {
+it("keeps the refusal when the name is cleared and marked empty", async () => {
   const { el } = await mountWidget<TillEnrolScreen>("till-enrol-screen", {
     api: stubApi({ join: vi.fn().mockRejectedValue({ code: "device.join_full" }) }),
   });
@@ -636,9 +636,7 @@ it("shows a refusal and the name's own message together when the name is emptied
   await knock(el);
   typeName(el, "");
   await el.updateComplete;
-  expect((query(el, "[data-name]") as HTMLElement & { error: string }).error).toBe(
-    t("form.name_required"),
-  );
+  expect((query(el, "[data-name]") as HTMLElement & { error: string }).error).toBe(EMPTY_REQUIRED);
   expect(bottomMessage(el)).toBe(codeMessage("device.join_full"));
 });
 

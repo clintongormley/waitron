@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { heldSummary, openTable } from "../../test/till-app-shared.js";
 import { deferred } from "../../test/clock-app.js";
@@ -3720,7 +3721,9 @@ it("asks for an amount up to the whole kept tip under its field, and offers no f
     sheet().querySelector<HTMLElementTagNameMap["wt-button"]>("[data-refund-continue]")!;
   for (const bad of ["5.01", "0", ""]) {
     await type(bad);
-    expect(amountField(sheet())!.error).toBe("The amount must be over 0 and up to €5.00.");
+    expect(amountField(sheet())!.error).toBe(
+      bad === "" ? EMPTY_REQUIRED : "The amount must be over 0 and up to €5.00.",
+    );
     expect(button().disabled).toBe(true);
     expect(words(button())).toBe("Refund");
   }

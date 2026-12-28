@@ -873,8 +873,7 @@ Cando a conta xa está pagada de todo, ou se pechou con **Pecha sen cobrar** ou 
 cando a conta xa está pagada, usa **Devolución** no tícket da conta.
 
 Escolle unha opción en **Motivo**. Algúns motivos, como **Outro**, tamén piden unha nota. Escolle
-**Seguinte**. Se escolliches **Pratos** e non marcaches ningún, verás unha mensaxe en vermello
-na lista. Marca un prato para continuar.
+**Seguinte**.
 
 En **Como devolver**, escolle un método. Cada un indica canto podes devolver dese xeito.
 Con **Pratos** ou **Un importe**, activa o interruptor para devolver tamén a propina, o importe pagado de máis ou os dous, segundo o que aparece a carón.

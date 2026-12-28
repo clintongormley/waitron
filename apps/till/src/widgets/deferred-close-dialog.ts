@@ -1,3 +1,4 @@
+import { deliveryEmailError } from "./delivery-email-error.js";
 import { ref } from "lit/directives/ref.js";
 import { revealDeliveryAddress } from "./pay-delivery.js";
 import {
@@ -152,7 +153,7 @@ export class TillDeferredCloseDialog extends LitElement {
         showWays: this.offer.mayPrint,
         emailOptional: !this.offer.mayPrint,
         email: this.address ?? this.offer.saved ?? "",
-        emailError: this.invalid ? t("invoice.email_invalid") : "",
+        emailError: this.invalid ? deliveryEmailError(this.deliveryEmail) : "",
         onWay: ({ detail }) => {
           this.email = detail.value === "email";
           this.invalid = false;

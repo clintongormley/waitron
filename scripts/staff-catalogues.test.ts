@@ -655,14 +655,14 @@ const tillScheduleAndTransferCodes = Object.fromEntries(
 );
 
 it.each([
-  ["ca-ES", "Canvis de torn que m’ofereixen", "Introdueix el motiu del rebuig.", "traspàs"],
-  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Introduïx el motiu del rebuig.", "traspàs"],
-  ["gl-ES", "Cambios de quenda que me ofrecen", "Indica o motivo do rexeitamento.", "traspaso"],
+  ["ca-ES", "Canvis de torn que m’ofereixen", "Motiu del rebuig", "traspàs"],
+  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Motiu del rebuig", "traspàs"],
+  ["gl-ES", "Cambios de quenda que me ofrecen", "Motivo do rexeitamento", "traspaso"],
 ])(
   "uses regional shift offer and transfer reason wording in %s",
   (locale, offers, reason, transfer) => {
     expect(tillText("schedule.swaps_title", locale)).toBe(offers);
-    expect(tillText("department_transfer.reason_required", locale)).toBe(reason);
+    expect(tillText("department_transfer.reason", locale)).toBe(reason);
     const help = tillHelpText("help.more.transfers", locale);
     expect(help).toContain(transfer);
     checkWords(tillHelpEnglish, { "help.more.transfers": help });

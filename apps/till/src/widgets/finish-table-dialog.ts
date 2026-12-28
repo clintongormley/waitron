@@ -20,6 +20,7 @@ import {
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   fieldFeedbackStyles,
   focusFirstInvalid,
   submitOnEnter,
@@ -707,12 +708,7 @@ export class TillFinishTableDialog extends LitElement {
                   note: this.draft.note,
                   busy: locked,
                   placeholder: t("adjust.note_placeholder"),
-                  error:
-                    serverField === "note"
-                      ? this.refusal
-                      : invalidNote
-                        ? t("adjust.note_required")
-                        : "",
+                  error: serverField === "note" ? this.refusal : invalidNote ? EMPTY_REQUIRED : "",
                   input: (note) => this.#set({ note }),
                 })}`
             : html`

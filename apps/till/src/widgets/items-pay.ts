@@ -1,3 +1,4 @@
+import { dishPickMessage } from "./dish-pick-feedback.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { groupError } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -61,6 +62,9 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  .choice[aria-invalid="true"] > legend {
+    color: var(--wt-color-danger);
+  }
   .choice[data-items-quiet] {
     margin-inline: calc(-1 * var(--wt-space-3));
   }
@@ -232,7 +236,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     ${groupError(error === undefined ? undefined : "lines-error")}
   >
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
-      ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
+      ${t(review ? "bill_pay.items_review" : "bill_pay.items")}${review ? nothing : html`<span class="required" aria-hidden="true">*</span>`}
     </legend>
     ${
       bill === undefined || quote?.total === undefined
@@ -263,10 +267,7 @@ export function itemsField(field: ItemsField): TemplateResult {
           ></till-set-menu-bill-view>`
     }
   </fieldset>`;
-  return html`<div data-pay-item-field>
-    ${choices}
-    ${error === undefined ? nothing : html`<p class="error" id="lines-error" data-error-for="lines">${error}</p>`}
-  </div>`;
+  return html`<div data-pay-item-field>${choices} ${dishPickMessage("lines-error", error)}</div>`;
 }
 
 function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {

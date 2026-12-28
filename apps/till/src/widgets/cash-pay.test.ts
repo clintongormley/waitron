@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { LitElement, nothing } from "lit";
 import { catalogues } from "../i18n/strings.js";
@@ -83,7 +84,7 @@ describe("CashPayHost's check of the cash chosen", () => {
   });
 
   it.each([
-    ["", "amount.required"],
+    ["", null],
     ["1.234", "amount.invalid"],
     ["50", "bill_pay.tendered_short"],
   ] as const)("checks %j on the first press and accepts an exact tile", async (value, message) => {
@@ -99,7 +100,7 @@ describe("CashPayHost's check of the cash chosen", () => {
     expect(cashFoot(el).disabled).toBe(false);
     expect(cashField(el)!.error).toBe("");
     await pressCashFoot(el);
-    expect(cashField(el)!.error).toBe(t(message));
+    expect(cashField(el)!.error).toBe(message ? t(message) : EMPTY_REQUIRED);
     expect(cashFoot(el).disabled).toBe(true);
     await expect.poll(deepActive).toBe(cashField(el)!.shadowRoot!.querySelector("input"));
     expect(key.getBoundingClientRect().top).toBe(top);

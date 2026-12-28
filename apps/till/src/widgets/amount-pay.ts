@@ -10,6 +10,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { ownInvoiceAt, separateDocumentLabel, type OwnReceiptView } from "./pay-own-invoice.js";
 import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
+  amountError,
   type AmountFeedback,
   centeredAmountColumnStyles,
   amountEntry,
@@ -143,9 +144,7 @@ export function amountPay(
     outstanding !== undefined &&
     compareDecimal(decimal(outstanding), decimal("0")) > 0;
   const error = feedback.error(
-    amount !== null && compareDecimal(amount, decimal("0")) > 0
-      ? ""
-      : t(screen.value.trim() ? "amount.invalid" : "amount.required"),
+    amount !== null && compareDecimal(amount, decimal("0")) > 0 ? "" : amountError(screen.value),
   );
   const disabled = source.busy || source.confirmationLocked;
   const blocked =

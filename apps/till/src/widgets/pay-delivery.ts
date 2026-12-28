@@ -1,3 +1,4 @@
+import { deliveryEmailError } from "./delivery-email-error.js";
 import { itemsChoiceOf } from "../state/pay-for-items.js";
 import type { EntryOptions } from "./bill-pay-entry.js";
 import type { TillApi } from "../api/client.js";
@@ -160,7 +161,7 @@ export class PayDelivery {
         showWays: !this.#emailOnly,
         emailOptional: this.#emailOnly,
         email: email ?? "",
-        emailError: this.#invalid ? t("invoice.email_invalid") : "",
+        emailError: this.#invalid ? deliveryEmailError(email) : "",
         onWay: ({ detail }) => {
           this.#invoiceChosen = detail.value === "email";
           this.#invalid = false;
@@ -287,7 +288,7 @@ export class PayDelivery {
         showWays: this.#mode === "both",
         email: this.#email,
         emailOptional: this.#mode === "email",
-        emailError: this.#invalid ? t("invoice.email_invalid") : "",
+        emailError: this.#invalid ? deliveryEmailError(this.#email) : "",
         onWay: ({ detail }) => {
           this.#chosen = detail.value === "email";
           this.#invalid = false;

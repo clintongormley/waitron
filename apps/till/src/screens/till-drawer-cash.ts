@@ -2,9 +2,9 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
-  fieldFeedbackStyles,
   formMessage,
   formMessageStyles,
   saveActionState,
@@ -27,6 +27,7 @@ import {
   SMALL_LANDSCAPE_PHONE,
   AmountFeedback,
   amountEntry,
+  amountError,
   centeredAmountColumnStyles,
   centeredAmountEntryStyles,
   typedAmountEntryStyles,
@@ -44,7 +45,6 @@ export class TillDrawerCash extends LitElement {
     centeredAmountEntryStyles,
     baseStyles,
     formMessageStyles,
-    fieldFeedbackStyles,
     css`
       form {
         display: flex;
@@ -70,9 +70,8 @@ export class TillDrawerCash extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      .movement > p {
-        flex-basis: 100%;
-        margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
+      .movement[aria-invalid] wt-choice-tile::part(button) {
+        border-color: var(--wt-color-danger);
       }
 
       wt-choice-tile {
@@ -220,12 +219,8 @@ export class TillDrawerCash extends LitElement {
         : null;
     const reason = this.draft.reason.trim();
     const errors = {
-      amount: amount === null ? t(entered ? "amount.invalid" : "amount.required") : "",
-      reason: !reason
-        ? t("drawer_entry.reason_required")
-        : reason.length > 500
-          ? t("drawer_entry.reason_error")
-          : "",
+      amount: amount === null ? amountError(entered) : "",
+      reason: !reason ? EMPTY_REQUIRED : reason.length > 500 ? t("drawer_entry.reason_error") : "",
     };
     return { amount, reason, errors };
   }
@@ -345,13 +340,13 @@ export class TillDrawerCash extends LitElement {
                 <div
                   class="movement"
                   role="group"
-                  tabindex="-1"
                   aria-invalid=${missingKind ? "true" : nothing}
-                  aria-describedby=${missingKind ? "direction-error" : nothing}
+                  aria-description=${t("form.required")}
                   aria-label=${t("drawer_entry.direction")}
                 >
                   <wt-choice-tile
                     centered
+                    aria-invalid=${missingKind ? "true" : nothing}
                     .label=${t("drawer_entry.in")}
                     .selected=${this.draft.kind === "cash_in"}
                     .disabled=${this.busy}
@@ -359,12 +354,12 @@ export class TillDrawerCash extends LitElement {
                   ></wt-choice-tile>
                   <wt-choice-tile
                     centered
+                    aria-invalid=${missingKind ? "true" : nothing}
                     .label=${t("drawer_entry.out")}
                     .selected=${this.draft.kind === "cash_out"}
                     .disabled=${this.busy}
                     @click=${() => this.#change("kind", "cash_out")}
                   ></wt-choice-tile>
-                  ${missingKind ? html`<p class="error" id="direction-error">${t("drawer_entry.direction_error")}</p>` : nothing}
                 </div>
                 ${this.opensDrawer ? nothing : html`<p>${t("drawer_close.use_key")}</p>`}
               </div>

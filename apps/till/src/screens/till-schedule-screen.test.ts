@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { stalledRead } from "../../test/stalled-read.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -473,7 +474,7 @@ describe("till-schedule-screen", () => {
     submit.click();
     await el.updateComplete;
     expect(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-colleague"]')!.error).toBe(
-      t("schedule.cover_colleague_required"),
+      EMPTY_REQUIRED,
     );
     await setSelect(el, 'wt-combobox[name="cover-shift"]', "");
     await setSelect(el, 'wt-combobox[name="cover-colleague"]', "col1");
@@ -494,7 +495,7 @@ describe("till-schedule-screen", () => {
     submit.click();
     await el.updateComplete;
     expect(root(el).querySelector<HTMLElement & { error: string }>("wt-input.abs-to")!.error).toBe(
-      t("schedule.absence_to_required"),
+      EMPTY_REQUIRED,
     );
     setInput(el, "wt-input.abs-from", "");
     setInput(el, "wt-input.abs-to", "2026-07-05");
@@ -1039,7 +1040,7 @@ describe("till-schedule-screen", () => {
     await flush(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-shift"]')!.error).toBe(
-      t("schedule.cover_shift_required"),
+      EMPTY_REQUIRED,
     );
   });
 
@@ -1072,7 +1073,7 @@ describe("till-schedule-screen", () => {
     await flush(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-colleague"]')!.error).toBe(
-      t("schedule.cover_colleague_required"),
+      EMPTY_REQUIRED,
     );
   });
 
@@ -1093,7 +1094,7 @@ describe("till-schedule-screen", () => {
     await flush(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-colleague"]')!.error).toBe(
-      t("schedule.cover_colleague_required"),
+      EMPTY_REQUIRED,
     );
   });
 });

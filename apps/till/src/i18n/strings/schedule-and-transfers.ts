@@ -21,8 +21,6 @@ export const catalanScheduleAndTransfers = {
   "schedule.cover_shift": "Quin torn",
   "schedule.cover_colleague": "Ofereix a",
   "schedule.cover_submit": "Demana un canvi",
-  "schedule.cover_shift_required": "Tria un torn.",
-  "schedule.cover_colleague_required": "Tria un company o companya.",
   "schedule.absences_title": "Les meves absències",
   "schedule.absences_empty": "No tens cap absència registrada.",
   "schedule.absence_title": "Sol·licita una absència",
@@ -31,8 +29,6 @@ export const catalanScheduleAndTransfers = {
   "schedule.absence_to": "Fins a",
   "schedule.absence_note": "Nota (opcional)",
   "schedule.absence_submit": "Sol·licita una absència",
-  "schedule.absence_from_required": "Tria el primer dia.",
-  "schedule.absence_to_required": "Tria l’últim dia.",
   "schedule.absence_to_before_from": "L’últim dia ha de ser igual o posterior al primer.",
   "schedule.kind.holiday": "Vacances",
   "schedule.kind.sick_leave": "Baixa mèdica",
@@ -64,7 +60,6 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.table": "Taula de destinació (opcional)",
   "department_transfer.no_table": "Sense taula",
   "department_transfer.reason": "Motiu del rebuig",
-  "department_transfer.reason_required": "Introdueix el motiu del rebuig.",
   "department_transfer.choose_zone": "Tria una zona de destinació.",
   "department_transfer.choose_table":
     "Tria una taula de la zona de destinació o deixa-ho sense taula.",
@@ -100,7 +95,6 @@ export const valencianScheduleAndTransfers = {
     "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar este compte.",
   "department_transfer.save": "Guarda",
-  "department_transfer.reason_required": "Introduïx el motiu del rebuig.",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;
 
 export const galicianScheduleAndTransfers = {
@@ -123,8 +117,6 @@ export const galicianScheduleAndTransfers = {
   "schedule.cover_shift": "Que quenda",
   "schedule.cover_colleague": galicianScheduleWords.coverColleague,
   "schedule.cover_submit": galicianScheduleWords.coverSubmit,
-  "schedule.cover_shift_required": "Escolle unha quenda.",
-  "schedule.cover_colleague_required": "Escolle unha persoa do equipo.",
   "schedule.absences_title": "As miñas ausencias",
   "schedule.absences_empty": galicianScheduleWords.absencesEmpty,
   "schedule.absence_title": "Solicita unha ausencia",
@@ -133,8 +125,6 @@ export const galicianScheduleAndTransfers = {
   "schedule.absence_to": "Ata",
   "schedule.absence_note": "Nota (opcional)",
   "schedule.absence_submit": "Solicita unha ausencia",
-  "schedule.absence_from_required": "Escolle o primeiro día.",
-  "schedule.absence_to_required": "Escolle o último día.",
   "schedule.absence_to_before_from": galicianScheduleWords.absenceToBeforeFrom,
   "schedule.kind.holiday": "Vacacións",
   "schedule.kind.sick_leave": "Baixa médica",
@@ -166,7 +156,6 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.table": "Mesa de destino (opcional)",
   "department_transfer.no_table": "Sen mesa",
   "department_transfer.reason": "Motivo do rexeitamento",
-  "department_transfer.reason_required": "Indica o motivo do rexeitamento.",
   "department_transfer.choose_zone": "Escolle unha zona de destino.",
   "department_transfer.choose_table":
     "Escolle unha mesa da zona de destino ou deixa a conta sen mesa.",

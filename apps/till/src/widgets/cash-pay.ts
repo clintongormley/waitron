@@ -8,6 +8,7 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   fieldFeedbackStyles,
   submitOnEnter,
   visuallyHiddenStyles,
@@ -29,6 +30,7 @@ import { footLine } from "./recovery-refusal.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import { payTitle, payTitleStyles } from "./pay-title.js";
 import {
+  amountError,
   AmountFeedback,
   amountEntry,
   keypadAmountEntryStyles,
@@ -401,7 +403,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
   const typed = screen.tendered !== "" && !tiled;
   const invalid = !cashCheck(screen.tendered, null).valid;
   const message = invalid
-    ? t(screen.tendered.trim() ? "amount.invalid" : "amount.required")
+    ? amountError(screen.tendered)
     : screen.short
       ? t("bill_pay.tendered_short")
       : "";
@@ -481,7 +483,9 @@ export function cashPay(screen: CashScreen): TemplateResult {
           )}
         </div>
         ${hasTileError ? html`<p class="error" id="cash-error">${error}</p>` : nothing}
-        <p class="cash-status" role="status" data-cash-status>${error}</p>
+        <p class="cash-status" role="status" data-cash-status>
+          ${error === EMPTY_REQUIRED ? "" : error}
+        </p>
         ${cashChangePanel(screen.change)}
         <div class="cash-notices">${screen.notices}</div>
       </div>

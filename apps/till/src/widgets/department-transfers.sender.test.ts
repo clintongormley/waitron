@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
@@ -101,8 +102,11 @@ it("requests the selected tab only after an explicit permitted destination choic
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=destinationDepartmentId]")!
       .error,
-  ).not.toBe("");
+  ).toBe(EMPTY_REQUIRED);
   await choose(el, "unpermitted");
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
+    t("department_transfer.choose_department"),
+  );
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
       .disabled,

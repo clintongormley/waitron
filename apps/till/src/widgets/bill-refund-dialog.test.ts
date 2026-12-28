@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -1054,7 +1055,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(field(el, "amount")!.value).toBe("30.00");
   });
 
-  it("marks the reason required, says it under the field, and sends nothing", async () => {
+  it("marks the missing reason without a sentence and sends nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
 
@@ -1062,7 +1063,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     await click(el, "[data-refund-continue]");
 
     expect(asked).toEqual([]);
-    expect(field(el, "reason")!.error).toBe(t("adjust.reason_required"));
+    expect(field(el, "reason")!.error).toBe(EMPTY_REQUIRED);
     expect(actions(el).error).toBe("");
     expect(button(el, "[data-refund-continue]").disabled).toBe(true);
     await choose(el, "long");
@@ -1113,7 +1114,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     const tip = codeMessage("bill.refund_exceeds_payment");
 
     for (const [typed, error] of [
-      ["", limit],
+      ["", EMPTY_REQUIRED],
       ["0", limit],
       ["45.01", limit],
       ["abc", limit],
@@ -1178,7 +1179,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(root(el).querySelector("wt-input[name=reason]")).toBeNull();
     await click(el, "[data-refund-continue]");
     expect(asked).toEqual([]);
-    expect(field(el, "reason")!.error).toBe(t("adjust.reason_required"));
+    expect(field(el, "reason")!.error).toBe(EMPTY_REQUIRED);
     expect(button(el, "[data-refund-continue]").disabled).toBe(true);
   });
 
@@ -1201,7 +1202,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
     );
     await click(el, "[data-refund-continue]");
     expect(asked).toEqual([]);
-    expect(field(el, "note")!.error).toBe(t("adjust.note_required"));
+    expect(field(el, "note")!.error).toBe(EMPTY_REQUIRED);
     expect(actions(el).error).toBe("");
     await type(el, "note", "r".repeat(501));
     expect(field(el, "note")!.error).toBe(t("bill_refund.reason_long"));
@@ -1551,9 +1552,7 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
     expect(field(el, "amount")!.value).toBe("");
     button(el, "[data-refund-continue]").click();
     await el.updateComplete;
-    expect(field(el, "amount")!.error).toBe(
-      t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
-    );
+    expect(field(el, "amount")!.error).toBe(EMPTY_REQUIRED);
     expect(button(el, "[data-refund-continue]").disabled).toBe(true);
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
@@ -2217,7 +2216,7 @@ describe("the corrected receipt's print or email choice", () => {
     expect(field(el, "email")?.required).toBe(mayPrint);
     await click(el, "[data-refund-continue]");
     expect(sent.map(({ receipt }) => receipt)).toEqual(mayPrint ? [] : [print]);
-    expect(field(el, "email")?.error).toBe(mayPrint ? t("invoice.email_invalid") : "");
+    expect(field(el, "email")?.error).toBe(mayPrint ? EMPTY_REQUIRED : "");
   });
 
   it.each(["en", "es"])("fits amount, address and keys on a short phone in %s", async (lang) => {

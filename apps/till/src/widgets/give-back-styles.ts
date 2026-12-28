@@ -126,6 +126,9 @@ export const giveBackDialogStyles = css`
     font-weight: var(--wt-font-weight-normal);
   }
 
+  fieldset[aria-invalid="true"] > legend {
+    color: var(--wt-color-danger);
+  }
   legend:has([data-which]) {
     font-size: var(--wt-font-size-sm);
   }

@@ -76,7 +76,6 @@ export const catalanSignInAndShell = {
   "floor.menu_device": "Aquest dispositiu",
   "floor.menu_you": "Tu",
   "floor.zones": "Zones",
-  "form.name_required": "Introdueix un nom.",
   "login.enter_pin": "Introdueix el teu PIN",
   "login.error": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "login.find_yourself": "Troba’t",
@@ -163,7 +162,6 @@ export const valencianSignInAndShell = {
   "device.join_name_title": "Configura este dispositiu",
   "device.join_waiting_hint": "En el tauler, prem {pair} al costat de {name} i toca este número.",
   "floor.menu_device": "Este dispositiu",
-  "form.name_required": "Introduïx un nom.",
   "login.enter_pin": "Introduïx el teu PIN",
   "login.logged_out_by_other":
     "S’ha tancat la teua sessió perquè algú altre ha iniciat sessió en este dispositiu.",
@@ -252,7 +250,6 @@ export const galicianSignInAndShell = {
   "floor.menu_device": "Este dispositivo",
   "floor.menu_you": "Ti",
   "floor.zones": "Zonas",
-  "form.name_required": "Introduce un nome.",
   "login.enter_pin": "Introduce o teu PIN",
   "login.error": "Non se puido completar a solicitude. Téntao de novo.",
   "login.find_yourself": "Atópate",

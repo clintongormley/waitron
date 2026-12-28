@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -644,6 +645,14 @@ it("shows a settlement's empty count as a grey zero without an explanation", asy
   const muted = tokenColour(el.shadowRoot!, "--wt-color-text-muted");
   expect(await shownAmount(el)).toEqual({ text: "€0.00", colour: muted });
   expect(el.shadowRoot!.querySelector("#float-hint")).toBeNull();
+  const save =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-float-save]")!;
+  await userEvent.click(save);
+  const field = el.shadowRoot!.querySelector("wt-price-input")!;
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(field.required).toBe(true);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
+  expect(save.disabled).toBe(true);
 });
 
 /** A settlement whose count is already saved, on its result. */

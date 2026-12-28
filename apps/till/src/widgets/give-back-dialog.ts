@@ -1,3 +1,4 @@
+import { focusPaymentError } from "./dish-pick-feedback.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -430,7 +431,7 @@ export class TillGiveBackDialog extends LitElement {
     const cash = this.draft.way === "cash";
     if (cash && !this.#drawer.valid(this.api)) return;
     if (this.#errors().size > 0) {
-      await this.#feedback.focus(this.shadowRoot!);
+      await focusPaymentError(this.#feedback, this.shadowRoot!);
       return;
     }
     const pressed = JSON.stringify(comparable(this.draft));
@@ -608,7 +609,6 @@ export class TillGiveBackDialog extends LitElement {
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
     if (read) void this.#showChanged(refusal, read);
   }
-  /** Gives the rest `refusal` stopped the refunds `read` found, unless it was pressed meanwhile. */
   async #listReread(refusal: Refusal, read: Reread): Promise<void> {
     const reread = (await read)?.refundIds;
     const step = this.step;
@@ -701,7 +701,7 @@ export class TillGiveBackDialog extends LitElement {
   #next(): void {
     this.#feedback.press();
     this.choosingWay = this.#errors(true).size === 0;
-    if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
+    if (!this.choosingWay) void focusPaymentError(this.#feedback, this.shadowRoot!);
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
     const blocked = this.#refusal();

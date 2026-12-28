@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney, formatWholeEuros } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   formMessage,
   formMessageStyles,
@@ -317,13 +318,9 @@ export class TillWaiterFloat extends LitElement {
   #amountError() {
     return this.#feedback.error(
       this.#entered() === null
-        ? t(
-            !this.input.trim()
-              ? "amount.required"
-              : this.stage === "withdraw"
-                ? "amount.invalid"
-                : "drawer_close.amount",
-          )
+        ? this.input.trim()
+          ? t(this.stage === "withdraw" ? "amount.invalid" : "drawer_close.amount")
+          : EMPTY_REQUIRED
         : "",
     );
   }
@@ -332,6 +329,7 @@ export class TillWaiterFloat extends LitElement {
     const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
     const entry = amountEntry({
       name: "amount",
+      required: true,
       label,
       value: this.quick === undefined ? this.input : "",
       placeholder: this.quick ?? "0.00",

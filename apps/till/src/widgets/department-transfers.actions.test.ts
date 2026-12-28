@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { mountWidget, cleanupWidgets, sizeActionsAsTheTill } from "./test-helpers.js";
@@ -216,7 +217,7 @@ it("acceptance requires an explicit receiving zone and submits the displayed tab
   expect(writes).toEqual([]);
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=zoneId]")!.error,
-  ).not.toBe("");
+  ).toBe(EMPTY_REQUIRED);
   await change(el, "zoneId", "terrace");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() =>
@@ -238,7 +239,7 @@ it("decline requires a nonblank reason and preserves it after a refusal", async 
   expect(writes).toEqual([]);
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=reason]")!.error,
-  ).not.toBe("");
+  ).toBe(EMPTY_REQUIRED);
   await change(el, "reason", "  Closing soon  ");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() =>

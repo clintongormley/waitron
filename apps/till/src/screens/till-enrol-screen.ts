@@ -2,6 +2,7 @@ import { LitElement, type TemplateResult, css, html, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   formMessage,
   formMessageStyles,
@@ -513,7 +514,7 @@ export class TillEnrolScreen extends LitElement {
   }
 
   #renderName(): TemplateResult {
-    const nameError = this.attempted && this.name === "" ? t("form.name_required") : "";
+    const nameError = this.attempted && this.name === "" ? EMPTY_REQUIRED : "";
     const bottom = this.errorCode === "" ? "" : codeMessage(this.errorCode);
     return html`
       <h1 class="title">${t("device.join_name_title")}</h1>

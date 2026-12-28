@@ -3,7 +3,7 @@ import { pendingRows } from "./bill-payments-list.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { setHelpMode, type WtButton } from "@waitron/ui";
+import { EMPTY_REQUIRED, setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   measured,
@@ -1465,6 +1465,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     const next = button(el, "[data-items-continue]");
     expect(text(next)).toContain("Pay for 2 dishes");
     await click(el, "[data-items-continue]");
+    expect(root(el).querySelector("[data-items-review] legend .required")).toBeNull();
     expect(
       [
         ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-dish-pick-row"]>(
@@ -1720,7 +1721,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer × 3" }));
   });
 
-  it("A1762: names a free dish too when the dishes chosen beside it are the whole bill", async () => {
+  it("A1762: skips a free dish for focus but names it when the whole bill is chosen", async () => {
     const croquette = (lineNo: number, name: string, owed?: string): PayLine => ({
       lineNo,
       lineId: `line-${lineNo}`,
@@ -1733,6 +1734,11 @@ describe("till-bill-pay-dialog: paying for items", () => {
     const el = await mount({
       lines: [croquette(1, "Croquettes", "0.00"), croquette(2, "Bravas"), croquette(3, "Olives")],
     });
+    await click(el, "[data-pay-continue]");
+    const firstTick = root(el).querySelectorAll("wt-dish-pick-row")[1]!.shadowRoot!;
+    await expect
+      .poll(() => firstTick.activeElement)
+      .toBe(firstTick.querySelector('input[type="checkbox"]')!);
     await pick(el, "line", "2");
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Bravas" }));
     await pick(el, "line", "3");
@@ -1855,8 +1861,12 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     expect(people.shadowRoot!.querySelector("input")).toBeNull();
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([]);
-    expect(text(people.nextElementSibling)).toBe(t("bill_pay.people_invalid"));
-    expect(text(people.nextElementSibling)).toMatch(/\.$/);
+    expect(people.getAttribute("aria-invalid")).toBe("true");
+    expect(getComputedStyle(people.previousElementSibling!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
+    expect(people.description).toBe(t("form.required"));
+    expect(people.nextElementSibling).toBeNull();
     await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
     expect(people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
@@ -2006,30 +2016,34 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(field(el, "cardTip")!.required).toBe(false);
   });
 
-  it("explains an empty submission beside each field and keeps the action disabled until they are fixed", async () => {
+  it("marks an empty submission without sentences and keeps the action disabled until corrected", async () => {
     const el = await mount({ way: "items" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await click(el, "[data-pay-continue]");
 
     const items = root(el).querySelector("[data-pay-lines]")!;
-    const itemsError = root(el).querySelector('[data-error-for="lines"]')!;
-    expect(text(itemsError)).toBe(t("bill_pay.items_required"));
-    expect.soft(getComputedStyle(itemsError).contain).toBe("inline-size");
-    expect
-      .soft(itemsError.getBoundingClientRect().top - items.getBoundingClientRect().bottom)
-      .toBe(4);
-    expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
-    expect(field(el, "tendered")!.error).toBe(t("amount.invalid"));
-    await expect.poll(() => root(el).activeElement).toBe(items);
+    expect(items.getAttribute("aria-invalid")).toBe("true");
+    expect(items.querySelector('legend .required[aria-hidden="true"]')?.textContent).toBe("*");
+    expect(getComputedStyle(items.querySelector("legend")!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
+    expect(items.parentElement!.querySelector(".error")).toBeNull();
+    expect(text(root(el).getElementById(items.getAttribute("aria-describedby")!))).toBe(
+      t("form.required"),
+    );
+    expect(field(el, "tendered")!.error).toBe(EMPTY_REQUIRED);
+    const first = items.querySelector("wt-dish-pick-row:not([disabled])")!;
+    await expect
+      .poll(() => first.shadowRoot!.activeElement)
+      .toBe(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
     const cashBox = field(el, "tendered")!.shadowRoot!.querySelector('[part~="field"]')!;
     expect.soft(getComputedStyle(cashBox).outlineStyle).toBe("none");
-    expect.soft(text(itemsError)).toMatch(/\.$/);
-    expect.soft(field(el, "tendered")!.error).toMatch(/\.$/);
     expect(actions(el).error).toBe("");
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
 
-    await pick(el, "line", "1");
+    await userEvent.click(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
+    expect(getComputedStyle(cashBox).outlineStyle).toBe("solid");
     await type(el, "tendered", "35");
 
     expect(actions(el).error).toBe("");

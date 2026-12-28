@@ -1,13 +1,18 @@
 import { css, html, unsafeCSS } from "lit";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   formatDecimalInput,
   amountField,
   type AmountFieldOptions,
 } from "@waitron/ui";
-import { currentLocale } from "../i18n/t.js";
+import { t, currentLocale } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { compactPadWidth } from "./numeric-pad.js";
+
+export function amountError(value: string): string {
+  return value.trim() ? t("amount.invalid") : EMPTY_REQUIRED;
+}
 
 export class AmountFeedback extends FormFeedback {
   error(message: string): string {
@@ -33,6 +38,10 @@ export const centeredAmountEntryStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
     text-align: center;
+  }
+
+  [data-amount-entry-label]:has(+ wt-price-input[data-amount-error]) {
+    color: var(--wt-color-danger);
   }
 
   wt-price-input[data-centered-amount] {

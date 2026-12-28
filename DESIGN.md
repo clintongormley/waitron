@@ -3112,8 +3112,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   them (Recommended)"; the built pages, owner, 23 Dec 2026 11:31, "Land it when green
   (Recommended)"; A2289, #6880). Print still takes the money: Paid then says "No receipt printer
   assigned" and offers email (owner, 22 Dec 2026, "Take the money (Recommended)", in place of the
-  drawings' red line). With Email chosen, a wrong or empty address gets its red sentence on the
-  first press, and all four ways to pay go pale until it is valid. After any refused payment on the
+  drawings' red line). With Email chosen, on the first press an empty address turns red,
+  and a wrong one also gets its red sentence. All four ways to pay go pale until it is valid. After any refused payment on the
   same bill, the choice and the address stay; Back out of Pay, sign-out and another bill clear them
   (the watcher, 23 Dec 2026 00:42; not an owner decision). Where the device can neither print nor
   email a receipt, one quiet line says "The receipt cannot be printed or emailed." and the payment
@@ -3802,8 +3802,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   ways to refund and the keypad. The same choice shows on a device with no receipt printer, or one
   that may not print, when the refund will issue a bill's first receipt; not when the bill has a
   full invoice, and not when its total is €0.00. It starts on Print, or on Email with the known
-  address filled in. No reason is shown. "Email for the receipt" is required; a wrong or empty one
-  gets its red sentence on the first press and greys Refund until it is valid. A device that may not
+  address filled in. No reason is shown. "Email for the receipt" is required; on the first press an empty one turns red,
+  and a wrong one also gets its red sentence. Both grey Refund until the address is valid. A device that may not
   print shows the address alone, with no star, and an empty one refunds. A full invoice's correction
   has the small heading "Invoice correction" («Corrección de factura») and Pay's words, "Print
   invoice | Email invoice" and "Email for the invoice". Where neither way works, a quiet line says
@@ -3904,9 +3904,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   terminal's sentence: owner, 25 Dec 2026 10:40, "Yes, land it (Recommended)". The rest is lane C's
   build and lane P's reads, not owner decisions; A2349, #7075.)
   Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
-  the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
-  the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
-  dish is ticked (A2097, the watcher's clearance of 17 Dec 2026 22:15, not an owner decision; #6396).
+  the same small muted label as Why and Refund), it turns that label red, moves the cursor to the
+  first tick and greys Next until a dish is ticked. Nothing is written under the list, and the ticks
+  and the dishes' names stay as they are (Inputs / Fields, Required). Pay by items does the same
+  with the name of its own list. (The grey Next: A2097, the watcher's clearance of 17 Dec 2026
+  22:15, #6396. No sentence: owner, 28 Dec 2026 09:54, "Yes, everywhere (Recommended)", A2565. That
+  the list's name turns red: lane P, not an owner decision.)
 - **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
   `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
   `T6-unsent` (till), with their `-es` frames; pictures in

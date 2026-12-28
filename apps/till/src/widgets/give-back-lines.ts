@@ -1,3 +1,4 @@
+import { dishPickMessage } from "./dish-pick-feedback.js";
 import type { RefundDestination } from "../api/payments-api.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -158,7 +159,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
           </wt-dish-pick-row>`;
         })}
     </div>
-    ${options.dishError ? html`<p class="error" id="dishes-error">${options.dishError}</p>` : nothing}
+    ${dishPickMessage("dishes-error", options.dishError)}
   </fieldset>`;
 }
 

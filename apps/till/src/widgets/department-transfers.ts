@@ -17,6 +17,7 @@ import {
   baseStyles,
   inNumberOrder,
   leaveCoordinatorFor,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   submitOnEnter,
 } from "@waitron/ui";
@@ -763,30 +764,25 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   #actionForm() {
+    const refusal = (field: string) =>
+      this.fieldRefusal?.field === field ? this.fieldRefusal.message : "";
     const zoneError =
       this.attempted && !this.#validZone()
-        ? t("department_transfer.choose_zone")
-        : this.fieldRefusal?.field === "zoneId"
-          ? this.fieldRefusal.message
-          : "";
+        ? this.zoneId === ""
+          ? EMPTY_REQUIRED
+          : t("department_transfer.choose_zone")
+        : refusal("zoneId");
     const tableError =
       this.attempted && !this.#validTable()
         ? t("department_transfer.choose_table")
-        : this.fieldRefusal?.field === "tableId"
-          ? this.fieldRefusal.message
-          : "";
-    const reasonError =
-      this.attempted && !this.reason.trim()
-        ? t("department_transfer.reason_required")
-        : this.fieldRefusal?.field === "reason"
-          ? this.fieldRefusal.message
-          : "";
+        : refusal("tableId");
+    const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
     const destinationError =
       this.attempted && this.action === "request" && this.#invalid()
-        ? t("department_transfer.choose_department")
-        : this.fieldRefusal?.field === "destinationDepartmentId"
-          ? this.fieldRefusal.message
-          : "";
+        ? this.destinationDepartmentId === ""
+          ? EMPTY_REQUIRED
+          : t("department_transfer.choose_department")
+        : refusal("destinationDepartmentId");
     return html`<div
       class="fields"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]"))}

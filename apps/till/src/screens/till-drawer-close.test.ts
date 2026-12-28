@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -535,7 +536,7 @@ it("names the unreachable box when the drawer router finds none answering", asyn
   );
 });
 
-it("refuses an amount with more than two decimal places without saving", async () => {
+it.each(["", "4.567"])("refuses an invalid count %s without saving", async (value) => {
   setLocale("en-GB");
   const requests = api();
   const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
@@ -543,15 +544,21 @@ it("refuses an amount with more than two decimal places without saving", async (
     printerId: "bar",
   });
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
-  await fill(el, "counted", "4.567");
+  if (value) await fill(el, "counted", value);
   await press(el, "count");
   await vi.waitFor(() =>
     expect(
       el.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
         'wt-price-input[name="counted"]',
       )?.error,
-    ).toBe("The amount must be zero or more with up to two decimal places."),
+    ).toBe(
+      value ? "The amount must be zero or more with up to two decimal places." : EMPTY_REQUIRED,
+    ),
   );
+  expect(el.shadowRoot!.querySelector("wt-price-input")!.required).toBe(true);
+  await expect
+    .poll(() => el.shadowRoot!.activeElement)
+    .toBe(el.shadowRoot!.querySelector("wt-price-input"));
   expect(footerError(el)).toBeUndefined();
   expect((action(el, "count") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);
   expect(requests.saveDrawerCount).not.toHaveBeenCalled();

@@ -138,7 +138,6 @@ export const galicianPay = {
   "bill_pay.items_question": "Toca os pratos que paga este comensal",
   "bill_pay.items_recipient_invalid":
     "Os datos do cliente para esta factura completa non son válidos.",
-  "bill_pay.items_required": "Escolle polo menos un prato.",
   "bill_pay.items_review": "Pratos que se pagan",
   "bill_pay.items_select": "Escolle os pratos",
   "bill_pay.items_set_menu_dish":

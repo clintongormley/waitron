@@ -795,8 +795,6 @@ pagament**, **Devolució** en aquell document només retorna la propina del paga
 plats o un import quan el compte ja està pagat, fes servir **Devolució** al tiquet del compte.
 
 Tria un motiu a **Motiu**. Un motiu com **Altres** també et demana una nota. Tria **Següent**.
-Si has triat **Plats** i no n’has marcat cap, la llista mostra un missatge en vermell.
-Marca un plat per continuar.
 
 A **Com retornar**, tria’n un. Cadascun indica quant pots retornar d’aquella manera.
 Amb **Plats** o **Un import**, activa l’interruptor per retornar també la propina, l’import pagat de més o tots dos, segons el que apareix al costat.

@@ -824,8 +824,7 @@ pago**, **Devolución** en ese documento solo devuelve la propina del pago. Para
 importe cuando la cuenta ya está pagada, usa **Devolución** en el ticket de la cuenta.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
-**Siguiente**. Si elegiste **Platos** y no marcaste ninguno, aparece un mensaje en rojo bajo
-la lista. Marca un plato para continuar.
+**Siguiente**.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, activa el interruptor para devolver también la propina, lo pagado de más o ambos, según lo que aparece al lado.

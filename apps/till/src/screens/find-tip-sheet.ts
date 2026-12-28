@@ -18,7 +18,13 @@ import {
 } from "../widgets/refund-payout.js";
 import { excessCanBeTip, overpaidActions } from "./bill-money-notice.js";
 import { codeMessage } from "../i18n/codes.js";
-import { formMessage, rememberRefundDrawer, submitOnEnter, terminalNotice } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  formMessage,
+  rememberRefundDrawer,
+  submitOnEnter,
+  terminalNotice,
+} from "@waitron/ui";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry, AmountFeedback } from "../widgets/till-amount-entry.js";
 import { UPRIGHT_PHONE } from "../widgets/chooser-styles.js";
@@ -565,7 +571,9 @@ export function tipSheet(
     // The rest of a kept tip stays as the tip; the rest of an overpayment is still overpaid.
     const due = undecided ? total : amount;
     const left = giving && due && subtractDecimal(decimal(due), giving);
-    const error = refund.feedback.error(amount === null ? refundAmountInvalid(total) : "");
+    const error = refund.feedback.error(
+      shown.trim() === "" ? EMPTY_REQUIRED : amount === null ? refundAmountInvalid(total) : "",
+    );
     const entry = amountEntry({
       name: "amount",
       label: t("bill_refund.amount"),

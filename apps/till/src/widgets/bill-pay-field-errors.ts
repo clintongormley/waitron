@@ -1,8 +1,9 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import { typedAmount, type PayChoice } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
-import { AmountFeedback } from "./till-amount-entry.js";
+import { amountError, AmountFeedback } from "./till-amount-entry.js";
 import { PEOPLE } from "./split-equally-pay.js";
 
 export class PayFeedback extends AmountFeedback {
@@ -29,13 +30,13 @@ export function payFieldErrors(method: Method, form: PayFieldValues): Map<Field,
     const amount = typedAmount(typed);
     return amount !== null && compareDecimal(decimal(amount), decimal("0")) > 0;
   };
-  if (form.way === "items" && form.picked === 0) errors.set("lines", t("bill_pay.items_required"));
+  if (form.way === "items" && form.picked === 0) errors.set("lines", EMPTY_REQUIRED);
   if (form.way === "contribution" && !positive(form.amount))
-    errors.set("amount", t(form.amount.trim() ? "amount.invalid" : "amount.required"));
+    errors.set("amount", amountError(form.amount));
   if (form.way === "share" && !PEOPLE.test(form.people.trim()))
-    errors.set("people", t("bill_pay.people_invalid"));
+    errors.set("people", form.people.trim() ? t("bill_pay.people_invalid") : EMPTY_REQUIRED);
   if (method === "cash") {
-    if (!positive(form.tendered)) errors.set("tendered", t("amount.invalid"));
+    if (!positive(form.tendered)) errors.set("tendered", amountError(form.tendered));
   } else if (form.cardTip.trim() !== "" && typedAmount(form.cardTip) === null) {
     errors.set("cardTip", t("bill_pay.tip_invalid"));
   }

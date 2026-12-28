@@ -1,9 +1,16 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deferred } from "../../test/clock-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { endSlideOf, inputContentBox } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, expectSlidesAway, measured, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  measured,
+  mountWidget,
+  tokenColour,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
@@ -2256,8 +2263,16 @@ describe("Give back", () => {
           new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
         );
     await el.updateComplete;
-    await expect.poll(() => el.shadowRoot!.activeElement).toBe(group);
-    expect(text(group.querySelector(".error"))).toBe(t("bill_pay.items_required"));
+    const first = group.querySelector("wt-dish-pick-row:not([disabled])")!;
+    await expect
+      .poll(() => first.shadowRoot!.activeElement)
+      .toBe(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(getComputedStyle(group.querySelector("legend")!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
+    expect(group.querySelector(".error")).toBeNull();
+    expect(text(group.querySelector("#dishes-error"))).toBe(t("form.required"));
     expect(api.previewGiveBack).not.toHaveBeenCalled();
     expect(root(el).querySelector("[data-how]")).toBeNull();
     expect(nextButton(el).disabled).toBe(true);
@@ -2275,11 +2290,11 @@ describe("Give back", () => {
     await choose(el, "goodwill");
     nextButton(el).click();
     await el.updateComplete;
-    expect(amountField(el).error).not.toBe("");
+    expect(amountField(el).error).toBe(EMPTY_REQUIRED);
     expect(
       root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=reason]")!
         .error,
-    ).toBe(t("adjust.reason_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("");
     expect(nextButton(el).disabled).toBe(true);
     await type(el, "10");
@@ -2576,7 +2591,7 @@ describe("the reason", () => {
     await el.updateComplete;
     const note = () =>
       root(el).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=note]")!;
-    expect(note().error).toBe(t("adjust.note_required"));
+    expect(note().error).toBe(EMPTY_REQUIRED);
     const fillNote = async (value: string) => {
       await note().updateComplete;
       await userEvent.fill(page.elementLocator(note().shadowRoot!.querySelector("input")!), value);
@@ -6403,9 +6418,7 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     expect(amountField(el).value).toBe("");
     nextButton(el).click();
     await el.updateComplete;
-    expect(amountField(el).error).toBe(
-      t("bill_refund.amount_invalid").replace("{amount}", "€47.00"),
-    );
+    expect(amountField(el).error).toBe(EMPTY_REQUIRED);
     expect(nextButton(el).disabled).toBe(true);
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
