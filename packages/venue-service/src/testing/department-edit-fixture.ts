@@ -1,5 +1,11 @@
 import { LitElement, html, nothing } from "lit";
-import { applyTokens, draftScopeFor, LeaveController, type DraftScope } from "@waitron/ui";
+import {
+  applyTokens,
+  draftScopeFor,
+  EMPTY_REQUIRED,
+  LeaveController,
+  type DraftScope,
+} from "@waitron/ui";
 import { property } from "lit/decorators.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { type DashboardRequest } from "@waitron/dashboard-kit";
@@ -223,7 +229,7 @@ export class ReceiptEditorStub extends LitElement {
   descriptionRefusal?: string;
   descriptionSaves: string[] = [];
   descriptionProblem(value: string) {
-    if (!value.trim()) return "Description required";
+    if (!value.trim()) return EMPTY_REQUIRED;
     return value.length > 500 ? "Description invalid" : "";
   }
   protected override firstUpdated() {

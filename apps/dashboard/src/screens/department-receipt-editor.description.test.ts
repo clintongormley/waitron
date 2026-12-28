@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -31,14 +32,14 @@ it("offers no description when the installation does not require one", async () 
   expect(el.savedOperationDescription).toBeUndefined();
 });
 it.each([
-  ["", "venue_settings.required"],
-  [" ", "venue_settings.required"],
+  ["", null],
+  [" ", null],
   ["a".repeat(501), "venue_settings.invalid"],
   ["Sale\u0001service", "venue_settings.invalid"],
   ["Sale\u007fservice", "venue_settings.invalid"],
 ] as const)("judges description case %# as %s", async (value, key) => {
   const { el } = await mountReceiptEditor();
-  expect(el.descriptionProblem(value)).toBe(t(key));
+  expect(el.descriptionProblem(value)).toBe(key ? t(key) : EMPTY_REQUIRED);
 });
 it("accepts a 500-character description", async () => {
   const { el } = await mountReceiptEditor();

@@ -147,7 +147,7 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         deviceId: null,
         settingsHref:
           "/venue-operations/department/deli/view/tables" + back + "%2Fzone%2Fdeli-room",
-        floorPlanHref: "/floor-plans",
+        floorPlanHref: "/venue-operations/department/deli/view/floor-plans",
       },
       {
         id: "room",

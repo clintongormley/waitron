@@ -81,7 +81,9 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
         devices,
         deviceId,
         settingsHref: `${departmentPath(department.id, "tables")}?back=${encodeURIComponent(`${PAGE}/zone/${encodePathSegment(id)}`)}`,
-        floorPlanHref: plan ? layoutPath(plan.id, id, PAGE) : "/floor-plans",
+        floorPlanHref: plan
+          ? layoutPath(plan.id, id, PAGE)
+          : departmentPath(department.id, "floor-plans"),
       };
     }),
   };

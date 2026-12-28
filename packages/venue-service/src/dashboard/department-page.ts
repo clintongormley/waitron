@@ -81,7 +81,7 @@ export class DepartmentPage extends LitElement {
     if (!(await form?.requestLeave(reason)) || this.dismissed || !form?.isConnected) return false;
     this.dismissed = true;
     await this.updateComplete;
-    this.emit("closed", form.departmentId);
+    this.emit(reason === "navigation" ? "show-departments" : "closed", form.departmentId);
     return true;
   }
   private emit(name: string, id: string) {

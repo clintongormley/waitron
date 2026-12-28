@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { isValidEmail, untranslatedLanguages, type DepartmentReceiptWrite } from "@waitron/shared";
 import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   fieldFeedbackStyles,
   FormFeedback,
@@ -223,7 +224,7 @@ export class DepartmentReceiptEditor extends LitElement {
       : undefined;
   }
   descriptionProblem(value: string): string {
-    if (!value.trim()) return t("venue_settings.required");
+    if (!value.trim()) return EMPTY_REQUIRED;
     return value.length > 500 ||
       Array.from(value).some(
         (character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,

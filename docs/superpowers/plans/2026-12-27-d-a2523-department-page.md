@@ -235,6 +235,33 @@ files:
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
 
+## Department links and required fields
+
+The watcher separated these fixes from 3a on 28 December at 18:24.
+From Table QR codes, open Table service in the selected department.
+The watcher clarified at 19:34 that Departments opens the list, while Save
+and Cancel return to the QR zone. Check both destinations in the shell.
+If there is no plan, open that department’s Floor plans tab. Link existing plans
+to their editor. Table QR codes stays hidden. #7671 already marked empty
+required fields in red (DESIGN.md, Required). Lane P passed the Details
+pictures at c07961c85a. Its two cleanup requests remove the unused
+invoice prompt and use the same empty field marker for zone rows.
+
+Land-check:
+product: 5-10
+tests: 8-28
+files:
+- packages/dashboard-kit/src/contract.ts
+- packages/venue-service/src/dashboard/department-page.ts
+- packages/venue-service/src/dashboard/venue-departments-shell*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/venue-settings*.ts
+- apps/dashboard/src/screens/department-receipt-editor*
+- packages/venue-service/src/dashboard/department-settings.ts
+- packages/venue-service/src/dashboard/table-codes*
+- packages/venue-service/src/testing/department-edit-fixture.ts
+- docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
+
 ## Slice 3a · Stored phone rules and box enforcement
 
 **PR first line — Rebuild the core starting database.** This is the only rebuild. Go-live transfer requires watcher review as fiscal work. Remove department `order_start` and obsolete zone ordering, require zone service in `floor-zones.ts`. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five checks in `.claude/rules/data.md:396–403`. Count generated files separately.

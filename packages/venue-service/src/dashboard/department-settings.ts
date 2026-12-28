@@ -669,7 +669,7 @@ export class DepartmentSettings extends LitElement {
           : EMPTY_REQUIRED;
     return {
       ...(this.draft && zone.missingZoneFields(this.draft.zones, this.baseline!.zones)
-        ? { zones: t("venue.field_required") }
+        ? { zones: EMPTY_REQUIRED }
         : {}),
       ...(this.draft?.name.trim() ? {} : { name: EMPTY_REQUIRED }),
       ...(description ? { operationDescription: description } : {}),

@@ -5,7 +5,6 @@ export const basqueVenueSettings = {
   "venue.time_zone_confirm": "Salmentak geldirik daude lokalaren ordu-eremua berretsi arte.",
   "venue.time_zone_restart":
     "Ordu-eremua gorde da. Kargatu berriro orria sistema berrabiarazitakoan.",
-  "venue_settings.required": "Idatzi fakturetan agertuko den eragiketaren deskribapena.",
   "venue_settings.invalid":
     "Ez da deskribapena onartu. Gehienez 500 karaktere izan ditzake eta ez da kontrol-karaktererik onartzen.",
   "venue_settings.fix_on_details":
