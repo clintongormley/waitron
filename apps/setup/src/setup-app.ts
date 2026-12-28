@@ -1282,6 +1282,10 @@ export class SetupApp extends LitElement {
     const from = changed.get("screen") as Screen | undefined;
     if (from !== this.screen) diag.record("info", "nav", { screen: this.screen });
     if (this.screen !== "connect") this.#recoveryJoin = false;
+    else if (from === "restore" || from === "restore-bucket" || from === "cloud-restore") {
+      this.#recoveryJoin = true;
+      this.#connectBackScreen = "role";
+    }
     if (
       !["role", "restore", "restore-bucket", "cloud-restore", "provisioning"].includes(this.screen)
     )

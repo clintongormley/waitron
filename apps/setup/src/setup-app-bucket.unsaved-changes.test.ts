@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { leaveCoordinatorFor, type WtInput } from "@waitron/ui";
 import { SetupApp, type Screen } from "./setup-app.js";
+import { dispatchSetupGoto } from "./events.js";
 import type { SetupApi } from "./api/client.js";
 import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
 import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-changes.js";
@@ -103,6 +104,24 @@ describe("setup bucket restore unsaved changes", () => {
       expect(leaveCoordinatorFor(el)!.isDirty([el])).toBe(true);
     },
   );
+  it("Spare focuses the join page only after discarding the backup draft", async () => {
+    const { el, form } = await mount();
+    await edit(form);
+    dispatchSetupGoto(form, "connect");
+    await expect.poll(() => warning(el).open).toBe(true);
+    await choose(el, "keep");
+    expect(screen(el)).toBe("restore-bucket");
+    expect(folder(form).value).toBe("restaurant/new-folder");
+    dispatchSetupGoto(form, "connect");
+    await expect.poll(() => warning(el).open).toBe(true);
+    await choose(el, "discard");
+    await expect.poll(() => screen(el)).toBe("connect");
+    expect(folder(form).value).toBe("");
+    const root = el.shadowRoot!.querySelector("setup-connect-screen")!.shadowRoot!;
+    expect(root.activeElement).toBe(root.querySelector("h1"));
+    root.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await expect.poll(() => screen(el)).toBe("role");
+  });
   it("clean Back is direct", async () => {
     const { el, form } = await mount();
     expect(unload()).toBe(false);
