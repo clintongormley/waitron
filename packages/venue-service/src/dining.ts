@@ -67,11 +67,8 @@ export function diningStartOf(
   source?: "basket",
 ): DiningStart | null {
   if (!takeawayVat) return null;
-  if (zone.orderStart === "table")
-    return {
-      policy: source === "basket" && zone.dining === "till_choice" ? "till_choice" : "eat_in",
-      startsAs: "eat_in",
-    };
+  if (zone.orderStart === "table" && source !== "basket")
+    return { policy: "eat_in", startsAs: "eat_in" };
   if (zone.dining !== "till_choice") return { policy: zone.dining, startsAs: zone.dining };
   return { policy: "till_choice", startsAs: zone.diningStartsAs };
 }

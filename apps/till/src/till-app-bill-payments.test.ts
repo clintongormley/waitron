@@ -2926,7 +2926,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(recordSale.mock.calls[0]![8]).toBe("takeaway");
   });
 
-  it("pays a table bill the bills read does not list as the zone starts a new order (A1522)", async () => {
+  it("uses eat-in for an unlisted table bill even when room baskets start takeaway", async () => {
     const recordSale = vi.fn().mockResolvedValue(invoiceOf("120.00"));
     const takeawayZone = {
       ...offers,
@@ -2944,7 +2944,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     (el as unknown as { partyBills: unknown[] }).partyBills = [];
     emit(order, "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
-    expect(recordSale.mock.calls[0]![8]).toBe("takeaway");
+    expect(recordSale.mock.calls[0]![8]).toBe("eat_in");
   });
 
   it.each(["open", "placed"] as const)(

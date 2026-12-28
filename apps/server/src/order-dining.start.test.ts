@@ -311,11 +311,11 @@ describe("the way a zone's offers say a new order starts", () => {
     },
   );
 
-  it("a room basket starts eat-in and offers the choice at Pay", async () => {
+  it("a room basket follows the department and offers the choice at Pay", async () => {
     await departmentsSell("till_choice", "takeaway");
     expect(await contextDining(tables.zoneId)).toEqual({
       policy: "till_choice",
-      startsAs: "eat_in",
+      startsAs: "takeaway",
     });
   });
 

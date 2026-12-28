@@ -53,7 +53,7 @@ import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-documen
 import { applyAdjustment } from "./adjustments-apply.js";
 
 import { completeBillPayment } from "./bill-payment-settlement.js";
-import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
+import { departments } from "@waitron/venue-service";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { CONTACT_SEPARATOR, receiptFigures } from "./receipt-facts.js";
 import { formatMoney } from "./receipt-money.js";
@@ -1238,14 +1238,11 @@ describe("the theme's logo on the A4 invoice", () => {
 
 describe("a takeaway sale's A4 invoice", () => {
   async function paidBill(dining: "eat_in" | "takeaway"): Promise<string> {
-    await withTransaction(suite.db, async (tx) => {
-      for (const { id } of await tx
-        .select({ id: departments.id })
-        .from(departments)
-        .where(eq(departments.active, true)))
-        await setDepartmentSalePolicyField(tx, id, "dining", dining);
-    });
-    const { billId } = await billWith(venue, [{ name: "Burger" }]);
+    const { billId } = await billWith(
+      venue,
+      [{ name: "Burger" }],
+      dining === "takeaway" ? { dining } : {},
+    );
     const [order] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
     await setOrderInvoiceChoice(suite.db, venue.backend, venue.cfg, billId, {
       revision: order!.revision,

@@ -34,7 +34,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import "./service-settings-fields.js";
+import { offersDiningStart } from "./service-settings-fields.js";
 import "./departments-list.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
@@ -46,29 +46,8 @@ import type {
 } from "./client.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
-import { effectiveOrderStart, type OrderStart } from "../zone-order-start.js";
 import { zonePath } from "./zone-paths.js";
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
-export function offersDining(
-  model: VenueServiceView | undefined,
-  departmentId: string,
-  draftStart?: OrderStart,
-) {
-  return (
-    !!model?.takeawayVat &&
-    model.zones.some(
-      (zone) =>
-        zone.departmentId === departmentId &&
-        zone.active !== false &&
-        (draftStart === undefined
-          ? zone.serviceMode !== "table_tab"
-          : effectiveOrderStart(
-              model.salePolicies.zones.find((policy) => policy.zoneId === zone.id)?.orderStart,
-              draftStart,
-            ) === "counter"),
-    )
-  );
-}
 export function offeredDepartmentTabs(
   model: VenueServiceView | undefined,
   departmentId: string,
@@ -711,7 +690,10 @@ export class DepartmentSettings extends LitElement {
     };
   }
   private get showsDining() {
-    return offersDining(this.model, this.departmentId, this.draft?.orderStart);
+    return !!this.model?.takeawayVat;
+  }
+  private get showsDiningStart() {
+    return offersDiningStart(this.model, this.departmentId, this.draft?.orderStart);
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
@@ -794,7 +776,8 @@ export class DepartmentSettings extends LitElement {
       ? rest
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
     if (!this.showsDining) delete submitted.dining;
-    if (submitted.dining !== "till_choice") delete submitted.diningStartsAs;
+    if (!this.showsDiningStart || submitted.dining !== "till_choice")
+      delete submitted.diningStartsAs;
     const description =
       operationDescription !== undefined &&
       operationDescription !== this.baseline!.operationDescription
@@ -1104,6 +1087,7 @@ export class DepartmentSettings extends LitElement {
               .value=${{ ...draft }}
               .errors=${serviceErrors}
               .takeawayVat=${this.showsDining}
+              .showDiningStart=${this.showsDiningStart}
               ?disabled=${disabled}
               @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
                 e.stopPropagation();

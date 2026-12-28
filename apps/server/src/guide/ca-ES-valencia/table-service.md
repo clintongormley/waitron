@@ -1716,8 +1716,8 @@ Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un
 ## Ven menjar per a menjar ací o per a emportar {#eat-here-or-take-away}
 
 Si el menjar per a emportar té un IVA diferent, obri la pestanya **Servei** del departament en
-el tauler. En els departaments amb **Taulell**, **Modalitat de venda** oferix **Per menjar ací**,
-**Per emportar** o **Es tria al terminal**. Amb **Es tria al terminal**, **Opció inicial** fixa
+el tauler. **Modalitat de venda** oferix **Per menjar ací**,
+**Per emportar** o **Es tria al terminal**. Si el departament té **Taulell** i tries **Es tria al terminal**, **Opció inicial** fixa
 l’opció inicial de les comandes del taulell. Les comandes obertes conserven la tria.
 
 En el **Taulell**, tria **Per a menjar ací** o **Per a emportar** quan prems **Cobra**, fins i tot

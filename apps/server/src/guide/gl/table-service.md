@@ -1749,8 +1749,8 @@ escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
 ## Vender comida para comer aquí ou para levar {#eat-here-or-take-away}
 
 Se a comida para levar ten un IVE distinto, abre a lapela **Servizo** do departamento no panel
-de control. Nos departamentos con **Mostrador**, **Modalidade de venda** ofrece **Para tomar no
-local**, **Para levar** ou **Escóllese no punto de venda**. Con **Escóllese no punto de venda**,
+de control. **Modalidade de venda** ofrece **Para tomar no
+local**, **Para levar** ou **Escóllese no punto de venda**. Se o departamento ten **Mostrador** e escolles **Escóllese no punto de venda**,
 **Opción inicial** determina como comezan os pedidos de mostrador. Os pedidos abertos conservan
 a súa modalidade.
 

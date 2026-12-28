@@ -6292,13 +6292,28 @@ describe("eaten here or taken away", () => {
     expect(label(el)).toBe("Take away");
   });
 
-  it("labels an eat-in bill whose department now sells taken away as Eat here", async () => {
+  it("leaves no label on a table bill in a takeaway department", async () => {
     const { el } = await mount({
       dining: "eat_in",
       diningChoice: "none",
       diningStart: { policy: "takeaway", startsAs: "takeaway" },
     });
-    expect(label(el)).toBe("Eat here");
+    expect(label(el)).toBeUndefined();
+  });
+
+  it("extends the takeaway strip to both edges of the wide order column", async () => {
+    const before = [window.innerWidth, window.innerHeight] as const;
+    await page.viewport(1280, 844);
+    try {
+      const { el } = await mount({ wide: true, dining: "takeaway", diningChoice: "none" });
+      const pane = el.shadowRoot!.querySelector(".columns .draft-pane")!;
+      const left = pane.getBoundingClientRect().left + pane.clientLeft;
+      const strip = el.shadowRoot!.querySelector(".order-lead")!.getBoundingClientRect();
+      expect(pane.clientWidth).toBeGreaterThan(0);
+      expect([strip.left, strip.right]).toEqual([left, left + pane.clientWidth]);
+    } finally {
+      await page.viewport(...before);
+    }
   });
 
   it.each(["light", "dark"] as const)(

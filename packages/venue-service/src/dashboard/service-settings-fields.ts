@@ -1,10 +1,11 @@
+import type { VenueServiceView } from "./client.js";
+import { effectiveOrderStart, type OrderStart } from "../zone-order-start.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
-import { effectiveOrderStart } from "../zone-order-start.js";
 import { t } from "./strings.js";
 
 export interface ServiceSettingsValue {
@@ -16,6 +17,27 @@ export interface ServiceSettingsValue {
   diningStartsAs?: Dining;
 }
 type Field = keyof ServiceSettingsValue;
+
+export function offersDiningStart(
+  model: VenueServiceView | undefined,
+  departmentId: string,
+  draftStart?: OrderStart,
+) {
+  return (
+    !!model?.takeawayVat &&
+    model.zones.some(
+      (zone) =>
+        zone.departmentId === departmentId &&
+        zone.active !== false &&
+        (draftStart === undefined
+          ? zone.serviceMode !== "table_tab"
+          : effectiveOrderStart(
+              model.salePolicies.zones.find((policy) => policy.zoneId === zone.id)?.orderStart,
+              draftStart,
+            ) === "counter"),
+    )
+  );
+}
 
 @customElement("dashboard-service-settings-fields")
 export class ServiceSettingsFields extends LitElement {
@@ -38,6 +60,7 @@ export class ServiceSettingsFields extends LitElement {
   @property({ attribute: false }) errors: Partial<Record<Field, string>> = {};
   @property({ type: Boolean }) disabled = false;
   @property({ attribute: false }) takeawayVat = false;
+  @property({ attribute: false }) showDiningStart = true;
 
   #change<K extends Field>(event: Event, field: K, value: ServiceSettingsValue[K]) {
     event.stopPropagation();
@@ -82,7 +105,7 @@ export class ServiceSettingsFields extends LitElement {
       { value: "till_choice", label: t("venue.dining_till_choice") },
     ])}
     ${
-      this.value.dining === "till_choice"
+      this.showDiningStart && this.value.dining === "till_choice"
         ? this.#choice("diningStartsAs", t("venue.dining_starts_as"), [
             { value: "eat_in", label: t("venue.dining_starts_eat_in") },
             { value: "takeaway", label: t("venue.dining_takeaway") },

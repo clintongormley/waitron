@@ -169,8 +169,8 @@ it.each([
   ["named Counter", "10.00", true],
 ] as const)("files %s VAT at %s on placement (part paid %s)", async (destination, rate, paid) => {
   await takeawayRates(venue, { Octopus: "4.00" });
-  await departmentsSell("takeaway");
   const counter = destination === "named Counter";
+  await departmentsSell(counter ? "eat_in" : "takeaway");
   const seated = destination === "open bill" ? await seatedWith(venue) : null;
   const id = randomUUID();
   const lines = [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }];
@@ -185,6 +185,7 @@ it.each([
   });
   expect(diningOf(id)).toBe(counter ? "eat_in" : "takeaway");
   if (paid) await takeCashContribution(venue, id, "1.00");
+  if (counter) await departmentsSell("takeaway");
   const tableId = counter
     ? null
     : (seated?.tableId ??

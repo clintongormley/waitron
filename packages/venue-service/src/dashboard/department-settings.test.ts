@@ -1811,7 +1811,7 @@ it.each([
   const { el } = await mount(view);
   await selectDepartmentTab(el, "service");
   await chooseDining(el, "orderStart", to);
-  expect(diningBox(el, "dining")?.value).toBe(to === "counter" ? "till_choice" : undefined);
+  expect(diningBox(el, "dining")?.value).toBe("till_choice");
   expect(diningBox(el, "diningStartsAs")?.value).toBe(to === "counter" ? "takeaway" : undefined);
 });
 
@@ -1886,7 +1886,7 @@ it("draws a department's stored way of selling", async () => {
   expect(diningBox(el, "diningStartsAs")).toBeNull();
 });
 
-it("hides both dining choices when the only counter belongs to another department", async () => {
+it("shows only How it sells when the only counter belongs to another department", async () => {
   const view = structuredClone(model);
   view.takeawayVat = true;
   view.zones = view.zones.filter((zone) => zone.id !== "z1");
@@ -1900,12 +1900,12 @@ it("hides both dining choices when the only counter belongs to another departmen
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
   expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
-  expect.soft(diningBox(el, "dining")).toBeNull();
+  expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
   expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");
   save(el).click();
   await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.body).not.toHaveProperty("dining");
+  expect(writes[0]!.body).toHaveProperty("dining", "till_choice");
   expect(writes[0]!.body).not.toHaveProperty("diningStartsAs");
 });
 

@@ -1628,8 +1628,8 @@ there. You keep your edits on the other tabs.
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
 Where takeaway food attracts a different VAT rate, open the department’s **Service** tab in the
-Dashboard. For departments with a **Counter**, **How it sells** offers **Eaten in**, **Taken
-away** or **Chosen on the till**. With **Chosen on the till**, **Starts as** sets the default
+Dashboard. **How it sells** offers **Eaten in**, **Taken
+away** or **Chosen on the till**. If the department has a **Counter** and you choose **Chosen on the till**, **Starts as** sets the default
 for Counter orders. Open orders keep their original choice.
 
 At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for

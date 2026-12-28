@@ -48,7 +48,7 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-surface);
   }
 
-  .screen:not(.columns) .order-lead {
+  .screen .order-lead {
     margin-inline: calc(-1 * var(--order-pane-inset));
     padding-inline: ${WIDE_ORDER_INLINE};
   }

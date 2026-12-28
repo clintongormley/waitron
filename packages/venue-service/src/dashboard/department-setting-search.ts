@@ -1,10 +1,10 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
 import { encodePathSegment } from "@waitron/ui";
+import { offersDiningStart } from "./service-settings-fields.js";
 import { VenueServiceApi } from "./client.js";
 import {
   departmentSettingFields,
   offeredDepartmentTabs,
-  offersDining,
   offersReceiptEditor,
 } from "./department-settings.js";
 
@@ -20,7 +20,7 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
       const departments = model.departments.filter(
         (row) =>
           row.active &&
-          (!field.requiresTakeawayVat || offersDining(model, row.id)) &&
+          (!field.requiresTakeawayVat || model.takeawayVat) &&
           offeredDepartmentTabs(model, row.id).includes(field.tab),
       );
       const first = departments[0];
@@ -39,6 +39,7 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         field.name === "diningStartsAs"
           ? departments.filter(
               (row) =>
+                offersDiningStart(model, row.id) &&
                 model.salePolicies.departments.find((policy) => policy.departmentId === row.id)
                   ?.dining === "till_choice",
             )

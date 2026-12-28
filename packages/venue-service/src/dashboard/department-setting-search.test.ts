@@ -126,10 +126,10 @@ it("finds How it sells only where takeaway VAT applies, and Starts as only in de
     model.zones.find((zone) => zone.id === "z1")!,
     { active: false },
   );
-  expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d2"]);
+  expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d1", "d2"]);
   expect(await resolve("diningStartsAs", ctx)).toEqual([]);
   model.zones = model.zones.filter((zone) => zone.id !== "z1");
   model.salePolicies.zones = model.salePolicies.zones.filter((zone) => zone.zoneId !== "z1");
-  expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d2"]);
+  expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d1", "d2"]);
   expect(await resolve("diningStartsAs", ctx)).toEqual([]);
 });

@@ -129,14 +129,18 @@ const ICED_TEA_AT_ZERO = [{ rate: "0.00", base: "1.80", tax: "0.00" }];
 
 const EXPECTED_RATES: Record<Dining, number[]> = { takeaway: [2100, 400], eat_in: [1000, 1000] };
 
-it("files a new table bill at eat-in rates in a takeaway department", async () => {
+async function fixedDepartment(policy: Dining) {
   const departmentId = await departmentOf(venue, tables.zoneId);
-  await inTx(venue, (tx) => setDepartmentSalePolicyField(tx, departmentId, "dining", "takeaway"));
+  await inTx(venue, (tx) => setDepartmentSalePolicyField(tx, departmentId, "dining", policy));
   onTestFinished(async () => {
     await inTx(venue, (tx) =>
       setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice"),
     );
   });
+}
+
+it("files a new table bill at eat-in rates in a takeaway department", async () => {
+  await fixedDepartment("takeaway");
   const tabId = await tab(undefined, [menu.cola, menu.cheeseBoard]);
   await issueOrderInvoice(
     {
@@ -153,24 +157,33 @@ it("files a new table bill at eat-in rates in a takeaway department", async () =
 });
 
 it.each([
-  ["takeaway", 2100],
-  ["eat_in", 1000],
-] as const)("files a cola paid without a table in a dining room as %s", async (dining, rate) => {
+  ["takeaway", undefined, "takeaway"],
+  ["eat_in", undefined, "eat_in"],
+  ["till_choice", "takeaway", "takeaway"],
+  ["till_choice", "eat_in", "eat_in"],
+] as const)("files a room basket %s / %s as %s", async (policy, dining, expected) => {
+  if (policy !== "till_choice") await fixedDepartment(policy);
+  const url = `/api/service-zones/${tables.zoneId}/offers`;
+  const offers = await send(venue.app, venue.cookie, "GET", url);
+  const start = (offers.json.context as { dining: { startsAs: Dining } }).dining;
   const id = randomUUID();
   const sold = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
     submissionId: randomUUID(),
     kind: "share",
     shareOf: 1,
     method: "cash",
-    tendered: "1.80",
-    dining,
+    tendered: "5.80",
+    dining: dining ?? start.startsAs,
     basket: {
       zoneId: tables.zoneId,
-      lines: [{ menuItemId: tables.offerFor(menu.cola), quantity: "1" }],
+      lines: [menu.cola, menu.cheeseBoard].map((item) => ({
+        menuItemId: tables.offerFor(item),
+        quantity: "1",
+      })),
     },
   });
   expect(sold).toMatchObject({ status: 200 });
-  expect(filedRates(id)).toEqual([rate]);
+  expect(filedRates(id)).toEqual(EXPECTED_RATES[expected]);
 });
 
 describe("a parked order paid whole", () => {

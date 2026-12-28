@@ -85,6 +85,11 @@ and using the Counter’s Pay and Send question in tests, allowing 80 more test 
 when first placed on its own and hiding the choice on an unplaced room basket.
 Allow about 10 more product and 25 more test lines.
 
+28 December, 03:08 · The watcher replaced the 23:10 Dashboard decision. Show **How it sells**
+wherever takeaway VAT applies. Only **Starts as** needs a Counter. A basket paid without a
+table follows the department, even in a dining room. Hide **Eat here** on tables and extend
+the **Take away** strip across the wide order column. Allow 40 more product and 60 more test lines.
+
 **PR first line — New table orders now charge eat-in VAT even in Take-away departments. Tables lose the Take away switch.**
 
 - [ ] **Reuse** the effective zone service in `dining.ts` to start every fresh table bill eat-in, including a second bill. Whole transfers retain the stored choice (`docs/backlog/till.md:1623–24`). Splits copy the source choice (`working-order-open.ts:185–198,232–235`) so splitting a bill does not reprice its dishes. Bills already open as takeaway stay takeaway through later rounds and payment. Never change issued receipts. Keep `order.dining_differs` for moves of dishes and merges between eat-in and takeaway bills.
