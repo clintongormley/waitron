@@ -6,6 +6,8 @@ import {
   mountInShadowRoot,
   cleanup,
   expectRowMenusOnScreen,
+  loadPhoneFont,
+  PHONE_FONT,
   host,
 } from "@waitron/ui/src/test-helpers.js";
 import type { WtDataTable } from "@waitron/ui/src/components/wt-data-table.js";
@@ -452,11 +454,17 @@ describe("department list", () => {
         zones: [zonePolicy("z1", "table", null)],
       },
     });
+    const font = await loadPhoneFont();
+    onTestFinished(() => {
+      document.fonts.delete(font);
+    });
     host.style.width = "244px";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
     await vi.waitFor(() => expect(table(el).hasAttribute("phone-rows")).toBe(true));
     const department = find(el, '[data-row-key="department:d1"]')!;
     const zone = find(await details(el.model), '[data-row-key="zone:z1"]')!;
     host.style.width = "244px";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
     const linkDrop = (row: Element) => {
       const note = row.querySelector('[part="setup-issue"]')!.getBoundingClientRect();
       const link = row.querySelector('[part~="setup-issue"] a')!.getBoundingClientRect();
