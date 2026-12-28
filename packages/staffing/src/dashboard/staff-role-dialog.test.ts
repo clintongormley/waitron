@@ -229,8 +229,12 @@ describe("staff-role dialog", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("shows the error on opening a role with no places and clears it on Everywhere", async () => {
+  it("marks a stored role with no places only after Save and clears it on Everywhere", async () => {
     await mount({ ...waiter, worksIn: [] });
+    expect(field("wt-combobox", "places").error).toBe("");
+    await typeName("Host");
+    expect(save().disabled).toBe(false);
+    await press();
     expect(field("wt-combobox", "places").error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);

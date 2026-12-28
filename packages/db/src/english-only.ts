@@ -210,10 +210,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   ...PACKAGE_FIXTURE_KEEPS,
   ...TILL_SCREEN_KEEPS,
   ...TILL_WIDGETS_KEEPS,
-  "packages/bookings/src/dashboard/booking-form.validation.test.ts": {
-    reason: "Spanish booking validation messages",
-    findings: 3,
-  },
   "packages/dashboard-kit/src/alert-messages.test.ts": {
     reason: "translated alert fallback and localised time zone names",
     findings: 3,
