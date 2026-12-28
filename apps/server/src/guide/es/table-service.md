@@ -405,7 +405,7 @@ Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver hast
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. También para **Fuera de Waitron**, si envías tú la propina. El historial conserva tanto la propina como la devolución.
 
-Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina.
+Abre una fila **Pagado de más** para devolver el importe extra o dejarlo de propina. **Devolver** también abarca los pagos con su propio ticket o factura, como el de una reserva, y el documento corregido se imprime o se envía por correo; de propina solo se puede dejar el resto. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** antes de pulsar **Devolver**.
 
 Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
 
