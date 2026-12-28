@@ -73,6 +73,13 @@ it("opening is quiet, shows unread destination, and requires preview before a ne
   expect(request.mock.calls[1]![2]).toMatchObject({ source: "installed", operation: "check" });
   expect(q(panel, "diagnosis-check").disabled).toBe(false);
 });
+it("says a box needs no certificate only where it may not use one", async () => {
+  const sentence = "it needs no certificate";
+  const practice = await mountDiagnosis({ savedCard: { ...savedCard, practice: true } });
+  expect(practice.panel.shadowRoot!.textContent).not.toContain(sentence);
+  const demo = await mountDiagnosis({ savedCard: { ...savedCard, filing: false } });
+  expect(demo.panel.shadowRoot!.textContent).toContain(sentence);
+});
 it.each(["en", "es"])(
   "renders observed HTTP separately from cause and explicit safe copy in %s",
   async (lang) => {

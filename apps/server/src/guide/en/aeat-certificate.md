@@ -1,7 +1,7 @@
 # Choose a certificate that setup can use
 
 For a live Spanish venue, choose your `.pfx` or `.p12` certificate file and enter the passphrase
-you used when exporting it. Demo and Preparation do not ask for this certificate.
+you used when exporting it. Setup does not ask for it in Demo or Preparation.
 
 ## Check your venue details {#venue-details}
 
@@ -38,7 +38,9 @@ If setup stops during activation, follow [the recovery steps](backup-recovery.md
 
 ## Retry a check in Venue settings {#dashboard-check}
 
-Open **Venue settings → Business** to replace the certificate. If asked when you install a replacement, [confirm your sign-in](staff.md#account-access).
+Open **Venue settings → Business** to install or replace the certificate. If asked when you install it, [confirm your sign-in](staff.md#account-access).
+
+On a Preparation box you can install it at any time; practice sales are never sent to the tax agency.
 
 If the certificate details fail to load after a replacement, select **Try again** to read the saved certificate without installing it again.
 

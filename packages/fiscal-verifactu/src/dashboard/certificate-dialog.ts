@@ -233,9 +233,10 @@ export class AeatCertificateDialog extends LitElement {
 
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
+    const first = this.revision === null;
     return html`<wt-dialog
       open
-      heading=${t("aeat_certificate.dialog.title")}
+      heading=${t(first ? "aeat_certificate.install" : "aeat_certificate.dialog.title")}
       .dismissible=${!this.busy}
       .beforeClose=${this.#beforeClose}
       @keydown=${(event: KeyboardEvent) => {
@@ -244,7 +245,11 @@ export class AeatCertificateDialog extends LitElement {
       }}
     >
       <div class="form">
-        <p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>
+        ${
+          first || this.savedCard?.practice
+            ? nothing
+            : html`<p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>`
+        }
         ${this.#fields.render({
           busy: this.busy || this.diagnosing,
           pressed: this.feedback.attempted,

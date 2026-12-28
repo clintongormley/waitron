@@ -1,7 +1,8 @@
 # Tria un certificat que puguis fer servir durant la configuració
 
 Per a un local d’Espanya en mode real, tria el fitxer del certificat `.pfx` o `.p12` i escriu la
-contrasenya que vas fer servir en exportar-lo. Ni Demostració ni Preparació et demanen el certificat.
+contrasenya que vas fer servir en exportar-lo. La configuració no te’l demana ni a Demostració
+ni a Preparació.
 
 ## Revisa les dades del local {#venue-details}
 
@@ -42,8 +43,11 @@ Si la configuració s’atura durant l’activació, segueix [els passos de recu
 
 ## Repeteix la comprovació a Ajustos del local {#dashboard-check}
 
-Obre **Ajustos del local → Negoci** per substituir el certificat. Si se’t demana en
-instal·lar-ne un altre, [confirma l’inici de sessió](staff.md#account-access).
+Obre **Ajustos del local → Negoci** per instal·lar o substituir el certificat. Si se’t demana en
+instal·lar-lo, [confirma l’inici de sessió](staff.md#account-access).
+
+En un servidor de preparació pots instal·lar-lo quan vulguis. Les vendes de pràctica no s’envien
+mai a l’Agència Tributària.
 
 Si després del canvi no es carreguen les dades del certificat, tria **Torna-ho a provar** per
 llegir el certificat desat sense haver de tornar a instal·lar-lo.

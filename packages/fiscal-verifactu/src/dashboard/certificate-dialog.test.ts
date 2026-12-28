@@ -171,6 +171,26 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(pass.compareDocumentPosition(guides) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it.each([
+    ["live", {}],
+    ["Preparation", { practice: true as const }],
+  ])(
+    "titles a first certificate Install certificate and says nothing more (%s)",
+    async (_, box) => {
+      const { dialog } = await open({
+        reads: [async () => view({ revision: null, installed: null, ...box })],
+      });
+      expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe("Install certificate");
+      expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+    },
+  );
+
+  it("keeps the title and drops the first line for a replacement in Preparation", async () => {
+    const { dialog } = await open({ reads: [async () => view({ practice: true })] });
+    expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe("Replace AEAT certificate");
+    expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
+  });
+
   it("asks for no certificate type: the server reads it from the file", async () => {
     const { dialog } = await open({});
     expect(dialog.shadowRoot!.querySelector("wt-combobox")).toBeNull();
@@ -369,19 +389,19 @@ describe("dashboard-aeat-certificate-dialog", () => {
       "unreachable",
       { outcome: "refused", reason: "unreachable" },
       "bottom",
-      "Waitron could not reach AEAT. The current certificate is unchanged.",
+      "Waitron could not reach AEAT.",
     ],
     [
       "E5 closed",
       { outcome: "refused", reason: "closed" },
       "bottom",
-      "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged.",
+      "AEAT closed the connection, so it may have refused this certificate.",
     ],
     [
       "AEAT's refusal page",
       { outcome: "refused", reason: "not_accepted" },
       "bottom",
-      "AEAT did not accept this certificate. The current certificate is unchanged.",
+      "AEAT did not accept this certificate.",
     ],
     [
       "AEAT's numbered refusal",
@@ -391,7 +411,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
-      "AEAT refused this certificate for B12345678 (4112). The current certificate is unchanged.",
+      "AEAT refused this certificate for B12345678 (4112).",
     ],
     [
       "a SOAP fault",
@@ -401,13 +421,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
         details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
-      "AEAT answered with an error: env:Client Codigo[4102].. The current certificate is unchanged.",
+      "AEAT answered with an error: env:Client Codigo[4102]..",
     ],
     [
       "an HTTP error",
       { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
       "bottom",
-      "AEAT answered with HTTP error 503. The current certificate is unchanged.",
+      "AEAT answered with HTTP error 503.",
     ],
     [
       "anything else",
@@ -614,17 +634,14 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it.each([
-    [
-      { outcome: "refused", reason: "not_accepted" },
-      "La AEAT no ha aceptado este certificado. El certificado actual no cambia.",
-    ],
+    [{ outcome: "refused", reason: "not_accepted" }, "La AEAT no ha aceptado este certificado."],
     [
       {
         outcome: "refused",
         reason: "aeat_refused",
         details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
-      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112). El certificado actual no cambia.",
+      "La AEAT ha rechazado este certificado para el NIF B12345678 (4112).",
     ],
   ] satisfies Array<[InstallAnswerView, string]>)(
     "says AEAT's refusal in Spanish (%o)",
@@ -845,8 +862,8 @@ describe("certificate check self-service choices", () => {
         const sentence =
           refusal.reason === "aeat_http"
             ? language === "en"
-              ? "AEAT answered with HTTP error 403. The current certificate is unchanged."
-              : "La AEAT ha respondido con el error HTTP 403. El certificado actual no cambia."
+              ? "AEAT answered with HTTP error 403."
+              : "La AEAT ha respondido con el error HTTP 403."
             : fallback;
         await vi.waitFor(() => expect(actions(dialog).error).toBe(sentence));
         expect(text(save(dialog))).toBe(t("aeat_certificate.dialog.save"));

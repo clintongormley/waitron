@@ -501,3 +501,89 @@ it("updates the match when Business details changes the tax ID", async () => {
   document.dispatchEvent(new Event("venue-identity-changed"));
   await expect.poll(() => rows(card)["Tax ID"]).toContain("does not match");
 });
+
+describe("the certificate card on a Preparation box", () => {
+  const practice = (installed: Partial<Installed> | null) =>
+    view(
+      installed === null
+        ? null
+        : {
+            source: "dashboard",
+            installedByName: "Marta Soler",
+            installedAt: "2026-12-16T10:20:00.000Z",
+            checkedAt: "2026-12-16T10:20:00.000Z",
+            lastAcceptedAt: null,
+            ...installed,
+          },
+      { practice: true },
+    );
+  const words = (card: AeatCertificateCard) => card.shadowRoot!.textContent;
+
+  it("says none is installed, and offers Install certificate and Diagnose connection", async () => {
+    const { card } = await mount(async () => practice(null));
+    expect(text(card, "[data-test=certificate-message]")).toBe("No certificate installed.");
+    expect(button(card)?.textContent?.trim()).toBe("Install certificate");
+    expect(text(card, "[data-test=certificate-diagnose]")).toBe("Diagnose connection");
+    expect(words(card)).not.toContain("iscal records");
+  });
+
+  it("ends its rows with when AEAT accepted the certificate, in English and Spanish", async () => {
+    const { card } = await mount(async () => practice({}));
+    expect(Object.entries(rows(card)).slice(-2)).toEqual([
+      ["Installed", "16 Dec 2026, 11:20 · Marta Soler"],
+      ["Accepted by AEAT", "16 Dec 2026, 11:20"],
+    ]);
+    expect(rows(card)).not.toHaveProperty("Last accepted filing");
+
+    setLocale("es");
+    const spanish = await mount(async () => practice({}));
+    expect(Object.entries(rows(spanish.card)).at(-1)).toEqual([
+      "Aceptado por la AEAT",
+      "16 dic 2026, 11:20",
+    ]);
+    expect(rows(spanish.card)).not.toHaveProperty("Último envío aceptado");
+  });
+
+  it("leaves the last row out when the certificate was never checked", async () => {
+    const { card } = await mount(async () => practice({ checkedAt: undefined }));
+    expect(Object.keys(rows(card)).at(-1)).toBe("Installed");
+  });
+
+  it("says AEAT accepted a certificate this card just installed", async () => {
+    const { card } = await mount(async () => practice({}));
+    button(card)!.click();
+    await card.updateComplete;
+    card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!.dispatchEvent(
+      new CustomEvent("aeat-certificate-installed", {
+        detail: { checkedAt: "2026-12-16T10:20:00.000Z" },
+      }),
+    );
+    await card.updateComplete;
+    expect(text(card, "[data-test=certificate-installed]")).toBe(
+      "Installed. AEAT accepted this certificate.",
+    );
+  });
+
+  it.each([
+    [{ daysLeft: 5, stage: "urgent" }, "This certificate expires in 5 days."],
+    [{ daysLeft: 1, stage: "urgent" }, "This certificate expires tomorrow at 01:30."],
+    [{ daysLeft: 0, stage: "urgent" }, "This certificate expires today at 01:30."],
+    [{ daysLeft: -3, stage: "expired" }, "This certificate expired on 25 Oct 2026."],
+  ] as Array<[Partial<Installed>, string]>)(
+    "says when the certificate expires and nothing of records that wait (%o)",
+    async (state, sentence) => {
+      const { card } = await mount(async () =>
+        practice({ validUntil: "2026-10-24T23:30:00.000Z", ...state }),
+      );
+      expect(text(card, "[data-test=certificate-status]")).toBe(sentence);
+      expect(button(card)?.getAttribute("variant")).toBe("primary");
+      expect(words(card)).not.toContain("iscal records");
+    },
+  );
+});
+
+it("draws no Accepted by AEAT row on a live box, though its answer carries the time", async () => {
+  const { card } = await mount(async () => view({ checkedAt: "2026-12-16T10:20:00.000Z" }));
+  expect(Object.keys(rows(card)).at(-1)).toBe("Last accepted filing");
+  expect(rows(card)).not.toHaveProperty("Accepted by AEAT");
+});

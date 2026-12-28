@@ -39,29 +39,41 @@ function remaining(c: Installed, timeZone: string): string {
   return t("aeat_certificate.days_left", { days: c.daysLeft });
 }
 
-function statusLine(c: Installed, timeZone: string): string {
+function urgentLine(c: Installed, timeZone: string): string {
+  if (c.daysLeft === 0) {
+    return t("aeat_certificate.urgent_today", { time: time(c.validUntil, timeZone) });
+  }
+  if (c.daysLeft === 1) {
+    return t("aeat_certificate.urgent_tomorrow", { time: time(c.validUntil, timeZone) });
+  }
+  return t("aeat_certificate.urgent", { days: c.daysLeft });
+}
+
+function statusLine(c: Installed, timeZone: string, practice: boolean): string {
   const date = day(c.validUntil, timeZone);
-  if (c.stage === "expired") return t("aeat_certificate.expired", { date });
+  if (c.stage === "expired") {
+    return t(practice ? "aeat_certificate.refused.expired" : "aeat_certificate.expired", { date });
+  }
   if (c.stage === "urgent") {
-    if (c.daysLeft === 0) {
-      return t("aeat_certificate.urgent_today", { time: time(c.validUntil, timeZone) });
-    }
-    if (c.daysLeft === 1) {
-      return t("aeat_certificate.urgent_tomorrow", { time: time(c.validUntil, timeZone) });
-    }
-    return t("aeat_certificate.urgent", { days: c.daysLeft });
+    const line = urgentLine(c, timeZone);
+    return practice ? line : `${line} ${t("aeat_certificate.urgent_waits")}`;
   }
   return t(`aeat_certificate.warning_${c.kind}`, { date });
 }
 
-function cardStatus(c: Installed, timeZone: string): { stage: string; text: string } | null {
+function cardStatus(
+  c: Installed,
+  { timeZone, practice }: CertificateCardView,
+): { stage: string; text: string } | null {
   if (c.notAcceptedAt !== undefined) {
     return {
       stage: "not-accepted",
       text: t("aeat_certificate.not_accepted_on", { date: day(c.notAcceptedAt, timeZone) }),
     };
   }
-  return c.stage === null ? null : { stage: c.stage, text: statusLine(c, timeZone) };
+  return c.stage === null
+    ? null
+    : { stage: c.stage, text: statusLine(c, timeZone, practice === true) };
 }
 
 @customElement("dashboard-aeat-certificate-card")
@@ -242,8 +254,7 @@ export class AeatCertificateCard extends LitElement {
 
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
     if (this.readOnly || !card.filing) return nothing;
-    const stage =
-      card.installed === null ? undefined : cardStatus(card.installed, card.timeZone)?.stage;
+    const stage = card.installed === null ? undefined : cardStatus(card.installed, card)?.stage;
     const urgent = stage === "urgent" || stage === "expired" || stage === "not-accepted";
     const label = card.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace";
     return html`<wt-button
@@ -277,13 +288,38 @@ export class AeatCertificateCard extends LitElement {
     return c.installedByName ?? t("aeat_certificate.not_recorded");
   }
 
+  #acceptedRow(card: CertificateCardView, c: Installed): TemplateResult | typeof nothing {
+    if (card.practice) {
+      return c.checkedAt === undefined
+        ? nothing
+        : this.#row(
+            "aeat_certificate.practice.accepted",
+            "accepted",
+            moment(c.checkedAt, card.timeZone),
+          );
+    }
+    return this.#row(
+      "aeat_certificate.last_accepted",
+      "last-accepted",
+      c.lastAcceptedAt === null
+        ? t("aeat_certificate.none_since_installed")
+        : moment(c.lastAcceptedAt, card.timeZone),
+    );
+  }
+
   #body(card: CertificateCardView): TemplateResult {
     const message = (key: AeatCertificateKey) =>
       html`<p data-test="certificate-message">${t(key)}</p>`;
     if (!card.filing) return message("aeat_certificate.not_filing");
     const c = card.installed;
     if (c === null) {
-      if (card.revision === null) return message("aeat_certificate.none_installed");
+      if (card.revision === null) {
+        return message(
+          card.practice
+            ? "aeat_certificate.practice.none_installed"
+            : "aeat_certificate.none_installed",
+        );
+      }
       return html`<dl>
         ${this.#row("aeat_certificate.installed", "installed", t("aeat_certificate.not_recorded"))}
       </dl>`;
@@ -295,14 +331,14 @@ export class AeatCertificateCard extends LitElement {
         : c.notAcceptedAt !== undefined
           ? day(c.validUntil, zone)
           : `${day(c.validUntil, zone)} · ${remaining(c, zone)}`;
-    const status = cardStatus(c, zone);
+    const status = cardStatus(c, card);
     return html`${
         this.checkedAt === undefined
           ? nothing
           : html`<p class="status" data-test="certificate-installed" data-stage="installed">
               <span class="dot" aria-hidden="true"></span
               ><span
-                >${t("aeat_certificate.installed_line", { time: time(this.checkedAt, zone) })}</span
+                >${card.practice ? t("aeat_certificate.practice.installed_line") : t("aeat_certificate.installed_line", { time: time(this.checkedAt, zone) })}</span
               >
             </p>`
       }${
@@ -326,13 +362,7 @@ export class AeatCertificateCard extends LitElement {
           "installed",
           `${moment(c.installedAt, zone)} · ${this.#installedBy(c)}`,
         )}
-        ${this.#row(
-          "aeat_certificate.last_accepted",
-          "last-accepted",
-          c.lastAcceptedAt === null
-            ? t("aeat_certificate.none_since_installed")
-            : moment(c.lastAcceptedAt, zone),
-        )}
+        ${this.#acceptedRow(card, c)}
       </dl>`;
   }
 

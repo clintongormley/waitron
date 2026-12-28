@@ -103,16 +103,18 @@ const en = {
     "This certificate expires on {date}. Ask FNMT for the new one now: a new seal can take weeks.",
   "aeat_certificate.warning_representante":
     "This certificate expires on {date}. Get the new one from FNMT before then.",
-  "aeat_certificate.urgent":
-    "This certificate expires in {days} days. After that, fiscal records wait until a new one is installed. Sales are not affected.",
-  "aeat_certificate.urgent_tomorrow":
-    "This certificate expires tomorrow at {time}. After that, fiscal records wait until a new one is installed. Sales are not affected.",
-  "aeat_certificate.urgent_today":
-    "This certificate expires today at {time}. After that, fiscal records wait until a new one is installed. Sales are not affected.",
+  "aeat_certificate.urgent": "This certificate expires in {days} days.",
+  "aeat_certificate.urgent_tomorrow": "This certificate expires tomorrow at {time}.",
+  "aeat_certificate.urgent_today": "This certificate expires today at {time}.",
+  "aeat_certificate.urgent_waits":
+    "After that, fiscal records wait until a new one is installed. Sales are not affected.",
   "aeat_certificate.expired":
     "This certificate expired on {date}. Sales continue, but fiscal records wait until you install a new one.",
   "aeat_certificate.installed_line":
     "Installed. AEAT answered a check with this certificate at {time}. The next filing will use it.",
+  "aeat_certificate.practice.none_installed": "No certificate installed.",
+  "aeat_certificate.practice.installed_line": "Installed. AEAT accepted this certificate.",
+  "aeat_certificate.practice.accepted": "Accepted by AEAT",
   "aeat_certificate.kind.sello": "Company seal (sello)",
   "aeat_certificate.kind.representante": "Representative (representante)",
   "aeat_certificate.dialog.title": "Replace AEAT certificate",
@@ -142,18 +144,14 @@ const en = {
   "aeat_certificate.refused.same": "This certificate is already installed.",
   "aeat_certificate.refused.other_taxpayer":
     "This certificate is for tax ID {nif}, not {taxpayerNif}.",
-  "aeat_certificate.refused.unreachable":
-    "Waitron could not reach AEAT. The current certificate is unchanged.",
+  "aeat_certificate.refused.unreachable": "Waitron could not reach AEAT.",
   "aeat_certificate.refused.closed":
-    "AEAT closed the connection, so it may have refused this certificate. The current certificate is unchanged.",
-  "aeat_certificate.refused.not_accepted":
-    "AEAT did not accept this certificate. The current certificate is unchanged.",
+    "AEAT closed the connection, so it may have refused this certificate.",
+  "aeat_certificate.refused.not_accepted": "AEAT did not accept this certificate.",
   "aeat_certificate.refused.aeat_refused":
-    "AEAT refused this certificate for {taxpayerNif} ({codigo}). The current certificate is unchanged.",
-  "aeat_certificate.refused.aeat_fault":
-    "AEAT answered with an error: {faultCode} {faultReason}. The current certificate is unchanged.",
-  "aeat_certificate.refused.aeat_http":
-    "AEAT answered with HTTP error {status}. The current certificate is unchanged.",
+    "AEAT refused this certificate for {taxpayerNif} ({codigo}).",
+  "aeat_certificate.refused.aeat_fault": "AEAT answered with an error: {faultCode} {faultReason}.",
+  "aeat_certificate.refused.aeat_http": "AEAT answered with HTTP error {status}.",
   "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
@@ -526,16 +524,18 @@ const es: Record<AeatCertificateKey, string> = {
     "Este certificado caduca el {date}. Pide ya el nuevo a la FNMT: un sello electrónico nuevo puede tardar semanas.",
   "aeat_certificate.warning_representante":
     "Este certificado caduca el {date}. Consigue el nuevo de la FNMT antes de esa fecha.",
-  "aeat_certificate.urgent":
-    "Este certificado caduca dentro de {days} días. Después, los registros fiscales esperan hasta que se instale uno nuevo. Las ventas no se ven afectadas.",
-  "aeat_certificate.urgent_tomorrow":
-    "Este certificado caduca mañana a las {time}. Después, los registros fiscales esperan hasta que se instale uno nuevo. Las ventas no se ven afectadas.",
-  "aeat_certificate.urgent_today":
-    "Este certificado caduca hoy a las {time}. Después, los registros fiscales esperan hasta que se instale uno nuevo. Las ventas no se ven afectadas.",
+  "aeat_certificate.urgent": "Este certificado caduca dentro de {days} días.",
+  "aeat_certificate.urgent_tomorrow": "Este certificado caduca mañana a las {time}.",
+  "aeat_certificate.urgent_today": "Este certificado caduca hoy a las {time}.",
+  "aeat_certificate.urgent_waits":
+    "Después, los registros fiscales esperan hasta que se instale uno nuevo. Las ventas no se ven afectadas.",
   "aeat_certificate.expired":
     "Este certificado caducó el {date}. Las ventas continúan, pero los registros fiscales esperan hasta que instales uno nuevo.",
   "aeat_certificate.installed_line":
     "Instalado. La AEAT ha respondido a una comprobación con este certificado a las {time}. El próximo envío lo usará.",
+  "aeat_certificate.practice.none_installed": "No hay ningún certificado instalado.",
+  "aeat_certificate.practice.installed_line": "Instalado. La AEAT ha aceptado este certificado.",
+  "aeat_certificate.practice.accepted": "Aceptado por la AEAT",
   "aeat_certificate.kind.sello": "Sello electrónico",
   "aeat_certificate.kind.representante": "Representante",
   "aeat_certificate.dialog.title": "Sustituir el certificado de la AEAT",
@@ -565,18 +565,15 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.same": "Este certificado ya está instalado.",
   "aeat_certificate.refused.other_taxpayer":
     "Este certificado es del NIF {nif}, no del {taxpayerNif}.",
-  "aeat_certificate.refused.unreachable":
-    "Waitron no ha podido contactar con la AEAT. El certificado actual no cambia.",
+  "aeat_certificate.refused.unreachable": "Waitron no ha podido contactar con la AEAT.",
   "aeat_certificate.refused.closed":
-    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado. El certificado actual no cambia.",
-  "aeat_certificate.refused.not_accepted":
-    "La AEAT no ha aceptado este certificado. El certificado actual no cambia.",
+    "La AEAT ha cerrado la conexión, así que puede haber rechazado este certificado.",
+  "aeat_certificate.refused.not_accepted": "La AEAT no ha aceptado este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}). El certificado actual no cambia.",
+    "La AEAT ha rechazado este certificado para el NIF {taxpayerNif} ({codigo}).",
   "aeat_certificate.refused.aeat_fault":
-    "La AEAT ha respondido con un error: {faultCode} {faultReason}. El certificado actual no cambia.",
-  "aeat_certificate.refused.aeat_http":
-    "La AEAT ha respondido con el error HTTP {status}. El certificado actual no cambia.",
+    "La AEAT ha respondido con un error: {faultCode} {faultReason}.",
+  "aeat_certificate.refused.aeat_http": "La AEAT ha respondido con el error HTTP {status}.",
   "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",

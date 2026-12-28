@@ -155,7 +155,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
     "Un servidor de práctica. Non se envía nada á AEAT, polo que podes exploralo e descartalo sen risco.",
   "mode.prepare.heading": "Prepara o teu restaurante",
   "mode.prepare.copy":
-    "Introduce as túas cartas, o teu persoal e os teus planos reais, e practica con pagamentos de proba. Non se envía nada á AEAT.",
+    "Introduce as túas cartas, o teu persoal e os teus planos reais, e practica con pagamentos de proba. As vendas de práctica nunca se envían á AEAT.",
   "mode.live.heading": "Comeza un restaurante novo",
   "mode.live.copy":
     "Cada venda envíase á Axencia Tributaria (AEAT). Despois non poderás cambiar esta opción.",

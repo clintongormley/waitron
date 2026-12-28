@@ -1,7 +1,7 @@
 # Elige un certificado que la configuración pueda usar
 
 Para un local español en modo real, elige tu archivo de certificado `.pfx` o `.p12` e introduce la
-contraseña que usaste al exportarlo. Demo y Preparación no piden este certificado.
+contraseña que usaste al exportarlo. La configuración no lo pide en Demo ni en Preparación.
 
 ## Revisa los datos del local {#venue-details}
 
@@ -40,7 +40,9 @@ Si la configuración se detiene durante la activación, sigue [los pasos de recu
 
 ## Repite una comprobación en Ajustes del local {#dashboard-check}
 
-Abre **Ajustes del local → Negocio** para sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
+Abre **Ajustes del local → Negocio** para instalar o sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
+
+En un servidor de preparación puedes instalarlo cuando quieras; las ventas de práctica nunca se envían a la AEAT.
 
 Si no se cargan los datos del certificado tras sustituirlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 
