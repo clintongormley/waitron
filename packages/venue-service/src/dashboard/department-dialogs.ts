@@ -219,7 +219,9 @@ export class DepartmentDialogs extends LitElement {
         return;
       }
       accepted = true;
-      this.impact = department ? impact : { ...impact, removes: [] };
+      this.impact = department
+        ? impact
+        : { ...impact, removes: impact.removes.filter(({ key }) => key === "collection_off") };
       this.impactLoading = false;
       this.impactFailure = "";
     };

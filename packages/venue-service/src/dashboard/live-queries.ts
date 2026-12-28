@@ -1,4 +1,5 @@
 const HIERARCHY_DELETE_READS = [
+  "settings.collection",
   "floor_zones",
   "floor_zones.today",
   "dining_tables",
@@ -199,6 +200,7 @@ export const QUERY_DEPENDENCIES = {
     "special_day_dates",
   ],
   operations: [
+    "settings.collection",
     "taxpayer",
     "settings.business_day",
     "settings.venue",

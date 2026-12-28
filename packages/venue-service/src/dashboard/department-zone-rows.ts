@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -48,6 +49,7 @@ export class DepartmentZoneRows extends LitElement {
         gap: var(--wt-space-3);
         align-items: start;
       }
+      wt-banner,
       [part="setup-issue"] {
         grid-column: 1/-1;
       }
@@ -174,6 +176,17 @@ export class DepartmentZoneRows extends LitElement {
                     }}
                     >${t("routing.remove_line")}</wt-button
                   >`
+            }
+            ${
+              row.id &&
+              row.orderStart === "table" &&
+              this.model?.collectionZoneIds?.includes(row.id)
+                ? html`<wt-banner tone="warning" style="border-radius: var(--wt-radius-md)"
+                    ><span slot="message" style="font-weight: var(--wt-font-weight-normal)"
+                      >${t("venue.delete_item_collection_off")}</span
+                    ></wt-banner
+                  >`
+                : nothing
             }
             ${row.id ? this.model?.readiness.map((issue) => zoneSetup(row.id!, issue)) : nothing}
           </div>`;

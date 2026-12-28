@@ -114,6 +114,7 @@ export interface FloorZone extends NamedRow {
 export interface VenueServiceModel {
   departments: Department[];
   zones: ServiceZone[];
+  collectionZoneIds?: string[];
   salePolicies: { departments: DepartmentSalePolicy[]; zones: ZoneSalePolicy[] };
   readiness: VenueReadinessIssue[];
   /** The active departments whose tables stay "Needs clearing" after the party leaves. */

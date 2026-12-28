@@ -656,3 +656,31 @@ it("keeps the collection link closed without an active local counter", async ({
   expect(form.offeredTabs).not.toContain("collection");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
 });
+
+it("warns before saving table service only for the counter taking online orders", async ({
+  onTestFinished,
+}) => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
+  const model = view();
+  model.collectionZoneIds = ["z1"];
+  model.salePolicies.zones = model.zones.map(({ id }) => ({
+    ...zonesModel.salePolicies.zones[0]!,
+    zoneId: id,
+    orderStart: "counter",
+  }));
+  const { shell } = await mount("/venue-operations/department/d1", model);
+  const { root, list } = await zoneRows(shell);
+  const controls = root.querySelectorAll("wt-segmented-control");
+  const warning = "Turns off online orders for collection.";
+  emit(controls[1]!, "wt-change", { value: "table" });
+  await list.updateComplete;
+  expect(root.textContent).not.toContain(warning);
+  emit(controls[0]!, "wt-change", { value: "table" });
+  await expect.poll(() => root.querySelector("wt-banner")?.textContent ?? "").toContain(warning);
+  emit(controls[0]!, "wt-change", { value: "counter" });
+  await list.updateComplete;
+  expect(root.textContent).not.toContain(warning);
+});
