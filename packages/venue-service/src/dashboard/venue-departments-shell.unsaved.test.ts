@@ -150,34 +150,21 @@ async function choose(value: "keep" | "discard") {
   question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${value}]`)!.click();
   await expect.poll(() => question.open).toBe(false);
 }
-it("the real differing-zone link keeps the edited department until Discard accepts the zone URL", async () => {
-  const { shell, page: editor, settings } = await mount();
-  const next = structuredClone(model);
-  next.salePolicies.zones = [
-    {
-      zoneId: "z1",
-      orderStart: "table",
-      paidWhen: "ticket_then_pay",
-      collectionNumber: null,
-      effective: {
-        orderStart: "table",
-        paidWhen: "ticket_then_pay",
-        collectionNumber: "none",
-        printTradingName: false,
-      },
-    },
-  ];
-  app.model = next;
-  shell.model = next;
-  await shell.updateComplete;
-  await editor.updateComplete;
-  await settings.updateComplete;
+function withTable() {
+  const view = structuredClone(model);
+  view.zones[0]!.serviceMode = "table_tab";
+  return view;
+}
+it("the Courses link keeps the edited department until Discard accepts navigation", async () => {
+  const {
+    shell,
+    page: editor,
+    settings,
+  } = await mount("/venue-operations/department/d1", withTable());
   await edit(settings);
-  settings.tab = "service";
+  settings.tab = "tables";
   await settings.updateComplete;
-  const link = settings.shadowRoot!.querySelector<HTMLAnchorElement>(
-    "[data-test=zones-that-differ] a",
-  )!;
+  const link = settings.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/courses"]')!;
   await userEvent.click(page.elementLocator(link));
   await choose("keep");
   expect(location.pathname).toBe("/venue-operations/department/d1");
@@ -187,8 +174,7 @@ it("the real differing-zone link keeps the edited department until Discard accep
   expect(shell.shadowRoot!.querySelector("department-page")).toBe(editor);
   await userEvent.click(page.elementLocator(link));
   await choose("discard");
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
-  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z1");
+  await expect.poll(() => location.pathname).toBe("/courses");
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
 it("browser Back restores the edited page while Keep is chosen, then Discard returns to the list", async () => {
@@ -352,26 +338,8 @@ it("Departments link keeps the department edit, then Discard returns focus to it
   expect(request.mock.calls.filter(([, method]) => method && method !== "GET")).toEqual([]);
 });
 
-it("keeping a requested zone switch retains the department editor's originating menu", async () => {
-  const { shell } = await mount("/venue-operations");
-  const next = structuredClone(model);
-  next.salePolicies.zones = [
-    {
-      zoneId: "z1",
-      orderStart: "table",
-      paidWhen: "ticket_then_pay",
-      collectionNumber: null,
-      effective: {
-        orderStart: "table",
-        paidWhen: "ticket_then_pay",
-        collectionNumber: "none",
-        printTradingName: false,
-      },
-    },
-  ];
-  app.model = next;
-  shell.model = next;
-  await shell.updateComplete;
+it("keeping a requested switch to Courses retains the department editor's originating menu", async () => {
+  const { shell } = await mount("/venue-operations", withTable());
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   await list.updateComplete;
   const table = list.shadowRoot!.querySelector("wt-data-table")!;
@@ -387,11 +355,9 @@ it("keeping a requested zone switch retains the department editor's originating 
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
   await edit(form);
-  form.tab = "service";
+  form.tab = "tables";
   await form.updateComplete;
-  const link = form.shadowRoot!.querySelector<HTMLAnchorElement>(
-    "[data-test=zones-that-differ] a",
-  )!;
+  const link = form.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/courses"]')!;
   await userEvent.click(page.elementLocator(link));
   await choose("keep");
   expect(location.pathname).toBe("/venue-operations/department/d1");

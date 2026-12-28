@@ -12459,7 +12459,7 @@ describe("mounted public department pages", () => {
         name: id === "z1" ? "Terrace" : "Bar",
         departmentId: "d1",
         departmentName: "Restaurant",
-        serviceMode: "table_tab",
+        serviceMode: id === "z1" ? "table_tab" : "prepay",
         active: true,
       })),
       floorZones: ["z1", "z2"].map((id) => ({
@@ -12821,9 +12821,8 @@ describe("mounted public department pages", () => {
     expect(find(app, "departments-list")).not.toBeNull();
     expect(box.value).toBe("Restaurant");
   });
-  it("a real zone row pushes its exact editor from Details and returns there on Escape", async () => {
+  it("opens both editable zone rows in Details without a second history entry", async () => {
     const app = await mountDepartments();
-    const zoneRowLink = 'tr[data-row-key="zone:z2"] a.row-activate';
     await expect.poll(() => find(app, restaurantDepartmentRowLink)).not.toBeNull();
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
@@ -12831,19 +12830,18 @@ describe("mounted public department pages", () => {
     find(app, restaurantDepartmentRowLink)!.click();
     await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
     expect(push).toHaveBeenCalledTimes(1);
-    await expect.poll(() => find(app, zoneRowLink)).not.toBeNull();
-    find(app, zoneRowLink)!.click();
-    await expect
-      .poll(() => location.pathname)
-      .toBe("/venue-operations/department/d1/view/zones/zone/z2");
-    expect(push).toHaveBeenCalledTimes(2);
-    expect(replace).not.toHaveBeenCalled();
-    const editor = find(app, "zone-edit-dialog")!;
+    await expect.poll(() => find(app, "department-zone-rows")).not.toBeNull();
+    const rows = find(app, "department-zone-rows")!.shadowRoot!;
+    const names = [...rows.querySelectorAll("wt-input")];
+    expect(names.map((input) => input.value)).toEqual(["Bar", "Terrace"]);
+    expect(names.every((input) => !input.disabled)).toBe(true);
+    const service = rows.querySelector("wt-segmented-control")!;
+    expect(service.options.map((option) => option.value)).toEqual(["table", "counter"]);
+    await userEvent.click(page.elementLocator(names[0]!.shadowRoot!.querySelector("input")!));
     await userEvent.keyboard("{Escape}");
-    await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
-    expect(editor.isConnected).toBe(false);
-    expect(back).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledTimes(2);
+    expect(location.pathname).toBe("/venue-operations/department/d1");
+    expect(back).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
     expect(find(app, "department-settings")).not.toBeNull();
   });

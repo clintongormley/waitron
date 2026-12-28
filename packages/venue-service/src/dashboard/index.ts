@@ -8,7 +8,6 @@ import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/das
 import { PrepStationsApi } from "./routing-client.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import "./prep-stations-screen.js";
-import { zoneSettingSearchDestinations } from "./zone-setting-search.js";
 import { departmentSettingSearchDestinations } from "./department-setting-search.js";
 import { VenueServiceApi } from "./client.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
@@ -44,7 +43,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       labelKey: "nav.floor_plans",
       path: "/venue-operations/view/floor-plans",
     },
-    ...[...departmentSettingSearchDestinations, ...zoneSettingSearchDestinations].map((item) => ({
+    ...departmentSettingSearchDestinations.map((item) => ({
       ...item,
       requiresPermission: "venue.configure",
     })),

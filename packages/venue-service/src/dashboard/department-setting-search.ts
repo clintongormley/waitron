@@ -11,6 +11,20 @@ import {
 export const departmentSettingFields = [
   ...departmentFields,
   {
+    name: "zoneName",
+    labelKey: "venue.zone_name",
+    tab: "details",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+  {
+    name: "orderStart",
+    labelKey: "venue.zone_service",
+    tab: "details",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+  {
     name: "tablePayFirst",
     labelKey: "venue.table_pay_first",
     tab: "tables",

@@ -183,11 +183,11 @@ files:
 - [ ] Replace the window with Details rows. In `routes.ts` save department and zones together or roll back. Test venue-wide duplicates and Counter with tables mark the row and tab. Blank rows get Remove and Undo (rules-check § Deleting a zone, line 106). Confirm impacts before immediate deletion, preserving blockers and drafts.
 - [ ] Check in `venue-departments-shell` that saved zones determine tabs after Save. No supports switches. Tables bring Floor plans and Table service (Inactivity alerts, Needs clearing, per-zone Pay before sending). Counter service gets Orders are for (Eat-in/Take-away/Ask with Starts as), payment and ticket. By zone summarises and overrides the latter two for multiple counters. Clear lone overrides. Retarget zone links/search. Put the rows in new `department-zones.ts` and joint save in `department-routes.ts`. In picture 04 rename Warnings on the floor plan to Inactivity alerts, drop “A table is flagged only when nothing has happened.” and shorten Pay before sending to “Dishes go to the kitchen once the bill is paid.”
 
-<details><summary>Added lines · 650-1000 product, 400-850 tests</summary>
+<details><summary>Added lines · 650-1010 product, 400-1120 tests</summary>
 
 Land-check:
-product: 650-1000
-tests: 400-850
+product: 650-1010
+tests: 400-1120
 files:
 - packages/venue-service/src/dashboard/periods-list*
 - packages/venue-service/src/dashboard/floor-plans-screen*

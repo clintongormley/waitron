@@ -138,7 +138,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       liveData: new LiveData(),
     });
     const at = (path: string) => new URL(path, location.origin);
-    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toBe(
+    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/tables"))).toBe(
       undefined,
     );
     const container = document.createElement("div");
@@ -164,7 +164,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     expect(handle.navigationScopes!(at("/venue-operations/department/d2"))).toBe(undefined);
     const dialog = () => floor()?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog");
     await expect.poll(() => dialog()?.set?.id).toBe("bar-standard");
-    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toEqual([
+    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/tables"))).toEqual([
       floor(),
     ]);
     expect(floor()!.readOnly).toBe(false);
