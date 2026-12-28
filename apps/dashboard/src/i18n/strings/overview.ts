@@ -13,7 +13,7 @@ export const catalanOverview = {
   "reports.inactive": "Inactiu",
   "reports.departments_empty": "No hi ha cobraments per a aquest dia.",
   "reports.department_note":
-    "Cada compte s’assigna al departament que consta a la factura. Els pagaments sense factura queden com a «Sense assignar» fins que s’emeti la factura. Els informes anteriors encara oberts també s’actualitzen. Els imports en efectiu i amb targeta inclouen les propines.",
+    "Cada compte s’assigna al departament que consta a la factura o, si encara no en té, al seu. Els imports en efectiu i amb targeta inclouen les propines.",
   "overview.title": "Avui d’una ullada",
   "overview.sales_failed": "No s’han pogut carregar les vendes.",
   "overview.overdue_failed": "No s’han pogut carregar les comandes que triguen massa.",
@@ -57,6 +57,6 @@ export const valencianOverview = {
   "overview.empty_sellers": "Encara no hi ha vendes hui",
   "reports.departments_empty": "No hi ha cobraments per a este dia.",
   "reports.department_note":
-    "Cada compte s’assigna al departament que consta a la factura. Els pagaments sense factura queden com a «Sense assignar» fins que s’emeta la factura. Els informes anteriors encara oberts també s’actualitzen. Els imports en efectiu i amb targeta inclouen les propines.",
+    "Cada compte s’assigna al departament que consta a la factura o, si encara no en té, al seu. Els imports en efectiu i amb targeta inclouen les propines.",
   "overview.overdue_title": "Comandes que tarden massa",
 } satisfies Partial<Record<keyof typeof catalanOverview, string>>;

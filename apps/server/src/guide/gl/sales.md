@@ -65,8 +65,8 @@ Abre **Por departamento** en **Resumo** para ver os cobramentos de hoxe ou en **
 para ver os da xornada seleccionada. A conta enteira atribúese ao departamento que figura na factura.
 Se unha conta de Restaurante inclúe comida e bebida, todo o importe conta para Restaurante.
 
-En **Sen asignar** verás os pagamentos sen factura. Cando emites a factura, actualízanse os informes
-que seguen abertos. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
+Mentres unha conta non ten factura, os seus pagamentos contan no departamento da conta. En
+**Sen asignar** verás os pagamentos de contas sen departamento. **Efectivo** e **Tarxeta** inclúen as propinas. **Contas pechadas** amosa cantas
 contas se pecharon e o importe total.
 
 ## Escolle que categorías ver {#category-report-mode}

@@ -67,6 +67,7 @@ Después del cierre automático, el correo muestra los totales del último día 
 Si una cuenta no se puede cerrar, el correo sale igualmente, más o menos una hora después de terminar el
 día. Puede que los totales no incluyan una parte de esa cuenta o la cuenta entera.
 **Avisos** indica la cuenta hasta que se cierre, y el correo no se vuelve a enviar.
+La cuenta figura entonces en el día en que la cierra el servidor.
 Abre el enlace y pulsa **Descargar informe diario** para guardar el informe completo del servidor.
 También puedes recibir este correo tras un reinicio del servidor.
 

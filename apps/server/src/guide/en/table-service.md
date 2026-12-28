@@ -1442,6 +1442,7 @@ If the box issues a receipt at day end without a staff name, **View details** in
 Under **Party**, a table finished at day end says **when the day closed** after the closing time. If a member of staff finished it, you’ll see their name. You’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
+If a payment or refund kept it open until that day’s report was ready, choose the day the box closed it.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
 bill in a different period.
 

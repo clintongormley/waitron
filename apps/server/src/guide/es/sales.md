@@ -68,8 +68,8 @@ recaudación** para el día de negocio seleccionado. La cuenta completa figura e
 de su factura. Si una cuenta de Restaurante incluye comida y bebida, todo su importe cuenta para
 Restaurante.
 
-Busca los pagos sin factura en **Sin asignar**. Cuando emitas la factura, se actualizan los
-informes que siguen abiertos. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
+Mientras una cuenta no tiene factura, sus pagos cuentan en el departamento de la cuenta. En
+**Sin asignar** verás los pagos de cuentas sin departamento. **Efectivo** y **Tarjeta** incluyen las propinas. **Cuentas cerradas**
 muestra cuántas cuentas se cerraron y su importe total.
 
 ## Elige qué categorías mostrar {#category-report-mode}
