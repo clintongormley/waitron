@@ -736,9 +736,9 @@ export class VerifactuBackend implements FiscalBackend {
         : repeats
           ? restatementFields(restatement, change, refused)
           : await restatementFor(tx, namedSaleId, restatement, change, refused);
-    // Where AEAT holds nothing of the invoice, a fix of its customer (it changes no amount), or a
-    // correction issued again, replaces nothing and puts every refusal right.
-    if (restated !== undefined && (repeats || change.vatBreakdown.length === 0)) {
+    // Where AEAT holds nothing of the invoice, a fix of its customer, or a correction issued again,
+    // replaces nothing and puts every refusal right.
+    if (restated !== undefined && (repeats || correction.customerChange === true)) {
       const { holds, refused: ended } = await heldOf(tx, correction.correctsSaleId, sale.nodeId);
       if (holds === "nothing") {
         restated.ImporteRectificacion = { BaseRectificada: "0.00", CuotaRectificada: "0.00" };

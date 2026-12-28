@@ -62,12 +62,12 @@ export interface CustomerChangeView {
   /** Whether the sale is a full invoice whose history admits a change of its customer. */
   offered: boolean;
   /** A reason the write would refuse the invoice: with `offered`, an unanswered copied bill or
-   * money moving on the invoice now; without, the invoice's history. */
+   * another {@link standingRefusal}; without, the invoice's history. */
   refusal?: { code: string };
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
   alwaysMoves: boolean;
-  /** Whether a press naming another customer keeps the invoice too ({@link heldOf}). */
+  /** Whether a press naming another customer keeps the invoice ({@link heldOf}), as `moveDelivery`. */
   neverMoves?: true;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to

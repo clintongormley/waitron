@@ -42,7 +42,7 @@ export class CustomerChange {
 
   /** What the form offers for the document a press naming `typed` sends. */
   choice(typed: RecipientIdentifier | null): CorrectiveChoice {
-    return this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
+    return this.view.neverMoves || this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
   }
 
   /** The press's body. A move's kept default is sent as no way at all, so the box works out the
@@ -53,7 +53,8 @@ export class CustomerChange {
       recipient,
       ...(this.override !== null && { override: this.override }),
     };
-    if (!this.moves(recipient)) return withCorrective(request, this.view.delivery, this.chosen);
+    if (!this.view.neverMoves && !this.moves(recipient))
+      return withCorrective(request, this.view.delivery, this.chosen);
     const chosen = chosenDelivery(this.view.moveDelivery, this.chosen);
     return chosen === undefined ? request : { ...request, correctiveDelivery: chosen };
   }

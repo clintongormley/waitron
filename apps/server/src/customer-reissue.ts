@@ -105,11 +105,14 @@ export async function fileCustomer(
     if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
     throw error;
   }
+  // As a move's new invoice: never by default to the address the refused invoice went to.
+  const email = keeps ? { invoiceEmailAvailable: () => Promise.resolve(false) } : deps;
+  const chosen = keeps && ask.delivery?.byDefault === true ? undefined : ask.delivery;
   const delivery = await storedCorrectiveDelivery(
     tx,
     cfg,
     ids.contactId,
-    ask.delivery ?? (await readShownCorrectiveDelivery(tx, deps, cfg, ids.contactId)),
+    chosen ?? (await readShownCorrectiveDelivery(tx, email, cfg, ids.contactId)),
   );
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,

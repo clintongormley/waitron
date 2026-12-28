@@ -886,3 +886,18 @@ it.each<[string, number | null, (billed: SaleId) => Promise<unknown>, string, st
   const open = cases.filter((each) => each.caseCause !== null && each.caseResolvedAt === null);
   expect(open).toHaveLength(codigo !== null && holds !== "nothing" ? 1 : 0);
 });
+
+it("does not take 0.00 held for a refusal when an accepted receipt was refunded in full", async () => {
+  const billed = await invoice();
+  await takeOff(billed, 2, TOMORROW);
+  await suite.db.update(verifactuSubmissions).set({ estado: "aceptado" });
+  const read = withTransaction(suite.db, (tx) => backend.authorityHolds(tx, billed, node.nodeId));
+  expect(await read).toBe("other");
+});
+
+it("issues a receipt's correction again as replacing 0.00 when AEAT refused the receipt too", async () => {
+  const billed = await invoice();
+  await refused(billed, 1243);
+  const { record } = await repeat(await takeOff(billed, 1, TOMORROW));
+  expect(record.importeRectificacion).toMatchObject({ BaseRectificada: "0.00" });
+});

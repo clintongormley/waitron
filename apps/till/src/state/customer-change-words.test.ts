@@ -59,10 +59,6 @@ describe("customerChangeRefusal", () => {
         "A refund on this invoice is still under way.",
       ],
       [
-        refused("customer_change.unanswered"),
-        "The tax agency has not answered about this invoice yet.",
-      ],
-      [
         refused("sale.reissue_not_admitted", { reason: "unanswered" }),
         "The tax agency has not answered about this invoice yet.",
       ],

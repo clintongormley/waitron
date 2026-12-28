@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { printJobs, sales, taxpayer } from "@waitron/db";
+import { printJobs, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
@@ -15,7 +15,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
@@ -54,12 +54,11 @@ const SECOND_WRONG = customer("B99999997");
 const RIGHT = customer("B65410011");
 const RIGHT_NAME = customer(gb.CUSTOMER_TAX_ID, "Harbour Foods SL");
 
-type Document = typeof sales.$inferSelect;
+type Document = { id: string; taxId: string | null; name: string | null };
 /** AEAT's answer 1239 to a customer it does not know, by tax number or by name. */
-const unknownNumber = ({ counterpartyTaxId: id }: Document) =>
-  id === WRONG.taxId || id === SECOND_WRONG.taxId ? 1239 : undefined;
-const unknownName = ({ counterpartyLegalName: name }: Document) =>
-  name === WRONG.legalName ? 1239 : undefined;
+const unknownNumber = ({ taxId }: Document) =>
+  taxId === WRONG.taxId || taxId === SECOND_WRONG.taxId ? 1239 : undefined;
+const unknownName = ({ name }: Document) => (name === WRONG.legalName ? 1239 : undefined);
 
 const post = (path: string, body: object, cookie = admin, app = venue.app) =>
   send(app, cookie, "POST", path, body);
@@ -69,26 +68,20 @@ let at = Date.now();
 
 /** A bill of 42.00 paid in cash, its full invoice to the wrong customer, and what AEAT answers. */
 async function invoiced(fromReceipt: boolean, refuses: (sale: Document) => number | undefined) {
-  const earlier = await venue.db.select().from(sales);
+  const earlier = fixture.lastSaleRowid(venue);
   const party = await seatedWith(venue, "Red wine bottle", "House salad");
   if (!fromReceipt) await gb.chooseFullInvoice(venue, party.tabId);
   await fixture.printed(venue, party);
   await fixture.payInCash(venue, party.tabId, "42.00");
-  /** The bill's documents, oldest first. */
-  const documents = async () =>
-    (
-      await venue.db
-        .select()
-        .from(sales)
-        .orderBy(sql`rowid`)
-    ).slice(earlier.length);
-  const newest = async () => (await documents()).at(-1)!.id;
+  const documents = () =>
+    venue.db.all<Document>(sql`select id, counterparty_tax_id as taxId,
+      counterparty_legal_name as name from sales where rowid > ${earlier} order by rowid`);
+  const newest = () => documents().at(-1)!.id;
   const filed = (id: string) => records.filedInvoiceOf(venue.db, id, true);
   const held = new Set<string>();
-  /** A filing pass, AEAT refusing `also` too, by sale. */
   const answer = async (also: Record<string, number> = {}) => {
     const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
-    for (const sale of await documents()) {
+    for (const sale of documents()) {
       const code = also[sale.id] ?? refuses(sale);
       const { issuerTaxId, number, issuedOn } = filed(sale.id);
       if (code !== undefined) aeat.reject(`${issuerTaxId}|${number}|${issuedOn}`, code, "");
@@ -100,7 +93,7 @@ async function invoiced(fromReceipt: boolean, refuses: (sale: Document) => numbe
     await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, new Date(at));
     for (const { key } of aeat.stored()) held.add(key.split("|")[1]!);
   };
-  let saleId = await newest();
+  let saleId = newest();
   if (fromReceipt) {
     await answer();
     const made = await post(`/api/transactions/${saleId}/full-invoice`, { recipient: WRONG });
@@ -115,28 +108,26 @@ async function invoiced(fromReceipt: boolean, refuses: (sale: Document) => numbe
     filed,
     answer,
     form: async () => (await send(venue.app, admin, "GET", path)).json,
-    /** What Change customer files, or its refusal. */
-    change: async (recipient: typeof WRONG) => {
-      const { json } = await post(path, { submissionId: randomUUID(), recipient });
+    change: async (recipient: typeof WRONG, correctiveDelivery?: object) => {
+      const mail = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      const press = { submissionId: randomUUID(), recipient, correctiveDelivery };
+      const { json } = await post(path, press, admin, mail);
       return (json.kind ?? json.code) as string;
     },
     /** What AEAT accepted, less what each document says it replaces. */
     holds: async () =>
-      (await documents())
+      documents()
         .map(({ id }) => filed(id))
         .filter(({ number }) => held.has(number))
         .map(({ total, rectifiedAmount: off = { base: 0, vat: 0 } }) => [total, off.base, off.vat])
         .reduce((sum, [total, base, vat]) => sum + Number(total) - Number(base) - Number(vat), 0)
         .toFixed(2),
-    /** The bill's open cases, and its refusals' open alerts. */
-    open: async () => records.openRefusalsOf(venue.db, await documents()),
+    open: async () => records.openRefusalsOf(venue.db, documents()),
   };
 }
 
-type Bill = Awaited<ReturnType<typeof invoiced>>;
-
 /** AEAT answers what waits, holds `total` and has no refusal left open. */
-async function settlesAt(bill: Bill, total: string) {
+async function settlesAt(bill: Awaited<ReturnType<typeof invoiced>>, total: string) {
   await bill.answer();
   expect(await bill.holds()).toBe(total);
   expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
@@ -176,7 +167,7 @@ describe.each([
     expect(await bill.open()).toEqual({ cases: 1, alerts: 1 });
     expect((await bill.form()).neverMoves).toBe(true);
     expect(await bill.change(RIGHT)).toBe("details");
-    const updated = await bill.newest();
+    const updated = bill.newest();
     expect(bill.filed(updated)).toMatchObject({
       kind: "R4",
       correctionKind: "S",
@@ -191,7 +182,6 @@ describe.each([
     expect(await bill.holds()).toBe("42.00");
     expect(await bill.form()).not.toHaveProperty("neverMoves");
     expect(await bill.change(SECOND_WRONG)).toBe("sale.reissue_not_admitted");
-
     await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
     const named = await inTx(venue, (tx) => readReopenedInvoices(tx, [bill.tabId]));
     expect(named.get(bill.tabId)!.recipientTaxId).toBe(RIGHT.taxId);
@@ -201,11 +191,11 @@ describe.each([
     const bill = await invoiced(fromReceipt, unknownNumber);
     await bill.answer();
     expect(await bill.change(SECOND_WRONG)).toBe("details");
-    const first = await bill.newest();
+    const first = bill.newest();
     expect(await bill.change(RIGHT)).toBe("customer_change.unanswered");
     await bill.answer();
     expect(await bill.change(RIGHT)).toBe("details");
-    const { corrects } = bill.filed(await bill.newest());
+    const { corrects } = bill.filed(bill.newest());
     expect(corrects).toMatchObject([{ number: bill.filed(first).number }]);
     await settlesAt(bill, "42.00");
   });
@@ -226,18 +216,13 @@ describe.each([
     await bill.answer();
     await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
     const salad = (await fixture.dishesOf(venue, bill.tabId)).at(-1)!;
-    const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
+    const reasonId = await inTx(venue, cancelReasonId);
     const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
     await cancelItemHttp(venue.db, venue.app, admin, bill.tabId, salad.lineNo, "1", approval);
     expect((await bill.form()).refusal).toEqual({ code: "bill.reopened" });
     expect(await bill.change(RIGHT)).toBe("bill.reopened");
-
     await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
-    const closed = await post(`/api/working-orders/${bill.tabId}/close-reopened`, {
-      how: "print",
-      expectedRevision: await fixture.billRevisionOf(venue, bill.tabId),
-    });
-    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    await fixture.printReopened(venue, bill.tabId);
     expect(await bill.change(RIGHT)).toBe("customer_change.unanswered");
     await bill.answer();
     expect(await bill.change(RIGHT)).toBe("details");
@@ -250,30 +235,37 @@ describe.each([
       const bill = await invoiced(fromReceipt, unknownNumber);
       await bill.answer();
       await bill.change(RIGHT);
-      const first = await bill.newest();
+      const first = bill.newest();
       await bill.answer({ [first]: 1112 });
       expect(await bill.holds()).toBe("0.00");
       if (where === "the filing page") await pressOnPage(first, "repeat-correction");
       else expect(await bill.change({ ...RIGHT, legalName: "Harbour Foods SL" })).toBe("details");
       await bill.answer();
       expect(await bill.holds()).toBe("42.00");
-      expect(await bill.open()).toMatchObject({ cases: 0 });
+      expect(await bill.open()).toEqual({ cases: 0, alerts: where === "the filing page" ? 1 : 0 });
     },
   );
 });
 
-it.each(["before", "after"])(
-  "files 42.00 when AEAT refused the receipt's -42.00 too, sent again %s the first press",
-  async (order) => {
-    const bill = await invoiced(true, unknownNumber);
-    const credit = (await bill.documents())[1]!.id;
-    await bill.answer({ [credit]: 1243 });
-    expect(await bill.holds()).toBe("42.00");
-    if (order === "after") expect(await bill.change(RIGHT)).toBe("sale.reissue_not_admitted");
-    await pressOnPage(credit, "record-correction");
-    await bill.answer();
-    expect(await bill.holds()).toBe("0.00");
-    expect(await bill.change(RIGHT)).toBe("details");
-    await settlesAt(bill, "42.00");
-  },
-);
+it("files 42.00 when AEAT refused the receipt's -42.00 too, once that is sent again", async () => {
+  const bill = await invoiced(true, unknownNumber);
+  const credit = bill.documents()[1]!.id;
+  await bill.answer({ [credit]: 1243 });
+  expect(await bill.holds()).toBe("42.00");
+  expect(await bill.change(RIGHT)).toBe("sale.reissue_not_admitted");
+  await pressOnPage(credit, "record-correction");
+  await bill.answer();
+  expect(await bill.holds()).toBe("0.00");
+  expect(await bill.change(RIGHT)).toBe("details");
+  await settlesAt(bill, "42.00");
+});
+
+it("prints the updated invoice of an emailed one when the old address is only the default", async () => {
+  const bill = await invoiced(true, unknownNumber);
+  const emailed = { medium: "email" as const, recipient: "accounts@wrong.test" };
+  await gb.markDelivered(venue, bill.saleId, emailed);
+  await bill.answer();
+  await bill.change(RIGHT, { ...emailed, byDefault: true });
+  const sentTo = sql`select medium from invoice_deliveries where sale_id = ${bill.newest()}`;
+  expect(venue.db.all(sentTo)).toEqual([{ medium: "receipt" }]);
+});

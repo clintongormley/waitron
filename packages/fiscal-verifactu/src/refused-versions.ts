@@ -28,8 +28,8 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
         when e.estado is not 'rechazado' then 'unanswered'
         when coalesce(e.codigo_error, '3000') = '3000' or r.sif_id is not ${sifId}
           or (e.codigo_error = '1112' and r.sale_id = ${saleId}) then 'unclear'
-        when exists (select 1 from sales n where n.corrects_sale_id = s.id
-          and n.replaces_original = 1) then 'replaced'
+        when s.id in (select corrects_sale_id from invoice cross join sales on sales.id = invoice.id
+          where replaces_original = 1) then 'replaced'
         when e.case_resolved_at is null then 'open' else 'refused' end as answer
     from sales s join verifactu_records r on r.sale_id = s.id
     left join verifactu_submissions e on e.registro_id = r.id
@@ -37,7 +37,7 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
     order by r.rowid`);
   const answers = new Set(rows.map((row) => row.answer));
   // A sale's later accepted record takes the place of its earlier one.
-  const held = new Map(rows.map((row) => [row.sale, row.answer === "held" ? row.cents : 0]));
+  const held = new Map(rows.filter((r) => r.answer === "held").map((r) => [r.sale, r.cents]));
   const refused = rows.filter((row) => row.answer === "open");
   const anyRefused = refused.length > 0 || answers.has("refused");
   let holds: AuthorityHolds = "other";
@@ -47,8 +47,7 @@ export async function heldOf(tx: Transaction, saleId: string, nodeId: NodeId) {
   return { holds, refused };
 }
 
-/** Ends the cases of `refused`, and their alerts: the invoice of record `remedyRegistroId` puts
- * them right. */
+/** Ends the cases of `refused`, and their alerts: record `remedyRegistroId` puts them right. */
 export async function closeRefusedCases(
   tx: Transaction,
   refused: readonly { id: string }[],
