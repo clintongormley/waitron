@@ -227,7 +227,6 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #resetDraft(view: PaymentSettingsView): void {
-    if (!this.editor) this.#feedback.reset();
     this.#read = view;
     this.#initialChoice =
       this.sharing?.departments.length === 1 ? this.sharing.departments[0]!.choice : null;
