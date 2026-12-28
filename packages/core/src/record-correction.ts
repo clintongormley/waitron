@@ -50,7 +50,7 @@ import {
   requireSupportedCorrection,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
-import { customerOfVersion, storedCounterparty } from "./counterparty.js";
+import { customerOfVersion, storedCounterparty, storedCustomerOf } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
 import { authorizeAdvanceRefund, authorizeReopenedCredit } from "./correction-reopen.js";
 import { authorizeReopening } from "./correction-reopening.js";
@@ -81,6 +81,7 @@ import {
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { authorizeWaitingCustomer, readWaitingCustomers } from "./waiting-customer.js";
 import { linesMismatch, standingCredit, type StandingCredit } from "./standing-credit.js";
 
 const ZERO = decimal("0");
@@ -145,7 +146,8 @@ export interface RecordCorrectionInput {
   partialVatBreakdown?: readonly VatBreakdownLine[];
   /**
    * Files a full invoice's corrective: it names the customer the invoice's latest version names, as
-   * stored, and the business's registered address as it is now. Refused with
+   * stored, and the business's registered address as it is now. One restating, as its bill closes, an invoice the
+   * authority holds nothing of names the customer waiting there, if any, with the reason "other", on that change's approval. Refused with
    * `sale.correction_unsupported` when the invoice names nobody, is itself a correction other than a replacement, or beside
    * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the
    * business has no registered address. Without it, an invoice naming a customer is refused with
@@ -316,7 +318,7 @@ export async function recordApprovedCorrection(
     fullInvoice ? "full_corrective" : "corrective",
   );
 
-  const authorization =
+  let authorization: { authorizedBy: string | null; billId?: string } =
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
@@ -381,8 +383,7 @@ export async function recordApprovedCorrection(
 
   const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
   // A correction of the customer's details restates the invoice, so the latest version names them.
-  const customer = fullInvoice ? await customerOfVersion(tx, rectifiesSaleId) : null;
-  const counterparty = customer === null ? null : storedCounterparty(customer);
+  let customer = fullInvoice ? await customerOfVersion(tx, rectifiesSaleId) : null;
   const standing =
     derived === undefined
       ? await standingFor(tx, backend, correctsSaleId, {
@@ -550,8 +551,21 @@ export async function recordApprovedCorrection(
       );
   const restatement =
     (change && restated ? replacingWithout(change, restated) : restated) ?? undefined;
+  const { billId } = authorization;
+  const asked =
+    billId && fullInvoice && restatement
+      ? (await readWaitingCustomers(tx, [billId])).get(billId)?.customer
+      : undefined;
+  const waiting =
+    asked && (await backend.authorityHolds?.(tx, correctsSaleId, input.nodeId)) === "nothing";
+  if (billId && waiting) {
+    const { address, ...counterparty } = asked;
+    const theirs = { billId, target: correctsSaleId, counterparty, address };
+    authorization = await authorizeWaitingCustomer(tx, theirs);
+    customer = storedCustomerOf(counterparty, address);
+  }
   const reason =
-    input.reason === "other_if_restated"
+    waiting || input.reason === "other_if_restated"
       ? restatement === undefined
         ? "article_80"
         : "other"
@@ -667,9 +681,9 @@ export async function recordApprovedCorrection(
       descriptionOfOperation,
       total: change?.total ?? correction,
       vatBreakdown: change?.vatBreakdown ?? vatBreakdown,
-      counterparty,
+      counterparty: customer && storedCounterparty(customer),
     },
-    restatement === undefined ? named : { ...named, restatement },
+    restatement ? { ...named, restatement, ...(waiting && { customerChange: true }) } : named,
   );
 
   return { saleId, fiscal };

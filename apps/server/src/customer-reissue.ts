@@ -79,6 +79,8 @@ interface CustomerAsk {
   delivery?: CorrectiveDelivery;
   credit?: CorrectiveDelivery;
   requestKey?: string;
+  /** The document the customer keeps, filed already and only to send. */
+  filed?: SaleId;
 }
 
 /**
@@ -97,7 +99,7 @@ export async function fileCustomer(
   actor: CustomerFiler,
 ): Promise<CustomerChangeFiled> {
   const { address, ...counterparty } = ask.recipient;
-  const keeps = (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing";
+  const keeps = ask.filed || (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing";
   try {
     const target = await correctionTargetFor(tx, ids.saleId);
     await requireCustomerCorrectable(tx, target, keeps ? undefined : counterparty);
@@ -116,6 +118,11 @@ export async function fileCustomer(
         ? null
         : await readShownCorrectiveDelivery(tx, keeps ? {} : deps, cfg, ids.contactId)),
   );
+  if (ask.filed) {
+    const { filed, requestKey = correctiveRequestKey(filed) } = ask;
+    await send(tx, deps, cfg, "sendFiledCorrective", requestKey, actor, filed, delivery);
+    return { correctiveSaleId: filed, delivery };
+  }
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,
     operationDescription: await filedOrCurrentOperationDescription(

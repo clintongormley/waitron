@@ -16,7 +16,7 @@ export async function authorizeReopening(
   tx: Transaction,
   /** `correctsSaleId` is already a correction target (`correctionTargetFor`). */
   args: { reopeningId: string; correctsSaleId: SaleId },
-): Promise<{ authorizedBy: string | null }> {
+): Promise<{ authorizedBy: string | null; billId: string }> {
   const { reopeningId, correctsSaleId } = args;
   const refuse = (reason: ErrorParams["sale.correction_reopening_invalid"]["reason"]) =>
     new AppError("sale.correction_reopening_invalid", {
@@ -29,6 +29,7 @@ export async function authorizeReopening(
       reopenedBy: billReopenings.reopenedBy,
       authorizedBy: billReopenings.authorizedBy,
       versionId: billReopenings.reopenedVersionId,
+      billId: billReopenings.workingOrderId,
       billSaleId: sales.id,
     })
     .from(billReopenings)
@@ -39,5 +40,5 @@ export async function authorizeReopening(
     throw refuse("other_bill");
   if ((await latestVersionOf(tx, correctsSaleId)) !== reopening.versionId)
     throw refuse("not_latest_version");
-  return { authorizedBy: reopening.authorizedBy ?? reopening.reopenedBy };
+  return { authorizedBy: reopening.authorizedBy ?? reopening.reopenedBy, billId: reopening.billId };
 }

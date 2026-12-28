@@ -4438,6 +4438,10 @@ is the right document.
   SII question is about a wrong issuer, number or date, not a wrong customer.
 - **A changed number:** RD 1619/2012 art. 15.1 requires a corrective, and that FAQ gives type R4 «cuando
   se haya consignado erróneamente algún dato no monetario de la factura».
+- **The amount changes too:** an invoice of 30.00 is refused, a dish of 9.50 comes off the reopened bill and
+  another customer, or the name put right, waits on it. One R4 "S" of 20.50 replacing 0.00 carries both. The
+  [19 November sheet](2026-11-19-adviser-meeting.md) proposes an R1 "S" when the details and the amounts both
+  change. AEAT's test service was not asked about this case.
 - **An invoice AEAT accepted** is still put right by a credit to zero and a new invoice (T18 of the
   [6 November questions](2026-11-06-adviser-questions.md), and point (c) of question 15 in the
   [19 November sheet](2026-11-19-adviser-meeting.md)).
@@ -4450,8 +4454,11 @@ is the right document.
 >
 > **(b)** Tras un segundo NIF incorrecto, ¿puede identificar la primera rectificativa en lugar de la
 > primera factura?
+>
+> **(c)** Si además cambia el importe (se rechazó por 30,00 y se quita un plato de 9,50), ¿puede una sola
+> R4 "S" de 20,50, que sustituye 0,00, recoger los dos cambios, o debe ser una R1?
 
-**Proposed interim treatment:** build it as tested (A2559).
+**Proposed interim treatment:** build it as tested (A2559), and (c) as an R4.
 
 This records a question; no enquiry has been sent.
 

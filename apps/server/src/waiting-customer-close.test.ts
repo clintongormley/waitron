@@ -8,6 +8,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   filedInvoiceOf,
   filedRecipientsOf,
+  openRefusalsOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
@@ -24,7 +25,7 @@ import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { serveSent } from "./testing/serve-line.js";
 import { billRevisionOf, lastSaleRowid, printBill } from "./testing/split-after-print-fixture.js";
-import { provisionOldBox } from "./testing/taken-over-box.js";
+import { provisionOldBox, standInAgency } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
@@ -320,6 +321,56 @@ describe("a customer waiting on a reopened bill", () => {
   });
 });
 
+const agency = standInAgency();
+
+describe.each<Change>(["customer A to B", "A's name fixed"])("a refused invoice: %s", (change) => {
+  const asAccepted = [dishes(change, -950, 2050), ...customerDocuments(change, 2050)];
+  const asRefused: Filed[] = [["R4", -950, 2050, CHANGES[change].customer]];
+  const unanswered = change === "A's name fixed" ? ["0.00", 2] : ["20.50", 3];
+
+  // Before the answer nobody can tell: the papers are an accepted invoice's, and the cases stay open.
+  it.each([
+    ["refused", "Refund", asRefused, ["20.50", 0]],
+    ["refused", "the day close", asRefused, ["20.50", 0]],
+    ["accepted", "Refund", asAccepted, ["20.50", 0]],
+    ["unanswered", "Refund", asAccepted, unanswered],
+    ["unanswered", "the day close", asAccepted, unanswered],
+  ])("%s, 9.50 taken off, closed by %s", async (answer, how, papers, [holds, cases]) => {
+    await agency.file(main);
+    const [others, before] = [Number(agency.holds(main)), lastSaleRowid(venue())];
+    const bill = await waitingOn(change);
+    if (answer !== "accepted") agency.refuse(main, await receipts.ownSale(bill.tabId));
+    if (answer !== "unanswered") await agency.file(main);
+    await discounted(bill);
+    const close = () =>
+      how === "Refund" ? settled.refund(bill.tabId, bill.paymentId, "9.50") : dayClose(bill.tabId);
+    expect(await filedBy(close)).toEqual(papers);
+    expect(await filedBy(close)).toEqual([]);
+    const ids = sql`select id, counterparty_legal_name as name from sales where rowid > ${before}`;
+    const filed = venue().db.all<{ id: string; name: string }>(ids);
+    for (const { id, name } of filed)
+      if (answer === "unanswered" && name === HARBOUR.legalName) agency.refuse(main, id);
+    await agency.file(main);
+    expect((Number(agency.holds(main)) - others).toFixed(2)).toBe(holds);
+    expect(openRefusalsOf(venue().db, filed)).toEqual({ cases, alerts: cases });
+  });
+});
+
+it.each<[Change, string, Filed]>([
+  ["receipt to full", "9.50", ["R5", -950, 2050, null]],
+  ["customer A to B", "29.95", ["R1", -2995, null, HARBOUR]],
+])(
+  "refused, %s, %s off: the dishes' correction names no new customer",
+  async (change, off, first) => {
+    const { tabId, paymentId } = await waitingOn(change);
+    agency.refuse(main, await receipts.ownSale(tabId));
+    await agency.file(main);
+    ok(await settled.billDiscount(tabId, off));
+    const refund = () => okd(settled.refund(tabId, paymentId, off));
+    expect(await filedBy(refund)).toEqual([first, ...customerDocuments(change, 3000 + first[1])]);
+  },
+);
+
 describe("closing a bill whose only change is its waiting customer", () => {
   const EMAIL = "guest@example.test";
   const emailing = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -588,6 +639,23 @@ describe("where a reopened bill's documents go when it closes with a customer wa
         fullInvoice: true,
         way: "listed",
       });
+    },
+  );
+
+  it.each([EMAIL, PRINT])(
+    "lists a refused invoice's one updated invoice when it did not go out: $medium",
+    async (receipt) => {
+      const { tabId, paymentId } = await cut("customer A to B", false, null);
+      agency.refuse(main, await receipts.ownSale(tabId));
+      await agency.file(main);
+      if (receipt === PRINT) noPrinter();
+      const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(false) });
+      const sent = { overpaid: true as const, app, receipt };
+      const { json } = await settled.refund(tabId, paymentId, "9.50", sent);
+      const listed = { saleId: lastSaleId(), way: "listed" };
+      expect(json.receipt).toEqual(listed);
+      const closed = await inTx(venue(), (tx) => readClosingCorrection(tx, tabId));
+      expect(closed).toEqual({ ...listed, fullInvoice: true });
     },
   );
 

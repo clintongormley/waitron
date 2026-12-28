@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { correctionTargetNamesACustomer } from "@waitron/core";
+import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
 import { billReopenings, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import { isValidEmail } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
@@ -50,7 +50,7 @@ export async function readRefundReceipt(
   ) {
     const saleId = await closingDocument(tx, reopening);
     if (saleId === undefined) return undefined;
-    const waited = saleId !== reopening.correctiveSaleId;
+    const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
     const sent = await firstDeliveryOf(tx, saleId, reopening.id, waited);
     return sent?.way === "listed" ? { ...sent, saleId } : sent;
   }
@@ -79,8 +79,9 @@ export async function readClosingCorrection(
   const saleId = reopening && (await closingDocument(tx, reopening));
   if (!saleId) return undefined;
   const { id } = (await readOrderInvoice(tx, billId))!;
+  const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
   return {
-    ...(await firstDeliveryOf(tx, saleId, reopening.id, saleId !== reopening.correctiveSaleId)),
+    ...(await firstDeliveryOf(tx, saleId, reopening.id, waited)),
     fullInvoice: await correctionTargetNamesACustomer(tx, id),
     saleId,
   };

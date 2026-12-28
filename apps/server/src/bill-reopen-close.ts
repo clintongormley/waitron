@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   correctionTargetNamesACustomer,
+  namesWaitingCustomer,
   readWaitingCustomers,
   type WaitingCustomer,
 } from "@waitron/core";
@@ -113,7 +114,7 @@ export interface SourceClosing {
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
  * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
- * last ({@link fileWaitingCustomer}). Every other reopened bill {@link nextSource} finds closes first
+ * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and the answer's `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
@@ -172,6 +173,9 @@ export async function closeReopenedBill(
             throw new AppError(error.code, { ...error.params, workingOrderId: billId });
           })
         : null;
+  const named =
+    correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
+  const filed = named ? correctiveSaleId : undefined;
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -207,10 +211,11 @@ export async function closeReopenedBill(
     else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
   }
   if (customer !== undefined) {
-    const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id };
+    const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id, filed };
     await fileWaitingCustomer(tx, deps, cfg, billId, customer, sending);
   }
-  return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
+  const toSend = filed ? null : correctiveSaleId;
+  return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId: toSend };
 }
 
 /**
@@ -618,6 +623,7 @@ async function openReopeningOf(tx: Transaction, billId: string) {
       openedAt: workingOrders.trustedOpenedAt,
       reopening: {
         id: billReopenings.id,
+        versionId: billReopenings.reopenedVersionId,
         statusBefore: billReopenings.statusBefore,
         settledAtBefore: billReopenings.settledAtBefore,
         reopenedAt: billReopenings.reopenedAt,
