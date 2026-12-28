@@ -159,7 +159,7 @@ export async function readCollectionTimes(
     // At its end the same pause is expired in this transaction. Service may still be closed.
     const after = await readCollectionTimes(tx, new Date(pause.opensAt), {
       live: true,
-      departmentId: counter.departmentId,
+      departmentId: owner,
     });
     if (!after.times.length) pause.opensAt = after.reopensAt;
   }
