@@ -884,6 +884,30 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
+  it("corrects two separate Side refunds without changing the wine's VAT", async () => {
+    const v = venue();
+    const billId = await bills.seatedTakeaway("Wine", "Side", "Side");
+    ok(await serve(v, { partyId: await partyOf(billId) }, billId, "Wine"));
+    const payment = await steps.pay(billId, "cash", "22.00");
+    const sale = await bills.restId(billId);
+    const wine = ["21.00", "8.26", "1.74"];
+    expect(bills.recordBreakdown(sale)).toEqual([["10.00", "10.90", "1.10"], wine]);
+    for (const [line, kept] of [
+      [3, 1600],
+      [2, 1000],
+    ] as const) {
+      ok(
+        await cancelItemHttp(v.db, v.app, v.cookie, billId, line, undefined, {
+          reasonId: await inTx(v, cancelReasonId),
+        }),
+      );
+      expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
+      ok(await refund(billId, payment, "6.00"));
+      await closedHolding(billId, kept);
+    }
+    expect(await correctiveBreakdowns(sale)).toEqual([[["10.00", "5.45", "0.55"], wine], [wine]]);
+  });
+
   /** {@link booked}, paid in full by the booking and all but `unserved` served, once Finish has
    * taken those off: the bill is over, and nothing is filed for it yet. */
   async function overpaidByBooking(
