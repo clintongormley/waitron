@@ -5366,7 +5366,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Pay. The box checks the dishes before any money is taken. When one has gone, **Your order** opens
   with "A dish in your order is no longer available." and Pay for the rest; when only a price has
   changed, with "The total has changed to €X."; when the menu has changed, with "The menu has
-  changed", the dishes the phone finds on the new menu and Pay with the new total. When no menu is
+  changed", the dishes the phone finds on the new menu and Pay with the new total. A dish whose old
+  menu line is gone stays in the order if exactly one line of the new menu sells the same product
+  with the same unit, size and choices; it takes the new price. Two portions that match the same new
+  line are added together, up to the menu's maximum for one order. A dish that cannot be matched, or
+  a portion over that maximum, is left out and named in the text colour (`wt-notice`): "Roast pepper
+  · No longer available" («Roast pepper · Ya no está disponible»), each on its own row. These lines
+  stand under "The menu has changed", or under the refusal that takes its place, in **Your order**
+  and under the place card on the menu, never on a dish's page. They stay after "The menu has
+  changed" goes, until the order or the menu next changes. A set menu, or a dish still on its old
+  line that can no longer be ordered as chosen, stays as a row marked **Sold out**. When dishes were
+  left out and no row remains, there is no Total. When no menu is
   running, the menu opens with "Order not sent." in red and the dishes are kept. "Phone payment is
   unavailable." stays on the paying page, above Pay. A refused card says "The payment didn't go
   through" and "Order not sent." in bold, with Pay; the refusal does not stop the payment, but Back
@@ -5377,7 +5387,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   dishes are no longer available then those dishes are rejected)". Who returns the money: owner,
   27 Dec 2026 11:03, "Staff, with Refund (Recommended)"; the question also said that a tip stays a
   tip unless staff give it back. Not owner decisions: the return to a waiter on the phone (the watcher, 27 Dec 2026 21:27), the allergen that closes the order (21:14), the lines that say what went and that the total changed (lane P's read; the watcher, 22:59), and saying nothing when the total is the same (lane P's read); the new
-  sentences (the watcher, 26 Dec 2026), the menu sentence (lane P's read), phone payment that becomes unavailable, the words and layout of the two blocks and of "Order not sent" (lane P), the first block left out and the wait for the box's answer (lane P's read), and these by the watcher on 27 Dec 2026: the check at the price paid, the set menus, and the tip returned when no dish can be sent (13:55), the money line that does not change (14:41), free dishes and dishes staff added (14:48) (A2375, #7538, #7583).
+  sentences (the watcher, 26 Dec 2026), the menu sentence (lane P's read), matching, naming and adding dishes when the menu changes, and the missing Total (the watcher, 28 Dec 2026 01:35 and 01:58), where those lines stand (lane P's read), phone payment that becomes unavailable, the words and layout of the two blocks and of "Order not sent" (lane P), the first block left out and the wait for the box's answer (lane P's read), and these by the watcher on 27 Dec 2026: the check at the price paid, the set menus, and the tip returned when no dish can be sent (13:55), the money line that does not change (14:41), free dishes and dishes staff added (14:48) (A2375, #7538, #7583, #7604).
   **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
   1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
   Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
