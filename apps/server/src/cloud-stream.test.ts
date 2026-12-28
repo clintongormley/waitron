@@ -133,3 +133,38 @@ it("keeps a valid fifteen-minute grant in memory and rejects a different venue o
     await f.close();
   }
 });
+
+it("resumes the running copy after the same venue reconnects", async () => {
+  let token = "first";
+  const f = await installationFixture(async (_v, saved, _req, res) => {
+    const { registration } = saved.view as { registration: typeof f };
+    res.end(
+      JSON.stringify(
+        grant(registration, 0, "venue-one", token, new Date(Date.now() + 30000).toISOString()),
+      ),
+    );
+  });
+  try {
+    const running = await f.client.configureStream(source);
+    expect((await running.bucket.credentials!()).sessionToken).toBe("first");
+    f.revoke();
+    expect((await f.client.refresh()).installation?.state).toBe("revoked");
+    f.acceptAgain();
+    const request = await f.client.start(false, async () => {});
+    f.approve();
+    await f.client.check();
+    const { venueId, organisationId, legalBusinessId } = f;
+    const installationId = randomUUID();
+    f.patchReply({ registration: { venueId, installationId, organisationId, legalBusinessId } });
+    await f.client.complete(
+      { requestId: request.requestId!, organisationId, legalBusinessId },
+      async () => {},
+    );
+    token = "reconnected";
+    const fresh = await f.client.configureStream(source);
+    expect((await fresh.bucket.credentials!()).sessionToken).toBe(token);
+    await expect(running.bucket.credentials!()).resolves.toMatchObject({ sessionToken: token });
+  } finally {
+    await f.close();
+  }
+});
