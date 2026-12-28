@@ -78,7 +78,11 @@ export function networkPoll(wifi, requestId) {
   };
 }
 
-async function start() {
+export async function runInstaller(mode, source) {
+  if (mode === "inventory") {
+    console.log(JSON.stringify(readInstallerInventory({ sourceRoot: source })));
+    return;
+  }
   const [sourceRoot, uuid, seconds] = (await readFile("/run/installer-source", "utf8")).split("\n");
   const decision = await startInstaller({
     sourceRoot,
@@ -107,8 +111,4 @@ async function start() {
   }
 }
 
-if (import.meta.main) {
-  if (process.argv[2] === "inventory")
-    console.log(JSON.stringify(readInstallerInventory({ sourceRoot: process.argv[3] })));
-  else await start();
-}
+if (import.meta.main) await runInstaller(process.argv[2], process.argv[3]);

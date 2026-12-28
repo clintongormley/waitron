@@ -1,6 +1,12 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { installerStatus } from "./installer-policy.mjs";
-import { deviceRows, networkPoll, startInstaller, updateStick } from "./installer-memory.mjs";
+import {
+  deviceRows,
+  networkPoll,
+  runInstaller,
+  startInstaller,
+  updateStick,
+} from "./installer-memory.mjs";
 
 const uuid = "728c509a-e721-4566-b27f-465916bc6fa1";
 const sourceRoot = "/dev/sdc2";
@@ -146,4 +152,66 @@ it("withholds removal when a mapped volume under a USB partition is mounted", as
     installerStatus((await boot({ devices: async () => volumes(mount) })).state).safeToRemove;
   expect(await removal("/mnt")).toBe(false);
   expect(await removal(null)).toBe(true);
+});
+
+const host = vi.hoisted(() => ({
+  exec: vi.fn(),
+  source: vi.fn(),
+  inventory: vi.fn(),
+  pause: vi.fn(),
+  find: vi.fn(),
+}));
+vi.mock("node:child_process", () => ({
+  execFile: Object.assign(vi.fn(), { [Symbol.for("nodejs.util.promisify.custom")]: host.exec }),
+}));
+vi.mock("node:fs/promises", () => ({ readFile: host.source }));
+vi.mock("node:timers/promises", () => ({ setTimeout: host.pause }));
+vi.mock("./installer-clock.mjs", () => ({ clockFloorMs: () => epoch }));
+vi.mock("./installer-hardware.mjs", () => ({
+  readInstallerHardware: async () => ({ tpm: "enabled", secureBoot: "user-mode" }),
+}));
+vi.mock("./installer-inventory.mjs", () => ({ readInstallerInventory: host.inventory }));
+vi.mock("./installer-wifi.mjs", () => ({ createInstallerWifi: () => ({ find: host.find }) }));
+
+it("surveys only the requested source in the inventory child", async () => {
+  using log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const disks = [disk("usb-stick", "installer")];
+  host.source.mockClear();
+  host.inventory.mockReturnValue(disks);
+  await runInstaller("inventory", sourceRoot);
+  expect(host.inventory).toHaveBeenCalledWith({ sourceRoot });
+  expect(log).toHaveBeenCalledWith(JSON.stringify(disks));
+  expect(host.source).not.toHaveBeenCalled();
+});
+
+it("refuses a disk root and reports removal and return only after a memory boot", async () => {
+  using log = vi.spyOn(console, "log").mockImplementation(() => {});
+  host.source.mockResolvedValue([sourceRoot, uuid, epoch / 1000, ""].join("\n"));
+  let root = "ext4";
+  const reads = [[stick], [stick], [other], [stick]];
+  host.exec.mockImplementation(async (command, args) => {
+    if (command === "findmnt") return { stdout: root + "\n" };
+    if (command === "lsblk") return { stdout: JSON.stringify({ blockdevices: reads.shift() }) };
+    if (command === process.execPath && args[1] === "inventory" && args[2] === sourceRoot)
+      return {
+        stdout: JSON.stringify([disk("usb-stick", "installer"), disk("target", "internal")]),
+      };
+    throw new Error("unexpected command");
+  });
+  await expect(runInstaller()).rejects.toThrow('"safeToRemove":false');
+  expect(log).not.toHaveBeenCalled();
+  expect(host.find).not.toHaveBeenCalled();
+  root = "tmpfs";
+  host.find.mockResolvedValue({ kind: "online" });
+  host.pause
+    .mockResolvedValueOnce()
+    .mockResolvedValueOnce()
+    .mockRejectedValue(new Error("end of survey"));
+  await expect(runInstaller()).rejects.toThrow("end of survey");
+  expect(log.mock.calls).toEqual([
+    ["installer.ram-ready", expect.stringContaining('"safeToRemove":true')],
+    ["installer.usbPresent", false],
+    ["installer.usbPresent", true],
+  ]);
+  expect(host.find).toHaveBeenCalledTimes(1);
 });
