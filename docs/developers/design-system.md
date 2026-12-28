@@ -2891,8 +2891,7 @@ across screens. Its stated exceptions:
   draft scope;
 - provider operations, the setup wizard's step and recovery controls keep their own rules. If you add a setup editor that saves already stored settings, use
   `draftScopeFor` and `saveActionState` with the early return;
-- a page the box serves with no script (the recovery page's Start again, the replaced main box's
-  Download) never disables its button: the browser's `required` stops an empty send.
+- a page the box serves with no script (the replaced main box's Download) never disables its button: the browser's `required` stops an empty send.
 
 Give every field an explicit semantic `name`. Use the standard autocomplete purposes where they
 exist: `username` for a login email, `current-password` for a login password, and `new-password`

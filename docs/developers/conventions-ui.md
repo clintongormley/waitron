@@ -1615,7 +1615,7 @@ password label. A refusal redraws a readable form with the person's choice check
 `moveUnavailable`, a request from another page, and an unreadable body all redraw it with neither
 choice checked. The password box is
 a plain HTML field, the one `ALLOWED` entry `scripts/native-form-fields.test.ts` holds for this file
-(A1098 Q1, owner, 2026-10-27): the page loads no script or front-end bundle, so no field primitive can run on it.
+(A1098 Q1, owner, 2026-10-27): the form must work without scripts, so it uses no field primitive.
 
 The password is the setup record's administrator password (`ownerVerifier`). Every try is counted
 in `<state>/first-setup-start-again-guesses.json` before the password is checked, so a restart does

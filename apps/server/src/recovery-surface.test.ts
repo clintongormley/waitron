@@ -1809,8 +1809,9 @@ describe("recoveryApp's Start again choice", () => {
     const language = page.locator(".box-languages summary");
     const theme = page.locator(".theme-menu summary");
     await theme.click();
-    await page.getByRole("button", { name: "Oscuro" }).click();
-    expect(await theme.getAttribute("aria-label")).toBe("Tema: Oscuro");
+    const { theme: name, dark } = START_FAILURE_FRAME_WORDS["es-ES"];
+    await page.getByRole("button", { name: dark }).click();
+    expect(await theme.getAttribute("aria-label")).toBe(`${name}: ${dark}`);
     await language.click();
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.getByRole("button", { name: "English" }).isVisible()).toBe(false);
