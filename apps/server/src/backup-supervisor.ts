@@ -225,6 +225,7 @@ export class BackupSupervisor {
   #backends: StorageBackend[] = [];
   #db: VenueDatabase | undefined;
   #config: BackupConfig | undefined;
+  #openFailed = false;
   #loadErrorCode: string | null = null;
   #loadFailures: LoadFailure[] = [];
   #lastCleanLoadAt: string | null = null;
@@ -286,6 +287,7 @@ export class BackupSupervisor {
         this.#lastCleanLoadAt = this.#now().toISOString();
         cfg = loaded;
       }
+      this.#openFailed = false;
       this.#config = cfg;
       this.#statusClients.keepOnly(cfg?.enabled === true ? cfg.destinations : []);
       this.#sweep = new Map();
@@ -311,6 +313,7 @@ export class BackupSupervisor {
         db = await openVenue(this.#deps.venueDir);
       } catch (err) {
         if (db !== undefined) await db.close().catch(() => {});
+        this.#openFailed = true;
         this.#deps.log("error", "backup.disabled_open_failed", { errorCode: codeOf(err) });
         this.#config = undefined;
         this.#statusClients.keepOnly([]);
@@ -697,6 +700,28 @@ export class BackupSupervisor {
     };
   }
 
+  get openFailed(): boolean {
+    return this.#openFailed;
+  }
+
+  get runStartedAt(): string | undefined {
+    return this.#schedule?.activeRun?.startedAt;
+  }
+
+  plannedAfter(cfg: BackupConfig | undefined = this.#config): PlannedAfter | undefined {
+    if (!cfg) return undefined;
+    // One read shared by every destination: the alerts route calls this inside a transaction, where
+    // queries must not run side by side.
+    let clock: Promise<ScheduleClock> | undefined;
+    return async (last) =>
+      nextFireMs(
+        cfg.schedule,
+        await (clock ??= this.#deps.readClock()),
+        last,
+        this.#deps.jitterSeed,
+      );
+  }
+
   get running(): boolean {
     return this.#schedule?.activeRun !== undefined;
   }
@@ -746,16 +771,7 @@ export class BackupSupervisor {
         archiveUnderCurrentKey: archiveUnderCurrentKey(),
       };
     const now = this.#now();
-    // One read shared by every destination: the alerts route calls this inside a transaction, where
-    // queries must not run side by side.
-    let clock: Promise<ScheduleClock> | undefined;
-    const planned: PlannedAfter = async (last) =>
-      nextFireMs(
-        cfg.schedule,
-        await (clock ??= this.#deps.readClock()),
-        last,
-        this.#deps.jitterSeed,
-      );
+    const planned = this.plannedAfter(cfg)!;
     const { writtenAt } = cfg;
     const firstNotDue = async () =>
       writtenAt !== undefined &&

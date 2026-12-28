@@ -5591,7 +5591,7 @@ that one. If the planned time cannot be worked out, the two-day limit decides al
 | Cloud grants and lease (`cloud-backup.ts:137`, `cloud-backup-upload.ts:29`, `cloud-recovery.ts:121`, `cloud-installation.ts:215`) | refused; a new one is asked for | judged live locally; the Cloud enforces its own expiry | accepted: the times are the Cloud's |
 | Backup schedule (`apps/server/src/backup-sweep.ts`, `runBackupSweep`; `backup-schedule.ts`, `longestFireAheadMs`) | fires within an hour | the next fire was worked out before the step and is not worked out again while it waits, so no scheduled backup is taken for 400 days, until a restart or a settings save | **Historical for interval schedules.** See the 2026-11-24 backup note above. fixed: a fire further ahead than the schedule ever puts one (one interval, or the longest gap between allowed days plus 25 hours) is worked out again within the hour, when the clock also reads earlier than when that fire was worked out, so a fire past the bound with no step (a zone whose clocks change by two hours) is slept toward, not worked out again at every turn (tests: `backup-sweep.test.ts`, "a step back of the box's clock during the wait"; `backup-schedule.test.ts`, "longestFireAheadMs", which walks every fire across both changes of the clocks) |
 | Backup "overdue" alert (`apps/server/src/backup-status.ts`, `freshness`) | reads overdue at once | a local folder's archive stamped before the step stays the newest, with a negative age, so `backup.destination_overdue` stays silent for 400 days whether or not backups are taken | fixed: an archive further ahead than the overdue limit is passed over and the destination is judged by its newest archive that is not; if every archive is that far ahead it reads overdue. A bucket's times are the bucket's clock (tests: `backup-status.test.ts`, "an archive stamped ahead of the clock") |
-| Backup stopped and back emails (`apps/server/src/backup-stopped-email.ts`, `createBackupWatch`) | a failure already noted looks over a day old and the last good backup over two, so one email can go at once | the ages are negative: nothing is sent until the clock catches up or a good backup replaces the date | accepted (2026-12-24: run by hand in both directions, no test). For the continuous copy, a step does not end the hour it must be behind or stopped, which adds at most ten minutes a look, and while it is good its date corrects itself (tests: `backup-stopped-email.test.ts`, "keeps the right date when the clock jumps ahead and back", "says nothing when the clock is corrected while the copy starts" and "still tells when the box started with its clock a year ahead") |
+| Backup stopped and back emails (`apps/server/src/backup-stopped-email.ts`, `createBackupWatch`) | a failure already noted looks over a day old and the last good backup over two. Once the box has been on for a steady day, the jump can also trigger a scheduled warning without a failure | the ages are negative: nothing is sent until the clock catches up or a good backup replaces the date | accepted (2026-12-24: run by hand in both directions, no test). For the continuous copy, a step does not end the hour it must be behind or stopped, which adds at most ten minutes a look, and while it is good its date corrects itself (tests: `backup-stopped-email.test.ts`, "keeps the right date when the clock jumps ahead and back", "says nothing when the clock is corrected while the copy starts" and "still tells when the box started with its clock a year ahead") |
 | Invoice delivery jobs (`invoicePrintDue` and `claimLapsed` in `apps/server/src/invoice-delivery.ts`, and the receipt pick in `packages/printing/src/runtime.ts`) | retried at once; a stuck claim lapses | a retry waits 400 days; a claim stamped ahead never lapses until a restart | fixed: a next attempt further ahead than the longest retry wait (10 minutes) is due, and a claim taken further ahead than its 60-second lease has lapsed. Receipt and A4 claims use the print job’s `claimed_at`. Both print paths use the job’s creation time in this due-time check. The shared mail job reads invoice email’s due time and claim from `outgoing_mail` and sweeps lapsed receipt and A4 claims (tests: `invoice-print-api.test.ts`, “detects and expires a receipt”; `invoice-delivery.test.ts`, "times stamped ahead of the clock", the two invoice mail pass cases and "hands the receipt agent a queued copy"; `invoice-page-print.test.ts`, "400 days ahead"; `runtime.invoice.test.ts`, "queued further ahead than the bound"). The office printer's "unclaimed" alert (`alert-sources.ts`, `undeliveredInvoice`) reports a queued A4 copy stamped further ahead than that wait at once, dated now, since when it became due is unknown (test: `alert-sources.invoice-delivery.test.ts`, "further ahead than the longest retry wait") |
 | Print-job lease (`packages/printing/src/runtime.ts`, `dueNow`, used by the pull's claim and by ending an unpaired printer's jobs) | a job mid-print is claimed again | a job left printing is not claimed again for 400 days: a ticket that never prints | fixed for −400: a claim stamped further ahead than the lease has lapsed, and the job is claimed again. A failed document is due if its next attempt is further ahead than the longest retry wait (60 seconds). Tests: `runtime.active.test.ts`, "a print job's claim stamped ahead of the clock", and `runtime.retry.test.ts`, "treats a retry stamped more than 60 seconds ahead as due after a backward clock step". |
 | PIN and password throttles (`packages/identity/src/pin-throttle.ts`, `packages/provisioning/src/password-throttle.ts`, in memory) | waits end | a person in a wait is refused at that slot, or that address, for 400 days, until a restart | fixed: an entry last touched further ahead than the longest wait (60 seconds) is forgotten, and the idle sweeps pass over an entry stamped ahead rather than stopping at it (tests: `pin-throttle.test.ts`, `password-throttle.test.ts`, "across a backward clock step") |
@@ -6273,11 +6273,20 @@ and emails a refusal once for each unbroken string of runs, seen at one of its o
 by `since` even when it missed the run that cleared it.
 
 **The emails that a backup has stopped and is back** (A2365, `createBackupWatch`,
-`apps/server/src/backup-stopped-email.ts`). The same once-a-minute check queues `backup.overdue` for
-a destination when the overdue alert is raised for it (or the saved settings cannot be used, which
-counts as failing), a backup there has failed since this start, the first failure since the last good
-backup is over a day old, and that backup is over two days old. With no good backup known, the two
-days count from the first failure. `backup.resumed` follows when a backup is stored there, only to
+`apps/server/src/backup-stopped-email.ts`). The owner said no email "while the box is switched off for holidays"
+(24 December 2026 10:47, `desk/done/20261224-0158-b-email-overdue-backups.md`) and
+"Yes, whatever the cause (Recommended)" (28 December 18:22, Lane H questions, watcher 18:23 and 19:34).
+
+The minute check queues `backup.overdue` once the last successful scheduled backup started more than
+48 hours ago and the destination is overdue. After a full day since the watch started, measured on
+the steady clock, lateness alone counts. Before then a failure since this start is required and the
+first failure since success must be over a day old. With no known success, require a failure since
+this start and over 48 hours since the first failure. Unusable settings or a failed backup database
+open count as failures. For a folder or off-box storage the saved date must also be more than a day
+past its next scheduled run when that can be calculated, even if the listing fails. A current
+listing that shows a fresh backup prevents the warning.
+
+`backup.resumed` follows when a backup is stored there, only to
 people whose first email went out or may have. The `backup_watch` settings document holds each destination's last good
 backup, first failure and the emails that named it. It is saved in the transaction that queues an
 email, after each run that stored a backup, at a first failure, and when a place is removed or
@@ -6290,8 +6299,7 @@ every start would tell them again; one that ends within the ten minutes is never
 `clock.unusable` is told again too, but goes at once: no sale can be recorded. The document names
 the box and its installation, so a new installation (a restore on a box that files records, or a change of producer) or another box id starts afresh. Both codes are
 left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unsent, a
-`backup.overdue` email lapses after a day and a new one replaces it (after a restart, once a backup
-fails again); a backup stored first cancels
+`backup.overdue` email lapses after a day and a new one replaces it when the same conditions hold again; a backup stored first cancels
 it. Waitron Cloud words both codes too, and refuses facts of another shape. Both emails end with a
 link to the Dashboard's Backups page at `WAITRON_MANAGEMENT_ORIGIN`, the address the daily report
 links to. Like the daily report's, the link on a box at the installed default,
@@ -6303,7 +6311,7 @@ otherwise `stream`; when it changes from one to the other, the old place is drop
 email. It has no runs, so each look stands for one. It is good when `streamUpToDate` says so, or,
 once noted as good, while it is sending, at most an hour behind and not noted as failing. It is
 failing once it has not been good, by that rule, for over an hour in a row since this start; then
-the day and two days above apply, without asking for an overdue alert. Off (switched off, never set
+the failure and age requirements above apply even after a day on, without asking for an overdue alert. Off (switched off, never set
 up, or held for a restored box's first start), it stops counting as failing at once, and the record
 drops it after an hour, because a settings save turns it off for a moment.
 
@@ -6320,9 +6328,9 @@ is back. For the copy, "Access was refused." is added only when the storage's ch
 
 Limits of these emails:
 
-- A run that hangs, or never starts, sends no email: nothing is checked during a run, and neither
-  counts as a failure; the Dashboard's overdue alert shows it. A run that hangs also silences the
-  continuous copy's emails.
+- A run pauses the check for up to a day from its recorded start by the box clock, including
+  checks of the continuous copy. A box switched off every night whose backup hangs each day
+  still gets no email.
 - A continuous copy always more than an hour behind counts as stopped, so its date can be older than
   what it holds. So does one never yet under 15 minutes behind (on a spare box, never within 60
   seconds), and one that stopped and has not caught up to that since: it gets no "back" email until

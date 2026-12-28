@@ -75,10 +75,10 @@ export const LONGEST_TIMER_MS = 2_147_483_647;
 /** An upgrade goes back only while `changeSinceCopy` finds no change; a start has three minutes to
  * open. */
 export const START_QUIET_MS = 10 * 60_000;
-/** True until `START_QUIET_MS` after this call, however the box's clock is corrected. */
-export function quietStart(): () => boolean {
-  const from = steadyNow();
-  return () => steadyNow() - from < START_QUIET_MS;
+/** True until the given duration after this call, however the box's clock is corrected. */
+export function quietStart(duration = START_QUIET_MS, clock = steadyNow): () => boolean {
+  const from = clock();
+  return () => clock() - from < duration;
 }
 
 export function createJobRunner(deps: {

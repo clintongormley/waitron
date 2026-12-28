@@ -1206,6 +1206,7 @@ describe("BackupSupervisor lifecycle (a real migrated venue directory)", () => {
     try {
       await expect(sup.reload()).resolves.toBeUndefined();
       expect(refs.logs.some((l) => l.event === "backup.disabled_open_failed")).toBe(true);
+      expect(sup.openFailed).toBe(true);
       expect(sup.current().enabled).toBe(false);
       await new Promise((r) => setTimeout(r, 300));
       expect(await listArchives(dest)).toEqual([]);
