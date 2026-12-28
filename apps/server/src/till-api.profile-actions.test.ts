@@ -570,6 +570,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     routes: ["POST /api/tables/:id/guest-job/pay"],
   },
   {
+    proof: "matching request (source)",
+    actions: ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Any payment action. guest-split.test.ts: "changes who is left on a till that takes payments but not orders, not the other way"',
+    routes: ["POST /api/working-orders/:id/guest-split"],
+  },
+  {
     proof: "session device (source)",
     actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:

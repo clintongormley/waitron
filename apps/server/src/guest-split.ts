@@ -3,6 +3,7 @@ import { serviceCommands, workingOrders, type Transaction } from "@waitron/db";
 import { readPaymentsSettings } from "@waitron/payments";
 import {
   AppError,
+  MAX_GUEST_COUNT,
   addDecimal,
   compareDecimal,
   agreedTipShare,
@@ -24,14 +25,16 @@ import { GuestPaymentRefusal } from "./guest-payment.js";
 import { GUEST_SHARE, GUEST_SPLIT } from "./guest-split-kinds.js";
 import { isServiceCommandRecorded, runServiceCommand } from "./parties.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
+import type { TillApiDeps } from "./till-api-deps.js";
 
 type ChosenTip = { percent: number } | { amount: string } | null;
 
 export interface SplitPress {
   submissionId: string;
   billId: string;
-  /** `paid`: on a change, how many people the phone showed as paid for when it was sent. */
-  set: { kind: "start" | "change"; people: number; tip: ChosenTip; paid?: number };
+  /** `paid`: on a change, how many people the phone or till showed as paid for when it was sent. A
+   * till's change has no `tip`, and keeps the one the split has. */
+  set: { kind: "start" | "change"; people: number; tip?: ChosenTip; paid?: number };
 }
 
 interface SavedSplit {
@@ -159,6 +162,27 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
   return { left, paid: covered, paidSinceStart, shares, tips, tip, tipsPaid };
 }
 
+type GuestSplit = NonNullable<Awaited<ReturnType<typeof readGuestSplit>>>;
+type TillBill = BillBalance & { split?: GuestSplit };
+
+/** `bill` for a till, with the phones' split while there is one. */
+export async function withGuestSplit(tx: Transaction, bill: BillBalance): Promise<TillBill> {
+  const { doc } = await readPaymentsSettings(tx);
+  const split = await readGuestSplit(tx, bill, doc.tipsEnabled);
+  return split ? { ...bill, split } : bill;
+}
+
+/** The bill and its payments as the till's Pay reads them. */
+export async function readTillBill(
+  tx: Transaction,
+  deps: Pick<TillApiDeps, "bookingPayments" | "customerBookings">,
+  id: string,
+  now: Date,
+): Promise<TillBill> {
+  const waiting = { seats: deps.bookingPayments ?? [], now, customers: deps.customerBookings };
+  return withGuestSplit(tx, await readBillBalance(tx, id, { showTimeZone: true, waiting, now }));
+}
+
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */
 export async function checkGuestShare(
   tx: Transaction,
@@ -202,11 +226,12 @@ export async function saveGuestShare(
   });
 }
 
-/** Starts the bill's split or changes who is still to pay, once for each submission. */
+/** Starts the bill's split or changes who is still to pay, once for each submission. With no phone's
+ * `pass` it is a till changing a split it was shown: a number too high to share is lowered. */
 export async function setGuestSplit(
   tx: Transaction,
   { submissionId, billId, set }: SplitPress,
-  pass: string,
+  pass: string | null,
   now: Date,
   payment: TablePaymentDeps | undefined,
 ) {
@@ -218,7 +243,8 @@ export async function setGuestSplit(
     GUEST_SPLIT,
     { set, pass },
     async (): Promise<SavedSplit> => {
-      if (!(await phonePaymentAvailable(tx, payment))) throw refuse("payment.not_offered");
+      if (pass !== null && !(await phonePaymentAvailable(tx, payment)))
+        throw refuse("payment.not_offered");
       const bill = await readBillBalance(tx, billId, { now });
       if (bill.status !== "open" || bill.saleId || bill.cancelled)
         throw refuse("bill.closed", { billId });
@@ -228,11 +254,13 @@ export async function setGuestSplit(
       if (set.kind === "change" && !active) throw refuse("split.none");
       if (set.kind === "start" && active) throw refuse("split.exists");
       // Whoever paid since the phone last looked was one of the people it counted.
-      const people = active ? Math.max(1, set.people + set.paid! - covered) : set.people;
-      if (!isValidGuestCount(people) || people > decimalToCents(bill.outstanding))
+      let people = active ? Math.max(1, set.people + set.paid! - covered) : set.people;
+      const cents = decimalToCents(bill.outstanding);
+      if (pass === null) people = Math.min(people, cents, MAX_GUEST_COUNT);
+      if (!isValidGuestCount(people) || people > cents)
         throw new GuestPaymentRefusal(400, "request.invalid", { field: "set.people" });
-      const { tip } = set;
-      if (tip && !(await readPaymentsSettings(tx)).doc.tipsEnabled)
+      const { tip = latest?.tip ?? null } = set;
+      if (set.tip && !(await readPaymentsSettings(tx)).doc.tipsEnabled)
         throw refuse("bill.tip_not_allowed");
       const before =
         set.kind === "change"

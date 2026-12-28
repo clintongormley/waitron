@@ -3,8 +3,12 @@ import { eq, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import {
   billPayments,
+  deviceProfiles,
+  devices,
   invoiceDeliveries,
+  personRoles,
   refunds,
+  roles,
   sales,
   serviceCommands,
   workingOrderLines,
@@ -24,6 +28,7 @@ import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
+  cashPayment,
   inTx,
   partyRevisionOf,
   provisionBillVenue,
@@ -150,8 +155,17 @@ async function table(...dishes: string[]) {
     expect(await settlePendingBillPayments(payment)).toMatchObject({ errors: [] });
   };
   const back = (paymentId: string) => app.request("/_order/back/" + paymentId);
+  /** The bill's payments as a waiter's till reads them. */
+  const till = () => send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`);
+  /** A till that showed `paid` people paid for says `people` are still to pay. */
+  const count = (people: unknown, paid: unknown = 0, submissionId: unknown = randomUUID()) =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/guest-split`, {
+      submissionId,
+      people,
+      paid,
+    });
   const table = { db, venue, tableId, billId, partyId, phone };
-  return { ...table, post, set, read, rows, pay, share, settle, back, initiate };
+  return { ...table, post, set, read, rows, pay, share, settle, back, initiate, till, count };
 }
 
 const refusal = (code: string, params: object = {}, status = 409) => ({
@@ -701,4 +715,187 @@ it.each([
   expect(reply).toEqual(expected ?? refusal("bill.closed", { billId }));
   expect(await tableSnapshot(db)).toEqual(before);
   expect(initiate).not.toHaveBeenCalled();
+});
+
+it("gives a till the phones' split, and nothing on a bill without one", async () => {
+  const { set, read, till } = await table(...FIVE);
+  expect((await till()).json).not.toHaveProperty("split");
+  await set(start(3, { percent: 10 }));
+  const { status, json } = await till();
+  expect(status).toBe(200);
+  expect(json.split).toMatchObject({ left: 3, paid: 0, tips: ["3.33", "3.33", "3.33"] });
+  expect(json.split).toEqual((await read()).split);
+});
+
+it("answers a till's share with who is left, sent once or twice", async () => {
+  const { venue, billId, set } = await table(...FIVE);
+  await set(start(4, { percent: 10 }));
+  const share = {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 4,
+    method: "cash",
+    tendered: "25.00",
+    applied: "25.00",
+    tip: "0.00",
+  };
+  const split = {
+    left: 3,
+    paid: 1,
+    shares: ["25.00", "25.00", "25.00"],
+    tips: ["2.50", "2.50", "2.50"],
+  };
+  const path = `/api/working-orders/${billId}/payments`;
+  for (let sent = 0; sent < 2; sent++)
+    expect(await send(venue.app, venue.cookie, "POST", path, share)).toMatchObject({
+      status: 200,
+      json: { balance: { outstanding: "75.00", split } },
+    });
+});
+
+it("changes who is left from a till once, for the phones too", async () => {
+  const { set, read, rows, share, till, count } = await table(...FIVE);
+  await set(start(4, { amount: "10.00" }));
+  await share(1, "25.00", { tip: "2.50" });
+  const id = randomUUID();
+  const split = {
+    left: 4,
+    paid: 1,
+    paidSinceStart: 1,
+    shares: Array(4).fill("18.75"),
+    tips: ["1.88", "1.88", "1.87", "1.87"],
+    tip: { amount: "10.00" },
+    tipsPaid: "2.50",
+  };
+  expect(await count(4, 1, id)).toMatchObject({ status: 200, json: { split } });
+  expect((await read()).split).toEqual(split);
+  await set(change(2, { amount: "10.00" }, 1));
+  const repeated = await count(4, 1, id);
+  expect(repeated).toMatchObject({ status: 200, json: { split: { left: 2 } } });
+  expect(repeated.json).toEqual((await till()).json);
+  expect(await count(3, 1, id)).toMatchObject({
+    status: 409,
+    json: { code: "submission.id_reused" },
+  });
+  expect(await rows()).toHaveLength(4);
+});
+
+it.each(["", "with tips switched off", "with phone payment switched off"])(
+  "keeps the tip a guest chose when a till changes who is left %s",
+  async (state) => {
+    const { db, phone, set, till, count } = await table(...FIVE);
+    await set(start(4, { percent: 10 }));
+    await set(change(4, { amount: "20.00" }));
+    if (state === "with tips switched off") await setTipsForTest(db, false);
+    if (state === "with phone payment switched off")
+      await setPhonePaymentForTest(db, false, phone.ring);
+    const none = { tip: null, tips: Array(5).fill("0.00") };
+    const chosen = { tip: { amount: "20.00" }, tips: Array(5).fill("4.00") };
+    expect(await count(5)).toMatchObject({
+      status: 200,
+      json: { split: { left: 5, ...(state === "with tips switched off" ? none : chosen) } },
+    });
+    await setTipsForTest(db, true);
+    expect((await till()).json.split).toMatchObject({ left: 5, ...chosen });
+  },
+);
+
+it("takes a guest who paid by phone meanwhile off a till's older number", async () => {
+  const { set, share, count } = await table(...FIVE);
+  await set(start(3));
+  await share(1, "33.34");
+  expect(await count(3)).toMatchObject({
+    status: 200,
+    json: { split: { left: 2, paid: 1, shares: ["33.33", "33.33"] } },
+  });
+  expect(await count(1)).toMatchObject({ status: 200, json: { split: { left: 1 } } });
+});
+
+it("lowers a till's number to what the bill can be shared between", async () => {
+  const { venue, billId, set, count } = await table(...FIVE);
+  await set(start(3));
+  expect(await count(5000)).toMatchObject({ status: 200, json: { split: { left: 999 } } });
+  await count(3);
+  await takeContribution(venue, billId, "99.97");
+  expect(await count(5)).toMatchObject({
+    status: 200,
+    json: { split: { left: 3, shares: ["0.01", "0.01", "0.01"] } },
+  });
+});
+
+it.each([
+  ["people", 0, 0],
+  ["people", 2.5, 0],
+  ["people", "2", 0],
+  ["paid", 2, -1],
+  ["paid", 2, null],
+  ["submissionId", 2, 0, ""],
+])("refuses a till's malformed %s, writing nothing: %j, %j", async (field, people, paid, id?) => {
+  const { db, set, count } = await table("Octopus");
+  await set(start(2));
+  const before = await tableSnapshot(db);
+  expect(await count(people, paid, id)).toMatchObject({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field } },
+  });
+  expect(await tableSnapshot(db)).toEqual(before);
+});
+
+it.each(["not split", "with nobody left", "paid", "printed", "reopened", "copied"])(
+  "answers a till's number on a bill %s with the bill as it stands, writing nothing",
+  async (state) => {
+    const { db, venue, billId, partyId, set, share, till, count } = await table("Octopus");
+    if (state !== "not split") await set(start(2));
+    if (state === "with nobody left") await share(2, "10.00");
+    else if (state === "paid")
+      expect((await cashPayment(venue, venue.cookie, billId, "20.00")).status).toBe(200);
+    else if (state === "copied")
+      await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+    else if (state !== "not split") await printed(venue, { partyId, tabId: billId });
+    if (state === "reopened") expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const before = await tableSnapshot(db);
+    const { status, json } = await count(2);
+    expect(status).toBe(200);
+    expect(json).not.toHaveProperty("split");
+    expect(json).toEqual((await till()).json);
+    expect(await tableSnapshot(db)).toEqual(before);
+  },
+);
+
+it("changes who is left only for somebody who may take payments", async () => {
+  const { db, venue, set, count } = await table(...FIVE);
+  await set(start(3));
+  const name = "Runner";
+  const [role] = await db
+    .insert(roles)
+    .values({ name, nameFolded: name.toLowerCase(), permissions: [] })
+    .returning();
+  await db.delete(personRoles).where(eq(personRoles.personId, venue.operatorId));
+  await db.insert(personRoles).values({ personId: venue.operatorId, roleId: role!.id });
+  const before = await tableSnapshot(db);
+  expect(await count(2)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+  });
+  expect(await tableSnapshot(db)).toEqual(before);
+});
+
+it("changes who is left on a till that takes payments but not orders, not the other way", async () => {
+  const { db, venue, set, count } = await table(...FIVE);
+  await set(start(3));
+  const [till] = await db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const allow = (...capabilities: string[]) =>
+    db
+      .update(deviceProfiles)
+      .set({ capabilities })
+      .where(eq(deviceProfiles.id, till!.deviceProfileId!));
+  await allow("take-orders");
+  const before = await tableSnapshot(db);
+  expect(await count(2)).toMatchObject({
+    status: 403,
+    json: { code: "device.forbidden_action", params: { action: "pay" } },
+  });
+  expect(await tableSnapshot(db)).toEqual(before);
+  await allow("take-cash");
+  expect(await count(2)).toMatchObject({ status: 200, json: { split: { left: 2 } } });
 });

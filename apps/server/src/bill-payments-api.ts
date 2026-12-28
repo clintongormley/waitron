@@ -32,7 +32,7 @@ import {
   takeBillPayment,
 } from "./bill-payments.js";
 import { takeReaderBillPayment, type ReaderBillPaymentDeps } from "./bill-reader-payment.js";
-import { getBillBalance } from "./bill-balance.js";
+import { readTillBill } from "./guest-split.js";
 import type {
   BillPaymentAsk,
   BillPaymentRequest,
@@ -392,13 +392,7 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const now = deps.clock.now().instant;
-      return c.json(
-        await getBillBalance(deps, id, {
-          showTimeZone: true,
-          waiting: { seats: deps.bookingPayments ?? [], now, customers: deps.customerBookings },
-          now,
-        }),
-      );
+      return c.json(await withTransaction(deps.db, (tx) => readTillBill(tx, deps, id, now)));
     }),
   );
 
