@@ -12,7 +12,8 @@ import {
 import { canonicalize } from "@waitron/membership";
 import type { ReturnRow } from "./handover-return.js";
 
-/** On `sales s`: a give-back's correction travels without its lines, as nothing sent says what it is. */
+/** On `sales s`: a correction that closed no reopened bill, as a give-back's, travels without its
+ * lines, as nothing sent says what it is. */
 export const sendsLines = sql`s.credits_sale_id is null and (s.corrects_sale_id is null
   or s.replaces_original = 1
   or ${closedReopeningSql(sql`s`)})`;

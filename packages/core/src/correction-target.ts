@@ -140,8 +140,8 @@ export async function standsAtCents(
   );
 }
 
-/** Another box's correction is read as if it came back without its lines, so what is filed after it,
- * and what is refused, does not depend on them. */
+/** Leaves out the lines of another box's correction that came back, so the corrections filed after it
+ * are worked out as if it had none. */
 const filedHere = sql`not ${cameBackSql(sql`${sales}`)}`;
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */

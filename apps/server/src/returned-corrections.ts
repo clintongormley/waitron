@@ -7,8 +7,8 @@ import { billFingerprints } from "./copied-bill-fingerprint.js";
 export const UNCHANGED = { lines: [], split: [], identities: [], changed: false };
 
 /**
- * What another box's corrections of the invoice's money changed is not read from their lines, which
- * a give-back's, or one of a bill not held here, never has. `some`: it has such corrections; no answer is held for a copy
+ * What another box's corrections of the invoice's money changed is not read from their lines: a
+ * give-back's has none. `some`: it has such corrections; no answer is held for a copy
  * of the reopened `billId`, so, as a close refuses a bill still waiting for one, no emergency switch
  * or restore left it open for staff (a planned handover asks nothing); and since it was reopened
  * nobody added, took off or moved a dish, even back to the same total, and it holds no discount

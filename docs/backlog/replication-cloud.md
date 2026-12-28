@@ -395,8 +395,7 @@ The tax office list and a reprint name the invoice each correction was filed aga
 (run, 25 December 2026): the first of three boxes corrects a full invoice's customer details after the
 second took over, the second corrects the same invoice by differences, and both reach the third. The
 second box's correction is then shown as correcting the first box's, on the list and on paper; its
-filed record is right. A returned correction is known by its missing lines, so a change that returns
-lines must also change `versionNamedBySql`, `correctedByBothBoxes` and `readReturnedCorrections`.
+filed record is right.
 After the return the main box goes on from its own version of the invoice, or else from that of the
 box taken over last (`newestVersionFirst`), not from the version stored last. Two limits of that:
 
@@ -431,7 +430,8 @@ to a third box that already held the receipt. If the group still exceeds the lim
 sender leaves out all its dishes. In the 300-dish example the receipt arrived, but the
 new box refused the refund because the items were missing.
 
-**A2463. A refund's correction still comes back without its lines.** In Lane L’s trial the old box sold and
+**A2463. A correction that closed no reopened bill still comes back without its lines:** a refund's,
+or **Close without paying**'s. In Lane L’s trial the old box sold and
 fully refunded a €25 steak after the copy. With only the sale lines returned, Top sellers and
 category sales counted two steaks (€45.46 net), up from one (€22.73 net). Return those correction
 lines together with `invoice_corrections`. Recheck correction reprints and further refunds
@@ -451,18 +451,21 @@ If the old box returned €11 and then €5 more, does Pay still ask for €5 af
 answer the copied bill question?
 
 The correction that closes a reopened bill comes back with its lines (A2530), for the Overpaid list,
-the reports and its paper; filing does not read them. What stays (server tests, 27 December 2026,
-unless marked):
+the reports and its paper; no later correction is worked out from them. What stays (server tests,
+27 and 28 December 2026, unless marked):
 
 - Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
   Top sellers and category sales still count the dish taken off. So does one whose lines were left out
   of a large return, or that an older box sent, and Overpaid then shows only part of what is owed.
 - A returned day-close correction of a bill reopened on a later day counts on the receipt's day; the
   old box counts it on the reopening's (read, not run).
+- A receipt the old box's own day close issued counts on no day of this box's daily VAT: 30.00 filed,
+  0.00 shown, as before A2530. A returned correction of such a receipt would count alone (read, not
+  run).
 - Money the second box gives back after a third box's last copy is not known to the third, whose
-  Overpaid list still shows it.
+  Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
 - A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
-  **Print** on the new box.
+  **Print** on the new box (run on a first version of A2530, 27 December 2026).
 
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's

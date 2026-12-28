@@ -14,6 +14,7 @@ import { triggerRaised } from "./constraint-target.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
+import { billReopenings } from "./schema/bill-reopenings.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -50,6 +51,7 @@ async function seller() {
       counterpartyTaxId?: string;
       counterpartyLegalName?: string;
       counterpartyCountryCode?: string;
+      workingOrderId?: string;
     } = {},
   ): Promise<string> => {
     next += 1;
@@ -372,18 +374,35 @@ describe("a correction's line of repeats", () => {
 
 it("came back when it has no lines or its return named its bill, and is only a copy otherwise", async () => {
   const sell = await seller();
-  const correct = { correctsSaleId: await sell(3700) };
+  const at = "2026-11-17T09:00:00.000Z";
+  const bill = { status: "settled", settledAt: at } as const;
+  const { id: workingOrderId } = await seedWorkingOrder(suite.db, bill);
+  const receipt = await sell(3700, { workingOrderId });
+  const correct = { correctsSaleId: receipt };
   const copied = await sell(-1200, correct);
+  const correctiveSaleId = await sell(-1200, correct);
   const saleId = await sell(-1200, correct);
   await sell(-1200, correct);
   const dish = { name: "Salad", descriptions: { en: "Salad" }, unitPrice: 1200, vatRate: 0 };
   const line = { ...dish, lineNo: 1, quantity: -1000, lineTotal: -1200 };
-  await suite.db.insert(saleLines).values([copied, saleId].map((id) => ({ ...line, saleId: id })));
-  const { id: workingOrderId } = await seedWorkingOrder(suite.db, { status: "placed" });
+  const listed = [copied, correctiveSaleId, saleId].map((id) => ({ ...line, saleId: id }));
+  await suite.db.insert(saleLines).values(listed);
   await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
+  await suite.db.insert(billReopenings).values({
+    ...{ workingOrderId, reopenedVersionId: receipt, reopenedAt: at, reopenedByClose: true },
+    ...{ statusBefore: "settled", settledAtBefore: at },
+  });
+  await suite.db
+    .update(billReopenings)
+    .set({ closedAt: at, closedHow: "day_close", correctiveSaleId });
 
   expect(
     suite.db.all(sql`select ${cameBackSql(sql`c`)} as back, ${closedReopeningSql(sql`c`)} as closed
       from sales c where c.corrects_sale_id is not null order by c.rowid`),
-  ).toEqual([0, 1, 1].map((back) => ({ back, closed: back })));
+  ).toEqual([
+    { back: 0, closed: 0 },
+    { back: 0, closed: 1 },
+    { back: 1, closed: 1 },
+    { back: 1, closed: 1 },
+  ]);
 });
