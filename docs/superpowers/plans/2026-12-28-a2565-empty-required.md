@@ -162,7 +162,7 @@ files:
 
 ### 2b · Remaining till forms
 
-The watcher split this work from part 2 on 28 December at 13:27 and added five windows at 14:40. The watcher cleared up to 980 changed lines on 28 December at 19:51, including Check before sending and the Takeaway VAT button. Against `b91edc897c` the till and shared control add 275 lines and remove 118. Tests add 414 and remove 76. Test support is unchanged.
+The watcher split this work from part 2 on 28 December at 13:27 and added five windows at 14:40. The watcher cleared up to 980 changed lines on 28 December at 19:51, including Check before sending and the Takeaway VAT button. Against `b91edc897c` the till and shared control add 275 lines and remove 118. Tests add 419 and remove 79. Test support is unchanged.
 
 Cover seats, allergies, weighed amounts, device zones, full-screen Pay, Add a few words, Name this order, Takeaway VAT, Close a station for today and Dishes with no station. A partly entered time-off date keeps its sentence. Check switching Pay steps after a refused tip, the zone circles in high contrast and a new question when dishes arrive during station closing.
 
@@ -171,7 +171,7 @@ Use the same first press, focus and correction checks as part 2. Use the list na
 ```
 Land-check:
 product: 275-275
-tests: 414-414
+tests: 419-419
 files:
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/floor-eu.ts
@@ -208,6 +208,7 @@ files:
 - apps/till/src/widgets/bill-name-dialog*.ts
 - apps/till/src/widgets/custom-item-rates-dialog*.ts
 - apps/till/src/widgets/station-today-dialog*.ts
+- apps/till/src/widgets/station-today.test.ts
 - apps/till/src/widgets/dead-ends-dialog*.ts
 - apps/till/src/widgets/today-seats-dialog*.ts
 - apps/till/src/widgets/split-joined-dialog*.ts
