@@ -380,6 +380,14 @@ If `publish` fails while pushing, re-run it with `gh run rerun <run id> --failed
 pushed last, so a run that stopped before that push has not published the version, and the re-run
 pushes all three images.
 
+## Switch Waitron Cloud's backup checker
+
+Once the tag's run is green, and before boxes install the release, the person who runs Waitron Cloud
+switches it to a checker built from this tag. Until then Cloud can refuse the copies that updated
+boxes send, and a restaurant cannot restore those from Cloud. Afterwards Cloud checks every copy
+again and offers none until it has passed, so choose a quiet moment.
+[When you need it, the command and what restaurants see](backup-verifier-release.md#switch-waitron-cloud-to-the-new-checker).
+
 ## 8. Install the release on a box
 
 On the box, give the retained installer the release tag.
