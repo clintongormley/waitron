@@ -78,6 +78,46 @@ describe("print job preview", () => {
   });
 
   it.each([
+    ["the same", "print_job.could_not_connect", ["Couldn't reach the printer"]],
+    [
+      "a different",
+      "printer.not_visible",
+      ["Couldn't reach the printer", "No print agent currently sees this printer."],
+    ],
+  ] as const)(
+    "says each reason once when a failed receipt waits for %s reason",
+    async (_case, waitReason, expected) => {
+      const previous = currentLocale();
+      setLocale("en-GB");
+      try {
+        const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+          open: true,
+          job: {
+            id: "job",
+            printerId: "printer",
+            printerName: "Kitchen",
+            status: "failed",
+            canResend: true,
+            attempts: 1,
+            lastError: "print_job.could_not_connect",
+            waitReason,
+            createdAt: "2026-11-06T13:00:00.000Z",
+            deliveredAt: null,
+            printout: { kind: "receipt", detail: "Table 3" },
+            reprintRule: "own",
+            reprintPrinterIds: [],
+            stuck: true,
+          } satisfies NonNullable<PrintJobPreviewDialog["job"]>,
+        });
+        const reasons = [...el.shadowRoot!.querySelectorAll("[data-test=preview-reason]")];
+        expect(reasons.map((reason) => reason.textContent?.trim())).toEqual(expected);
+      } finally {
+        setLocale(previous);
+      }
+    },
+  );
+
+  it.each([
     ["light", 1280],
     ["dark", 1280],
     ["light", 390],

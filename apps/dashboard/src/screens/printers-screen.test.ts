@@ -9122,7 +9122,13 @@ it.each(
     onTestFinished(() => setLocale(before));
     await showWideTables();
     await page.viewport(width, 900);
-    const between = { ...jobs[0]!, attempts: 1, lastError: failure, stuck: true };
+    const between = {
+      ...jobs[0]!,
+      printout: { kind: "receipt" },
+      attempts: 1,
+      lastError: failure,
+      stuck: true,
+    };
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({
         listRecentJobs: vi.fn().mockResolvedValue([

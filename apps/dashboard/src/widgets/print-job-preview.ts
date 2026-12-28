@@ -213,7 +213,7 @@ export class PrintJobPreviewDialog extends LitElement {
           )}</span
         >
       </p>
-      ${[jobErrorMessage(job), jobWaitMessage(job)].map((reason) =>
+      ${[...new Set([jobErrorMessage(job), jobWaitMessage(job)])].map((reason) =>
         reason === undefined
           ? nothing
           : html`<p class="reason" data-test="preview-reason">${reason}</p>`,
