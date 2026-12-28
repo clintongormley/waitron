@@ -76,7 +76,7 @@ No pot ser posterior a avui. Tria **Senyal** per als diners que garanteixen la r
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
 en tries un.
 
-A **On han entrat els diners**, tria **Efectiu** i el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia. Pots afegir la referència de la transferència a **Nota**.
+A **Mètode de pagament**, tria **Efectiu** i el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia. Pots afegir la referència de la transferència a **Nota**. Els diners cobrats amb un datàfon independent es registren com a **Fora de Waitron**.
 
 Tria **Imprimeix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introdueix
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
@@ -96,7 +96,7 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirmi l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el tipus, el número de factura, l’import, on han entrat els diners i la data i, quan ja no
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import, el mètode de pagament i la data i, quan ja no
 està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a

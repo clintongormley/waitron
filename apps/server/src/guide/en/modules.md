@@ -71,7 +71,7 @@ on**, the day you received the money, which cannot be after today. Choose **Depo
 holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
 you pick one.
 
-In **Where the money went**, choose **Cash** and the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged. You can add a transfer reference in **Note**.
+In **Payment method**, choose **Cash** and the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged. You can add a transfer reference in **Note**. Money taken on a separate card machine is **Outside Waitron**.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set
@@ -90,7 +90,7 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its kind, invoice number, amount, where the money went and date and, once it is no
+The booking lists each payment with its kind, invoice number, amount, payment method and date and, once it is no
 longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,

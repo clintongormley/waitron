@@ -143,7 +143,7 @@ describe("Record a payment: how the receipt goes", () => {
         .mockResolvedValue(paymentWays()),
     );
     const place = find(el, "wt-segmented-control", "[name=place]")!;
-    expect(place?.label).toBe("Where the money went");
+    expect(place?.label).toBe("Payment method");
     expect(place.options.map((o) => o.label)).toEqual(["Cash", "Outside Waitron"]);
     await press(el, record(el));
     expect(sent).toHaveLength(0);

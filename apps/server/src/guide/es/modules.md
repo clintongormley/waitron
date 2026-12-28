@@ -72,7 +72,7 @@ en que recibiste el dinero, que no puede ser posterior a hoy. Elige **Señal** p
 que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
 ninguno está elegido hasta que eliges uno.
 
-En **Dónde entró el dinero**, elige **Efectivo** y el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia. Puedes añadir la referencia de la transferencia en **Nota**.
+En **Método de pago**, elige **Efectivo** y el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia. Puedes añadir la referencia de la transferencia en **Nota**. El dinero cobrado con un datáfono independiente se registra como **Fuera de Waitron**.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida
@@ -93,7 +93,7 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva muestra cada pago con su tipo, su número de factura, su importe, dónde entró el dinero y su fecha y, cuando ya
+La reserva muestra cada pago con su tipo, su número de factura, su importe, su método de pago y su fecha y, cuando ya
 no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
