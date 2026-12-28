@@ -39,9 +39,11 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   adminTillCookie,
+  makeFullInvoice,
   markDelivered,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { reopenedAdvanceSteps } from "./testing/reopened-advance-steps.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
@@ -883,6 +885,33 @@ describe("a refund of a booking's payment", () => {
       }
     },
   );
+
+  it("corrects the full invoice once when the receipt was converted before Order cancelled Side", async () => {
+    const v = venue();
+    const billId = await bills.seated("Burger", "Side");
+    ok(await serve(v, { partyId: await partyOf(billId) }, billId, "Burger"));
+    const payment = await steps.pay(billId, "cash", "22.50");
+    const receipt = await bills.restId(billId);
+    const admin = await inTx(v, (tx) => adminTillCookie(tx, v, true));
+    const { invoiceSaleId } = await makeFullInvoice(v.app, admin, receipt);
+    const before = fiscalRecordCount(v);
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    expect(fiscalRecordCount(v)).toBe(before);
+    ok(await refund(billId, payment, "6.00"));
+    expect(fiscalRecordCount(v)).toBe(before + 1);
+    expect((await bills.backOutFiled(invoiceSaleId, [])).table).toEqual([
+      { kind: "R1 S", total: "16.50", names: [await bills.numberOf(invoiceSaleId)] },
+    ]);
+    expect(await statusOf(v, billId)).toBe("settled");
+    expect(bills.keptAndDeclared(billId).kept).toBe(1650);
+    const { filedByRate } = reopenedAdvanceSteps(() => advanceVenue);
+    expect(filedByRate(billId)).toEqual({ "10.00": 1650 });
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
 
   it("refuses Pay and Left without paying for the refunded Side, even after an unchanged reopen", async () => {
     const v = venue();
