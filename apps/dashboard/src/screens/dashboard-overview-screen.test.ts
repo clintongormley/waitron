@@ -133,8 +133,8 @@ describe("dashboard-overview-screen", () => {
   });
 
   it.each([
-    ["ca-ES", "ca", "fins que s’emeti la factura", "Avui d’una ullada"],
-    ["ca-ES-valencia", "ca-ES-valencia", "fins que s’emeta la factura", "Hui d’una ullada"],
+    ["ca-ES", "ca", "o, si encara no en té, al seu", "Avui d’una ullada"],
+    ["ca-ES-valencia", "ca-ES-valencia", "o, si encara no en té, al seu", "Hui d’una ullada"],
   ])("opens department Help in %s", async (locale, lang, issued, title) => {
     setHelpMode(false);
     onTestFinished(() => setHelpMode(false));
