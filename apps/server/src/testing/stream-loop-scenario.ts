@@ -903,6 +903,7 @@ export async function runCloudRestart(
     const db = await openVenueDatabase(dirs.venue);
     try {
       const key = await readNodeSigningKey(db.node, ring, nodeId);
+      let elapsed = 0;
       const writer = new StreamSupervisor({
         ...common,
         cloud: true,
@@ -913,7 +914,8 @@ export async function runCloudRestart(
         venueDbPath: join(dirs.venue, VENUE_FILE),
         configDir: join(dirs.state, "stream"),
         store,
-        ...(offline && {
+        ...((offline || phase === "resume") && {
+          monotonic: () => performance.now() + elapsed,
           sleep: (ms: number, signal: AbortSignal) =>
             abortableSleep(ms === TICK_MS ? 100 : ms, signal),
         }),
@@ -938,6 +940,13 @@ export async function runCloudRestart(
           await vi.waitFor(async () => expect(await confirmed()).toBeGreaterThan(original!), {
             timeout: 20000,
           });
+          // Let the next Cloud poll fall due after storage has the sale.
+          elapsed = 10 * TICK_MS;
+          await vi.waitFor(
+            () =>
+              expect(Date.parse(writer.status().lastConfirmedUploadAt!)).toBeGreaterThan(original!),
+            { timeout: 20000 },
+          );
           continue;
         }
         const level = join(folder, "s3", "data", bucket, "loop", generation, "0000");

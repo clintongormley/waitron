@@ -484,6 +484,22 @@ describe("backupAlertSource", () => {
       expect(await alertFor({})).toEqual({ params, severity: "error", screen: "backup" });
     });
 
+    it("reports the ended connection once and keeps unrelated storage alerts", async () => {
+      const ended = place({ readErrorCode: "backup.cloud_disconnected" });
+      const paused = stream({ state: "paused", reason: "side_file_limit", lagMs: 16 * 60_000 });
+      const codes = async (view: HostStreamView) =>
+        (await src(ended, { failed: new Map() }, () => view).read(ctx)).map((a) => a.code);
+      expect(await codes({ ...paused, toCloud: true })).toEqual(["backup.destination_overdue"]);
+      expect(
+        await codes({ ...stream({ state: "off", reason: "supervisor_failed" }), toCloud: true }),
+      ).toEqual(["backup.destination_overdue"]);
+      expect(await codes(paused)).toEqual([
+        "backup.stream_behind",
+        "backup.stream_paused",
+        "backup.destination_overdue",
+      ]);
+    });
+
     it("sends a disconnected Cloud to Cloud services, and to Backups when the restaurant went live elsewhere", async () => {
       const ended = {
         readErrorCode: "backup.cloud_disconnected",

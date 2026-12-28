@@ -46,30 +46,38 @@ declare module "@waitron/shared" {
       seconds?: number;
       phase?: "upload" | "apply";
       toSpare?: true;
+      toCloud?: true;
     };
     /** The live copy stopped Litestream at the side-file limit. Built as data by the backups alert
      * source, never thrown. */
-    "backup.stream_paused": { toSpare?: true };
-    "backup.stream_retention_blocked": { toSpare?: true };
+    "backup.stream_paused": { toSpare?: true; toCloud?: true };
+    "backup.stream_retention_blocked": { toSpare?: true; toCloud?: true };
     /** The live copy stopped because the pointer changed under it, or names a newer term: usually
      * another box writing this venue; it can also be a late pointer write by this box from before a
      * restart, or, on a bucket that refuses a conditional write to a missing object with 412, a
      * pointer that was deleted. Built as data by the backups alert source, never
      * thrown. */
-    "backup.stream_refused": { reason: "pointer_changed" | "pointer_newer_term"; toSpare?: true };
+    "backup.stream_refused": {
+      reason: "pointer_changed" | "pointer_newer_term";
+      toSpare?: true;
+      toCloud?: true;
+    };
     "backup.stream_settings_unusable": {
       reason: "config_unsafe" | "folder_in_use";
       toSpare?: true;
+      toCloud?: true;
     };
-    /** The copy's bucket refuses this box's key or fails the bucket check; or, when the copy goes to
-     * the standby (`toSpare`), its store cannot be reached or refuses this box. Built as data by the
-     * backups alert source, never thrown. */
-    "backup.stream_bucket_unusable": { toSpare?: true };
+    "backup.stream_bucket_unusable": { toSpare?: true; toCloud?: true };
     /** The live copy is set up but not running, and nobody stopped it: its supervisor failed, the
      * pinned Litestream cannot run, it could not start, or it refused for a reason with no wording
      * of its own. `reason` is the status's short tag. Built as data by the backups alert source,
      * never thrown. */
-    "backup.stream_stopped": { reason: string | null; toSpare?: true; numberedKeyRequired?: true };
+    "backup.stream_stopped": {
+      reason: string | null;
+      toSpare?: true;
+      toCloud?: true;
+      numberedKeyRequired?: true;
+    };
     /** This node's last attempt to rewrite its sealed state row failed, so the row a rebuild reads
      * is out of date or missing. `errorCode` is the failure's cause, `unknown` when unnamed. Built
      * as data by the sealed-state alert source, never thrown. */

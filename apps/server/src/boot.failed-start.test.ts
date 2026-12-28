@@ -1,3 +1,4 @@
+import * as backupApi from "./backup-api.js";
 import { existsSync } from "node:fs";
 import { assertNotAhead } from "./upgrade-schema-check.js";
 import * as migrations from "@waitron/migrations";
@@ -804,6 +805,30 @@ describe("a start that fails after the venue folder is opened gives the folder b
     }
     return { dir, env };
   }
+
+  it("the scheduled backup switch stops and restarts the box's Cloud copy", async () => {
+    const { env } = await cloudBackupVenue(true);
+    const mount = vi.spyOn(backupApi, "mountBackupApi");
+    try {
+      const server = await startServer(
+        { ...env, WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" },
+        {},
+        { stream: { cloud: true } },
+      );
+      try {
+        const { changeCloudCopy, readStream } = mount.mock.calls.at(-1)![1];
+        expect(readStream()).toMatchObject({ toCloud: true, reason: "no_membership" });
+        await changeCloudCopy!(false);
+        expect(readStream()).toEqual({ state: "off" });
+        await changeCloudCopy!(true);
+        expect(readStream()).toMatchObject({ toCloud: true, reason: "no_membership" });
+      } finally {
+        await server.close();
+      }
+    } finally {
+      mount.mockRestore();
+    }
+  }, 60000);
 
   it.each([
     [false, "not_configured"],

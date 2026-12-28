@@ -289,7 +289,17 @@ export function backupAlertSource(deps: {
       const status = await deps.listStatus();
       const stream = deps.readStream();
       const follow = "toSpare" in stream ? ((await deps.readSpare?.()) ?? null) : null;
-      const alerts = streamAlerts(stream, deps.now(), follow);
+      const disconnected =
+        stream.toCloud &&
+        status.configured &&
+        status.destinations.some((d) => d.stale && d.readErrorCode === "backup.cloud_disconnected");
+      const alerts = streamAlerts(stream, deps.now(), follow).filter(
+        ({ code }) =>
+          !disconnected ||
+          (code !== "backup.stream_behind" &&
+            code !== "backup.stream_paused" &&
+            code !== "backup.stream_stopped"),
+      );
       if (!status.configured) {
         if (status.loadErrorCode !== undefined) {
           alerts.push({
