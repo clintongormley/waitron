@@ -33,7 +33,7 @@ async function mount(state: string, theme: "light" | "dark") {
       empty: "[data-test=no-departments]",
       loading: "wt-placeholder",
       phone: "wt-data-table[phone-rows]",
-      "no-table-service": 'a[href="/venue-operations/department/deli/view/service"]',
+      "no-table-service": 'a[href="/venue-operations/department/deli"]',
     }[state] ?? "table";
   await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
   await screen.updateComplete;

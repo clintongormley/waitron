@@ -290,7 +290,6 @@ describe("combined settings requests", () => {
     const input: DepartmentSettingsInput = {
       name: "Dining",
       tradingName: "Receipt",
-      orderStart: "table",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       needsClearing: false,
@@ -316,7 +315,6 @@ describe("combined settings requests", () => {
         {
           name: "Dining",
           tradingName: "Receipt",
-          orderStart: "table",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
           needsClearing: false,
@@ -328,14 +326,14 @@ describe("combined settings requests", () => {
     ]);
   });
 
-  it("sends four inherited zone settings in one PUT and preserves a refusal", async () => {
+  it("sends zone service with inherited payment and ticket choices in one PUT and preserves a refusal", async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(jsonResponse({ error: { code: "service_zone.not_found" } }, 404));
     const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
     await expect(
       api.saveZoneServiceSettings("z1", {
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
       }),
@@ -351,7 +349,7 @@ describe("combined settings requests", () => {
         "/management-api/venue-service/zones/z1/service-settings",
         "PUT",
         {
-          orderStart: null,
+          orderStart: "counter",
           paidWhen: null,
           collectionNumber: null,
         },
@@ -545,7 +543,7 @@ it("saves a zone editor with its name and raw nullable overrides in one request"
   const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
   await api.saveZoneSettings("z1", {
     name: "Garden",
-    orderStart: null,
+    orderStart: "counter",
     paidWhen: "prepay",
     collectionNumber: null,
   });
@@ -561,7 +559,7 @@ it("saves a zone editor with its name and raw nullable overrides in one request"
       "PUT",
       {
         name: "Garden",
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: "prepay",
         collectionNumber: null,
       },

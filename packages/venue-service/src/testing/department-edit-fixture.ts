@@ -28,7 +28,6 @@ export function departmentSettingsAnswer(
   );
   const policy = answer.salePolicies.departments.find((row) => row.departmentId === departmentId);
   const fields = {
-    orderStart: input.orderStart,
     paidWhen: input.paidWhen,
     collectionNumber: input.collectionNumber,
     ...(input.dining === undefined ? {} : { dining: input.dining }),

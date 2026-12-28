@@ -57,7 +57,6 @@ export class ServiceSettingsFields extends LitElement {
     `,
   ];
   @property({ attribute: false }) value: ServiceSettingsValue = {
-    orderStart: "table",
     paidWhen: "prepay",
     collectionNumber: "none",
   };
@@ -84,7 +83,6 @@ export class ServiceSettingsFields extends LitElement {
     field: K,
     label: string,
     options: { value: NonNullable<ServiceSettingsValue[K]>; label: string }[],
-    hint = "",
   ) {
     const following = field !== "orderStart" && this.follows !== undefined;
     return html`<wt-segmented-control
@@ -94,7 +92,6 @@ export class ServiceSettingsFields extends LitElement {
       .value=${this.value[field] ?? ""}
       .inheritedValue=${following ? (this.follows?.[field] ?? undefined) : undefined}
       inherited-suffix=${t("routing.inherited")}
-      .hint=${hint}
       .error=${this.errors[field] ?? ""}
       ?disabled=${this.disabled}
       @wt-change=${(event: CustomEvent<{ value: string }>) =>
@@ -123,17 +120,10 @@ export class ServiceSettingsFields extends LitElement {
     if (this.follows !== undefined && effectiveOrderStart(this.value.orderStart) === "table")
       return nothing;
     return html`
-      ${this.#choice(
-        "paidWhen",
-        t("venue.counter_paid_when"),
-        [
-          { value: "prepay", label: t("venue.paid_before_preparation") },
-          { value: "ticket_then_pay", label: t("venue.paid_at_collection") },
-        ],
-        this.follows === undefined && this.value.orderStart === "table"
-          ? t("venue.counter_paid_when_hint")
-          : "",
-      )}
+      ${this.#choice("paidWhen", t("venue.counter_paid_when"), [
+        { value: "prepay", label: t("venue.paid_before_preparation") },
+        { value: "ticket_then_pay", label: t("venue.paid_at_collection") },
+      ])}
       ${
         this.follows === undefined
           ? html`<div>
@@ -168,7 +158,7 @@ export class ServiceSettingsFields extends LitElement {
 
   override render() {
     return html`
-      ${this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
+      ${this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
       ${this.#counterChoices()} ${this.#selling()}
     `;
   }

@@ -9,7 +9,6 @@ import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
 import "./service-settings-fields.js";
 const department: ServiceSettingsValue = {
-  orderStart: "table",
   paidWhen: "prepay",
   collectionNumber: "numbered",
 };
@@ -90,10 +89,7 @@ async function emitted(
 
 it("draws the department's stored choices, with semantic names and no empty choice", async () => {
   const el = await mount();
-  for (const [field, text] of [
-    ["orderStart", "Table service"],
-    ["paidWhen", "Paid before preparation"],
-  ] as const) {
+  for (const [field, text] of [["paidWhen", "Paid before preparation"]] as const) {
     const control = box(el, field);
     expect(control.shadowRoot!.querySelector('[aria-checked="true"]')!.textContent!.trim()).toBe(
       text,
@@ -107,13 +103,13 @@ it("draws the department's stored choices, with semantic names and no empty choi
   expect(input.name).toBe("collectionNumber");
   expect(input.getAttribute("aria-label")).toBe("Print a numbered collection ticket");
 });
-it.each([
-  ["orderStart", "counter"],
-  ["paidWhen", "ticket_then_pay"],
-] as const)("changing department %s forwards exactly one whole value", async (field, value) => {
-  const el = await mount();
-  await emitted(el, () => choose(el, field, value), { ...department, [field]: value });
-});
+it.each([["paidWhen", "ticket_then_pay"]] as const)(
+  "changing department %s forwards exactly one whole value",
+  async (field, value) => {
+    const el = await mount();
+    await emitted(el, () => choose(el, field, value), { ...department, [field]: value });
+  },
+);
 it.each(["numbered", "none"] as const)(
   "the department collection switch changes %s to its opposite",
   async (collectionNumber) => {
@@ -224,11 +220,11 @@ it.each([
 });
 
 it.each(["en", "es"] as const)(
-  "department table-service hint and field labels in %s",
+  "zone service and department payment labels in %s",
   async (locale) => {
     setLocale(locale);
     const el = await mount();
-    expect(box(el, "orderStart").label).toBe(
+    expect(box(await mount(inherited, department), "orderStart").label).toBe(
       locale === "en" ? "How orders start" : VENUE_SERVICE_STRINGS.es["venue.order_start"],
     );
     expect(box(el, "paidWhen").label).toBe(
@@ -236,12 +232,6 @@ it.each(["en", "es"] as const)(
         ? "When counter service is used"
         : VENUE_SERVICE_STRINGS.es["venue.counter_paid_when"],
     );
-    expect(box(el, "paidWhen").hint).toBe(
-      locale === "en"
-        ? "Also used by zones set to counter service"
-        : VENUE_SERVICE_STRINGS.es["venue.counter_paid_when_hint"],
-    );
-    await choose(el, "orderStart", "counter");
     expect(box(el, "paidWhen").hint).toBe("");
   },
 );
@@ -254,7 +244,7 @@ it.each([false, true])(
     el.addEventListener("service-settings-change", (event) =>
       heard.push((event as CustomEvent).detail),
     );
-    for (const field of fields) {
+    for (const field of zone ? fields : fields.slice(1)) {
       const control = el.shadowRoot!.querySelector(`[name="${field}"]`)!;
       const native = control.shadowRoot!.querySelector<HTMLButtonElement | HTMLInputElement>(
         "button, input",
@@ -286,7 +276,7 @@ it.each([false, true])(
       collectionNumber: "Choose whether to print a ticket.",
     };
     await settle(el);
-    for (const field of fields) {
+    for (const field of zone ? fields : fields.slice(1)) {
       const control = el.shadowRoot!.querySelector(`[name="${field}"]`)!;
       if (field === "collectionNumber" && !zone) {
         expect(

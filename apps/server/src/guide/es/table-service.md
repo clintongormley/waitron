@@ -1775,10 +1775,10 @@ de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida 
 En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
 
-Para editar una zona, abre su departamento y elígela en **Zonas**. Elige **Heredar** en cada ajuste de servicio que quieras seguir del
-departamento. El botón con borde indica la opción del departamento. Para la recogida, elige
-**Servicio en mostrador** o herédalo para indicar cuándo se cobra y si se imprime un tique
-de recogida numerado.
+Para editar una zona, abre su departamento y elígela en **Zonas**. Elige el servicio de cada
+zona. Para el **Servicio en mostrador**, indica cuándo se cobra y si se imprime un tique
+de recogida numerado. Elige **Heredar** en cualquiera de los dos ajustes para usar la opción
+del departamento, que muestra el botón con borde.
 
 Para cambiar cuándo se avisa de una mesa sin pedido o sin actividad, abre la pestaña **Mesas**
 del departamento. Configura los avisos de [platos retenidos](kitchen-service.md#request-cooking)

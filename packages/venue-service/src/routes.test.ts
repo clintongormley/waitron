@@ -234,7 +234,6 @@ async function send(
 const departmentSettings = {
   name: "New dining",
   tradingName: "Dining receipt",
-  orderStart: "counter",
   paidWhen: "ticket_then_pay",
   collectionNumber: "numbered",
 } as const;
@@ -394,7 +393,6 @@ describe("whole service settings saves", () => {
       ),
     ).toEqual({
       departmentId: fx.departmentId,
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       printTradingName: true,
@@ -410,15 +408,15 @@ describe("whole service settings saves", () => {
       (
         await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
           ...departmentSettings,
-          orderStart: "table",
+          paidWhen: "prepay",
         })
       ).status,
     ).toBe(200);
     const read = await settingsSnapshot(fx);
     expect(read.transfers).toEqual(transfers);
     expect(
-      (await db.select().from(departments).where(eq(departments.id, fx.departmentId)))[0]!
-        .orderStart,
+      read.model.salePolicies.zones.find((row: { zoneId: string }) => row.zoneId === fx.zoneId)
+        .effective.orderStart,
     ).toBe("table");
     expect(
       read.model.salePolicies.departments.find(
@@ -430,9 +428,10 @@ describe("whole service settings saves", () => {
     ).toBe(200);
 
     expect(
-      (await db.select().from(departments).where(eq(departments.id, fx.departmentId)))[0]!
-        .orderStart,
-    ).toBe("counter");
+      (await settingsSnapshot(fx)).model.salePolicies.zones.find(
+        (row: { zoneId: string }) => row.zoneId === fx.zoneId,
+      ).effective.orderStart,
+    ).toBe("table");
   });
 
   it("saves how the department sells and which way a till-choice order starts", async () => {
@@ -587,6 +586,7 @@ describe("whole service settings saves", () => {
     { patch: { unexpected: true }, field: "unexpected" },
     { patch: { receiptPrintMode: "auto" }, field: "receiptPrintMode" },
     { patch: { orderStart: null }, field: "orderStart" },
+    { patch: { orderStart: "counter" }, field: "orderStart" },
     { patch: { paidWhen: ["prepay"] }, field: "paidWhen" },
     { patch: { collectionNumber: ["none"] }, field: "collectionNumber" },
     { patch: { printTradingName: null }, field: "printTradingName" },
@@ -652,7 +652,6 @@ describe("whole service settings saves", () => {
       (
         await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
           ...departmentSettings,
-          orderStart: "table",
         })
       ).status,
     ).toBe(200);
@@ -3332,7 +3331,7 @@ it("answers live department name clashes with 409", async () => {
 });
 
 describe("name-only department creation", () => {
-  it("accepts a name alone and defaults trading name and counter service", async () => {
+  it("accepts a name alone and defaults trading name without department service", async () => {
     const fx = await fixture();
     const response = await send(
       fx.app,
@@ -3356,7 +3355,7 @@ describe("name-only department creation", () => {
       model.salePolicies.departments.find(
         (row: { departmentId: string }) => row.departmentId === made.id,
       ),
-    ).toMatchObject({ orderStart: "counter" });
+    ).not.toHaveProperty("orderStart");
   });
   it.each([null, "invalid", [], 1])(
     "refuses explicitly invalid style %j without creating a department",
@@ -3832,7 +3831,6 @@ describe("department editor owns service settings separately from receipt policy
     const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
       name: "Service edit",
       tradingName: "Shop",
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
     });
@@ -3844,7 +3842,6 @@ describe("department editor owns service settings separately from receipt policy
       ),
     ).toEqual({
       departmentId: fx.departmentId,
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       printTradingName: false,
@@ -3863,7 +3860,6 @@ describe("department editor owns service settings separately from receipt policy
       const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
         name: "Service edit",
         tradingName: "Shop",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         [field]: field === "receiptPrintMode" ? "auto" : true,
@@ -3887,7 +3883,6 @@ it("editing a department preserves its previously read receipt defaults", async 
   const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
     name: "Repaired",
     tradingName: "Repair",
-    orderStart: "counter",
     paidWhen: "ticket_then_pay",
     collectionNumber: "numbered",
   });
@@ -3899,7 +3894,6 @@ it("editing a department preserves its previously read receipt defaults", async 
     ),
   ).toEqual({
     departmentId: fx.departmentId,
-    orderStart: "counter",
     paidWhen: "ticket_then_pay",
     collectionNumber: "numbered",
     printTradingName: true,

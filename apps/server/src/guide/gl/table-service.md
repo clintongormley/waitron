@@ -1828,10 +1828,10 @@ En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
 no seu menú **⋮**.
 
-Para editar unha zona, abre o seu departamento e escolle a zona en **Zonas**. Escolle **Herdar** nos axustes de servizo que queiras tomar do departamento.
-O botón co bordo marcado indica a opción do departamento. Para a recollida, escolle **Servizo
-de mostrador** ou hérdao para definir cando pagan os clientes e se se imprime un tícket de
-recollida numerado.
+Para editar unha zona, abre o seu departamento e escolle a zona en **Zonas**. Escolle o
+servizo de cada zona. Para o **Servizo de mostrador**, indica cando pagan os clientes e se se
+imprime un tícket de recollida numerado. Escolle **Herdar** en calquera dos dous axustes para
+usar a opción do departamento, que indica o botón co bordo marcado.
 
 Para cambiar cando **Mesas** sinala unha mesa sen pedido ou sen actividade, abre a lapela
 **Mesas** do departamento. Configura os recordatorios das [quendas de pratos en espera](kitchen-service.md#request-cooking)

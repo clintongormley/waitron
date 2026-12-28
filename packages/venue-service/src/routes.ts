@@ -661,7 +661,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         onlyKeys(body, [
           "name",
           "tradingName",
-          "orderStart",
           "paidWhen",
           "collectionNumber",
           "dining",
@@ -683,11 +682,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const input: DepartmentEditInput = {
           name: requireName(body.name, "name"),
           tradingName: requireName(body.tradingName, "tradingName"),
-          orderStart: requireSalePolicyField(
-            "orderStart",
-            body.orderStart,
-            false,
-          ) as DepartmentEditInput["orderStart"],
           paidWhen: requireSalePolicyField(
             "paidWhen",
             body.paidWhen,

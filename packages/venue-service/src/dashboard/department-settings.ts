@@ -48,7 +48,6 @@ import type {
   VenueServiceView,
 } from "./client.js";
 import { t } from "./strings.js";
-import { counterZoneRefusal } from "./refusal.js";
 import { zonePath } from "./zone-paths.js";
 export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
@@ -78,7 +77,7 @@ type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin"> &
     /** The field's text; `""` is none. */
     estimatedMargin: string;
   };
-const POLICY_FIELDS = ["orderStart", "paidWhen", "collectionNumber"] as const;
+const POLICY_FIELDS = ["paidWhen", "collectionNumber"] as const;
 const DINING_FIELDS = ["dining", "diningStartsAs"] as const;
 const SERVICE_FIELDS = [...POLICY_FIELDS, ...DINING_FIELDS] as const;
 type Field = keyof DepartmentDraft | "receivingProfileId" | "destinationDepartmentIds";
@@ -87,7 +86,6 @@ const fieldTab: Record<Field, DepartmentTab> = {
   tradingName: "details",
   estimatedMargin: "details",
   operationDescription: "details",
-  orderStart: "service",
   paidWhen: "service",
   collectionNumber: "service",
   dining: "service",
@@ -106,7 +104,6 @@ export const departmentSettingFields = (
     ["tradingName", "venue.trading_name"],
     ["estimatedMargin", "venue.estimated_margin"],
     ["operationDescription", "venue.operation_description"],
-    ["orderStart", "venue.order_start"],
     ["paidWhen", "venue.counter_paid_when"],
     ["collectionNumber", "venue.print_collection_ticket"],
     ["dining", "venue.dining"],
@@ -142,7 +139,6 @@ const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
   a.name.trim() === b.name.trim() &&
   a.tradingName.trim() === b.tradingName.trim() &&
   sameMargin(a.estimatedMargin, b.estimatedMargin) &&
-  a.orderStart === b.orderStart &&
   a.paidWhen === b.paidWhen &&
   a.collectionNumber === b.collectionNumber &&
   a.dining === b.dining &&
@@ -444,7 +440,6 @@ export class DepartmentSettings extends LitElement {
       name: row.name,
       tradingName: row.tradingName,
       estimatedMargin: this.model!.estimatedMarginByDepartment[row.id] ?? "",
-      orderStart: policy?.orderStart ?? "counter",
       paidWhen: policy?.paidWhen ?? "prepay",
       collectionNumber: policy?.collectionNumber ?? "none",
       dining: policy?.dining ?? "eat_in",
@@ -530,7 +525,6 @@ export class DepartmentSettings extends LitElement {
         "name",
         "tradingName",
         "estimatedMargin",
-        "orderStart",
         "paidWhen",
         "collectionNumber",
         "dining",
@@ -674,7 +668,6 @@ export class DepartmentSettings extends LitElement {
       "name",
       "tradingName",
       "estimatedMargin",
-      "orderStart",
       "paidWhen",
       "collectionNumber",
       ...(this.showsDining ? DINING_FIELDS : []),
@@ -688,12 +681,6 @@ export class DepartmentSettings extends LitElement {
     ];
     if (code === "management.request_invalid" && fields.includes(params?.field as Field))
       field = params!.field as Field;
-    const counter = counterZoneRefusal(error, "orderStart");
-    if (counter !== undefined) {
-      if (this.draft?.orderStart !== submitted.orderStart) return;
-      field = "orderStart";
-      message = counter;
-    }
     if (code === "department.name_taken") {
       if (this.draft?.name.trim() !== submitted.name.trim()) return;
       field = "name";
@@ -847,34 +834,27 @@ export class DepartmentSettings extends LitElement {
   }
   private get differing() {
     const draft = this.draft!;
-    const fields = ["orderStart", "paidWhen", "collectionNumber"] as const;
     return (this.model?.zones ?? [])
       .filter((z) => z.departmentId === this.departmentId)
       .flatMap((zone) => {
         const overrides = this.model!.salePolicies.zones.find((p) => p.zoneId === zone.id);
         if (!overrides) return [];
-        const labels = fields
-          .filter((field) => overrides[field] !== null && overrides[field] !== draft[field])
-          .map((field) => {
-            switch (field) {
-              case "orderStart":
-                return t(
-                  overrides.orderStart === "counter"
-                    ? "venue.counter_service"
-                    : "venue.table_service",
-                );
-              case "paidWhen":
-                return t(
-                  overrides.paidWhen === "prepay"
-                    ? "venue.paid_before_preparation"
-                    : "venue.paid_at_collection",
-                );
-              case "collectionNumber":
-                return t(
-                  overrides.collectionNumber === "numbered" ? "venue.print" : "venue.dont_print",
-                );
-            }
-          });
+        const labels = POLICY_FIELDS.filter(
+          (field) => overrides[field] !== null && overrides[field] !== draft[field],
+        ).map((field) => {
+          switch (field) {
+            case "paidWhen":
+              return t(
+                overrides.paidWhen === "prepay"
+                  ? "venue.paid_before_preparation"
+                  : "venue.paid_at_collection",
+              );
+            case "collectionNumber":
+              return t(
+                overrides.collectionNumber === "numbered" ? "venue.print" : "venue.dont_print",
+              );
+          }
+        });
         return labels.length ? [{ zone, labels }] : [];
       });
   }

@@ -96,7 +96,6 @@ const actions: [string, string, (tx: Transaction, f: Fixture) => Promise<unknown
       service.saveDepartmentEditSettings(tx, f.gone, {
         name: "Reborn",
         tradingName: "Reborn",
-        orderStart: "counter",
         paidWhen: "prepay",
         collectionNumber: "none",
       }),

@@ -37,7 +37,6 @@ export interface ServiceZone {
 export type PaidWhen = "prepay" | "ticket_then_pay";
 export type CollectionNumber = "none" | "numbered";
 export interface DepartmentSalePolicy {
-  orderStart: "table" | "counter";
   departmentId: string;
   paidWhen: PaidWhen;
   collectionNumber: CollectionNumber;
@@ -52,12 +51,13 @@ export interface ZoneSalePolicy {
   collectionNumber: CollectionNumber | null;
   tablePayFirst?: boolean;
   effective: Omit<DepartmentSalePolicy, "departmentId" | "dining" | "diningStartsAs"> & {
+    orderStart: "table" | "counter";
     tablePayFirst?: boolean;
   };
 }
 export interface DepartmentSettingsInput extends Pick<
   DepartmentSalePolicy,
-  "orderStart" | "paidWhen" | "collectionNumber" | "dining" | "diningStartsAs"
+  "paidWhen" | "collectionNumber" | "dining" | "diningStartsAs"
 > {
   name: string;
   tradingName: string;
@@ -70,7 +70,10 @@ export interface DepartmentSettingsInput extends Pick<
   transfers?: { receivingProfileId: string | null; destinationDepartmentIds: string[] };
 }
 export type DepartmentEditInput = DepartmentSettingsInput;
-export type ZoneServiceSettingsInput = Omit<ZoneSalePolicy, "zoneId" | "effective">;
+export type ZoneServiceSettingsInput = Omit<
+  ZoneSalePolicy,
+  "zoneId" | "effective" | "orderStart"
+> & { orderStart: "table" | "counter" };
 export type ZoneEditInput = ZoneServiceSettingsInput & { name: string };
 
 export type VenueReadinessIssue =
@@ -433,9 +436,11 @@ export class VenueServiceApi {
     return this.request(`/management-api/zones/${zoneId}`, "PATCH", patch);
   }
 
-  setDepartmentSalePolicyField<
-    K extends keyof Omit<DepartmentSalePolicy, "departmentId" | "orderStart">,
-  >(departmentId: string, field: K, value: DepartmentSalePolicy[K]): Promise<void> {
+  setDepartmentSalePolicyField<K extends keyof Omit<DepartmentSalePolicy, "departmentId">>(
+    departmentId: string,
+    field: K,
+    value: DepartmentSalePolicy[K],
+  ): Promise<void> {
     return this.request(
       `/management-api/venue-service/departments/${departmentId}/sale-policy/${field}`,
       "PATCH",
@@ -446,7 +451,7 @@ export class VenueServiceApi {
   setZoneSalePolicyOverride<K extends "orderStart" | "paidWhen" | "collectionNumber">(
     zoneId: string,
     field: K,
-    value: ZoneSalePolicy[K],
+    value: ZoneServiceSettingsInput[K],
   ): Promise<void> {
     return this.request(
       `/management-api/venue-service/zones/${zoneId}/sale-policy/${field}`,

@@ -200,7 +200,6 @@ export async function updateDepartment(
   input: {
     name?: string;
     tradingName?: string;
-    orderStart?: OrderStart;
     needsClearing?: boolean;
     lateSendNeedsManager?: boolean;
     estimatedMarginBp?: number | null;
@@ -211,7 +210,6 @@ export async function updateDepartment(
   if (
     input.name !== undefined ||
     input.tradingName !== undefined ||
-    input.orderStart !== undefined ||
     input.needsClearing !== undefined ||
     input.lateSendNeedsManager !== undefined ||
     input.estimatedMarginBp !== undefined
@@ -221,7 +219,6 @@ export async function updateDepartment(
       .set({
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.tradingName === undefined ? {} : { tradingName: input.tradingName }),
-        ...(input.orderStart === undefined ? {} : { orderStart: input.orderStart }),
         ...(input.needsClearing === undefined ? {} : { needsClearing: input.needsClearing }),
         ...(input.lateSendNeedsManager === undefined
           ? {}
@@ -545,7 +542,7 @@ export async function saleReceiptHeader(tx: Transaction, zoneId: string | null) 
 
 type DepartmentPolicyField = Pick<
   DepartmentSalePolicyRow,
-  "orderStart" | "paidWhen" | "collectionNumber" | "printTradingName" | "dining" | "diningStartsAs"
+  "paidWhen" | "collectionNumber" | "printTradingName" | "dining" | "diningStartsAs"
 >;
 type ZoneSalePolicyRow = Pick<
   typeof floorZones.$inferSelect,
@@ -561,7 +558,6 @@ export async function listSalePolicies(tx: Transaction) {
   const departmentRows = await tx
     .select({
       departmentId: departments.id,
-      orderStart: departments.orderStart,
       paidWhen: departments.paidWhen,
       collectionNumber: departments.collectionNumber,
       printTradingName: departments.printTradingName,
@@ -608,9 +604,12 @@ export async function listSalePolicies(tx: Transaction) {
   };
 }
 
-export async function setDepartmentSalePolicyField<
-  K extends Exclude<keyof DepartmentPolicyField, "orderStart">,
->(tx: Transaction, departmentId: string, field: K, value: DepartmentPolicyField[K]): Promise<void> {
+export async function setDepartmentSalePolicyField<K extends keyof DepartmentPolicyField>(
+  tx: Transaction,
+  departmentId: string,
+  field: K,
+  value: DepartmentPolicyField[K],
+): Promise<void> {
   await assertDepartment(tx, departmentId);
   await tx
     .update(departments)
@@ -637,7 +636,7 @@ export async function setZoneSalePolicyOverride<K extends keyof ZonePolicyField>
 
 export interface DepartmentEditInput
   extends
-    Pick<DepartmentPolicyField, "orderStart" | "paidWhen" | "collectionNumber">,
+    Pick<DepartmentPolicyField, "paidWhen" | "collectionNumber">,
     Partial<Pick<DepartmentPolicyField, "dining" | "diningStartsAs">> {
   name: string;
   tradingName: string;
@@ -657,7 +656,6 @@ export async function saveDepartmentEditSettings(
   await updateDepartment(tx, departmentId, {
     name: input.name,
     tradingName: input.tradingName,
-    orderStart: input.orderStart,
     ...(input.needsClearing === undefined ? {} : { needsClearing: input.needsClearing }),
     ...(input.lateSendNeedsManager === undefined
       ? {}

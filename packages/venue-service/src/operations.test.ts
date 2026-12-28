@@ -1425,7 +1425,10 @@ describe("keeping tables out of counter zones", () => {
     await scoped(async (tx) => {
       await tx.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zone.id));
       await tx.insert(floorPlanTables).values({ zoneId: zone.id, label: "Spare" });
-      await updateDepartment(tx, serving.id, { orderStart: "counter" });
+      await tx
+        .update(departments)
+        .set({ orderStart: "counter" })
+        .where(eq(departments.id, serving.id));
       expect(await resolveZoneContext(tx, zone.id)).toMatchObject({ serviceMode: "table_tab" });
       expect(await resolveSalePolicy(tx, zone.id)).toMatchObject({ orderStart: "table" });
       expect((await listSalePolicies(tx)).zones[0]!.effective.orderStart).toBe("table");
@@ -1582,14 +1585,11 @@ describe("departments", () => {
     ]);
   });
 
-  it("stores order-start inputs and resolves zone overrides", async () => {
+  it("stores service on zones and omits it from department policies", async () => {
     await seedFixtureVenue("Order start storage");
     const row = await scoped((tx) =>
       createDepartment(tx, { name: "Restaurant", orderStart: "table" }),
     );
-    const readDepartment = () =>
-      db.all(sql`select order_start from departments where id=${row.id}`);
-    expect(readDepartment()).toEqual([{ order_start: "table" }]);
     const zone = await scoped((tx) =>
       createServiceZone(tx, { name: "Terrace", departmentId: row.id }),
     );
@@ -1609,8 +1609,8 @@ describe("departments", () => {
         orderStart: start ?? "table",
       });
       const listed = await scoped((tx) => listSalePolicies(tx));
-      expect(listed.departments).toContainEqual(
-        expect.objectContaining({ departmentId: row.id, orderStart: "table" }),
+      expect(listed.departments.find((entry) => entry.departmentId === row.id)).not.toHaveProperty(
+        "orderStart",
       );
       expect(listed.zones).toContainEqual(
         expect.objectContaining({
@@ -1620,28 +1620,6 @@ describe("departments", () => {
         }),
       );
     }
-    for (const [, start] of [
-      ["prepay", "counter"],
-      ["ticket_then_pay", "counter"],
-      ["table_tab", "table"],
-    ] as const) {
-      await scoped((tx) =>
-        updateDepartment(tx, row.id, {
-          name: row.name,
-          tradingName: row.tradingName,
-          orderStart: start,
-        }),
-      );
-      expect(readDepartment()).toEqual([{ order_start: start }]);
-    }
-    await scoped((tx) =>
-      updateDepartment(tx, row.id, {
-        name: row.name,
-        tradingName: row.tradingName,
-        orderStart: "counter",
-      }),
-    );
-    expect(readDepartment()).toEqual([{ order_start: "counter" }]);
     for (const [value] of [
       ["counter", "prepay"],
       ["table", "table_tab"],
@@ -1989,7 +1967,6 @@ it("keeps the receipt's department heading after the department is renamed and i
     await updateDepartment(tx, venue.barId, {
       name: "Bar",
       tradingName: "Bar La Buena",
-      orderStart: "table",
     });
     const [series] = await tx
       .insert(invoiceSeries)
@@ -2023,7 +2000,6 @@ it("keeps the receipt's department heading after the department is renamed and i
     await updateDepartment(tx, venue.barId, {
       name: "Renamed bar",
       tradingName: "New sign",
-      orderStart: "table",
     });
     await setDepartmentSalePolicyField(tx, venue.barId, "printTradingName", false);
   });
@@ -3459,7 +3435,6 @@ describe("reserved venue names", () => {
               updateDepartment(tx, source.id, {
                 name: "Deli",
                 tradingName: "Changed",
-                orderStart: "table",
               });
       await expect(scoped<Department | void>(write)).rejects.toMatchObject(expected);
       expect(await scoped((tx) => listDepartments(tx))).toEqual(
@@ -3476,7 +3451,6 @@ describe("reserved venue names", () => {
         updateDepartment(tx, source.id, {
           name: "Bar",
           tradingName: "Same name allowed",
-          orderStart: "counter",
         }),
       );
     },
@@ -3522,7 +3496,6 @@ describe("combined settings operations", () => {
       await settingsOperations.saveDepartmentEditSettings(tx, department!.id, {
         name: "Restaurant",
         tradingName: "Receipt",
-        orderStart: "table",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
       });
@@ -3613,7 +3586,6 @@ describe("combined settings operations", () => {
         departments: [
           {
             departmentId: department!.id,
-            orderStart: "counter",
             paidWhen: "prepay",
             collectionNumber: "none",
             printTradingName: true,
@@ -3661,7 +3633,6 @@ describe("combined settings operations", () => {
       await settingsOperations.saveDepartmentEditSettings(tx, department.id, {
         name: "Restaurant",
         tradingName: "Receipt",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
       });
@@ -3773,7 +3744,6 @@ it.each(["create", "rename"])("allows department %s onto a deleted name", async 
       updateDepartment(tx, replacement.id, {
         name: "Deli",
         tradingName: "Changed",
-        orderStart: "table",
       }),
     );
   expect(replacement.id).not.toBe(old.id);

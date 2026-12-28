@@ -1700,10 +1700,10 @@ when you serve seated guests, and the pickup zone from **Counter** when you hand
 In **Departments**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
 the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab.
 
-To edit a zone, open its department and choose the zone under **Zones**. Choose **Inherit** for any service setting you want it to follow from
-its department. The outlined button shows the department's choice. For pickup, choose
-**Counter service** or inherit it to set when customers pay and whether to print a numbered
-collection ticket.
+To edit a zone, open its department and choose the zone under **Zones**. Choose the service
+for each zone. For **Counter service**, choose when customers pay and whether to print a
+numbered collection ticket. Choose **Inherit** for either setting to use the department’s
+choice, shown by the outlined button.
 
 To change when **Tables** flags a table with no order or no activity, open the department's
 **Tables** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in

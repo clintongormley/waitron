@@ -1552,7 +1552,6 @@ describe("combined department transfer settings", () => {
       await service.saveDepartmentEditSettings(tx, v.b, {
         name: "New restaurant",
         tradingName: "Receipt name",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         transfers: { receivingProfileId: v.profile, destinationDepartmentIds: [v.a] },
@@ -1595,7 +1594,6 @@ describe("combined department transfer settings", () => {
         await service.saveDepartmentEditSettings(tx, v.a, {
           name: "New deli",
           tradingName: "Changed receipt",
-          orderStart: "counter",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
           transfers: { receivingProfileId: v.profile, destinationDepartmentIds: [v.b] },
