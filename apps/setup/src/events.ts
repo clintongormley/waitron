@@ -107,7 +107,7 @@ type Kept<T extends RecoveryRestoreCredentials & { selectedSourceId: string }> =
   T,
   keyof RecoveryRestoreCredentials | "selectedSourceId"
 > &
-  Partial<Pick<T, "selectedSourceId">>;
+  Partial<Pick<T, "selectedSourceId">> & { retryFor?: string };
 
 export interface StorageSelection {
   retained?: { downloaded: string; stagedId: Promise<string> };
@@ -116,6 +116,8 @@ export interface StorageSelection {
   previous?: StorageSelection["results"];
 }
 export interface RestoreRequested {
+  retryFor?: string;
+  answeredAt?: string;
   request: RestoreRequestDetail;
   storage?: StorageSelection;
 }
@@ -124,10 +126,12 @@ export function dispatchRestoreRequested(
   el: EventTarget,
   request: RestoreRequestDetail,
   storage?: StorageSelection,
+  answeredAt?: string,
+  retryFor?: string | null,
 ): void {
   el.dispatchEvent(
     new CustomEvent<RestoreRequested>("restore-requested", {
-      detail: { request, ...(storage && { storage }) },
+      detail: { ...(retryFor && { retryFor }), request, answeredAt, ...(storage && { storage }) },
       bubbles: true,
       composed: true,
     }),
@@ -142,6 +146,7 @@ export type KeptBucketRestoreRequest = Kept<BucketRestoreRequestDetail> & {
 };
 
 export interface BucketRestoreRequested {
+  retryFor?: string;
   request: BucketRestoreRequestDetail;
   storage?: StorageSelection;
   /** What Review was refused for, when `request.oldBoxGone` answers it. Never sent to the box. */
@@ -153,10 +158,12 @@ export function dispatchBucketRestoreRequested(
   request: BucketRestoreRequestDetail,
   answered?: OldBoxLive,
   storage?: StorageSelection,
+  retryFor?: string | null,
 ): void {
   el.dispatchEvent(
     new CustomEvent<BucketRestoreRequested>("bucket-restore-requested", {
       detail: {
+        ...(retryFor && { retryFor }),
         request,
         ...(storage && { storage }),
         ...(answered === undefined ? {} : { answered }),
@@ -183,6 +190,7 @@ export type CloudRestoreActionDetail =
   | { action: "select"; pointId: string }
   | ({
       action: "restore";
+      answeredAt?: string;
       pointId: string;
       masterKey: string;
       oldBoxGone: boolean;

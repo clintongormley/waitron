@@ -1775,12 +1775,13 @@ describe("refuseIfArchiveSourceLive", () => {
   });
 
   it("passes the clock's own refusal through as it came", async () => {
-    const store = await bucket({ lastChangeAt: new Date(NOW.getTime() - 2 * 60_000) });
+    const lastChangeAt = new Date(NOW.getTime() - 5_000);
+    const store = await bucket({ lastChangeAt });
     store.failNext({ operation: "put", error: new Error("denied") });
     const a = await args(await archive(true), () => store);
     await expect(refuseIfArchiveSourceLive(a)).rejects.toMatchObject({
       code: "restore.stream_source_unchecked",
-      params: { reason: "clock" },
+      params: { reason: "clock", lastChangeAt: lastChangeAt.toISOString() },
     });
     await expectStateUntouched(a.stateDir);
   });

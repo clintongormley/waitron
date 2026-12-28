@@ -21,7 +21,7 @@ const LIVE: RecoveryBackupPreview["liveLocation"] = {
   writtenAt: WRITTEN,
   bucket: REVIEWED_BUCKET.bucket,
 };
-const TICKS = ["newer", "off", "alone"];
+const TICKS = ["newer", "alone"];
 
 afterEach(() => {
   cleanupWidgets();
@@ -30,6 +30,7 @@ afterEach(() => {
 
 async function mount(props: Partial<SetupRestoreCheck> = {}) {
   const { el } = await mountWidget<SetupRestoreCheck>("setup-restore-check", {
+    mainFor: null,
     preview: checkPreview({ liveLocation: LIVE }),
     source: "file",
     masterKey: REVIEWED_BUCKET.masterKey,
@@ -126,12 +127,12 @@ it.each(["location", "cloud"] as const)(
 it("the count of unticked statements replaces the line until the next change", async () => {
   const el = await mount();
   await press(el, "[data-test=restore]");
-  expect(await redLines(el)).toEqual(["3 fields are not valid."]);
+  expect(await redLines(el)).toEqual(["2 fields are not valid."]);
   expect(button(el, "use-live")!.disabled).toBe(false);
   await press(el, "#restore-before-newer");
   expect(await redLines(el)).toEqual([NEWER]);
   expect(button(el, "restore")!.disabled).toBe(true);
-  for (const id of ["off", "alone"]) await press(el, `#restore-before-${id}`);
+  await press(el, "#restore-before-alone");
   expect(await redLines(el)).toEqual([NEWER]);
   expect(button(el, "restore")!.disabled).toBe(false);
 });
@@ -176,7 +177,7 @@ it("the count of a master key the box asked for replaces the line", async () => 
   expect(await redLines(el)).toEqual(["1 field is not valid."]);
 });
 
-it("the old-box question's sentence replaces the line, and the row and both buttons stay", async () => {
+it("Main returns to the live backup offer after a write", async () => {
   const el = await mount({
     checkSource: vi.fn().mockRejectedValue({
       code: "restore.stream_source_live",
@@ -187,24 +188,27 @@ it("the old-box question's sentence replaces the line, and the row and both butt
   await press(el, "[data-test=restore]");
   await expect.poll(() => q(el, "[data-test=old-box-reason]")).not.toBeNull();
   expect(await redLines(el)).toEqual([]);
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  await press(el, "[data-test=main]");
+  expect(await redLines(el)).toEqual([NEWER]);
   expect(labels(el)).toContain("Continuous copy");
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
-  await press(el, "[data-test=old-box-gone]");
-  expect(q(el, "[data-test=old-box-reason]")).not.toBeNull();
-  expect(await redLines(el)).toEqual([]);
+  expect(q(el, "[data-test=old-box-reason]")).toBeNull();
 });
 
-it("the question about the replacement box, with its own sentence, keeps the line away", async () => {
+it("Main restores the newer backup warning after a replacement question", async () => {
   const el = await mount({
+    mainFor: undefined,
     preview: checkPreview({ liveLocation: LIVE, successorNodeId: null }),
   });
-  expect(q(el, "#successor-reason")).not.toBeNull();
-  expect(await redLines(el)).toEqual([]);
+  expect(button(el, "restore")).toBeNull();
+  await press(el, "[data-test=main]");
+  expect(await redLines(el)).toEqual([NEWER]);
   expect(labels(el)).toContain("Continuous copy");
   expect(button(el, "use-live")!.variant).toBe("primary");
   await press(el, "#restore-before-newer");
-  expect(await redLines(el)).toEqual([]);
+  expect(await redLines(el)).toEqual([NEWER]);
 });
 
 it("leaves the row and the button off the waiting page and the page of a backup it cannot restore", async () => {

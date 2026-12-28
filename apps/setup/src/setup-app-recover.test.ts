@@ -11,7 +11,7 @@ import { SetupApp } from "./setup-app.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { localTime, setLocale, t as say } from "./i18n/t.js";
 import { masterKeyFieldWords } from "./i18n/master-key-words.js";
-import { catalogues } from "./i18n/strings.js";
+import { initialOwnerWords } from "./i18n/initial-owner-strings.js";
 import { shellEn } from "./i18n/strings/shell.js";
 import { initial } from "../test/first-setup-browser.js";
 import {
@@ -23,7 +23,6 @@ import {
   chooseDriveFile,
   cleanupWidgets,
   confirmCheckPage,
-  coveredFrom,
   driveChoice,
   enterBucket,
   fakeDriveList,
@@ -73,7 +72,7 @@ const checkPage = (app: SetupApp) =>
     ?.shadowRoot!.querySelector("setup-recovery-copy")
     ?.shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check") ?? null;
 const checkTicks = (check: SetupRestoreCheck) =>
-  ["newer", "off", "alone"].map(
+  ["newer", "alone"].map(
     (id) => check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
   );
 const checkBottom = (check: SetupRestoreCheck) => pageBottom(check);
@@ -87,35 +86,42 @@ const sentEvent = (api: { restore: ReturnType<typeof vi.fn> }, n: number) =>
   (api.restore.mock.calls[n]![4] as { recoveryOperation: { binding: { eventId: string } } })
     .recoveryOperation.binding.eventId;
 
+const liveWrite = {
+  code: "restore.stream_source_live",
+  params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
+};
+
 it("a send refused because the old box wrote meanwhile returns to the check page with the question", async () => {
   const { app, form, api } = await mountFileRestore();
-  api.restore.mockRejectedValueOnce({
+  const refusal = {
     code: "restore.stream_source_live",
     params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
-  });
+  };
+  api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
   await confirmCheckPage(form);
   const first = checkPage(app)!;
   await expect.poll(() => api.restore.mock.calls.length).toBe(1);
   await expect
-    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
+    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=successor-heading]") ?? null)
     .not.toBeNull();
   const check = checkPage(app)!;
   expect(check).not.toBe(first);
   expect(first.isConnected).toBe(false);
   expect(restoreScreen(app)).not.toBe(form);
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  const heading = check.shadowRoot!.querySelector("[data-test=old-box-heading]");
+  expect(inPage(check, "restore")).toBeNull();
+  const heading = check.shadowRoot!.querySelector("[data-test=successor-heading]");
   await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(check.shadowRoot!.activeElement).toBe(heading);
   expect((app as unknown as { leave: LeaveController }).leave.coordinator.isDirty([check])).toBe(
     false,
   );
-  check.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
-  await check.updateComplete;
+  await chooseMain(check);
+  expect(checkTicks(check)).toEqual([true, true]);
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(3);
+  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, false, true]);
+  expect(sentEvent(api, 2)).toBe(sentEvent(api, 1));
   expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
   await expect.poll(() => app.shadowRoot!.querySelector("[data-test=screen-restore]")).toBeNull();
 });
@@ -134,49 +140,24 @@ it.each([
     api.previewRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId }),
     );
-    const tickOf = () =>
-      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
-      null;
-    const press = () =>
-      checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-    await expect.poll(() => api.restore.mock.calls.length).toBe(1);
-    await expect.poll(tickOf).not.toBeNull();
-    const first = checkPage(app)!;
-    expect(checkTicks(first)).toEqual([true, true, true]);
-    expect(tickOf()!.checked).toBe(false);
-    expect(first.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
-    expect(await checkBottom(first)).toBe(
-      "The replacement box is not confirmed as switched off for good.",
-    );
-    await expect
-      .poll(() => first.shadowRoot!.activeElement)
-      .toBe(first.shadowRoot!.querySelector("[data-test=successor-heading]"));
-    await expect
-      .poll(() => {
-        const question = tickOf()!.closest(".old-box-question")!.getBoundingClientRect();
-        return question.top >= 0 && question.bottom <= coveredFrom(first);
-      })
-      .toBe(true);
-    expect(window.scrollY).toBeGreaterThan(0);
-    expect(first.shadowRoot!.querySelector<WtButton>("[data-test=restore]")!.disabled).toBe(false);
-    press();
-    await first.updateComplete;
-    expect(await checkBottom(first)).toBe("1 field is not valid.");
-    expect(api.restore).toHaveBeenCalledOnce();
-
-    tickOf()!.click();
-    await first.updateComplete;
-    press();
-    await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-    await expect.poll(() => checkPage(app) !== null && checkPage(app) !== first).toBe(true);
-    await expect.poll(tickOf).not.toBeNull();
-    const second = checkPage(app)!;
-    expect(checkTicks(second)).toEqual([true, true, true]);
-    expect(tickOf()!.checked).toBe(false);
-
-    tickOf()!.click();
-    await second.updateComplete;
-    press();
+    for (const count of [1, 2]) {
+      await expect.poll(() => api.restore.mock.calls.length).toBe(count);
+      await expect
+        .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=main]") ?? null)
+        .not.toBeNull();
+      const check = checkPage(app)!;
+      expect(inPage(check, "restore")).toBeNull();
+      expect(inPage(check, "spare")).not.toBeNull();
+      expect(await checkBottom(check)).toBe("");
+      await expect
+        .poll(() => check.shadowRoot!.activeElement)
+        .toBe(inPage(check, "successor-heading"));
+      await chooseMain(check);
+      expect(checkTicks(check)).toEqual([true, true]);
+      expect(await checkBottom(check)).toBe("");
+      expect(api.restore).toHaveBeenCalledTimes(count);
+      inPage(check, "restore")!.click();
+    }
     await expect.poll(() => api.restore.mock.calls.length).toBe(3);
     const context = {
       selectedSourceId: RESTORABLE_PREVIEW.sourceId,
@@ -204,15 +185,12 @@ it.each(["es-ES", "ca-ES", "ca-ES-valencia"])(
     api.previewRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
     );
-    const question = () =>
-      checkPage(app)?.shadowRoot!.querySelector<HTMLInputElement>("[data-test=successor-gone]") ??
-      null;
-    await expect.poll(question).not.toBeNull();
-    expect(question()!.checked).toBe(false);
-    const words = catalogues[locale]!["shell.restore.successor_unconfirmed"];
-    expect(words).toBeTruthy();
-    expect(words).not.toBe(shellEn["shell.restore.successor_unconfirmed"]);
-    expect(await checkBottom(checkPage(app)!)).toBe(words);
+    const words = initialOwnerWords(locale).anotherBox;
+    expect(words).not.toBe(initialOwnerWords("en-GB").anotherBox);
+    await expect
+      .poll(() => checkPage(app)?.shadowRoot!.querySelector("h1")?.textContent?.trim())
+      .toBe(words);
+    expect(await checkBottom(checkPage(app)!)).toBe("");
   },
 );
 
@@ -229,8 +207,8 @@ it("a send refused at the minute returns to the check page with its words", asyn
   const check = checkPage(app)!;
   await expect.poll(() => checkBottom(check)).toBe(say("restore.allocation_invalid"));
   expect(say("restore.allocation_invalid")).toBe("The box could not make the new invoice numbers.");
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(check.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
+  expect(checkTicks(check)).toEqual([true, true]);
+  expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).toBeNull();
   expect(restoreScreen(app)!.shadowRoot!.querySelector("[data-test=review]")).toBeNull();
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
   const review = () =>
@@ -239,50 +217,96 @@ it("a send refused at the minute returns to the check page with its words", asyn
   review()!.click();
   await expect.poll(() => checkPage(app)).not.toBeNull();
   const again = checkPage(app)!;
-  await again.updateComplete;
-  expect(checkTicks(again)).toEqual([false, false, false]);
+  await chooseMain(again);
+  expect(checkTicks(again)).toEqual([false, false]);
   expect(await checkBottom(again)).toBe("");
 });
 
-it("a send refused because whether the old box is writing could not be checked returns to the check page with the question", async () => {
+it("an unchecked source retries once after Main without asking again", async () => {
   const { app, form, api } = await mountFileRestore();
-  api.restore.mockRejectedValueOnce({
-    code: "restore.stream_source_unchecked",
-    params: { reason: "bucket" },
-  });
+  api.restore.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
   await confirmCheckPage(form);
-  await expect.poll(() => api.restore.mock.calls.length).toBe(1);
-  await expect
-    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
-    .not.toBeNull();
-  const check = checkPage(app)!;
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(check.shadowRoot!.querySelector("[data-test=old-box-reason]")!.textContent!.trim()).toBe(
-    say("old_box.unchecked"),
-  );
-  const heading = check.shadowRoot!.querySelector("[data-test=old-box-heading]");
-  await expect.poll(() => check.shadowRoot!.activeElement).toBe(heading);
-  check.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
-  await check.updateComplete;
-  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   await expect.poll(() => api.restore.mock.calls.length).toBe(2);
   expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
-  expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
+  expect(sentEvent(api, 1)).toBe(sentEvent(api, 0));
+  await expect.poll(() => checkPage(app)).toBeNull();
 });
 
-it("a second send refused for another reason, the old-box question still shown, focuses the check page's heading", async () => {
+it.each([true, false])(
+  "a refused send keeps Main only for the same replacement (same=%s)",
+  async (same) => {
+    const { app, form, api } = await mountFileRestore();
+    const id = "b1111111-0000-4000-8000-000000000002";
+    api.previewRestore
+      .mockResolvedValueOnce({ ...RESTORABLE_PREVIEW, successorNodeId: id })
+      .mockResolvedValueOnce({
+        ...RESTORABLE_PREVIEW,
+        successorNodeId: same ? id : id.slice(0, -1) + "3",
+      });
+    api.restore.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+    await confirmCheckPage(form);
+    await expect.poll(() => restoreScreen(app) !== form && checkPage(app) !== null).toBe(true);
+    const check = checkPage(app)!;
+    await check.updateComplete;
+    expect(Boolean(inPage(check, "main"))).toBe(!same);
+    if (!same) await chooseMain(check);
+    expect(checkTicks(check)).toEqual([true, true]);
+    expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
+  },
+);
+
+it.each(["file", "cloud"])(
+  "%s retains the write time after an invoice number refusal",
+  async (source) => {
+    const file = source === "file";
+    const { app, form, api } = await (file ? mountFileRestore() : mountCloudRestore());
+    const check = () => (file ? checkPage(app) : cloudCheck(app));
+    const send = vi.mocked(file ? api.restore : api.restoreFromCloud);
+    api.checkRecoverySource.mockRejectedValue(liveWrite);
+    send
+      .mockRejectedValueOnce(liveWrite)
+      .mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
+    await confirmCheckPage(form);
+    await expect.poll(() => inPage(check()!, "main")).toBeTruthy();
+    const first = check()!;
+    await chooseMain(first);
+    inPage(first, "restore")!.click();
+    await expect.poll(() => check() !== null && check() !== first).toBe(true);
+    inPage(check()!, "restore")!.click();
+    await expect.poll(() => send.mock.calls.length).toBe(3);
+  },
+);
+
+it.each(["file", "cloud"])("%s explains a different write at final send", async (source) => {
+  const file = source === "file";
+  const { app, form, api } = await (file ? mountFileRestore() : mountCloudRestore());
+  const check = () => (file ? checkPage(app) : cloudCheck(app));
+  api.checkRecoverySource.mockRejectedValueOnce(liveWrite);
+  vi.mocked(file ? api.restore : api.restoreFromCloud).mockRejectedValueOnce({
+    ...liveWrite,
+    params: { lastChangeAt: "2026-12-12T20:14:00.001Z" },
+  });
+  await confirmCheckPage(form);
+  await expect.poll(() => inPage(check()!, "old-box-reason")).toBeTruthy();
+  const first = check()!;
+  await chooseMain(first);
+  inPage(first, "restore")!.click();
+  await expect.poll(() => check() !== null && check() !== first).toBe(true);
+  expect(await checkBottom(check()!)).toBe("The other box is still running.");
+});
+
+it("a second send refused for another reason, focuses the check page's heading", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore
-    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked", params: {} })
+    .mockRejectedValueOnce(liveWrite)
     .mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   await confirmCheckPage(form);
   const question = (check: SetupRestoreCheck | null) =>
-    check?.shadowRoot!.querySelector<HTMLElement>("[data-test=old-box-heading]") ?? null;
+    check?.shadowRoot!.querySelector<HTMLElement>("[data-test=successor-heading]") ?? null;
   await expect.poll(() => question(checkPage(app))).not.toBeNull();
   const first = checkPage(app)!;
   await expect.poll(() => first.shadowRoot!.activeElement).toBe(question(first));
-  first.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
-  await first.updateComplete;
+  await chooseMain(first);
   first.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   await expect.poll(() => api.restore.mock.calls.length).toBe(2);
   await expect.poll(() => checkPage(app) !== null && checkPage(app) !== first).toBe(true);
@@ -290,7 +314,7 @@ it("a second send refused for another reason, the old-box question still shown, 
   await expect
     .poll(() => checkBottom(second))
     .toBe("The box could not make the new invoice numbers.");
-  expect(question(second)).not.toBeNull();
+  expect(question(second)).toBeNull();
   const heading = second.shadowRoot!.querySelector("h1");
   await expect.poll(() => second.shadowRoot!.activeElement).toBe(heading);
   await new Promise((resolve) => setTimeout(resolve, 50));
@@ -312,7 +336,7 @@ it("another backup reviewed after a send refused because the old box wrote shows
   });
   await confirmCheckPage(form);
   await expect
-    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=old-box-heading]") ?? null)
+    .poll(() => checkPage(app)?.shadowRoot!.querySelector("[data-test=successor-heading]") ?? null)
     .not.toBeNull();
   checkPage(app)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
   await expect
@@ -326,8 +350,9 @@ it("another backup reviewed after a send refused because the old box wrote shows
   const check = checkPage(app)!;
   await check.updateComplete;
   expect(check.preview?.sourceId).toBe("older-copy");
-  expect(check.shadowRoot!.querySelector("[data-test=old-box-heading]")).toBeNull();
-  for (const id of ["newer", "off", "alone"])
+  await chooseMain(check);
+  expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).toBeNull();
+  for (const id of ["newer", "alone"])
     check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
   await check.updateComplete;
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
@@ -350,8 +375,24 @@ it("a send refused at the minute by the box's clock check returns to the check p
   await expect
     .poll(() => checkBottom(check))
     .toBe("The box could not make the new invoice numbers.");
-  expect(checkTicks(check)).toEqual([true, true, true]);
+  expect(checkTicks(check)).toEqual([true, true]);
 });
+
+async function chooseMain(check: SetupRestoreCheck) {
+  inPage(check, "main")!.click();
+  await check.updateComplete;
+}
+
+async function chooseMainForChangedCopy(check: SetupRestoreCheck) {
+  const file = check.source === "file";
+  expect(inPage(check, "restore")).toBeNull();
+  expect(inPage(check, "spare")).not.toBeNull();
+  expect(await checkBottom(check)).toBe(
+    file ? say("shell.restore.copy_changed") : "The backup changed after you reviewed it.",
+  );
+  await chooseMain(check);
+  expect(checkTicks(check)).toEqual([false, false]);
+}
 
 it("a send refused because the file changed opens the swapped backup's check page with no ticks", async () => {
   const { app, form, api } = await mountFileRestore();
@@ -369,8 +410,7 @@ it("a send refused because the file changed opens the swapped backup's check pag
   await expect.poll(() => checkPage(app)?.preview?.sourceId).toBe("swapped-copy");
   const check = checkPage(app)!;
   await check.updateComplete;
-  expect(checkTicks(check)).toEqual([false, false, false]);
-  expect(await checkBottom(check)).toBe(say("shell.restore.copy_changed"));
+  await chooseMainForChangedCopy(check);
 });
 
 it.each([
@@ -401,10 +441,9 @@ it.each([
     const check = checkPage(app)!;
     const root = check.shadowRoot!;
     await check.updateComplete;
-    expect(checkTicks(check)).toEqual([false, false, false]);
     expect(root.querySelector("[data-test=successor-gone]")).toBeNull();
     await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
-    expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+    await chooseMainForChangedCopy(check);
   },
 );
 
@@ -450,7 +489,7 @@ it.each([
     expect(field.value).toBe("");
     expect(plain(field.error)).toBe(line());
     expect(await checkBottom(check)).toBe("1 field is not valid.");
-    expect(checkTicks(check)).toEqual([true, true, true]);
+    expect(checkTicks(check)).toEqual([true, true]);
     await expect.poll(() => root.activeElement).toBe(field);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(root.activeElement).toBe(field);
@@ -562,8 +601,8 @@ it("a send refused naming another master key asks for it only on the same backup
   const swapped = checkPage(app)!;
   await swapped.updateComplete;
   expect(otherKeyField(app)).toBeNull();
-  expect(checkTicks(swapped)).toEqual([false, false, false]);
-  expect(await checkBottom(swapped)).toBe(say("shell.restore.copy_changed"));
+  await chooseMainForChangedCopy(swapped);
+  expect(otherKeyField(app)).toBeNull();
 });
 
 it.each([
@@ -624,7 +663,7 @@ async function returnedLocationCheck(
   await check.updateComplete;
   return check;
 }
-const inPage = <T extends HTMLElement>(check: SetupRestoreCheck, name: string) =>
+const inPage = <T extends HTMLElement>(check: HTMLElement, name: string) =>
   check.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
 const bucketSends = (api: { restoreFromBucket: ReturnType<typeof vi.fn> }) =>
   api.restoreFromBucket.mock.calls.map(
@@ -638,46 +677,37 @@ const bucketSends = (api: { restoreFromBucket: ReturnType<typeof vi.fn> }) =>
       },
   );
 
-it.each([
-  [
-    "the old box wrote meanwhile",
-    {
-      code: "restore.stream_source_live",
-      params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
-    },
-  ],
-  [
-    "whether the old box writes could not be checked",
-    { code: "restore.stream_source_unchecked", params: { reason: "clock" } },
-  ],
-])(
-  "a location send refused because %s returns to the check page with the question",
-  async (_, refusal) => {
+it.each([true, false])(
+  "a refused location send asks Main once (Review refused: %s)",
+  async (refused) => {
     const { app, form, api } = await mountLocationRestore();
-    api.restoreFromBucket.mockRejectedValueOnce(refusal);
+    const refusal = liveWrite;
+    const preview = api.previewBucketRestore.mockResolvedValueOnce(RESTORABLE_PREVIEW);
+    if (refused) preview.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+    api.restoreFromBucket.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     await confirmCheckPage(form);
+    if (refused) {
+      await expect
+        .poll(() => locationScreen(app) && inPage(locationScreen(app)!, "main"))
+        .toBeTruthy();
+      const page = locationScreen(app)!;
+      expect(inPage(page, "spare")).not.toBeNull();
+      inPage(page, "main")!.click();
+    }
     const check = await returnedLocationCheck(app, form);
-    expect(checkTicks(check)).toEqual([true, true, true]);
-    expect(inPage(check, "old-box-heading")).not.toBeNull();
-    // The second Review only skips its own check; the restore's answer is still the person's.
-    expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
-    expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
-    const made = check.shadowRoot!.querySelector("dl.details")!.textContent;
-    expect(made).toContain(
-      refusal.code === "restore.stream_source_live"
-        ? localTime(new Date(2026, 9, 18, 12, 41).toISOString(), "absolute")
-        : "Unknown",
+    const reviews = api.previewBucketRestore.mock.calls.map(([, skip]) => skip);
+    expect(reviews).toEqual(refused ? [false, false, false, true] : [false, false]);
+    if (!refused) await chooseMain(check);
+    expect(inPage(check, "main")).toBeNull();
+    expect(checkTicks(check)).toEqual([true, true]);
+    expect(check.shadowRoot!.querySelector("dl.details")!.textContent).toContain(
+      localTime(refusal.params.lastChangeAt, "absolute"),
     );
-    inPage(check, "old-box-gone")!.click();
-    await check.updateComplete;
     inPage(check, "restore")!.click();
-    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
-    const [first, second] = bucketSends(api);
-    expect([first!.oldBoxGone, second!.oldBoxGone]).toEqual([false, true]);
-    expect([first!.recoveryContext.oldBoxGone, second!.recoveryContext.oldBoxGone]).toEqual([
-      true,
-      true,
-    ]);
+    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(3);
+    const sends = bucketSends(api);
+    expect(sends.map((s) => s.oldBoxGone)).toEqual([false, false, true]);
+    expect(sends.every((s) => s.recoveryContext.oldBoxGone)).toBe(true);
   },
 );
 
@@ -692,14 +722,13 @@ it("a location send refused because a replacement was not confirmed off returns 
     structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
   );
   const check = await returnedLocationCheck(app, form);
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(await checkBottom(check)).toBe(
-    "The replacement box is not confirmed as switched off for good.",
-  );
+  expect(inPage(check, "restore")).toBeNull();
+  expect(await checkBottom(check)).toBe("");
   await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
   expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
-  inPage(check, "successor-gone")!.click();
-  await check.updateComplete;
+  await chooseMain(check);
+  expect(checkTicks(check)).toEqual([true, true]);
+  expect(await checkBottom(check)).toBe("");
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
   expect(bucketSends(api)[1]!.recoveryContext.successorGone).toBe(true);
@@ -715,8 +744,8 @@ it.each([
   await confirmCheckPage(form);
   const check = await returnedLocationCheck(app, form);
   expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(inPage(check, "old-box-heading")).toBeNull();
+  expect(checkTicks(check)).toEqual([true, true]);
+  expect(inPage(check, "successor-heading")).toBeNull();
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
 });
@@ -740,7 +769,7 @@ it.each([
     const field = inPage<LitElement & { error: string }>(check, "other-key")!;
     expect(plain(field.error)).toBe(line());
     expect(await checkBottom(check)).toBe("1 field is not valid.");
-    expect(checkTicks(check)).toEqual([true, true, true]);
+    expect(checkTicks(check)).toEqual([true, true]);
     await expect.poll(() => check.shadowRoot!.activeElement).toBe(field);
     const key = encodeMasterKeyCode(new Uint8Array(16).fill(5));
     await typeMasterKey(check, key);
@@ -765,9 +794,9 @@ it("a location send refused because the old box wrote, its copy then another, op
     structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
   );
   const check = await returnedLocationCheck(app, form);
-  expect(checkTicks(check)).toEqual([false, false, false]);
-  expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
+  expect(inPage(check, "old-box-reason")).toBeNull();
+  await chooseMainForChangedCopy(check);
+  expect(inPage(check, "successor-heading")).toBeNull();
   await confirmFreshCopy(check);
   await expect.poll(() => bucketSends(api).length).toBe(2);
   expect(bucketSends(api)[1]!.oldBoxGone).toBe(false);
@@ -856,32 +885,31 @@ it.each(["file", "location"])(
 
 it("a location Review that checked the old box clears the earlier question through the next retry", async () => {
   const { app, form, api } = await mountLocationRestore();
-  api.restoreFromBucket.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+  api.restoreFromBucket.mockRejectedValueOnce(liveWrite);
   await confirmCheckPage(form);
   const check = await returnedLocationCheck(app, form);
-  expect(inPage(check, "old-box-heading")).not.toBeNull();
+  expect(inPage(check, "successor-heading")).not.toBeNull();
   inPage(check, "back")!.click();
   const returned = locationScreen(app)!;
   await expect.poll(() => returned.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull();
   api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   await confirmCheckPage(returned);
   expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
-  expect(inPage(locationCheck(app)!, "old-box-heading")).toBeNull();
+  expect(inPage(locationCheck(app)!, "successor-heading")).toBeNull();
   const retry = await returnedLocationCheck(app, returned);
   expect(api.previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
-  expect(inPage(retry, "old-box-heading")).toBeNull();
+  expect(inPage(retry, "successor-heading")).toBeNull();
 });
 
 it("a later location refusal about the missing copy stays on the page before", async () => {
   const { app, form, api } = await mountLocationRestore();
   api.restoreFromBucket
-    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked" })
+    .mockRejectedValueOnce(liveWrite)
     .mockRejectedValueOnce({ code: "restore.stream_pointer_missing" });
   await confirmCheckPage(form);
   const check = await returnedLocationCheck(app, form);
   const second = locationScreen(app)!;
-  inPage(check, "old-box-gone")!.click();
-  await check.updateComplete;
+  await chooseMain(check);
   inPage(check, "restore")!.click();
   await expect
     .poll(() => locationScreen(app) !== null && locationScreen(app) !== second)
@@ -898,15 +926,15 @@ async function answerBeforeReview() {
     params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
   });
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-  const question = () => form.shadowRoot!.querySelector<HTMLElement>("[data-test=old-box-gone]");
+  const question = () => form.shadowRoot!.querySelector<HTMLElement>("[data-test=main]");
   await expect.poll(question).not.toBeNull();
   question()!.click();
-  await form.updateComplete;
+  await expect.poll(() => locationCheck(app)).not.toBeNull();
   return { app, form, api };
 }
 
 async function confirmFreshCopy(check: SetupRestoreCheck) {
-  for (const id of ["newer", "off", "alone"])
+  for (const id of ["newer", "alone"])
     check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
   await check.updateComplete;
   inPage(check, "restore")!.click();
@@ -915,7 +943,7 @@ async function confirmFreshCopy(check: SetupRestoreCheck) {
 it.each(["countdown", "send", "business"] as const)(
   "drops the old-box answer when the copy changes at %s",
   async (stage) => {
-    const { app, form, api } = await answerBeforeReview();
+    const { app, api } = await answerBeforeReview();
     if (stage === "countdown")
       api.prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
     else
@@ -924,7 +952,7 @@ it.each(["countdown", "send", "business"] as const)(
           ? { code: "restore.copy_changed" }
           : { code: "restore.stream_venue_unconfirmed", params: { taxId: "B12345674" } },
       );
-    await confirmCheckPage(form);
+    await confirmFreshCopy(locationCheck(app)!);
     await expect
       .poll(() => locationScreen(app)?.shadowRoot?.querySelector("[data-test=review]") ?? null)
       .not.toBeNull();
@@ -941,13 +969,11 @@ it.each(["Back", "automatic"])(
   async (route) => {
     const { app, form, api } = await answerBeforeReview();
     if (route === "Back") {
-      form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-      await expect.poll(() => locationCheck(app)).not.toBeNull();
       inPage(locationCheck(app)!, "back")!.click();
       await expect.poll(() => form.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull();
     } else {
       api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
-      await confirmCheckPage(form);
+      await confirmFreshCopy(locationCheck(app)!);
     }
     api.previewBucketRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
@@ -956,6 +982,10 @@ it.each(["Back", "automatic"])(
       form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await expect.poll(() => locationCheck(app)?.preview?.sourceId).toBe("another-copy");
     const check = locationCheck(app)!;
+    if (route === "automatic") await chooseMainForChangedCopy(check);
+    else {
+      await chooseMain(check);
+    }
     expect.soft(check.shadowRoot!.querySelector("dl.details")!.textContent).toContain("Unknown");
     await confirmFreshCopy(check);
     await expect.poll(() => bucketSends(api).length).toBe(route === "Back" ? 1 : 2);
@@ -966,7 +996,7 @@ it.each(["Back", "automatic"])(
 it("an old-box answer given before Review outlives a send refused for another reason", async () => {
   const { app, form, api } = await answerBeforeReview();
   api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
-  await confirmCheckPage(form);
+  await confirmFreshCopy(locationCheck(app)!);
   await returnedLocationCheck(app, form);
   expect(locationScreen(app)!.answered).toEqual({
     liveSince: "2026-12-12T20:14:00.000Z",
@@ -1052,31 +1082,26 @@ it.each([
     "the old box wrote meanwhile",
     { code: "restore.stream_source_live", params: { lastChangeAt: "2026-12-12T20:14:00.000Z" } },
   ],
-  [
-    "whether the old box writes could not be checked",
-    { code: "restore.stream_source_unchecked", params: { reason: "clock" } },
-  ],
-  ["the old box wrote at an unknown time", { code: "restore.stream_source_live", params: {} }],
 ])(
   "a Cloud send refused because %s returns to the check page with the question",
   async (_, refusal) => {
     const { app, form, api } = await mountCloudRestore();
-    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    api.restoreFromCloud.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     await confirmCheckPage(form);
     const check = await returnedCloudCheck(app, form);
     expect(api.previewCloudRestore.mock.calls).toEqual([
       [CLOUD_VIEW.point.id, FILE_KEY],
       [CLOUD_VIEW.point.id, FILE_KEY],
     ]);
-    expect(checkTicks(check)).toEqual([true, true, true]);
+    expect(inPage(check, "restore")).toBeNull();
     expect(await checkBottom(check)).toBe("");
-    expect(inPage(check, "old-box-heading")).not.toBeNull();
-    expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
-    inPage(check, "old-box-gone")!.click();
-    await check.updateComplete;
+    expect(inPage(check, "spare")).not.toBeNull();
+    await chooseMain(check);
+    expect(checkTicks(check)).toEqual([true, true]);
     inPage(check, "restore")!.click();
-    await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
+    await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(3);
     expect(api.restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [CLOUD_VIEW.point.id, FILE_KEY, false],
       [CLOUD_VIEW.point.id, FILE_KEY, false],
       [CLOUD_VIEW.point.id, FILE_KEY, true],
     ]);
@@ -1103,13 +1128,12 @@ it("a Cloud send refused because a replacement was not confirmed off returns to 
     structuredClone({ ...RESTORABLE_PREVIEW, successorNodeId: null }),
   );
   const check = await returnedCloudCheck(app, form);
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(await checkBottom(check)).toBe(
-    "The replacement box is not confirmed as switched off for good.",
-  );
+  expect(inPage(check, "restore")).toBeNull();
+  expect(await checkBottom(check)).toBe("");
   await expect.poll(() => check.shadowRoot!.activeElement).toBe(inPage(check, "successor-heading"));
-  inPage(check, "successor-gone")!.click();
-  await check.updateComplete;
+  await chooseMain(check);
+  expect(checkTicks(check)).toEqual([true, true]);
+  expect(await checkBottom(check)).toBe("");
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
   expect(cloudCredentials(api)[1]!.recoveryContext.successorGone).toBe(true);
@@ -1125,8 +1149,8 @@ it.each([
   await confirmCheckPage(form);
   const check = await returnedCloudCheck(app, form);
   expect(await checkBottom(check)).toBe("The box could not make the new invoice numbers.");
-  expect(checkTicks(check)).toEqual([true, true, true]);
-  expect(inPage(check, "old-box-heading")).toBeNull();
+  expect(checkTicks(check)).toEqual([true, true]);
+  expect(inPage(check, "successor-heading")).toBeNull();
   inPage(check, "restore")!.click();
   await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
 });
@@ -1142,14 +1166,14 @@ it("a Cloud send refused because the old box wrote, its copy then another, opens
     structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
   );
   const check = await returnedCloudCheck(app, form);
-  expect(checkTicks(check)).toEqual([false, false, false]);
-  expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
+  expect(inPage(check, "old-box-reason")).toBeNull();
+  await chooseMainForChangedCopy(check);
+  expect(inPage(check, "successor-heading")).toBeNull();
   api.restoreFromCloud.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   const second = cloudScreen(app)!;
   await confirmFreshCopy(check);
   const retry = await returnedCloudCheck(app, second);
-  expect(inPage(retry, "old-box-heading")).toBeNull();
+  expect(inPage(retry, "successor-heading")).toBeNull();
 });
 
 it.each([
@@ -1225,12 +1249,12 @@ it.each([
     const check = await returnedCloudCheck(app, form);
     const second = cloudScreen(app)!;
     api.restoreFromCloud.mockRejectedValueOnce(refusal);
-    inPage(check, "old-box-gone")!.click();
-    await check.updateComplete;
+    await chooseMain(check);
+    expect(checkTicks(check)).toEqual([true, true]);
     inPage(check, "restore")!.click();
     const returned = await returnedCloudPage(app, second);
     expect(await pageBottom(returned)).toBe(say(key));
-    expect(returned.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
+    expect(returned.shadowRoot!.querySelector("[data-test=main]")).toBeNull();
     expect(
       returned.shadowRoot!.querySelector<HTMLButtonElement>("[data-test=review]")!.disabled,
     ).toBe(false);
@@ -1238,8 +1262,7 @@ it.each([
     returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await expect.poll(() => cloudCheck(app)).not.toBeNull();
     await cloudCheck(app)!.updateComplete;
-    expect(checkTicks(cloudCheck(app)!)).toEqual([false, false, false]);
-    expect(inPage(cloudCheck(app)!, "old-box-heading")).not.toBeNull();
-    expect(inPage<HTMLInputElement>(cloudCheck(app)!, "old-box-gone")!.checked).toBe(false);
+    await chooseMain(cloudCheck(app)!);
+    expect(checkTicks(cloudCheck(app)!)).toEqual([false, false]);
   },
 );

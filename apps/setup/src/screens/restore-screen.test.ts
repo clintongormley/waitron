@@ -108,17 +108,19 @@ async function review(el: SetupRestoreScreen): Promise<void> {
 }
 
 async function tickAll(el: SetupRestoreScreen): Promise<void> {
-  for (const id of ["newer", "off", "alone"])
+  inCheck(el, "[data-test=main]")?.click();
+  await checkOf(el)!.updateComplete;
+  for (const id of ["newer", "alone"])
     inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.click();
   await checkOf(el)!.updateComplete;
 }
 
 /**
  * Answers the screen's requests with `fakeFileRestoreApi`, then presses Review backup, ticks the
- * check page's three ticks and presses Restore backup; resolves with what the screen sends.
+ * check page's two ticks and presses Restore backup; resolves with what the screen sends.
  */
 async function restoreThroughCheck(el: SetupRestoreScreen): Promise<RestoreRequestDetail> {
-  Object.assign(el, { api: fakeFileRestoreApi().api });
+  Object.assign(el, { api: fakeFileRestoreApi().api, mainFor: null });
   await el.updateComplete;
   const sent = new Promise<RestoreRequestDetail>((resolve) =>
     el.addEventListener("restore-requested", (event) =>
@@ -178,7 +180,7 @@ describe("SetupRestoreScreen", () => {
       await fill(el, { file: true, masterKey: true });
       q(el, "[data-test=review]")!.click();
       await expect.poll(() => bottomOf(el)).toBe("Request unsuccessful, please try again.");
-      expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+      expect(q(el, "[data-test=main]")).toBeNull();
       expect(checkOf(el)).toBeNull();
     },
   );
@@ -901,6 +903,7 @@ describe("the backup file's check page", () => {
     const fake = fakeFileRestoreApi(options);
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
       api: fake.api,
+      mainFor: null,
     });
     const requests: RestoreRequestDetail[] = [];
     host.addEventListener("restore-requested", (event) =>
@@ -990,7 +993,7 @@ describe("the backup file's check page", () => {
     expect(sent!.file).toEqual(BACKUP);
     expect(sent!.masterKey).toBe(KEY);
     expect(sent!.selectedSourceId).toBe(RESTORABLE_PREVIEW.sourceId);
-    expect(sent!.oldBoxGone).toBe(false);
+    expect(sent!.oldBoxGone).toBe(true);
     expect(sent!.recoveryContext).toEqual({
       selectedSourceId: RESTORABLE_PREVIEW.sourceId,
       oldBoxGone: true,
@@ -1003,31 +1006,24 @@ describe("the backup file's check page", () => {
     });
   });
 
-  it("asks separately about the replacement and forgets the answer on another review", async () => {
+  it("asks about the replacement and forgets the answer on another review", async () => {
     const { el, requests, previewRestore } = await mountFile();
+    el.mainFor = undefined;
     previewRestore.mockResolvedValueOnce({
       ...RESTORABLE_PREVIEW,
       successorNodeId: "b1111111-0000-4000-8000-000000000002",
     });
     await review(el);
-    const tick = () => inCheck<HTMLInputElement>(el, "[data-test=successor-gone]")!;
     const h1 = inCheck(el, "h1")!;
     await vi.waitFor(() => expect(checkOf(el)!.shadowRoot!.activeElement).toBe(h1));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(checkOf(el)!.shadowRoot!.activeElement).toBe(h1);
     expect(q(el, "[data-test=successor-gone]")).toBeNull();
-    expect(words(inCheck(el, "#successor-reason"))).toBe(
-      "Restoring this backup loses all later work.",
-    );
-    expect(tick().labels![0]!.textContent).toContain("B111 1111");
-    expect(tick().required).toBe(true);
+    expect(words(h1)).toContain("B111 1111");
+    expect(inCheck(el, "[data-test=restore]")).toBeNull();
+    inCheck(el, "[data-test=main]")!.click();
+    await checkOf(el)!.updateComplete;
     await tickAll(el);
-    inCheck(el, "[data-test=restore]")!.click();
-    await checkOf(el)!.updateComplete;
-    expect(requests).toHaveLength(0);
-    expect(tick().getAttribute("aria-invalid")).toBe("true");
-    tick().click();
-    await checkOf(el)!.updateComplete;
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(requests).toHaveLength(1));
     expect(requests[0]!.recoveryContext).toEqual({
@@ -1043,10 +1039,8 @@ describe("the backup file's check page", () => {
     await el.updateComplete;
     expect(q(el, "[data-test=successor-gone]")).toBeNull();
     await review(el);
-    expect(tick().checked).toBe(false);
-    expect(words(tick().labels![0])).toBe(
-      "If there is a replacement box, it is switched off for good.*",
-    );
+    expect(inCheck(el, "[data-test=main]")).not.toBeNull();
+    expect(words(inCheck(el, "h1"))).not.toContain("B111 1111");
   });
 
   it("one press stages the file once", async () => {
@@ -1117,11 +1111,14 @@ describe("the backup file's check page", () => {
     async (when, refusal, line) => {
       const { el, requests, stageRecovery, checkRecoverySource, prepareRecovery } =
         await mountFile();
-      checkRecoverySource.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+      checkRecoverySource.mockRejectedValueOnce({
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: RESTORABLE_PREVIEW.createdAt },
+      });
       await review(el);
       await tickAll(el);
       inCheck(el, "[data-test=restore]")!.click();
-      await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
+      await vi.waitFor(() => expect(inCheck(el, "[data-test=main]")).not.toBeNull());
       const copies = when === "when the box copies it";
       if (copies) stageRecovery.mockRejectedValueOnce(refusal);
       else prepareRecovery.mockRejectedValueOnce(refusal);
@@ -1129,7 +1126,7 @@ describe("the backup file's check page", () => {
       copyOf(el).addEventListener("preview-refusal", (event) =>
         refusals.push((event as CustomEvent<{ field?: string }>).detail.field),
       );
-      inCheck(el, "[data-test=old-box-gone]")!.click();
+      inCheck(el, "[data-test=main]")!.click();
       await checkOf(el)!.updateComplete;
       inCheck(el, "[data-test=restore]")!.click();
       await vi.waitFor(() => expect(checkOf(el)).toBeNull());
@@ -1140,7 +1137,7 @@ describe("the backup file's check page", () => {
       expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
       expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
       expect(refusals.at(-1)).toBe("file");
-      expect(checkRecoverySource).toHaveBeenCalledOnce();
+      expect(checkRecoverySource).toHaveBeenCalledTimes(copies ? 1 : 2);
       expect(stageRecovery).toHaveBeenCalledTimes(2);
       expect(prepareRecovery).toHaveBeenCalledTimes(copies ? 0 : 1);
       expect(requests).toEqual([]);
@@ -1212,7 +1209,7 @@ describe("the backup file's check page", () => {
     },
   );
 
-  it.each(["a tick", "the replacement's tick"])(
+  it.each(["newer", "alone"])(
     "%s taken off while the file uploads sends no old-box check for it, and Restore works again once it is back",
     async (which) => {
       const { el, requests, previewRestore, stageRecovery, checkRecoverySource } =
@@ -1222,13 +1219,14 @@ describe("the backup file's check page", () => {
       const upload = held<{ stagedId: string }>();
       stageRecovery.mockImplementationOnce(() => upload.promise);
       await review(el);
+      inCheck(el, "[data-test=main]")!.click();
+      await checkOf(el)!.updateComplete;
       await tickAll(el);
-      inCheck(el, "[data-test=successor-gone]")!.click();
       await checkOf(el)!.updateComplete;
       const restore = () => inCheck<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")!;
       restore().click();
       await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledOnce());
-      const changed = which === "a tick" ? "#restore-before-newer" : "[data-test=successor-gone]";
+      const changed = `#restore-before-${which}`;
       inCheck(el, changed)!.click();
       await checkOf(el)!.updateComplete;
       upload.resolve({ stagedId: "late-copy" });
@@ -1267,12 +1265,15 @@ describe("the backup file's check page", () => {
       ]),
     );
     expect(inCheck(el, "[data-test=cancel]")).toBeNull();
-    for (const id of ["newer", "off", "alone"])
-      expect(inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.checked).toBe(false);
     const bottom = () => inCheck<HTMLElement & { error: string }>(el, "wt-form-actions")!.error;
     expect(bottom()).toBe("The backup file changed after you reviewed it.");
     expect(requests).toEqual([]);
 
+    expect(inCheck(el, "[data-test=restore]")).toBeNull();
+    inCheck(el, "[data-test=main]")!.click();
+    await check.updateComplete;
+    for (const id of ["newer", "alone"])
+      expect(inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.checked).toBe(false);
     await tickAll(el);
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -1281,6 +1282,9 @@ describe("the backup file's check page", () => {
 
     inCheck(el, "[data-test=cancel]")?.click();
     await vi.waitFor(() => expect(inCheck(el, "[data-test=back]")).not.toBeNull());
+    inCheck(el, "[data-test=back]")!.click();
+    await check.updateComplete;
+    expect(inCheck(el, "[data-test=spare]")).not.toBeNull();
     inCheck(el, "[data-test=back]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await review(el);
@@ -1331,17 +1335,15 @@ describe("the backup file's check page", () => {
     expect(requests).toEqual([]);
   });
 
-  it("Cancel while the file uploads for the countdown sends no clock request for it", async () => {
-    const { el, requests, stageRecovery, checkRecoverySource, prepareRecovery } = await mountFile();
-    checkRecoverySource.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+  it("Cancel while uploading a lost copy sends no clock request for the new upload", async () => {
+    const { el, requests, stageRecovery, prepareRecovery } = await mountFile();
+    prepareRecovery.mockRejectedValueOnce({ code: "restore.staged_copy_missing" });
     await review(el);
     await tickAll(el);
-    inCheck(el, "[data-test=restore]")!.click();
-    await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
     const upload = held<{ stagedId: string }>();
-    stageRecovery.mockImplementationOnce(() => upload.promise);
-    inCheck(el, "[data-test=old-box-gone]")!.click();
-    await checkOf(el)!.updateComplete;
+    stageRecovery
+      .mockResolvedValueOnce({ stagedId: "lost" })
+      .mockImplementationOnce(() => upload.promise);
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(inCheck(el, "[data-test=cancel]")).not.toBeNull());
@@ -1349,7 +1351,8 @@ describe("the backup file's check page", () => {
     await vi.waitFor(() => expect(inCheck(el, "[data-test=restore]")).not.toBeNull());
     upload.resolve({ stagedId: "late-copy" });
     await settle();
-    expect(prepareRecovery).not.toHaveBeenCalled();
+    expect(prepareRecovery).toHaveBeenCalledOnce();
+    expect(prepareRecovery.mock.calls[0]![0]).toEqual({ kind: "staged", stagedId: "lost" });
     expect(requests).toEqual([]);
   });
 

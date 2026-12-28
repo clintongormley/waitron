@@ -22,8 +22,8 @@ const states: [string, Partial<SetupRestoreCheck>, boolean][] = [
   ["check", {}, false],
   ["not ticked", {}, true],
   ["other key", { otherKey: { keyName: "2026-12-01 · QF7M" }, kept: true }, false],
-  ["old box live", { liveSince: new Date(2026, 11, 12, 20, 14).toISOString(), kept: true }, true],
-  ["named replacement", { preview: preview({ successorNodeId: SUCCESSOR }) }, true],
+  ["old box live", { liveSince: new Date(2026, 11, 12, 20, 14).toISOString(), kept: true }, false],
+  ["named replacement", { preview: preview({ successorNodeId: SUCCESSOR }) }, false],
   ["unnamed replacement", { preview: preview({ successorNodeId: null }), kept: true }, false],
   [
     "newer live backup",
@@ -45,6 +45,7 @@ for (const theme of ["light", "dark"] as const)
     const { el, host } = await mountWidget<SetupRestoreCheck>(
       "setup-restore-check",
       {
+        mainFor: null,
         preview: preview(),
         source: "file",
         masterKey: "key",
@@ -53,8 +54,8 @@ for (const theme of ["light", "dark"] as const)
       theme,
     );
     expect(host.getAttribute("data-theme")).toBe(theme);
-    expect(el.shadowRoot!.querySelector("[data-test=successor-gone]") !== null).toBe(
-      props.preview?.successorNodeId !== undefined,
+    expect(el.shadowRoot!.querySelector("[data-test=main]") !== null).toBe(
+      props.liveSince !== undefined || props.preview?.successorNodeId === SUCCESSOR,
     );
     if (pressed) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();

@@ -48,7 +48,7 @@ const checkOn = (screen: HTMLElement | null) =>
 const inside = <T extends HTMLElement>(page: HTMLElement | null, name: string) =>
   page?.shadowRoot!.querySelector<T>(`[data-test=${name}]`) ?? null;
 const ticks = (check: SetupRestoreCheck) =>
-  ["newer", "off", "alone"].map(
+  ["newer", "alone"].map(
     (id) => check.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
   );
 const warning = (app: SetupApp) =>
@@ -69,14 +69,26 @@ function closingAsks(): boolean {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-async function drawn(read: () => SetupRestoreCheck | null): Promise<SetupRestoreCheck> {
+async function drawn(
+  read: () => SetupRestoreCheck | null,
+  refused = false,
+): Promise<SetupRestoreCheck> {
   await expect.poll(read).not.toBeNull();
   const check = read()!;
   await check.updateComplete;
+  if (refused) expect(inside(check, "old-box-reason")!.textContent).toBeTruthy();
+  inside(check, "main")?.click();
+  await check.updateComplete;
   return check;
 }
+async function backToSource(check: SetupRestoreCheck) {
+  await userEvent.click(inside(check, "back")!);
+  expect(inside(check, "main")).not.toBeNull();
+  await userEvent.click(inside(check, "back")!);
+}
 const fileCheck = (app: SetupApp) => drawn(() => checkOn(fileScreen(app)));
-const locationCheck = (app: SetupApp) => drawn(() => checkOn(locationScreen(app)));
+const locationCheck = (app: SetupApp, refused = false) =>
+  drawn(() => checkOn(locationScreen(app)), refused);
 /** The location's own page, once its Review was refused. */
 async function refusedLocation(app: SetupApp): Promise<SetupRestoreBucketScreen> {
   await expect
@@ -135,7 +147,7 @@ async function useLive() {
 async function expectFileCheck(app: SetupApp): Promise<SetupRestoreCheck> {
   const check = await fileCheck(app);
   expect(shown(app)).toBe("restore");
-  expect(ticks(check)).toEqual([false, false, false]);
+  expect(ticks(check)).toEqual([false, false]);
   expect(await redLine(check)).toBe(NEWER);
   expect(inside(check, "use-live")).not.toBeNull();
   expect(warning(app).open).toBe(false);
@@ -168,13 +180,13 @@ it("the button opens the live backup's check page, reviewed at once with the fil
   ]);
   expect(check.shadowRoot!.querySelector("h1")!.textContent).toBe("Restore this backup?");
   expect(check.source).toBe("location");
-  expect(ticks(check)).toEqual([false, false, false]);
+  expect(ticks(check)).toEqual([false, false]);
   expect(await redLine(check)).toBe("");
   expect(inside(check, "use-live")).toBeNull();
   await expect
     .poll(() => check.shadowRoot!.activeElement)
     .toBe(check.shadowRoot!.querySelector("h1"));
-  expect(closingAsks()).toBe(false);
+  expect(closingAsks()).toBe(true);
 });
 
 it("while the box reads the live backup the page is filled in and Review shows it is working", async () => {
@@ -229,7 +241,7 @@ it("Back returns to the file's check page with its warning and nothing ticked, t
   const { app, api } = await useLive();
   const check = await locationCheck(app);
   await userEvent.click(check.shadowRoot!.querySelector<HTMLElement>("#restore-before-newer")!);
-  await userEvent.click(inside(check, "back")!);
+  await backToSource(check);
   const file = await expectFileCheck(app);
   expect(api.previewRestore.mock.calls).toEqual([
     [driveChoice(DRIVE_BACKUP), KEY],
@@ -285,7 +297,7 @@ it("Choose another backup, when a file cannot be restored, starts again at Join 
     ...structuredClone(CANNOT),
     liveLocation: LIVE,
   }));
-  await userEvent.click(inside(check, "back")!);
+  await backToSource(check);
   await expect.poll(() => inside(fileScreen(app), "review")).not.toBeNull();
   await userEvent.click(inside(fileScreen(app), "review")!);
   await expectStartsAgain(app, await fileCheck(app));
@@ -302,7 +314,7 @@ it("Back to a file whose live backup the box no longer finds shows the page with
   const { app, api } = await useLive();
   const check = await locationCheck(app);
   api.previewRestore.mockResolvedValueOnce(structuredClone(RESTORABLE_PREVIEW));
-  await userEvent.click(inside(check, "back")!);
+  await backToSource(check);
   const file = await fileCheck(app);
   expect(await redLine(file)).toBe("");
   expect(inside(file, "use-live")).toBeNull();
@@ -312,7 +324,7 @@ it("Back to a file the box can no longer read shows the file's own page, filled 
   const { app, api } = await useLive();
   const check = await locationCheck(app);
   api.previewRestore.mockRejectedValueOnce({ code: "restore.connection_interrupted" });
-  await userEvent.click(inside(check, "back")!);
+  await backToSource(check);
   await expect.poll(async () => fileScreen(app) && (await redLine(fileScreen(app)!))).toBeTruthy();
   expect(checkOn(fileScreen(app))).toBeNull();
   expect(keyShown(fileScreen(app))).toBe(KEY);
@@ -328,8 +340,8 @@ it("Cancel on the live backup's wait returns to its check page, and Back from th
   await expect.poll(() => inside(check, "cancel")).not.toBeNull();
   await userEvent.click(inside(check, "cancel")!);
   await expect.poll(() => inside(check, "restore")).not.toBeNull();
-  expect(ticks(check)).toEqual([true, true, true]);
-  await userEvent.click(inside(check, "back")!);
+  expect(ticks(check)).toEqual([true, true]);
+  await backToSource(check);
   await expectFileCheck(app);
 });
 
@@ -352,14 +364,13 @@ it("a Review refused because the old box wrote asks its question there, and the 
   const { app, api, check } = await mountNewer();
   api.previewBucketRestore.mockRejectedValueOnce(LIVE_REFUSAL);
   await userEvent.click(inside(check, "use-live")!);
-  const page = await refusedLocation(app);
-  await expect.poll(() => inside(page, "old-box-heading")).not.toBeNull();
+  await expect.poll(() => inside(locationScreen(app), "main")).not.toBeNull();
+  const page = locationScreen(app)!;
   expect(page.request?.bucket).toEqual(BUCKET);
-  await userEvent.click(inside(page, "old-box-gone")!);
-  await userEvent.click(inside(page, "review")!);
+  await userEvent.click(inside(page, "main")!);
   const live = await locationCheck(app);
-  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
-  expect(ticks(live)).toEqual([false, false, false]);
+  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, false]);
+  expect(ticks(live)).toEqual([false, false]);
   await userEvent.click(inside(live, "back")!);
   await expectFileCheck(app);
 });
@@ -391,7 +402,7 @@ it("Back on the check page of a changed master key keeps it on their page", asyn
   const changed = await locationCheck(app);
   const left = vi.fn();
   app.shadowRoot!.addEventListener("setup-goto", left, { capture: true });
-  await userEvent.click(inside(changed, "back")!);
+  await backToSource(changed);
   await expect.poll(() => inside(page, "review")).not.toBeNull();
   await expect.poll(() => keyShown(page)).toBe(edited);
   expect(left).not.toHaveBeenCalled();
@@ -409,16 +420,18 @@ it("a refused send returns to the live backup's check page with its ticks, and B
   await expect
     .poll(() => locationScreen(app) !== before && checkOn(locationScreen(app)) !== null)
     .toBe(true);
-  const returned = await locationCheck(app);
-  expect(ticks(returned)).toEqual([true, true, true]);
-  expect(inside(returned, "old-box-heading")).not.toBeNull();
-  expect(closingAsks()).toBe(false);
-  await userEvent.click(inside(returned, "back")!);
+  const returned = await locationCheck(app, true);
+  expect(ticks(returned)).toEqual([true, true]);
+  expect(closingAsks()).toBe(true);
+  await backToSource(returned);
   const file = await expectFileCheck(app);
   await userEvent.click(inside(file, "use-live")!);
-  expect(ticks(await locationCheck(app))).toEqual([false, false, false]);
-  // Each second argument skips the old-box check; the answer given before Back no longer does.
-  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true, false]);
+  expect(ticks(await locationCheck(app))).toEqual([false, false]);
+  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([
+    false,
+    false,
+    false,
+  ]);
 });
 
 it("leaving the route drops the storage keys, and nothing puts them in the address or the browser's storage", async () => {
@@ -429,11 +442,11 @@ it("leaving the route drops the storage keys, and nothing puts them in the addre
     vi.spyOn(console, level),
   );
   await userEvent.click(inside(check, "use-live")!);
-  await userEvent.click(inside(await locationCheck(app), "back")!);
+  await backToSource(await locationCheck(app));
   const file = await expectFileCheck(app);
   expect(locationScreen(app)).toBeNull();
   // From the file's check page, Back is its own page and then "Join or recover".
-  await userEvent.click(inside(file, "back")!);
+  await backToSource(file);
   await expect.poll(() => inside(fileScreen(app), "back")).not.toBeNull();
   await userEvent.click(inside(fileScreen(app), "back")!);
   await expect.poll(() => warning(app).open).toBe(true);
@@ -454,7 +467,7 @@ it("leaving the route drops the storage keys, and nothing puts them in the addre
 
 it("the backup location opened by itself afterwards is empty, and its Back leads to Join or recover", async () => {
   const { app } = await useLive();
-  await userEvent.click(inside(await locationCheck(app), "back")!);
+  await backToSource(await locationCheck(app));
   await expectFileCheck(app);
   Object.assign(app, { screen: "restore-bucket" });
   await app.updateComplete;
@@ -505,14 +518,14 @@ async function openTypedLocation(app: SetupApp): Promise<SetupRestoreBucketScree
 it("Back on the check page of a location the person entered returns to that location's page", async () => {
   const { app } = await mountNewer();
   const page = await openTypedLocation(app);
-  await userEvent.click(inside(await locationCheck(app), "back")!);
+  await backToSource(await locationCheck(app));
   await expect.poll(() => inside(page, "review")).not.toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(shown(app)).toBe("restore-bucket");
   expect(warning(app).open).toBe(false);
 });
 
-it.each(["file", "live", "expired"] as const)(
+it.each(["file", "live", "live recheck", "expired"] as const)(
   "keeps the storage list after a refused %s restore",
   async (kind) => {
     const { app, api } = await mountApp();
@@ -527,7 +540,7 @@ it.each(["file", "live", "expired"] as const)(
       takenAt: WRITTEN,
     };
     const file = { ...live, kind: "file" as const, key: "scheduled", size: 500 };
-    const selected = kind === "live" ? live : file;
+    const selected = kind === "file" || kind === "expired" ? file : live;
     api.findStorageBackups = vi.fn(async () => ({
       backups: [live, file],
       selected,
@@ -554,8 +567,29 @@ it.each(["file", "live", "expired"] as const)(
     await confirmRestore(check);
     await expect.poll(() => locationScreen(app) !== form).toBe(true);
     await expect.poll(() => shown(app)).toBe("restore-bucket");
-    let returned = await locationCheck(app);
-    expect(inside(returned, "old-box-heading")).not.toBeNull();
+    let returned = await locationCheck(app, true);
+    const previous = locationScreen(app);
+    const newer = {
+      ...LIVE_REFUSAL,
+      params: { lastChangeAt: "2026-12-12T20:14:00.001Z" },
+    };
+    (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce(newer);
+    if (kind === "live recheck") {
+      api.previewBucketRestore.mockRejectedValueOnce(newer).mockRejectedValueOnce(newer);
+    }
+    await userEvent.click(inside(returned, "restore")!);
+    await expect.poll(() => locationScreen(app) !== previous).toBe(true);
+    const question = () =>
+      kind === "live recheck" ? locationScreen(app) : checkOn(locationScreen(app));
+    await expect.poll(() => inside(question(), "main")).not.toBeNull();
+    expect(await redLine(question()!)).toBe("The other box is still running.");
+    await userEvent.click(inside(question(), "main")!);
+    await expect.poll(() => checkOn(locationScreen(app))).not.toBeNull();
+    returned = checkOn(locationScreen(app))!;
+    expect(await redLine(returned)).toBe(
+      kind === "file" ? "The continuous copy is newer than this backup." : "",
+    );
+    expect(ticks(returned)).toEqual([true, true]);
     if (kind === "file") {
       expect(api.discardStagedRecovery).not.toHaveBeenCalled();
       const before = locationScreen(app);
@@ -563,17 +597,23 @@ it.each(["file", "live", "expired"] as const)(
         code: "setup.request_invalid",
         params: { field: "recoveryOperation" },
       });
-      await userEvent.click(inside(returned, "old-box-gone")!);
       await userEvent.click(inside(returned, "restore")!);
       await expect.poll(() => locationScreen(app) !== before).toBe(true);
       returned = await locationCheck(app);
-      expect(inside(returned, "old-box-heading")).not.toBeNull();
-    }
-    await userEvent.click(inside(returned, "back")!);
+      expect(ticks(returned)).toEqual([true, true]);
+      await userEvent.click(inside(returned, "back")!);
+    } else if (kind === "live recheck") {
+      expect(api.previewBucketRestore.mock.calls.slice(-3).map(([, gone]) => gone)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      await userEvent.click(inside(returned, "back")!);
+    } else await backToSource(returned);
     const page = locationScreen(app)!;
     const rows = page.shadowRoot!.querySelector("setup-drive-backups")!.shadowRoot!;
     expect([...rows.querySelectorAll("input")].map((r) => r.checked)).toEqual([
-      kind === "live",
+      selected === live,
       kind === "file",
     ]);
     expect(keyShown(page)).toBe(KEY);
@@ -585,7 +625,7 @@ it.each(["file", "live", "expired"] as const)(
       expect(api.previewRestore).toHaveBeenLastCalledWith({ downloaded: "chosen" }, corrected);
       expect(api.downloadStorageBackup).toHaveBeenCalledOnce();
       expect(api.discardStagedRecovery).not.toHaveBeenCalled();
-      await userEvent.click(inside(await locationCheck(app), "back")!);
+      await backToSource(await locationCheck(app));
       await expect.poll(() => inside(page, "review")).not.toBeNull();
     }
     await userEvent.click(inside(page, "back")!);

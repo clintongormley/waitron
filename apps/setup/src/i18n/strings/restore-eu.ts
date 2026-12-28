@@ -34,11 +34,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
     "Baliteke ordezko Waitron zerbitzari batek izatea. Galdu egingo lirateke.",
   "restore.review.newer_missing":
     "Berretsi martxan dagoen beste ezein Waitron zerbitzarik ez duela salmenta berriagorik.",
-  "restore.review.off": "Aurreko Waitron zerbitzaria eta ordezko guztiak itzalita daude.",
-  "restore.review.off_why":
-    "Eduki itzalita. Bi Waitron zerbitzarik salmentak egiten badituzte, ezin da atzera egin.",
-  "restore.review.off_missing":
-    "Berretsi aurreko Waitron zerbitzaria eta ordezko guztiak itzalita daudela.",
   "restore.review.alone":
     "Beste inor ez da ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
   "restore.review.alone_why": "Bi fakturak zenbaki bera jaso lezakete.",

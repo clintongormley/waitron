@@ -55,7 +55,7 @@ describe.each(["light", "dark"] as const)(
       ],
       ["not checked", { code: "restore.stream_source_unchecked", params: { reason: "bucket" } }],
     ])(
-      "has no violations while Review asks about an old box %s, unanswered included",
+      "has no violations while Review asks about an old box %s and after Back",
       async (_, refusal) => {
         const { api, previewBucketRestore } = fakeFileRestoreApi();
         previewBucketRestore.mockRejectedValueOnce(refusal);
@@ -69,17 +69,17 @@ describe.each(["light", "dark"] as const)(
         const review = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!;
         review().click();
         await vi.waitFor(() =>
-          expect(el.shadowRoot!.querySelector("[data-test=old-box-gone]")).not.toBeNull(),
+          expect(el.shadowRoot!.querySelector("[data-test=main]")).not.toBeNull(),
         );
         await expectNoA11yViolations(host);
-        review().click();
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
         await el.updateComplete;
-        expect(await bottomOf(el)).toBe("1 field is not valid.");
+        expect(review()).not.toBeNull();
         await expectNoA11yViolations(host);
       },
     );
 
-    it("has no violations with the server's refusal under the old-box tick", async () => {
+    it("has no violations with the server's refusal above Review", async () => {
       const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
         "setup-restore-bucket-screen",
         {
@@ -96,9 +96,7 @@ describe.each(["light", "dark"] as const)(
         },
         theme,
       );
-      expect(el.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-        "Your answer about the old box was not accepted.",
-      );
+      expect(await bottomOf(el)).toBe("Your answer about the old box was not accepted.");
       await expectNoA11yViolations(host);
     });
 
@@ -110,7 +108,7 @@ describe.each(["light", "dark"] as const)(
       async (_, overrides, restorable) => {
         const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
           "setup-restore-bucket-screen",
-          { api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
+          { mainFor: null, api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
           theme,
         );
         await enterBucket(el);

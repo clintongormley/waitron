@@ -142,6 +142,8 @@ describe("setup Cloud restore leave lifecycle", () => {
       q(form, "setup-recovery-copy").shadowRoot!.querySelector<LitElement>("setup-restore-check");
     await expect.poll(check).not.toBeNull();
     await check()!.updateComplete;
+    check()!.shadowRoot!.querySelector<HTMLElement>("[data-test=main]")!.click();
+    await check()!.updateComplete;
     const tick = check()!.shadowRoot!.querySelector<HTMLInputElement>("#restore-before-newer")!;
     tick.click();
     await check()!.updateComplete;

@@ -9,6 +9,7 @@ import { guideRoot } from "./guide-catalogue.js";
 // 2026-11-22). Weaker than its name: it reads the guide pages' text for those two words only, so a
 // "caja" that means the box, or a sentence that names the box some other way, passes.
 const OTHER_SERVERS = [
+  /\*\*Set up this box as the main Waitron server\*\*/g,
   /\b(e?mail|SMTP|time)[\s-]+servers?\b/gi,
   /\b(the|its|box[’']s)\s+(\*\*)?Servers(\*\*)?\s+page\b/g,
   /\*\*System\s+→\s+Servers\*\*/g,
@@ -75,6 +76,8 @@ describe("the user guides call the Waitron machine the box", () => {
   });
 
   it("still sees the machine named beside an allowed phrase", () => {
+    expect(serverLines("Choose **Set up this box as the main Waitron server**.")).toEqual([]);
+    expect(serverLines("Choose the main server.")).not.toEqual([]);
     expect(serverLines("Open **Servers** to check the pair.")).not.toEqual([]);
     expect(serverLines("Ask the mail server, then the main server.")).not.toEqual([]);
     expect(serverLines("Open **System → Servers** on the main server.")).not.toEqual([]);

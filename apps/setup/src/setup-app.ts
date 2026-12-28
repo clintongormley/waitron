@@ -121,6 +121,8 @@ import type { StringKey } from "./i18n/strings.js";
 import { refusedKeyName } from "./i18n/master-key-words.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
+  changedWrite,
+  checkThenRetry,
   diskFullKey,
   finishRefusalKey,
   keyRefusalMessage,
@@ -946,6 +948,7 @@ export class SetupApp extends LitElement {
   #rootGeneration = 0;
 
   override disconnectedCallback(): void {
+    this.#mainFor = undefined;
     ++this.#rootGeneration;
     ++this.#firstGeneration;
     void this.#firstSession?.dispose();
@@ -1263,6 +1266,7 @@ export class SetupApp extends LitElement {
   #joinAbort = new AbortController();
 
   #recoveryJoin = false;
+  #mainFor?: string | null;
   #connectBackScreen: "mode" | "role" = "role";
 
   override willUpdate(changed: PropertyValues): void {
@@ -1279,6 +1283,14 @@ export class SetupApp extends LitElement {
     const from = changed.get("screen") as Screen | undefined;
     if (from !== this.screen) diag.record("info", "nav", { screen: this.screen });
     if (this.screen !== "connect") this.#recoveryJoin = false;
+    else if (from === "restore" || from === "restore-bucket" || from === "cloud-restore") {
+      this.#recoveryJoin = true;
+      this.#connectBackScreen = "role";
+    }
+    if (
+      !["role", "restore", "restore-bucket", "cloud-restore", "provisioning"].includes(this.screen)
+    )
+      this.#mainFor = undefined;
     if (this.screen === "connect" && (from === "mode" || from === "role"))
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
@@ -2362,12 +2374,18 @@ export class SetupApp extends LitElement {
       this.restoreLiveUnknown = false;
     }
     try {
-      await this.api.restore(
-        request.file,
-        request.masterKey,
-        request.selectedSourceId,
+      await checkThenRetry(
+        (gone) =>
+          this.api.restore(
+            request.file,
+            request.masterKey,
+            request.selectedSourceId,
+            gone,
+            recoveryCredentials(request),
+          ),
+        current,
         request.oldBoxGone,
-        recoveryCredentials(request),
+        event.detail.answeredAt,
       );
       if (!current()) return;
       this.restoreRequest = undefined;
@@ -2385,12 +2403,17 @@ export class SetupApp extends LitElement {
         this.#endAtReload(held);
         return;
       }
-      this.restoreRequest = withoutRecoveryCredentials(request);
+      this.restoreRequest = {
+        ...withoutRecoveryCredentials(request),
+        retryFor: event.detail.retryFor,
+      };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
+        this.restoreError = changedWrite(event.detail.answeredAt, live.liveSince);
         this.restoreLiveSince = live.liveSince;
         this.restoreLiveUnknown = live.liveUnknown;
       } else {
+        if (request.oldBoxGone) this.restoreLiveSince = event.detail.answeredAt;
         this.restoreInvalidField = refusesOpeningKey(code, params, request)
           ? "masterKey"
           : refusedField(code, params, RESTORE_FIELD_CODES, RESTORE_FIELD_PATHS);
@@ -2406,6 +2429,7 @@ export class SetupApp extends LitElement {
       const { storage } = event.detail;
       if (storage && "downloaded" in request.file) {
         this.bucketRequest = {
+          retryFor: event.detail.retryFor,
           storage: code === "restore.copy_changed" ? { ...storage, retained: undefined } : storage,
           bucket: storage.bucket,
           masterKey: request.masterKey,
@@ -2470,7 +2494,12 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     try {
-      await this.api.restoreFromBucket(request);
+      await checkThenRetry(
+        (oldBoxGone) => this.api.restoreFromBucket({ ...request, oldBoxGone }),
+        current,
+        request.oldBoxGone,
+        answered?.liveSince ?? this.bucketLiveSince,
+      );
       if (!current()) return;
       this.bucketRequest = this.liveBackup = undefined;
       this.restored = "bucket";
@@ -2489,10 +2518,15 @@ export class SetupApp extends LitElement {
       }
       this.bucketRequest = {
         ...withoutRecoveryCredentials(request),
+        retryFor: event.detail.retryFor,
         storage: event.detail.storage,
       };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
+        this.bucketRestoreError = changedWrite(
+          answered?.liveSince ?? this.bucketLiveSince,
+          live.liveSince,
+        );
         this.bucketLiveSince = live.liveSince;
         this.bucketLiveUnknown = live.liveUnknown;
         this.bucketAnswered = undefined;
@@ -2558,11 +2592,12 @@ export class SetupApp extends LitElement {
         this.#clearProvisionOutcome();
         phase = "provisioning";
         this.screen = phase;
-        await this.api.restoreFromCloud(
-          pointId,
-          masterKey,
+        await checkThenRetry(
+          (gone) =>
+            this.api.restoreFromCloud(pointId, masterKey, gone, recoveryCredentials(detail)),
+          current,
           oldBoxGone,
-          recoveryCredentials(detail),
+          detail.answeredAt,
         );
         if (current()) {
           this.restored = "cloud";
@@ -2647,9 +2682,15 @@ export class SetupApp extends LitElement {
               live !== undefined || this.restoreSuccessorRefused || field === "recoveryOperation",
           };
         if (live !== undefined) {
+          this.cloudRecoveryError = changedWrite(
+            event.detail.action === "restore" ? event.detail.answeredAt : undefined,
+            live.liveSince,
+          );
           this.cloudLiveSince = live.liveSince;
           this.cloudLiveUnknown = live.liveUnknown;
         } else {
+          if (event.detail.action === "restore" && event.detail.oldBoxGone)
+            this.cloudLiveSince = event.detail.answeredAt;
           this.cloudInvalidField = field;
           if (reading && field === undefined)
             this.#retryCloudRead = () => this.#onCloudRestoreAction(event, reading);
@@ -2993,6 +3034,7 @@ export class SetupApp extends LitElement {
           };
         void this.#firstSession?.dispose();
         this.#firstSession = this.firstInspection = undefined;
+        this.#mainFor = screen === "role" ? this.#recovery.successor : undefined;
         this.#recoveryJoin = screen === "connect";
         this.#recovery = new SetupRecovery();
         this.screen = screen;
@@ -3143,6 +3185,7 @@ export class SetupApp extends LitElement {
       case "restore":
         return html`<setup-restore-screen
           data-test="screen-restore"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .errorMessage=${this.restoreError?.()}
@@ -3157,6 +3200,7 @@ export class SetupApp extends LitElement {
       case "restore-bucket":
         return html`<setup-restore-bucket-screen
           data-test="screen-restore-bucket"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .errorMessage=${this.bucketRestoreError?.()}
@@ -3173,6 +3217,7 @@ export class SetupApp extends LitElement {
       case "cloud-restore":
         return html`<setup-cloud-restore-screen
           data-test="screen-cloud-restore"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .view=${this.cloudRecoveryView}

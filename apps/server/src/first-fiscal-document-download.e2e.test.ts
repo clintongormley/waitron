@@ -313,6 +313,8 @@ it.each(["en", "es"] as const)(
           document.querySelector("setup-app")!.remove();
           document.body.append(check);
           await check.updateComplete;
+          check.shadowRoot!.querySelector<HTMLElement>("[data-test=main]")!.click();
+          await check.updateComplete;
           check
             .shadowRoot!.querySelector("wt-master-key-input")!
             .addEventListener("wt-change", (event) => {

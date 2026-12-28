@@ -239,7 +239,7 @@ Use the existing hint for the name of the guest who already has the dish.
 
 ## Confirmations and recovery
 
-- Setup’s restore pages use [`oldBoxQuestion`](../../apps/setup/src/screens/old-box-question.ts) for the old box and separately for the box that took over. Each has its own required tick.
+- Setup and backup recovery share [`mainOrSpare`](../../apps/setup/src/screens/setup-recovery.ts). It shows the replacement box’s short number when known and the last write time when supplied. On the stopped restaurant’s page, use the spare row to say how many invoice records the spare will leave unsent. Keep the two backup confirmations in `restore-check.ts`.
 
 - `wt-box-time-dialog` draws **Check the time** in the till, during a restore and when Setup asks you to compare two clocks. Setup can show a wait for internet time that you can close to return to Review or ask you to confirm the developer box’s clock alone. Otherwise it shows two readings and asks Yes/No when they agree or which clock is right when they differ. The app supplies the readings and agreement decision and handles the answer. On restore, a timeout leaves the clock choices available with the refusal. [Source](../../packages/ui/src/components/wt-box-time-dialog.ts)
 

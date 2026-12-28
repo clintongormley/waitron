@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 
 /**
@@ -7,8 +7,8 @@ import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
  */
 export function redLine(
   sentence: TemplateResult | string | null,
-  opts: { id?: string; test: string },
+  opts: { test: string },
 ): TemplateResult {
   // prettier-ignore
-  return html`<p id=${opts.id ?? nothing} class="form-message" data-test=${opts.test}>${dangerIcon("warning")}<span>${sentence}</span></p>`;
+  return html`<p class="form-message" data-test=${opts.test}>${dangerIcon("warning")}<span>${sentence}</span></p>`;
 }

@@ -57,6 +57,7 @@ import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
   focusOldBoxQuestion,
   oldBoxQuestion,
+  oldBoxSentence,
   oldBoxStyles,
   revealUnansweredTick,
 } from "./old-box-question.js";
@@ -68,6 +69,9 @@ export class SetupRecovery {
     tickListStyles,
     oldBoxStyles,
     css`
+      .recovery-write time {
+        white-space: nowrap;
+      }
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
       }
@@ -81,7 +85,7 @@ export class SetupRecovery {
   constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
   }
-  private successor?: string | null;
+  successor?: string | null;
   private checked = false;
   private invalid = false;
   private original: "role" | "mode" = "mode";
@@ -138,7 +142,7 @@ export class SetupRecovery {
             update();
             if (sales) return focus("successor-heading");
             await host.updateComplete;
-            if (current()) focusOldBoxQuestion(host.shadowRoot!, "successor");
+            if (current()) focusOldBoxQuestion(host.shadowRoot!);
           }
           update();
           if (this.phase === "full") return focus("retry-recovery");
@@ -185,10 +189,10 @@ export class SetupRecovery {
         : "";
     const count =
       sales && unsent && unsent > 0
-        ? html`<p>
-            ${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}
-          </p>`
-        : nothing;
+        ? unsent === 1
+          ? words.unsentOne
+          : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))
+        : undefined;
     if (sales && !offline && !full && !waiting) {
       if (this.successor !== undefined)
         return html`<section data-test="screen-first-owner">
@@ -203,11 +207,13 @@ export class SetupRecovery {
               update();
               void focus("recovery-title");
             },
+            undefined,
+            count && count + " " + (unsent === 1 ? words.spareOne : words.spareMany),
           )}
         </section>`;
       return html`<section data-test="screen-first-owner">
         <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
-        ${count} ${formMessage(error)}
+        ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"
@@ -239,9 +245,6 @@ export class SetupRecovery {
                   <p>${words.startOptions}</p>
                   ${oldBoxQuestion({
                     successorNodeId: this.successor,
-                    reason: null,
-                    liveSince: undefined,
-                    liveUnknown: false,
                     checked: this.checked,
                     invalid: this.invalid,
                     onChange: (value) => {
@@ -283,20 +286,21 @@ export function mainOrSpare(
   error: string,
   choose: (answer: "spare" | "main") => void,
   back: () => void,
+  liveSince?: string,
+  spareWarning?: string,
 ) {
   const words = initialOwnerWords(currentLocale());
   return html`
     <h1 data-test="successor-heading" tabindex="-1">
       ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
     </h1>
+    ${liveSince === undefined ? nothing : html`<p class="recovery-write" data-test="old-box-reason">${oldBoxSentence(liveSince)}</p>`}
     <p>${words.onlyOne}</p>
     <p>${words.eitherOr}</p>
     <div class="recovery-choices" ?inert=${sending}>
-      <wt-choice-row
-        data-test="spare"
-        heading=${words.addSpare}
-        @click=${() => choose("spare")}
-      ></wt-choice-row>
+      <wt-choice-row data-test="spare" heading=${words.addSpare} @click=${() => choose("spare")}
+        >${spareWarning}</wt-choice-row
+      >
       <wt-choice-row
         data-test="main"
         heading=${words.beMain}

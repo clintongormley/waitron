@@ -35,6 +35,7 @@ async function review(el: SetupRestoreBucketScreen) {
 async function mount() {
   const box = fakeFileRestoreApi({ preview });
   const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+    mainFor: null,
     api: box.api,
   });
   await enterBucket(el);
@@ -53,7 +54,6 @@ it("names the reviewed business on the check page, asks for no tick about it and
   expect(check(el)!.shadowRoot!.textContent).toContain("89890001K");
   expect(ticks(el).map((tick) => tick.id)).toEqual([
     "restore-before-newer",
-    "restore-before-off",
     "restore-before-alone",
   ]);
   check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
@@ -74,7 +74,7 @@ it.each(["prefix", "api", "review"])(
     await review(el);
     for (const tick of ticks(el)) tick.click();
     await check(el)!.updateComplete;
-    expect(ticks(el).map((tick) => tick.checked)).toEqual([true, true, true]);
+    expect(ticks(el).map((tick) => tick.checked)).toEqual([true, true]);
     if (field === "api") el.api = fakeFileRestoreApi({ preview }).api;
     else check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
     await vi.waitFor(() =>
@@ -85,7 +85,7 @@ it.each(["prefix", "api", "review"])(
       await enterBucket(el, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/different" });
     await el.updateComplete;
     await review(el);
-    expect(ticks(el).map((tick) => tick.checked)).toEqual([false, false, false]);
+    expect(ticks(el).map((tick) => tick.checked)).toEqual([false, false]);
   },
 );
 

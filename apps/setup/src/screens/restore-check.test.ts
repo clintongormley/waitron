@@ -10,7 +10,6 @@ import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import {
   checkPreview as preview,
   cleanupWidgets,
-  coveredFrom,
   fakeRecoveryBox,
   expectRestoreReveals,
   mountWithLeave,
@@ -50,6 +49,7 @@ async function mount(props: Partial<SetupRestoreCheck> = {}) {
   const checkSource = vi.fn<(eventId: string) => Promise<void>>(async () => {});
   const prepare = vi.fn(async () => ({}));
   const { el, host, discard } = await mountWithLeave<SetupRestoreCheck>("setup-restore-check", {
+    mainFor: null,
     preview: preview(),
     source: "file",
     masterKey: "the page's master key",
@@ -66,7 +66,7 @@ const q = <T extends Element = HTMLElement>(el: SetupRestoreCheck, selector: str
   el.shadowRoot!.querySelector<T>(selector);
 const text = (node: Node | null | undefined) => node?.textContent?.replace(/\s+/g, " ").trim();
 const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(9));
-const TICKS = ["newer", "off", "alone"] as const;
+const TICKS = ["newer", "alone"] as const;
 const tick = (el: SetupRestoreCheck, id: (typeof TICKS)[number]) =>
   q<HTMLInputElement>(el, `#restore-before-${id}`)!;
 const buttons = (el: SetupRestoreCheck) =>
@@ -123,13 +123,14 @@ it("shows whose backup it is, when it was made and what will be missing", async 
   expect(text(q(el, "h2"))).toBe("Before you restore");
   expect(TICKS.map((id) => text(tick(el, id).closest("label")))).toEqual([
     "No other working box has newer sales.*",
-    "The old box and any spare box are switched off.*",
+
     "Nobody else is setting up or restoring a box for this business.*",
   ]);
+  expect(group.querySelectorAll("input")).toHaveLength(2);
   expect(TICKS.every((id) => tick(el, id).required && !tick(el, id).checked)).toBe(true);
   expect(TICKS.every((id) => errorUnder(tick(el, id)) === undefined)).toBe(true);
   expect(q(el, "wt-master-key-input")).toBeNull();
-  expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+  expect(q(el, "[data-test=main]")).toBeNull();
   expect(buttons(el)).toEqual(["Back", "Restore backup"]);
   expect(await bottomOf(el)).toBe("");
 });
@@ -139,23 +140,19 @@ it("pressing Restore with nothing ticked marks each tick and counts them", async
   await press(el, "restore");
   expect(TICKS.map((id) => errorUnder(tick(el, id)))).toEqual([
     "Confirm that no other working box has newer sales.",
-    "Confirm that the old box and any spare are switched off.",
+
     "Confirm that nobody else is setting up or restoring a box for this business.",
   ]);
-  expect(TICKS.map((id) => tick(el, id).getAttribute("aria-invalid"))).toEqual([
-    "true",
-    "true",
-    "true",
-  ]);
-  expect(await bottomOf(el)).toBe("3 fields are not valid.");
+  expect(TICKS.map((id) => tick(el, id).getAttribute("aria-invalid"))).toEqual(["true", "true"]);
+  expect(await bottomOf(el)).toBe("2 fields are not valid.");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(tick(el, "newer")));
   expect(checkSource).not.toHaveBeenCalled();
   expect(prepare).not.toHaveBeenCalled();
 
-  tick(el, "off").click();
+  tick(el, "alone").click();
   await el.updateComplete;
-  expect(errorUnder(tick(el, "off"))).toBeUndefined();
-  expect(await bottomOf(el)).toBe("2 fields are not valid.");
+  expect(errorUnder(tick(el, "alone"))).toBeUndefined();
+  expect(await bottomOf(el)).toBe("1 field is not valid.");
 });
 
 const restoreDisabled = (el: SetupRestoreCheck) =>
@@ -165,7 +162,10 @@ it("Restore works before the first press, is greyed after a press that fails, an
   const prepare = fakeBox();
   const checkSource = vi
     .fn<(eventId: string) => Promise<void>>()
-    .mockRejectedValueOnce({ code: "restore.stream_source_unchecked" })
+    .mockRejectedValueOnce({
+      code: "restore.stream_source_live",
+      params: { lastChangeAt: CREATED },
+    })
     .mockResolvedValue(undefined);
   const { el } = await mount({
     prepare,
@@ -178,10 +178,10 @@ it("Restore works before the first press, is greyed after a press that fails, an
   await el.updateComplete;
   expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
-  expect(await bottomOf(el)).toBe("4 fields are not valid.");
+  expect(await bottomOf(el)).toBe("2 fields are not valid.");
   await typeMasterKey(el, "");
   await el.updateComplete;
-  expect(await bottomOf(el)).toBe("5 fields are not valid.");
+  expect(await bottomOf(el)).toBe("3 fields are not valid.");
   expect(restoreDisabled(el)).toBe(true);
   for (const id of TICKS) {
     tick(el, id).click();
@@ -190,20 +190,20 @@ it("Restore works before the first press, is greyed after a press that fails, an
   }
   await typeMasterKey(el, OTHER_KEY);
   await el.updateComplete;
-  expect(restoreDisabled(el)).toBe(true);
-  q(el, "[data-test=successor-gone]")!.click();
-  await el.updateComplete;
   expect(restoreDisabled(el)).toBe(false);
 
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-gone]")).not.toBeNull());
-  expect(restoreDisabled(el)).toBe(false);
-  await press(el, "restore");
-  expect(await bottomOf(el)).toBe("1 field is not valid.");
-  expect(restoreDisabled(el)).toBe(true);
+  await vi.waitFor(() => expect(q(el, "[data-test=main]")).not.toBeNull());
+  expect(q(el, "[data-test=restore]")).toBeNull();
   expect(checkSource).toHaveBeenCalledOnce();
-  q(el, "[data-test=old-box-gone]")!.click();
-  await el.updateComplete;
+  await press(el, "main");
+  await vi.waitFor(() =>
+    expect(
+      q<WtMasterKeyInput>(el, "wt-master-key-input")!
+        .shadowRoot!.querySelector('[name="master-key"]')!
+        .shadowRoot!.querySelector("input")!.value,
+    ).toBe(OTHER_KEY),
+  );
   expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
@@ -298,10 +298,10 @@ it("shows the other master key the box asked for, its cursor there and Restore g
   expect(restoreDisabled(el)).toBe(false);
 });
 
-it("the other master key takes the cursor before the old-box question that came back with it", async () => {
+it("the other master key takes the cursor when Main was already answered", async () => {
   const { el } = await mount({ otherKey: {}, liveSince: CREATED, kept: true });
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(q(el, "[data-test=old-box-heading]")).not.toBeNull();
+  expect(q(el, "[data-test=main]")).toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]"));
 });
 
@@ -390,16 +390,9 @@ it("a Cloud check page never asks for another master key", async () => {
   expect(q(el, "wt-master-key-input")).toBeNull();
 });
 
-it("the old-box question, once the box has asked it, counts as a field to answer", async () => {
-  const { el } = await mount({ liveSince: CREATED });
-  expect(q(el, "[data-test=old-box-heading]")).not.toBeNull();
-  await press(el, "restore");
-  expect(await bottomOf(el)).toBe("4 fields are not valid.");
-});
-
 it("starts ticked when a refused request came back", async () => {
   const { el } = await mount({ kept: true, errorMessage: "The box refused it." });
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true]);
   expect(await bottomOf(el)).toBe("The box refused it.");
 });
 
@@ -437,12 +430,12 @@ it("makes the module's entry under a new event each time", () => {
 it("opens with its heading focused, and a language change leaves the focus where the person put it", async () => {
   const { el } = await mount();
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
-  tick(el, "off").focus();
+  tick(el, "alone").focus();
   setLocale("es-ES");
   await el.updateComplete;
   expect(text(q(el, "h1"))).toBe(spanish("restore.review.heading"));
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(el.shadowRoot!.activeElement).toBe(tick(el, "off"));
+  expect(el.shadowRoot!.activeElement).toBe(tick(el, "alone"));
 });
 
 it("is in the page's language", async () => {
@@ -456,12 +449,12 @@ it("ticking marks the page unsaved, and discarding clears the ticks", async () =
   const { el, unsaved, discard } = await mount();
   expect(unsaved()).toBe(false);
   expect(closingAsks()).toBe(false);
-  tick(el, "off").click();
+  tick(el, "alone").click();
   await el.updateComplete;
   expect(unsaved()).toBe(true);
   expect(closingAsks()).toBe(true);
   await discard();
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false, false]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false]);
   expect(unsaved()).toBe(false);
   expect(closingAsks()).toBe(false);
 });
@@ -497,7 +490,7 @@ it("a page that came back ticked has nothing unsaved until the person changes it
   await el.updateComplete;
   expect(unsaved()).toBe(true);
   await discard();
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true]);
 });
 
 it("reads this browser's invoices again when the backup changes and keeps them when a box is ticked", async () => {
@@ -508,7 +501,7 @@ it("reads this browser's invoices again when the backup changes and keeps them w
   const { el } = await mount();
   const evidence = q(el, "#evidence");
   expect(evidence).not.toBeNull();
-  tick(el, "off").click();
+  tick(el, "alone").click();
   await el.updateComplete;
   expect(q(el, "#evidence")).toBe(evidence);
   expect(read).toHaveBeenCalledOnce();
@@ -644,7 +637,7 @@ it.each(["missing", "corrupt", "blocked", "available"])(
 it("lists an invoice another tab of this browser kept after the review opened", async () => {
   const { el } = await mount();
   const parent = el.parentNode!;
-  tick(el, "off").click();
+  tick(el, "alone").click();
   await el.updateComplete;
   try {
     expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
@@ -658,7 +651,7 @@ it("lists an invoice another tab of this browser kept after the review opened", 
     );
     await el.updateComplete;
     expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
-    expect(tick(el, "off").checked).toBe(true);
+    expect(tick(el, "alone").checked).toBe(true);
     el.remove();
   } finally {
     localStorage.removeItem(observationKey);
@@ -714,7 +707,7 @@ async function timerOf(el: SetupRestoreCheck): Promise<string | undefined> {
 const eventIdsOf = (prepare: Prepare) =>
   prepare.mock.calls.map(([request]) => request.binding.eventId);
 
-it("three ticks and Restore send the second tick inside the request and leave the top-level answer false", async () => {
+it("Main and both ticks supply the recovery declarations", async () => {
   const prepare = fakeBox();
   const { el, checkSource } = await mount({ prepare });
   const confirmed = confirmations(el);
@@ -722,7 +715,7 @@ it("three ticks and Restore send the second tick inside the request and leave th
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
   expect(checkSource).toHaveBeenCalledOnce();
-  expect(confirmed[0]!.oldBoxGone).toBe(false);
+  expect(confirmed[0]!.oldBoxGone).toBe(true);
   expect(confirmed[0]!.credentials.recoveryContext).toEqual({
     selectedSourceId: preview().sourceId,
     oldBoxGone: true,
@@ -738,41 +731,70 @@ it("three ticks and Restore send the second tick inside the request and leave th
   expect(confirmed).toHaveLength(1);
 });
 
-it("the top-level answer is true only after the box asked and the old-box tick was ticked", async () => {
+it("a recent write stops the countdown until Main is chosen and Restore pressed again", async () => {
   const prepare = fakeBox();
   const checkSource = vi.fn(async () => {
     throw { code: "restore.stream_source_live", params: { lastChangeAt: CREATED } };
   });
-  const { el } = await mount({ prepare, checkSource });
+  const { el } = await mount({ prepare, checkSource, copyChanged: true, errorMessage: "Changed" });
+  await press(el, "main");
   const confirmed = confirmations(el);
   await tickAll(el);
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "[data-test=successor-heading]")).not.toBeNull());
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]")),
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=successor-heading]")),
   );
   expect(text(q(el, "[data-test=old-box-reason]"))).toContain(localTime(CREATED, "absolute")!);
+  expect(await bottomOf(el)).toBe("");
   expect(entryOf(el)).toBeNull();
-  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(q(el, "[data-test=restore]")).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
 
-  q(el, "[data-test=old-box-gone]")!.click();
-  await el.updateComplete;
+  await press(el, "main");
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  await press(el, "back");
+  expect(q(el, "[data-test=spare]")).not.toBeNull();
+  await press(el, "main");
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
-  expect(checkSource).toHaveBeenCalledOnce();
+  expect(checkSource).toHaveBeenCalledTimes(2);
   expect(confirmed[0]!.oldBoxGone).toBe(true);
 });
 
-it("a check the box could not make asks the old-box question too", async () => {
-  const checkSource = vi.fn(async () => {
-    throw { code: "restore.stream_source_unchecked" };
-  });
-  const { el, prepare } = await mount({ checkSource });
-  await tickAll(el);
-  await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
-  expect(el.liveUnknown).toBe(true);
+it.each([undefined, "2026-09-23T11:59:55.000Z"])(
+  "read-only storage shows the exact later write before countdown (previous %s)",
+  async (liveSince) => {
+    const lastChangeAt = "2026-09-23T11:59:55.001Z";
+    const checkSource = vi.fn().mockRejectedValue({
+      code: "restore.stream_source_unchecked",
+      params: { reason: "clock", lastChangeAt },
+    });
+    const { el, prepare } = await mount({ liveSince, checkSource });
+    if (liveSince) await press(el, "main");
+    await tickAll(el);
+    await press(el, "restore");
+    const time = () => q(el, "[data-test=old-box-reason] time");
+    await vi.waitFor(() => expect(time()?.getAttribute("datetime")).toBe(lastChangeAt));
+    expect(text(time())).toBe(localTime(lastChangeAt, "absolute"));
+    expect(await bottomOf(el)).toBe(liveSince ? "The other box is still running." : "");
+    expect(q(el, "[data-test=main]")).not.toBeNull();
+    expect(q(el, "[data-test=restore]")).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);
+
+it("Spare leaves the first choice without checking or preparing a restore", async () => {
+  const { el, prepare, checkSource } = await mount({ mainFor: undefined });
+  expect(checkSource).not.toHaveBeenCalled();
+  const navigate = vi.fn();
+  el.addEventListener("setup-goto", navigate);
+  await press(el, "spare");
+  expect(navigate.mock.calls[0]![0].detail).toEqual({ screen: "connect" });
+  const back = vi.fn();
+  el.addEventListener("restore-check-back", back);
+  await press(el, "back");
+  expect(back).toHaveBeenCalledOnce();
   expect(prepare).not.toHaveBeenCalled();
 });
 
@@ -787,7 +809,7 @@ it("any other refused check says the request failed and starts nothing", async (
     expect(await bottomOf(el)).toBe("Request unsuccessful, please try again."),
   );
   expect(entryOf(el)).toBeNull();
-  expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+  expect(q(el, "[data-test=main]")).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
 });
 
@@ -934,7 +956,7 @@ it("Close keeps answers and cancels this attempt while waiting for a second cloc
   expect(list.marginBlockStart).toBe("0px");
   dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-box-time=close]")!.click();
   await vi.waitFor(() => expect(text(q(el, "h1"))).toBe("Restore this backup?"));
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true]);
   await vi.advanceTimersByTimeAsync(30_000);
   expect(prepare).toHaveBeenCalledOnce();
   expect(confirmed).toEqual([]);
@@ -961,7 +983,7 @@ it("Cancel goes back with the ticks kept and nothing sent", async () => {
   await press(el, "cancel");
   const sent = prepare.mock.calls.length;
   expect(text(q(el, "h1"))).toBe("Restore this backup?");
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true]);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=restore]")));
   vi.advanceTimersByTime(150_000);
   await el.updateComplete;
@@ -1039,7 +1061,7 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(text(q(el, "[data-test=other-key-heading]"))).toBe("This backup needs another master key");
   const field = q<HTMLElement & { error: string }>(el, "wt-master-key-input")!;
   expect(plain(field.error)).toBe(masterKeyFieldWords().wrongKey("2026-12-01 · QF7M"));
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true]);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=other-key]")));
   const sent = prepare.mock.calls.length;
   expect(restoreDisabled(el)).toBe(true);
@@ -1247,7 +1269,7 @@ it("the other master key changed while the old box is checked needs a new press,
   );
 });
 
-it.each(["a tick", "the replacement's tick", "the other master key"])(
+it.each(["a tick", "the other master key"])(
   "tells the old-box check its press has ended once %s changes, and shows no refusal for it",
   async (which) => {
     let refuse!: (cause: unknown) => void;
@@ -1263,14 +1285,12 @@ it.each(["a tick", "the replacement's tick", "the other master key"])(
       preview: preview({ successorNodeId: null }),
     });
     await typeMasterKey(el, OTHER_KEY);
-    q(el, "[data-test=successor-gone]")!.click();
     await press(el, "restore");
     expect(pressCurrent()).toBe(true);
     const change = async () => {
       if (which === "the other master key")
         await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(11)));
-      else
-        q(el, which === "a tick" ? "#restore-before-alone" : "[data-test=successor-gone]")!.click();
+      else q(el, "#restore-before-alone")!.click();
       await el.updateComplete;
     };
     await change();
@@ -1295,7 +1315,7 @@ it("a draft discarded while the old box is checked stops the press, and nothing 
   await press(el, "restore");
   await discard();
   await el.updateComplete;
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false, false]);
+  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([false, false]);
   answer();
   await vi.waitFor(() =>
     expect(q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading).toBe(false),
@@ -1349,31 +1369,19 @@ it("a backup whose invoicing module this box lacks is one it cannot restore, and
 const SUCCESSOR = "b1111111-0000-4000-8000-000000000002";
 const successorTick = (el: SetupRestoreCheck) =>
   q<HTMLInputElement>(el, "[data-test=successor-gone]")!;
-const restoreLoading = (el: SetupRestoreCheck) =>
-  q<HTMLElement & { loading: boolean }>(el, "[data-test=restore]")?.loading;
-
 it.each([
   ["en-GB", "a named replacement", SUCCESSOR, " B111 1111"],
   ["en-GB", "a handover that names no replacement", null, ""],
   ["es-ES", "a named replacement", SUCCESSOR, " B111 1111"],
   ["es-ES", "a handover that names no replacement", null, ""],
-])("asks in %s whether the replacement is off after %s", async (locale, _, successorNodeId, id) => {
+])("asks Main or Spare in %s after %s", async (locale, _, successorNodeId, id) => {
   setLocale(locale);
-  const words = (key: StringKey) => (locale === "es-ES" ? es : en)[key];
-  const { el } = await mount({ preview: preview({ successorNodeId }) });
-  expect(text(q(el, "[data-test=successor-heading]"))).toBe(words("successor.heading"));
-  expect(text(q(el, "#successor-reason"))).toBe(words("successor.reason"));
-  expect(q(el, "#successor-reason svg")).not.toBeNull();
-  const tick = successorTick(el);
-  expect(text(tick.labels![0])).toBe(
-    `${words(id ? "successor.gone" : "successor.unknown").replace("{id}", id)}*`,
-  );
-  expect(tick.required).toBe(true);
-  expect(tick.checked).toBe(false);
-  expect(errorUnder(tick)).toBeUndefined();
-  expect(q(el, "[data-test=old-box-heading]")).toBeNull();
-  await press(el, "restore");
-  expect(errorUnder(successorTick(el))).toBe(words("successor.problem"));
+  const { el } = await mount({ mainFor: undefined, preview: preview({ successorNodeId }) });
+  expect(text(q(el, "h1"))?.includes("B111 1111")).toBe(Boolean(id));
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  expect(q(el, "[data-test=spare]")).not.toBeNull();
+  await press(el, "main");
+  expect(successorTick(el)).toBeNull();
 });
 
 it("asks nothing about a replacement when the box recorded no handover", async () => {
@@ -1382,164 +1390,7 @@ it("asks nothing about a replacement when the box recorded no handover", async (
   expect(successorTick(el)).toBeNull();
 });
 
-it.each([
-  ["named", SUCCESSOR],
-  ["not named", null],
-])(
-  "Restore waits for the replacement's own tick when it is %s, then sends the answer",
-  async (_, successorNodeId) => {
-    const prepare = fakeBox();
-    const { el, checkSource } = await mount({ prepare, preview: preview({ successorNodeId }) });
-    const confirmed = confirmations(el);
-    await press(el, "restore");
-    expect(await bottomOf(el)).toBe("4 fields are not valid.");
-    await tickAll(el);
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
-    expect(successorTick(el).getAttribute("aria-invalid")).toBe("true");
-    await press(el, "restore");
-    expect(checkSource).not.toHaveBeenCalled();
-    expect(prepare).not.toHaveBeenCalled();
-    expect(confirmed).toEqual([]);
-
-    successorTick(el).click();
-    await el.updateComplete;
-    expect(errorUnder(successorTick(el))).toBeUndefined();
-    expect(await bottomOf(el)).toBe("");
-    await press(el, "restore");
-    await vi.waitFor(() => expect(confirmed).toHaveLength(1));
-    expect(confirmed[0]!.oldBoxGone).toBe(false);
-    expect(confirmed[0]!.credentials.recoveryContext).toEqual({
-      selectedSourceId: preview().sourceId,
-      oldBoxGone: true,
-      soleRecovery: true,
-      successorGone: true,
-    });
-  },
-);
-
-it("the replacement's tick withdrawn while the old box is checked stops the press", async () => {
-  const { checkSource, answer } = heldCheck();
-  const prepare = fakeBox();
-  const { el } = await mount({
-    prepare,
-    checkSource,
-    preview: preview({ successorNodeId: SUCCESSOR }),
-  });
-  const confirmed = confirmations(el);
-  await tickAll(el);
-  successorTick(el).click();
-  await press(el, "restore");
-  expect(checkSource).toHaveBeenCalledOnce();
-  successorTick(el).click();
-  await el.updateComplete;
-  answer();
-  await vi.waitFor(() => expect(restoreLoading(el)).toBe(false));
-  expect(errorUnder(successorTick(el))).toBe(t("successor.problem"));
-  expect(await bottomOf(el)).toBe("1 field is not valid.");
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(entryOf(el)).toBeNull();
-  expect(prepare).not.toHaveBeenCalled();
-  expect(confirmed).toEqual([]);
-});
-
-it("the replacement's tick withdrawn and put back while the old box is checked needs a new press", async () => {
-  const { checkSource, answer } = heldCheck();
-  const prepare = fakeBox();
-  const { el } = await mount({
-    prepare,
-    checkSource,
-    preview: preview({ successorNodeId: SUCCESSOR }),
-  });
-  const confirmed = confirmations(el);
-  await tickAll(el);
-  successorTick(el).click();
-  await press(el, "restore");
-  successorTick(el).click();
-  await el.updateComplete;
-  successorTick(el).click();
-  await el.updateComplete;
-  answer();
-  await vi.waitFor(() => expect(restoreLoading(el)).toBe(false));
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(entryOf(el)).toBeNull();
-  expect(prepare).not.toHaveBeenCalled();
-
-  checkSource.mockResolvedValue(undefined);
-  await press(el, "restore");
-  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
-  expect(checkSource).toHaveBeenCalledTimes(2);
-});
-
-it("another review forgets the replacement's answer and its mark, and keeps the other ticks", async () => {
-  const { el, checkSource } = await mount({ preview: preview({ successorNodeId: SUCCESSOR }) });
-  await tickAll(el);
-  await press(el, "restore");
-  expect(errorUnder(successorTick(el))).toBe(t("successor.problem"));
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(successorTick(el)));
-  successorTick(el).click();
-  await el.updateComplete;
-  el.preview = preview({ successorNodeId: SUCCESSOR });
-  await el.updateComplete;
-  expect(successorTick(el).checked).toBe(false);
-  expect(errorUnder(successorTick(el))).toBeUndefined();
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
-  await press(el, "restore");
-  expect(await bottomOf(el)).toBe("1 field is not valid.");
-  expect(checkSource).not.toHaveBeenCalled();
-});
-
-it("a page that came back ticked still asks about the replacement", async () => {
-  const { el, unsaved } = await mount({
-    kept: true,
-    preview: preview({ successorNodeId: SUCCESSOR }),
-  });
-  expect(TICKS.map((id) => tick(el, id).checked)).toEqual([true, true, true]);
-  expect(successorTick(el).checked).toBe(false);
-  expect(unsaved()).toBe(false);
-});
-
-it("the replacement's tick marks the page unsaved, and discarding clears it and its mark", async () => {
-  const { el, unsaved, discard } = await mount({
-    preview: preview({ successorNodeId: SUCCESSOR }),
-  });
-  await press(el, "restore");
-  expect(unsaved()).toBe(false);
-  successorTick(el).click();
-  await el.updateComplete;
-  expect(unsaved()).toBe(true);
-  expect(closingAsks()).toBe(true);
-  await discard();
-  await el.updateComplete;
-  expect(successorTick(el).checked).toBe(false);
-  expect(errorUnder(successorTick(el))).toBeUndefined();
-  expect(unsaved()).toBe(false);
-});
-
-it("Cancel keeps the replacement's answer", async () => {
-  fakeClock();
-  const prepare = fakeBox([92_000]);
-  const { el } = await mount({ prepare, preview: preview({ successorNodeId: SUCCESSOR }) });
-  await tickAll(el);
-  successorTick(el).click();
-  await press(el, "restore");
-  await vi.waitFor(async () => expect(await timerOf(el)).toBe("1:32"));
-  await press(el, "cancel");
-  expect(successorTick(el).checked).toBe(true);
-});
-
-it("with no refusal about it, the replacement's question does not take the focus, on its own or beside the old-box question", async () => {
-  const asked = { preview: preview({ successorNodeId: SUCCESSOR }) };
-  const { el: alone } = await mount(asked);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(alone.shadowRoot!.activeElement).toBe(q(alone, "h1"));
-  const { el: both } = await mount({ ...asked, liveSince: CREATED, kept: true });
-  expect(successorTick(both)).not.toBeNull();
-  await vi.waitFor(() =>
-    expect(both.shadowRoot!.activeElement).toBe(q(both, "[data-test=old-box-heading]")),
-  );
-});
-
-it("a replacement the box found unconfirmed at the send takes the cursor to its heading, its tick unmarked, with Restore still usable", async () => {
+it("a replacement the box found unconfirmed at the send takes the cursor to its heading, with Restore hidden until Main", async () => {
   await phoneScreen(600);
   const { el } = await mount({
     kept: true,
@@ -1551,16 +1402,18 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(el.shadowRoot!.activeElement).toBe(heading);
-  expect(successorTick(el).checked).toBe(false);
-  expect(errorUnder(successorTick(el))).toBeUndefined();
+  expect(successorTick(el)).toBeNull();
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  for (const choice of ["spare", "main"]) {
+    const row = q(el, `[data-test=${choice}]`)!.getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(0);
+    expect(row.bottom).toBeLessThanOrEqual(
+      Math.min(innerHeight, q(el, "wt-form-actions")!.getBoundingClientRect().top),
+    );
+  }
+  await press(el, "main");
   expect(restoreDisabled(el)).toBe(false);
-  expect(document.documentElement.scrollHeight).toBeGreaterThan(window.innerHeight);
-  await expect
-    .poll(() => {
-      const question = successorTick(el).closest(".old-box-question")!.getBoundingClientRect();
-      return question.top >= 0 && question.bottom <= coveredFrom(el);
-    })
-    .toBe(true);
+  expect(await bottomOf(el)).toBe("");
 });
 
 it("a page that came back for another reason, with a replacement to confirm, opens on its title", async () => {
@@ -1575,7 +1428,7 @@ it("a page that came back for another reason, with a replacement to confirm, ope
 
 it.each([
   ["alone", 600],
-  ["off", 420],
+  ["newer", 420],
 ] as const)(
   "pressing Restore with only the %s tick missing brings its row and error above the held buttons at 390x%i",
   async (missing, height) => {
@@ -1592,12 +1445,12 @@ it.each([
 it("pressing Restore leaves the page where it is when the missing tick's row is already well clear of the buttons", async () => {
   await phoneScreen(420);
   const { el } = await mount();
-  for (const id of ["off", "alone"] as const) tick(el, id).click();
+  tick(el, "alone").click();
   await el.updateComplete;
-  window.scrollTo(0, 200);
-  expect(window.scrollY).toBe(200);
+  window.scrollTo(0, 165);
+  expect(window.scrollY).toBe(165);
   await expectRestoreReveals(el, tick(el, "newer"));
-  expect(window.scrollY).toBe(200);
+  expect(window.scrollY).toBe(165);
 });
 
 /** The markup and text of a node and of every shadow root under it. */

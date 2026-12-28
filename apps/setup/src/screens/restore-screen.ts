@@ -70,6 +70,7 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) boxAddress?: string;
   /** The field `errorMessage` is about. */
   @property() invalidField?: RestoreField;
+  @property({ attribute: false }) mainFor?: string | null;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
@@ -259,17 +260,23 @@ export class SetupRestoreScreen extends LitElement {
     this.shadowRoot!.querySelector("setup-drive-backups")?.readUploaded();
   }
 
-  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+  #confirmed({ credentials, oldBoxGone, answeredAt }: RestoreCheckConfirmedDetail): void {
     const { file } = this;
     const { preview } = this.#return;
     if (file === undefined || preview === undefined) return;
-    dispatchRestoreRequested(this, {
-      ...credentials,
-      file,
-      masterKey: this.masterKey,
-      selectedSourceId: preview.sourceId,
-      oldBoxGone,
-    });
+    dispatchRestoreRequested(
+      this,
+      {
+        ...credentials,
+        file,
+        masterKey: this.masterKey,
+        selectedSourceId: preview.sourceId,
+        oldBoxGone,
+      },
+      undefined,
+      answeredAt,
+      preview.successorNodeId,
+    );
   }
 
   #useLiveBackup(): void {
@@ -376,6 +383,8 @@ export class SetupRestoreScreen extends LitElement {
         .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
+        .mainFor=${this.mainFor}
+        .retryFor=${this.request?.retryFor}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
         .otherKey=${this.otherKey}

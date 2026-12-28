@@ -75,6 +75,7 @@ async function mounted(
     );
   });
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.mainFor = null;
   el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "archive-key";
   await el.updateComplete;
@@ -161,6 +162,7 @@ it.each(["en-GB", "es-ES"])(
 it("shows a backup date the formatter cannot read as the box sent it", async () => {
   const api = new SetupApi("", async () => Response.json({ ...copy, createdAt: "not a date" }));
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.mainFor = null;
   sources.file(el);
   await el.updateComplete;
   await el.review();
@@ -753,6 +755,7 @@ it.each([
       Response.json({ ...copy, ...(locationWrittenAt === undefined ? {} : { locationWrittenAt }) }),
     );
     const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    el.mainFor = null;
     sources[source](el);
     await el.updateComplete;
     await el.review();
@@ -773,5 +776,33 @@ it.each([
       panel.textContent!.includes(`Sales and changes made after ${after} are not in this backup.`),
     ).toBe(shown);
     expect(panel.textContent!.includes("not in this backup")).toBe(shown);
+  },
+);
+
+const answeredAt = "2026-10-02T09:30:00.000Z";
+it.each([
+  [false, undefined, undefined, [false], false],
+  [false, answeredAt, answeredAt, [false], false],
+  [true, undefined, undefined, [false, true], false],
+  [true, undefined, answeredAt, [false], false],
+  [true, answeredAt, answeredAt, [false, true], false],
+  [true, answeredAt, answeredAt, [false], true],
+  [true, answeredAt, "2026-10-02T09:30:00.001Z", [false], false],
+] as const)(
+  "Review checks again with Main %s, answer %s and a clock refusal at %s, expected %j",
+  async (main, answered, lastChangeAt, expected, leave) => {
+    const { api, previewBucketRestore } = fakeFileRestoreApi();
+    const refusal = { code: "restore.stream_source_unchecked", params: { lastChangeAt } };
+    previewBucketRestore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    sources.bucket(el);
+    el.oldBoxGone = main;
+    el.answeredLastWriteAt = answered;
+    await el.updateComplete;
+    const pending = el.review();
+    if (leave) el.remove();
+    await pending;
+    expect(previewBucketRestore.mock.calls.map(([, gone]) => gone)).toEqual(expected);
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },
 );

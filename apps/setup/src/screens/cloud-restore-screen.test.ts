@@ -68,7 +68,7 @@ const checkOf = (el: SetupCloudRestoreScreen) =>
 const inCheck = <T extends HTMLElement = HTMLElement>(el: SetupCloudRestoreScreen, name: string) =>
   checkOf(el)!.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
 const ticksOf = (el: SetupCloudRestoreScreen) =>
-  ["newer", "off", "alone"].map(
+  ["newer", "alone"].map(
     (id) =>
       checkOf(el)!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
   );
@@ -91,6 +91,7 @@ async function mountApproved(
 ) {
   const box = fakeFileRestoreApi(options);
   const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+    mainFor: null,
     api: box.api,
     view: approvedView(),
     ...props,
@@ -229,9 +230,18 @@ describe("Cloud restore screen", () => {
       capturedAt: "2026-09-25T10:00:00.000Z",
     };
     const { el, sent, previewCloudRestore } = await mountApproved({
+      mainFor: undefined,
       view: { ...view, points: [newer, view.point] },
     });
+    async function chooseMain() {
+      expect(inCheck(el, "use-live")).toBeNull();
+      expect(checkOf(el)!.shadowRoot!.querySelector("dl.details")).toBeNull();
+      expect(await bottomOf(checkOf(el)!)).toBe("");
+      inCheck(el, "main")!.click();
+      await checkOf(el)!.updateComplete;
+    }
     await reviewed(el);
+    await chooseMain();
     expect(await bottomOf(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
     expect(checkOf(el)!.shadowRoot!.querySelector("time.whole")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
@@ -246,6 +256,7 @@ describe("Cloud restore screen", () => {
     });
     el.view = { ...el.view!, point: newer };
     await checkShown(el);
+    await chooseMain();
     expect(previewCloudRestore.mock.calls).toEqual([
       [view.point.id, KEY],
       [newer.id, KEY],
@@ -253,9 +264,13 @@ describe("Cloud restore screen", () => {
     expect(checkOf(el)!.shadowRoot!.querySelector("time")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
     );
-    expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(ticksOf(el)).toEqual([false, false]);
     expect(await bottomOf(checkOf(el)!)).toBe("");
     expect(inCheck(el, "use-live")).toBeNull();
+    inCheck(el, "back")!.click();
+    await checkOf(el)!.updateComplete;
+    inCheck(el, "back")!.click();
+    await pageBefore(el);
   });
   it("keeps older choices visible and does not recommend a stalled continuous copy", async () => {
     const view = approvedView();
@@ -761,7 +776,7 @@ describe("Cloud's check page", () => {
       pointId: el.view!.point!.id,
       masterKey: KEY,
       nodeRecoverySecret: KEY,
-      oldBoxGone: false,
+      oldBoxGone: true,
       recoveryContext: {
         selectedSourceId: RESTORABLE_PREVIEW.sourceId,
         oldBoxGone: true,
@@ -772,26 +787,25 @@ describe("Cloud's check page", () => {
     expect(prepareRecovery.mock.calls[0]![0]).toEqual(source);
   });
 
-  it("asks about an old box still writing, and answers true only once that question is ticked", async () => {
+  it("asks about an old box still writing, and answers true only after Main", async () => {
     const { el, sent, checkRecoverySource, prepareRecovery } = await mountApproved();
     checkRecoverySource.mockRejectedValueOnce(LIVE);
     await confirmCheckPage(el);
-    await vi.waitFor(() => expect(inCheck(el, "old-box-heading")).not.toBeNull());
+    await vi.waitFor(() => expect(inCheck(el, "successor-heading")).not.toBeNull());
     await vi.waitFor(() =>
-      expect(checkOf(el)!.shadowRoot!.activeElement).toBe(inCheck(el, "old-box-heading")),
+      expect(checkOf(el)!.shadowRoot!.activeElement).toBe(inCheck(el, "successor-heading")),
     );
     expect(inCheck(el, "old-box-reason")!.textContent).toContain(
       localTime(LIVE.params.lastChangeAt, "absolute"),
     );
-    inCheck(el, "restore")!.click();
-    await checkOf(el)!.updateComplete;
+    expect(inCheck(el, "restore")).toBeNull();
     expect(prepareRecovery).not.toHaveBeenCalled();
-    inCheck(el, "old-box-gone")!.click();
+    inCheck(el, "main")!.click();
     await checkOf(el)!.updateComplete;
     inCheck(el, "restore")!.click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ oldBoxGone: true });
-    expect(checkRecoverySource).toHaveBeenCalledOnce();
+    expect(checkRecoverySource).toHaveBeenCalledTimes(2);
   });
 
   it("Back returns to the Cloud page with its key kept and the cursor on Review backup", async () => {
@@ -933,9 +947,9 @@ describe("Cloud's check page", () => {
     async (what) => {
       const { el, sent } = await mountApproved();
       await reviewed(el);
-      for (const id of ["newer", "off", "alone"])
+      for (const id of ["newer", "alone"])
         checkOf(el)!.shadowRoot!.querySelector<HTMLElement>(`#restore-before-${id}`)!.click();
-      expect(ticksOf(el)).toEqual([true, true, true]);
+      expect(ticksOf(el)).toEqual([true, true]);
       el.view =
         what === "point"
           ? approvedView("e8722eb0-3f02-4f35-920b-9b5f6bfb05e9")
@@ -945,7 +959,7 @@ describe("Cloud's check page", () => {
       await typeMasterKey(el, KEY);
       await el.updateComplete;
       await reviewed(el);
-      expect(ticksOf(el)).toEqual([false, false, false]);
+      expect(ticksOf(el)).toEqual([false, false]);
       expect(sent).toEqual([]);
     },
   );
@@ -1028,7 +1042,7 @@ describe("Cloud restore retry confirmations", () => {
     expect(el.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")!.disabled).toBe(false);
     await reviewed(el);
     expect(previewCloudRestore.mock.calls).toEqual([[view.point.id, KEY]]);
-    expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(ticksOf(el)).toEqual([false, false]);
   });
 
   it.each(["request", "snapshot", "venue", "capture", "modules", "unapproved"])(
@@ -1060,8 +1074,8 @@ describe("Cloud restore retry confirmations", () => {
       await typeMasterKey(el, KEY);
       await el.updateComplete;
       await reviewed(el);
-      expect(ticksOf(el)).toEqual([false, false, false]);
-      expect(inCheck(el, "old-box-heading")).toBeNull();
+      expect(ticksOf(el)).toEqual([false, false]);
+      expect(inCheck(el, "main")).toBeNull();
     },
   );
 });

@@ -2047,14 +2047,13 @@ sentence or the heading, so a screen reader would read it twice. It looks the sa
 version. A group that needs a title of its own still uses a fieldset and legend around
 `tickListRows`.
 
-On setup’s restore pages, pass each backup preview to `OldBoxPrompt.review`. Its
-`successorQuestion` uses `oldBoxQuestion` with the replacement’s ID when known or
-`null` for a handover mark alone. An absent `successorNodeId` asks no extra question.
-The question's heading takes the focus when it appears. A page that opens with the preview, as the
-backup file's check page does, passes `{ focusQuestion: false }` to `review` and places the focus
-itself: on the master key field when the box asked for another key, otherwise on its own heading or
-the old-box question's. It passes `true` when it comes back with the same backup because the
-replacement was not confirmed off.
+Use `mainOrSpare(successor, sending, error, choose, back, liveSince, spareWarning)` from setup’s
+`screens/setup-recovery.ts` before confirming a restore. Pass the full replacement ID
+or `null`, and the last write time if the box supplied one. On the stopped restaurant’s page,
+pass `spareWarning` only when the box could read its own sales and counted unsent invoice
+records. It appears under **Add this box as a spare**. The caller focuses the heading
+and handles `"main"`, `"spare"` and Back. Main lets the person review the two statements.
+Spare takes them to the join page if they agree to discard any unsaved changes.
 
 **A reused `wt-modal` and a late close.** The native `<dialog>`'s `close` event lands asynchronously
 relative to the `open` change that triggers it. `wt-dialog` drops a close report that arrives while

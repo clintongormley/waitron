@@ -419,7 +419,7 @@ export function fakeFileRestoreApi(
 
 /**
  * On a screen holding `setup-recovery-copy` with its check step: presses Review backup, ticks the
- * check page's three ticks and presses Restore backup. The screen's api must answer the requests,
+ * check page's two ticks and presses Restore backup. The screen's api must answer the requests,
  * as `fakeFileRestoreApi` does.
  */
 export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
@@ -432,7 +432,9 @@ export async function confirmCheckPage(screen: HTMLElement): Promise<void> {
 
 export async function confirmRestore(page: Updating): Promise<void> {
   await page.updateComplete;
-  for (const id of ["newer", "off", "alone"])
+  page.shadowRoot!.querySelector<HTMLElement>("[data-test=main]")?.click();
+  await page.updateComplete;
+  for (const id of ["newer", "alone"])
     page.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.click();
   await page.updateComplete;
   page.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();

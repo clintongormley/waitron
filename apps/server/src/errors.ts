@@ -2143,7 +2143,7 @@ declare module "@waitron/shared" {
      * box's clock and the bucket's could not be measured (`clock`), or — an archive whose database
      * holds bucket settings — the bucket could not be read (`bucket`). Refused until the operator
      * confirms the old box is gone. */
-    "restore.stream_source_unchecked": { reason: "clock" | "bucket" };
+    "restore.stream_source_unchecked": { reason: "clock" | "bucket"; lastChangeAt?: string };
     /** The restored copy is a venue the operator has not confirmed: its legal name, tax id and
      * venue name, which the operator must recognise before anything is staged. */
     "restore.stream_venue_unconfirmed": { legalName: string; taxId: string; venueName: string };

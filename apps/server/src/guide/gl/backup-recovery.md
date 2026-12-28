@@ -32,7 +32,7 @@ Se se interrompe o comando de restauración, volve executalo antes de iniciar o 
 
 Antes de engadir `--confirm-old-box-gone`, comproba que o servidor de substitución está apagado. Se segue en marcha pero non enviou datos recentemente á túa localización das copias de seguridade, pode superar a comprobación da restauración.
 
-Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Se este servidor atopa un rexistro do traspaso, ou non pode comprobar se o hai, a configuración pídeche que confirmes que o servidor de substitución está apagado definitivamente. O rexistro pode quedar despois da restauración, polo que podes ter que confirmalo de novo. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
+Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Antes de restaurar, a configuración pregunta se este é o servidor principal ou un de reserva. Se este servidor conserva un rexistro do traspaso, a páxina indica o número do servidor que o substituíu. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
 
 A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro se fixo cargo do local ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
 
@@ -66,13 +66,15 @@ Despois de [conectar o servidor novo ao local co que practicaches](going-live.md
 
 Para restaurar desde a localización das copias de seguridade, cubre **Nome do depósito**, **Rexión**, **Cartafol**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Se o provedor é distinto de Amazon S3, introduce tamén o **Enderezo de almacenamento**. Escolle **Busca copias**. Comproba a data e, se hai copias de varios servidores, o número do servidor. Escolle a copia e introduce a súa **Chave mestra** ou selecciona o seu paquete de recuperación. Mantén a páxina aberta mentres o servidor descarga o ficheiro.
 
-Para Waitron Cloud, escolle **Inicia a recuperación desde Cloud**, introduce o código que amosa a páxina na túa conta de Waitron Cloud (**Abre Waitron Cloud**) e aproba alí a solicitude. De volta no servidor, escolle **Comproba a aprobación**. O servidor selecciona a copia indicada na aprobación de Cloud ou a copia comprobada máis recente se a aprobación non indica ningunha. Se hai máis de cinco copias, escolle **Amosa máis** para ver copias anteriores. Comproba a data e a hora da copia seleccionada. Introduce a súa **Chave mestra** ou escolle o seu paquete de recuperación. Tamén podes escoller outra copia despois de premer **Revisa a copia**. Se a páxina mostra «Restaurar esta copia de seguridade?», escolle antes **Volve**. Selecciona a outra copia, introduce a súa chave mestra e volve premer **Revisa a copia**. Se Waitron Cloud aínda non ten unha copia comprobada, volve escoller **Comproba a aprobación** cando haxa unha dispoñible.
+Para Waitron Cloud, escolle **Inicia a recuperación desde Cloud**, introduce o código que amosa a páxina na túa conta de Waitron Cloud (**Abre Waitron Cloud**) e aproba alí a solicitude. De volta no servidor, escolle **Comproba a aprobación**. O servidor selecciona a copia indicada na aprobación de Cloud ou a copia comprobada máis recente se a aprobación non indica ningunha. Se hai máis de cinco copias, escolle **Amosa máis** para ver copias anteriores. Comproba a data e a hora da copia seleccionada. Introduce a súa **Chave mestra** ou escolle o seu paquete de recuperación. Tamén podes escoller outra copia despois de premer **Revisa a copia**. Se a páxina mostra «Restaurar esta copia de seguridade?», escolle **Volve** ata que vexas a lista. Selecciona a outra copia, introduce a súa chave mestra e volve premer **Revisa a copia**. Se Waitron Cloud aínda non ten unha copia comprobada, volve escoller **Comproba a aprobación** cando haxa unha dispoñible.
 
 Escolle un servidor con espazo libre suficiente para a base de datos recuperada e para as copias temporais necesarias para abrir a copia de seguridade.
 
 Cando restaures desde unha memoria USB ou unha unidade, mantén aberta esta páxina mentres o servidor copia o ficheiro. Se pechas a páxina antes de que remate, o servidor deixa de copiar e non restaura nada. Abre a páxina e volve restaurar.
 
-Despois escolle **Revisa a copia**. A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo** ou **Preparación ou demostración**. **Máis sobre esta copia** amosa o resto. O servidor restaurado funciona nese modo. Comproba eses datos antes de continuar. Mantén separados os contornos de produción e preprodución. Se o manifesto está danado ou incompleto, escolle outra copia completa. Se o formato non é compatible, instala unha versión de Waitron que o admita antes de volver intentalo.
+Despois escolle **Revisa a copia**. Se cho pregunta, escolle **Configurar este como servidor Waitron principal** só se o servidor anterior, o que o substituíu e os de reserva están apagados definitivamente. Se outro servidor segue a xestionar o restaurante, escolle **Engadir este servidor como reserva** para unirte a el. Se a páxina indica que un servidor seguía en marcha, comproba de novo que servidor segue en marcha antes de escoller.
+
+A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo** ou **Preparación ou demostración**. **Máis sobre esta copia** amosa o resto. O servidor restaurado funciona nese modo. Comproba eses datos antes de continuar. Mantén separados os contornos de produción e preprodución. Se o manifesto está danado ou incompleto, escolle outra copia completa. Se o formato non é compatible, instala unha versión de Waitron que o admita antes de volver intentalo.
 
 En «Restaurar esta copia de seguridade?», comproba de cando é a copia. Para a localización das copias de seguridade, **Descoñecida** significa que o servidor non ten a data da última escritura nesa localización. Poden faltar vendas e cambios recentes. A restauración substitúe a base de datos deste servidor. Perderás as vendas e os cambios posteriores á copia.
 
@@ -83,10 +85,11 @@ Para un ficheiro, se a páxina amosa **Copia continua**, a copia da túa localiz
 En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre.
 
 - Ningún outro servidor activo ten vendas máis recentes.
-- O servidor anterior e os de reserva están apagados.
 - Ninguén máis está configurando nin restaurando un servidor desta empresa.
 
-Escolle **Restaura a copia**. Se ves «É posible que o servidor anterior siga funcionando», comproba que está apagado definitivamente antes de marcar a caixa adicional, se aparece. Se ves este aviso ao revisar unha copia continua de Cloud, non hai ningunha caixa que marcar. Mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**. Se usas a localización das copias de seguridade, esta pregunta pode aparecer xa ao escoller **Revisa a copia**.
+Escolle **Restaura a copia**.
+
+Se ves «É posible que o servidor anterior siga funcionando» ao revisar unha copia continua de Cloud, mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**.
 
 Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
 

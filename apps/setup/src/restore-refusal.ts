@@ -71,11 +71,37 @@ export interface OldBoxLive {
  */
 export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
-  if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string")
-    return { liveSince: params.lastChangeAt, liveUnknown: false };
-  if (code === "restore.stream_source_live" || code === "restore.stream_source_unchecked")
-    return { liveSince: undefined, liveUnknown: true };
-  return undefined;
+  if (code !== "restore.stream_source_live" && code !== "restore.stream_source_unchecked")
+    return undefined;
+  const liveSince = typeof params?.lastChangeAt === "string" ? params.lastChangeAt : undefined;
+  return { liveSince, liveUnknown: liveSince === undefined };
+}
+
+export const stillRunning = say("old_box.still_running");
+
+export function changedWrite(previous?: string, current?: string): Message | undefined {
+  return previous !== undefined && current !== undefined && previous !== current
+    ? stillRunning
+    : undefined;
+}
+
+export function answeredWrite(error: unknown, main: boolean, answeredAt?: string): boolean {
+  const live = oldBoxLiveAnswer(error);
+  return main && live !== undefined && (live.liveUnknown || live.liveSince === answeredAt);
+}
+
+export async function checkThenRetry<T>(
+  send: (gone: boolean) => Promise<T>,
+  current: () => boolean,
+  main: boolean,
+  answeredAt?: string,
+): Promise<T> {
+  try {
+    return await send(false);
+  } catch (cause) {
+    if (!current() || !answeredWrite(cause, main, answeredAt)) throw cause;
+    return send(true);
+  }
 }
 
 /**

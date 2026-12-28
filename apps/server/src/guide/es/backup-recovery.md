@@ -32,7 +32,7 @@ Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de inici
 
 Antes de añadir `--confirm-old-box-gone`, comprueba que el servidor de sustitución está apagado. Un servidor de sustitución activo que no haya subido datos a tu ubicación de la copia de seguridad recientemente puede superar la comprobación.
 
-Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Si este servidor encuentra un registro del traspaso, o no puede comprobar si lo hay, la configuración te pide que confirmes que el servidor de sustitución está apagado para siempre. Ese registro puede quedar tras la restauración, así que es posible que se te vuelva a pedir la confirmación. En la línea de comandos necesitas tanto una operación de recuperación autorizada con la clave maestra como `--confirm-successor-gone`. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
+Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Antes de restaurar, la configuración pregunta si este es el servidor principal o uno de reserva. Si este servidor conserva un registro del traspaso, la página indica el número del servidor que lo sustituyó. En la línea de comandos necesitas tanto una operación de recuperación autorizada con la clave maestra como `--confirm-successor-gone`. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
@@ -118,7 +118,7 @@ solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selec
 indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
 Si hay más de cinco copias, elige **Mostrar más** para ver copias anteriores. Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
 su paquete de recuperación. También puedes elegir otra copia después de pulsar **Revisar copia**.
-Si la página muestra «¿Restaurar esta copia de seguridad?», pulsa antes **Volver**. Selecciona la
+Si la página muestra «¿Restaurar esta copia de seguridad?», pulsa **Volver** hasta que veas la lista. Selecciona la
 otra copia, introduce su clave maestra y vuelve a pulsar **Revisar copia**. Si todavía no hay copias
 comprobadas, vuelve a pulsar **Comprobar la aprobación** cuando haya una disponible.
 
@@ -129,7 +129,9 @@ Cuando restauras desde una memoria USB o un disco, mantén esta página abierta 
 copia el archivo. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
-Después elige **Revisar copia**. La página muestra el local, la empresa y la fecha de la copia, y
+Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el restaurante, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
+
+La página muestra el local, la empresa y la fecha de la copia, y
 su **Modo**, **En vivo** o **Preparación o demostración**; **Más sobre esta copia** muestra el
 resto. El servidor restaurado funciona en ese modo. Compruébalos antes de continuar.
 Mantén separados producción y preproducción. Si el manifiesto está dañado o incompleto, elige otra
@@ -148,12 +150,11 @@ Para un archivo, si la página muestra **Copia continua**, la copia de tu ubicac
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.
 
 - Ningún otro servidor que funcione tiene ventas más recientes.
-- El servidor anterior y los de reserva están apagados.
 - Nadie más está configurando ni restaurando un servidor de esta empresa.
 
-Elige **Restaurar la copia**. Si aparece «Puede que el servidor anterior siga funcionando»,
-comprueba que está apagado para siempre antes de marcar la casilla adicional, si aparece. Si ves este aviso al revisar una copia continua de Cloud, no hay casilla que marcar. Mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**. Si usas la
-ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir **Revisar copia**.
+Elige **Restaurar la copia**.
+
+Si aparece «Puede que el servidor anterior siga funcionando» al revisar una copia continua de Cloud, mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
 a «Unirse a un restaurante existente o recuperarlo». Para una copia de Waitron Cloud, te

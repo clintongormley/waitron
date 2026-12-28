@@ -33,6 +33,7 @@ export type CloudField = "oldBoxGone" | "masterKey" | "recoveryOperation";
 
 /** What a send leaves with the shell, taken back only for the same approved request and copy. */
 export interface CloudRestoreConfirmation {
+  retryFor?: string;
   approvalBinding: string | undefined;
   masterKey: string;
   /** The backup the person confirmed on the check page. */
@@ -100,6 +101,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** The field `errorMessage` is about. */
   @property() invalidField?: CloudField;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) mainFor?: string | null;
   /** When the old box last wrote to its backup location, from the send's refusal. */
   @property() liveSince?: string;
   /** Whether the old box still writes could not be checked at the send. */
@@ -149,6 +151,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       approvalBinding: this.#approvalBinding,
       masterKey: this.masterKey,
       sourceId: this.#return.preview?.sourceId,
+      retryFor: this.#return.preview?.successorNodeId ?? undefined,
     };
   }
 
@@ -253,7 +256,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     void this.#return.copy?.review();
   }
 
-  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+  #confirmed({ credentials, oldBoxGone, answeredAt }: RestoreCheckConfirmedDetail): void {
     const point = this.view?.point;
     if (
       this.busy ||
@@ -263,6 +266,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       return;
     this.#dispatchAction({
       action: "restore",
+      answeredAt,
       ...credentials,
       pointId: point.id,
       masterKey: this.masterKey,
@@ -289,6 +293,8 @@ export class SetupCloudRestoreScreen extends LitElement {
       .kept=${this.#return.returned && this.#refusedSourceId !== undefined}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}
+      .mainFor=${this.mainFor}
+      .retryFor=${this.retryConfirmation?.retryFor}
       .liveSince=${this.liveSince}
       .liveUnknown=${this.liveUnknown}
       .successorRefused=${this.successorRefused}

@@ -10,7 +10,13 @@ import { userEvent } from "vitest/browser";
 import type { WtChoiceRow } from "@waitron/ui";
 import type { LitElement } from "lit";
 import type { SetupApp } from "./setup-app.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
+import {
+  enterBucket,
+  RESTORABLE_PREVIEW,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 
 const destination = "waitron-setup-after-recovery";
@@ -273,6 +279,59 @@ it.each([
   }
 });
 
+it.each(["continue", "reload", "spare", "recent"])(
+  "Main after recovery polling: %s",
+  async (route) => {
+    const { el } = await stopped(true, "restore.successor_unconfirmed");
+    await click(el, "recover-backup");
+    await click(el, "main");
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+    let app = el;
+    if (route === "reload") {
+      cleanupWidgets();
+      sessionStorage.setItem(destination, "role");
+      app = (await mountWidget<SetupApp>("setup-app", { api: wizardApi().api })).el;
+      await expect.poll(() => q(app, "screen-role")).not.toBeNull();
+    }
+    const choose = async (choice: string) => {
+      const role = q<LitElement>(app, "screen-role")!;
+      await role.updateComplete;
+      const row = role.shadowRoot!.querySelector<WtChoiceRow>(`[data-test=choose-${choice}]`)!;
+      await userEvent.click(row.shadowRoot!.querySelector("button")!);
+    };
+    if (route === "spare") {
+      await choose("mirror");
+      const spare = q<LitElement>(app, "screen-connect")!;
+      await spare.updateComplete;
+      await userEvent.click(spare.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
+      await expect.poll(() => q(app, "screen-role")).not.toBeNull();
+    }
+    await choose("restore-bucket");
+    const page = app.shadowRoot!.querySelector("setup-restore-bucket-screen")!;
+    await page.updateComplete;
+    const preview = vi
+      .spyOn(page.api, "previewBucketRestore")
+      .mockRejectedValueOnce({
+        code: "restore.stream_source_unchecked",
+        params: route === "recent" ? { lastChangeAt: "2026-12-28T08:03:00Z" } : {},
+      })
+      .mockResolvedValue(RESTORABLE_PREVIEW);
+    await enterBucket(page);
+    const reviewed = new Promise<void>((resolve) => {
+      page
+        .shadowRoot!.querySelector("setup-recovery-copy")!
+        .addEventListener("recovery-preview", (event) => {
+          if (!(event as CustomEvent).detail.reviewing) resolve();
+        });
+    });
+    await userEvent.click(page.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!);
+    await reviewed;
+    expect(preview.mock.calls.map(([, gone]) => gone)).toEqual(
+      route === "continue" ? [false, true] : [false],
+    );
+  },
+);
+
 it("refocuses Spare after failure and keeps the confirmation through a full disk", async () => {
   const { el, requests } = await stopped(true, "restore.successor_unconfirmed");
   await click(el, "recover-backup");
@@ -348,8 +407,15 @@ it("asks without mentioning invoices before any sale", async () => {
   const { el } = await stopped(false, "restore.successor_unconfirmed");
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(q(el, "successor-reason")).toBeNull();
-  expect(q(el, "successor-heading")!.hasAttribute("aria-describedby")).toBe(false);
+  expect(shown(el)).not.toContain("invoices");
+  const send = vi.spyOn(el.api, "recoverFirstSetup");
+  await click(el, "start-again");
+  const tick = el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  expect(tick.getAttribute("aria-invalid")).toBe("true");
+  expect(send).not.toHaveBeenCalled();
+  tick.click();
+  await click(el, "start-again");
+  expect(send.mock.calls.map((args) => args[2])).toEqual([true]);
 });
 it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (failure) => {
   const { el } = await stopped(false, failure, () => failure === "full");
@@ -403,8 +469,9 @@ it.each([false, true])(
 
 it.each([
   [1, "1 invoice record on this box has"],
+  [12, "12 invoice records on this box have"],
   [1250, "1,250 invoice records on this box have"],
-] as const)("shows %i unsent records on entry and Back only", async (count, phrase) => {
+] as const)("shows %i unsent records on entry, Spare and Back", async (count, phrase) => {
   const { el, requests } = await stopped(
     true,
     "restore.successor_unconfirmed",
@@ -415,7 +482,13 @@ it.each([
   expect(shown(el)).toContain(phrase);
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(shown(el)).not.toContain(phrase);
+  expect(q(el, "spare")!.textContent).toContain(
+    phrase +
+      " not been sent to the tax agency. A spare will not send " +
+      (count === 1 ? "it" : "them") +
+      ". The old files stay on this box if there is room.",
+  );
+  expect(q(el, "main")!.textContent).not.toContain(phrase);
   await click(el, "back");
   expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
   expect(shown(el)).toContain(phrase);
@@ -430,11 +503,20 @@ it.each([
 ] as const)(
   "identifies readable sales (%s) without an unreliable or empty count (%s)",
   async (salesReadable, count, title) => {
-    const { el } = await stopped(true, undefined, undefined, count, salesReadable);
+    const { el } = await stopped(
+      true,
+      "restore.successor_unconfirmed",
+      undefined,
+      count,
+      salesReadable,
+    );
     const heading = el.shadowRoot!.querySelector("h1")!;
     expect(heading.textContent!.trim()).toBe(title);
     expect(shown(el)).not.toContain("invoice record");
     expect(el.shadowRoot!.activeElement).toBe(heading);
+    await click(el, "recover-backup");
+    await expect.poll(() => q(el, "spare")).not.toBeNull();
+    expect(q(el, "spare")!.textContent!.trim()).toBe("");
   },
 );
 

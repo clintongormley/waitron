@@ -57,7 +57,7 @@ async function fill(
   await child(screen)?.updateComplete;
 }
 async function mount(fetchImpl: typeof fetch) {
-  const mounted = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+  const mounted = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { mainFor: null });
   Object.assign(mounted.el, { api: new SetupApi("", fetchImpl) });
   await mounted.el.updateComplete;
   return mounted;

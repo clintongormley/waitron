@@ -35,6 +35,7 @@ it.each(["light", "dark"] as const)(
       const { el, host } = await mountWidget<SetupRecoveryCopy>(
         "setup-recovery-copy",
         {
+          mainFor: null,
           api: new SetupApi("", async () => new Response(JSON.stringify(saved))),
           file: driveChoice(DRIVE_BACKUP),
           masterKey: "synthetic-archive-password",

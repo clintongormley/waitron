@@ -9,7 +9,6 @@ import {
   confirmRestore,
   enterBucket,
   enterLocation,
-  expectRestoreReveals,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
   REVIEWED_BUCKET,
@@ -88,12 +87,12 @@ async function mountAsked(error: object = LIVE) {
   const mounted = await mountFilled();
   mounted.previewBucketRestore.mockRejectedValueOnce(error);
   press(mounted.el);
-  await vi.waitFor(() => expect(q(mounted.el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(mounted.el, "[data-test=successor-heading]")).not.toBeNull());
   await mounted.el.updateComplete;
   return mounted;
 }
 async function answer(el: SetupRestoreBucketScreen): Promise<void> {
-  q(el, "[data-test=old-box-gone]")!.click();
+  q(el, "[data-test=main]")!.click();
   await el.updateComplete;
 }
 const text = (node: Node | null | undefined) =>
@@ -195,7 +194,7 @@ describe("the backup location's page before", () => {
       bucket,
       selectedSourceId: RESTORABLE_PREVIEW.sourceId,
       storage: { bucket, results: { selected, backups: [selected], incomplete: false } },
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: null,
     };
     await el.updateComplete;
@@ -347,6 +346,8 @@ describe("the backup location's page before", () => {
     });
     press(el);
     await checkShown(el);
+    inCheck(el, "[data-test=main]")!.click();
+    await checkOf(el)!.updateComplete;
     expect(await bottomIn(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(() =>
@@ -376,6 +377,8 @@ describe("the backup location's page before", () => {
     previewBucketRestore.mockRejectedValueOnce({ code: "restore.stream_folder_required" });
     press(el);
     await checkShown(el);
+    inCheck(el, "[data-test=main]")!.click();
+    await checkOf(el)!.updateComplete;
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe("The backup location details are incomplete or invalid."),
@@ -497,7 +500,7 @@ describe("the backup location's page before", () => {
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe("Request unsuccessful, please try again."),
     );
-    expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(q(el, "[data-test=successor-heading]")).toBeNull();
     expect(checkOf(el)).toBeNull();
     expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
   });
@@ -639,26 +642,23 @@ describe("the backup location's page before", () => {
 
 describe("the old-box question on the page before", () => {
   it.each([
-    [LIVE, `The old box wrote to its backup location at ${localTime(LAST_WRITE, "absolute")}.`],
+    [LIVE, `A box of this restaurant was still running on ${localTime(LAST_WRITE, "absolute")}.`],
     [
       { code: "restore.stream_source_live", params: { lastChangeAt: "not a time" } },
-      "The old box wrote to its backup location at not a time.",
+      "A box of this restaurant was still running on not a time.",
     ],
-    [UNCHECKED, "The box could not check whether the old box still writes to its backup location."],
-    [
-      { code: "restore.stream_source_live", params: {} },
-      "The box could not check whether the old box still writes to its backup location.",
-    ],
+    [UNCHECKED, null],
+    [{ code: "restore.stream_source_live", params: {} }, null],
   ])("a Review refused with %o says only what the box found", async (error, sentence) => {
     const { el } = await mountAsked(error);
     expect(reasonOf(el)).toBe(sentence);
     expect(await bottomOf(el)).toBe("");
-    const order = [
-      ...el.shadowRoot!.querySelectorAll(
-        "wt-master-key-input, [data-test=old-box-heading], [data-test=old-box-gone], wt-form-actions",
+    expect(q(el, "wt-master-key-input")).toBeNull();
+    expect(
+      [...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) =>
+        row.getAttribute("data-test"),
       ),
-    ].map((node) => node.getAttribute("data-test") ?? node.localName);
-    expect(order).toEqual(["master-key", "old-box-heading", "old-box-gone", "wt-form-actions"]);
+    ).toEqual(["spare", "main"]);
   });
 
   it("shows a readable time without the exact one beside it", async () => {
@@ -670,45 +670,58 @@ describe("the old-box question on the page before", () => {
     expect(time.textContent).toBe(localTime(LAST_WRITE, "absolute"));
   });
 
-  it("takes the focus unmarked when it appears, and a press without it is marked and asks nothing", async () => {
-    const { el, previewBucketRestore } = await mountAsked();
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]"));
-    expect(q(el, "#old-box-gone-error")).toBeNull();
-    expect(q(el, "[data-test=old-box-gone]")!.hasAttribute("aria-invalid")).toBe(false);
-    expect(q<WtButton>(el, "[data-test=review]")!.disabled).toBe(false);
-    press(el);
-    await el.updateComplete;
-    expect(previewBucketRestore).toHaveBeenCalledOnce();
-    expect(fieldMessages(el)).toEqual(["Confirm that the old box is switched off for good."]);
-    expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("true");
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
-  });
-
-  it("brings its row and error above the held buttons after a press without it", async () => {
+  it("focuses the choice and Back returns to Review without sending", async () => {
     await phoneScreen(600);
-    const { el } = await mountAsked();
-    await expectRestoreReveals(el, q(el, "[data-test=old-box-gone]")!, "review");
+    const { el, previewBucketRestore } = await mountAsked();
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=successor-heading]"));
+    expect(q(el, "[data-test=review]")).toBeNull();
+    q(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=review]")));
+    expect(previewBucketRestore).toHaveBeenCalledOnce();
+    expect(q<KeyField>(el, "wt-master-key-input")!.value).toBe(REVIEWED_BUCKET.masterKey);
   });
 
   it("an old-box answer given before Review is carried to Restore", async () => {
     const { el, sent, previewBucketRestore } = await mountAsked();
+    previewBucketRestore
+      .mockRejectedValueOnce(LIVE)
+      .mockResolvedValueOnce({ ...RESTORABLE_PREVIEW, successorNodeId: null });
     await answer(el);
-    await confirmCheckPage(el);
+    const check = await checkShown(el);
+    expect(inCheck(el, "[data-test=successor-heading]")).toBeNull();
+    await confirmRestore(check);
     expect(previewBucketRestore.mock.calls.map(([, oldBoxGone]) => oldBoxGone)).toEqual([
+      false,
       false,
       true,
     ]);
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]!.request.oldBoxGone).toBe(true);
+    expect(sent[0]!.request.recoveryContext?.successorGone).toBe(true);
     expect(sent[0]!.answered).toEqual({ liveSince: LAST_WRITE, liveUnknown: false });
   });
 
-  it("the check page does not ask again what was answered before Review", async () => {
-    const { el } = await mountAsked();
+  it("explains a second write while Review checks Main", async () => {
+    const { el, previewBucketRestore } = await mountAsked();
+    previewBucketRestore.mockRejectedValueOnce({
+      ...LIVE,
+      params: { lastChangeAt: new Date(Date.parse(LAST_WRITE) + 1).toISOString() },
+    });
     await answer(el);
-    press(el);
+    await expect.poll(() => bottomOf(el)).toBe("The other box is still running.");
+  });
+
+  it("the check page does not ask again what was answered before Review", async () => {
+    const { el, previewBucketRestore } = await mountAsked();
+    let finish!: (value: unknown) => void;
+    previewBucketRestore.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await answer(el);
+    await vi.waitFor(() => expect(previewBucketRestore).toHaveBeenCalledTimes(2));
+    expect(q(el, "[data-test=main]")?.closest("[inert]")).toBeTruthy();
+    expect(q<WtButton>(el, "[data-test=back]")?.disabled).toBe(true);
+    finish(RESTORABLE_PREVIEW);
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
   });
 
   it.each(["region", "prefix", "master key"])(
@@ -716,15 +729,18 @@ describe("the old-box question on the page before", () => {
     async (changed) => {
       const { el, sent, previewBucketRestore } = await mountAsked();
       await answer(el);
+      const check = await checkShown(el);
+      check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
       if (changed === "master key")
         await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(5)));
       else await enterBucket(el, { ...REVIEWED_BUCKET.bucket, [changed]: "another" });
       await el.updateComplete;
-      expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+      expect(q(el, "[data-test=successor-heading]")).toBeNull();
       await confirmCheckPage(el);
       expect(previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
       await vi.waitFor(() => expect(sent).toHaveLength(1));
-      expect(sent[0]!.request.oldBoxGone).toBe(false);
+      expect(sent[0]!.request.oldBoxGone).toBe(true);
       expect(sent[0]!.answered).toBeUndefined();
     },
   );
@@ -732,21 +748,24 @@ describe("the old-box question on the page before", () => {
   it("asks again, unanswered, when the bucket is changed and then changed back", async () => {
     const { el, previewBucketRestore } = await mountAsked();
     await answer(el);
+    const check = await checkShown(el);
+    check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await fillBucket(el, "second");
     await el.updateComplete;
     await fillBucket(el);
     await el.updateComplete;
     previewBucketRestore.mockRejectedValueOnce(LIVE);
     press(el);
-    await vi.waitFor(() => expect(q(el, "[data-test=old-box-gone]")).not.toBeNull());
-    expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(false);
+    await vi.waitFor(() => expect(q(el, "[data-test=main]")).not.toBeNull());
+    expect(checkOf(el)).toBeNull();
     expect(previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
   });
 });
 
 describe("the backup location's check page", () => {
-  it("the location's check page has the three ticks and no business tick", async () => {
-    const { el } = await mountFilled();
+  it("the location's check page has the two ticks and no business tick", async () => {
+    const { el } = await mountFilled({ mainFor: null });
     press(el);
     const check = await checkShown(el);
     expect(check.source).toBe("location");
@@ -757,7 +776,7 @@ describe("the backup location's check page", () => {
     ).toBe(true);
     expect(
       [...check.shadowRoot!.querySelectorAll("input[type=checkbox]")].map((b) => b.id),
-    ).toEqual(["restore-before-newer", "restore-before-off", "restore-before-alone"]);
+    ).toEqual(["restore-before-newer", "restore-before-alone"]);
     expect(q(el, "[data-test=review]")).toBeNull();
     expect(text(check.shadowRoot)).toContain("Saved venue (89890001K)");
     expect(text(check.shadowRoot)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
@@ -784,7 +803,7 @@ describe("the backup location's check page", () => {
     const { request } = sent[0]!;
     expect(request).toEqual({
       ...REVIEWED_BUCKET,
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: RESTORABLE_PREVIEW.taxpayer.taxId,
       nodeRecoverySecret: REVIEWED_BUCKET.masterKey,
       recoveryOperation: expect.any(Object),
@@ -805,11 +824,11 @@ describe("the backup location's check page", () => {
     });
   });
 
-  it.each(["newer", "off", "alone"])("sends nothing while the %s tick is missing", async (id) => {
-    const { el, sent, prepareRecovery } = await mountFilled();
+  it.each(["newer", "alone"])("sends nothing while the %s tick is missing", async (id) => {
+    const { el, sent, prepareRecovery } = await mountFilled({ mainFor: null });
     press(el);
     const check = await checkShown(el);
-    for (const other of ["newer", "off", "alone"])
+    for (const other of ["newer", "alone"])
       if (other !== id) inCheck(el, `#restore-before-${other}`)!.click();
     await check.updateComplete;
     inCheck(el, "[data-test=restore]")!.click();
@@ -891,7 +910,7 @@ describe("the backup location's check page", () => {
 
 describe("when the location was last written", () => {
   it("Backup made is when the location was last written", async () => {
-    const { el, previewBucketRestore } = await mountFilled();
+    const { el, previewBucketRestore } = await mountFilled({ mainFor: null });
     previewBucketRestore.mockResolvedValueOnce({
       ...RESTORABLE_PREVIEW,
       locationWrittenAt: LAST_WRITE,
@@ -907,7 +926,6 @@ describe("when the location was last written", () => {
   it("is the time the box gave on refusing Review, when the copy read after the answer says none", async () => {
     const { el } = await mountAsked();
     await answer(el);
-    press(el);
     await checkShown(el);
     expect(madeRow(el)).toBe(`${localTime(LAST_WRITE, "absolute")}${LOSS()}`);
   });
@@ -915,7 +933,6 @@ describe("when the location was last written", () => {
   it("uses Unknown when Review cannot date the location", async () => {
     const { el } = await mountAsked(UNCHECKED);
     await answer(el);
-    press(el);
     const check = await checkShown(el);
     await check.updateComplete;
     const details = [...check.shadowRoot!.querySelectorAll("dl.details dd")].map(text);
@@ -960,8 +977,8 @@ describe("a refused send back on the location's page", () => {
       invalidField: "recoveryOperation",
     });
     const check = await checkShown(el);
-    expect(previewBucketRestore.mock.calls[0]![1]).toBe(true);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(previewBucketRestore.mock.calls[0]![1]).toBe(false);
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
     expect(madeRow(el)).toContain(localTime(LAST_WRITE, "absolute"));
     expect(await bottomIn(check)).toBe("The box could not make the new invoice numbers.");
     inCheck(el, "[data-test=restore]")!.click();
@@ -972,17 +989,16 @@ describe("a refused send back on the location's page", () => {
   it("the check page does not ask again what Back and another Review had answered", async () => {
     const { el, previewBucketRestore } = await mount({ request: REQUEST, liveSince: LAST_WRITE });
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).not.toBeNull();
+    expect(inCheck(el, "[data-test=main]")).not.toBeNull();
     inCheck(el, "[data-test=back]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     previewBucketRestore.mockRejectedValueOnce(LIVE);
     press(el);
-    await vi.waitFor(() => expect(q(el, "[data-test=old-box-gone]")).not.toBeNull());
+    await vi.waitFor(() => expect(q(el, "[data-test=main]")).not.toBeNull());
     expect(previewBucketRestore.mock.calls[1]![1]).toBe(false);
     await answer(el);
-    press(el);
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
   });
 
   it("says once what the send and the Review after it were both refused for", async () => {
@@ -1039,28 +1055,7 @@ describe("a refused send back on the location's page", () => {
   });
 
   const NOT_ACCEPTED = "Your answer about the old box was not accepted.";
-  it("shows a refused old-box answer under its tick, until it changes or another bucket hides it", async () => {
-    for (const change of ["tick", "bucket"]) {
-      const { el } = await mount({
-        request: { ...REQUEST, oldBoxGone: true },
-        answered: { liveSince: LAST_WRITE, liveUnknown: false },
-        errorMessage: NOT_ACCEPTED,
-        invalidField: "oldBoxGone",
-      });
-      expect(fieldMessages(el)).toEqual([NOT_ACCEPTED]);
-      expect(q(el, "[data-test=old-box-gone]")!.getAttribute("aria-invalid")).toBe("true");
-      if (change === "tick") await answer(el);
-      else await fillBucket(el, "def");
-      await el.updateComplete;
-      expect(q(el, "[data-test=old-box-gone]") === null).toBe(change === "bucket");
-      expect(fieldMessages(el)).toEqual([]);
-      expect(await bottomOf(el)).toBe("");
-      expect(q(el, "[aria-invalid=true]")).toBeNull();
-      expect(q(el, "setup-drive-backups")).not.toBeNull();
-    }
-  });
-
-  it("shows a refused old-box answer above Review backup while its tick is not on screen", async () => {
+  it("shows a refused old-box answer above Review backup until the location changes", async () => {
     const { el } = await mount({
       request: REQUEST,
       errorMessage: NOT_ACCEPTED,

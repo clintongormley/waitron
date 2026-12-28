@@ -14,6 +14,7 @@ import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
 import type { StorageSelection } from "../events.js";
+import { checkThenRetry } from "../restore-refusal.js";
 import "./restore-check.js";
 
 interface StorageDownload {
@@ -66,6 +67,9 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) newerCloudCopyAt?: string;
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
+  @property() retryFor?: string;
+  /** Main chosen during recovery, with null for an unnamed replacement. */
+  @property({ attribute: false }) mainFor?: string | null;
   /** The person's answer to the old-box question, given before Review. */
   @property({ type: Boolean }) oldBoxGone = false;
   /** When the old box last wrote to the location, from the refusal `oldBoxGone` answers. */
@@ -393,11 +397,7 @@ export class SetupRecoveryCopy extends LitElement {
         : this.file !== undefined && this.masterKey !== "";
   }
 
-  /**
-   * As the Review backup button does. `skipLiveCheck` only keeps the box from refusing this read
-   * while the old box still writes; it answers nothing for the restore.
-   */
-  review(options: { skipLiveCheck?: boolean; download?: StorageDownload } = {}): Promise<void> {
+  review(options: { download?: StorageDownload } = {}): Promise<void> {
     return this.#review(options);
   }
 
@@ -420,11 +420,9 @@ export class SetupRecoveryCopy extends LitElement {
   }
 
   async #review({
-    skipLiveCheck = this.oldBoxGone,
     fileChanged = false,
     download,
   }: {
-    skipLiveCheck?: boolean;
     fileChanged?: boolean;
     download?: StorageDownload;
   }): Promise<void> {
@@ -477,7 +475,12 @@ export class SetupRecoveryCopy extends LitElement {
       }
       const preview =
         bucket !== undefined
-          ? await api.previewBucketRestore({ bucket, masterKey }, skipLiveCheck)
+          ? await checkThenRetry(
+              (gone) => api.previewBucketRestore({ bucket, masterKey }, gone),
+              current,
+              this.oldBoxGone || this.mainFor !== undefined,
+              this.oldBoxGone ? this.answeredLastWriteAt : undefined,
+            )
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(this.#chosenFile!, masterKey);
@@ -496,7 +499,6 @@ export class SetupRecoveryCopy extends LitElement {
           return this.#review({ download });
         }
         const field = error?.params?.field;
-        // The backup location page asks its old-box question for these; its red line says why.
         const oldBoxQuestion =
           bucket !== undefined &&
           (error?.code === "restore.stream_source_live" ||
@@ -586,12 +588,14 @@ export class SetupRecoveryCopy extends LitElement {
     const kept = this.kept && this.#refusedBackup;
     const otherKey = kept ? this.otherKey : undefined;
     const changed = this.fileChanged || (this.kept && !kept);
-    const { liveSince } = this;
+    const { liveSince, mainFor = this.oldBoxGone ? null : undefined } = this;
     return preview === undefined
       ? nothing
       : html`<setup-restore-check
           .preview=${preview}
           .newerCloudCopyAt=${this.newerCloudCopyAt}
+          .copyChanged=${changed}
+          .mainFor=${kept && this.retryFor !== undefined ? this.retryFor : mainFor}
           .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}
