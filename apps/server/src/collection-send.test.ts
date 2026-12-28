@@ -78,7 +78,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settings = (doc: { enabled?: boolean; intervalMinutes?: number; zoneId?: string }) =>
+const settings = (doc: {
+  address?: string;
+  enabled?: boolean;
+  intervalMinutes?: number;
+  zoneId?: string;
+}) =>
   withTransaction(suite.db, (tx) =>
     saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
@@ -973,4 +978,17 @@ it("reads only the collection time belonging to the signed order", async () => {
   } finally {
     view.close();
   }
+});
+
+it("identifies the collection department and its saved address before and after a second opens", async () => {
+  await settings({ address: "terrace" });
+  const terrace = { departmentId: lunch.departmentId, departmentAddress: "terrace" };
+  expect(await collectionLive(suite.db, "en", deps.now)()).toMatchObject(terrace);
+  const deli = await addDeli(suite.db, lunch);
+  expect(await collectionLive(suite.db, "en", deps.now)()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining(terrace),
+      expect.objectContaining({ departmentId: deli.departmentId, departmentName: "Deli" }),
+    ]),
+  );
 });

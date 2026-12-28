@@ -9020,6 +9020,30 @@ it("keeps English ordering, menus named en and comida, and the language root dis
   mountCustomerMenu(document);
   await expect.element(link(/09:00/)).toHaveAttribute("href", "/es/pedir");
   expect(main.querySelectorAll("h2")).toHaveLength(1);
+  const departments = [
+    {
+      ...front,
+      departmentName: "Deli",
+      departmentAddress: "deli",
+      readyAt: null,
+      ordering: { state: "closed", opensAt: "2026-12-28T08:00:00Z" },
+    },
+    { ...front, departmentName: "Restaurant", departmentAddress: "dining" },
+  ];
+  data.textContent = JSON.stringify({
+    front: { ...front, departments, collectionOnly: true, menus: [] },
+  });
+  mountCustomerMenu(document);
+  expect(main.querySelector("h2")?.textContent?.trim()).toBe("Where will you collect?");
+  await expect.element(link(/Deli.*09:00/)).toHaveAttribute("href", "/en/order/deli");
+  await expect.element(link(/Restaurant.*13:20/)).toHaveAttribute("href", "/en/order/dining");
+  expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es/pedir");
+  data.textContent = JSON.stringify({ front: { ...front, departments } });
+  mountCustomerMenu(document);
+  expect(main.querySelector("h2")?.textContent?.trim()).toBe("Order for collection");
+  expect(main.querySelectorAll("wt-menu-row")).toHaveLength(4);
+  await expect.element(link(/Lunch/)).toHaveAttribute("href", "/en/menu/en");
+  expect(main.querySelector('a[hreflang="es"]')?.getAttribute("href")).toBe("/es");
   data.textContent = JSON.stringify({
     front: { ...front, language: "eu", languages: ["eu", "es"], menus: [] },
   });

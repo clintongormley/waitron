@@ -16,8 +16,16 @@ import {
 import { collectionOpening, type CollectionAvailability } from "./customer-menu-place.js";
 
 type Timing = Pick<CollectionAvailability, "at" | "timeZone" | "ordering">;
+type CollectionRow = Timing & {
+  readyAt?: string;
+  firstTime?: string;
+  departmentName: string;
+  departmentAddress: string;
+};
 export type MenuFront = Pick<CustomerMenuSnapshot, "appearance" | "fontUrls"> &
   (Timing | { ordering?: never }) & {
+    departments?: CollectionRow[];
+    collectionOnly?: boolean;
     name: string;
     address: string | null;
     language: string;
@@ -74,26 +82,33 @@ export function showFront(main: HTMLElement, front: MenuFront) {
     front.reportUrl ??
     (cloudOrigin &&
       reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language));
-  const timing = !front.ordering
-    ? undefined
-    : front.readyAt
-      ? text.collectNow +
-        " · " +
-        text.readyAbout!.replace(
-          "{time}",
-          formatClockTime(front.readyAt, front.timeZone, words.language),
-        )
-      : front.firstTime
-        ? text.readyAt!.replace(
+  const languagePath = (code: string) =>
+    front.collectionOnly
+      ? customerOrderPath(defaultLanguage, code)
+      : front.ordering
+        ? "/" + encodeURIComponent(code)
+        : customerMenuPath(defaultLanguage, undefined, code);
+  const timing = (item: MenuFront | CollectionRow) =>
+    !item.ordering
+      ? undefined
+      : item.readyAt
+        ? text.collectNow +
+          " · " +
+          text.readyAbout!.replace(
             "{time}",
-            formatClockTime(front.firstTime, front.timeZone, words.language),
+            formatClockTime(item.readyAt, item.timeZone, words.language),
           )
-        : (collectionOpening(front, words) ??
-          (front.ordering.state === "paused"
-            ? text.ordersPaused
-            : front.ordering.state === "closed"
-              ? text.ordersClosed
-              : undefined));
+        : item.firstTime
+          ? text.readyAt!.replace(
+              "{time}",
+              formatClockTime(item.firstTime, item.timeZone, words.language),
+            )
+          : (collectionOpening(item, words) ??
+            (item.ordering.state === "paused"
+              ? text.ordersPaused
+              : item.ordering.state === "closed"
+                ? text.ordersClosed
+                : undefined));
   const row = (path: string, label: string, lang: string, hint?: string) =>
     html`<wt-menu-row
       lang=${lang}
@@ -106,12 +121,30 @@ export function showFront(main: HTMLElement, front: MenuFront) {
     html` <article class="menu-front" style=${styleMap(appearance?.tokens ?? {})}>
       <header>
         <h1>${name}</h1>
-        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => (front.ordering ? "/" + encodeURIComponent(code) : customerMenuPath(defaultLanguage, undefined, code))) : nothing}
+        ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, languagePath) : nothing}
       </header>
       ${
         front.ordering
-          ? html`<h2 lang=${words.language}>${text.orderForCollection}</h2>
-              ${row(customerOrderPath(defaultLanguage, language), text.orderToCollect!, words.language, timing)}`
+          ? html`<h2 lang=${words.language}>
+                ${front.collectionOnly ? text.whereCollect : text.orderForCollection}
+              </h2>
+              ${
+                front.departments
+                  ? front.departments.map((item) =>
+                      row(
+                        customerOrderPath(defaultLanguage, language, item.departmentAddress),
+                        item.departmentName,
+                        language,
+                        timing(item),
+                      ),
+                    )
+                  : row(
+                      customerOrderPath(defaultLanguage, language),
+                      text.orderToCollect!,
+                      words.language,
+                      timing(front),
+                    )
+              }`
           : nothing
       }
       ${

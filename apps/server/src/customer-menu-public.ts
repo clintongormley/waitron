@@ -1,4 +1,8 @@
-import { frontSnapshot, type CollectionLive } from "./customer-menu-front.js";
+import {
+  collectionDestination,
+  frontSnapshot,
+  type CollectionLive,
+} from "./customer-menu-front.js";
 import type { DishSelection } from "./guest-payment-items.js";
 import { createHash } from "node:crypto";
 import { MONEY } from "./bill-allocation.js";
@@ -14,7 +18,6 @@ import {
   findGuestDish,
   guestMenuWords,
   customerMenuPath,
-  customerOrderPath,
   parseCustomerMenuPath,
   isUuid,
   isValidEmail,
@@ -421,6 +424,7 @@ export function createCustomerMenuApp(
     let signal = false;
     let availability: CollectionLive | undefined;
     let departments: CollectionLive[] = [];
+    let selected: CollectionLive | undefined;
     const orderRequest =
       paymentRoute ||
       order ||
@@ -522,17 +526,17 @@ export function createCustomerMenuApp(
       if (signal && collection) {
         const live = (await collection.live()) as typeof availability | CollectionLive[];
         if (!serving()) return unavailable();
-        if (Array.isArray(live)) departments = live;
-        else if (live?.ordering && live.ordering.state !== "off") availability = live;
+        if (Array.isArray(live)) {
+          departments = live;
+          availability = live[0];
+        } else if (live?.ordering && live.ordering.state !== "off") availability = live;
       }
       if (collect && !collection) return c.notFound();
       if (page?.ordering) {
-        if (!availability) return c.notFound();
-        const { defaultLanguage, languages } = availability;
-        const language = page.language ?? defaultLanguage;
-        if (!languages.includes(language)) return c.notFound();
-        const canonical = customerOrderPath(defaultLanguage, page.language);
-        if (query || canonical !== pathname) return redirect(canonical);
+        const target = collectionDestination(page, availability, departments);
+        if (!target) return c.notFound();
+        if (query || target.canonical !== pathname) return redirect(target.canonical);
+        selected = target.selected;
       }
       if (write) {
         if (method !== "POST")
@@ -768,12 +772,12 @@ export function createCustomerMenuApp(
             "no-store",
           );
         }
-        if (collect || table) {
+        if ((collect && (!page?.ordering || selected)) || table) {
           const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect);
           if (!snapshot) return c.notFound();
           const environment = await view.ordering!.environment?.();
           const order = !table
-            ? { place: "collect", label: "Collection" }
+            ? { place: "collect", label: "Collection", departmentId: selected?.departmentId }
             : {
                 place: table.zoneId,
                 label: table.visitor!.label,
@@ -795,8 +799,9 @@ export function createCustomerMenuApp(
             ? reply(JSON.stringify(snapshot), "application/json", SHORT_CACHE)
             : c.json({ error: { code: "menu.not_current", params: {} } }, 404);
         }
-        const snapshot = await (collectionLive ?? live!)();
-        return reply(JSON.stringify(snapshot), "application/json", "public, max-age=5");
+        const read = collectionLive ?? live;
+        if (read)
+          return reply(JSON.stringify(await read()), "application/json", "public, max-age=5");
       }
       if (asset !== undefined) {
         const bytes = await readFile(join(root, asset));
@@ -824,7 +829,9 @@ export function createCustomerMenuApp(
       if (!defaultLanguage) return c.notFound();
       const language = page.language ?? defaultLanguage;
       if (address === undefined) {
-        const entries = [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
+        const entries = page.ordering
+          ? []
+          : [...menus.values()].flatMap((snapshots) => snapshots.get(language) ?? []);
         const first = entries[0];
         if (availability ? !availability.languages.includes(language) : !first) return c.notFound();
         if (query) return redirect(pathname);
@@ -839,6 +846,8 @@ export function createCustomerMenuApp(
           venueName,
           venueAddress,
           availability ? cloudOrigin : undefined,
+          departments,
+          page.ordering,
         );
         // Cloud reaches the box by its private staff name.
         const origin =

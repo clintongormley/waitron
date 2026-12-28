@@ -701,6 +701,7 @@ export {
   type CustomerMenuSettings,
 } from "./menu-document/customer-menu-print.js";
 export {
+  collectionAddressWord,
   customerOrderPath,
   customerMenuPath,
   parseCustomerMenuPath,

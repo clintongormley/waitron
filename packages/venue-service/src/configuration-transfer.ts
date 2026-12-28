@@ -1,3 +1,4 @@
+import { fillImportedCollectionAddresses } from "./collection-management.js";
 import { isRecord } from "./request-keys.js";
 import { sql } from "drizzle-orm";
 import { getCountryPack } from "@waitron/country-packs";
@@ -712,6 +713,7 @@ export const VENUE_SERVICE_CONFIGURATION_TRANSFER = {
   ],
   validate: validateVenueServiceConfiguration,
   afterImport: async (tx: Transaction): Promise<void> => {
+    await fillImportedCollectionAddresses(tx);
     await tx.run(sql`delete from routing_cell_periods where id in (
       select line.id from routing_cell_periods line
       join routing_cells cell on cell.id = line.cell_id

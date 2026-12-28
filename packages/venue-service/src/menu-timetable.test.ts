@@ -7,7 +7,8 @@ import { COLLECTION_SETTINGS, collectionChoice } from "./collection-settings.js"
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
-import { readSettings, VENUE_SETTINGS } from "@waitron/db";
+import { VENUE_SERVICE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
+import { departments, replaceTransferredSettings, readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedPerson, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
@@ -188,6 +189,58 @@ describe("deleting a period menu", () => {
     });
   });
 
+  it("saves distinct links for names that give the same address when the second counter opens", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      await tx.update(departments).set({ name: "R\u00e9d Door" }).where(eq(departments.id, v.deli));
+      await tx
+        .update(departments)
+        .set({ name: "Red Door!" })
+        .where(eq(departments.id, v.restaurant));
+      await collect(tx, v, "deli");
+      const { doc } = await collectionChoice(tx, v.deli);
+      expect(doc.address).toBeUndefined();
+      const saved = await saveCollectionSettings(
+        tx,
+        {
+          doc: { ...doc, zoneId: v.bar },
+          personId: "person-1",
+          expectedRevision: 1,
+        },
+        v.restaurant,
+      );
+      const result = await readSettings(tx, COLLECTION_SETTINGS);
+      expect(result.revision).toBe(2);
+      expect(saved.doc.address).toBe(result.doc[v.restaurant]!.address);
+      expect(
+        Object.values(result.doc)
+          .map((entry) => entry.address)
+          .sort(),
+      ).toEqual(["red-door", "red-door-2"]);
+    });
+  });
+
+  it("gives imported counters links even when a department name contains only emoji", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
+      await tx.update(departments).set({ name: "🍲" }).where(eq(departments.id, v.deli));
+      const defaults = (await collectionChoice(tx)).doc;
+      const incoming = {
+        [v.deli]: { ...defaults, enabled: true, zoneId: v.counter },
+        [v.restaurant]: { ...defaults, enabled: true, zoneId: v.bar },
+      };
+      await replaceTransferredSettings(
+        tx,
+        [COLLECTION_SETTINGS],
+        new Map([["collection", incoming]]),
+      );
+      await VENUE_SERVICE_CONFIGURATION_TRANSFER.afterImport(tx);
+      expect((await collectionChoice(tx, v.deli)).doc.address).toMatch(/^[0-9]+$/);
+      expect((await collectionChoice(tx, v.restaurant)).doc.address).toBe("restaurant");
+    });
+  });
+
   it("keeps each department's counter and refuses a counter across departments", async () => {
     const v = await venue();
     await scoped(async (tx) => {
@@ -208,7 +261,7 @@ describe("deleting a period menu", () => {
         params: { field: "zoneId" },
       });
       await save(v.bar);
-      expect((await collectionChoice(tx, v.deli)).doc).toEqual(deli.doc);
+      expect((await collectionChoice(tx, v.deli)).doc).toEqual({ ...deli.doc, address: "deli" });
       expect((await collectionChoice(tx, v.restaurant)).doc).toMatchObject({
         zoneId: v.bar,
         limit: 3,
@@ -222,7 +275,7 @@ describe("deleting a period menu", () => {
       });
       await clearServiceDeleteSettings(tx, [v.counter], v.deli);
       expect((await readSettings(tx, COLLECTION_SETTINGS)).doc).toEqual({
-        [v.restaurant]: { ...deli.doc, zoneId: v.bar, limit: 3 },
+        [v.restaurant]: { ...deli.doc, address: "restaurant", zoneId: v.bar, limit: 3 },
       });
     });
   });
