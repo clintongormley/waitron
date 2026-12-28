@@ -427,7 +427,7 @@ export function downloadForm(
     shown[field] ? `${field === firstError ? " autofocus" : ""} aria-invalid="true"` : "";
   const code = shown.askCode
     ? `<p><label for="old-box-data-totp">${escapeHtml(words.totp)} <span class="required">*</span></label></p>
-<p>${codeInput("old-box-data-totp", shown.totp === false ? " autofocus" : invalid("totp"), true)}</p>\n`
+<p>${codeInput("old-box-data-totp", invalid("totp"), true)}</p>\n`
     : "";
   const bottom =
     shown.message === undefined ? "" : `${formLine(shown.message, "old-box-data-message")}\n`;
@@ -447,7 +447,7 @@ ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passke
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 <p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(invalid("password"), "old-box-data-password")}</p>
+<p>${passwordInput(shown.totp === false ? " autofocus" : invalid("password"), "old-box-data-password")}</p>
 ${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;

@@ -159,7 +159,7 @@ function formSection(
   const checked = (on: boolean) => (on ? " checked" : "");
   const code = view.askCode
     ? `<p><label for="carry-on-totp">${escapeHtml(words.totp)} <span class="required">*</span></label></p>
-<p>${codeInput("carry-on-totp", ' aria-required="true"' + (view.promptCode ? " autofocus" : invalid("totp")))}</p>
+<p>${codeInput("carry-on-totp", ' aria-required="true"' + invalid("totp"))}</p>
 <p><label for="carry-on-recovery-code">${escapeHtml(words.recoveryCode)}</label></p>
 <p><input type="text" id="carry-on-recovery-code" name="recoveryCode" autocomplete="off"${view.missing.includes("totp") ? ' aria-invalid="true"' : ""}></p>
 `
@@ -184,7 +184,7 @@ function formSection(
 <p><label for="carry-on-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("carry-on-email", view.email, invalid("email"), false)}</p>
 <p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${invalid("password")}></p>
+<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${view.promptCode ? " autofocus" : invalid("password")}></p>
 ${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
@@ -193,15 +193,24 @@ ${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
   const required = [...form.querySelectorAll('[aria-required=true]:not([name=totp])')];
   const codes = [form.elements.totp, form.elements.recoveryCode].filter(Boolean);
   const filled = (field) => (field.type === "checkbox" ? field.checked : field.value.trim() !== "");
-  const invalid = form.querySelector('[aria-invalid="true"]');
+  let attempted = !!form.querySelector('[aria-invalid="true"]');
   const update = () => {
-    if (!invalid) return;
+    if (!attempted) return;
     const needsCode = codes.length > 0 && !codes.some(filled);
     for (const field of required) field.ariaInvalid = filled(field) ? null : "true";
     for (const field of codes) field.ariaInvalid = needsCode ? "true" : null;
     const ready = required.every(filled) && !needsCode;
     for (const button of form.querySelectorAll("button")) button.disabled = !ready;
   };
+  form.addEventListener("submit", event => {
+    attempted = true;
+    update();
+    const first = form.querySelector('[aria-invalid=true]');
+    if (!first) return;
+    event.preventDefault();
+    form.querySelector("#carry-on-message")?.remove();
+    first.focus();
+  });
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   update();

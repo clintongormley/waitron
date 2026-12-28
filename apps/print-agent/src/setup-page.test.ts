@@ -433,13 +433,17 @@ describe("createSetupApp — mutations", () => {
     const response = await request(
       createSetupApp(deps()),
       "/setup",
-      { method: "POST", body: new URLSearchParams({ serverUrl: "  " }) },
+      { method: "POST", body: new URLSearchParams({ serverUrl: "  ", name: "Kitchen & bar" }) },
       "192.168.20.5",
     );
     expect(response.status).toBe(400);
     const html = await response.text();
     expect(html).toMatch(/<form[^>]*action="\/setup"[^>]* novalidate/);
     expect(html).toMatch(/<input id="serverUrl"[^>]* required autofocus aria-invalid="true">/);
+    expect(html).toContain('value="Kitchen &amp; bar"');
+    expect(html).toMatch(
+      /<label for="serverUrl"[^>]*>[^<]+<span class="required" aria-hidden="true">\*<\/span>/,
+    );
     expect(html).not.toContain('id="serverUrl-error"');
     expect(html).not.toContain("Enter the box's address, starting with https://");
   });
@@ -473,6 +477,7 @@ describe("createSetupApp — mutations", () => {
     const invalidAddress = await bad.text();
     expect(invalidAddress).toContain("Enter the box's address, starting with https://");
     expect(invalidAddress).toContain('value="ftp://box.test"');
+    expect(invalidAddress).toContain('value="Barra"');
 
     const malformed = await request(
       app,

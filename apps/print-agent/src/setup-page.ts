@@ -164,7 +164,7 @@ form { max-inline-size: var(--wt-form-max-width); }
 label { display: block; margin: var(--wt-space-4) 0 var(--wt-space-1); font-size: var(--wt-font-size-sm); color: var(--wt-color-text-muted); }
 input { box-sizing: border-box; inline-size: 100%; min-height: var(--wt-tap-min); padding: var(--wt-space-2) var(--wt-space-3); border: 0; border-radius: var(--wt-radius-md) var(--wt-radius-md) 0 0; background: var(--wt-color-field-fill); color: var(--wt-color-field-value); box-shadow: inset 0 calc(-1 * var(--wt-field-line-width)) 0 var(--wt-color-field-underline); font: inherit; font-size: var(--wt-text-control-font-size); }
 input::placeholder { color: var(--wt-color-text-muted); opacity: 1; }
-label:has(+ input[aria-invalid="true"]) { color: var(--wt-color-danger); }
+label .required, label:has(+ input[aria-invalid="true"]) { color: var(--wt-color-danger); }
 input[aria-invalid="true"] { box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger); }
 @media (pointer: fine) { input { font-size: var(--wt-field-text-font-size-fine); } }
 input:focus-visible, button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
@@ -251,8 +251,8 @@ function formCard(
   words: SetupPageWords,
   invalid = false,
   line = "",
+  name = deps.defaultName,
 ): string {
-  const name = escapeHtml(deps.defaultName);
   if (deps.envLocked) {
     return `<p>${words.addressFixed}</p>
 <dl><dt lang="${words.lang}">${words.addressLabel}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>${line}`;
@@ -260,11 +260,11 @@ function formCard(
   const explain = invalid && savedUrl !== "";
   return `<p>${words.addressPrompt}</p>${line}
 <form method="post" action="/setup" novalidate>
-  <label for="serverUrl" lang="${words.lang}">${words.addressLabel}</label>
+  <label for="serverUrl" lang="${words.lang}">${words.addressLabel} <span class="required" aria-hidden="true">*</span></label>
   <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${invalid ? ' autofocus aria-invalid="true"' : ""}${explain ? ' aria-describedby="serverUrl-error"' : ""}>
   ${explain ? `<p id="serverUrl-error">${words.invalidAddress}</p>` : ""}
   <label for="name">${words.name}</label>
-  <input id="name" name="name" type="text" value="${name}">
+  <input id="name" name="name" type="text" value="${escapeHtml(name)}">
   <button type="submit">${words.save}</button>
 </form>`;
 }
@@ -416,7 +416,8 @@ export function createSetupApp(deps: SetupDeps): Hono {
     if (origin === null) {
       return c.html(
         layout(
-          formCard(deps, rawUrl, words, true) + bluetoothCard(deps.bluetooth?.(), words),
+          formCard(deps, rawUrl, words, true, "", rawName) +
+            bluetoothCard(deps.bluetooth?.(), words),
           words,
         ),
         400,

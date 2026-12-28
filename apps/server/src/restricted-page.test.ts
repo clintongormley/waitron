@@ -1374,9 +1374,8 @@ describe("the restricted page's download section", () => {
         "<button",
       ]);
       expect(markup(drawn)).not.toContain('role="alert"');
-      expect(drawn).toMatch(
-        /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus>/,
-      );
+      expect(drawn).toMatch(/<input type="text" id="old-box-data-totp" name="totp"[^>]* required>/);
+      expect(drawn).toMatch(/id="old-box-data-password"[^>]* autofocus>/);
       expect(drawn).toContain('value="owner@example.test"');
       expect(drawn).not.toContain('id="old-box-data-message"');
     },

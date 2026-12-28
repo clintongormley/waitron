@@ -219,7 +219,6 @@ it("downloads the workbook from the passkey button, at this box's own name", asy
   await expect.poll(() => button.isEnabled()).toBe(true);
 });
 
-/** Submits the password form without the code an enrolled authenticator needs, marking its field. */
 async function drawCodeRefusal(): Promise<void> {
   await enrolAuthenticator(suite.db, personId, TOTP_KEY_RING);
   await page.goto(ownPage());
@@ -227,7 +226,7 @@ async function drawCodeRefusal(): Promise<void> {
   await page.fill("#old-box-data-password", "correct horse");
   await Promise.all([page.waitForURL("**/old-box-data"), page.click("button[type=submit]")]);
   const code = page.locator("#old-box-data-totp");
-  await expect.poll(() => page.locator("#old-box-data-totp:focus").count()).toBe(1);
+  await expect.poll(() => page.locator("#old-box-data-password:focus").count()).toBe(1);
   expect(await code.getAttribute("aria-invalid")).toBeNull();
   expect(await page.locator("#old-box-data-totp-error").count()).toBe(0);
   await page.fill("#old-box-data-password", "correct horse");

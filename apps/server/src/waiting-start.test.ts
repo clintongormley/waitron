@@ -1093,7 +1093,8 @@ describe("the waiting start", () => {
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toMatch(/name="totp"[^>]*autofocus>/);
+      expect(askedPage).toMatch(/name="password"[^>]*autofocus>/);
+      expect(askedPage).not.toMatch(/name="totp"[^>]*autofocus/);
       expect(askedPage).toContain('name="recoveryCode"');
       expect(askedPage).not.toMatch(
         /<input[^>]*aria-invalid|carry-on-totp-error|id="carry-on-message"/,
@@ -1227,7 +1228,9 @@ describe("the waiting start", () => {
         await tab.route("https://box.test/", async (route) =>
           route.fulfill({ contentType: "text/html", body: await page() }),
         );
+        let posts = 0;
         await tab.route("https://box.test/carry-on", async (route) => {
+          posts++;
           const answer = await post(
             Object.fromEntries(new URLSearchParams(route.request().postData() ?? "")),
           );
@@ -1239,14 +1242,23 @@ describe("the waiting start", () => {
         });
         await tab.goto("https://box.test/");
         expect(await action.isEnabled()).toBe(true);
-        const [refused] = await Promise.all([
-          tab.waitForResponse("https://box.test/carry-on", { timeout: 3000 }),
-          action.click({ timeout: 3000 }),
-        ]);
-        expect(refused.status()).toBe(400);
+        if (javaScriptEnabled) {
+          await tab.locator("#carry-on-password").fill(ADMIN.password);
+          await action.click();
+          expect(await tab.locator("#carry-on-password").inputValue()).toBe(ADMIN.password);
+          expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+          await tab.locator("#carry-on-password").fill("");
+        } else {
+          const [refused] = await Promise.all([
+            tab.waitForResponse("https://box.test/carry-on", { timeout: 3000 }),
+            action.click({ timeout: 3000 }),
+          ]);
+          expect(refused.status()).toBe(400);
+        }
         expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(4);
         expect(await tab.locator("#carry-on [id$=-error]").count()).toBe(0);
-        expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        if (!javaScriptEnabled) expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        expect(posts).toBe(javaScriptEnabled ? 0 : 1);
         const tick = tab.locator("#carry-on-switched-off");
         expect(await tick.evaluate((n) => getComputedStyle(n.parentElement!).color)).toBe(
           "rgb(179, 38, 30)",
