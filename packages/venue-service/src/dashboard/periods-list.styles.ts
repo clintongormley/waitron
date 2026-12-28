@@ -42,6 +42,10 @@ export const periodsListStyles = css`
     min-width: 0;
     max-width: 100%;
   }
+  h2 {
+    margin: var(--wt-space-2) 0 0;
+    overflow-wrap: anywhere;
+  }
   h1 {
     margin: 0;
     overflow-wrap: anywhere;

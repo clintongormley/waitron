@@ -250,7 +250,7 @@ export class PeriodEditing implements ReactiveController {
     ...args: Parameters<OpeningHoursApi["watchLastOrderChoices"]>
   ) => this.options.api().watchLastOrderChoices(...args);
 
-  render(): unknown {
+  render(inDepartment = false): unknown {
     const editor = this.editor;
     if (!editor) return nothing;
     const model = this.options.model();
@@ -265,7 +265,7 @@ export class PeriodEditing implements ReactiveController {
         .page=${this.options.page ?? false}
         .period=${editor.period}
         .departmentId=${department?.id ?? ""}
-        .departmentName=${department?.name ?? ""}
+        .departmentName=${inDepartment ? "" : (department?.name ?? "")}
         .colourUsers=${colours.colourUsers}
         .departments=${colours.departments}
         .collectionDepartmentId=${collection.available ? model.collectionDepartmentId : null}

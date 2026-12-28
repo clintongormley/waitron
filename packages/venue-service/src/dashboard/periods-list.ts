@@ -609,6 +609,11 @@ export class PeriodsList extends LitElement {
             } satisfies DataTableColumn<PeriodRow>,
           ]),
     ];
+    const heading = this.address
+      ? this.address === "new"
+        ? t("period.add")
+        : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name
+      : t("period.title");
     const intro = html`<p class="intro">
       ${t(this.readOnly ? "period.viewer_calendar_before" : "period.calendar_before")}<a
         href=${hoursPath()}
@@ -632,14 +637,12 @@ export class PeriodsList extends LitElement {
                             void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
                           }}
                           >${t("period.title")}</a
-                        ><span aria-hidden="true"> ›</span>
+                        >${scoped ? nothing : html`<span aria-hidden="true"> ›</span>`}
                       </nav>`
                     : nothing
                 }
                 <div class="title">
-                  <h1>
-                    ${this.address ? (this.address === "new" ? t("period.add") : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name) : t("period.title")}
-                  </h1>
+                  ${scoped ? html`<h2>${heading}</h2>` : html`<h1>${heading}</h1>`}
                   ${
                     this.address
                       ? nothing
@@ -722,7 +725,7 @@ export class PeriodsList extends LitElement {
           >${this.#renderLinkRefusal()}</wt-data-table
         >
       </div>
-      ${model && !this.readOnly ? this.periods.render() : nothing} ${deletion}`;
+      ${model && !this.readOnly ? this.periods.render(scoped) : nothing} ${deletion}`;
   }
 
   /** Closes the delete dialog once its period is gone, else reads what deleting it changes again

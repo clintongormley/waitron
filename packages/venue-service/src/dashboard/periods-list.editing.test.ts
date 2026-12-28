@@ -809,6 +809,9 @@ it("lists and creates periods only in the open department", async () => {
   expect(editRow(el, "p3").getAttribute("href")).toBe(`${tab}/period/p3`);
   const dialog = await edit(el);
   expect(el.shadowRoot!.querySelector("a.parent")!.getAttribute("href")).toBe(tab);
+  expect(el.shadowRoot!.querySelector("nav")!.textContent!.trim()).toBe("Periods");
+  expect(el.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Add period");
+  expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
   expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
   await change(dialog, "name", "Dinner");
   await change(dialog, "menuId", "lunch");
