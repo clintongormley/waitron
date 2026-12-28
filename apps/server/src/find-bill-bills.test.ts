@@ -348,8 +348,12 @@ describe("Find Bills SQL paging", () => {
 
   it("prices unsent tables with one service read per zone on each Open refresh", async () => {
     const other = await inTx(venue, async (tx) => {
-      const department = await createDepartment(tx, { name: "Garden", orderStart: "table" });
-      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      const department = await createDepartment(tx, { name: "Garden" });
+      const zone = await createServiceZone(tx, {
+        name: "Outside",
+        departmentId: department.id,
+        orderStart: "table",
+      });
       await offerProducts(tx, { zone: { zoneId: zone.id }, orderStart: "table" });
       return zone.id;
     });
