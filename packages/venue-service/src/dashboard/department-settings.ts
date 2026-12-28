@@ -103,6 +103,11 @@ const fieldTab: Record<Field, DepartmentTab> = {
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
 };
+export function diningTab(tabs: DepartmentTab[]) {
+  return tabs.includes("service") ? "service" : "details";
+}
+const tabFor = (field: Field, tabs: DepartmentTab[]) =>
+  field === "dining" ? diningTab(tabs) : fieldTab[field];
 export const departmentFields = (
   [
     ["name", "venue.name"],
@@ -364,7 +369,9 @@ export class DepartmentSettings extends LitElement {
     this.emit("department-tab-change", { tab, replace });
   }
   private showFirstInvalid(
-    marked = new Set(Object.keys(this.shownErrors).map((field) => fieldTab[field as Field])),
+    marked = new Set(
+      Object.keys(this.shownErrors).map((field) => tabFor(field as Field, this.offeredTabs)),
+    ),
   ) {
     const first = this.offeredTabs.find((tab) => marked.has(tab));
     if (first && first !== this.tab) this.selectTab(first, true);
@@ -554,7 +561,7 @@ export class DepartmentSettings extends LitElement {
             : field === "name" || field === "tradingName"
               ? draft[field].trim() === baseline[field].trim()
               : draft[field] === baseline[field];
-        if (untouched || !offered.includes(fieldTab[field])) {
+        if (untouched || !offered.includes(tabFor(field, offered))) {
           Object.assign(draft, { [field]: source[field] });
           Object.assign(baseline, { [field]: source[field] });
         }
@@ -674,7 +681,7 @@ export class DepartmentSettings extends LitElement {
         : {}),
     };
   }
-  private get showsDining() {
+  private get showsDiningStart() {
     return !!this.model?.takeawayVat && this.offeredTabs.includes("service");
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
@@ -685,7 +692,8 @@ export class DepartmentSettings extends LitElement {
       .filter(
         ({ name, requiresTakeawayVat, requiresDescription }) =>
           !requiresDescription &&
-          (!requiresTakeawayVat || this.showsDining) &&
+          (!requiresTakeawayVat ||
+            (name === "dining" ? this.model?.takeawayVat : this.showsDiningStart)) &&
           (fieldTab[name] !== "transfers" || this.draft?.transfers),
       )
       .map(({ name }) => name);
@@ -747,8 +755,9 @@ export class DepartmentSettings extends LitElement {
       ? rest
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
     if (changes.length) submitted.zones = changes.map((change) => change.input);
-    if (!this.showsDining) delete submitted.dining;
-    if (!this.showsDining || submitted.dining !== "till_choice") delete submitted.diningStartsAs;
+    if (!this.model?.takeawayVat) delete submitted.dining;
+    if (!this.showsDiningStart || submitted.dining !== "till_choice")
+      delete submitted.diningStartsAs;
     const description =
       operationDescription !== undefined &&
       operationDescription !== this.baseline!.operationDescription
@@ -968,10 +977,26 @@ export class DepartmentSettings extends LitElement {
       disabled = !row.active;
     const serviceErrors: Partial<Record<keyof ServiceSettingsValue, string>> = {};
     for (const field of SERVICE_FIELDS) if (errors[field]) serviceErrors[field] = errors[field];
-    const marked = new Set(Object.keys(errors).map((field) => fieldTab[field as Field]));
+    const marked = new Set(
+      Object.keys(errors).map((field) => tabFor(field as Field, this.offeredTabs)),
+    );
     if (this.zoneError) marked.add(this.zoneErrorTab);
     if (this.receipt?.invalid) marked.add("receipt");
     const offered = this.offeredTabs;
+    const counter = diningTab(offered) === "service";
+    const serviceFields = html`<dashboard-service-settings-fields
+      .value=${{ ...draft }}
+      .errors=${serviceErrors}
+      .takeawayVat=${!!this.model?.takeawayVat}
+      .only=${counter ? undefined : "dining"}
+      ?disabled=${disabled}
+      @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
+        e.stopPropagation();
+        for (const field of this.model?.takeawayVat ? SERVICE_FIELDS : POLICY_FIELDS)
+          if (this.draft![field] !== e.detail.value[field])
+            this.changed(field, e.detail.value[field]);
+      }}
+    ></dashboard-service-settings-fields>`;
     const tabs: TabItem[] = offered.map((key) => ({
       key,
       label:
@@ -1074,6 +1099,7 @@ export class DepartmentSettings extends LitElement {
                   }}
                 ></department-zone-rows>`
           }
+          ${!counter && this.model?.takeawayVat ? serviceFields : nothing}
           <section aria-label=${t("venue.courses_and_kitchen")}>
             <h2>${t("venue.courses_and_kitchen")}</h2>
             <div>
@@ -1096,18 +1122,7 @@ export class DepartmentSettings extends LitElement {
         </div>
         <div class="panel" slot="service" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.department_tab.service")}>
-            <dashboard-service-settings-fields
-              .value=${{ ...draft }}
-              .errors=${serviceErrors}
-              .takeawayVat=${this.showsDining}
-              ?disabled=${disabled}
-              @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
-                e.stopPropagation();
-                for (const field of this.showsDining ? SERVICE_FIELDS : POLICY_FIELDS)
-                  if (this.draft![field] !== e.detail.value[field])
-                    this.changed(field, e.detail.value[field]);
-              }}
-            ></dashboard-service-settings-fields>
+            ${counter ? serviceFields : nothing}
           </section>
           ${this.counterZones(draft)}
         </div>

@@ -1721,8 +1721,8 @@ Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departa
 
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
-Si la comida para llevar tiene otro IVA, abre **Servicio en mostrador** en el departamento. En
-**Los pedidos son**, elige **Para tomar aquí**, **Para llevar** o **Preguntar**. Con
+Si la comida para llevar tiene otro IVA, abre **Servicio en mostrador** en el departamento.
+Si no hay mostrador, abre **Datos**. En **Los pedidos son**, elige **Para tomar aquí**, **Para llevar** o **Preguntar**. Con
 **Preguntar**, el personal elige en cada pedido. En **Empieza como**, indica la opción habitual
 del mostrador. Los pedidos abiertos conservan su opción.
 

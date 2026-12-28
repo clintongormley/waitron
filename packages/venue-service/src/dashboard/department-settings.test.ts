@@ -1952,7 +1952,7 @@ it("draws a department's stored way of selling", async () => {
   expect(diningBox(el, "diningStartsAs")).toBeNull();
 });
 
-it("omits both dining choices when the only counter belongs to another department", async () => {
+it("shows only Orders are for when the only counter belongs to another department", async () => {
   const view = structuredClone(model);
   view.takeawayVat = true;
   view.zones = view.zones.filter((zone) => zone.id !== "z1");
@@ -1963,13 +1963,34 @@ it("omits both dining choices when the only counter belongs to another departmen
   });
   const { el, writes } = await mount(view);
   expect(el.offeredTabs).not.toContain("service");
-  expect.soft(diningBox(el, "dining")).toBeNull();
+  expect(
+    el.shadowRoot!.querySelector("[slot=details] dashboard-service-settings-fields"),
+  ).toBeTruthy();
+  expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
   expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");
   save(el).click();
   await expect.poll(() => writes.length).toBe(1);
-  expect(writes[0]!.body).not.toHaveProperty("dining");
+  expect(writes[0]!.body).toHaveProperty("dining", "till_choice");
   expect(writes[0]!.body).not.toHaveProperty("diningStartsAs");
+});
+
+it("keeps an edited dining choice through refresh and shows its refusal on Details without a counter", async () => {
+  const view = structuredClone(model);
+  view.takeawayVat = true;
+  view.zones = view.zones.filter((zone) => zone.id !== "z1");
+  const { el, writes } = await mount(view, {
+    code: "management.request_invalid",
+    params: { field: "dining" },
+  });
+  await chooseDining(el, "dining", "takeaway");
+  el.model = structuredClone(view);
+  await el.updateComplete;
+  await selectDepartmentTab(el, "tables");
+  save(el).click();
+  await expect.poll(() => diningBox(el, "dining")?.error).toBe("This value was not accepted.");
+  expect(el.tab).toBe("details");
+  expect(writes[0]!.body).toHaveProperty("dining", "takeaway");
 });
 
 it("without takeaway VAT draws neither choice and a save names neither", async () => {

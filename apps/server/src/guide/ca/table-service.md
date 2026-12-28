@@ -1655,8 +1655,8 @@ Conserves els canvis a les altres pestanyes.
 
 ## Ven menjar per menjar aquí o per emportar {#eat-here-or-take-away}
 
-Si el menjar per emportar té un IVA diferent, obre **Servei de taulell** al departament. A **Les
-comandes són**, tria **Per menjar aquí**, **Per emportar** o **Pregunta**. Amb
+Si el menjar per emportar té un IVA diferent, obre **Servei de taulell** al departament.
+Si no hi ha taulell, obre **Detalls**. A **Les comandes són**, tria **Per menjar aquí**, **Per emportar** o **Pregunta**. Amb
 **Pregunta**, el personal tria a cada comanda. A **Opció inicial**, indica l’opció habitual del
 taulell. Les comandes obertes conserven la seva opció.
 

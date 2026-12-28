@@ -47,7 +47,7 @@ export class ServiceSettingsFields extends LitElement {
   @property({ attribute: false }) follows?: ServiceSettingsValue;
   @property({ attribute: false }) errors: Partial<Record<Field, string>> = {};
   @property({ type: Boolean }) disabled = false;
-  @property({ attribute: false }) only?: "counter" | "service";
+  @property({ attribute: false }) only?: "counter" | "service" | "dining";
   @property({ attribute: false }) takeawayVat = false;
 
   #change<K extends Field>(event: Event, field: K, value: ServiceSettingsValue[K]) {
@@ -91,7 +91,7 @@ export class ServiceSettingsFields extends LitElement {
       { value: "till_choice", label: t("venue.dining_till_choice") },
     ])}
     ${
-      this.value.dining === "till_choice"
+      this.only !== "dining" && this.value.dining === "till_choice"
         ? this.#choice("diningStartsAs", t("venue.dining_starts_as"), [
             { value: "eat_in", label: t("venue.dining_eat_in") },
             { value: "takeaway", label: t("venue.dining_takeaway") },
@@ -141,6 +141,7 @@ export class ServiceSettingsFields extends LitElement {
   }
 
   override render() {
+    if (this.only === "dining") return this.#selling();
     return html`
       ${this.only === "counter" || this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
       ${this.#selling()} ${this.only === "service" ? nothing : this.#counterChoices()}
