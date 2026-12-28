@@ -476,16 +476,15 @@ describe("till-floor-screen", () => {
     }
   });
 
-  it("orders the chooser rooms by displayOrder", async () => {
+  it("orders the chooser rooms by name", async () => {
     const { el } = await mount({
       zones: [
-        zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
+        zone({ id: "z2", name: "Terrace", displayOrder: -1 }),
         zone({ id: "z1", name: "Dining room", displayOrder: 0 }),
       ],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
     const tabs = (await floorRooms(el)).map((row) => row.dataset.floorOverviewZone);
-    // Dining room (displayOrder 0) precedes Terrace (displayOrder 1) regardless of array order.
     expect(tabs).toEqual(["z1", "z2"]);
   });
 
@@ -573,7 +572,7 @@ describe("closed floor zones", () => {
       const { el } = await mount({
         zones: [
           zone({ name: "Terrace", closed: true }),
-          zone({ id: "z2", name: "Room", displayOrder: 1 }),
+          zone({ id: "z2", name: "Upstairs", displayOrder: 1 }),
         ],
         canChangeToday: true,
       });

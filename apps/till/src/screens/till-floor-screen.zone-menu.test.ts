@@ -138,6 +138,7 @@ afterEach(async () => {
 describe("till-floor-screen: the zone menu", () => {
   it("keeps plan actions unavailable while the zone is stale", async () => {
     const el = await mount();
+    await showZone(el, "z1");
     el.offlineAt = Date.now();
     await el.updateComplete;
     const menu = menuOf(el)!;
@@ -245,6 +246,7 @@ describe("till-floor-screen: the zone menu", () => {
   it("sends nothing and re-reads nothing without an api", async () => {
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
       zones,
+      selectedZoneId: "z1",
       tables: terraceTables,
       canChangeToday: true,
     });
@@ -329,6 +331,7 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
     await page.viewport(width, 844);
     expect(innerWidth).toBe(width);
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      selectedZoneId: inside.id,
       zones: over.zones ?? [inside, zones[1]!],
       tables: [...terraceTables, ...barTables],
       api: (over.api ?? stubApi()) as unknown as TillApi,

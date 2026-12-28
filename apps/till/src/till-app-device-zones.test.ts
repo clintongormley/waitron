@@ -84,7 +84,7 @@ const zones: DeviceZoneSelection["zones"] = [
   },
   {
     id: "garden",
-    name: "Garden",
+    name: "Winter Garden",
     departmentId: "department",
     departmentName: "Restaurant",
     serviceMode: "table_tab",
@@ -4819,7 +4819,7 @@ describe("a handheld's zones", () => {
         moveBill.mockRejectedValueOnce({
           code: "service_zone.closed",
           zoneId: zone,
-          closedZoneName: "Garden",
+          closedZoneName: "Winter Garden",
           closesAt: "22:00",
         });
       moveBill.mockImplementationOnce(async (_id, _to, _rev, { placement }) => {
@@ -5326,7 +5326,7 @@ describe("a handheld's zones", () => {
     expect(counter(el)).toBeNull();
   });
 
-  it("keeps the till's starting room when two rooms have the same display order", async () => {
+  it("keeps the till's starting room when it comes last by name", async () => {
     const chosen = selection(["garden", "room"], "garden", false);
     const { el } = await mount({ ...chosen, zones: [zones[3]!, zones[2]!] });
     expect(await activeTab(el)).toBe("garden");
@@ -6978,7 +6978,7 @@ describe("a handheld's zones", () => {
         accept.mockRejectedValueOnce({
           code: "service_zone.closed",
           zoneId: "garden",
-          closedZoneName: "Garden",
+          closedZoneName: "Winter Garden",
           closesAt: "22:00",
         });
       const { el } = await mountHandheld(
@@ -7063,7 +7063,7 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("incoming-1", choice, options));
       if (closed) {
         const dialog = () => el.shadowRoot!.querySelector("till-late-send-dialog");
-        await vi.waitFor(() => expect(dialog()?.closedZone?.closedZoneName).toBe("Garden"));
+        await vi.waitFor(() => expect(dialog()?.closedZone?.closedZoneName).toBe("Winter Garden"));
         dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!.click();
         const confirmed = { ...choice, closedZoneId: "garden" };
         await vi.waitFor(() =>
@@ -7220,7 +7220,7 @@ describe("a handheld's zones", () => {
       expect(floor(el).allZones).toBe(true);
       expect(floor(el).hasAttribute("data-floor-job-list")).toBe(false);
       expect(cards()[0]).toHaveAttribute("data-mark", "ready");
-      expect(cards()[1]).toHaveProperty("label", "Garden · Closed");
+      expect(cards()[1]).toHaveProperty("label", "Winter Garden · Closed");
       await page.viewport(1280, 760);
       expect(root.querySelector("[data-floor-overview] wt-floor-map")).toBeNull();
 
@@ -7304,7 +7304,7 @@ describe("a handheld's zones", () => {
         await onReadyFloor(el);
         const shown = () => floor(el).shadowRoot!.querySelector<HTMLElement>(".screen")!.innerText;
         expect(shown()).toContain("Room");
-        expect(shown()).not.toContain("Garden");
+        expect(shown()).not.toContain("Winter Garden");
         const overview = await allZones(el);
         const mark = () => overview.querySelector('[data-floor-overview-zone="garden"]');
         await vi.waitFor(() => expect(mark()).toHaveProperty("hint", "Collect 8 min ago"));
@@ -7322,7 +7322,7 @@ describe("a handheld's zones", () => {
         await userEvent.click(mark()!);
         expect(await activeTab(el)).toBe("garden");
         await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
-        await vi.waitFor(() => expect(shown()).toContain("Garden"));
+        await vi.waitFor(() => expect(shown()).toContain("Winter Garden"));
         expect(shown()).not.toContain("Room");
       } finally {
         vi.useRealTimers();
@@ -7380,7 +7380,7 @@ describe("a handheld's zones", () => {
       expect(shellRoot.querySelector("header.head")).toBeNull();
       expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
       expect([...scroller.children]).toEqual([list]);
-      expect(list.textContent).not.toContain("Garden");
+      expect(list.textContent).not.toContain("Winter Garden");
       const readyShape = () => map.shadowRoot!.querySelector('[part="shape"][data-fill="ready"]');
       await vi.waitFor(() => expect(readyShape()).not.toBeNull());
 

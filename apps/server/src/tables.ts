@@ -64,7 +64,7 @@ export async function listZones(
     })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(floorZones.displayOrder);
+    .orderBy(floorZones.name, floorZones.id);
 }
 
 export async function updateZone(

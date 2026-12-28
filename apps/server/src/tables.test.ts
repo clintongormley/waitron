@@ -140,18 +140,19 @@ describe("a joined table's parts", () => {
 });
 
 describe("zone CRUD", () => {
-  it("creates, lists (ordered by display_order, active-only), renames, deactivates a zone", async () => {
+  it("lists active zones by name and moves a renamed zone into place", async () => {
     await setupVenue();
-    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 1 }));
     await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 0 }));
-    // Ordered by display_order: Terrace (0) before Dining room (1).
+    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 1 }));
+    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
+      "Dining room",
+      "Terrace",
+    ]);
+    await asApp((tx) => updateZone(tx, id, { name: "Upstairs" }));
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
       "Terrace",
-      "Dining room",
+      "Upstairs",
     ]);
-    await asApp((tx) => updateZone(tx, id, { name: "Lounge", displayOrder: 2 }));
-    // Renamed and reordered (Terrace 0, Lounge 2), both still active.
-    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Terrace", "Lounge"]);
     await asApp(async (tx) =>
       tx.execute(sql`update floor_zones set active = false where id = ${id}`),
     );

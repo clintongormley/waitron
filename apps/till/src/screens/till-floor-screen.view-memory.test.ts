@@ -53,7 +53,7 @@ function table(id: string, zoneId: string, placed: boolean): TableState {
 }
 
 // z1 has a table on the map, so it defaults to Map; z2 has none, so it defaults to List.
-const zones = [zone("z1", "Terrace"), zone("z2", "Bar")];
+const zones = [zone("z1", "Atrium"), zone("z2", "Bar")];
 const tables = [table("t1", "z1", true), table("t5", "z2", false)];
 
 async function mount(props: Record<string, unknown> = {}): Promise<TillFloorScreen> {
@@ -99,7 +99,7 @@ describe("till-floor-screen: List or Map for each zone", () => {
     await userEvent.keyboard("{ArrowRight}");
     expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Empty");
     await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Terrace");
+    expect(el.shadowRoot!.querySelector("[aria-live]")?.textContent?.trim()).toBe("Atrium");
     expect(viewOf(el)).toBe("map");
   });
 

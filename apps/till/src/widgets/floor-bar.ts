@@ -166,7 +166,7 @@ export interface FloorCollectionChoice {
 }
 
 export interface CounterFloorContext {
-  zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
+  zones: readonly Pick<FloorZone, "id" | "name" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
   counters?: readonly CounterZoneSummary[];
@@ -182,12 +182,11 @@ export function counterFloorContext(
   return {
     zones: configuredZones
       .filter(({ id }) => floorZoneIds?.includes(id))
-      .map(({ id, name }, listed) => {
+      .map(({ id, name }) => {
         const live = liveZones.find((zone) => zone.id === id);
         return {
           id,
           name,
-          displayOrder: live?.displayOrder ?? listed,
           closed: live?.closed === true,
         };
       }),

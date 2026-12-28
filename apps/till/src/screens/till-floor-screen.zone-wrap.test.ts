@@ -51,7 +51,7 @@ function table(id: string, zoneId: string): TableState {
   };
 }
 
-const three = [zone("z1", "Terrace", 0), zone("z2", "Bar", 1), zone("z3", "Patio", 2)];
+const three = [zone("z1", "Atrium", 0), zone("z2", "Bar", 1), zone("z3", "Patio", 2)];
 const tables = [table("t1", "z1"), table("t2", "z2"), table("t3", "z3")];
 
 async function mount(zones: FloorZone[] = three): Promise<TillFloorScreen> {
@@ -77,8 +77,8 @@ describe("till-floor-screen: the zones wrap round", () => {
       return [swipes?.previous?.name, swipes?.next?.name];
     };
     expect(names("z1")).toEqual(["Patio", "Bar"]);
-    expect(names("z2")).toEqual(["Terrace", "Patio"]);
-    expect(names("z3")).toEqual(["Bar", "Terrace"]);
+    expect(names("z2")).toEqual(["Atrium", "Patio"]);
+    expect(names("z3")).toEqual(["Bar", "Atrium"]);
     expect(names("z9")).toEqual([undefined, undefined]);
     expect(swipeRooms(rooms.slice(0, 1), "z1", [], 0)).toEqual({
       previous: undefined,
@@ -90,7 +90,7 @@ describe("till-floor-screen: the zones wrap round", () => {
 
   it("hands the map the wrapped neighbours of the shown zone", async () => {
     const el = await mount();
-    expect(shownZone(el)).toBe("Terrace");
+    expect(shownZone(el)).toBe("Atrium");
     expect(swipeNames(el)).toEqual(["Patio", "Bar"]);
   });
 
@@ -100,7 +100,7 @@ describe("till-floor-screen: the zones wrap round", () => {
     await userEvent.keyboard("{ArrowLeft}");
     expect(shownZone(el)).toBe("Patio");
     await userEvent.keyboard("{ArrowRight}");
-    expect(shownZone(el)).toBe("Terrace");
+    expect(shownZone(el)).toBe("Atrium");
   });
 
   it("an arrow beside the paging dots changes the zone, wrapping round", async () => {
@@ -117,7 +117,7 @@ describe("till-floor-screen: the zones wrap round", () => {
     await floorMap(el).updateComplete;
     arrow("next").click();
     await el.updateComplete;
-    expect(shownZone(el)).toBe("Terrace");
+    expect(shownZone(el)).toBe("Atrium");
   });
 
   it("draws no arrows for a single zone", async () => {

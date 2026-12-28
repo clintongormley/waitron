@@ -54,7 +54,7 @@ function table(id: string, zoneId: string): TableState {
 }
 
 const zones = [
-  zone("z1", "Terrace", 0),
+  zone("z1", "Atrium", 0),
   zone("z2", "Bar", 1),
   zone("z3", "Patio", 2),
   { ...zone("counter", "Counter", 3), serviceMode: "prepay" as const },
@@ -229,7 +229,7 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     await el.updateComplete;
     await el.closest("till-shell")!.updateComplete;
     expect(arrow(controlsOf(el), "previous")?.getAttribute("aria-label")).toBe("Previous: Window");
-    expect(arrow(controlsOf(el), "next")?.getAttribute("aria-label")).toBe("Next: Terrace");
+    expect(arrow(controlsOf(el), "next")?.getAttribute("aria-label")).toBe("Next: Atrium");
     el.allZones = false;
     el.selectedZoneId = "z3";
     await el.updateComplete;
@@ -393,7 +393,7 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
   it("keeps All zones out of the cycle where the zone sheet does not offer it", async () => {
     const el = await mount({ selectedZoneId: "z3" }, false);
     const swipes = mapOf(el).swipeZones;
-    expect([swipes?.previous?.name, swipes?.next?.name]).toEqual(["Bar", "Terrace"]);
+    expect([swipes?.previous?.name, swipes?.next?.name]).toEqual(["Bar", "Atrium"]);
     (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.keyboard("{ArrowRight}");
     await el.updateComplete;
@@ -457,7 +457,7 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     const sides = ["previous", "next"] as const;
     const arrows = sides.map((side) => arrow(controlsOf(el), side));
     expect(arrows.map((button) => button?.getAttribute("aria-label"))).toEqual([
-      "Previous: Terrace",
+      "Previous: Atrium",
       "Next: Patio",
     ]);
     expect(arrows.map((button) => button?.checkVisibility())).toEqual([true, true]);
@@ -794,7 +794,7 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
   for (const [from, over, to] of [
     ["z1", shownAsLists("z2", "z3"), "Patio, a list"],
     ["z2", shownAsLists("z3"), ALL],
-    ["z3", shownAsLists("z1"), "Terrace, a list"],
+    ["z3", shownAsLists("z1"), "Atrium, a list"],
   ] as const) {
     it(`Right twice from ${from} opens ${to} at once`, async () => {
       const el = await slidingFrom(from, over);
@@ -809,7 +809,7 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
     });
   }
 
-  it("Right three times from Terrace, past Bar's list and Patio, opens All zones", async () => {
+  it("Right three times from Atrium, past Bar's list and Patio, opens All zones", async () => {
     const el = await slidingFrom("z1", barAsList);
     const map = mapOf(el);
     await go(el, 1, "key");
@@ -1004,7 +1004,7 @@ it("swipes from All zones to an unmapped room and returns by arrow", async () =>
   await resizeTestWindow(390, 844);
   const el = await mount({ allZones: true, ...shownAsLists("z1") });
   await step(el, 1, "swipe");
-  expect(screenOf(el).querySelector("h1")?.textContent).toBe("Terrace");
+  expect(screenOf(el).querySelector("h1")?.textContent).toBe("Atrium");
   expect(screenOf(el).querySelector("[data-floor-job-list]")).not.toBeNull();
   await step(el, -1, "arrow");
   expect(screenOf(el).querySelector("[data-floor-overview]")).not.toBeNull();
