@@ -112,11 +112,6 @@ export const basqueTax = {
   "purchase.line_kind": "Mota",
   "purchase.add_line": "Gehitu lerroa",
   "purchase.remove_line": "Ezabatu lerroa",
-  "purchase.supplier_tax_id_required": "Idatzi hornitzailearen IFZ.",
-  "purchase.supplier_name_required": "Idatzi hornitzailearen izena.",
-  "purchase.supplier_invoice_number_required": "Idatzi faktura-zenbakia.",
-  "purchase.issued_on_required": "Idatzi fakturaren jaulkipen-data.",
-  "purchase.received_on_required": "Idatzi faktura jaso zen data.",
   "purchase.amount_invalid":
     "Idatzi 0 edo zenbateko positibo bat, gehienez bi hamartarrekin eta hasieran soberako zerorik gabe.",
   "purchase.percentage_invalid":

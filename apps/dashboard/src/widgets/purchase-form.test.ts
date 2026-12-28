@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -265,28 +266,32 @@ describe("purchase-form", () => {
     ]);
   });
 
-  it("blocks confirm and shows each empty required header field's own error under it", async () => {
+  it("blocks confirm and marks empty header fields without a sentence", async () => {
     const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
     let fired = false;
     el.addEventListener("create-purchase", () => (fired = true));
     await setInput(el, "supplier-name", "   ");
     await click(el, "confirm");
     expect(fired).toBe(false);
-    for (const [field, key] of [
-      ["supplier-tax-id", "purchase.supplier_tax_id_required"],
-      ["supplier-name", "purchase.supplier_name_required"],
-      ["supplier-invoice-number", "purchase.supplier_invoice_number_required"],
-      ["issued-on", "purchase.issued_on_required"],
-      ["received-on", "purchase.received_on_required"],
-    ] as const)
-      expect(errorOf(el, field), field).toBe(t(key));
-    expect(errorOf(el, "total")).toBe(t("purchase.amount_invalid"));
+    for (const field of [
+      "supplier-tax-id",
+      "supplier-name",
+      "supplier-invoice-number",
+      "issued-on",
+      "received-on",
+      "total",
+    ]) {
+      expect(errorOf(el, field), field).toBe(EMPTY_REQUIRED);
+      const root = el.shadowRoot!.querySelector(`[data-test=${field}]`)!.shadowRoot!;
+      expect(root.querySelector("[data-error]")).toBeNull();
+      expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    }
     expect(errorOf(el, "note")).toBe("");
     expect(await bottomOf(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
 
-  it("blocks confirm with shared field feedback under the VAT breakdown when every line is removed", async () => {
+  it("blocks confirm and focuses Add line without a sentence when every line is removed", async () => {
     const { innerWidth: width, innerHeight: height } = window;
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(390, 844);
@@ -303,16 +308,35 @@ describe("purchase-form", () => {
     await click(el, "confirm");
     expect(fired).toBe(false);
     const heading = el.shadowRoot!.querySelector("h3.lines-title")!;
-    const message = el.shadowRoot!.querySelector("[data-test=lines-error]")!;
+    expect(heading.querySelector("[data-required]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=lines-error]")).toBeNull();
     const addLine = el.shadowRoot!.querySelector("[data-test=add-line]")!;
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(addLine);
+    const button = addLine.shadowRoot!.querySelector("button")!;
+    expect(button.getAttribute("aria-invalid")).toBe("true");
+    expect(button.getAttribute("aria-description")).toBe(codeMessage("purchase.lines_required"));
+    expect(await bottomOf(el)).toBeNull();
+    expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
+    await click(el, "add-line");
+    expect(addLine.hasAttribute("aria-invalid")).toBe(false);
+  });
+
+  it("keeps the server refusal under the VAT heading", async () => {
+    const { innerWidth: width, innerHeight: height } = window;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
+    const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
+    await click(el, "remove-line-0");
+    const heading = el.shadowRoot!.querySelector("h3.lines-title")!;
+    const addLine = el.shadowRoot!.querySelector("[data-test=add-line]")!;
+    el.fieldErrors = { lines: codeMessage("purchase.lines_required", "es-ES") };
+    await el.updateComplete;
+    const message = el.shadowRoot!.querySelector("[data-test=lines-error]")!;
     expect(message.textContent).toContain(codeMessage("purchase.lines_required", "es-ES"));
     const messageBox = message.getBoundingClientRect();
     expect(messageBox.top - heading.getBoundingClientRect().bottom).toBe(8);
     expect(addLine.getBoundingClientRect().top - messageBox.bottom).toBe(12);
     expect(getComputedStyle(message).contain).toBe("inline-size");
-    expect(await bottomOf(el)).toBeNull();
-    expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
-
     await click(el, "add-line");
     expect(el.shadowRoot!.querySelector("[data-test=lines-error]")).toBeNull();
   });
@@ -376,28 +400,26 @@ describe("purchase-form", () => {
     await click(el, "confirm");
     expect(fired).toBe(false);
     for (const field of ["line-rate-0", "line-base-0", "line-tax-0"])
-      await expectRefused(el, field, messageFor(field));
+      await expectRefused(el, field, EMPTY_REQUIRED);
   });
 
   it.each([
+    ["empty proportion", { field: "deductible-proportion", value: "" }],
     ["empty base", { field: "line-base-0", value: "" }],
     ["whitespace tax", { field: "line-tax-0", value: "  " }],
     ["comma-decimal base", { field: "line-base-0", value: "100,00" }],
     ["comma-decimal total", { field: "total", value: "121,00" }],
     ["comma-decimal proportion", { field: "deductible-proportion", value: "50,5" }],
-  ])(
-    "blocks confirm with the field's error under it on a %s, before any round trip",
-    async (_label, { field, value }) => {
-      const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
-      await fillValid(el);
-      await setInput(el, field, value);
-      let fired = false;
-      el.addEventListener("create-purchase", () => (fired = true));
-      await click(el, "confirm");
-      expect(fired).toBe(false);
-      await expectRefused(el, field, messageFor(field));
-    },
-  );
+  ])("marks the field and blocks confirm locally for %s", async (_label, { field, value }) => {
+    const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
+    await fillValid(el);
+    await setInput(el, field, value);
+    let fired = false;
+    el.addEventListener("create-purchase", () => (fired = true));
+    await click(el, "confirm");
+    expect(fired).toBe(false);
+    await expectRefused(el, field, value.trim() ? messageFor(field) : EMPTY_REQUIRED);
+  });
 
   // A leading dot (`.5`) and a leading zero (`01.00`) are well-formed to a human and refused by the
   // server: `decimal()` accepts neither.
@@ -420,7 +442,7 @@ describe("purchase-form", () => {
     },
   );
 
-  it("blocks a whitespace total with the total's error under it, never reaching the server", async () => {
+  it("blocks a whitespace total without a sentence, never reaching the server", async () => {
     const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
     await fillValid(el);
     await setInput(el, "total", "  ");
@@ -428,7 +450,7 @@ describe("purchase-form", () => {
     el.addEventListener("create-purchase", () => (fired = true));
     await click(el, "confirm");
     expect(fired).toBe(false);
-    await expectRefused(el, "total", t("purchase.amount_invalid"));
+    await expectRefused(el, "total", EMPTY_REQUIRED);
   });
 
   it.each(["0.5", "21.00", "0", "100"])(

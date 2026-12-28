@@ -1,4 +1,4 @@
-import { fieldStyles } from "@waitron/ui-core/field-styles";
+import { fieldStyles, requiredMarker, EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -170,6 +170,9 @@ export class PurchaseForm extends LitElement {
         margin: var(--wt-space-4) 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
+      }
+      .lines-title.invalid {
+        color: var(--wt-color-danger);
       }
       .line {
         display: flex;
@@ -415,28 +418,26 @@ export class PurchaseForm extends LitElement {
   /** Every invalid field's message, keyed by the field's `data-test`; `lines` is the breakdown. */
   #validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    const required = [
-      ["supplier-tax-id", this.supplierTaxId, "purchase.supplier_tax_id_required"],
-      ["supplier-name", this.supplierName, "purchase.supplier_name_required"],
-      [
-        "supplier-invoice-number",
-        this.supplierInvoiceNumber,
-        "purchase.supplier_invoice_number_required",
-      ],
-      ["issued-on", this.issuedOn, "purchase.issued_on_required"],
-      ["received-on", this.receivedOn, "purchase.received_on_required"],
-    ] as const;
-    for (const [field, value, message] of required)
-      if (value.trim() === "") errors[field] = t(message);
-    const amount = t("purchase.amount_invalid");
-    const percentage = t("purchase.percentage_invalid");
-    if (!validAmount(this.total)) errors.total = amount;
-    if (!inRange(this.deductibleProportion, 0, 100)) errors["deductible-proportion"] = percentage;
-    if (this.lines.length === 0) errors.lines = codeMessage("purchase.lines_required");
+    for (const [field, value] of [
+      ["supplier-tax-id", this.supplierTaxId],
+      ["supplier-name", this.supplierName],
+      ["supplier-invoice-number", this.supplierInvoiceNumber],
+      ["issued-on", this.issuedOn],
+      ["received-on", this.receivedOn],
+    ] as const)
+      if (!value.trim()) errors[field] = EMPTY_REQUIRED;
+    const amount = (value: string) =>
+      value.trim() ? t("purchase.amount_invalid") : EMPTY_REQUIRED;
+    const percentage = (value: string) =>
+      value.trim() ? t("purchase.percentage_invalid") : EMPTY_REQUIRED;
+    if (!validAmount(this.total)) errors.total = amount(this.total);
+    if (!inRange(this.deductibleProportion, 0, 100))
+      errors["deductible-proportion"] = percentage(this.deductibleProportion);
+    if (this.lines.length === 0) errors.lines = EMPTY_REQUIRED;
     this.lines.forEach((line, index) => {
-      if (!inRange(line.rate, 0, 100)) errors[`line-rate-${index}`] = percentage;
-      if (!validAmount(line.base)) errors[`line-base-${index}`] = amount;
-      if (!validAmount(line.tax)) errors[`line-tax-${index}`] = amount;
+      if (!inRange(line.rate, 0, 100)) errors[`line-rate-${index}`] = percentage(line.rate);
+      if (!validAmount(line.base)) errors[`line-base-${index}`] = amount(line.base);
+      if (!validAmount(line.tax)) errors[`line-tax-${index}`] = amount(line.tax);
     });
     return errors;
   }
@@ -728,9 +729,11 @@ export class PurchaseForm extends LitElement {
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "note")}
         ></wt-input>
 
-        <h3 class="lines-title">${t("purchase.lines")}</h3>
+        <h3 class=${errors.lines ? "lines-title invalid" : "lines-title"}>
+          ${t("purchase.lines")}${requiredMarker(true)}
+        </h3>
         ${
-          errors.lines
+          errors.lines && errors.lines !== EMPTY_REQUIRED
             ? html`<p class="error lines-feedback" data-test="lines-error">${errors.lines}</p>`
             : nothing
         }
@@ -739,6 +742,8 @@ export class PurchaseForm extends LitElement {
           size="sm"
           variant="secondary"
           data-test="add-line"
+          aria-invalid=${errors.lines ? "true" : nothing}
+          aria-description=${this.lines.length === 0 ? codeMessage("purchase.lines_required") : nothing}
           ?disabled=${this.busy}
           @click=${() => this.#addLine()}
           >${t("purchase.add_line")}</wt-button

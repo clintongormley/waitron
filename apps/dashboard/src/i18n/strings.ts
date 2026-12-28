@@ -3708,11 +3708,6 @@ export const en = {
   "purchase.line_kind": "Kind",
   "purchase.add_line": "Add line",
   "purchase.remove_line": "Remove line",
-  "purchase.supplier_tax_id_required": "Enter the supplier's tax ID.",
-  "purchase.supplier_name_required": "Enter the supplier's name.",
-  "purchase.supplier_invoice_number_required": "Enter the invoice number.",
-  "purchase.issued_on_required": "Enter the date the invoice was issued.",
-  "purchase.received_on_required": "Enter the date the invoice was received.",
   "purchase.amount_invalid":
     "Enter an amount of 0 or more with up to two decimals and no extra zeros at the start.",
   "purchase.percentage_invalid":
@@ -9353,11 +9348,6 @@ export const es: Record<StringKey, string> = {
   "purchase.line_kind": "Tipo",
   "purchase.add_line": "Añadir línea",
   "purchase.remove_line": "Eliminar línea",
-  "purchase.supplier_tax_id_required": "Introduce el NIF del proveedor.",
-  "purchase.supplier_name_required": "Introduce el nombre del proveedor.",
-  "purchase.supplier_invoice_number_required": "Introduce el número de factura.",
-  "purchase.issued_on_required": "Introduce la fecha de expedición de la factura.",
-  "purchase.received_on_required": "Introduce la fecha de recepción de la factura.",
   "purchase.amount_invalid":
     "Introduce un importe de 0 o más con hasta dos decimales y sin ceros de más al principio.",
   "purchase.percentage_invalid":
