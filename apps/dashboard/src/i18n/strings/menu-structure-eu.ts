@@ -43,7 +43,6 @@ export const basqueMenuStructure = {
   "menus.add_set_menu": "Gehitu menu itxia",
   "menus.place_set_menu": "Menu itxia…",
   "menus.choose_set_menu": "Aukeratu menu itxi bat",
-  "menus.name_required": "Kartaren izena falta da.",
   "menus.create": "Gehitu karta",
   "menus.rename": "Aldatu izena…",
   "menus.copy": "Kopiatu…",

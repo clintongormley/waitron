@@ -36,7 +36,6 @@ export const galicianMenuStructure = {
   "menus.add_set_menu": "Engade un menú pechado",
   "menus.place_set_menu": "Menú pechado…",
   "menus.choose_set_menu": "Escolle un menú pechado",
-  "menus.name_required": "Introduce un nome para a carta.",
   "menus.create": "Engade unha carta",
   "menus.rename": "Cambia o nome…",
   "menus.copy": "Copia…",

@@ -177,7 +177,6 @@ export const basqueMenuEditor = {
   "customer_menu.settings": "Ezarpenak",
   "customer_menu.address": "Helbidea",
   "customer_menu.address_example": "adibidez, bazkaria",
-  "customer_menu.address_required": "Kartaren helbidea falta da.",
   "customer_menu.photos": "Argazkiak",
   "customer_menu.photos_none": "Bat ere ez",
   "customer_menu.photos_small": "Txikiak",

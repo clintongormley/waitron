@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, onTestFinished, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -180,7 +181,7 @@ describe.each(["light", "dark"] as const)("the schedule form (%s)", (theme) => {
       expect(dialog.open).toBe(true);
       const submit = dialog.querySelector<HTMLElement>('[data-test="schedule-submit"]')!;
       if (state !== "schedule form") {
-        // A date alone, for the field errors state: the press then explains the missing time.
+        // A date alone, for the field errors state: the press then marks the missing time.
         const entries: (readonly ["date" | "time", string])[] =
           state === "schedule field errors"
             ? [["date", "2026-10-08"]]
@@ -209,7 +210,7 @@ describe.each(["light", "dark"] as const)("the schedule form (%s)", (theme) => {
         const fieldError = () =>
           dialog.querySelector<HTMLElement & { error: string }>(`[name=${field}]`)?.error;
         if (state === "schedule field errors") {
-          await expect.poll(fieldError).toBe("Choose a time.");
+          await expect.poll(fieldError).toBe(EMPTY_REQUIRED);
         } else if (state === "schedule overtaken") {
           await expect.poll(fieldError).toContain("Version 2");
         } else {

@@ -1,5 +1,5 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
-import { t } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { SectionDetailsForm } from "./section-details-form.js";
 afterEach(cleanupWidgets);
@@ -63,7 +63,7 @@ describe.each(["light", "dark"] as const)("section details (%s)", (theme) => {
         expect(
           el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=internalName]")!
             .error,
-        ).toBe(t("sections.internal_name_required"));
+        ).toBe(EMPTY_REQUIRED);
       }
       await expectNoA11yViolations(host);
     },

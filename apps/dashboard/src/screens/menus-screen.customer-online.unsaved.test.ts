@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { LeaveController, registerIcons } from "@waitron/ui";
 import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
@@ -1328,7 +1329,9 @@ it("asks for an address when the menu is switched on with the address cleared", 
   await online().click();
   await address().fill("");
   await saveButton().click();
-  await expect.element(page.getByText("Enter an address to switch the menu on.")).toBeVisible();
+  const root = address().element().getRootNode() as ShadowRoot;
+  expect(root.activeElement).toBe(address().element());
+  expect(root.host).toHaveProperty("error", EMPTY_REQUIRED);
   await expect.element(address()).toHaveAttribute("aria-invalid", "true");
   expect(save).not.toHaveBeenCalled();
 });

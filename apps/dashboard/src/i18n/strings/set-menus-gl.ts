@@ -60,7 +60,6 @@ export const galicianSetMenus = {
     "{name} conta como {course}, pero ningunha liña inclúe esa quenda de pratos.",
   "menus.set_menu_dish_without_course": "{name} non ten quenda de pratos.",
   "menus.set_menu_dish_by_measure": "{name} agora véndese ao peso ou por medida.",
-  "menus.set_menu_name_required": "Falta o nome do menú pechado.",
   "menus.set_menu_name_taken": "Xa hai outra carta ou outro menú pechado con ese nome.",
   "menus.set_menu_delete_product_count_one": "Este menú pechado inclúe 1 produto.",
   "menus.set_menu_delete_product_count": "Este menú pechado inclúe {count} produtos.",

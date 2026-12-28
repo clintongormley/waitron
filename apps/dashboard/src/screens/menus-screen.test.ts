@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { DEFAULT_CUSTOMER_MENU_PRINT, type CalendarColour } from "@waitron/shared";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
@@ -2942,7 +2943,7 @@ it("creating a menu needs a name: an empty one is explained beside the field", a
   await el.updateComplete;
   inModal(el, "menu-form", '[data-test="menu-save"]').click();
   await el.updateComplete;
-  expect(name.error).toBe(t("menus.name_required"));
+  expect(name.error).toBe(EMPTY_REQUIRED);
   expect(await bottom(el, "menu-form")).toBe("");
   expect(client.createMenu).not.toHaveBeenCalled();
 
@@ -3180,7 +3181,7 @@ it("renames a menu, refusing an empty name", async () => {
   await el.updateComplete;
   inModal(el, "menu-form", '[data-test="menu-save"]').click();
   await el.updateComplete;
-  expect(name.error).toBe(t("menus.name_required"));
+  expect(name.error).toBe(EMPTY_REQUIRED);
   expect(client.updateMenuDetails).not.toHaveBeenCalled();
   type(name, "Weekday Lunch");
   await el.updateComplete;
@@ -3287,7 +3288,7 @@ describe("copying a menu from the list", () => {
     expect(form(el).shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
     expect(client.duplicateMenu).not.toHaveBeenCalled();
     await name(el, "");
-    expect(field(el).error).toBe(t("menus.name_required"));
+    expect(field(el).error).toBe(EMPTY_REQUIRED);
     await name(el, "Weekday lunch");
     expect(field(el).error).toBe("");
     expect(action(el).disabled).toBe(false);
@@ -3772,7 +3773,7 @@ it("creates a section without leaving the editor and adds it to the list being e
   await el.updateComplete;
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await el.updateComplete;
-  expect(name.error).toBe(t("sections.internal_name_required"));
+  expect(name.error).toBe(EMPTY_REQUIRED);
   expect(await bottom(el, "new-section")).toBe("");
   expect(writeCalls(client)).toEqual([]);
 
@@ -9948,7 +9949,6 @@ describe("the name forms", () => {
     form: string;
     save: string;
     field: string;
-    required: StringKey;
     write: keyof DashboardApi;
     path: string;
     open: (el: MenusScreen) => Promise<void>;
@@ -9958,7 +9958,6 @@ describe("the name forms", () => {
       form: "menu-form",
       save: "menu-save",
       field: "name",
-      required: "menus.name_required",
       write: "createMenu",
       path: "/menus",
       open: (el) => click(el, "add-menu"),
@@ -9967,7 +9966,6 @@ describe("the name forms", () => {
       form: "new-section",
       save: "new-section-save",
       field: "internalName",
-      required: "sections.internal_name_required",
       write: "createSectionIn",
       path: LUNCH_PATH,
       open: async (el) => {
@@ -10019,7 +10017,7 @@ describe("the name forms", () => {
       save().click();
       await el.updateComplete;
       await vi.waitFor(() => expect(focusedIn(name())).toBe(true));
-      expect(name().error).toBe(t(form.required));
+      expect(name().error).toBe(EMPTY_REQUIRED);
       expect(await bottom(el, form.form)).toBe("");
       expect(save().disabled).toBe(true);
 
@@ -10029,7 +10027,7 @@ describe("the name forms", () => {
       expect(save().disabled).toBe(false);
 
       await rename(el, name(), "  ");
-      expect(name().error).toBe(t(form.required));
+      expect(name().error).toBe(EMPTY_REQUIRED);
       expect(save().disabled).toBe(true);
       expect(client[form.write]).not.toHaveBeenCalled();
     },
@@ -10072,7 +10070,7 @@ describe("the name forms", () => {
       expect(save().disabled).toBe(false);
 
       await rename(el, name(), "");
-      expect(name().error).toBe(t(form.required));
+      expect(name().error).toBe(EMPTY_REQUIRED);
       expect(await bottom(el, form.form)).toBe(codeMessage("server.internal"));
       save().click();
       await el.updateComplete;
@@ -10086,7 +10084,7 @@ describe("the name forms", () => {
     await rename(el, name(), "");
     save().click();
     await el.updateComplete;
-    expect(name().error).toBe(t(form.required));
+    expect(name().error).toBe(EMPTY_REQUIRED);
     await rename(el, customerName(), "");
     inModal(el, form.form, `[data-test="${form.form}-cancel"]`).click();
     await el.updateComplete;

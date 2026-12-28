@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { saveFileUrl } from "@waitron/ui/src/save-file.js";
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
@@ -616,7 +617,7 @@ export class MenuOnlineSave implements ReactiveController {
   #addressError(): string {
     if (this.#addressInvalid && this.#feedback.attempted)
       return this.draft?.address === null
-        ? t("customer_menu.address_required")
+        ? EMPTY_REQUIRED
         : codeMessage("customer_menu.address_invalid");
     return this.#refusal && fieldOf(this.#refusal) === "address" && this.#feedback.shows("address")
       ? codeMessage(codeOf(this.#refusal))

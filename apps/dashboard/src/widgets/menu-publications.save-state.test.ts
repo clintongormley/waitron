@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -228,7 +229,7 @@ describe("the schedule form's Schedule", () => {
     await enter(el, "date", "2026-10-10");
     await press(el);
     expect(api.scheduleMenuPublication).not.toHaveBeenCalled();
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     expect(await bottom(el)).toBe("");
     expect(await actionState(el)).toEqual(held);
     await enter(el, "time", "12:00");
@@ -270,7 +271,7 @@ describe("the schedule form's Schedule", () => {
     await openSchedule(el);
     await enter(el, "date", "2026-10-10");
     await press(el);
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     const closed = new Promise<void>((resolve) =>
       form(el).addEventListener("wt-close", () => resolve(), { once: true }),
     );
@@ -350,7 +351,7 @@ describe("the Change time form's Change time", () => {
     await openMove(el, "v-lunch-2");
     await enter(el, "time", "");
     await press(el);
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     expect(await actionState(el)).toEqual(held);
     expect(api.rescheduleMenuPublication).not.toHaveBeenCalled();
   });

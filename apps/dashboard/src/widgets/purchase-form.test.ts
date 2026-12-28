@@ -286,6 +286,12 @@ describe("purchase-form", () => {
       expect(root.querySelector("[data-error]")).toBeNull();
       expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     }
+    for (const field of ["issued-on", "received-on"]) {
+      expect(el.shadowRoot!.querySelector(`[data-test=${field}]`)).toHaveProperty(
+        "badInputMessage",
+        t("attendance_export.invalid_date"),
+      );
+    }
     expect(errorOf(el, "note")).toBe("");
     expect(await bottomOf(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();

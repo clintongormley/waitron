@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import {
   dashboardReadError,
   dashboardReadNotice,
@@ -557,8 +558,8 @@ export class MenuPublicationsPanel extends LitElement {
 
   #ownErrors(): Partial<Record<"date" | "time" | "occurrence", string>> {
     const errors: Partial<Record<"date" | "time" | "occurrence", string>> = {};
-    if (this.date === "") errors.date = t("menu_publications.date_required");
-    if (this.time === "") errors.time = t("menu_publications.time_required");
+    if (this.date === "") errors.date = EMPTY_REQUIRED;
+    if (this.time === "") errors.time = EMPTY_REQUIRED;
     if (this.repeated !== null && this.occurrence === "")
       errors.occurrence = fill("menu_publications.time_repeated", {
         time: this.repeated.time,
@@ -835,6 +836,7 @@ export class MenuPublicationsPanel extends LitElement {
         class="field"
         name="date"
         type="date"
+        .badInputMessage=${t("menu_publications.date_required")}
         required
         label=${t("menu_publications.date_label")}
         ?disabled=${this.scheduleBusy}
@@ -846,6 +848,7 @@ export class MenuPublicationsPanel extends LitElement {
         class="field"
         name="time"
         type="time"
+        .badInputMessage=${t("menu_publications.time_required")}
         required
         label=${t("menu_publications.time_label")}
         ?disabled=${this.scheduleBusy}

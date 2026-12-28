@@ -1,7 +1,7 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { chooseMenuColour } from "./test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { SectionDetails, SectionInput } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -176,7 +176,7 @@ it("keeps a changed form with an empty internal name primary and disabled after 
   await expectReady(el);
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "internalName").error).toBe(t("sections.internal_name_required"));
+  expect(field(el, "internalName").error).toBe(EMPTY_REQUIRED);
   const button = save(el);
   await button.updateComplete;
   expect(button.disabled).toBe(true);

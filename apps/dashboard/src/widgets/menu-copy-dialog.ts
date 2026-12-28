@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -97,10 +98,7 @@ export class MenuCopyDialog extends LitElement {
     return t(this.menu?.kind === "set_menu" ? "menus.set_menu_name_taken" : "menus.name_taken");
   }
   private get ownError(): string {
-    if (!this.name.trim())
-      return t(
-        this.menu?.kind === "set_menu" ? "menus.set_menu_name_required" : "menus.name_required",
-      );
+    if (!this.name.trim()) return EMPTY_REQUIRED;
     if (this.menus.some((menu) => menu.active && foldName(menu.name) === foldName(this.name)))
       return this.nameTaken;
     return "";

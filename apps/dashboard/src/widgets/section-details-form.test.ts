@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -201,7 +202,7 @@ it("rechecks invalid name submissions, focuses the field, keeps values and reset
   expect(saveButton(el).disabled).toBe(true);
   changeField(el, "internalName", " ");
   await el.updateComplete;
-  expect(field(el, "internalName").error).toBe(t("sections.internal_name_required"));
+  expect(field(el, "internalName").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
   el.open = false;

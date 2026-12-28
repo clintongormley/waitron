@@ -655,6 +655,7 @@ export class PurchaseForm extends LitElement {
           class="purchase-field"
           ?disabled=${this.busy}
           type="date"
+          .badInputMessage=${t("attendance_export.invalid_date")}
           name="issued-on"
           data-test="issued-on"
           required
@@ -667,6 +668,7 @@ export class PurchaseForm extends LitElement {
           class="purchase-field"
           ?disabled=${this.busy}
           type="date"
+          .badInputMessage=${t("attendance_export.invalid_date")}
           name="received-on"
           data-test="received-on"
           required
