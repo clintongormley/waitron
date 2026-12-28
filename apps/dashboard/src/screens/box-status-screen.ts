@@ -209,12 +209,12 @@ export class BoxStatusScreen extends LitElement {
 
   override updated(): void {
     if (this.#focusUpgrade) {
-      const button = this.renderRoot.querySelector<HTMLElement>(
+      const button = this.renderRoot.querySelector<LitElement>(
         "[data-test=upgrade-" + this.#focusUpgrade + "]",
       );
       if (button) {
         this.#focusUpgrade = null;
-        button.focus();
+        void button.updateComplete.then(() => button.focus());
       }
     }
     const panel = this.#focusedRetry;

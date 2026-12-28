@@ -2744,6 +2744,45 @@ describe("a chosen version that does not open", () => {
     },
   );
 
+  it.each(["manual", "recovered", "rolled-back"])(
+    "ends permission and the waiting offer after a %s installation",
+    async (route) => {
+      const box = await allowedUpgrade();
+      if (route === "manual") {
+        expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
+      } else {
+        box.docker.opening = () => (box.docker.down = () => true);
+        await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+        box.docker.down = () => false;
+        box.docker.opening = route === "rolled-back" ? crashes : () => {};
+        for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+        expect(await box.decide(false)).toEqual({ ok: false, reason: "busy" });
+        await box.recover("offline-recovery");
+        await box.recover();
+        expect(await box.result()).toBe(route === "rolled-back" ? "rolled-back" : "upgraded");
+      }
+      for (const name of ["permission", "waiting"])
+        await expect(readFile(box.root + ".upgrade-" + name + ".json")).rejects.toMatchObject({
+          code: "ENOENT",
+        });
+    },
+  );
+
+  it("shows the backup failure again after withdrawal once the disk has room", async () => {
+    const box = await allowedUpgrade();
+    expect(await box.decide(false)).toEqual({ ok: true, changed: true });
+    const down = box.docker.down;
+    box.docker.down = (args) => {
+      if (args[0] === "-sk") throw new Error("no space left on device");
+      return false;
+    };
+    await expect(box.apply()).rejects.toThrow("no space left on device");
+    expect((await box.waiting()).reason).toBe("space");
+    box.docker.down = down;
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+    expect((await box.waiting()).reason).toBe("backup");
+  });
+
   it("keeps the failed backup time beside trade that prevented a permitted stop", async () => {
     const box = await allowedUpgrade();
     box.docker.backup = () => {

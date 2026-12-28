@@ -410,6 +410,8 @@ it("accepts only the waiting version, keeps the first manager and allows withdra
   const check = await quietNight();
   const decide = (allow, version = "1.2.3", personId = "manager") =>
     runUpgradeCli(["upgrade-permission", check.box, JSON.stringify({ version, personId, allow })]);
+  await fs.writeFile(check.waitingPath, JSON.stringify(waits("busy")));
+  expect(await decide(true)).toEqual({ ok: false, reason: "offer_changed" });
   await fs.writeFile(check.waitingPath, JSON.stringify(waits("backup", { failedAt: firstNight })));
   expect(await decide(true, "1.2.4")).toEqual({ ok: false, reason: "offer_changed" });
   expect(await decide(true)).toEqual({ ok: true, changed: true });
@@ -420,6 +422,8 @@ it("accepts only the waiting version, keeps the first manager and allows withdra
   await expect(fs.stat(check.permissionPath)).rejects.toMatchObject({ code: "ENOENT" });
   await check.settings({ automatic: false, start: "03:00", end: "05:00" });
   expect(await decide(true)).toEqual({ ok: false, reason: "settings_invalid" });
+  await fs.writeFile(check.box + ".upgrade-result.json", JSON.stringify(wentBack));
+  expect(await decide(true)).toEqual({ ok: false, reason: "offer_changed" });
 });
 
 async function allowedNight(result) {

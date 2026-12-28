@@ -758,7 +758,8 @@ that failed gets one more attempt if you offer it again. It keeps that result in
 `/opt/waitron.upgrade-result.json`. Beside it, `/opt/waitron.upgrade-waiting.json` holds the offered
 version the box has not installed, the first night it saw one, why it is waiting and, for an unconfirmed
 backup, the time of the failure. Removing the file loses that warning and restarts the 14-day
-wait for other reasons.
+wait for other reasons. The box keeps the version a manager allowed, their person ID and the
+time they agreed in `/opt/waitron.upgrade-permission.json`.
 
 ### Trying a branch before it merges
 

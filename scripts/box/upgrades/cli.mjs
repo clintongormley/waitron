@@ -645,10 +645,9 @@ export async function runUpgradeCli(
             }
           : {}),
       });
+      await clearFinishedOffer(boxDirectory, marker);
       if (!automatic) return marker;
       const outcome = offeredUpgradeOutcome(marker);
-      if (outcome === "upgraded" || outcome === "rolled-back")
-        await recordWaiting(boxDirectory, installedVersion, undefined);
       if (marker.notOpened) return { status: "not-opened", reason: marker.notOpened };
       if (outcome === "upgraded") return { status: outcome };
       if (outcome === "deferred-at-stop")
@@ -684,12 +683,19 @@ export async function runUpgradeCli(
   }
   if (!offline) await removeUpgradeCheckContainers(current.directory, run);
   await fs.rm(join(current.directory, "check"), { recursive: true, force: true });
-  return recoverInstalledUpgrade({
+  const result = await recoverInstalledUpgrade({
     boxDirectory,
     offline,
     run,
-    choice: offline || verb === "recover" ? undefined : verb,
+    choice: verb === "recover" ? undefined : verb,
   });
+  await clearFinishedOffer(boxDirectory, result);
+  return result;
+}
+
+async function clearFinishedOffer(boxDirectory, marker) {
+  if (marker?.phase === "committed" && offeredUpgradeOutcome(marker) !== "deferred-at-stop")
+    await recordWaiting(boxDirectory, undefined, undefined);
 }
 
 export async function runUpgradeCliMain(args, { stdout, stderr, run } = process) {

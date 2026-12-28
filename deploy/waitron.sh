@@ -1523,6 +1523,7 @@ confirm_reset() {
 # Run from $WAITRON_DIR. Leaves the box down; the caller starts it.
 wipe_box() {
   COMPOSE_PROFILES=staff-tunnel,practice-inbox docker compose down --remove-orphans
+  rm -f -- "${WAITRON_DIR}.upgrade-permission.json"
   if [ "$RESET_ALL" -eq 0 ]; then
     docker compose -f "$WAITRON_DIR/compose.yml" run --rm --no-deps -T \
       --entrypoint sh app -c 'set -e; umask 077; root=${WAITRON_STATE_DIR:?}

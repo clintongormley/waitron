@@ -122,13 +122,19 @@ it("announces both upgrade decisions and focuses the opposite action", async () 
   };
   let allowed = false;
   const api = Object.assign(stubApi(health()), {
-    getBoxHealth: async () =>
-      health({
+    getBoxHealth: async () => {
+      if (allowed) await new Promise((resolve) => setTimeout(resolve, 150));
+      return health({
         upgradeBackup: allowed
           ? { ...offer, permission: { name: "Sam", at: "2026-10-21T03:45:00Z", reason: "backup" } }
           : offer,
-      }),
-    listAlerts: async () => ({ visible: true, alerts: allowed ? [] : [waiting] }),
+      });
+    },
+    listAlerts: async () => {
+      if (!allowed && api.setBoxUpgradePermission.mock.calls.length)
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      return { visible: true, alerts: allowed ? [] : [waiting] };
+    },
     setBoxUpgradePermission: vi.fn(async ({ allow }: { allow: boolean }) => {
       allowed = allow;
       return { result: allow ? "unchanged" : "saved" };
