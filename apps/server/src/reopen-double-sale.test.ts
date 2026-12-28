@@ -171,7 +171,6 @@ async function reopened(b: AdvanceVenue, id: string, to?: object, confirmed?: ob
 /** Cancels one dish of the bill, with a manager's approval unless `alone`. */
 async function takeOff({ venue }: AdvanceVenue, id: string, lineNo: number, alone = false) {
   return cancelling.cancelItemHttp(venue.db, venue.app, venue.cookie, id, lineNo, undefined, {
-    closeConfirmed: true,
     reasonId: await inTx(venue, cancelling.cancelReasonId),
     ...(!alone && { approver: { personId: venue.adminId, pin: "1234" } }),
   });
@@ -186,7 +185,6 @@ async function emptiedTogether(b: AdvanceVenue, id: string) {
   const { path, body } = await cancelling.cancelItemsRequest(db, id, dishes, {
     reasonId: await inTx(b.venue, cancelling.cancelReasonId),
     approver: PIN(b),
-    closeConfirmed: true,
   });
   const { status, json } = await post(b, path, body);
   expect(status, JSON.stringify(json)).toBe(200);
