@@ -809,6 +809,7 @@ describe("a refund of a booking's payment", () => {
       cash: "22.50",
       filed: ["R5 S 16.50"],
     },
+    { route: "Order next day", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then day close", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then tip", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then goodwill", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
@@ -821,8 +822,11 @@ describe("a refund of a booking's payment", () => {
     "corrects the unserved Side once via $route ($source, cash $cash)",
     async ({ route, source, cash, filed }) => {
       const afterClose = route === "Order then day close";
-      if (afterClose) {
-        vi.setSystemTime(new Date(Date.now() - 2 * 86_400_000).setUTCHours(12, 0, 0, 0));
+      const nextDay = route === "Order next day";
+      const today = venueToday();
+      if (afterClose || nextDay) {
+        const mealDay = addDay(today, afterClose ? -2 : -1);
+        vi.setSystemTime(new Date(mealDay + "T12:00:00Z"));
         onTestFinished(() => void vi.useRealTimers());
       }
       const dishes = ["Burger", "Side"];
@@ -850,11 +854,13 @@ describe("a refund of a booking's payment", () => {
         ]);
       }
       const before = fiscalRecordCount(v);
+      if (nextDay) vi.useRealTimers();
       if (route === "Finish") ok(await finish(partyId, [billId], ["Side"]));
       else
         ok(
           await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
             reasonId: await inTx(v, cancelReasonId),
+            ...(nextDay && { approver: { personId: v.adminId, pin: "1234" } }),
           }),
         );
       expect(await balanceOf(billId)).toMatchObject({
@@ -921,6 +927,12 @@ describe("a refund of a booking's payment", () => {
       ok(await giveBack());
       expect(await corrections(billId)).toEqual(filed);
       const [credit] = await bills.correctivesAgainst(sale);
+      if (nextDay) {
+        expect(filedInvoiceOf(v.db, credit!.id)).toMatchObject({
+          issuedOn: spanishDay(today),
+          operationDate: spanishDay(addDay(today, -1)),
+        });
+      }
       expect((await bills.filedAs(credit!.id)).names).toEqual([await bills.numberOf(sale)]);
       expect(bills.recordBreakdown(credit!.id)).toEqual([
         [
