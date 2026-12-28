@@ -65,6 +65,16 @@ describe("Make it a full invoice's details", () => {
     ]);
   });
 
+  it("offers and sends no named receipt printer, which the box refuses", async () => {
+    const makeFullInvoice = vi.fn().mockResolvedValue(made(attempt({})));
+    const own = { id: "p-1", name: "Bar", kind: "receipt", own: "invoice" };
+    const { el, form } = await openDetails({ printers: [OFFICE, own] }, makeFullInvoice);
+    expect(form.deliveryOptions!.printers).toEqual([OFFICE]);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    expect(makeFullInvoice.mock.calls[0]![1].delivery).not.toHaveProperty("printerId");
+  });
+
   it("says the bill was shown reopened, and shows why the box refused once it no longer was", async () => {
     const makeFullInvoice = vi.fn().mockRejectedValue({ code: "bill.changed", status: 409 });
     const previewFullInvoice = vi.fn().mockResolvedValue({ reopened: true });

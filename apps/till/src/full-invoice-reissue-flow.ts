@@ -90,6 +90,12 @@ function savedDelivery(
   return delivery ?? (recipient === undefined ? undefined : { medium: "email", recipient });
 }
 
+/** The box makes this invoice on A4, by email or on the till's own receipt paper, and refuses a named
+ * receipt printer. */
+function deliverable(options: InvoiceDeliveryOptions | null): InvoiceDeliveryOptions | null {
+  return options && { ...options, printers: options.printers.filter(({ kind }) => kind === "a4") };
+}
+
 /** Make it a full invoice's details over a past receipt, its write, and the line on the full
  * invoice it opens. */
 export class FullInvoiceReissueFlow {
@@ -111,7 +117,8 @@ export class FullInvoiceReissueFlow {
   ): Promise<void> {
     const asked = (this.#asking = this.#deps.ticket());
     if (asked.receipt?.saleId !== saleId) return;
-    const options = workingOrderId === null ? null : await this.#deps.readOptions(workingOrderId);
+    const options =
+      workingOrderId === null ? null : deliverable(await this.#deps.readOptions(workingOrderId));
     const now = this.#deps.ticket();
     if (
       this.#asking !== asked ||
@@ -133,7 +140,14 @@ export class FullInvoiceReissueFlow {
   ): void {
     this.#asking = null;
     const refusal = { message: "", field: "" };
-    this.#open = { saleId, billName: origin.billName, options, ...bill, origin, refusal };
+    this.#open = {
+      saleId,
+      billName: origin.billName,
+      options: deliverable(options),
+      ...bill,
+      origin,
+      refusal,
+    };
     this.#deps.host.requestUpdate();
   }
 

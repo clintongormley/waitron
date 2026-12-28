@@ -1630,7 +1630,11 @@ describe("the customer box of a reopened bill", () => {
       listApprovers: vi.fn().mockResolvedValue([]),
       ...setup.api,
     };
-    const opened = await openPaid({ ...setup, bill: { reopened: true, ...bill }, api });
+    const opened = await openPaid({
+      ...setup,
+      bill: { reopened: true, invoiceNumber: "A-1", ...bill },
+      api,
+    });
     held.box = opened.box;
     return { ...opened, api: opened.api as typeof opened.api & typeof api };
   }
@@ -1758,6 +1762,21 @@ describe("the customer box of a reopened bill", () => {
     choose(el, "change-invoice");
     await expect.poll(() => changes(el)?.change.saleId).toBe("invoice-9");
     expect(changes(el)!.change.view.customer).toEqual(ACME_SL);
+  });
+
+  it("names no receipt printer, which the box refuses here, where one is the till's own", async () => {
+    const { el, api } = await openReopened({ bill: invoiced });
+    const own = { id: "p-1", name: "Bar", kind: "receipt", own: "invoice" };
+    api.getInvoiceDeliveryOptions.mockResolvedValue({ printers: [own], emailAvailable: false });
+    await openPage(el);
+    await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)).toBeNull();
+    expect(api.makeFullInvoice.mock.calls[0]![1]).toEqual({
+      recipient: OTHER,
+      delivery: { medium: "receipt" },
+      reopened: true,
+    });
   });
 
   it("opens the details waiting for a receipt, names another customer, then takes the receipt back", async () => {
@@ -1900,22 +1919,6 @@ describe("the customer box of a reopened bill", () => {
       await expect
         .poll(() => line(el).shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
         .toBe(true);
-      expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
-    });
-
-    it("makes a receipt a full invoice from Pay's own link", async () => {
-      const { el, api } = await openPay({ bill: { outstanding: "20.00" } }, RECEIPT);
-      pressLine(el, "full-invoice-instead");
-      await expect.poll(() => page(el)).not.toBeNull();
-      await page(el)!.updateComplete;
-      await fillInvoice(page(el)!, SPANISH_CUSTOMER);
-      await useFullInvoice(el, page(el)!);
-      await expect.poll(() => invoiceText(el)).toContain(SPANISH_CUSTOMER.legalName);
-      expect(api.makeFullInvoice.mock.calls[0]).toEqual([
-        "sale-1",
-        expect.objectContaining({ reopened: true }),
-        expect.anything(),
-      ]);
       expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     });
 

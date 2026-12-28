@@ -125,15 +125,22 @@ export function payInvoiceChoiceFor(
   facts: PayInvoiceFacts,
 ): { offered: boolean; invoice: PayInvoice | null; receiptSaleId?: string } {
   const id = open.billId;
+  const bill =
+    open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
   if (open.printed === true) {
+    const reopened = bill?.reopened ? paySavedInvoice(open, facts) : null;
+    // The box takes no receipt from a reopened bill's own choice; Change offers one.
+    if (reopened !== null)
+      return {
+        offered: facts.fullInvoices && facts.partyOpen,
+        invoice: { ...reopened, receiptAllowed: false },
+      };
     const saleId =
       open.balance?.reissued || open.found?.finished ? undefined : open.balance?.saleId;
     return facts.fullInvoices && saleId !== undefined && payHeldInvoice(open, facts) === null
       ? { offered: true, invoice: null, receiptSaleId: saleId }
       : { offered: false, invoice: null };
   }
-  const bill =
-    open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
   const offered =
     facts.fullInvoices &&
     (bill === undefined
@@ -150,11 +157,7 @@ export function payInvoiceChoiceFor(
     compareDecimal(decimal(open.balance.total), decimal("0")) <= 0
   )
     return { offered: false, invoice: null };
-  // The box takes no receipt from the order's choice once the bill was reopened; Change offers one.
-  return {
-    offered,
-    invoice: bill?.reopened && invoice ? { ...invoice, receiptAllowed: false } : invoice,
-  };
+  return { offered, invoice };
 }
 
 /** The full invoice the bill holds, whether or not Pay offers its choice: a payer's own invoice is
