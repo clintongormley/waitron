@@ -4375,6 +4375,25 @@ it("a folded sign-in is still sent with the declaration", async () => {
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
 });
 
+it("Switch after Change with a valid email reveals the missing password without sending", async () => {
+  const { el, posts } = await mount({ expired: true });
+  await authenticate(el);
+  await declarationFields(el);
+  q(el, "[data-test=emergency-declare]").click();
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.code_expired")));
+  q(el, "[data-test=change-email]").click();
+  await el.updateComplete;
+  expect(q(el, '[name="handover-password"]')).toBeNull();
+  const sent = posts.length;
+  q(el, "[data-test=emergency-declare]").click();
+  await el.updateComplete;
+  const password = q<HTMLElement & { error: string }>(el, '[name="handover-password"]');
+  expect(password).not.toBeNull();
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(password));
+  expect(password.error).toBe(EMPTY_REQUIRED);
+  expect(posts).toHaveLength(sent);
+});
+
 it("a refusal that needs the sign-in opens it again, before Declare", async () => {
   const { el } = await mount({ expired: true });
   await authenticate(el);

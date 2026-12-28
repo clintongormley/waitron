@@ -1402,6 +1402,7 @@ export class SetupHandoverScreen extends LitElement {
   async #declareEmergency(): Promise<void> {
     if (this.busy || this.copyRefused) return;
     if (!this.#validDeclaration()) {
+      if (this.signInOpen && this.#emailValid) this.signInStep = "method";
       this.attempted = true;
       this.actionError = "";
       this.declarationAttempted = true;
