@@ -129,14 +129,13 @@ export const devicePairingStyles = [
     }
     .pair-choices {
       display: grid;
-      gap: var(--wt-space-2);
       min-inline-size: 0;
       margin: 0;
       padding: 0;
       border: 0;
     }
-    .pair-choices .error {
-      margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
+    .pair-choices .radio-choice + .radio-choice {
+      margin-block-start: var(--wt-space-2);
     }
     .pair-choices legend {
       margin-block-end: var(--wt-space-2);
