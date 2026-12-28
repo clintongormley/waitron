@@ -5,6 +5,7 @@ import {
   itemEditLink,
   leftToBrowser,
   rowActionTail,
+  rowLinkColumn,
   baseStyles,
   encodePathSegment,
   type DataTableColumn,
@@ -323,7 +324,6 @@ export class DepartmentsList extends LitElement {
     };
   }
   #actions(row: DepartmentZoneRow) {
-    if (this.viewerHours) return html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`;
     const department = row.kind === "department";
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
@@ -402,12 +402,14 @@ export class DepartmentsList extends LitElement {
         label: t("period.now"),
         cell: (row) => this.#now(row),
       },
-      {
-        key: "actions",
-        label: t("venue.actions"),
-        pinned: "end",
-        cell: (row) => this.#actions(row),
-      },
+      this.viewerHours
+        ? rowLinkColumn(t("venue.department"))
+        : {
+            key: "actions",
+            label: t("venue.actions"),
+            pinned: "end",
+            cell: (row) => this.#actions(row),
+          },
     ];
     const table = html`<wt-data-table
       viewKey=${this.zonesFor ? nothing : "waitron.venue.departments-zones"}

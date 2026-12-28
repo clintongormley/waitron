@@ -649,6 +649,8 @@ it("shows supervisors the running service and just the readable tabs without req
   expect(table()!.textContent).toContain("Dining room, Terrace");
   expect(list()!.querySelector("[data-test=add-department]")).toBeNull();
   expect(table()!.querySelector("wt-row-actions")).toBeNull();
+  expect(table()!.querySelector('[part~="row-link-chevron"]')).not.toBeNull();
+  expect(list()!.querySelector("wt-data-table")!.columns.at(-1)?.hideHeadingLabel).toBe(true);
   const heading = list()!.querySelector("h2")!;
   expect(list()!.querySelector("wt-data-table")!.getBoundingClientRect().top).toBeGreaterThan(
     heading.getBoundingClientRect().bottom,

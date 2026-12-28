@@ -97,6 +97,7 @@ export class FloorPlansScreen extends LitElement {
     phoneRowLayoutStyles,
     css`
       :host {
+        isolation: isolate;
         display: block;
         min-width: 0;
       }

@@ -638,45 +638,53 @@ export class PeriodsList extends LitElement {
         >${t("period.calendar_link")}</a
       >${t("period.calendar_after")}${scoped ? help : nothing}
     </p>`;
-    return html`<div class="toolbar">
-        ${
-          scoped && !this.address
-            ? intro
-            : html`<div>
-                ${
-                  this.address
-                    ? html`<nav aria-label=${t("period.title")}>
-                        <a
-                          class="parent"
-                          href=${this.listPath}
-                          @click=${(event: MouseEvent) => {
-                            if (leftToBrowser(event)) return;
-                            event.preventDefault();
-                            void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
-                          }}
-                          >${t("period.title")}</a
-                        >${scoped ? nothing : html`<span aria-hidden="true"> ›</span>`}
-                      </nav>`
-                    : nothing
-                }
-                <div class="title">
-                  ${scoped ? html`<h2>${heading}</h2>` : html`<h1>${heading}</h1>`}
-                  ${this.address ? nothing : help}
-                </div>
-              </div>`
-        }
-        ${
-          this.readOnly || this.address
-            ? nothing
-            : html`<wt-button
-                data-test="add-period"
-                ?disabled=${!model || (this.departmentId !== undefined && !groups.length)}
-                @click=${() => this.model && !this.deleting && this.navigate("new")}
-                >${t("period.add_button")}</wt-button
-              >`
-        }
-      </div>
-      ${this.address === null ? nothing : pagePanel}
+    const toolbar = html`<div class="toolbar">
+      ${
+        scoped && !this.address
+          ? intro
+          : html`<div>
+              ${
+                this.address
+                  ? html`<nav aria-label=${t("period.title")}>
+                      <a
+                        class="parent"
+                        href=${this.listPath}
+                        @click=${(event: MouseEvent) => {
+                          if (leftToBrowser(event)) return;
+                          event.preventDefault();
+                          void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
+                        }}
+                        >${t("period.title")}</a
+                      >${scoped ? nothing : html`<span aria-hidden="true"> ›</span>`}
+                    </nav>`
+                  : nothing
+              }
+              <div class="title">
+                ${scoped ? html`<h2>${heading}</h2>` : html`<h1>${heading}</h1>`}
+                ${this.address ? nothing : help}
+              </div>
+            </div>`
+      }
+      ${
+        this.readOnly || this.address
+          ? nothing
+          : html`<wt-button
+              data-test="add-period"
+              ?disabled=${!model || (this.departmentId !== undefined && !groups.length)}
+              @click=${() => this.model && !this.deleting && this.navigate("new")}
+              >${t("period.add_button")}</wt-button
+            >`
+      }
+    </div>`;
+    if (
+      scoped &&
+      !this.address &&
+      !rows.length &&
+      this.readError &&
+      (this.pageReadFailed || !inTable)
+    )
+      return html`${toolbar}${pagePanel}`;
+    return html`${toolbar} ${this.address === null ? nothing : pagePanel}
       <div class="periods" ?hidden=${this.address !== null}>
         ${scoped ? nothing : intro} ${this.address === null ? pagePanel : nothing}
         <wt-data-table

@@ -19,6 +19,7 @@ const chipTints = unsafeCSS(
 
 export const periodsListStyles = css`
   :host {
+    isolation: isolate;
     display: block;
     min-width: 0;
     container-type: inline-size;

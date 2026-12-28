@@ -614,3 +614,19 @@ it("opens only Bar’s sets and returns to its Floor plans tab from the editor",
     .toBe(true);
   expect(add.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
+
+it("shows just the department failure when the first Periods read fails, without reporting an empty list", async () => {
+  const { shell, settings } = await mount();
+  const error = { code: "connection.failed" };
+  shell.readFailure = { error };
+  vi.spyOn(app.api.openingHours, "watchOpeningHours").mockImplementation((_, failed) => {
+    failed(error);
+    return () => {};
+  });
+  await selectDepartmentTab(settings, "periods");
+  const list = settings.shadowRoot!.querySelector("periods-list")!;
+  await list.updateComplete;
+  expect(shell.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+  expect(list.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+});
