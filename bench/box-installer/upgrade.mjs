@@ -7,6 +7,9 @@ const quote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const run = (text) => `${node} --input-type=module -e ${quote(text)}`;
 export const stayedUpCheck = `import fs from "node:fs";const until=Date.now()+900000;let last="not read";function poll(){try{last=fs.readFileSync("/var/lib/docker/volumes/waitron_state/_data/recovery.json","utf8");const state=JSON.parse(last);if(state.failures===0&&state.level==="normal"){console.log("B3_STAYED_UP:"+JSON.stringify(state));return;}}catch(e){last=e.message;}if(Date.now()>=until)throw Error("startup counter did not clear: "+last);setTimeout(poll,250);}poll();`;
 const stayed = run(stayedUpCheck);
+// Bash 5 gives every traced command its time.
+const traced = `PS4='+\${EPOCHREALTIME} '
+set -euxo pipefail`;
 const fingerprint = run(`
 import {DatabaseSync} from 'node:sqlite'; import {createHash} from 'node:crypto';
 const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true});
@@ -119,6 +122,19 @@ healthy
 `;
 const runningImages = `docker inspect $(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -q) | jq -S 'map({(.Config.Labels["com.docker.compose.service"]):.Image})|add'`;
 const noAttempt = `test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"`;
+/** Follows the old server's log, which goes with its container, and prints what was kept however the script ends. */
+const keepMoments = `
+old=${app}
+docker logs --follow --timestamps "$old" >/opt/waitron/a950-old-server.log 2>&1 &
+moments() (
+ set +e
+ [ ! -f /opt/waitron/a950-events.json ] || jq -c 'select(.Action|test("^(create|start|kill|stop|die|health_status)")) | [(.time|todate),.timeNano,.Action,.Actor.Attributes.name,.Actor.Attributes.exitCode]' /opt/waitron/a950-events.json
+ grep -e '"server\\.' -e '"stream\\.' /opt/waitron/a950-old-server.log
+ journalctl -b -o short-precise --no-pager -u 'waitron-box@*' | tail -n 60
+ true
+)
+trap moments EXIT
+`;
 /** Counts the new release's declaration, which its first start keeps in `venue.db` before it listens. */
 const declared = `declared() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select count(*) as n from declaraciones_responsables where version='0.0.2'").get().n); } finally {db.close()}`)}; }
 `;
@@ -175,9 +191,15 @@ const bucketReads = `
 copied() { find /opt/a950-bucket/data/rehearsal -name '*.ltx' -printf '%P\\n' | cut -d/ -f1 | sort -u; }
 counter() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select seq from _litestream_seq where exists (select 1 from settings where module='backup_watch')").get().seq); } finally {db.close()}`)}; }
 `;
+// The server warns when it will try Litestream again; an error means no copy until its next start.
 const bucketBefore = `${bucketReads}
+copy_off() { docker logs --since "$(docker inspect --format '{{.State.StartedAt}}' "$old")" "$old" 2>&1 | grep '"event":"stream\\.litestream_unavailable"' | grep '"level":"error"' >/dev/null; }
 set +x
-for attempt in $(seq 1 120); do if [ -n "$(copied)" ] && counter 2>/dev/null; then break; fi; sleep 5; done
+for attempt in $(seq 1 240); do
+ if [ -n "$(copied)" ] && counter 2>/dev/null; then break; fi
+ if copy_off; then break; fi
+ sleep 5
+done
 set -x
 if [ -z "$(copied)" ] || ! counter; then
  set +e
@@ -199,7 +221,7 @@ export function upgradeStage({ offered = false, bucket = false } = {}) {
   const prepare = run(
     `import fs from 'node:fs'; const compose=fs.readFileSync('/opt/waitron/compose.yml','utf8'); const config=JSON.parse(compose); console.log(JSON.stringify({compose,images:Object.fromEntries(Object.entries(config.services).map(([name,s])=>[name,s.image]))}));`,
   );
-  return `set -euxo pipefail
+  return `${traced}
 mkdir /run/a950-inputs
 mount /dev/vdb /run/a950-inputs
 state=$(docker volume create waitron_state)
@@ -281,8 +303,9 @@ test -z "$(find /opt/waitron.upgrades -mindepth 1 -maxdepth 1 -print -quit)"
 echo A950_RESTORED_OK
 `;
   if (mode === "goes-back")
-    return `set -euxo pipefail
+    return `${traced}
 ${start}
+${keepMoments}
 ${opened}
 ${declared}test "$(declared)" = 0
 ${bucket ? bucketBefore : ""}${runningImages} >/opt/waitron/a950-old-images.json
@@ -297,7 +320,6 @@ if ! jq -e '.status=="rolled-back" and .reason=="the new version did not open (s
  cat /opt/waitron/a950-outcome.json
  docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml logs --no-color --timestamps app 2>&1 | grep -e '"server\\.' -e '"stream\\.' -e litestream | tail -n 80
  docker inspect --format '{{json .State}}' "$(docker compose --project-directory /opt/waitron -f /opt/waitron/compose.yml ps -a -q app)"
- jq -c 'select(.Action|IN("kill","stop","die")) | [(.time|todate),.timeNano,.Action,(.Actor.Attributes|.["com.docker.compose.service"] // .name,.exitCode)]' /opt/waitron/a950-events.json
  uptime
  exit 1
 fi
@@ -314,10 +336,12 @@ ${runningImages} | cmp /opt/waitron/a950-old-images.json -
 ${noAttempt}
 jq -e '.status=="rolled-back" and .fromVersion=="0.0.1" and .toVersion=="0.0.2"' /opt/waitron.upgrade-result.json
 sync
+trap - EXIT
+moments
 echo A950_WENT_BACK_OK
 `;
   if (mode === "cut-opening")
-    return `set -euxo pipefail
+    return `${traced}
 ${start}
 ${opened}
 ${onceListening(`[ "$(docker inspect --format '{{.State.Health.Status}}' "$next")" != starting ] || echo A950_CUT`)}
@@ -327,7 +351,7 @@ exit 1
 `;
   // The version is sound and nothing was sold, so its second start opens and the box finishes on it.
   if (mode === "opened-again")
-    return `set -euxo pipefail
+    return `${traced}
 for attempt in $(seq 1 600); do
  case "$(systemctl is-active waitron-app.service || true)" in active | failed) break ;; esac
  sleep 3
