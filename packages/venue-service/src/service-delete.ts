@@ -1,3 +1,4 @@
+import { waitingCollections } from "./department-collections.js";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import {
   floorPlanSets,
@@ -151,6 +152,7 @@ async function selection(
       });
   }
 
+  refusals.push(...(await waitingCollections(tx, zoneIds, now, "delete")));
   const transfers = await tx
     .select()
     .from(departmentTransferRequests)

@@ -83,6 +83,10 @@ const en = {
   "venue.delete_refusal_table_booked_one": "This booking uses a table being deleted: {names}.",
   "venue.delete_refusal_table_booked": "These bookings use tables being deleted: {names}.",
   "venue.delete_refusal_table_booked_unnamed": "The tables being deleted have bookings.",
+  "venue.collection_waiting": "{zone} has online orders that have not been collected: {names}.",
+  "venue.collection_waiting_one":
+    "{zone} has an online order that has not been collected: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} has online orders that have not been collected.",
   "venue.delete_refusal_zone_order_in_progress": "An order is still open or placed in this zone.",
   "venue.delete_refusal_department_order_in_progress":
     "An order is still open or placed in this department.",
@@ -1120,6 +1124,9 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_refusal_table_booked_one": "Esta reserva usa una mesa que se elimina: {names}.",
   "venue.delete_refusal_table_booked": "Estas reservas usan mesas que se eliminan: {names}.",
   "venue.delete_refusal_table_booked_unnamed": "Hay reservas en las mesas que se eliminan.",
+  "venue.collection_waiting": "{zone} tiene pedidos en línea sin recoger: {names}.",
+  "venue.collection_waiting_one": "{zone} tiene un pedido en línea sin recoger: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} tiene pedidos en línea sin recoger.",
   "venue.delete_refusal_zone_order_in_progress": "Hay un pedido abierto o enviado en esta zona.",
   "venue.delete_refusal_department_order_in_progress":
     "Hay un pedido abierto o enviado en este departamento.",
@@ -2216,6 +2223,9 @@ const ca = {
   "venue.delete_refusal_table_booked":
     "Aquestes reserves encara estan assignades a les taules: {names}.",
   "venue.delete_refusal_table_booked_unnamed": "Hi ha reserves a les taules que s’han d’eliminar.",
+  "venue.collection_waiting": "{zone} té comandes en línia sense recollir: {names}.",
+  "venue.collection_waiting_one": "{zone} té una comanda en línia sense recollir: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} té comandes en línia sense recollir.",
   "venue.delete_refusal_zone_order_in_progress":
     "En aquesta zona encara hi ha una comanda oberta o feta.",
   "venue.delete_refusal_department_order_in_progress":
@@ -3271,6 +3281,9 @@ const valencian = {
     "Esta reserva encara està assignada a la taula: {names}.",
   "venue.delete_refusal_table_booked":
     "Estes reserves encara estan assignades a les taules: {names}.",
+  "venue.collection_waiting": "{zone} té comandes en línia sense arreplegar: {names}.",
+  "venue.collection_waiting_one": "{zone} té una comanda en línia sense arreplegar: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} té comandes en línia sense arreplegar.",
   "venue.delete_refusal_zone_order_in_progress":
     "En esta zona encara hi ha una comanda oberta o feta.",
   "venue.delete_refusal_department_order_in_progress":
@@ -4199,6 +4212,9 @@ const gl = {
   "venue.delete_refusal_table_booked_one": "Hai unha reserva pendente: {names}.",
   "venue.delete_refusal_table_booked": "Hai reservas pendentes: {names}.",
   "venue.delete_refusal_table_booked_unnamed": "Hai reservas nas mesas que se van eliminar.",
+  "venue.collection_waiting": "{zone} ten pedidos en liña sen recoller: {names}.",
+  "venue.collection_waiting_one": "{zone} ten un pedido en liña sen recoller: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} ten pedidos en liña sen recoller.",
   "venue.delete_refusal_zone_order_in_progress": "Hai un pedido aberto ou enviado nesta zona.",
   "venue.delete_refusal_department_order_in_progress":
     "Hai un pedido aberto ou enviado neste departamento.",
@@ -5227,6 +5243,9 @@ const eu = {
   "venue.delete_refusal_table_booked":
     "Erreserba hauek ezabatu beharreko mahaiak erabiltzen dituzte: {names}.",
   "venue.delete_refusal_table_booked_unnamed": "Ezabatu beharreko mahaiek erreserbak dituzte.",
+  "venue.collection_waiting": "{zone} eremuan jaso gabeko lineako eskaerak daude: {names}.",
+  "venue.collection_waiting_one": "{zone} eremuan jaso gabeko lineako eskaera bat dago: {names}.",
+  "venue.collection_waiting_unnamed": "{zone} eremuan jaso gabeko lineako eskaerak daude.",
   "venue.delete_refusal_zone_order_in_progress":
     "Eremu honetan eskaera bat dago oraindik irekita edo bidalita.",
   "venue.delete_refusal_department_order_in_progress":

@@ -1,3 +1,4 @@
+import { serviceDeleteError } from "./service-delete-copy.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -271,6 +272,11 @@ export class ZoneEditDialog extends LitElement {
       if (!this.current(id, generation)) return;
       const { code, params } = (error ?? {}) as { code?: string; params?: { field?: Field } };
       if (code === "zone.name_taken" && this.draft?.name.trim() !== submitted.name) return;
+      if (code === "zone.collection_waiting") {
+        if (this.draft?.orderStart === submitted.orderStart)
+          this.failure = serviceDeleteError("zone", error);
+        return;
+      }
       if (code === "zone.table_payment_waiting") {
         const details = refusalOf(error).params;
         this.failure =

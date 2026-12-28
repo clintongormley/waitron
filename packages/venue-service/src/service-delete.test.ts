@@ -1,3 +1,5 @@
+import { collectionSchedule } from "@waitron/db";
+import { setZoneSalePolicyOverride } from "./operations.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { staffRoles } from "@waitron/db";
@@ -756,4 +758,98 @@ it("exposes only permanent hierarchy removal operations", () => {
     "zoneRemovalImpact",
   ])
     expect(serviceDelete).not.toHaveProperty(name);
+});
+
+describe("online orders awaiting collection", () => {
+  async function counter() {
+    const f = await fixture();
+    await suite.db
+      .update(floorZones)
+      .set({ orderStart: "counter" })
+      .where(eq(floorZones.id, f.alpha));
+    return f;
+  }
+
+  async function schedule(
+    f: Awaited<ReturnType<typeof fixture>>,
+    wantedAt: string,
+    status: "settled" | "open" = "settled",
+  ) {
+    const order = await seedWorkingOrder(suite.db, {
+      source: "customer",
+      status,
+      zoneId: f.alpha,
+      departmentId: f.dining,
+      serviceMode: "prepay",
+      settledAt: status === "settled" ? NOW.toISOString() : null,
+    });
+    await suite.db.insert(collectionSchedule).values({
+      orderId: order.id,
+      wantedAt,
+      countedAt: wantedAt,
+      prepareAt: wantedAt,
+      name: "Sam",
+      email: "sam@example.org",
+      language: "en",
+    });
+    return order;
+  }
+
+  it("protects the order's zone and department until exactly 24 hours after collection was due", async () => {
+    const f = await counter();
+    const order = await schedule(f, NOW.toISOString());
+    const last = new Date(NOW.getTime() + 86_399_999);
+    const expired = new Date(last.getTime() + 1);
+    const expected = [
+      {
+        code: "zone.collection_waiting",
+        params: { zoneId: f.alpha, zoneName: "Alpha" },
+        targets: [{ id: order.id, name: "#1 · Sam" }],
+      },
+    ];
+    expect(
+      (await run((tx) => serviceDelete.readZoneDeleteImpact(tx, noFloor, f.alpha, last))).refusals,
+    ).toEqual(expected);
+    expect(
+      (await run((tx) => serviceDelete.readDepartmentDeleteImpact(tx, noFloor, f.dining, last)))
+        .refusals,
+    ).toEqual(expected);
+    await expect(
+      run((tx) => serviceDelete.deleteDepartment(tx, noFloor, f.dining, last)),
+    ).rejects.toMatchObject({ code: "zone.collection_waiting" });
+    await expect(
+      run((tx) => serviceDelete.deleteZone(tx, noFloor, f.alpha, last)),
+    ).rejects.toMatchObject({ code: "zone.collection_waiting" });
+    expect(
+      (await run((tx) => serviceDelete.deleteZone(tx, noFloor, f.beta, last))).refusals,
+    ).toEqual([]);
+    expect(
+      (await run((tx) => serviceDelete.deleteDepartment(tx, noFloor, f.dining, expired))).refusals,
+    ).toEqual([]);
+  });
+
+  it("shows paid and unpaid orders on a switch to Table and releases collected or cancelled orders", async () => {
+    const f = await counter();
+    const wantedAt = new Date(Date.now() + 3600000).toISOString();
+    const paid = await schedule(f, wantedAt);
+    const unpaid = await schedule(f, wantedAt, "open");
+    const change = () => run((tx) => setZoneSalePolicyOverride(tx, f.alpha, "orderStart", "table"));
+    await expect(change()).rejects.toMatchObject({
+      code: "zone.collection_waiting",
+      params: { zoneName: "Alpha", displayName: "#1 · Sam, #2 · Sam", count: 2 },
+    });
+    await suite.db
+      .update(workingOrders)
+      .set({ collectedAt: wantedAt })
+      .where(eq(workingOrders.id, paid.id));
+    await expect(change()).rejects.toMatchObject({ params: { displayName: "#2 · Sam", count: 1 } });
+    await suite.db
+      .update(collectionSchedule)
+      .set({ cancelledAt: wantedAt })
+      .where(eq(collectionSchedule.orderId, unpaid.id));
+    await change();
+    expect(
+      (await suite.db.select().from(floorZones).where(eq(floorZones.id, f.alpha)))[0]?.orderStart,
+    ).toBe("table");
+  });
 });

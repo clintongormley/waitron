@@ -27,6 +27,11 @@ const itemKeys = {
 } as const;
 const namedItems = new Set(["profile_starting_zones", "transfer_desks"]);
 const refusalKeys = {
+  "zone.collection_waiting": [
+    "venue.collection_waiting",
+    "venue.collection_waiting_one",
+    "venue.collection_waiting_unnamed",
+  ],
   "department.last_active": "venue.delete_refusal_department_last_active",
   "zone.table_in_use": [
     "venue.delete_refusal_zone_table_in_use",
@@ -113,10 +118,15 @@ export function serviceDeleteCopy(kind: "zone" | "department", name: string): De
       const keys = refusalKeys[item.code as keyof typeof refusalKeys];
       if (!keys) return t("venue.delete_action_error");
       const [many, one, unnamed] = typeof keys === "string" ? [keys, keys, keys] : keys;
-      const shown = item.targets.length;
+      const savedOrders =
+        item.code === "zone.collection_waiting" && typeof item.params.displayName === "string";
+      const shown = savedOrders ? item.params.count : item.targets.length;
       return format(shown === 0 ? unnamed : shown === 1 ? one : many, {
         tableName: String(item.params.tableName ?? ""),
-        names: item.targets.map((target) => target.name).join(", "),
+        zone: String(item.params.zoneName ?? ""),
+        names: savedOrders
+          ? String(item.params.displayName)
+          : item.targets.map((target) => target.name).join(", "),
       });
     },
   };

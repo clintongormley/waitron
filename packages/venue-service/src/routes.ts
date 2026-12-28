@@ -107,6 +107,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "zone.table_payment_waiting": 409,
   "table.booked": 409,
   "table.delivery_in_progress": 409,
+  "zone.collection_waiting": 409,
   "zone.order_in_progress": 409,
   "zone.transfer_pending": 409,
   "zone.profile_in_use": 409,

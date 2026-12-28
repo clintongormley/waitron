@@ -538,3 +538,20 @@ it("explains why Pay before sending cannot be switched on with table ordering", 
   expect(getComputedStyle(error()!).color).toBe(getComputedStyle(el).outlineColor);
   expect(error()!.textContent).toBe("Guests can order from their phones in this zone.");
 });
+
+it("keeps the Table draft and names the online orders awaiting collection", async () => {
+  await mount("z3", "counter");
+  el.api = settingsApi((async (_path, method) => {
+    if (method === "GET") return { tables: [] };
+    throw {
+      code: "zone.collection_waiting",
+      params: { zoneName: "Counter", displayName: "#47 · Sam, #52 · Lee", count: 2 },
+    };
+  }) as DashboardRequest);
+  await change({ orderStart: "table" });
+  button("save-editor").click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
+    .toBe("Counter has online orders that have not been collected: #47 · Sam, #52 · Lee.");
+  expect(fields().value.orderStart).toBe("table");
+});

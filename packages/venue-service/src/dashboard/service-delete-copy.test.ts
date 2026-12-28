@@ -482,3 +482,15 @@ it("keeps the zone's saved table name in Galician with and without a party", () 
     }),
   ).toBe("Patio está en uso: Anna.");
 });
+
+it("names the waiting collections in a preview and the zone alone on a late refusal", () => {
+  setLocale("en");
+  const error = { code: "zone.collection_waiting", params: { zoneName: "Counter" } };
+  const copy = serviceDeleteCopy("department", "Dining");
+  expect(copy.refusal({ ...error, targets: [{ id: "1", name: "#47 · Sam" }] })).toBe(
+    "Counter has an online order that has not been collected: #47 · Sam.",
+  );
+  expect(serviceDeleteError("zone", error)).toBe(
+    "Counter has online orders that have not been collected.",
+  );
+});
