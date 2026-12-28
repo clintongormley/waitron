@@ -18,6 +18,7 @@ import {
   heldCentsSql,
   invoicedCents,
   keptCentsSql,
+  owedAfterDeferred,
 } from "./closed-bill-money.js";
 
 /** A reopened bill's price after advances and give-backs, or the total
@@ -171,12 +172,10 @@ function moneyAt(
 ): ReopenedBillMoney {
   const live = decimalToCents(liveDue) - givenBack;
   const due = (returnedTotal ?? live) + advanceReturned;
-  const owed = due - kept;
   return {
     due,
     kept,
-    // A lower total comes off the deferred payment, never received, before anything is overpaid.
-    owed: Math.max(owed, Math.min(0, owed + deferred)),
+    owed: owedAfterDeferred(due - kept, deferred),
     ...(returnedTotal === undefined ? {} : { returnedAdjustment: returnedTotal - live }),
   };
 }

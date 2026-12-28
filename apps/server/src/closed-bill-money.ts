@@ -69,7 +69,7 @@ export function usedByPayment(
 
 export function undecidedCentsSql(sale: SQL, bill: SQL) {
   return sql`(${heldCentsSql(bill)} - coalesce(${usedCentsSql(sale, bill)}, 0)
-    + max(0, -coalesce(${beforeHeldSql(sale, bill)}, 0)))`;
+    + max(0, ${overpaidBeforeHeldSql(sale, bill)}))`;
 }
 
 export async function undecidedPayments(tx: Transaction, billId: string, liveExcess?: number) {
@@ -108,7 +108,7 @@ export async function undecidedPayments(tx: Transaction, billId: string, liveExc
 }
 
 /** A closed bill's money, in cents: the applied money its sale has kept, a deferred payment included,
- * and what it owes ({@link beforeHeldSql}; negative when overpaid). */
+ * and what it owes (negative when overpaid). */
 export interface ClosedBillMoney {
   kept: number;
   owed: number;
@@ -130,8 +130,9 @@ export function deductedBySql(sale: SQL): SQL {
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
  * total has already taken off; a booking's payment is the one an advance's tender does not name.
  * A null `advancesOf` counts no plain refund of an advance: the caller reads the advances' sales.
+ * `counted` picks the tenders (`kt`) counted.
  */
-export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill): SQL {
+export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = sql`1`): SQL {
   // A correction opens only on a settled sale (`invoice_correction.not_settled`), and Give money
   // back on a full invoice opens it on the receipt it was made from (`correctionSaleOf`), so
   // `original_sale_id` is the bill's own sale. The unary `+`
@@ -144,7 +145,7 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill): SQL {
         where br.bill_payment_id = bp.id and +br.state = 'completed'), 0))
         from bill_payments bp where bp.id = kt.bill_payment_id)
       else kt.amount - kt.tip_amount end), 0) from tenders kt
-      where kt.sale_id = ${sale})
+      where kt.sale_id = ${sale} and ${counted})
     - (select coalesce(sum(tr.applied_amount), 0) from invoice_corrections ic
       join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
       join refunds tr on tr.id = icr.tender_refund_id
@@ -309,22 +310,30 @@ export function invoicedCents(tx: Transaction, saleId: string): number {
 }
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives' less {@link keptCentsSql}.
- * A total below what was kept comes off the deferred payment first; only the rest is overpaid. */
-function beforeHeldSql(sale: SQL, bill: SQL): SQL {
-  return sql`(select case when b.deferred = 0 then b.owed
-      else max(b.owed, min(0, b.owed + b.deferred)) end
-    from (select ${invoicedOfOs} - ${keptCentsSql(sale, bill)} as owed,
-      ${deferredCentsSql(sql`os.id`)} as deferred
-    from sales os where os.id = ${sale}) b)`;
+ * A deferred payment counts as kept, so below zero read {@link overpaidBeforeHeldSql}. */
+function beforeHeldSql(sale: SQL, bill: SQL, kept = keptCentsSql(sale, bill)): SQL {
+  return sql`(select ${invoicedOfOs} - ${kept}
+    from sales os where os.id = ${sale})`;
 }
+
+/** What the bill was paid over its sale, in cents, zero or below when nothing: a lower total comes off
+ * the deferred payment, never received, before anything is overpaid. The payment is left out of what
+ * was kept, not added back by a subquery, for {@link closedReopening}'s reason. */
+const overpaidBeforeHeldSql = (sale: SQL, bill: SQL) =>
+  sql`-coalesce(${beforeHeldSql(sale, bill, keptCentsSql(sale, bill, bill, sql`kt.method <> 'deferred'`))}, 0)`;
+
+/** What a bill owes, in cents (negative when overpaid), from its total less all it kept, as
+ * {@link overpaidBeforeHeldSql} works out what is overpaid. */
+export const owedAfterDeferred = (owed: number, deferred: number) =>
+  Math.max(owed, Math.min(0, owed + deferred));
 
 /** Whether the bill `bill`, holding no money set aside (`held`), is overpaid on its sale `sale`
- * ({@link beforeHeldSql}): exactly when {@link undecidedCentsSql} is above zero for it. */
+ * ({@link overpaidBeforeHeldSql}): exactly when {@link undecidedCentsSql} is above zero for it. */
 export function keptOverInvoicedSql(sale: SQL, bill: SQL): SQL {
-  return sql`${beforeHeldSql(sale, bill)} < 0`;
+  return sql`${overpaidBeforeHeldSql(sale, bill)} > 0`;
 }
 
-export function owedCentsSql(sale: SQL, bill: SQL): SQL {
+function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }
 
@@ -334,16 +343,27 @@ export async function closedBillMoney(
   billIds: readonly string[],
 ): Promise<Map<string, ClosedBillMoney>> {
   if (billIds.length === 0) return new Map();
-  const { rows } = await tx.execute<{ bill: string; kept: number; owed: number }>(
+  const { rows } = await tx.execute<{
+    bill: string;
+    kept: number;
+    owed: number;
+    deferred: number;
+  }>(
     sql`select s.working_order_id as bill,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${usedCentsSql(sql`s.id`, sql`s.working_order_id`)} as kept,
-        ${owedCentsSql(sql`s.id`, sql`s.working_order_id`)} as owed
+        ${owedCentsSql(sql`s.id`, sql`s.working_order_id`)} as owed,
+        ${deferredCentsSql(sql`s.id`)} as deferred
       from sales s where s.working_order_id in (${sql.join(
         billIds.map((id) => sql`${id}`),
         sql`, `,
       )})`,
   );
-  return new Map(rows.map((row) => [row.bill, { kept: Number(row.kept), owed: Number(row.owed) }]));
+  return new Map(
+    rows.map((row) => [
+      row.bill,
+      { kept: Number(row.kept), owed: owedAfterDeferred(Number(row.owed), Number(row.deferred)) },
+    ]),
+  );
 }
 
 // A controlled handover copies the final balance. After an emergency switch even a

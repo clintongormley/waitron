@@ -2038,6 +2038,10 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await printIfOpen(venue, billId);
       });
       await comesBack(venue, spare);
+      expect(
+        spare.db.all(sql`select sum(l.line_gross) as gross from sale_lines l
+          join sales c on c.id = l.sale_id where c.corrects_sale_id is not null group by c.id`),
+      ).toEqual([{ gross: -1200 }]);
       if (early) await answerNotPaid(spare, billId);
       else ok(await reopenInPlace(spare, billId));
       expect.soft(await money(spare, billId)).toBe("open 25.00 32.00 -7.00 7.00");

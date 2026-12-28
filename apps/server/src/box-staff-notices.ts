@@ -1,7 +1,7 @@
 import { stationsWithoutOutput } from "./station-outputs-down.js";
 import { failedCountedCardSql } from "./find-bill-bills.js";
 import { compareDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
-import { owedCentsSql } from "./closed-bill-money.js";
+import { keptOverInvoicedSql } from "./closed-bill-money.js";
 import { ZERO } from "./bill-allocation.js";
 import { readBillBalance } from "./bill-balance.js";
 import { orderZoneCondition } from "./zone-access.js";
@@ -424,7 +424,7 @@ export function readerNoticeSource(deviceId: string): StaffNoticeSource {
         left join invoice_series sr on sr.id = s.series_id
         where (${failedCountedCardSql}
             or bp.reader_choice is not null and bp.state = 'received')
-          and (wo.status <> 'settled' or ${owedCentsSql(sql`s.id`, sql`wo.id`)} < 0)
+          and (wo.status <> 'settled' or ${keptOverInvoicedSql(sql`s.id`, sql`wo.id`)})
           and wo.status <> 'abandoned' and (${allowed?.(sql`wo.id`) ?? sql`1`})
         group by wo.id order by wo.id`);
       const notices: StaffNotice[] = [];
