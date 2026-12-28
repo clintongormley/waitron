@@ -27,6 +27,8 @@ import {
   FormFeedback,
   PAYMENT_METHODS,
   submitOnEnter,
+  refundFooter,
+  refundWayStyles,
   wayLinesStyles,
   leaveCoordinatorFor,
   type DraftScope,
@@ -49,8 +51,7 @@ import { pressIfEnabled } from "../state/pad-keys.js";
 import { clockTime, currentLocale, fill, refusedOnBill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundFooter } from "./give-back-lines.js";
-import { BillRefundWays, refundWayStyles } from "./bill-refund-ways.js";
+import { BillRefundWays } from "./bill-refund-ways.js";
 import {
   cashPayoutRefusal,
   leftToRefund,

@@ -13,7 +13,6 @@ import type {
 } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
-export type OrderOffer = RefundOffer & { shares?: { paymentId: string; amount: string }[] };
 export interface OrderMoney extends BillMoneyBalance {
   overpaid: string;
   billNumber?: number | null;
@@ -25,8 +24,10 @@ export interface OrderMoney extends BillMoneyBalance {
     refundNeeds?: { inCash: string };
     id: string;
     entry: "manual" | "reader" | null;
+    payer?: string;
+    uncountedCash?: true;
   })[];
-  refundDestinations?: { overpaid: OrderOffer[]; keptTip?: OrderOffer[] };
+  refundDestinations?: { overpaid: RefundOffer[]; keptTip?: RefundOffer[] };
 }
 
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
@@ -398,6 +399,7 @@ export class OrdersApi extends ReportingApi {
       balanceSeen?: string;
       split?: true;
       cashInstead?: true;
+      outside?: true;
     } & ({ appliedAmount: string } | { keptTip: true; tipAmount: string }),
   ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
     return this.#request(

@@ -141,3 +141,19 @@ it("makes the amount to refund stand out from the sentence that explains it", as
   expect(parseFloat(total!.fontSize)).toBeGreaterThan(parseFloat(sentence!.fontSize));
   expect(Number(total!.fontWeight)).toBeGreaterThan(Number(sentence!.fontWeight));
 });
+
+it("shows a refusal below the refund notes, in the buttons' own row", async () => {
+  const root = await mount("<wt-dialog open></wt-dialog>");
+  render(
+    ui.refundFooter(
+      html`<wt-form-actions .error=${"Refused"}><p slot="above">Left</p></wt-form-actions>`,
+    ),
+    root,
+  );
+  const row = root.querySelector("wt-form-actions")!;
+  const line = () => row.shadowRoot!.querySelector(".form-message");
+  await expect.poll(line).not.toBeNull();
+  const note = root.querySelector("p")!.getBoundingClientRect();
+  expect(note.bottom).toBeLessThanOrEqual(line()!.getBoundingClientRect().top);
+  expect(root.shadowRoot!.querySelector(".form-message")).toBeNull();
+});

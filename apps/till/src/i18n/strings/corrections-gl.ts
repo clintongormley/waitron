@@ -21,7 +21,6 @@ export const galicianCorrections = {
   "bill_refund.done_card": "Devoltos {amount} á tarxeta.",
   "bill_refund.done_cash": "Devoltos {amount} en efectivo.",
   "bill_refund.done_outside": "Devoltos {amount} fóra de Waitron.",
-  "bill_refund.record_outside": "Rexistra {amount} devoltos",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
   "bill_refund.correction_emailing": "A corrección envíase por correo a {address}.",
   "bill_refund.tip_on_advance":
@@ -463,8 +462,6 @@ export const galicianCorrections = {
   "invoice_correction.split": "IVE {rate}\u00a0%: base {base}, IVE {tax}",
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
-  "refund_payout.paid_guests": "Pagado polos comensais",
-  "refund_payout.paid_booking": "Pagado por {payer}",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
   "reprint.error": "Non se puido volver imprimir o tícket.",
   "settlement.closing_no_printer":

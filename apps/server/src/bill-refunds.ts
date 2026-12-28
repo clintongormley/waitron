@@ -416,10 +416,9 @@ export async function refundPayment(
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
-          const cash = payment.method === "cash" || cashInstead;
+          const cash = !req.outside && (payment.method === "cash" || cashInstead);
           if (
             !allowed ||
-            req.outside ||
             (payment.method !== "cash" && payment.method !== "card") ||
             cash !== (req.drawer !== undefined) ||
             (cash && req.manualConfirmed)
@@ -563,10 +562,11 @@ export async function refundPayment(
               decimalToCents(view.refundableWithoutOwing) - decimalToCents(view.refundable.tip);
           }
           // A different card may cover the meal while this bill still holds excess.
+          const cashOrCard = req.drawer === undefined ? "card" : "cash";
           const limit = dashboard
             ? balance?.refundDestinations?.overpaid.find(
                 (choice) =>
-                  choice.method === (req.drawer === undefined ? "card" : "cash") &&
+                  choice.method === (req.outside ? "outside_waitron" : cashOrCard) &&
                   choice.paymentId === paymentId &&
                   choice.available,
               )?.maximum

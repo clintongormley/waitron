@@ -1,6 +1,6 @@
 import { dishPickMessage } from "./dish-pick-feedback.js";
 import type { RefundDestination } from "../api/payments-api.js";
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing } from "lit";
 import { centsToDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { refundMethodName as methodName, groupError, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
@@ -231,16 +231,6 @@ export async function focusFirstControl(root: ShadowRoot): Promise<void> {
     await (control as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
     control.shadowRoot?.querySelector("button")?.focus();
   } else control?.focus();
-}
-
-/** A direct footer row hands its refusal to the dialog, above the refund notes. */
-export function refundFooter(actions: TemplateResult): TemplateResult {
-  return html`<div
-    slot="footer"
-    style="width: 100%; --wt-form-message-margin: 0 0 var(--wt-space-3)"
-  >
-    ${actions}
-  </div>`;
 }
 
 /** How `way` gives money back; any way but the two named is a card's tender id. */

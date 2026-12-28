@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { DirectiveResult } from "lit/directive.js";
 import { ref } from "lit/directives/ref.js";
 import { WtSwitch } from "../components/wt-switch.js";
@@ -73,6 +73,16 @@ export function terminalStep(state: {
   };
 }
 
+/** A direct footer row hands its refusal to the dialog, above the refund notes. */
+export function refundFooter(actions: TemplateResult): TemplateResult {
+  return html`<div
+    slot="footer"
+    style="width: 100%; --wt-form-message-margin: 0 0 var(--wt-space-3)"
+  >
+    ${actions}
+  </div>`;
+}
+
 export const refundStepStyles = css`
   legend,
   .heading {
@@ -80,6 +90,7 @@ export const refundStepStyles = css`
     margin-bottom: var(--wt-space-2);
   }
   [data-left][slot="above"],
+  [data-left-room],
   [data-remainder] {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);

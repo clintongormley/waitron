@@ -42,7 +42,7 @@ it("keeps the most recent drawer in this session when storage refuses a write", 
 
 afterEach(cleanup);
 
-it("requires a choice and offers cash outside a drawer last", async () => {
+it("requires a choice and offers only drawers", async () => {
   const root = await mount("<section></section>");
   const choose = vi.fn();
   const draw = (value: string, unavailable = false) =>
@@ -67,33 +67,20 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   expect(field.options).toEqual([
     { value: "bar", label: "Bar drawer" },
     { value: "side", label: "Side drawer" },
-    { value: "none", label: "Not from a drawer", fixed: true },
   ]);
   await field.updateComplete;
   field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
   await field.updateComplete;
   const rows = field.shadowRoot!.querySelectorAll('[role="option"]');
-  expect([...rows].map((row) => row.textContent!.trim())).toEqual([
-    "Bar drawer",
-    "Side drawer",
-    "Not from a drawer",
-  ]);
+  expect([...rows].map((row) => row.textContent!.trim())).toEqual(["Bar drawer", "Side drawer"]);
   draw("", true);
   expect(field.error).toBe("That drawer is unavailable.");
-  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
-  expect(choose).toHaveBeenCalledWith("none");
-  draw("none");
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "side" } }));
+  expect(choose).toHaveBeenCalledWith("side");
+  draw("side");
   expect(field.invalid).toBe(false);
   expect(field.error).toBe("");
-  expect(field.value).toBe("none");
-  render(
-    ui.cashFrom({
-      ...{ locale: "en-GB", drawers, value: "", attempted: false, busy: false, choose },
-      drawersOnly: true,
-    }),
-    root,
-  );
-  expect(root.querySelector("wt-combobox")!.options.map((o) => o.value)).toEqual(["bar", "side"]);
+  expect(field.value).toBe("side");
 });
 
 it("lists only drawers in the supplied order under the booking field label", async () => {

@@ -98,7 +98,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const body = asObject(await readRawJsonBody<unknown>(c));
       const refund = parseRefund(body);
-      if (body.drawer !== undefined) {
+      if (body.drawer !== undefined || refund.outside) {
         const balanceSeen = optionalMoney(body.balanceSeen, "balanceSeen");
         if (balanceSeen === undefined) throw invalid("balanceSeen");
         refund.balanceSeen = balanceSeen;

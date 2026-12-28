@@ -281,6 +281,8 @@ files:
 
 ## PR 1c · Cash and the drawer
 
+_2026-12-28: “Not from a drawer” has gone (A2456), and an empty Cash from turns red with no sentence (A2565, #7640)._
+
 Comes after PR 2, but ask the watcher for its place in the order first: it rebuilds the starting migration, so every test venue is reset. If it passes 900 product lines, the box's half goes first as its own PR.
 
 **What the till does today (read, not run).** A cash refund writes the drawer's entry, one `drawer_opens` row and one separate `drawer` job in the refund's own transaction (`tender-refund-completion.ts:60-74`, `receipt-print.ts:954-995`), so the drawer opens only once the refund is recorded. It opens once: the opening happens only while the refund's `drawer_opened_at` is empty (`:970-984`), and the same request again returns the first refund and opens nothing (`bill-refunds.ts:351-371`). `enqueueRefundDrawer` ignores a request that does not come from a till (`:963`). Two existing tests hold this: "queues a refund's audited kick once even across simultaneous transactions" and "does not open for a job origin" (`tender-refund-drawer.test.ts:334, 345`).

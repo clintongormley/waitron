@@ -1,7 +1,7 @@
-import type { OrderOffer } from "../api/orders-api.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   addDecimal,
   stringToCents,
@@ -63,9 +63,8 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
     : request.overpaid !== ui.overpaidOf(balance);
 }
 
-/** Orders' refund route refuses Outside Waitron. */
 const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
-  (balance.refundDestinations?.[kind] ?? []).filter((o) => o.method !== "outside_waitron");
+  balance.refundDestinations?.[kind] ?? [];
 
 export function refundFields(
   balance: OrderMoney,
@@ -85,10 +84,10 @@ export function refundFields(
     busy,
     change,
     attempted,
-    reason,
     balance.drawers,
+    tip,
   );
-  const { cash, paymentId } = fields;
+  const { cash, outside, paymentId } = fields;
   const payment = balance.payments.find((p) => p.id === paymentId);
   let left = stringToCents(fields.appliedAmount);
   const needsRefund =
@@ -102,7 +101,7 @@ export function refundFields(
       }));
   return {
     ...fields,
-    needsRefund: !!needsRefund,
+    needsRefund: !!(outside || needsRefund),
     target: selected,
     title: (bill: string) =>
       label(tip ? "orders.detail.tip_title" : "orders.detail.overpaid_title", {
@@ -118,9 +117,16 @@ export function refundFields(
       ...(cash
         ? {
             balanceSeen: selected.amount,
-            drawer: fields.value.drawer!,
+            drawer: fields.drawer,
             ...(cash.shares ? { split: true as const } : {}),
             ...(payment?.method === "card" ? { cashInstead: true as const } : {}),
+          }
+        : {}),
+      ...(outside
+        ? {
+            balanceSeen: selected.amount,
+            outside: true as const,
+            ...(outside.shares ? { split: true as const } : {}),
           }
         : {}),
       ...(fields.manual ? { manualConfirmed: true as const } : {}),
@@ -138,30 +144,33 @@ export interface CardDraft {
 }
 
 export function cardFields(
-  offers: readonly OrderOffer[],
-  payments: readonly Pick<OrderMoney["payments"][number], "id" | "entry" | "cardLast4">[],
+  offers: readonly ui.RefundOffer[],
+  payments: readonly Pick<
+    OrderMoney["payments"][number],
+    "id" | "method" | "entry" | "cardLast4" | "payer" | "uncountedCash"
+  >[],
   overpaid: string,
   draft: CardDraft | null,
   busy: boolean,
   change: (draft: CardDraft) => void,
   attempted = false,
-  reason = t("sales.overpaid"),
   drawers: NonNullable<OrderMoney["drawers"]> = [],
+  keptTip = false,
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
-  const key = (o: OrderOffer) => (o.method === "cash" ? "cash" : o.paymentId!);
+  const key = (o: ui.RefundOffer) => (o.method === "card" ? o.paymentId! : o.method);
   const selected = draft
     ? offers.find((o) => key(o) === draft.paymentId)
     : offers.find((o) => o.available);
   const cash = selected?.method === "cash" ? selected : undefined;
+  const outside = selected?.method === "outside_waitron" ? selected : undefined;
   const value = draft ?? {
     paymentId: selected ? key(selected) : "",
     amount: overpaid,
-    drawer: ui.readRefundDrawer(drawers) ?? "",
+    drawer: drawers.length === 1 ? drawers[0]!.id : (ui.readRefundDrawer(drawers) ?? ""),
   };
-  const paymentId = selected?.paymentId ?? cash?.shares?.[0]?.paymentId ?? "";
-  const missingDrawer = !!cash && !value.drawer;
+  const paymentId = selected?.paymentId ?? selected?.shares?.[0]?.paymentId ?? "";
   const requested = ui.typedMoney(value.amount);
   const valid =
     !!paymentId &&
@@ -170,33 +179,41 @@ export function cardFields(
     compareDecimal(requested, decimal("0")) > 0 &&
     compareDecimal(requested, decimal(overpaid)) <= 0;
   const amount = valid ? decimal(ui.refundMaximum(selected.maximum, requested)) : decimal("0");
-  const left = subtractDecimal(decimal(overpaid), amount);
+  const asked = valid ? requested : overpaid;
+  const left = subtractDecimal(decimal(keptTip ? asked : overpaid), amount);
   const remainder =
     valid && compareDecimal(left, decimal("0")) > 0
       ? fill(words["give_back.uw_left"], { amount: formatMoney(left, locale) })
       : "";
+  const available = offers.filter((o) => o.available);
+  const cashOffer = available.find((o) => o.method === "cash");
+  const counted =
+    !!cashOffer &&
+    !ui.uncountedCash(payments, cashOffer, ui.refundMaximum(cashOffer.maximum, asked));
+  const asksDrawer = counted && !!drawers.length;
+  const missingDrawer = !!cash && asksDrawer && !value.drawer;
   const manual = !cash && payments.find((p) => p.id === value.paymentId)?.entry === "manual";
   const ways = ui.refundChoices(offers, payments, {
     locale,
     chosen: value.paymentId,
-    afterCash: cash
-      ? ui.cashFrom({
-          locale,
-          drawers,
-          value: value.drawer ?? "",
-          busy,
-          attempted,
-          unavailable: !!value.unavailable,
-          choose: (drawer) => change({ ...value, drawer, unavailable: false }),
-        })
-      : undefined,
-    requested: valid ? requested : overpaid,
+    afterCash:
+      cash && asksDrawer
+        ? ui.cashFrom({
+            locale,
+            drawers,
+            value: value.drawer ?? "",
+            busy,
+            attempted,
+            unavailable: !!value.unavailable,
+            choose: (drawer) => change({ ...value, drawer, unavailable: false }),
+          })
+        : undefined,
+    requested: asked,
     busy,
     choose: (offer) => {
       if (offer !== selected) change({ ...value, paymentId: key(offer) });
     },
-    detail: (offer, payment) =>
-      offer.method === "card" && payment?.entry === "manual" ? words["give_back.way_terminal"] : "",
+    detail: ui.whoseMoney(offers, payments, locale, asked),
     reason: codeMessage,
   });
   const { field } = ui.amountField({
@@ -220,13 +237,26 @@ export function cardFields(
     value,
     valid,
     cash,
+    outside,
+    drawer: (counted && value.drawer) || "none",
+    button: fill(
+      outside && valid ? words["bill_refund.record_outside"] : t("orders.detail.refund_card"),
+      { amount: valid ? formatMoney(amount, locale) : "" },
+    ).trim(),
+    refusal:
+      cash && value.unavailable && !drawers.length ? words["give_back.drawer_unavailable"] : "",
     paymentId,
     missingDrawer,
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${field}${ways}${manual && offers.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
-      <p><span class="muted">${t("payments.bill.refund_reason")}:</span> ${reason}</p>`,
+    body: html`${field}
+      <div
+        ?data-cash-room=${asksDrawer && !cash}
+        style=${styleMap({ "--ways": String(available.length) })}
+      >
+        ${ways}
+      </div>`,
   };
 }
 
@@ -275,11 +305,15 @@ export const moneyStyles = [
   `,
 
   ui.wayLinesStyles,
+  ui.refundWayStyles,
   ui.refundStepStyles,
-  ui.fieldFeedbackStyles,
   ui.billHistoryStyles,
   paymentLineStyles,
   css`
+    /* The height Cash from adds under Cash, less the wider gaps wayLines() draws without it. */
+    [data-cash-room] {
+      padding-block-end: calc(var(--wt-field-height) + (1 - var(--ways)) * var(--wt-space-1));
+    }
     wt-dialog::part(dialog) {
       width: min(90vw, calc(var(--wt-space-6) * 15));
     }

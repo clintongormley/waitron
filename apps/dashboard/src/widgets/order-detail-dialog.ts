@@ -29,6 +29,7 @@ import { LitElement, html, nothing, type PropertyValues, type TemplateResult } f
 import { customElement, property, state } from "lit/decorators.js";
 import {
   terminalNotice,
+  refundFooter,
   rememberRefundDrawer,
   terminalStep,
   draftScopeFor,
@@ -540,21 +541,23 @@ export class OrderDetailDialog extends LitElement {
       <div class="body-step">
         ${terminalNotice(this.api, this.orderId!, currentLocale(), draft.terminal ? fields.appliedAmount : undefined)}${step?.body ?? fields.body}
       </div>
-      <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
-        ${!step && fields.remainder ? html`<p data-left slot="above">${fields.remainder}</p>` : nothing}
-        ${
-          step?.footer.others ??
-          html`<wt-button
-            slot="cancel"
-            variant="secondary"
-            @click=${async () => {
-              if (await this.#beforeClose("cancel")) this.#closeCard();
-            }}
-            >${t("action.cancel")}</wt-button
-          >`
-        }
-        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: fields.valid ? total : "" }).trim()}</wt-button>`}
-      </wt-form-actions>
+      ${refundFooter(
+        html`<wt-form-actions .error=${this.refusal ?? fields.refusal}>
+          ${step ? nothing : html`<p data-left-room ?data-left=${!!fields.remainder} slot="above">${fields.remainder || "\u00a0"}</p>`}
+          ${
+            step?.footer.others ??
+            html`<wt-button
+              slot="cancel"
+              variant="secondary"
+              @click=${async () => {
+                if (await this.#beforeClose("cancel")) this.#closeCard();
+              }}
+              >${t("action.cancel")}</wt-button
+            >`
+          }
+          ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || this.settling} .loading=${this.settling} @click=${send}>${fields.button}</wt-button>`}
+        </wt-form-actions>`,
+      )}
     </wt-dialog>`;
   }
 

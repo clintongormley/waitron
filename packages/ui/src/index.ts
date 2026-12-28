@@ -1,6 +1,6 @@
 export * from "./bill-money/cash-from.js";
 export { terminalNotice, type TerminalReply } from "./bill-money/terminal-notice.js";
-export { terminalStep, refundStepStyles } from "./bill-money/terminal-step.js";
+export { terminalStep, refundFooter, refundStepStyles } from "./bill-money/terminal-step.js";
 export { billSettlementMessages } from "./i18n/bill-money-strings.js";
 export * from "./bill-money/balance.js";
 export * from "./bill-money/amount-field.js";
@@ -8,11 +8,13 @@ export {
   refundMethodName,
   refundMaximum,
   refundChoices,
+  refundWayStyles,
   wayLines,
   wayLinesStyles,
   type RefundOffer,
   type RefundWayRow,
 } from "./bill-money/way-lines.js";
+export * from "./bill-money/whose-money.js";
 export { applyTokens } from "./tokens/index.js";
 export { personInitials } from "./person-initials.js";
 export { detailListStyles, detailRow } from "./detail-list.js";
