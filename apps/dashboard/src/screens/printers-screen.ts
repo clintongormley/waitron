@@ -3020,6 +3020,7 @@ export class PrintersScreen extends LitElement {
 
   #openDetailEdit(id: string, saved: DetailEditValues): void {
     this.#disposeDetailDrafts();
+    this.#detailEditFeedback.reset();
     this.detailEdit = { id, ...saved, saving: false, error: null, nameRefusal: null };
     this.#detailEditBaseline = this.#detailEditValues();
     this.#detailEditScope = draftScopeFor<DetailEditValues>(this, {
@@ -3067,7 +3068,8 @@ export class PrintersScreen extends LitElement {
   /** Only a network receipt printer has an address and port to check. */
   #detailEditErrors(id: string, network: boolean): DetailEditErrors {
     const draft = this.detailEdit;
-    if (draft?.id !== id) return { name: "", host: "", port: "" };
+    if (draft?.id !== id || !this.#detailEditFeedback.attempted)
+      return { name: "", host: "", port: "" };
     const port = draft.port.trim();
     return {
       name: draft.name.trim() ? (draft.nameRefusal ?? "") : EMPTY_REQUIRED,
@@ -3079,12 +3081,19 @@ export class PrintersScreen extends LitElement {
     };
   }
 
+  #validateDetailEdit(id: string, network: boolean): boolean {
+    this.#detailEditFeedback.press();
+    if (!hasErrors(this.#detailEditErrors(id, network))) return true;
+    this.#focusFirstInvalid("[data-test=printer-details-form]");
+    return false;
+  }
+
   async #saveDetailEdit(printer: Printer): Promise<void> {
     const scope = this.#detailEditScope;
     if (!scope || saveActionState(scope).unchanged) return;
     const draft = this.detailEdit;
     if (draft?.id !== printer.id || draft.saving) return;
-    if (hasErrors(this.#detailEditErrors(printer.id, printer.transport === "network_tcp"))) return;
+    if (!this.#validateDetailEdit(printer.id, printer.transport === "network_tcp")) return;
     const values = this.#detailEditValues();
     const baseline = this.#detailEditBaseline!;
     const saved = this.#savedEditValues(printer);
@@ -3135,7 +3144,7 @@ export class PrintersScreen extends LitElement {
     if (!scope || saveActionState(scope).unchanged) return;
     const draft = this.detailEdit;
     if (draft?.id !== row.id || draft.saving || !this.canManage) return;
-    if (hasErrors(this.#detailEditErrors(row.id, false))) return;
+    if (!this.#validateDetailEdit(row.id, false)) return;
     const values = this.#detailEditValues();
     this.detailEdit = { ...draft, saving: true, error: null, nameRefusal: null };
     try {
@@ -4468,8 +4477,8 @@ export class PrintersScreen extends LitElement {
     const nameError =
       this.purposeRefused.name ??
       (this.#printerNameFeedback.attempted && !name.trim() ? EMPTY_REQUIRED : "");
-    const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
-    const valid = !!name.trim() && nameError === "" && validPurpose(this.printerPurpose);
+    const action = saveActionState(this.#printerNameScope, { savableAtOpen: true });
+    const purposeValid = validPurpose(this.printerPurpose);
     return html`<wt-modal
       size="standard"
       data-test="name-printer-modal"
@@ -4501,7 +4510,6 @@ export class PrintersScreen extends LitElement {
             event.stopPropagation();
             if (opening !== this.#printerNameOpening || d.retainedName !== undefined) return;
             this.discoveredNames = { ...this.discoveredNames, [key]: event.detail.value };
-            this.#printerNameFeedback.press();
             this.purposeRefused = { ...this.purposeRefused, name: undefined };
             this.#printerNameScope?.changed();
           }}
@@ -4533,10 +4541,10 @@ export class PrintersScreen extends LitElement {
           >${t("action.back")}</wt-button
         >
         <wt-button
-          variant=${valid ? action.variant : "secondary"}
+          variant=${purposeValid ? action.variant : "secondary"}
           data-test="confirm-add-printer"
           ?loading=${this.submitting}
-          ?disabled=${this.submitting || action.unchanged || !valid}
+          ?disabled=${this.submitting || action.unchanged || !purposeValid || nameError !== ""}
           @click=${() => void this.#registerDiscovered(d)}
           >${t("printers.purpose_add")}</wt-button
         >

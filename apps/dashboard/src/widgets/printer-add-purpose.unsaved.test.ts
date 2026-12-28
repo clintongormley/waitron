@@ -198,6 +198,11 @@ it("focuses a missing name after Add and clears the messages for another discove
   await type(dialog, " ");
   const field = dialog.shadowRoot!.querySelector("wt-input")!;
   const input = field.shadowRoot!.querySelector("input")!;
+  const button = dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "[data-test=confirm-add-page-printer]",
+  )!;
+  expect(field.error).toBe("");
+  expect(button.disabled).toBe(false);
   input.blur();
   expect(field.shadowRoot!.activeElement).toBeNull();
   await add(dialog);
@@ -206,6 +211,12 @@ it("focuses a missing name after Add and clears the messages for another discove
   const footer = dialog.shadowRoot!.querySelector("wt-form-actions")!;
   expect(footer.error).toBe("");
   expect(app.api.registerPagePrinter).not.toHaveBeenCalled();
+  expect(button.disabled).toBe(true);
+  expect(button.variant).toBe("primary");
+  await type(dialog, "Office");
+  expect(button.disabled).toBe(false);
+  await type(dialog, "");
+  expect(field.error).toBe(EMPTY_REQUIRED);
   app.suggestedName = "";
   app.entry = { ...entry, host: "10.0.0.57" };
   app.requestUpdate();

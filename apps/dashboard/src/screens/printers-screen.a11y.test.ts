@@ -747,6 +747,9 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       new CustomEvent("wt-change", { detail: { value: " " }, bubbles: true, composed: true }),
     );
     await flush(el);
+    expect(q(el, "[data-test=confirm-add-page-printer]")).toHaveProperty("disabled", false);
+    q(el, "[data-test=confirm-add-page-printer]")!.click();
+    await flush(el);
     expect(q(el, "[data-test=confirm-add-page-printer]")).toHaveProperty("disabled", true);
     expect(
       (
