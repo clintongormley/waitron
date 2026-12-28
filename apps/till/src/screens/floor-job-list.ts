@@ -132,7 +132,7 @@ function jobWords({ kind, course, text, time }: TableRowJob): TemplateResult {
   return html`${text}${time === undefined ? nothing : html`${between}<span class="floor-job-time">${time}</span>`}`;
 }
 
-export function tableRow(
+function tableRow(
   job: TableRowJob,
   actions: RowActions,
   button: TemplateResult | typeof nothing,

@@ -141,14 +141,15 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   ).toBeTruthy();
   el.allZones = false;
   await el.updateComplete;
-  el.bills = true;
+  const mapped = el.tables;
+  el.tables = mapped.map((table) => ({ ...table, today: null }));
   await el.updateComplete;
   expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe("Jobs");
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
   await page.viewport(844, 390);
-  Object.assign(el, { allZones: false, bills: false, wideFloor: true });
+  Object.assign(el, { allZones: false, tables: mapped, wideFloor: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   expect(job.all()).toHaveLength(1);
   expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
@@ -907,7 +908,7 @@ it("draws the row of a table that needs moving with clearing's dashed amber edge
     ],
     zones: [{ ...zone, hasPlan: true }],
     useFloorFooter: true,
-    bills: true,
+    wideFloor: true,
     now,
   });
   host.style.setProperty("--wt-color-warning", "rgb(4, 5, 6)");
@@ -1231,7 +1232,7 @@ it("sends Mark moved from the row of a table that needs moving and holds its but
       useFloorFooter: true,
       canChangeToday,
       api: { markMovedToday: send.call } as unknown as TillFloorScreen["api"],
-      bills: true,
+      wideFloor: true,
       now,
     });
   const button = () => page.getByRole("button", { name: "Mark moved · 7", exact: true });

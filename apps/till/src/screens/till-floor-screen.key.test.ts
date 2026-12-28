@@ -310,7 +310,7 @@ describe("till-floor-screen: the map's Key", () => {
       ).toEqual(["forgotten", null, "forgotten", "forgotten"]);
       const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
       el.allZones = false;
-      el.bills = !el.wideFloor;
+      if (!el.wideFloor) el.tables = el.tables.map((table) => ({ ...table, today: null }));
       await el.updateComplete;
       expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten", "bill"]);
     },
@@ -514,7 +514,7 @@ describe("till-floor-screen: the map's Key", () => {
   it("puts no Key on a list, which draws no table colours", async () => {
     await pageAt(390, 844);
     const listed = await mount({ allZones: false });
-    listed.bills = true;
+    listed.tables = listed.tables.map((table) => ({ ...table, today: null }));
     await listed.updateComplete;
     expect(listed.shadowRoot!.querySelector("[data-floor-overview]")).toBeNull();
     expect(keys(listed)).toHaveLength(0);

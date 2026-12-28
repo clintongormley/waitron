@@ -5,7 +5,6 @@ import {
   cleanupWidgets,
   mountWidget,
   openFloorGroups,
-  toggleFloorView,
   floorRooms,
 } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -959,7 +958,8 @@ describe("till-floor-screen: today's names", () => {
     sheet.shadowRoot!.querySelector("[data-saved-name]")?.textContent?.trim() ?? null;
 
   async function listView(el: TillFloorScreen): Promise<void> {
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
   }
 
   const card = (el: TillFloorScreen, tableId: string) =>

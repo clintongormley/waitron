@@ -8,7 +8,6 @@ import {
   resetPage,
   textRects,
   openFloorGroups,
-  toggleFloorView,
   segmentedButton,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
@@ -145,7 +144,6 @@ it.each(FLOOR_FRAMES.flatMap(([w, h]) => [100, 130].map((scale) => [w, h, scale]
   async (width, height, scale) => {
     await atScale(scale, width, height);
     const el = await mountFloor(false);
-    if (el.shadowRoot!.querySelector(".grid") === null) await toggleFloorView(el);
     await openFloorGroups(el);
     const cards = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".grid [data-table]")];
     expect(cards, "table cards drawn").toHaveLength(LABELS.length);

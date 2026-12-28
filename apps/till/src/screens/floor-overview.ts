@@ -6,14 +6,14 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type ZoneTab } from "@waitron/ui";
-import { groupTables } from "../state/table-signals.js";
+
 import type { TableState } from "../api/floor-api.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+
 import { type CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
@@ -49,11 +49,11 @@ export function floorOverview(
   now: number,
   open: ((order: HeldOrderSummary, zoneId: string) => void) | undefined,
   kitchen: KitchenGroup | undefined,
-  billList?: (room: TableState[]) => TemplateResult,
+
   roomParks: readonly { order: HeldOrderSummary; zoneId: string }[] = [],
 ) {
   const both = rooms.length > 0 && counters.length > 0;
-  const groups = billList ? billRooms(rooms, tables) : [];
+
   const orders = counters
     .flatMap((c) => (c.parkedOrders ?? []).map((order) => ({ order, zoneId: c.id })))
     .concat(roomParks)
@@ -71,59 +71,46 @@ export function floorOverview(
       .hint=${mark?.words ?? hint}
       @click=${() => (room ? select : selectCounter)(id)}
     ></wt-choice-tile>`;
-  const content = billList
-    ? html`
-        ${groups.length || orders.length ? nothing : emptyReadMessage(t("floor.no_open_bills"))}
-        ${groups.map(
-          (group) =>
-            html`<h2>${group.name}</h2>
-              ${billList(group.tables)}`,
-        )}
-      `
-    : html`
-        ${both ? html`<h2>${t("floor.counters_group")}</h2>` : nothing}
-        ${repeat(
-          counters,
-          (c) => c.id,
-          ({ id, name, ready, timedPreparing }) => {
-            const kind = counterZoneAlert(timedPreparing, now);
-            if (!kind) return row(id, name, false, ready.length ? readyText(ready.length) : "");
-            const since = Math.min(
-              ...timedPreparing!
-                .filter((o) => counterPreparationAlert(o.preparationTiming, now) === kind)
-                .map((o) => o.since),
-            );
-            const job = latenessJob(kind, since, now);
-            return row(id, name, false, "", {
-              kind,
-              words: [job.text, job.time].filter(Boolean).join(" "),
-              warning: false,
-            });
-          },
-        )}
-        ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
-        ${repeat(
-          rooms,
-          (r) => r.key,
-          ({ key, name }) => {
-            const members = tables.filter((table) => table.zoneId === key);
-            const due = members
-              .flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : []))
-              .sort()[0];
-            const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
-            return row(
-              key,
-              name,
-              true,
-              countText(free, "floor.home_free_count", "floor.home_free_one"),
-              marks.get(key) ??
-                (due
-                  ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due }
-                  : undefined),
-            );
-          },
-        )}
-      `;
+  const content = html`
+    ${both ? html`<h2>${t("floor.counters_group")}</h2>` : nothing}
+    ${repeat(
+      counters,
+      (c) => c.id,
+      ({ id, name, ready, timedPreparing }) => {
+        const kind = counterZoneAlert(timedPreparing, now);
+        if (!kind) return row(id, name, false, ready.length ? readyText(ready.length) : "");
+        const since = Math.min(
+          ...timedPreparing!
+            .filter((o) => counterPreparationAlert(o.preparationTiming, now) === kind)
+            .map((o) => o.since),
+        );
+        const job = latenessJob(kind, since, now);
+        return row(id, name, false, "", {
+          kind,
+          words: [job.text, job.time].filter(Boolean).join(" "),
+          warning: false,
+        });
+      },
+    )}
+    ${both ? html`<h2>${t("floor.seating_group")}</h2>` : nothing}
+    ${repeat(
+      rooms,
+      (r) => r.key,
+      ({ key, name }) => {
+        const members = tables.filter((table) => table.zoneId === key);
+        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
+        const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
+        return row(
+          key,
+          name,
+          true,
+          countText(free, "floor.home_free_count", "floor.home_free_one"),
+          marks.get(key) ??
+            (due ? { kind: "reserved", words: t("floor.booking_due_at") + " " + due } : undefined),
+        );
+      },
+    )}
+  `;
   const parked = orders.filter(({ order }) => order.sentAt == null);
   const preparing = orders.filter(({ order }) => order.sentAt != null);
   const section = (rows: typeof orders, title: string) =>
@@ -157,7 +144,7 @@ export function floorOverview(
           )}`
       : nothing;
   const choice = kitchen?.choice;
-  return html`<div data-floor-overview ?data-bills=${!!billList}>
+  return html`<div data-floor-overview>
       ${content} ${section(parked, t("counter.floor_parked_heading"))}
       ${section(preparing, t("counter.floor_preparing"))} ${kitchen?.tiles}
     </div>
@@ -198,20 +185,6 @@ export const floorOverviewStyles = css`
   ${counterListRowStyles}
   ${orderNumberStyles}
   ${floorZoneMarkStyles}
-  ${emptyReadMessageStyles}
-  :host([data-bills-home]) {
-    block-size: 100%;
-    min-block-size: 0;
-  }
-  .screen:has([data-bills]) {
-    min-block-size: 0;
-  }
-  [data-bills] {
-    overflow: auto;
-  }
-  [data-bills] > :is(.grid, .empty-read-message) {
-    grid-column: 1/-1;
-  }
   ${orderColumnWidth("[data-floor-columns]")}
   [data-floor-columns] {
     display: grid;
@@ -308,13 +281,3 @@ export const floorOverviewStyles = css`
     background: transparent;
   }
 `;
-
-export function billRooms(rooms: readonly ZoneTab[], tables: readonly TableState[]) {
-  const bills = groupTables(tables, (table) =>
-    table.hasOpenTab ? { key: table.party?.id ?? table.id, value: table } : null,
-  );
-  return rooms.flatMap(({ key, name }) => {
-    const cards = bills.filter(({ table }) => table.zoneId === key).map(({ table }) => table);
-    return cards.length ? [{ key, name, tables: cards }] : [];
-  });
-}

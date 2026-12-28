@@ -4,10 +4,7 @@ import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { floorPartySummary, seatsFor } from "../state/floor-map.js";
-import { tableRow } from "./floor-job-list.js";
-import { groupName, shownUnder, tableSentence } from "../state/floor-today.js";
-import { mapLook, readyJobWarns } from "../state/floor-look.js";
-import { zoneMark } from "../widgets/floor-bar.js";
+import { shownUnder, tableSentence } from "../state/floor-today.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { paidWords, partyPaid } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -21,7 +18,6 @@ interface WaitingActions {
 }
 
 interface CardOptions {
-  billsAt: number | undefined;
   /** The floor, to name a party with no name by its tables. */
   tables: readonly TableState[];
   offline: boolean;
@@ -110,58 +106,12 @@ function seats(table: TableState): TemplateResult | typeof nothing {
     : nothing;
 }
 
-function billMembers(table: TableState, tables: readonly TableState[]) {
-  return table.party && table.party.tableIds.length > 1
-    ? tables.filter((other) => other.party?.id === table.party?.id)
-    : [table];
-}
-export function billTableRow(
-  table: TableState,
-  tables: readonly TableState[],
-  now: number,
-  offline: boolean,
-  open: Parameters<typeof tableRow>[1]["open"],
-) {
-  const members = billMembers(table, tables);
-  const { top, job } = mapLook(members, now);
-  const active = top && top !== "reserved" && job;
-  return tableRow(
-    {
-      table,
-      name: groupName(members),
-      kind: active ? top : "nothing-needed",
-      text: active
-        ? job.text
-        : table.guestPayment
-          ? guestPaymentWords(table)
-          : t("floor.nothing_needed"),
-      time: active ? job.time : undefined,
-      marks: [],
-    },
-    { offline, open },
-    nothing,
-  );
-}
-function billAlert(table: TableState, { billsAt, tables }: CardOptions) {
-  if (billsAt === undefined || !table.party) return;
-  const members = billMembers(table, tables);
-  const { top, job } = mapLook(members, billsAt);
-  if (!job || !top || top === "reserved") return;
-  return {
-    kind: top,
-    words: [job.text, job.time].filter(Boolean).join(" "),
-    warning: top === "ready" && readyJobWarns(members, billsAt),
-  };
-}
-
 export function floorListCard(table: TableState, options: CardOptions): TemplateResult {
-  const alert = billAlert(table, options);
-  const calm = table.party !== null && !alert;
+  const calm = table.party !== null;
   return html`<button
     class="card state-${table.state}${calm ? " calm" : ""}"
     data-table=${table.id}
     data-floor-table=${table.id}
-    data-mark=${alert?.kind ?? nothing}
     aria-disabled=${options.offline ? "true" : nothing}
     @click=${() => options.open(table)}
   >
@@ -169,13 +119,11 @@ export function floorListCard(table: TableState, options: CardOptions): Template
     ${partyName(table, options.tables)} ${occupancy(table)}
     <span class="badges">
       ${
-        alert
-          ? zoneMark(alert)
-          : calm && !table.guestPayment
-            ? html`<span class="calm-line" data-nothing-needed
-                ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
-              >`
-            : nothing
+        calm && !table.guestPayment
+          ? html`<span class="calm-line" data-nothing-needed
+              ><wt-icon name="floor-check" size="sm"></wt-icon>${t("floor.nothing_needed")}</span
+            >`
+          : nothing
       }
       ${table.guestPayment ? html`<span class="calm-line">${guestPaymentWords(table)}</span>` : nothing}
       ${

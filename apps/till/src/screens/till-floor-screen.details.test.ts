@@ -396,7 +396,7 @@ describe("till-floor-screen's details sheet", () => {
       useFloorFooter: true,
       tablesAnswered: true,
     });
-    el.bills = true;
+    el.wideFloor = true;
     await el.updateComplete;
     const row = el.shadowRoot!.querySelector<HTMLElement>('[data-floor-table="t2"]')!;
     expect(row).not.toBeNull();

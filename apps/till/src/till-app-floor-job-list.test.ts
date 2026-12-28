@@ -1396,14 +1396,13 @@ it("shows a quiet payment row and keeps a call alongside online payment", async 
   expect(list.querySelector(".floor-job-tables")).toBeNull();
 });
 
-it("replaces the idle tick and empty item count on a wide payment card", async () => {
+it("keeps calls and payment states together in the wide jobs list", async () => {
   await pageAt(1100, 800);
   const { el } = await mountWidget<HTMLElementTagNameMap["till-floor-screen"]>(
     "till-floor-screen",
     {
       zones: [zone],
       tablesAnswered: true,
-      bills: true,
       wideFloor: true,
       tables: [
         seated({ guestPayment: "waiting", tabLineCount: 0 }, { outstanding: "0.00" }),
@@ -1415,12 +1414,12 @@ it("replaces the idle tick and empty item count on a wide payment card", async (
       ],
     },
   );
-  const card = el.shadowRoot!.querySelector('[data-table="t4"]')!;
-  expect(card.textContent).toContain("Waiting for payment");
-  const badges = el.shadowRoot!.querySelector('[data-table="t7"] .badges')!;
-  expect(badges.textContent).toMatch(/Calling[\s\S]*Being paid online/);
-  expect(badges.querySelector(".calm-line")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    badges.querySelector('[data-mark="calling"]')!.getBoundingClientRect().bottom,
+  const list = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
+  expect(list).not.toBeNull();
+  const waiting = list.querySelector('[data-job-table="t4"]')!;
+  expect(waiting.textContent).toContain("Waiting for payment");
+  expect(waiting.querySelector(".lines, [data-nothing-needed]")).toBeNull();
+  expect(list.querySelector('[data-job="calling"]')?.textContent).toMatch(
+    /Calling[\s\S]*Being paid online/,
   );
-  expect(card.querySelector(".lines, [data-nothing-needed]")).toBeNull();
 });

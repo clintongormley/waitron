@@ -6,7 +6,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
-  toggleFloorView,
+  showUnmappedRoom,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -92,7 +92,7 @@ describe.each(["light", "dark"] as const)("Floor's help badges a11y (%s theme)",
     "the %s with the layout banner and help on has no violations",
     async (view) => {
       const { el, host } = await mount();
-      if (view === "list") await toggleFloorView(el);
+      if (view === "list") await showUnmappedRoom(el);
       expect(await shown(el)).toHaveLength(2);
       await expectNoA11yViolations(host);
     },

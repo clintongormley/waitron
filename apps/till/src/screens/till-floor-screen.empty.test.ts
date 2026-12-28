@@ -88,7 +88,7 @@ describe("till-floor-screen: an empty floor says why", () => {
           const el = await mount({
             selectedZoneId: "z2",
             tablesAnswered: true,
-            bills: view === "list",
+            wideFloor: view === "map",
           });
           expect(text(el, "[data-floor-no-tables]")).toBe(strings["floor.no_tables"]);
           expect(find(el, "[data-floor-no-tables] [role=status]")?.textContent?.trim()).toBe(
@@ -109,7 +109,7 @@ describe("till-floor-screen: an empty floor says why", () => {
             tables: [terraceTable, table("t2", "z2", true), table("t3", "z2", true)],
             selectedZoneId: "z2",
             tablesAnswered: true,
-            bills: view === "list",
+            wideFloor: view === "map",
           });
           expect(text(el, "[data-floor-no-tables]")).toBe(strings["floor.no_tables_today"]);
           expect(find(el, "wt-floor-map")).toBeNull();
@@ -122,7 +122,7 @@ describe("till-floor-screen: an empty floor says why", () => {
           const el = await mount({
             tables: [],
             floorReadFailed: true,
-            bills: view === "list",
+            wideFloor: view === "map",
           });
           expect(text(el, "[data-floor-read-failed]")).toBe(strings["floor.read_failed"]);
           expect(find(el, "[data-floor-read-failed]")!.getAttribute("role")).toBe("alert");

@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import {
-  cleanupWidgets,
-  mountWidget,
-  floorRooms,
-  toggleFloorView,
-} from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, floorRooms } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -158,13 +153,17 @@ describe("till-floor-screen: the zone menu", () => {
     expect(menuOf(el)!.zone).toEqual(zones[0]);
     expect(menuOf(el)!.tables.map((each) => each.id)).toEqual(["t1", "t2", "t9", "t3"]);
 
-    await toggleFloorView(el);
+    el.tables = el.tables.map((table) =>
+      table.today ? { ...table, today: { ...table.today, placement: null } } : table,
+    );
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     expect(menuOf(el)).not.toBeNull();
 
     await showZone(el, "z2");
     expect(menuOf(el)).toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(menuOf(el)).toBeNull();
   });
 
@@ -173,7 +172,8 @@ describe("till-floor-screen: the zone menu", () => {
     await showZone(el, "z1");
     expect(el.shadowRoot!.querySelector("wt-floor-map")).not.toBeNull();
     expect(menuOf(el)).toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(menuOf(el)).toBeNull();
   });
 

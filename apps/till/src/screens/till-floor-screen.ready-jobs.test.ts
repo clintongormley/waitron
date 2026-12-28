@@ -110,7 +110,6 @@ async function mountFloor(
     now,
     handheld: true,
     useFloorFooter: true,
-    bills: true,
     tablesAnswered: true,
     ...over,
   });
