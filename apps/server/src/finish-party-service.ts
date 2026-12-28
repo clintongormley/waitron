@@ -21,7 +21,6 @@ import {
   decimalToThousandths,
   thousandthsToDecimal,
   stringToThousandths,
-  type Decimal,
   type ErrorCode,
 } from "@waitron/shared";
 import {
@@ -278,13 +277,12 @@ async function finish(
   for (const dish of dishes)
     if (byLine.get(dish.lineId)!.removeCharge !== true) await cancel(dish, "keep_charge");
   const refunds: FinishRefund[] = [];
-  const waiting = new Map<string, Decimal>();
   for (const quote of args.expectedRefunds ?? []) {
     if (!reopened.has(quote.billId)) throw refused();
   }
   if (reopening !== undefined) {
     const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
-    let owes = false;
+    let stayOpen = false;
     for (const [billId, ticked] of reopened) {
       const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
       const { authorizedBy } = await reopenBill(
@@ -308,21 +306,14 @@ async function finish(
       for (const quote of args.expectedRefunds ?? []) {
         if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
       }
-      if (overpaid < 0) owes = true;
-      if (waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
-        waiting.set(billId, centsToDecimal(overpaid));
+      if (overpaid < 0 || waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
+        stayOpen = true;
     }
-    if (owes) return { state: "open", changedBillIds: [...reopened.keys()] };
+    if (stayOpen) return { state: "open", changedBillIds: [...reopened.keys()] };
     for (const billId of reopened.keys())
-      if (!waiting.has(billId))
-        await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
+      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
-      const left = waiting.get(billId);
-      if (left !== undefined) {
-        refunds.push({ billId, overpaid: left });
-        continue;
-      }
       const owed = money.get(billId)?.owed ?? 0;
       if (owed > 0) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       if (owed >= 0) continue;
@@ -334,7 +325,6 @@ async function finish(
       });
     }
   }
-  if (waiting.size > 0) return { state: "open", refunds };
   const closed = await finishTable(
     tx,
     { ...args, expectedPartyRevision: await partyRevision(tx, args.partyId) },
