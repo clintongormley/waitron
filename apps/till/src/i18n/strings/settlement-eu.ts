@@ -297,8 +297,11 @@ export const basqueSettlement = {
   "deferred_close.already_closed":
     "Kontu hau ordainketa geroratuarekin itxita dago jada. Pantailako kontuan ageri da.",
   "close_without_paying.title": "Itxi ordaindu gabe",
+  "close_without_paying.cancel_bill": "Baliogabetu kontua",
   "close_without_paying.receipt": "{number} tiketa · inprimatze-ordua: {time}",
   "close_without_paying.receipt_issued": "{number} tiketa · jaulkitze-ordua: {time}",
+  "close_without_paying.receipt_on": "{number} tiketa · inprimatuta: {when}",
+  "close_without_paying.receipt_issued_on": "{number} tiketa · jaulkita: {when}",
   "close_without_paying.paid_status": "Ordainduta: {amount}",
   "close_without_paying.paid_by_card": "Txartelarekin ordainduta: {amount}",
   "close_without_paying.paid_by_cash": "Eskudirutan ordainduta: {amount}",

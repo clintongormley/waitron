@@ -1417,6 +1417,9 @@ What happens next depends on the bill:
   receipt and it has already printed, choose **Print again** for a marked copy. You can
   reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
   reopen a Counter order left unpaid this way.
+  If the bill was a mistake, choose **Cancel bill** there. That cancels its receipt too. It works for a table's bill
+  and a Counter order, as long as no dish was marked as served and nothing is paid on it, but not if another
+  box took over, or there was a restore, after the receipt was issued.
 - **The guests have paid more than it now comes to:** the extra is in **Bills**, under **Overpaid**.
   If someone cancelled the bill, its card tip is part of the extra, so you refund both together. An extra you already kept as a tip stays a tip.
 - **No dishes are left on it:** it closes without a receipt. If its receipt was already issued, Waitron corrects it to €0.00.

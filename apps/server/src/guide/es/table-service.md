@@ -1477,6 +1477,9 @@ Lo que pasa después depende de la cuenta:
   impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
   quedó así sin pagar no se puede reabrir.
+  Si la cuenta fue un error, elige allí **Cancelar cuenta**. Así se cancela también su ticket. Sirve para la cuenta de
+  una mesa y para un pedido de mostrador, siempre que ningún plato se haya marcado como servido y no haya nada pagado,
+  pero no si otro servidor tomó el relevo o hubo una restauración después de emitir el ticket.
 - **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Cuentas**, en
   **Pagado de más**.
   Si alguien canceló la cuenta, su propina con tarjeta forma parte del importe extra: se devuelve todo junto. Lo pagado de más que ya dejaste como propina sigue siendo propina.

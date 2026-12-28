@@ -1483,6 +1483,10 @@ El que passa després depén del compte:
   imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
+  Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al
+  compte d’una taula i per a una comanda del Taulell, sempre que cap plat s’haja marcat com a servit i no hi haja res
+  pagat, però no si un altre servidor va prendre el relleu o hi va haver una restauració després d’emetre el
+  tiquet.
 - **Els clients han pagat més del que ara suma:** l’import sobrant està en **Comptes**, en **Pagat de més**.
   Si algú ha cancel·lat el compte, la propina amb targeta forma part de l’import sobrant: es torna tot junt. L’import pagat de més que ja has deixat com a propina continua sent propina.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.

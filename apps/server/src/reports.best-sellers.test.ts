@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import {
   persons,
+  refunds,
   readLiveSeriesIdTx,
   saleLines,
   sales,
@@ -23,7 +24,7 @@ import {
   type NodeId,
   type SaleId,
 } from "@waitron/shared";
-import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { billRefundFields, takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { overridePinAttempts } from "./till-request-fields.js";
@@ -382,6 +383,30 @@ it("keeps the dishes taken off a paid bill the day's close issued, on the day af
     await takeOffNamed(billId, dish);
     await close(billId);
   }
+
+  expect(await report(closedAt)).toEqual({ "Rice pot": "-1.000", Toast: "-1.000" });
+});
+
+it("keeps the cancel of a bill the day's close issued, on the day after the sale", async () => {
+  const { venue } = current.spec;
+  const { billId } = await taken("Rice pot", "Toast");
+  await chargeNothing(billId, "Toast");
+  const { operator, cfg, db } = venue;
+  const paidAt = { db, operatorId: operator.personId, deviceId: cfg.origin.deviceId };
+  const paid = await storeCash(paidAt, billId, "5.00");
+  const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
+  expect(outcome.kind).toBe("issued");
+  using clock = vi.spyOn(venue.clock, "now");
+  clock.mockImplementation(() => clockAt(closedAt.getTime() + 60_000).now());
+  await db.insert(refunds).values({
+    ...billRefundFields(db, cfg.nodeId, paid),
+    ...{ billPaymentId: paid, appliedAmount: 500, state: "completed", reason: "Late" },
+    ...{ submissionId: crypto.randomUUID(), fingerprint: "given back", source: "device" },
+    ...{ authorizedBy: operator.personId, requestedBy: operator.personId },
+    completedAt: closedAt.toISOString(),
+    deviceId: cfg.origin.deviceId,
+  });
+  await cancelBillDirectly(specDeps(current.spec), venue.cfg, billId, await manager());
 
   expect(await report(closedAt)).toEqual({ "Rice pot": "-1.000", Toast: "-1.000" });
 });

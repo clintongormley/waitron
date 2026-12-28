@@ -13,6 +13,7 @@ import type {
 import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
+import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -41,6 +42,7 @@ export interface CloseWithoutPayingHost {
   readonly activeTabId: string | undefined;
   readonly deviceEquipment: DeviceEquipment | null;
   readonly mayPrintReceipt: boolean;
+  payPanelInset(pane: "find-bill"): number;
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
   readonly billDiscounts: Pick<BillDiscountsController, "ask">;
@@ -82,9 +84,14 @@ type CounterComposition = Pick<
   load: number;
 };
 
+/** A bill the box left unpaid, opened from Find a bill, whose window `found` opens again. */
+type FoundComposition = Omit<CounterComposition, "screen" | "load"> & { found: () => unknown };
+
+type FoundCancel = { label: string } & NonNullable<BillLookupRow["cancels"]>;
+
 interface Closing {
   id: number;
-  composition: BillComposition | CounterComposition;
+  composition: BillComposition | CounterComposition | FoundComposition;
   billId: string;
   partyId: string | null;
   billRevision: number;
@@ -174,10 +181,21 @@ export class CloseWithoutPaying {
     return this.#closing;
   }
 
-  open(event: Event): void {
-    const { workingOrderId, counterLabel } = (
-      event as CustomEvent<{ workingOrderId: string; counterLabel?: string }>
+  open(event: Event, openFound: (billId: string) => unknown): void {
+    const { workingOrderId, counterLabel, found } = (
+      event as CustomEvent<{ workingOrderId: string; counterLabel?: string; found?: FoundCancel }>
     ).detail;
+    if (found !== undefined) {
+      if (this.#closing) return;
+      return this.#start(workingOrderId, null, found.revisions.expectedRevision ?? 0, found.label, {
+        found: () => openFound(workingOrderId),
+        session: this.host.operatorSession,
+        api: this.host.api,
+        sent: this.host.sentNow(),
+        expectedEdits: [found.edit],
+        revisions: found.revisions,
+      });
+    }
     if (counterLabel !== undefined) {
       const screen = this.host.renderRoot.querySelector("till-counter-screen");
       if (!screen || screen.store.id !== workingOrderId || this.#closing || screen.store.dirty)
@@ -253,6 +271,18 @@ export class CloseWithoutPaying {
       void this.host.loadPartyBills();
   }
 
+  #back({ composition, unanswered }: Closing): void {
+    this.close();
+    if (!("found" in composition)) return;
+    // A cancel nobody answered may have ended the bill, which then has no window.
+    if (unanswered === null) composition.found();
+    else this.#listAgain();
+  }
+
+  #listAgain(): void {
+    this.host.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
+  }
+
   async #read(id: number, changed: boolean, refusal: string | null = null): Promise<void> {
     const closing = this.#closing!;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -309,6 +339,11 @@ export class CloseWithoutPaying {
     if (partyId === null) {
       this.close();
       const asked = closing.composition;
+      if ("found" in asked) {
+        if (!this.#live(asked)) return;
+        this.host.errorKey = "close_without_paying.changed";
+        return this.#listAgain();
+      }
       if (
         "screen" in asked &&
         this.#current(closing) &&
@@ -357,6 +392,7 @@ export class CloseWithoutPaying {
         !screen.store.dirty
       );
     }
+    if ("found" in composition) return this.#live(composition);
     const own = composition.expectedEdits.find((edit) => edit.billId === billId)!;
     return (
       this.host.billCompositionCurrent(composition) &&
@@ -450,6 +486,10 @@ export class CloseWithoutPaying {
     if (this.#closing?.id === closing.id) {
       this.#closing = null;
       this.update();
+    }
+    if ("found" in closing.composition) {
+      say(false);
+      return this.#listAgain();
     }
     if (closing.partyId === null) {
       if (!this.#current(closing)) return;
@@ -570,12 +610,16 @@ export class CloseWithoutPaying {
   render(): TemplateResult | typeof nothing {
     const closing = this.#closing;
     if (closing === null) return nothing;
+    const found = "found" in closing.composition;
     const inset =
       "screen" in closing.composition
         ? closing.composition.screen.orderPaneInset
-        : (this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0);
+        : found
+          ? this.host.payPanelInset("find-bill")
+          : (this.host.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0);
     return html`<till-close-without-paying
         .panelInset=${inset}
+        .titleKey=${found ? "close_without_paying.cancel_bill" : "close_without_paying.title"}
         .view=${closing.view}
         .backLabel=${closing.label}
         .billName=${closing.label}
@@ -584,7 +628,7 @@ export class CloseWithoutPaying {
         .changed=${closing.changed}
         .replaced=${closing.before}
         .busy=${closing.busy}
-        @back=${() => this.close()}
+        @back=${() => this.#back(closing)}
         @confirm=${() => void this.#onConfirm()}
       ></till-close-without-paying>
       ${

@@ -997,7 +997,8 @@ stands at._
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
     (`apps/server/src/close-without-paying-counter.test.ts`, "the cancel ending on a Counter order");
-    the till opens that screen only for a table's bill (`apps/till/src/screens/close-without-paying.ts`)._
+    the till opens that screen for a table's bill, a sent Counter order and, from Bills, one the day close
+    left unpaid (`apps/till/src/screens/close-without-paying.ts`)._
   - **A fully credited bill's original invoice can still be reprinted**, from the till and from
     the dashboard; the server allows it. Whether a reprint should say the invoice was credited is
     not decided.
@@ -1342,6 +1343,10 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
   paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
   department's receipt printer, or is listed as not delivered when there is none.
+- Staff can cancel a bill left unpaid this way, with its receipt: **Cancel bill** in **Bills**, at a table or on the
+  Counter, while it holds no money and no dish is marked served. It counts on the day it is made. It is not offered when
+  the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
+  cancelled or credited it already.
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.
@@ -1421,6 +1426,9 @@ refused (`sale.correction_breakdown_invalid`)._
   reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._
+- _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2483; run, 28 December 2026).** Staff
+  record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
+  though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
   bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
@@ -1491,9 +1499,11 @@ for the dishes reverses it.
 2026-12-16, not the owner's; lane C `questions.md`, 15:47).** Close without paying asks for
 **Void sales**, the signed-in person's or an approver's by PIN.
 
-**A bill already left unpaid is not cancelled (the watcher's decision of 2026-12-16, not the owner's;
+**A bill a person recorded as unpaid is not cancelled (the watcher's decision of 2026-12-16, not the owner's;
 same entry).** Close without paying refuses it (`bill.nothing_outstanding`).
 **Reopen bill** credits its receipt.
+_2026-12-27 (A2397): one the day close left unpaid can be cancelled, with **Cancel bill** in **Bills**,
+while it holds no money and no dish is marked served; see "The day close closes every bill" above._
 
 ### A VAT period counts what belongs to it and was recorded by its last day (owner, 2026-11-16 and 2026-11-19)
 

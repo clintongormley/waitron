@@ -96,6 +96,7 @@ import {
   runServiceCommand,
 } from "./parties.js";
 import { correctiveReceiptPrints, type CorrectionReceiptPrint } from "./partial-corrective.js";
+import { leftUnservedByDayClose } from "./left-by-day-close.js";
 import { owesBeforeSettlement } from "./party-close.js";
 import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -362,10 +363,13 @@ export async function prepareCloseWithoutPaying(
       ? [await readCounterBill(tx, billId)]
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  // A settled bill that owes is paid or recorded unpaid, never closed without paying.
-  if (!(await owesBeforeSettlement(tx, billId, bill)) || (await isCancelled(tx, billId)))
+  // A settled bill that owes is paid or recorded unpaid, never closed without paying. One the day
+  // close left unpaid can still be cancelled, its table freed or not.
+  const byDayClose = await leftUnservedByDayClose(tx, billId, cfg.nodeId);
+  const owing = byDayClose ? { ...bill, leftUnpaid: false } : bill;
+  if (!(await owesBeforeSettlement(tx, billId, owing)) || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
-  if (partyId !== null) await requireOpenParty(tx, partyId);
+  if (partyId !== null && !byDayClose) await requireOpenParty(tx, partyId);
   const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: billId });
   await requireBillEditors(
@@ -381,6 +385,9 @@ export async function prepareCloseWithoutPaying(
   // Closed first, the bill could not take the correction, which would then never file.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const money = await readPaid(tx, billId);
+  // A cancel opened from Find a bill does not go on to a refund.
+  if (byDayClose && money.paid + money.tips > 0)
+    throw new AppError("bill.payments_received", { workingOrderId: billId });
   // Taking unserved dishes off can remove their rows before the preview is assembled.
   const labels = sent
     ? new Map<string, StaffUnit>()
@@ -791,7 +798,8 @@ export type CloseDeps = UnpaidDepartureDeps & Pick<InvoiceCorrectionDeps, "invoi
  * bill with none files one receipt, for the dishes left. With nothing served, the ending `cancel`
  * cancels the whole bill instead ({@link cancelBill}).
  * `fallbackLocale` names the reason for an operator with no language of their own. The answer's
- * `state` is the party's; a bill with no party answers `closed`, even one still waiting for a refund.
+ * `state` is the party's, except that a cancel at a table answers `open` also when its table was freed;
+ * a bill with no party answers `closed`, even one still waiting for a refund.
  * Its `receiptPrint` is {@link unprintedReceipt}'s, of the receipt or corrective this filed.
  */
 export async function closeWithoutPaying(

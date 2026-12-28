@@ -4436,7 +4436,7 @@ export class TillApp extends TillStartup {
       leaveTable: (...args) => app.#leaveTable(...args),
       loadLinesAndBills: (...args) => app.#tableReads.loadLinesAndBills(...args),
       notePartyRevision: (...args) => app.#tableChecks.notePartyRevision(...args),
-      payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
+      payPanelInset: (pane) => app.#payOrderPanePlacement(pane).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
       presentLateSend: (prompt) => app.#lateSend.presentLateSend(prompt),
@@ -6345,7 +6345,7 @@ export class TillApp extends TillStartup {
         @move-dishes=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveDishes(event))}
         @finish-table=${() => void this.#finishTable.onFinishTable()}
         @close-bill=${(event: Event) => void this.#tableBillActions.onCloseBill(event)}
-        @close-without-paying=${(event: Event) => this.#closeWithoutPaying.open(event)}
+        @close-without-paying=${(event: Event) => this.#closeWithoutPaying.open(event, (id) => this.#opening.onFindBillOpen(id))}
         @end-meal=${(event: Event) => void this.#printBill.onEndMeal(event)}
         @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#printBill.onDeclined(event.detail)}
         @split-after-print-bill=${(event: Event) => this.#cancelCredit.open(event)}

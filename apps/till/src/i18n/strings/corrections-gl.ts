@@ -67,6 +67,8 @@ export const galicianCorrections = {
   "close_without_paying.payments_received": "Esta conta ten pagamentos.",
   "close_without_paying.receipt": "Tícket {number} · impreso ás {time}",
   "close_without_paying.receipt_issued": "Tícket {number} · emitido ás {time}",
+  "close_without_paying.receipt_on": "Tícket {number} · impreso: {when}",
+  "close_without_paying.receipt_issued_on": "Tícket {number} · emitido: {when}",
   "close_without_paying.receipt_not_reducible":
     "O tícket non se pode corrixir para retirar estes pratos.",
   "close_without_paying.record": "Rexistra {amount} sen pagar",
@@ -76,6 +78,7 @@ export const galicianCorrections = {
   "close_without_paying.served_dishes_paid": "Os pagamentos xa cobren os pratos servidos.",
   "close_without_paying.served_stays": "queda na conta",
   "close_without_paying.title": "Pecha sen cobrar",
+  "close_without_paying.cancel_bill": "Cancela a conta",
   "close_without_paying.total_paid": "Pagado",
   "close_without_paying.total_refund": "Devolución",
   "close_without_paying.total_served": "Servido",
