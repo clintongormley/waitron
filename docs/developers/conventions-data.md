@@ -5856,7 +5856,9 @@ You choose how orders start separately from when a counter order is paid.
 The same zone-first resolution applies to paid-when and collection tickets.
 `departments.dining` holds `eat_in`, `takeaway` or `till_choice`, and `dining_starts_as`
 the way a till-choice counter order starts. A new table bill starts as eat-in.
-When you first place an unsent Menu basket, the destination sets the way it sells.
+When you first place an unpaid, unsent Menu basket, the destination sets the way it sells.
+A part-paid basket keeps its rate when placed at a free table or a named Counter.
+A saved basket started in a room offers no choice before placement.
 An existing bill keeps its own way when you add a basket or move the whole bill.
 A new order records its way in
 `working_orders.dining` (`resolveOrderDining`, `packages/venue-service/src/dining.ts`).

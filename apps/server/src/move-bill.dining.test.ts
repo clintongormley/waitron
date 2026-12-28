@@ -16,6 +16,7 @@ import {
 } from "@waitron/venue-service";
 import {
   cashPayment,
+  takeCashContribution,
   inTx,
   provisionBillVenue,
   send,
@@ -128,11 +129,27 @@ function moveTo(billId: string, tableId: string) {
   });
 }
 
+it("keeps a saved room basket eat-in without a choice before placement", async () => {
+  await takeawayRates(venue, { Octopus: "4.00" });
+  const id = randomUUID();
+  await parkOrder({ db: venue.db }, venue.cfg, {
+    id,
+    lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }],
+    unplaced: true,
+    operatorId: venue.operatorId,
+    zoneId: venue.zoneId,
+  });
+  const held = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+  expect(held.json).toMatchObject({ dining: "eat_in", diningChoice: "none" });
+});
+
 it.each([
-  ["free table", "10.00"],
-  ["open bill", "10.00"],
-  ["named Counter", "4.00"],
-] as const)("files the destination rate on first placement (%s)", async (destination, rate) => {
+  ["free table", "10.00", false],
+  ["free table", "4.00", true],
+  ["open bill", "10.00", false],
+  ["named Counter", "4.00", false],
+  ["named Counter", "10.00", true],
+] as const)("files %s VAT at %s on placement (part paid %s)", async (destination, rate, paid) => {
   await takeawayRates(venue, { Octopus: "4.00" });
   await departmentsSell("takeaway");
   const counter = destination === "named Counter";
@@ -149,6 +166,7 @@ it.each([
     zoneId: counter ? venue.zoneId : counterZone,
   });
   expect(diningOf(id)).toBe(counter ? "eat_in" : "takeaway");
+  if (paid) await takeCashContribution(venue, id, "1.00");
   const tableId = counter
     ? null
     : (seated?.tableId ??

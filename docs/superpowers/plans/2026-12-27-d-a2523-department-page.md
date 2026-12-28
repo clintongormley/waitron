@@ -81,6 +81,10 @@ the table party to decide whether it can switch. Allow 80 more product and 150 m
 28 December, 01:58 · The watcher cleared removing the unused dining event listener
 and using the Counter’s Pay and Send question in tests, allowing 80 more test lines.
 
+28 December, 02:17 · The watcher cleared keeping the rate on a part-paid basket
+when first placed on its own and hiding the choice on an unplaced room basket.
+Allow about 10 more product and 25 more test lines.
+
 **PR first line — New table orders now charge eat-in VAT even in Take-away departments. Tables lose the Take away switch.**
 
 - [ ] **Reuse** the effective zone service in `dining.ts` to start every fresh table bill eat-in, including a second bill. Whole transfers retain the stored choice (`docs/backlog/till.md:1623–24`). Splits copy the source choice (`working-order-open.ts:185–198,232–235`) so splitting a bill does not reprice its dishes. Bills already open as takeaway stay takeaway through later rounds and payment. Never change issued receipts. Keep `order.dining_differs` for moves of dishes and merges between eat-in and takeaway bills.
@@ -91,11 +95,11 @@ and using the Counter’s Pay and Send question in tests, allowing 80 more test 
 - [ ] **Tests.** Keep all service and dining combinations in `dining.test.ts` and include a table in `findOrdersWithDiningChoice`. Test the sent and paid locks with Counter orders, keeping the payment and filing checks. In `order-dining.start`, `.read` and `.switch`, check first, second and split bills, no choice before or after sending, a refused change (409, unchanged revision) and a successful Counter switch. Check no switch before seating or on saved bills in `till-app-dining`, plus table-only and mixed departments in `department-settings` and `department-setting-search`.
 - [ ] Keep `order-dining.filing`’s 10%/10% for a new table bill and 21%/4% for an open takeaway bill with a later round. Seed stored takeaway bills with `testing/takeaway-menu.ts`’s `setDining`. Retain `move-bill.dining`, split invoice, payment and kitchen slip assertions.
 
-<details><summary>Added lines · 60-330 product, 100-580 tests</summary>
+<details><summary>Added lines · 60-340 product, 100-605 tests</summary>
 
 Land-check:
-product: 60-330
-tests: 100-580
+product: 60-340
+tests: 100-605
 files:
 - packages/venue-service/src/dining*
 - packages/venue-service/src/dashboard/department*

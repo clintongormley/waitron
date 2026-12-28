@@ -12,7 +12,13 @@ import {
 import type { OrderAttendance } from "./working-order-context.js";
 import { checkMergeInvoice } from "./merge-invoice.js";
 import { and, eq, isNull } from "drizzle-orm";
-import { billSetMenuCopies, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import {
+  billSetMenuCopies,
+  orderDiningLocked,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { setMenuOfferLookup } from "./set-menu-offers.js";
@@ -245,11 +251,12 @@ export async function requireParkEditors(
   );
 }
 
-// A new destination reuses the unplaced basket's id. Its starting zone chose neither
-// the final menu versions nor the rate. An existing bill already has both.
+// Check the dining lock while the original lines are still present.
 export async function replacePark(tx: Transaction, billId: string, zoneId: string) {
+  const locked = await orderDiningLocked(tx, billId);
   await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
   await tx.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, billId));
+  if (locked) return;
   const dining = await VENUE_SERVICE.resolveOrderDining(tx, zoneId, undefined);
   await tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, billId));
 }
