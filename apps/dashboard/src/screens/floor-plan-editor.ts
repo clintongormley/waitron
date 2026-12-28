@@ -1,3 +1,4 @@
+import { CHECK_FIELDS, checkText, missingFields } from "./floor-plan-editor-fields.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -9,6 +10,8 @@ import {
   shortNameLength,
 } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
+  focusFirstInvalid,
   UndoHistory,
   UrlStateController,
   baseStyles,
@@ -128,6 +131,7 @@ interface FieldMark {
   text: () => string;
   /** The editor's own check keeps Save disabled; a request's refusal never does. */
   from: "check" | "refusal";
+  missing?: FloorPlanField[];
 }
 
 /** A panel's refusal of typed text; any of them keeps Save disabled. */
@@ -191,38 +195,6 @@ function tableProblem(draft: FloorPlanDraft, key: string): DraftCheck | null {
   if (holder !== undefined)
     return { key, problem: "short_name_repeated", takenBy: tableName(holder), shortName };
   return table.parts !== null && table.parts.length < 2 ? { key, problem: "parts_too_few" } : null;
-}
-
-const CHECK_FIELDS: Record<DraftCheck["problem"], FloorPlanField> = {
-  label_missing: "label",
-  label_repeated: "label",
-  short_name_missing: "shortName",
-  short_name_too_long: "shortName",
-  short_name_plus: "shortName",
-  short_name_repeated: "shortName",
-  parts_too_few: "parts",
-};
-
-function checkText(check: DraftCheck): string {
-  switch (check.problem) {
-    case "label_missing":
-      return t("floor_plan_editor.name_missing");
-    case "label_repeated":
-      return codeMessage("table.label_taken");
-    case "short_name_missing":
-      return t("floor_plan_editor.short_name_missing");
-    case "short_name_too_long":
-      return t("floor_plan_editor.short_name_too_long");
-    case "short_name_plus":
-      return t("floor_plan_editor.short_name_plus");
-    case "short_name_repeated":
-      return fill("floor_plan_editor.short_name_taken", {
-        takenBy: check.takenBy!,
-        shortName: check.shortName!,
-      });
-    case "parts_too_few":
-      return t("floor_plan_editor.parts_too_few");
-  }
 }
 
 /** A table a save could not delete, put back; the mark lasts while the draft holds this object. */
@@ -869,6 +841,8 @@ export class FloorPlanEditor extends LitElement {
       text: () => {
         const marks = this.mark === null ? this.typedMarks : [...this.typedMarks, this.mark];
         const fields = new Set(marks.map(({ key, field }) => JSON.stringify([key, field])));
+        for (const field of this.mark?.missing ?? [])
+          fields.add(JSON.stringify([this.mark!.key, field]));
         return invalidFieldsMessage(fields.size);
       },
       fix: true,
@@ -898,6 +872,7 @@ export class FloorPlanEditor extends LitElement {
       field: CHECK_FIELDS[problem.problem],
       text: () => checkText(problem),
       from: "check",
+      missing: missingFields(this.draft!.tables.find((t) => t.key === problem.key)!),
     });
   }
 
@@ -995,6 +970,9 @@ export class FloorPlanEditor extends LitElement {
     if (this.typedMarks.length > 0) return;
     if (this.#markCheck(this.draft!)) {
       this.#selectFlagged(this.mark!.key);
+      await this.updateComplete;
+      const panel = this.renderRoot.querySelector("floor-plan-table-panel");
+      if (panel?.shadowRoot) await focusFirstInvalid(panel.shadowRoot);
       return;
     }
     // A scope exists only once a layout is loaded, so all three are set here.
@@ -1283,12 +1261,17 @@ export class FloorPlanEditor extends LitElement {
       this.#errorTyped = typed;
       this.#errorKey = key;
       this.#errorLocale = locale;
-      this.#panelErrorValue = [
-        ...typed.flatMap((m) =>
-          m.key === key ? [{ field: m.field, message: m.text(), text: m.typed }] : [],
-        ),
-        ...(mark === null || mark.key !== key ? [] : [{ field: mark.field, message: mark.text() }]),
-      ];
+      const errors: FloorPlanPanelError[] = [];
+      for (const { key: tableKey, field, typed: text, text: message } of typed) {
+        if (tableKey === key)
+          errors.push({ field, text, message: text.trim() === "" ? EMPTY_REQUIRED : message() });
+      }
+      if (mark?.key === key) {
+        const missing = mark.missing ?? [];
+        for (const field of missing) errors.push({ field, message: EMPTY_REQUIRED });
+        if (!missing.includes(mark.field)) errors.push({ field: mark.field, message: mark.text() });
+      }
+      this.#panelErrorValue = errors;
     }
     return this.#panelErrorValue;
   }

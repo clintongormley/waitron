@@ -23,6 +23,7 @@ import {
   type DeleteImpact,
 } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   DialogEntryHistory,
   ListRefusalActions,
   navigationGuardFor,
@@ -191,6 +192,9 @@ export class AdjustmentReasonsScreen extends LitElement {
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     css`
+      .offers[aria-describedby] legend {
+        color: var(--wt-color-danger);
+      }
       .choice {
         display: flex;
         align-items: center;
@@ -694,13 +698,13 @@ export class AdjustmentReasonsScreen extends LitElement {
     const errors: FieldErrors = {};
     const tooLong = tf("adjustments.error.name_too_long", { max: String(MAX_REASON_NAME_LENGTH) });
     const name = draft.name.trim();
-    if (name === "") errors.name = t("adjustments.error.name");
+    if (name === "") errors.name = EMPTY_REQUIRED;
     else if (name.length > MAX_REASON_NAME_LENGTH) errors.name = tooLong;
     if (Object.values(draft.names).some((text) => text.trim().length > MAX_REASON_NAME_LENGTH)) {
       errors.names = tooLong;
     }
     if (draft.kind === "void") return errors;
-    if (draft.actions.length === 0) errors.actions = t("adjustments.error.actions");
+    if (draft.actions.length === 0) errors.actions = EMPTY_REQUIRED;
     if (draft.approval === "always") return errors;
     const percent = percentBp(draft.maxPercent);
     const money = amount(draft.maxAmount);
@@ -1196,7 +1200,11 @@ export class AdjustmentReasonsScreen extends LitElement {
               >`,
           )}
         </div>
-        ${this.#fieldError(errors, "actions")}
+        ${
+          errors.actions === EMPTY_REQUIRED
+            ? html`<span hidden id="error-actions">${t("adjustments.error.actions")}</span>`
+            : this.#fieldError(errors, "actions")
+        }
       </fieldset>
       <wt-segmented-control
         name="approval"

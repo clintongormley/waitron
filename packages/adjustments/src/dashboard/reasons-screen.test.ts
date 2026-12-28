@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -1605,7 +1606,7 @@ describe("the editor", () => {
     expect(el.shadowRoot!.querySelector('[name="maxAmount"]')).toBeNull();
     await press(el, "save-editor");
     expect(api.updateReason).not.toHaveBeenCalled();
-    expect(besideField(el, "actions")).toBe("Choose at least one action.");
+    expect(besideField(el, "actions")).toBe("");
   });
 
   it("sends kind and limits", async () => {
@@ -1790,8 +1791,8 @@ describe("the editor", () => {
     await press(el, "save-editor");
     expect(api.createReason).not.toHaveBeenCalled();
     const expected = {
-      name: "Enter a name.",
-      actions: "Choose at least one action.",
+      name: EMPTY_REQUIRED,
+      actions: "",
       maxPercent: "Enter a percentage above 0 and up to 100, with at most two decimals.",
       maxAmount: "Enter an amount above 0 with at most two decimals, such as 30.00.",
     };
@@ -1899,7 +1900,7 @@ describe("the editor", () => {
     await type(el, "names-en", "Birthday guest");
     await clearActions(el);
     await press(el, "save-editor");
-    expect(besideField(el, "name")).toBe("Enter a name.");
+    expect(besideField(el, "name")).toBe(EMPTY_REQUIRED);
     await type(el, "name", "Birthday");
     await toggleAction(el, "comp");
     await press(el, "save-editor");
@@ -2130,8 +2131,16 @@ describe("the editor's messages", () => {
     await type(el, "names-en", "Birthday guest");
     await clearActions(el);
     await press(el, "save-editor");
-    expect(besideField(el, "name")).toBe("Enter a name.");
-    expect(besideField(el, "actions")).toBe("Choose at least one action.");
+    expect(besideField(el, "name")).toBe(EMPTY_REQUIRED);
+    expect(besideField(el, "actions")).toBe("");
+    const group = actionBox(el, "comp").closest("fieldset")!;
+    expect(group.getAttribute("aria-describedby")).toBe("error-actions");
+    const description = group.querySelector<HTMLElement>("#error-actions")!;
+    expect(description.hidden).toBe(true);
+    expect(description.textContent).toBe("Choose at least one action.");
+    expect(getComputedStyle(group.querySelector("legend")!).color).toBe(
+      getComputedStyle(group.querySelector(".required")!).color,
+    );
     expect(actionBox(el, "comp").getAttribute("aria-invalid")).toBe("true");
     expect(await bottom(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "name"));
@@ -2275,7 +2284,7 @@ describe("the editor's messages", () => {
     await press(el, "add-comp");
     await type(el, "names-en", "Birthday guest");
     await press(el, "save-editor");
-    expect(besideField(el, "name")).toBe(ES["adjustments.error.name"]);
+    expect(besideField(el, "name")).toBe(EMPTY_REQUIRED);
     expect(await bottom(el)).toBe("");
   });
 });

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtModal, WtSheet } from "@waitron/ui";
@@ -169,7 +170,7 @@ describe.each(["light", "dark"] as const)("floor-plan-editor a11y (%s theme)", (
     dialog.querySelector<HTMLElement>("wt-button[data-action=add-confirm]")!.click();
     await panel.updateComplete;
     expect((dialog.querySelector("[name=made-of]") as HTMLElement & { error: string }).error).toBe(
-      "Choose at least 2 tables.",
+      EMPTY_REQUIRED,
     );
     await expectNoA11yViolations(host);
   });

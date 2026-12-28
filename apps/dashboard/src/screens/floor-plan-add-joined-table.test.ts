@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { proposeShortName } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { ComboboxOption, WtButton, WtFormActions, WtModal } from "@waitron/ui";
@@ -223,7 +224,7 @@ it("refuses a blank, a too long and a repeated short name beside the field", asy
   await choose(el, ["c3", "c4"]);
   await set(el, "short-name", "");
   await pressAdd(el);
-  expect(field(el, "short-name").error).toBe("Enter a short name.");
+  expect(field(el, "short-name").error).toBe(EMPTY_REQUIRED);
   expect(formError(el)).toBe("");
   await set(el, "short-name", "ABCDEF");
   expect(field(el, "short-name").error).toBe("Enter up to 5 characters.");
@@ -234,21 +235,21 @@ it("refuses a blank, a too long and a repeated short name beside the field", asy
   expect(changes).toEqual([]);
 });
 
-it("after a change, Save with fields missing explains each field and keeps Save disabled until fixed", async () => {
+it("after a change, Save with fields missing marks each field and keeps Save disabled until fixed", async () => {
   const el = await openAdd();
   const { changes } = listen(el);
   await set(el, "table-name", "Long table");
   expect(addButton(el).variant).toBe("primary");
   expect(addButton(el).disabled).toBe(false);
   await pressAdd(el);
-  expect(errors(el)).toEqual(["", "Enter 1 to 999.", "Choose at least 2 tables."]);
+  expect(errors(el)).toEqual(["", EMPTY_REQUIRED, EMPTY_REQUIRED]);
   expect(formError(el)).toBe("");
   expect(addButton(el).disabled).toBe(true);
   await set(el, "seats", "10");
-  expect(errors(el)).toEqual(["", "", "Choose at least 2 tables."]);
+  expect(errors(el)).toEqual(["", "", EMPTY_REQUIRED]);
   expect(addButton(el).disabled).toBe(true);
   await set(el, "table-name", " ");
-  expect(errors(el)).toEqual(["Enter a name.", "", "Choose at least 2 tables."]);
+  expect(errors(el)).toEqual([EMPTY_REQUIRED, "", EMPTY_REQUIRED]);
   await set(el, "table-name", "Long table");
   await choose(el, ["c3", "c4"]);
   expect(errors(el)).toEqual(["", "", ""]);
@@ -346,6 +347,9 @@ it("speaks Spanish", async () => {
   ]);
   await set(el, "table-name", "Long table");
   await pressAdd(el);
+  expect(errors(el)).toEqual(["", EMPTY_REQUIRED, EMPTY_REQUIRED]);
+  await set(el, "seats", "0");
+  await choose(el, ["c4"]);
   expect(errors(el)).toEqual(["", "Escribe de 1 a 999.", "Elige al menos 2 mesas."]);
   await choose(el, ["c4", "c3"]);
   await expect
