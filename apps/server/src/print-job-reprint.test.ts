@@ -873,6 +873,69 @@ describe("the print queue's resend to another printer", () => {
     expect(await jobRow(old)).toMatchObject({ printerId: source, status: "failed" });
   });
 
+  it("does not offer or move a ticket ended at day close", async () => {
+    const source = await printerAt(at80);
+    const target = await printerAt(at80);
+    const ticket = await kitchenTicket(at80);
+    await setJob(ticket, {
+      printerId: source,
+      ...exhausted,
+      lastError: "print_job.day_closed",
+      lastDeliveryFailure: "print_job.connection_refused",
+      lastDeliveryFailureAt: new Date().toISOString(),
+    });
+    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+      headers: { cookie: venue.adminDashboard },
+    });
+    const queue = await response.json();
+    expect(queue.jobs.find((j: { id: string }) => j.id === ticket)).toMatchObject({
+      canResend: false,
+    });
+    expect(queue.moveOffers).not.toContainEqual(
+      expect.objectContaining({ sourcePrinterId: source }),
+    );
+    expect(await refusal(ticket, target)).toMatchObject({ code: "print_job.not_resendable" });
+  });
+
+  it("moves waiting paper from a visible printer only after five failures", async () => {
+    const source = await printerAt(at80);
+    const target = await printerAt(at80);
+    const ticket = await kitchenTicket(at80);
+    const slip = await kitchenTicket(at80, "void");
+    for (const id of [ticket, slip])
+      await setJob(id, { printerId: source, status: "queued", attempts: 5 });
+    const headers = { cookie: venue.adminDashboard, "content-type": "application/json" };
+    const app = printApi();
+    const listing = await app.request("/management-api/print-jobs?moveOffers=1", { headers });
+    expect((await listing.json()).moveOffers).toContainEqual(
+      expect.objectContaining({
+        sourcePrinterId: source,
+        jobIds: expect.arrayContaining([ticket, slip]),
+      }),
+    );
+    const moved = await app.request("/management-api/print-jobs/move-stuck", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ sourcePrinterId: source, targetPrinterId: target, jobIds: [slip] }),
+    });
+    expect(await moved.json()).toEqual({ moved: 1, skipped: 0 });
+    const usb = await inTx(venue, (tx) =>
+      createPrinter(tx, {
+        name: "USB kitchen",
+        transport: "usb",
+        localKey: randomUUID(),
+        ...at80,
+      }),
+    );
+    await setJob(ticket, { printerId: usb.id, attempts: 4 });
+    expect(await refusal(ticket, target)).toMatchObject({ code: "print_job.not_resendable" });
+    await setJob(ticket, { attempts: 5 });
+    const copy = await reprint(ticket, target);
+    expect(await jobRow(copy.jobId)).toMatchObject({ resendOf: ticket, status: "queued" });
+    for (const id of [ticket, slip])
+      expect(await jobRow(id)).toMatchObject({ status: "failed", lastError: "print_job.moved" });
+  });
+
   it("moves a kitchen ticket and a correction slip together to a narrower printer", async () => {
     const source = await printerAt(at80);
     const target = await printerAt(at58);

@@ -11,6 +11,7 @@ import {
   type PrinterTarget,
   type VisibleDevice,
   type WireJob,
+  PrintSendError,
   isBluetoothAddress,
 } from "@waitron/print-agent";
 import { type BluetoothDevice, type BluetoothHost, createBluetoothctlHost } from "./bluetooth.js";
@@ -272,7 +273,10 @@ export function createLinuxDevices(
         : usb());
       const match = local.find((d) => d.localKey === job.localKey);
       if (match === undefined) {
-        throw new Error(`device ${job.localKey} not attached`);
+        throw new PrintSendError(
+          "print_job.could_not_connect",
+          new Error(`device ${job.localKey} not attached`),
+        );
       }
       return {
         id: job.printerId,

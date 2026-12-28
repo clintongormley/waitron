@@ -57,9 +57,11 @@ export {
   DRAWER_QUEUE_WAIT_MS,
   PRINT_JOB_LEASE_MS,
   MAX_DELIVERY_ATTEMPTS,
+  PRINT_JOB_DAY_CLOSED,
   PRINT_RETRY_MAX_WAIT_MS,
   PULL_BATCH_LIMIT,
   claimPrintJobs,
+  endKitchenPaperBefore,
   reportPrintJob,
   runAgentOnce,
 } from "./runtime.js";

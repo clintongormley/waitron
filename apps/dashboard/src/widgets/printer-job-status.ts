@@ -40,6 +40,7 @@ export function jobStatusTone(status: DisplayStatus): StatusDotTone {
 export const ENDED_BY_SERVER = new Set([
   "printer.deleted",
   "print_job.moved",
+  "print_job.day_closed",
   "receipt.out_of_date",
 ]);
 

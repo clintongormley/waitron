@@ -659,6 +659,10 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 
 - **One session at the real box: printers, paper, tax QR, the drawer** (size S, needs the real hardware). Holds the remaining A739, A773 and A552 checks. [Detail](backlog/printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)
 
+- **Print queue on the Dashboard.** Show the connection failure once when a receipt is waiting
+  for another try. Check the reason beside the attempt count and the line below it on USB,
+  Bluetooth and network printers (A2541, lane P’s second read).
+
 - **Measure one-job print pulls on the box.** Physical throughput, authentication and large retained queues remain unmeasured. [Detail](backlog/printers.md#measure-one-job-print-pulls-on-the-box)
 
 
@@ -1552,7 +1556,7 @@ while it holds decisions still open.
 | [Workforce and time record](superpowers/specs/2026-07-22-workforce-and-time-record-design.md) | clocking, corrections, Hours and working-time exports built; inspector access, advisor checks and payroll remain | _Working time and staff_: inspector access, advisor checks, payroll and wages |
 | [Deli hardware](superpowers/specs/2026-07-30-deli-hardware-design.md) | partly built; the outage path changed 2026-09-11 | _Payments and card readers_ |
 | [Star CloudPRNT](superpowers/specs/2026-08-17-printing-cloud-poll-transport-design.md) and [Epson Server Direct Print](superpowers/specs/2026-08-17-printing-epson-server-direct-print-design.md) | not started beyond the `cloud_poll` columns; low priority | _Printers, the print agent and receipts_ |
-| [Failover printing](superpowers/specs/2026-08-26-failover-printing-design.md) | partly built (the job lease, network printers any agent may claim, unprinted kitchen tickets shown on the till, #750) | _Printers, the print agent and receipts_, _Replication, failover and the cloud_ |
+| [Failover printing](superpowers/specs/2026-08-26-failover-printing-design.md) | partly built (the job lease, network printers any agent may claim, unprinted kitchen tickets shown on the till, #750, automatic retries after a kitchen printer disconnects, including across day close for open bills, A2541) | _Printers, the print agent and receipts_, _Replication, failover and the cloud_ |
 | [Every device enrolled, fail closed](superpowers/specs/2026-08-30-device-auth-enrolment-fail-closed-design.md) | partly built; deferred | The till, devices and table service |
 | [Native app capabilities](superpowers/specs/2026-08-30-native-app-capabilities.md) | reference; nothing committed | the go-native decision |
 | [Logging and diagnostics](superpowers/specs/2026-08-31-logging-diagnostics-foundation-design.md) | Slice 1 built (#192) | _Alerts, logging and diagnostics_ |

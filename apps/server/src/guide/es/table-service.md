@@ -958,6 +958,9 @@ el encabezado de otro grupo en espera. Suelta cuando la línea discontinua marqu
 
 ## Reimprimir una comanda de cocina {#kitchen-ticket-reprint}
 
+Si la impresora estaba apagada, no hace falta reimprimir. Si reimprimes todos los platos
+que quedan por preparar en una comanda pendiente, la copia la sustituye.
+
 Cuando veas **Comanda de cocina sin imprimir** en el pedido o arriba de la carta, revisa la
 impresora. Busca **Sin imprimir** debajo de los platos afectados y pulsa **Reimprimir**. En cada
 cuenta que lo necesite, se vuelven a imprimir los platos marchados para todas las estaciones y las comandas de platos en espera que ya se enviaron,

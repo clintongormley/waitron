@@ -1275,6 +1275,53 @@ describe("mountPrintApi — agent claim + report", () => {
 });
 
 describe("POST /print-api/agent/jobs — inventory pull + discovery window", () => {
+  it.each(["usb", "bluetooth"] as const)(
+    "offers later tickets after a visible %s printer stops connecting",
+    async (transport) => {
+      const app = mountApp();
+      const { token } = await joinAndAccept(app);
+      const localKey = transport === "usb" ? randomUUID() : "5A:4A:45:9B:FB:BA";
+      const source =
+        transport === "usb"
+          ? await createUsbPrinter(app, localKey)
+          : await registerBluetooth(app, localKey);
+      await pull(app, token, { visible: [{ transport, localKey }], scanned: [] });
+      await createNetworkPrinter(app, "10.123.41.56", transport === "usb" ? 9100 : 9101);
+      const ticket = (table: string) =>
+        withTransaction(suite.db, (tx) =>
+          enqueuePrintJob(tx, source, esc(WIDE).line(table).cut().bytes(), null, {
+            reprintDocument: { version: 1, builder: "kitchen_ticket" },
+          }),
+        );
+      const { jobId: first } = await ticket("Table 1");
+      const { jobId: next } = await ticket("Table 2");
+      await withTransaction(suite.db, async (tx) => {
+        await tx
+          .update(printJobs)
+          .set({
+            attempts: 6,
+            lastDeliveryFailure: "print_job.could_not_connect",
+            lastDeliveryFailureAt: new Date().toISOString(),
+          })
+          .where(eq(printJobs.id, first));
+      });
+      const listing = await send(app, "GET", "/management-api/print-jobs?moveOffers=1", {
+        cookie: managerCookie,
+      });
+      const queue = await listing.json();
+      expect(queue.jobs.find((j: { id: string }) => j.id === next)).toMatchObject({
+        stuck: true,
+        waitReason: "print_job.could_not_connect",
+      });
+      expect(queue.moveOffers).toContainEqual(
+        expect.objectContaining({
+          sourcePrinterId: source,
+          jobIds: expect.arrayContaining([first, next]),
+        }),
+      );
+    },
+  );
+
   it("carries the inventory and claims by visible key (usb)", async () => {
     const app = mountApp();
     const { token } = await joinAndAccept(app);
@@ -7022,24 +7069,31 @@ describe("held print pulls", () => {
     }
   });
 
-  it("wakes a held pull at the collection slip deadline without a receipt request", async () => {
-    const r = await rig();
-    const printer = await createNetworkPrinter(r.app, "192.0.2.15", 9100);
-    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    const dueAt = Date.now() + 1_500;
-    const { jobId } = await withTransaction(suite.db, (tx) =>
-      enqueuePrintJob(tx, printer, new Uint8Array([1]), "collection_ticket", {
-        nextAttemptAt: new Date(dueAt).toISOString(),
-      }),
-    );
-    const pending = r.request();
-    await held(r.bus);
-    await vi.advanceTimersByTimeAsync(dueAt - Date.now() - 1);
-    expect(r.bus.subscriberCount).toBe(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(r.bus.subscriberCount).toBe(0);
-    expect((await (await pending).json()).jobs).toMatchObject([{ id: jobId }]);
-  });
+  it.each(["collection_ticket", "kitchen_notice"] as const)(
+    "wakes a held pull at the %s deadline without a receipt request",
+    async (kind) => {
+      const r = await rig();
+      const printer = await createNetworkPrinter(r.app, "192.0.2.15", 9100);
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      const dueAt = Date.now() + 5_000;
+      const { jobId } = await withTransaction(suite.db, (tx) =>
+        enqueuePrintJob(tx, printer, new Uint8Array([1]), kind, {
+          nextAttemptAt: new Date(dueAt).toISOString(),
+        }),
+      );
+      if (kind === "kitchen_notice")
+        await withTransaction(suite.db, (tx) =>
+          enqueuePrintJob(tx, printer, new Uint8Array([2]), kind),
+        );
+      const pending = r.request();
+      await held(r.bus);
+      await vi.advanceTimersByTimeAsync(dueAt - Date.now() - 1);
+      expect(r.bus.subscriberCount).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(r.bus.subscriberCount).toBe(0);
+      expect((await (await pending).json()).jobs).toMatchObject([{ id: jobId }]);
+    },
+  );
 
   it("wakes a held pull when a reachable document is due to retry", async () => {
     const r = await rig();

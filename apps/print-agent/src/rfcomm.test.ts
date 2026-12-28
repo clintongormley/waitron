@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PrinterTarget } from "@waitron/print-agent";
+import { type PrinterTarget, PrintSendError, printSendFailureCode } from "@waitron/print-agent";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { RfcommTransport } from "./rfcomm.js";
 
@@ -23,6 +23,7 @@ const STUB = [
   'if [ -n "$WT_RFCOMM_SLEEP" ]; then sleep "$WT_RFCOMM_SLEEP"; fi',
   'if [ -n "$WT_RFCOMM_SIGNAL" ]; then kill -TERM $$; fi',
   'if [ -n "$WT_RFCOMM_STDERR" ]; then printf \'%s\' "$WT_RFCOMM_STDERR" >&2; fi',
+  'echo -n "$WT_RFCOMM_OUTPUT"',
   'exit "${WT_RFCOMM_EXIT:-0}"',
 ].join("\n");
 
@@ -60,6 +61,9 @@ const FAKE_SOCKET = [
   "    def sendall(self, data):",
   "        _record('sendall', len(data))",
   "        with open(os.path.join(_out, 'sent'), 'ab') as f:",
+  "            if os.environ.get('WT_RFCOMM_SEND_ERROR'):",
+  "                f.write(data[:1])",
+  "                raise OSError(112, 'Host is down')",
   "            f.write(data)",
   "",
   "socket.socket = FakeSocket",
@@ -68,6 +72,8 @@ const FAKE_SOCKET = [
 const CONTROLS = [
   "WT_RFCOMM_OUT",
   "WT_RFCOMM_CONNECT_ERRNO",
+  "WT_RFCOMM_SEND_ERROR",
+  "WT_RFCOMM_OUTPUT",
   "WT_RFCOMM_EARLY",
   "WT_RFCOMM_HANG",
   "WT_RFCOMM_SLEEP",
@@ -277,6 +283,13 @@ describe("RfcommTransport", () => {
     ).rejects.toThrow(new Error(`bluetooth printer p1: ${ERRNO_97}`));
   });
 
+  it.each(["", "unknown"])("treats helper output %j as uncertain on failure", async (output) => {
+    process.env.WT_RFCOMM_EXIT = "1";
+    process.env.WT_RFCOMM_OUTPUT = output;
+    const sent = new RfcommTransport({ python: stub }).send(target(), new Uint8Array([1]));
+    expect(await sent.catch(printSendFailureCode)).toBe("print_job.delivery_failed");
+  });
+
   it("names the exit code when the helper exits non-zero without saying why", async () => {
     process.env.WT_RFCOMM_EXIT = "3";
     await expect(
@@ -379,11 +392,20 @@ describe("RfcommTransport running the real helper", () => {
     expect(new Uint8Array(await readFile(join(out, "sent")))).toStrictEqual(bytes);
   });
 
+  it("keeps a failure after the first byte uncertain", async () => {
+    process.env.WT_RFCOMM_SEND_ERROR = "1";
+    const sent = new RfcommTransport().send(target(), new Uint8Array([65, 66]));
+    expect(await sent.catch(printSendFailureCode)).toBe("print_job.delivery_failed");
+    expect(await readFile(join(out, "sent"), "utf8")).toBe("A");
+  });
+
   it("rejects with the helper's error line when the connection fails, having sent nothing", async () => {
     process.env.WT_RFCOMM_CONNECT_ERRNO = "112";
-    await expect(new RfcommTransport().send(target(), new Uint8Array([0x41]))).rejects.toThrow(
-      new Error(`bluetooth printer p1: rfcomm ${ADDRESS} channel 1: [Errno 112] Host is down`),
-    );
+    const sent = new RfcommTransport().send(target(), new Uint8Array([0x41]));
+    await expect(sent).rejects.toBeInstanceOf(PrintSendError);
+    await expect(sent).rejects.toMatchObject({
+      message: `bluetooth printer p1: rfcomm ${ADDRESS} channel 1: [Errno 112] Host is down`,
+    });
     expect((await calls()).map(([call]) => call)).toStrictEqual([
       "socket",
       "settimeout",
@@ -391,6 +413,7 @@ describe("RfcommTransport running the real helper", () => {
       "close",
     ]);
     await expect(readFile(join(out, "sent"))).rejects.toThrow(/ENOENT/);
+    expect(await sent.catch(printSendFailureCode)).toBe("print_job.could_not_connect");
   });
 });
 

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { type BluetoothHost, createBluetoothctlHost } from "./bluetooth.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DiscoveredDevice, WireJob } from "@waitron/print-agent";
+import { type DiscoveredDevice, type WireJob, printSendFailureCode } from "@waitron/print-agent";
 import {
   BLUETOOTH_RECHECK_MS,
   PAIRED_REUSE_MS,
@@ -797,9 +797,9 @@ describe("createLinuxDevices — resolve()", () => {
 
   it("throws 'device <key> not attached' when the local device is gone", async () => {
     const devices = createLinuxDevices({ sysfsRoot: root, devRoot: "/dev" });
-    await expect(
-      devices.resolve(wireJob({ transport: "usb", localKey: "SN-GONE" })),
-    ).rejects.toThrow("device SN-GONE not attached");
+    const missing = devices.resolve(wireJob({ transport: "usb", localKey: "SN-GONE" }));
+    await expect(missing).rejects.toThrow("device SN-GONE not attached");
+    expect(await missing.catch(printSendFailureCode)).toBe("print_job.could_not_connect");
   });
 });
 

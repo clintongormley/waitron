@@ -11,6 +11,7 @@ import {
 /** Jobs handled per demo delivery pass. */
 export const PULL_BATCH_LIMIT = 50;
 
+export const PRINT_JOB_DAY_CLOSED = "print_job.day_closed";
 export const MAX_DELIVERY_ATTEMPTS = 5;
 const PRINT_RETRY_WAITS_MS = [5_000, 15_000, 30_000, 60_000] as const;
 export const PRINT_RETRY_MAX_WAIT_MS = Math.max(...PRINT_RETRY_WAITS_MS);
@@ -66,10 +67,11 @@ function dueNow({ waitForRetry }: { waitForRetry: boolean }) {
   const retryAhead = new Date(Date.parse(claimedAt) + PRINT_RETRY_MAX_WAIT_MS).toISOString();
   return {
     claimedAt,
+    leaseCutoff,
+    leaseAhead,
     retryAhead,
     due: sql`(
-        (j.status = 'queued' and (j.printout_kind is not 'collection_ticket'
-          or j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
+        (j.status = 'queued' and (j.next_attempt_at is null or j.next_attempt_at <= ${claimedAt}
           or j.next_attempt_at > ${retryAhead}))
         or (j.kind = 'document' and j.status = 'failed' and j.attempts < ${MAX_DELIVERY_ATTEMPTS}
             ${
@@ -107,6 +109,51 @@ async function endStaleDrawerJobs(tx: Transaction): Promise<void> {
                    or pending.claimed_at > ${claimAhead}))))`);
 }
 
+function kitchenPaper(table: SQL) {
+  return sql`(${table}.kind = 'document' and (${table}.printout_kind is 'kitchen_notice'
+    or coalesce(json_extract(${table}.reprint_document, '$.builder') in ('kitchen_ticket', 'correction_slip'), false)))`;
+}
+
+// A kitchen retry beyond the cap retains its deadline throughout the claim.
+// Day close clears that deadline while the agent still has time to report.
+const closedKitchenClaim = sql`(attempts >= ${MAX_DELIVERY_ATTEMPTS} and next_attempt_at is null
+  and ${kitchenPaper(sql`print_jobs`)})`;
+
+export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
+  const { leaseCutoff, leaseAhead } = dueNow({ waitForRetry: true });
+  tx.run(sql`
+    update print_jobs indexed by print_jobs_pull_idx set
+      status = case when status = 'printing' and claimed_at between ${leaseCutoff} and ${leaseAhead}
+        then 'printing' else 'failed' end, last_error = ${PRINT_JOB_DAY_CLOSED}, attempts = max(attempts, ${MAX_DELIVERY_ATTEMPTS}),
+      next_attempt_at = null
+    where printer_id in (select id from printers where kind = 'receipt')
+      and status in ('queued', 'printing', 'failed')
+      and (status <> 'failed' or attempts < ${MAX_DELIVERY_ATTEMPTS})
+      and created_at < ${dayStart.toISOString()}
+      and coalesce((
+        select min((w.status in ('settled', 'abandoned') or exists (
+          select 1 from unpaid_departures d where d.working_order_id = w.id
+        )) and coalesce(w.trusted_opened_at, print_jobs.created_at) < ${dayStart.toISOString()})
+        from working_orders w where w.id in (
+          select working_order_id from kitchen_print_jobs
+          where print_job_id = coalesce(print_jobs.resend_of, print_jobs.id)
+          union all
+          select l.working_order_id from kitchen_print_job_lines k
+          join working_order_lines l on l.id = k.working_order_line_id
+          where k.print_job_id = coalesce(print_jobs.resend_of, print_jobs.id)
+          union all
+          select id from working_orders where order_number in (
+            select value from json_each(print_jobs.reprint_document, '$.input.orderNumbers')
+            union all select json_extract(print_jobs.reprint_document, '$.slip.orderNumber')
+            union all select json_extract(print_jobs.reprint_document, '$.input.orderNumber')
+            union all select json_extract(print_jobs.reprint_document, '$.input.fromNumber')
+            union all select json_extract(print_jobs.reprint_document, '$.input.toNumber')
+          )
+        )
+      ), true)
+      and ${kitchenPaper(sql`print_jobs`)}`);
+}
+
 /** Remote callers must commit this claim before sending its payload. */
 export async function claimPrintJobs(
   tx: Transaction,
@@ -122,7 +169,12 @@ export async function claimPrintJobs(
   },
 ): Promise<ClaimedJob[]> {
   await endStaleDrawerJobs(tx);
-  const { claimedAt, retryAhead, due } = dueNow({ waitForRetry: true });
+  const { claimedAt, leaseCutoff, leaseAhead, retryAhead, due } = dueNow({ waitForRetry: true });
+  tx.run(sql`
+    update print_jobs indexed by print_jobs_pull_idx set status = 'failed'
+    where printer_id in (select id from printers where kind = 'receipt') and status = 'printing'
+      and (claimed_at is null or claimed_at < ${leaseCutoff} or claimed_at > ${leaseAhead})
+      and ${closedKitchenClaim}`);
   const usbBt =
     ctx.visibleKeys.length > 0
       ? sql`(p.transport in ('usb','bluetooth') and p.local_key in ${ctx.visibleKeys})`
@@ -144,13 +196,28 @@ export async function claimPrintJobs(
   )`;
   // Keep completed history outside the index ranges, including after planner statistics change.
   let claimable = sql`j.id in (
-        select pending.id from printers p
-        cross join print_jobs pending indexed by print_jobs_pull_idx
-        where p.kind = 'receipt' and pending.printer_id = p.id
-          and pending.status in ('queued', 'failed', 'printing')
+        with visible as materialized (
+          select p.id from printers p where p.kind = 'receipt'
           and p.active = true
           and (p.transport = 'network_tcp' or ${usbBt})
           ${ctx.printerId === undefined ? sql`` : sql`and p.id = ${ctx.printerId}`}
+        ), blockers as materialized (
+          select k.printer_id, k.status, k.created_at, k.rowid as position
+          from visible p cross join print_jobs k indexed by print_jobs_pull_idx
+          where k.printer_id = p.id
+            and k.status in ('printing', 'queued')
+            and ((k.status = 'printing' and k.claimed_at between ${leaseCutoff} and ${leaseAhead})
+              or (k.status = 'queued' and k.next_attempt_at > ${claimedAt} and k.next_attempt_at <= ${retryAhead}))
+            and ${kitchenPaper(sql`k`)}
+        )
+        select pending.id from visible p
+        cross join print_jobs pending indexed by print_jobs_pull_idx
+        where pending.printer_id = p.id
+          and pending.status in ('queued', 'failed', 'printing')
+          and (not ${kitchenPaper(sql`pending`)} or not exists (
+            select 1 from blockers b where b.printer_id = pending.printer_id
+              and (b.status = 'printing' or (b.created_at, b.position) < (pending.created_at, pending.rowid))
+          ))
       )
       and ${invoiceDue(sql`j.id`, sql`j.created_at`)}
       and (j.kind = 'document' or j.status = 'queued')
@@ -191,7 +258,11 @@ export async function claimPrintJobs(
     claimable,
     order: ctx.skipFinished ? sql`j.id` : order,
     limit: 1,
-    set: sql`status = 'printing', claimed_at = ${claimedAt}, claimed_by = ${agentId}`,
+    // A later connection refusal cannot rule out paper from an earlier uncertain send.
+    set: sql`status = 'printing', claimed_at = ${claimedAt}, claimed_by = ${agentId},
+      reprint_document = case when status in ('printing', 'failed')
+        and json_extract(reprint_document, '$.builder') = 'kitchen_ticket'
+        then json_set(reprint_document, '$.mayHavePrinted', json('true')) else reprint_document end`,
     // Correlated subqueries: SQLite refuses a RETURNING column from a table an `UPDATE … FROM` joins.
     returning: sql`print_jobs.id, print_jobs.printer_id, print_jobs.payload,
       (select transport from printers where printers.id = print_jobs.printer_id and printers.kind = 'receipt') as transport,
@@ -211,16 +282,25 @@ export async function reportPrintJob(
   const retryTimes = PRINT_RETRY_WAITS_MS.map(
     (wait, attempt) => sql`when ${attempt} then ${new Date(Date.parse(now) + wait).toISOString()}`,
   );
+  const retryKitchen =
+    outcome.status === "failed" &&
+    (outcome.error === "print_job.could_not_connect" ||
+      outcome.error === "print_job.connection_refused")
+      ? sql`(${kitchenPaper(sql`print_jobs`)} and not ${closedKitchenClaim})`
+      : sql`false`;
   const setClause =
     outcome.status === "done"
       ? sql`status = 'done', delivered_at = ${now}, next_attempt_at = null`
-      : sql`status = 'failed', last_error = ${outcome.error}, attempts = print_jobs.attempts + 1,
+      : sql`status = case when ${retryKitchen} then 'queued' else 'failed' end,
+        last_error = case when ${closedKitchenClaim} then ${PRINT_JOB_DAY_CLOSED} else ${outcome.error} end, attempts = print_jobs.attempts + 1,
         last_delivery_failure = case when print_jobs.kind = 'document' then
           ${isPrintSendFailureCode(outcome.error) ? outcome.error : "print_job.delivery_failed"}
         end,
         last_delivery_failure_at = case when print_jobs.kind = 'document' then ${now} end,
         next_attempt_at = case when print_jobs.kind = 'document' then
-          case print_jobs.attempts ${sql.join(retryTimes, sql` `)} end
+          case print_jobs.attempts ${sql.join(retryTimes, sql` `)}
+            else case when ${retryKitchen} then ${new Date(Date.parse(now) + PRINT_RETRY_MAX_WAIT_MS).toISOString()} end
+          end
         end`;
   const result = await tx.execute<{ id: string }>(sql`
     update print_jobs set ${setClause}

@@ -956,6 +956,9 @@ capçalera d’un altre grup en espera. Alça el dit quan la línia discontínua
 
 ## Torna a imprimir un tiquet de cuina {#kitchen-ticket-reprint}
 
+Si la impressora estava apagada, no cal tornar a imprimir. Si tornes a imprimir tots els plats
+que queden per preparar en un tiquet pendent, la còpia el substituïx.
+
 Quan veges **El tiquet de cuina no s’ha imprès** en la comanda o a la part de dalt de la carta,
 revisa la impressora. Busca **Sense imprimir** davall dels plats afectats i toca **Torna a
 imprimir**. Per a cada compte que ho necessite, es tornen a imprimir els plats enviats a la cuina

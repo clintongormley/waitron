@@ -7,7 +7,7 @@ import {
   withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
-import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_MOVED } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS, PRINT_JOB_DAY_CLOSED, PRINT_JOB_MOVED } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
 import {
   isStuckJob,
@@ -38,7 +38,7 @@ export async function readFailedConnections(
         and latest.last_delivery_failure_at is not null
       order by latest.last_delivery_failure_at desc, latest.id desc limit 1
     )
-    where p.kind = 'receipt' and p.deleted_at is null and p.transport = 'network_tcp'
+    where p.kind = 'receipt' and p.deleted_at is null
       and p.id in (select value from json_each(${JSON.stringify(ids)}))
       and failed.last_delivery_failure <> 'print_job.delivery_failed'
       and not exists (
@@ -81,6 +81,7 @@ export function exhaustedWithoutReplacement(now: Date) {
     printJobInTrouble(now),
     sql`
     ${printJobs.lastError} is not ${PRINT_JOB_MOVED}
+      and ${printJobs.lastError} is not ${PRINT_JOB_DAY_CLOSED}
       and ${printJobs.lastError} is not ${RECEIPT_OUT_OF_DATE}
     and not exists (select 1 from ${printJobs} as ${replacement}
       where ${replacement.resendOf} = coalesce(${printJobs.resendOf}, ${printJobs.id})

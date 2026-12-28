@@ -927,11 +927,21 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Eliminouse a impresora e non se volverá tentar imprimir este traballo.",
   },
   "print_job.moved": {
-    "eu-ES": "Beste inprimagailu batean inprimatu da berriro. Lan hau ez da berriro bidaliko.",
-    en: "Reprinted on another printer, so this job will not be retried.",
-    es: "Se reimprimió en otra impresora, así que este trabajo no se volverá a intentar.",
-    "ca-ES": "S’ha tornat a imprimir en una altra impressora. El treball no es tornarà a enviar.",
-    "gl-ES": "O documento púxose en cola noutra impresora. Este traballo non se repetirá.",
+    "eu-ES": "Kopia berriago batek ordeztu du. Lan hau ez da berriro bidaliko.",
+    en: "Replaced by a newer copy. This job won’t be retried.",
+    es: "Se sustituyó por una copia más reciente. Este trabajo no se volverá a intentar.",
+    "ca-ES": "S’ha substituït per una còpia més recent. Aquest treball no es tornarà a enviar.",
+    "ca-ES-valencia":
+      "S’ha substituït per una còpia més recent. Este treball no es tornarà a enviar.",
+    "gl-ES": "Substituíuse por unha copia máis recente. Este traballo non se repetirá.",
+  },
+  "print_job.day_closed": {
+    "eu-ES": "Laneguna amaitu da. Lan hau ez da berriro bidaliko.",
+    en: "The business day ended. This job won’t be retried.",
+    es: "Se cerró el día. Este trabajo no se volverá a intentar.",
+    "ca-ES": "S’ha tancat el dia. Aquest treball no es tornarà a enviar.",
+    "ca-ES-valencia": "S’ha tancat el dia. Este treball no es tornarà a enviar.",
+    "gl-ES": "Pechouse a xornada. Este traballo non se repetirá.",
   },
   "receipt.out_of_date": {
     "eu-ES":

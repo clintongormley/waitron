@@ -6,7 +6,7 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 import { endMovedPrintJob, enqueuePrintJob, resendPrintJob } from "./outbox.js";
 import { endDeletedPrinterJobs } from "./printer-delete-jobs.js";
 import { createPrinter } from "./printers.js";
-import { claimPrintJobs, reportPrintJob } from "./runtime.js";
+import { claimPrintJobs, endKitchenPaperBefore, reportPrintJob } from "./runtime.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const start = Date.parse("2026-11-18T12:00:00.000Z");
@@ -187,3 +187,93 @@ it("holds a kitchen ticket queued during a fresh round only while the round retr
   await failRemainingAttempts(round);
   expect(await claim()).toEqual([kitchen]);
 });
+
+it.each([
+  ["kitchen_ticket", "print_job.could_not_connect", true],
+  ["correction_slip", "print_job.connection_refused", true],
+  ["kitchen_notice", "print_job.could_not_connect", true],
+  ["kitchen_ticket", "print_job.stopped_answering", false],
+  ["kitchen_ticket", "print_job.delivery_failed", false],
+  ["sample_receipt", "print_job.connection_refused", false],
+] as const)("retries %s after %s with the right limit", async (paper, error, keepsWaiting) => {
+  const kind = paper === "kitchen_notice" || paper === "sample_receipt" ? paper : null;
+  const { jobId } = await withTransaction(suite.db, (tx) =>
+    enqueuePrintJob(tx, printerId, new Uint8Array([1]), kind, {
+      reprintDocument: kind === null ? { builder: paper } : null,
+    }),
+  );
+  for (const [index, wait] of [5_000, 15_000, 30_000, 60_000, 60_000, 60_000].entries()) {
+    expect(await claim()).toEqual([jobId]);
+    await withTransaction(suite.db, (tx) =>
+      reportPrintJob(tx, { agentId, jobId, outcome: { status: "failed", error } }),
+    );
+    if (!keepsWaiting && index === 4) {
+      expect(state(jobId)).toEqual({ status: "failed", attempts: 5, next_attempt_at: null });
+      vi.advanceTimersByTime(60_000);
+      expect(await claim()).toEqual([]);
+      return;
+    }
+    if (keepsWaiting) {
+      expect(state(jobId)).toEqual({
+        status: "queued",
+        attempts: index + 1,
+        next_attempt_at: new Date(Date.now() + wait).toISOString(),
+      });
+    }
+    vi.advanceTimersByTime(wait - 1);
+    expect(await claim()).toEqual([]);
+    vi.advanceTimersByTime(1);
+  }
+  expect(await claim()).toEqual([jobId]);
+  await report(jobId, "done");
+  expect(state(jobId)).toEqual({ status: "done", attempts: 6, next_attempt_at: null });
+});
+
+it("lets a receipt through while an allergy slip waits behind its ticket across a clock step", async () => {
+  const paper = (builder: string) =>
+    withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([1]), null, { reprintDocument: { builder } }),
+    );
+  const ticket = await paper("kitchen_ticket");
+  expect(await claim()).toEqual([ticket.jobId]);
+  vi.setSystemTime(start - 1_000);
+  const allergy = await paper("correction_slip");
+  const receipt = await queue();
+  expect(await claim()).toEqual([receipt]);
+  await report(receipt, "done");
+  expect(await claim()).toEqual([]);
+  await report(ticket.jobId, "done");
+  expect(await claim()).toEqual([allergy.jobId]);
+});
+
+it.each(["done", "failed", "lost"])(
+  "ends retries but accepts a live report at close: %s",
+  async (result) => {
+    const { jobId } = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, printerId, new Uint8Array([1]), "kitchen_notice"),
+    );
+    expect(await claim()).toEqual([jobId]);
+    vi.advanceTimersByTime(1);
+    await withTransaction(suite.db, async (tx) => endKitchenPaperBefore(tx, new Date()));
+    expect(state(jobId)).toMatchObject({ status: "printing" });
+    if (result !== "lost") {
+      const outcome =
+        result === "done"
+          ? { status: "done" as const }
+          : { status: "failed" as const, error: "print_job.connection_refused" };
+      expect(
+        await withTransaction(suite.db, (tx) => reportPrintJob(tx, { agentId, jobId, outcome })),
+      ).toEqual({ updated: true });
+    }
+    vi.advanceTimersByTime(60_001);
+    expect(await claim()).toEqual([]);
+    if (result !== "done")
+      expect(suite.db.all(sql`select last_error from print_jobs where id = ${jobId}`)[0]).toEqual({
+        last_error: "print_job.day_closed",
+      });
+    expect(state(jobId)).toMatchObject({
+      status: result === "done" ? "done" : "failed",
+      next_attempt_at: null,
+    });
+  },
+);

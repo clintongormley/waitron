@@ -192,10 +192,8 @@ export function mountPrintJobsRoutes(
         const visible = visibleNow();
         const seenNow: PrinterSeen = (printer) => seen(printer, visible);
         const failedConnections = await readFailedConnections(tx, [
-          ...targets.filter(({ transport }) => transport === "network_tcp").map(({ id }) => id),
-          ...jobs
-            .filter(({ printerTransport }) => printerTransport === "network_tcp")
-            .map(({ printerId }) => printerId),
+          ...targets.map(({ id }) => id),
+          ...jobs.map(({ printerId }) => printerId),
         ]);
         const reachable = seenForMove(seenNow, failedConnections);
         const a4Targets = jobs.some((job) => job.deliveryMedium === "a4" && job.status === "done")

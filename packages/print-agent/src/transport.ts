@@ -1,4 +1,5 @@
-import { writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
 import net from "node:net";
 
 /** Declared here, in the db-free package, so the agent and the server share one wire vocabulary. */
@@ -42,7 +43,7 @@ export function isPrintSendFailureCode(value: string | null): value is PrintSend
   return PRINT_SEND_FAILURE_CODES.some((code) => code === value);
 }
 
-class PrintSendError extends Error {
+export class PrintSendError extends Error {
   constructor(
     readonly reason: PrintSendFailureCode,
     cause: Error,
@@ -120,7 +121,20 @@ async function writeToDevicePath(
   if (printer.devicePath === null) {
     throw new Error(`${kind} printer ${printer.id} has no device path`);
   }
-  await writeFile(printer.devicePath, Buffer.from(bytes));
+  // Never create a regular file in place of a disconnected printer.
+  const device = await open(printer.devicePath, constants.O_WRONLY | constants.O_TRUNC).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" || error.code === "ENODEV" || error.code === "ENXIO") {
+        throw new PrintSendError("print_job.could_not_connect", error);
+      }
+      throw error;
+    },
+  );
+  try {
+    await device.writeFile(bytes);
+  } finally {
+    await device.close();
+  }
 }
 
 export class UsbTransport implements Transport {

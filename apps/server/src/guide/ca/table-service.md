@@ -927,6 +927,9 @@ en espera. Aixeca el dit quan la línia discontínua indiqui el lloc on el vols 
 
 ## Reimprimeix una comanda de cuina {#kitchen-ticket-reprint}
 
+Si la impressora estava apagada, no cal tornar a imprimir. Si tornes a imprimir tots els plats
+que queden per preparar en un tiquet pendent, la còpia el substitueix.
+
 Quan vegis **El tiquet de cuina no s’ha imprès** a la comanda o a dalt de la carta, comprova la
 impressora. Cerca **Sense imprimir** a sota dels plats afectats i toca **Torna a imprimir**. Per a cada compte que cal reimprimir, es tornen a imprimir els plats enviats
 a tots els punts de preparació, juntament amb les comandes enviades dels plats en espera, marcades **EN ESPERA**.

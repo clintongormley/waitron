@@ -49,10 +49,7 @@ export function isWaiting(job: { kind: string; status: string; attempts: number 
   );
 }
 
-/**
- * A document waiting, not held by an agent, on a printer not deleted that is switched off or that
- * no agent sees: it may be reprinted elsewhere, and is ended where it was stuck.
- */
+/** Kitchen paper keeps waiting past the usual limit even when the agent sees the printer. */
 export function isStuckJob(
   job: { kind: string; status: string; attempts: number },
   printer: {
@@ -68,7 +65,7 @@ export function isStuckJob(
     job.kind === "document" &&
     isWaiting(job) &&
     printer.deletedAt === null &&
-    (!printer.active || !seen(printer))
+    (!printer.active || !seen(printer) || job.attempts >= MAX_DELIVERY_ATTEMPTS)
   );
 }
 

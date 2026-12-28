@@ -132,6 +132,10 @@ table, a receipt from its sale) or a resend from **Printers** has printed. An or
 not print is also tried again by itself about every 10 minutes for a day after the sale, so to print
 it now, open its sale and press **Retry original** rather than printing a copy.
 
+If Waitron can’t connect to a kitchen printer, it keeps trying. A ticket for an open bill
+stays in the queue even after the business day ends.
+When the printer reconnects, waiting tickets print automatically, oldest first.
+
 If you’re in a table order or its menu, **Kitchen ticket not printed** takes the place of the notice
 about that printer. [Reprint the kitchen ticket](table-service.md#kitchen-ticket-reprint) from there.
 

@@ -10,6 +10,7 @@ import {
   installChangeFeed,
   readVenueClock,
   outgoingMail,
+  printJobs,
   saveSettings,
   settings,
   taxpayer,
@@ -57,6 +58,12 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { markServedAtTable, serveSent } from "./testing/serve-line.js";
+import {
+  addPrintAgent,
+  claimJobs,
+  printNextJob,
+  receiptPrinter,
+} from "./testing/venue-printing.js";
 import "./errors.js";
 
 const refused = vi.hoisted(() => new Map<string, Error>());
@@ -236,6 +243,33 @@ function issued(billId: string): boolean {
 describe("bills.close_of_day", () => {
   beforeEach(() => {
     seatHolds = false;
+  });
+
+  it("ends yesterday's kitchen retries and copies but keeps receipts and today's tickets", async () => {
+    const { id: printerId } = await receiptPrinter(venue);
+    const agent = await addPrintAgent(venue);
+    at = day(-8).startAt;
+    const paper = {
+      printerId,
+      payload: Buffer.from([1]),
+      createdAt: new Date(at - 1).toISOString(),
+    };
+    const notice = { ...paper, printoutKind: "kitchen_notice" as const };
+    const original = randomUUID();
+    const receipt = randomUUID();
+    const fresh = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values([
+        { ...notice, id: original, status: "failed", attempts: 2 },
+        { ...notice, resendOf: original, attempts: 7 },
+        { ...paper, id: receipt },
+        { ...notice, id: fresh, createdAt: new Date(at).toISOString() },
+      ]),
+    );
+    await look(job());
+    expect(await printNextJob(venue, agent, printerId)).toBe(receipt);
+    expect(await printNextJob(venue, agent, printerId)).toBe(fresh);
+    expect(await claimJobs(venue, agent, printerId)).toEqual([]);
   });
 
   it("issues the bill before a failed tip timetable write and retries the close", async () => {
@@ -505,6 +539,46 @@ describe("bills.close_of_day", () => {
     const bill = await billOpenedAt(day(5).startAt + 10 * HOUR);
     await look(definition);
 
+    const { id: printerId } = await receiptPrinter(venue);
+    const agent = await addPrintAgent(venue);
+    const [row] = await venue.db
+      .select({ orderNumber: workingOrders.orderNumber })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, bill));
+    const orderNumber = row!.orderNumber;
+    const notice = {
+      printerId,
+      printoutKind: "kitchen_notice" as const,
+      payload: Buffer.from([1]),
+      createdAt: new Date(day(5).startAt + 10 * HOUR).toISOString(),
+      reprintDocument: { builder: "party_name", input: { orderNumbers: [String(orderNumber)] } },
+    };
+    const original = randomUUID();
+    const copy = randomUUID();
+    const move = randomUUID();
+    const allergy = randomUUID();
+    const today = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(printJobs).values([
+        { ...notice, id: original },
+        { ...notice, id: copy, resendOf: original },
+        {
+          ...notice,
+          id: allergy,
+          reprintDocument: { builder: "correction_slip", slip: { orderNumber } },
+        },
+        { ...notice, id: today, createdAt: new Date(day(6).endAt + 1).toISOString() },
+        {
+          ...notice,
+          id: move,
+          reprintDocument: {
+            builder: "moved_slip",
+            input: { fromNumber: "0", toNumber: String(orderNumber) },
+          },
+        },
+      ]),
+    );
+    expect(await printNextJob(venue, agent, printerId)).toBe(original);
     at = day(6).startAt + 10 * HOUR;
     seatHolds = false;
     await look(definition);
@@ -513,8 +587,17 @@ describe("bills.close_of_day", () => {
     expect(issued(bill)).toBe(false);
     expect(fiscalRecordCount(venue, bill)).toBe(0);
 
+    expect(await printNextJob(venue, agent, printerId)).toBe(copy);
+    expect
+      .soft(venue.db.get(sql`select status from print_jobs where id = ${allergy}`))
+      .toEqual({ status: "queued" });
+    expect(venue.db.get(sql`select status from print_jobs where id = ${move}`)).toEqual({
+      status: "queued",
+    });
     at = day(6).endAt + 60_000;
     await look(definition);
+    expect.soft(await printNextJob(venue, agent, printerId)).toBe(today);
+    expect(await claimJobs(venue, agent, printerId)).toEqual([]);
     expect(salesOf(bill)).toEqual([
       expect.objectContaining({ issuedAt: new Date(at).toISOString() }),
     ]);

@@ -1,10 +1,12 @@
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
+import { ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
 import {
+  printers,
   kitchenPrintJobs,
   kitchenPrintJobLines,
   diningTables,
@@ -17,13 +19,15 @@ import {
   enqueueCorrectionSlips,
 } from "./kitchen-ticket-corrections.js";
 import {
+  endKitchenPaperBefore,
+  endMovedPrintJob,
   resendPrintJob,
   canResendPrintJob,
   reportPrintJob,
   MAX_DELIVERY_ATTEMPTS,
 } from "@waitron/printing";
 import { createStation } from "./kitchen.js";
-import { attachPrinterToStation } from "./station-printers.js";
+import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
 import { recentFailedPrintJobs } from "./print-job-move.js";
 import { printJobInTrouble } from "./print-job-trouble.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -82,7 +86,15 @@ async function kitchen(two = false) {
       });
   });
   const pull = (id = first.id) => claimJobs({ db }, agent, id);
-  return { cfg, order, pull, first, second, agent };
+  const deliver = async (id = first.id) => {
+    const jobs = await pull(id);
+    for (const job of jobs)
+      await asApp((tx) =>
+        reportPrintJob(tx, { jobId: job.id, agentId: agent, outcome: { status: "done" } }),
+      );
+    return jobs;
+  };
+  return { cfg, order, pull, deliver, first, second, agent };
 }
 
 it("skips served and cancelled tickets and their unseen cancellation in one pull", async () => {
@@ -166,7 +178,7 @@ it("keeps the whole ticket while the split portion is still to serve", async () 
 it.each(["live", "served", "missing link", "another station", "one handed out"])(
   "checks both dishes before skipping a folded recall (%s)",
   async (scenario) => {
-    const { order, cfg, pull } = await kitchen();
+    const { order, cfg, pull, deliver } = await kitchen();
     const bill = await order("2");
     await asApp(async (tx) => {
       const items = await tx.select().from(ticketItems);
@@ -216,7 +228,7 @@ it.each(["live", "served", "missing link", "another station", "one handed out"])
     expect(jobs).toHaveLength(
       scenario === "another station" || scenario === "one handed out" ? 3 : 2,
     );
-    expect([...(await pull()), ...(await pull())].map((j) => j.id)).toEqual(
+    expect([...(await deliver()), ...(await pull())].map((j) => j.id)).toEqual(
       scenario === "live" ? jobs.map((j) => j.id) : scenario === "served" ? [] : [jobs.at(-1)!.id],
     );
   },
@@ -299,7 +311,7 @@ it("hands out a staff resend even after service", async () => {
 it.each([false, true])(
   "keeps a cancellation when this printer printed the previous station’s dish (resent %s)",
   async (resent) => {
-    const { order, cfg, pull, agent, first } = await kitchen();
+    const { order, cfg, pull, deliver, agent, first } = await kitchen();
     const bill = await order();
     const [ticket] = await pull();
     await asApp(async (tx) => {
@@ -334,8 +346,247 @@ it.each([false, true])(
     });
     const jobs = await asApp(printJobsFor);
     expect(jobs).toHaveLength(resent ? 5 : 4);
-    expect([...(await pull(target.id)), ...(await pull(target.id))].map((j) => j.id)).toContain(
+    expect([...(await deliver(target.id)), ...(await pull(target.id))].map((j) => j.id)).toContain(
       jobs.at(-1)!.id,
     );
+  },
+);
+
+it("keeps eight tickets in order across a lost claim and a connection retry", async () => {
+  const { order, pull, agent, first } = await kitchen();
+  const other = await addPrintAgent({ db });
+  const next = () => claimJobs({ db }, other, first.id);
+  for (let n = 0; n < 8; n++) await order();
+  const tickets = await asApp(printJobsFor);
+  expect(tickets).toHaveLength(8);
+  const id = tickets[0]!.id;
+  expect((await pull())[0]?.id).toBe(id);
+  expect(await next()).toEqual([]);
+  const past = new Date(Date.now() - 600_000).toISOString();
+  await asApp((tx) => tx.update(printJobs).set({ claimedAt: past }).where(eq(printJobs.id, id)));
+  expect((await next())[0]?.id).toBe(id);
+  await asApp((tx) =>
+    reportPrintJob(tx, {
+      agentId: other,
+      jobId: id,
+      outcome: { status: "failed", error: "print_job.connection_refused" },
+    }),
+  );
+  expect(await pull()).toEqual([]);
+  await asApp((tx) =>
+    tx.update(printJobs).set({ nextAttemptAt: past }).where(eq(printJobs.id, id)),
+  );
+  for (const ticket of tickets) {
+    const [job] = await pull();
+    expect(job?.id).toBe(ticket.id);
+    expect(job?.payload).toEqual(ticket.payload);
+    await asApp((tx) =>
+      reportPrintJob(tx, {
+        agentId: agent,
+        jobId: ticket.id,
+        outcome: { status: "done" },
+      }),
+    );
+  }
+  expect(await next()).toEqual([]);
+});
+
+it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", async (result) => {
+  const { order, cfg, pull, agent } = await kitchen();
+  const bill = await order();
+  const id = (await pull())[0]!.id;
+  await asApp((tx) => reprintOrderTickets(tx, cfg, bill));
+  expect(await pull()).toEqual([]);
+  const past = "2025-01-01T00:00:00.000Z";
+  await asApp(async (tx) => {
+    if (result === "failed")
+      expect(
+        await reportPrintJob(tx, {
+          jobId: id,
+          agentId: agent,
+          outcome: { status: "failed", error: "print_job.could_not_connect" },
+        }),
+      ).toEqual({ updated: true });
+    await tx
+      .update(printJobs)
+      .set({ createdAt: past, claimedAt: past, nextAttemptAt: past })
+      .where(eq(printJobs.id, id));
+  });
+  const [, copy] = await asApp(printJobsFor);
+  const [link] = await asApp((tx) => tx.select().from(kitchenPrintJobs));
+  const warnings = () =>
+    asApp((tx) => ordersWithPrintProblem(tx, link!.stationId, [bill], new Date()));
+  expect(await warnings()).toContain(bill);
+  expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
+  expect(await warnings()).toContain(bill);
+  await asApp((tx) =>
+    reportPrintJob(tx, { jobId: copy!.id, agentId: agent, outcome: { status: "done" } }),
+  );
+  expect(await warnings()).not.toContain(bill);
+  expect(await pull()).toEqual([]);
+});
+
+it.each(["waiting", "claimed", "removed"])(
+  "Reprint covers each station printer separately (%s)",
+  async (state) => {
+    const { order, cfg, pull, deliver, second } = await kitchen(true);
+    const bill = await order();
+    const printerId = second!.id;
+    const original = (await asApp(printJobsFor)).find((j) => j.printerId === printerId)!;
+    if (state === "claimed") expect((await pull(printerId))[0]?.id).toBe(original.id);
+    await asApp(async (tx) => {
+      if (state === "removed") {
+        const [link] = await tx
+          .select()
+          .from(kitchenPrintJobs)
+          .where(eq(kitchenPrintJobs.printJobId, original.id));
+        await detachPrinterFromStation(tx, { printerId, stationId: link!.stationId });
+      }
+      await tx.update(printers).set({ active: false }).where(eq(printers.id, printerId));
+      await reprintOrderTickets(tx, cfg, bill);
+      await tx.update(printers).set({ active: true }).where(eq(printers.id, printerId));
+      if (state === "claimed")
+        await tx
+          .update(printJobs)
+          .set({ claimedAt: "2025-01-01T00:00:00.000Z" })
+          .where(eq(printJobs.id, original.id));
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs).toHaveLength(3);
+    expect((await deliver()).map((j) => j.id)).toEqual([jobs[2]!.id]);
+    expect((await deliver(printerId)).map((j) => j.id)).toEqual(
+      state === "removed" ? [] : [original.id],
+    );
+  },
+);
+
+it.each(["Reprint", "move", "printed", "printed elsewhere"])(
+  "after service, only a deliberate copy of printed paper survives a failed connection (%s)",
+  async (kind) => {
+    const { order, cfg, pull, agent, deliver } = await kitchen();
+    const bill = await order();
+    if (kind === "printed") await deliver();
+    if (kind === "printed elsewhere") {
+      const [original] = await asApp(printJobsFor);
+      const other = await receiptPrinter({ db });
+      await asApp(async (tx) => {
+        await endMovedPrintJob(tx, original!.id);
+        await resendPrintJob(tx, original!.id, { printerId: other.id, payload: original!.payload });
+      });
+      expect(await deliver(other.id)).toHaveLength(1);
+    }
+    await asApp(async (tx) => {
+      if (kind === "Reprint") return reprintOrderTickets(tx, cfg, bill);
+      const [original] = await printJobsFor(tx);
+      if (kind === "move") await endMovedPrintJob(tx, original!.id);
+      await resendPrintJob(tx, original!.id);
+    });
+    const copy = (await asApp(printJobsFor)).at(-1);
+    expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
+    await asApp(async (tx) => {
+      await reportPrintJob(tx, {
+        jobId: copy!.id,
+        agentId: agent,
+        outcome: { status: "failed", error: "print_job.connection_refused" },
+      });
+      await serveLine(tx, cfg, bill, 1);
+      await tx.update(printJobs).set({ nextAttemptAt: null }).where(eq(printJobs.id, copy!.id));
+    });
+    expect((await pull()).map((j) => j.id)).toEqual(kind.startsWith("printed") ? [copy!.id] : []);
+  },
+);
+
+it.each(["could_not_connect", "stopped_answering", "lost"])(
+  "Reprint of three portions reduced to two keeps the void only if paper may have printed (%s then refused)",
+  async (first) => {
+    const { order, cfg, pull, agent, deliver } = await kitchen();
+    const bill = await order("3");
+    const id = (await pull())[0]!.id;
+    const past = "2025-01-01T00:00:00.000Z";
+    for (const error of [first, "connection_refused"]) {
+      await asApp(async (tx) => {
+        if (error !== "lost")
+          expect(
+            await reportPrintJob(tx, {
+              jobId: id,
+              agentId: agent,
+              outcome: { status: "failed", error: `print_job.${error}` },
+            }),
+          ).toEqual({ updated: true });
+        await tx
+          .update(printJobs)
+          .set({ claimedAt: past, nextAttemptAt: past })
+          .where(eq(printJobs.id, id));
+      });
+      if (error === first) expect((await pull())[0]?.id).toBe(id);
+    }
+    await asApp(async (tx) => {
+      await cancelLine(tx, cfg, bill, 1);
+      await reprintOrderTickets(tx, cfg, bill);
+    });
+    const [, slip, copy] = await asApp(printJobsFor);
+    if (first !== "could_not_connect")
+      expect((await deliver()).map((j) => j.id)).toEqual([slip!.id]);
+    expect((await deliver()).map((j) => j.id)).toEqual([copy!.id]);
+    expect(await pull()).toEqual([]);
+  },
+);
+
+it.each([false, true])(
+  "Reprint replaces a resend only if it covers the remaining dishes (served %s)",
+  async (served) => {
+    const { order, cfg, deliver } = await kitchen();
+    const bill = await order("2");
+    const [original] = await asApp(printJobsFor);
+    const resend = await asApp(async (tx) => {
+      await endMovedPrintJob(tx, original!.id);
+      const copy = await resendPrintJob(tx, original!.id);
+      const { billId } = await splitPartyBill(tx, cfg, bill, [{ lineNo: 2 }]);
+      if (served) await serveLine(tx, cfg, bill, 1);
+      await reprintOrderTickets(tx, cfg, billId);
+      return copy.jobId;
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs).toHaveLength(4);
+    const paper = [...(await deliver()), ...(await deliver()), ...(await deliver())];
+    expect(paper.map((j) => j.id)).toEqual([...(served ? [] : [resend]), jobs[2]!.id, jobs[3]!.id]);
+  },
+);
+
+it.each([true, false])(
+  "a split ticket needs both station matches before replacement (match %s)",
+  async (match) => {
+    const { order, cfg } = await kitchen();
+    const bill = await order("2");
+    const [original] = await asApp(printJobsFor);
+    await asApp(async (tx) => {
+      const { billId } = await splitPartyBill(tx, cfg, bill, [{ lineNo: 2 }]);
+      await reprintOrderTickets(tx, cfg, billId);
+      if (!match) {
+        const grill = await createStation(tx, { name: "Grill" });
+        await tx
+          .update(kitchenPrintJobs)
+          .set({ stationId: grill.id })
+          .where(eq(kitchenPrintJobs.reprint, true));
+      }
+      await reprintOrderTickets(tx, cfg, bill);
+    });
+    const jobs = await asApp(printJobsFor);
+    expect(jobs.find((j) => j.id === original!.id)?.status).toBe(match ? "skipped" : "queued");
+  },
+);
+
+it.each(["ticket", "dish", "neither"])(
+  "day close keeps old paper linked to an open bill by %s",
+  async (link) => {
+    const { order } = await kitchen();
+    await order();
+    await asApp(async (tx) => {
+      if (link !== "dish") await tx.delete(kitchenPrintJobLines);
+      if (link !== "ticket") await tx.delete(kitchenPrintJobs);
+      endKitchenPaperBefore(tx, new Date(Date.now() + 86400000));
+    });
+    const [ticket] = await asApp(printJobsFor);
+    expect(ticket!.status).toBe(link === "neither" ? "failed" : "queued");
   },
 );
