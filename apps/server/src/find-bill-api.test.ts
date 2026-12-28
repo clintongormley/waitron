@@ -66,6 +66,27 @@ type Options = {
 };
 
 describe("Find a bill list routes", () => {
+  it("narrows Open before counting and paging, including a reopened parked order in both states", async () => {
+    const original = await placedIssuedBill(venue, TORTE);
+    const reopened = await parked(venue, TORTE);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ reopenedFrom: original })
+        .where(eq(workingOrders.id, reopened)),
+    );
+    for (let n = 0; n < 50; n++) await parked(venue, "Small beer");
+    const open = "/api/transactions?type=open&status=";
+    expect.soft(await get(open + "parked&page=1")).toMatchObject({
+      status: 200,
+      json: { total: 51, rows: [{ bill: { state: "held" } }] },
+    });
+    expect(await get(open + "reopened")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: reopened } }] },
+    });
+  });
+
   it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {
     const { tabId } = await departed(venue, TORTE);
     const other = await parkedBy(venue, venue.adminId, "Small beer");

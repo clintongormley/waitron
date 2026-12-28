@@ -68,7 +68,7 @@ export async function readOpenPage(
   const byId = new Map(
     bills.flatMap((bill) => bill.staff.map((person) => [person.id, person] as const)),
   );
-  const pending = await openRefunds(tx, inZones);
+  const pending = query.status ? [] : await openRefunds(tx, inZones);
   for (const { staff } of pending) if (staff) byId.set(staff.id, staff);
   const transactionStaff = [...byId.values()]
     .filter((person) => person.name !== null)
@@ -84,7 +84,9 @@ export async function readOpenPage(
     if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];
     const sum = (field: "total" | "paid" | "stillOwed") =>
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
-    const { restored, ...newest } = group[0]!;
+    const { restored, reopened, ...newest } = group[0]!;
+    if (query.status === "parked" && newest.state !== "held") return [];
+    if (query.status === "reopened" && !reopened && !group.some((b) => b.reopened)) return [];
     const bill = {
       ...newest,
       workingOrderId: restored

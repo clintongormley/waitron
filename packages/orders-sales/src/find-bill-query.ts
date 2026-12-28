@@ -65,7 +65,7 @@ export function parseBillsQuery(params: URLSearchParams): BillsQuery {
   };
 }
 export function parseTransactionsQuery(params: URLSearchParams): TransactionsQuery {
-  checkKeys(params, [...common, "preset", "from", "to", "type"]);
+  checkKeys(params, [...common, "preset", "from", "to", "type", "status"]);
   const preset =
     choice(params, "preset", [
       "today",
@@ -106,9 +106,12 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "open",
     "all",
   ]);
+  const status = choice(params, "status", ["parked", "reopened"]);
+  if (status !== undefined && type !== "open") invalid("status");
   return {
     ...base(params),
     dates,
+    ...(status === undefined ? {} : { status }),
     ...(type === undefined ? {} : { type }),
   };
 }

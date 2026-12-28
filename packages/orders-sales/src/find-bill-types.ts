@@ -33,5 +33,6 @@ export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
   type?: TransactionKind | "open" | "all";
+  status?: "parked" | "reopened";
 };
 export type DateWindow = { startAt: string; endAt: string; from: string; to: string } | null;
