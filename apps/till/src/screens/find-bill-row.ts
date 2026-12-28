@@ -3,6 +3,8 @@ import { dotParts, dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
+  compareDecimal,
+  decimal,
   foldForSearch,
   formatBusinessDate,
   formatMoney,
@@ -219,7 +221,7 @@ export function paymentRow(
     ...(p.name ? [p.name] : []),
   ]);
   const part =
-    p.total && Number(p.amount) < Number(p.total)
+    p.total && compareDecimal(decimal(p.amount), moneyPlus(p.total, p.tip)) < 0
       ? fill(label("of_total"), { total: money(p.total) })
       : null;
   const open = () => {
@@ -359,6 +361,9 @@ export const findBillRowStyles = css`
   }
   [data-payment-state] {
     color: var(--wt-color-danger);
+  }
+  [data-payment-state] wt-icon {
+    vertical-align: middle;
   }
   [data-payment-state="pending"] {
     color: var(--wt-color-warning);

@@ -92,10 +92,10 @@ function statusChip(
 ) {
   const selected = filter === "payments" || filter === "bills" ? "any" : filter;
   const names = {
-    received: t(PAYMENT_STATES.received),
+    received: t("find_page.received"),
     pending: t(PAYMENT_STATES.pending),
-    failed: t(PAYMENT_STATES.failed),
-    declined: t(PAYMENT_STATES.declined),
+    failed: t("find_page.failed"),
+    declined: t("find_page.declined"),
     outside: t("find_page.outside_waitron"),
     refund: t("find_page.refunds"),
     any: t("find_page.any_status"),

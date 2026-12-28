@@ -524,6 +524,11 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
       state: "received",
     },
   };
+  const tipped = {
+    ...part,
+    transactionId: "tipped",
+    payment: { ...part.payment, id: "tipped", amount: "52.00", total: "50.00", tip: "4.00" },
+  };
   const failed = {
     ...part,
     transactionId: "payment:attempt",
@@ -560,7 +565,7 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
               ...listPage(
                 url.searchParams.get("type") === "open"
                   ? [transactionRow()]
-                  : [part, failed, discarded, missing, waiting],
+                  : [part, failed, discarded, missing, waiting, tipped],
               ),
               dates: resolvedDates,
             },
@@ -579,6 +584,12 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   expect(words(charge().querySelector("[data-amount]"))).toBe("€31.20");
   expect(words(charge().querySelector("[data-way]"))).toBe("Card ··4242 · Tip €4.20 · Sam");
   expect(words(charge().querySelector("[data-number]"))).toBe("of €62.40");
+  expect.soft(words(row(el, "tipped").querySelector("[data-number]"))).toBe("of €50.00");
+  expect
+    .soft(
+      getComputedStyle(row(el, "waiting").querySelector('wt-icon[name="clock"]')!).verticalAlign,
+    )
+    .toBe("middle");
   expect(row(el, discarded.transactionId).disabled).toBe(true);
   expect(words(row(el, discarded.transactionId))).toContain("Cancelled");
   expect(row(el, "missing").disabled).toBe(true);
@@ -609,6 +620,19 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   el.addEventListener("find-bill-open", opened);
   await userEvent.click(attempt);
   expect(opened.mock.calls[0]![0].detail.row).toEqual(failed.payment.bill);
+});
+
+it("names groups of payments in the Spanish status filter", async () => {
+  const { el } = await mount(answering([transactionRow()]), "es-ES");
+  await ready(el);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  const menu = await openSheet(el, "status");
+  for (const key of ["received", "failed", "declined"] as const) {
+    expect
+      .soft(rowLabel(menu.querySelector(`[data-choice="${key}"]`)!))
+      .toBe(t(`find_page.${key}`, "es-ES"));
+  }
 });
 
 it("starts Payments without a status and drops the payment status on returning to Bills", async () => {

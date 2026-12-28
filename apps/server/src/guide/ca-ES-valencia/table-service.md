@@ -334,7 +334,7 @@ Toca **Comptes** en la barra inferior.
 
 Toca **Oberts** i tria **Pagats** per a buscar comptes cobrats o **A punt per lliurar** per a vore comandes de taulell.
 Per a buscar un pagament, toca **Comptes** al costat de l’estat i tria **Pagaments**. Toca **Estat**
-per a vore només les **Devolucions** o consultar un pagament fallit o rebutjat.
+per a vore només les **Devolucions** o consultar un pagament amb l’estat **Ha fallat** o **Rebutjat**.
 
 Busca l’import que apareix en l’extracte del client, amb la propina inclosa. Si només saps l’hora,
 escriu 21:15 per a vore els pagaments de 21:05 a 21:25. Toca un pagament per a obrir el compte o el tiquet.

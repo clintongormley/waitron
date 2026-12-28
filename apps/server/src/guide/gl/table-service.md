@@ -374,7 +374,7 @@ Toca **Contas** na barra inferior.
 
 Toca **Abertas** e escolle **Pagadas** para buscar contas cobradas ou **Listas para entregar** para ver pedidos de mostrador.
 Para buscar un pagamento, toca **Contas** a carón do estado e escolle **Pagamentos**. Toca **Estado**
-para ver só as **Devolucións** ou consultar un pagamento errado ou rexeitado.
+para ver só as **Devolucións** ou consultar un pagamento co estado **Fallou** ou **Rexeitado**.
 
 Busca o importe que figura no extracto do cliente, coa propina incluída. Se só sabes a hora,
 escribe 21:15 para ver os pagamentos das 21:05 ás 21:25. Toca un pagamento para abrir a conta ou o tícket.
