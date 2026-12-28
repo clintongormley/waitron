@@ -401,7 +401,7 @@ it.each(["marker", "file"])(
         ),
       runStagedReset: async () => false,
       assertNotAhead: async () => {},
-      clearReplacedDatabases: async () => {},
+      assertReplacementPresent: async () => {},
       lockVenue: async () => ({ release: () => {} }),
       loadBoxEnv: async (env) => env,
       startServer: async () => {

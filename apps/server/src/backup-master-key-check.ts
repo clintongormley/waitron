@@ -11,7 +11,8 @@ import {
 } from "@waitron/credentials";
 import { readMasterKeyPublicKeys, withTransaction, type Database } from "@waitron/db";
 import { AppError, diskFullIn, hasCode, isAppError } from "@waitron/shared";
-import { makeBackupReadScratch, requireBackupReadSpace } from "./admin-shutdown-backup.js";
+import { requireBackupReadSpace } from "./restore-space.js";
+import { makeBackupReadScratch } from "./admin-shutdown-backup.js";
 import { SEALED_RECOVERY_ENTRY } from "./archive-entries.js";
 import { SEALED_NAMES } from "./archive-recovery.js";
 import { readArchiveSettings } from "./archive-settings.js";

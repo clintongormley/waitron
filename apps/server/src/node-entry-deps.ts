@@ -24,8 +24,8 @@ export interface EntryDeps {
   /** Defaults to the shared `assertNotAhead`, never a no-op: it is a guard, and a no-op default
    *  is lost silently by any caller that forgets the dependency. */
   assertNotAhead?: (venueDir: string, migrationsRoot: string) => Promise<void>;
-  /** Defaults to the real `clearReplacedDatabases` (restore-file-placement.ts), never a no-op, for the same reason. */
-  clearReplacedDatabases?: (venueDir: string, log: Logger) => Promise<void>;
+  /** Final missing-database guard only. Cleanup runs before the first space count. */
+  assertReplacementPresent?: (venueDir: string, log: Logger) => Promise<void>;
   clearRestoreSecretFiles?: (stateDir: string, log: Logger) => Promise<void>;
   /** Defaults to the real `lockVenueDatabase`, never a no-op: the clearing is safe only while the
    *  folder is held. */

@@ -24,6 +24,10 @@ export async function replacedOrHandedOver(stateDir: string, nodeId: string): Pr
 }
 
 export async function changeUnfinished(stateDir: string): Promise<boolean> {
+  return (await hasChangeMarker(stateDir)) || (await readRestoreFlowPhase(stateDir)) !== null;
+}
+
+export async function hasChangeMarker(stateDir: string): Promise<boolean> {
   for (const name of [
     ENVIRONMENT_RECOVERY_MOVE_FILE,
     GO_LIVE_SWAP_FILE,
@@ -33,7 +37,7 @@ export async function changeUnfinished(stateDir: string): Promise<boolean> {
   ]) {
     if (await fileExists(join(stateDir, name))) return true;
   }
-  return (await readRestoreFlowPhase(stateDir)) !== null;
+  return false;
 }
 
 export async function notServingPrimary(node: Node, nodeId: string): Promise<boolean> {

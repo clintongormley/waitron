@@ -14,7 +14,7 @@ import * as kdf from "./scrypt-kdf.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
@@ -61,11 +61,16 @@ import {
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { runRestore } from "./restore-command.js";
 import { AppError, encodeMasterKeyCode } from "@waitron/shared";
-const guard = vi.hoisted(() => ({ forbidden: new Set<string>() }));
+const guard = vi.hoisted(() => ({ forbidden: new Set<string>(), separate: "" }));
 vi.mock("node:fs/promises", async (original) => {
   const actual = await original<typeof import("node:fs/promises")>();
   return {
     ...actual,
+    stat: async (file: string, ...args: []) => {
+      const info = await actual.stat(file, ...args);
+      if (String(file) === guard.separate) info.dev++;
+      return info;
+    },
     readFile: (path: Parameters<typeof actual.readFile>[0], ...args: unknown[]) => {
       if (guard.forbidden.has(String(path))) throw new Error("whole artifact read");
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- preserve fs overload forwarding
@@ -365,6 +370,51 @@ it("CLI forwards an archive path through real file validation and preserves refu
     "wrong recovery key, or the backup is damaged or was changed after it was made",
   );
 });
+it("refuses a raw archive before staging on a full destination and before placement if space becomes unknown", async () => {
+  const f = await fixture();
+  await artifact(f);
+  await mkdir(f.venueDir);
+  const target = await realpath(f.venueDir);
+  guard.separate = target;
+  onTestFinished(() => {
+    guard.separate = "";
+  });
+  const validated = await validateArtifactFile(f);
+  const need =
+    256 * 1024 * 1024 + (await stat(validated.databasePath)).size + validated.nodeDump.byteLength;
+  await validated.discard();
+  const enrolRestoreDiskKey = vi.fn(async () => {});
+  let scratch = need - 1;
+  let available = need;
+  const statfs = async (dir: string) => ({
+    bavail: dir === target ? available : scratch,
+    frsize: 1,
+  });
+  const { artifactPath, recoveryKey, masterKey, environment } = f;
+  const validation = { ...f, oldBoxGone: true, now: () => new Date(), enrolRestoreDiskKey, statfs };
+  const stage = () =>
+    stageRestoreRequest(
+      f.stateDir,
+      { kind: "archive-file", artifactPath, recoveryKey, masterKey, environment },
+      (candidate, authority) => validateArchiveForStaging(candidate, validation, authority),
+    );
+  const refusal = { code: "restore.archive_resource_limit" };
+  await expect(stage()).rejects.toMatchObject(refusal);
+  scratch++;
+  available--;
+  await expect(stage()).rejects.toMatchObject(refusal);
+  expect(enrolRestoreDiskKey).not.toHaveBeenCalled();
+  expect(await readRestoreFlowPhase(f.stateDir)).toBeNull();
+  available++;
+  await stage();
+  expect(enrolRestoreDiskKey).toHaveBeenCalledOnce();
+  const unknown = async () => Promise.reject(new Error("unknown"));
+  await expect(runStagedRestore({ ...f, statfs: unknown })).rejects.toMatchObject(refusal);
+  expect(await readRestoreFlowPhase(f.stateDir)).toBe("staged");
+  await expect(stat(join(f.venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await runStagedRestore({ ...f, statfs })).toBe(true);
+});
+
 it("default staged archive keeps its payload on a real busy lock, then restores from the file on retry", async () => {
   const f = await fixture();
   const input = await artifact(f);

@@ -2092,6 +2092,40 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     });
   });
 
+  it("refuses before staging with room for just one live copy and rechecks before copying at restart", async () => {
+    const deps = await stageDeps();
+    const venueDir = await fresh("waitron-space-");
+    const bytes = (await stat(fixtureDb)).size;
+    const node = ENTRIES.find((entry) => entry.name === "node.dump")!.bytes.byteLength;
+    const floor = 256 * 1024 * 1024;
+    let bavail = floor + bytes + node;
+    const statfs = async () => ({ bavail, frsize: 1 });
+    const stage = () => stageStreamRestore({ ...deps, venueDir, statfs });
+    const refusal = { code: "restore.archive_resource_limit" };
+    await expect(stage()).rejects.toMatchObject(refusal);
+    expect(await leftovers(deps.stateDir)).toEqual([]);
+    bavail = floor + 2 * (bytes + node) - 1;
+    await expect(stage()).rejects.toMatchObject(refusal);
+    bavail++;
+    await stage();
+    const run = () =>
+      runStagedRestore({
+        stateDir: deps.stateDir,
+        venueDir,
+        migrationsRoot: null,
+        log: () => {},
+        statfs,
+      });
+    await writeFile(join(deps.stateDir, "flows/restore/placement.db"), "left from a failed copy");
+    bavail = floor + bytes - 1;
+    await expect(run()).rejects.toMatchObject(refusal);
+    await expect(stat(join(deps.stateDir, "flows/restore/placement.db"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+    bavail = floor + 2 * (bytes + node);
+    expect(await run()).toBe(true);
+  });
+
   it("runs the staged real SQLite through default placement with database-wide reads forbidden", async () => {
     const deps = await stageDeps();
     await stageStreamRestore(deps);

@@ -119,6 +119,7 @@ async function restore(box: Box, bytes: Uint8Array): Promise<unknown> {
       venueDir: box.venueDir,
       stateDir: box.stateDir,
       stagingDir: stagingDir!,
+      statfs: async () => ({ bavail: 2 ** 32, frsize: 1 }),
       migrationsRoot: null,
       modules: ALL_MODULES,
       environment: "preproduction",

@@ -106,6 +106,8 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Waitron zerbitzari honetan ez dago erdizka geratutako bat egiteko prozesurik berrezartzeko.",
   "shell.restore.connection_interrupted":
     "Eragiketa amaitu aurretik eten da Waitron zerbitzariarekiko konexioa.",
+  "shell.restore.space":
+    "Waitron zerbitzariak ez du nahikoa leku libre segurtasun-kopia hau leheneratzeko, edo ezin izan du leku librea neurtu.",
   "shell.restore.archive_resource_limit":
     "Waitron zerbitzariak ezin du segurtasun-kopia hau kopiatu edo ireki tamainaren edo leku librearen mugengatik, edo ezin izan du leku librea neurtu.",
   "shell.restore.copy_changed":

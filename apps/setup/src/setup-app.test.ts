@@ -4620,6 +4620,13 @@ describe("restore from my bucket", () => {
     await expectBucketSharedFieldsUnmarked(screen);
   });
 
+  it("shows the live restore space refusal above the buttons", async () => {
+    const screen = await refusedWith({ code: "restore.archive_resource_limit", status: 507 });
+    expect(await bottomOf(screen)).toBe(
+      "The box does not have enough free space to restore this backup, or could not measure its free space.",
+    );
+  });
+
   // Review Focus 5, the wizard's half.
   it("says the disk filled during the download", async () => {
     const screen = await refusedWith({ code: "restore.stream_disk_full", status: 507 });

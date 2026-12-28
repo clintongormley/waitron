@@ -44,7 +44,7 @@ function deps(
     stateDir: STATE_DIR,
     venueDir: VENUE_DIR,
     assertNotAhead: vi.fn(() => Promise.resolve()),
-    clearReplacedDatabases: vi.fn(() => Promise.resolve()),
+    assertReplacementPresent: vi.fn(() => Promise.resolve()),
     lockVenue: vi.fn(() => Promise.resolve({ release: () => {} })),
     loadBoxEnv: vi.fn((base: NodeJS.ProcessEnv) => Promise.resolve({ ...base })),
     readRecoveryState: vi.fn<(stateDir: string) => Promise<RecoveryState>>(() =>

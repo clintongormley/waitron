@@ -275,7 +275,7 @@ describe("setup archive restore unsaved changes", () => {
         .toBeDefined();
       expect(
         el.shadowRoot!.querySelector<SetupRestoreScreen>("setup-restore-screen")?.errorMessage,
-      ).toBe(t("shell.restore.archive_resource_limit"));
+      ).toBe(t("shell.restore.space"));
       expect(screen(el)).toBe("restore");
       expect(unload()).toBe(true);
     },

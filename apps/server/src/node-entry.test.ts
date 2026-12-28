@@ -1,3 +1,4 @@
+import { clearBeforeCount } from "./restore-file-placement.js";
 import { runBreakGlassReset } from "./break-glass-command.js";
 import { DatabaseSync } from "node:sqlite";
 import { createFirstSetupStore, createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -85,7 +86,7 @@ function deps(over: Partial<Parameters<typeof runEntry>[0]> = {}) {
     // Stubbed: the real default opens the venue directory, and these suites name one that does
     // not exist.
     assertNotAhead: vi.fn(() => Promise.resolve()),
-    clearReplacedDatabases: vi.fn(() => Promise.resolve()),
+    assertReplacementPresent: vi.fn(() => Promise.resolve()),
     lockVenue: vi.fn(() => Promise.resolve({ release: () => {} })),
     loadBoxEnv: vi.fn((base: NodeJS.ProcessEnv) => Promise.resolve({ ...base })),
     readRecoveryState: vi.fn(() => Promise.resolve(FRESH)),
@@ -1610,7 +1611,7 @@ describe("runEntry", () => {
     expect(order).toEqual(["restore", "lock", "cleanup", "boot", "release"]);
   });
 
-  it("clears set-aside folders, then checks the VENUE DIRECTORY for an ahead database, before the server starts", async () => {
+  it("checks the replacement, then checks the VENUE DIRECTORY for an ahead database, before the server starts", async () => {
     const order: string[] = [];
     await runEntry(
       deps({
@@ -1618,8 +1619,8 @@ describe("runEntry", () => {
           order.push("runStagedRestore");
           return Promise.resolve(false);
         }),
-        clearReplacedDatabases: vi.fn((venueDir: string) => {
-          order.push(`clearReplacedDatabases:${venueDir}`);
+        assertReplacementPresent: vi.fn((venueDir: string) => {
+          order.push(`assertReplacementPresent:${venueDir}`);
           return Promise.resolve();
         }),
         assertNotAhead: vi.fn((venueDir: string) => {
@@ -1637,7 +1638,7 @@ describe("runEntry", () => {
     // before the check, whose open creates a missing `venue.db`.
     expect(order).toEqual([
       "runStagedRestore",
-      "clearReplacedDatabases:/venue",
+      "assertReplacementPresent:/venue",
       "assertNotAhead:/venue",
       "startServer",
     ]);
@@ -2162,7 +2163,7 @@ setInterval(() => {}, 1000);`;
             stateDir,
             venueDir,
             lockVenue: undefined,
-            clearReplacedDatabases: undefined,
+            assertReplacementPresent: undefined,
             runStagedRestore: vi.fn(() => Promise.resolve(false)),
             readRecoveryState,
             writeRecoveryState,
@@ -2279,6 +2280,80 @@ try {
     return { venueDir, folder, aside: join(venueDir, folder) };
   }
 
+  async function replacedVenue() {
+    const { venueDir, aside } = await venueWithAside(["venue.db"]);
+    const stateDir = dirname(venueDir);
+    const saved = await migratedVenue();
+    dirs.push(saved.venueDir, saved.migrationsRoot);
+    await cp(join(saved.venueDir, "venue.db"), join(venueDir, "venue.db"));
+    return { venueDir, aside, stateDir };
+  }
+
+  it.each([
+    "flows/setup/record.json",
+    "venue/first-setup-deleting.json",
+    "environment-recovery-move.json",
+    "go-live/swap.json",
+    "pending-adoption.json",
+    "replaced-reset.json",
+  ])("keeps the previous restaurant before the first count with %s", async (marker) => {
+    const { venueDir, aside, stateDir } = await replacedVenue();
+    const file = join(stateDir, marker);
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, "broken");
+    const log = vi.fn();
+    await clearBeforeCount(venueDir, stateDir, lockVenueDatabase, log);
+    expect(await readFile(join(aside, "venue.db"), "utf8")).toBe("old rows");
+    if (marker.startsWith("venue/"))
+      expect(log.mock.calls[0]).toEqual([
+        "warn",
+        "storage.start_cleanup_failed",
+        { errno: null, errorCode: "setup.start_again_incomplete" },
+      ]);
+  });
+
+  it.each([
+    [null, false, false],
+    [null, true, false],
+    ["first-start", false, false],
+    ["first-start", true, false],
+    ["staged", false, true],
+    ["placing", false, true],
+    ["unknown", false, true],
+    ["reset", false, true],
+  ] as const)(
+    "first space count with phase %s and recovery %s keeps saved files: %s",
+    async (phase, recovery, keep) => {
+      const { venueDir, aside, stateDir } = await replacedVenue();
+      if (phase === "reset") await writeFile(join(stateDir, "reset-request.json"), "{}");
+      else if (phase) {
+        const flow = join(stateDir, "flows/restore");
+        await mkdir(flow, { recursive: true });
+        await writeFile(join(flow, "record.json"), JSON.stringify({ version: 1, phase }));
+      }
+      const counts: boolean[] = [];
+      vi.mocked(checkCopyIntegrity).mockClear();
+      const entry = deps({
+        stateDir,
+        venueDir,
+        lockVenue: undefined,
+        assertReplacementPresent: undefined,
+        statfs: async () => {
+          counts.push(existsSync(aside));
+          return { bavail: 2 ** 32, frsize: 1 };
+        },
+        runStagedRestore: async () => false,
+        runStagedReset: async () => false,
+        ...(recovery ? recoveryVolume({ ...FRESH, failures: 3, level: levelFor(3) }).deps : {}),
+      });
+      await runEntry(entry);
+      expect(counts[0]).toBe(keep);
+      expect(checkCopyIntegrity).toHaveBeenCalledTimes(keep ? 0 : 1);
+      if (keep) expect(await readFile(join(aside, "venue.db"), "utf8")).toBe("old rows");
+      expect(recovery ? entry.serveRecovery : entry.startServer).toHaveBeenCalledOnce();
+    },
+  );
+
   it.each(["short", "corrupt", "timeout", "empty", "rollback"])(
     "protects the last readable restaurant when the current database check meets %s",
     async (problem) => {
@@ -2305,7 +2380,7 @@ try {
       const entry = deps({
         venueDir,
         lockVenue: undefined,
-        clearReplacedDatabases: undefined,
+        assertReplacementPresent: undefined,
         migrationsRoot: saved.migrationsRoot,
         ...(problem === "empty" ? { assertNotAhead: undefined } : {}),
       });
@@ -2361,16 +2436,22 @@ try {
     });
     const log = vi.fn();
     await runEntry(
-      deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined, startServer, log }),
+      deps({
+        venueDir,
+        lockVenue: undefined,
+        assertReplacementPresent: undefined,
+        startServer,
+        log,
+      }),
     );
     expect(startServer).toHaveBeenCalledOnce();
     expect(presentAtStart).toBe(false);
     expect((await readFile(join(venueDir, "venue.db"))).equals(before)).toBe(true);
     expect(log).toHaveBeenCalledWith("info", "restore.db.aside_removed", { folder });
     vi.mocked(checkCopyIntegrity).mockClear();
-    await runEntry(deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined }));
+    await runEntry(deps({ venueDir, lockVenue: undefined, assertReplacementPresent: undefined }));
     await mkdir(aside);
-    await runEntry(deps({ venueDir, lockVenue: undefined, clearReplacedDatabases: undefined }));
+    await runEntry(deps({ venueDir, lockVenue: undefined, assertReplacementPresent: undefined }));
     expect(existsSync(aside)).toBe(false);
     expect(checkCopyIntegrity).not.toHaveBeenCalled();
   });
@@ -2385,7 +2466,7 @@ try {
         deps({
           venueDir,
           lockVenue: undefined,
-          clearReplacedDatabases: undefined,
+          assertReplacementPresent: undefined,
           startServer,
           assertNotAhead: assertAhead,
           ...volume.deps,
@@ -2478,7 +2559,7 @@ try {
         venueDir,
         migrationsRoot,
         lockVenue: undefined,
-        clearReplacedDatabases: undefined,
+        assertReplacementPresent: undefined,
         assertNotAhead: undefined,
         startServer,
       }),

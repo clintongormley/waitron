@@ -6,7 +6,8 @@ import type { ShutdownArchive } from "./admin-shutdown.js";
 import { placeBackupData } from "./backup-data-placement.js";
 import { withDestinationCall } from "./backup-destination-call.js";
 import type { SavedArchive } from "./backup-sweep.js";
-import { freeBytes, type Statfs } from "./free-bytes.js";
+import { requireBackupReadSpace } from "./restore-space.js";
+import type { Statfs } from "./free-bytes.js";
 import { digestFile } from "./handover-capture.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import type { Logger } from "./logger.js";
@@ -25,19 +26,6 @@ export async function makeBackupReadScratch(stateDir: string, prefix: string): P
   const staging = join(stateDir, RESTORE_STAGING_DIR);
   await mkdir(staging, { recursive: true, mode: 0o700 });
   return mkdtemp(join(staging, prefix));
-}
-
-export async function requireBackupReadSpace(
-  root: string,
-  neededBytes: number,
-  statfs?: Statfs,
-): Promise<void> {
-  const availableBytes = await freeBytes(root, statfs);
-  if (availableBytes === null || availableBytes < neededBytes)
-    throw new AppError("backup.staging_space_low", {
-      neededBytes,
-      availableBytes: availableBytes ?? 0,
-    });
 }
 
 async function checkAndPlace(

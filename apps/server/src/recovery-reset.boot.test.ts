@@ -69,7 +69,7 @@ it("takes failed Preparation through reset to Setup with the certificate and set
     serveRecovery,
     exit,
     assertNotAhead: async () => {},
-    clearReplacedDatabases: async () => {},
+    assertReplacementPresent: async () => {},
     serveStartClockWaiting: () => Promise.reject(new Error("unexpected clock wait")),
     installShutdownHandlers: vi.fn(),
     scheduleStayedUp: vi.fn(),

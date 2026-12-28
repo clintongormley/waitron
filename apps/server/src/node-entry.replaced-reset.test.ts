@@ -109,7 +109,7 @@ function entry(box: Box, env: NodeJS.ProcessEnv, kept: { state: RecoveryState })
     venueDir: box.venueDir,
     logDir: box.logDir,
     assertNotAhead: vi.fn(() => Promise.resolve()),
-    clearReplacedDatabases: vi.fn(() => Promise.resolve()),
+    assertReplacementPresent: vi.fn(() => Promise.resolve()),
     loadBoxEnv: vi.fn((base: NodeJS.ProcessEnv) => Promise.resolve({ ...base })),
     readRecoveryState: vi.fn(() => Promise.resolve(kept.state)),
     writeRecoveryState: vi.fn((_dir: string, state: RecoveryState) => {

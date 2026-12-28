@@ -815,6 +815,12 @@ describe("curated operator text", () => {
     );
   });
 
+  it("says the restore needs more room even when the disk has space left", async () => {
+    expect(await pageFor("restore.archive_resource_limit")).toContain(
+      "It does not have enough free space, or could not measure its free space.",
+    );
+  });
+
   it("names a full disk in both languages", async () => {
     const english = await pageFor("storage.disk_full");
     expect(english).toContain(

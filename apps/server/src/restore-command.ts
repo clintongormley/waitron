@@ -583,7 +583,7 @@ function sharedRefusal(err: unknown): string {
       ? "restore failed: this backup's manifest version is not supported. Use a Waitron version that supports this backup"
       : "restore failed: the backup's manifest is malformed. Choose another complete backup";
   if (hasCode(err, "restore.archive_resource_limit"))
-    return "restore failed: not enough temporary disk space, or the space could not be measured. Free space on this box and try again";
+    return "restore failed: not enough disk space, or the space could not be measured. Free space on this box and try again";
   if (hasCode(err, "restore.hook_failed")) {
     return `restore failed: restore.hook_failed (module ${err.params.module}: ${err.params.code})`;
   }

@@ -25,8 +25,22 @@ import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { createFirstSetupResolutionActions } from "./first-setup-resolution.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import { restoreSecrets } from "./restore.js";
-import { clearReplacedDatabases, restoreDatabase } from "./restore-file-placement.js";
+import { heldSetup } from "../test/held-setup-database.js";
+import {
+  clearBeforeCount,
+  clearReplacedDatabases,
+  restoreDatabase,
+} from "./restore-file-placement.js";
 import { BACKUP_STAGING_DIR, START_FREE_SPACE_FLOOR, freeSpaceAtStart } from "./start-space.js";
+
+it.each(["committed", "complete"] as const)("cleanup with %s setup", async (status) => {
+  const { venueDir, stateDir } = (await heldSetup({ status })).roots;
+  const folder = ".venue.db-replaced-a1B2c3";
+  await mkdir(join(venueDir, folder));
+  await writeFile(join(venueDir, folder, "venue.db"), "saved");
+  await clearBeforeCount(venueDir, stateDir, lockVenueDatabase, () => {});
+  expect((await readdir(venueDir)).includes(folder)).toBe(status === "committed");
+});
 
 /** A box after a real Move of a found venue.db and node.db. */
 async function movedBox() {

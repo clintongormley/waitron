@@ -267,21 +267,23 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "restore.archive_resource_limit": {
     ...regional(
-      "Waitron zerbitzariak ezin izan du kopia hau irekitzeko behar adina aldi baterako leku erreserbatu.",
-      "Diskoko aldi baterako lekua agortu da edo ezin izan da libre dagoen lekua neurtu.",
-      "O servidor non puido reservar espazo temporal abondo para abrir esta copia de seguridade.",
-      "Esgotouse o espazo temporal no disco ou non se puido medir o espazo dispoñible.",
-      "El servidor no ha pogut preparar prou espai temporal per obrir la còpia de seguretat.",
-      "S’ha esgotat l’espai temporal al disc o no s’ha pogut mesurar l’espai disponible.",
+      "Waitron zerbitzariak ezin izan du kopia hau leheneratzeko behar adina leku erreserbatu.",
+      "Ez du nahikoa leku libre, edo ezin izan du leku librea neurtu.",
+      "O servidor non puido reservar espazo abondo para restaurar esta copia de seguridade.",
+      "Non ten espazo libre suficiente, ou non puido medir o espazo libre.",
+      "El servidor no ha pogut preparar prou espai per restaurar la còpia de seguretat.",
+      "No té prou espai lliure, o no ha pogut mesurar l'espai lliure.",
+      {
+        title: "El servidor no ha pogut preparar prou espai per a restaurar la còpia de seguretat.",
+      },
     ),
     "en-GB": {
-      title: "The box could not make enough temporary space to open this backup.",
-      action: "It ran out of temporary disk space, or could not measure the space available.",
+      title: "The box could not make enough space to restore this backup.",
+      action: "It does not have enough free space, or could not measure its free space.",
     },
     "es-ES": {
-      title: "El servidor no ha podido reservar suficiente espacio temporal para abrir esta copia.",
-      action:
-        "Se ha agotado el espacio temporal del disco, o no se ha podido medir el espacio disponible.",
+      title: "El servidor no ha podido reservar suficiente espacio para restaurar esta copia.",
+      action: "No tiene espacio libre suficiente, o no ha podido medir el espacio libre.",
     },
   },
   "storage.disk_full": {

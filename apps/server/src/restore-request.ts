@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createArchiveKeySlot, type ArchiveKeySlot } from "./artifact-cipher-file.js";
+import { requireRestoreSpace, requireLiveCopySpace } from "./restore-space.js";
+import type { Statfs } from "./free-bytes.js";
 import { errnoOf } from "./errno.js";
 import type { RetireRestoreDiskKey } from "./disk-master-key.js";
 import { readCurrentMasterKeyCheck } from "@waitron/db";
@@ -416,6 +418,7 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
 export async function stageStreamRestore(
   deps: PrepareStreamDeps &
     CopyTargeted<Omit<EntryValidationDeps, "skipSecrets">> & {
+      statfs?: Statfs;
       venueDir?: string;
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
@@ -459,6 +462,7 @@ export async function stageStreamRestore(
               request.recoveryContext?.successorGone === true,
             );
           const checks = await readStagingChecks(validated.databasePath);
+          await requireRestoreSpace(deps, validated, { live: true, working: deps.stagingDir });
           deps.signal?.throwIfAborted();
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
           return { ...checks, diskRoot, environment: validated.manifest.environment };
@@ -473,6 +477,7 @@ export async function stageStreamRestore(
 }
 
 export interface StagedRestoreDeps {
+  statfs?: Statfs;
   stateDir: string;
   /** The directory holding `venue.db` and `node.db`. */
   venueDir: string;
@@ -680,6 +685,11 @@ async function runHeld(
       : createRecoveryRestoreRunner(ALL_MODULES, operation, secret);
   const openedRecovery =
     marker.kind === "stream" ? undefined : await readOpenedArchiveRecovery(deps.stateDir);
+  if (marker.kind === "stream") {
+    // The staged database remains the source until placement finishes.
+    await rm(attachmentPath(deps.stateDir, STREAM_PLACEMENT), { force: true });
+    await requireLiveCopySpace(attachmentPath(deps.stateDir, STREAM_DB), deps.statfs);
+  }
   if (context !== undefined && operation !== undefined) {
     const validation = {
       ...deps,
@@ -728,6 +738,7 @@ async function runHeld(
     }
   }
   const common = {
+    statfs: deps.statfs,
     successorGone: context?.successorGone,
     useStagedDiskRoot: !marker.managedCloud,
     venueDir: deps.venueDir,
@@ -875,7 +886,7 @@ export async function validateArchiveForStaging(
   candidate: ArchiveRequest<RestoreTarget>,
   deps: Pick<ValidationDeps, "stateDir" | "migrationsRoot" | "modules"> &
     Omit<Parameters<typeof refuseIfArchiveSourceLive>[0], "validated"> &
-    Pick<PlacementDeps, "enrolRestoreDiskKey"> & { venueDir?: string },
+    Pick<PlacementDeps, "enrolRestoreDiskKey" | "statfs"> & { venueDir?: string },
   authority: Buffer | undefined,
 ): Promise<StagingChecks & { environment: DeploymentEnvironment }> {
   const validation = {
@@ -907,6 +918,7 @@ export async function validateArchiveForStaging(
         readArtifactIdentity(validated.secretEntries).node.nodeId,
         candidate.recoveryContext?.successorGone === true,
       );
+    await requireRestoreSpace(deps, validated, { working: validation.stagingDir });
     if (candidate.kind === "archive-file") candidate.signal?.throwIfAborted();
     const diskRoot = candidate.managedCloud
       ? undefined
