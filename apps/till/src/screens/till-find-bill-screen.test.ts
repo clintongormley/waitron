@@ -234,7 +234,9 @@ it.each([
   vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
   const { el } = await mount(answering([transactionRow({ issuedAt })]));
   await ready(el);
-  expect(words(row(el).querySelector("[data-time]"))).toBe(time);
+  expect(linesOf(row(el).querySelector("[data-time]")!)).toEqual(
+    time === "22:58" ? [time] : [time, "22:58"],
+  );
 });
 it("debounces typed search once, preserves its trailing space and shows only that answer", async () => {
   const source = findBillApi(async (url) =>
@@ -950,6 +952,8 @@ it("an error keeps the search and Days chip and Retry reads the same days again"
 it.each([390, 1280])(
   "a tapped row at %i emits the exact transaction with its place, time and staff once",
   async (width) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
     const previous = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 844);
     try {
@@ -957,10 +961,8 @@ it.each([390, 1280])(
       await ready(el);
       const opened: unknown[] = [];
       host.addEventListener("find-transaction-open", (e) => opened.push((e as CustomEvent).detail));
-      const time = row(el).querySelector("[data-time]")!.textContent;
-      const place = row(el).querySelector("[data-place]")!.textContent;
       await userEvent.click(row(el));
-      expect(opened).toEqual([{ row: transactionRow(), found: `${place} · ${time} · Alex` }]);
+      expect(opened).toEqual([{ row: transactionRow(), found: "T3 · Yesterday · Alex" }]);
     } finally {
       await page.viewport(previous.width, previous.height);
     }
@@ -1185,6 +1187,8 @@ it("draws each part of a card sale's row", async () => {
   expect(sale.querySelector("[data-amount] .hl")).toBeNull();
 });
 it("sets a row's time on its first line beside the place, shows its label as a status badge and draws a 16 px Days chevron, as the frame does", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T21:30:00Z"));
   const { el } = await mount(answering([transactionRow({ type: "full-invoice" })]));
   await ready(el);
   const sale = row(el);
@@ -1247,7 +1251,7 @@ it.each([
   [320, ["A-0CNNY/", "9007199254740993"], "2026-10-15T21:30:00.000Z"],
   [320, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
   [390, ["A-0CNNY/9007199254740993"], "2026-10-15T21:30:00.000Z"],
-  [390, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
+  [390, ["A-0CNNY/9007199254740993"], "2026-10-17T21:30:00.000Z"],
 ])(
   "at %i px in Spanish, a long receipt number breaks only after its series' slash, as %j, and never overlaps a row's place, amount, label or way paid, on a list from 15 October read at %s",
   async (width, numberLines, now) => {
@@ -2136,17 +2140,14 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       await ready(second.el);
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       for (const id of ["today", "yesterday", "year"]) {
-        expect(column(second.el, id)).toBe(88);
+        expect(column(second.el, id)).toBe(70);
         const time = row(second.el, id).querySelector("[data-time]")!;
         expect(brokenWords(time), id).toEqual([]);
-        // The Catalan month is written "de nov.", so only its year goes to a second line.
-        expect(linesOf(time), id).toHaveLength(id === "year" && language.startsWith("ca") ? 2 : 1);
-        for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(88);
+        const lines = linesOf(time);
+        expect(lines.at(-1), id).toBe(id === "year" ? "21:58" : "22:58");
+        expect(lines.length, id).toBe(id === "today" ? 1 : id === "year" ? 3 : 2);
+        for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(70);
       }
-      if (language.startsWith("ca"))
-        expect(row(second.el, "year").getBoundingClientRect().height).toBe(
-          row(second.el, "today").getBoundingClientRect().height,
-        );
     } finally {
       document.fonts.delete(face);
       await resetPage();
@@ -4855,7 +4856,10 @@ it("shows a saved sale in Basque with its venue date and amount", async () => {
   const sale = row(el);
   expect(words(sale.querySelector("[data-way]"))).toContain(t("find_page.card", "eu-ES"));
   expect(words(sale.querySelector("[data-way]"))).not.toContain(t("find_page.card", "en-GB"));
-  expect(words(sale.querySelector("[data-time]"))).toBe(formatRelativeDay(1, "eu-ES"));
+  expect(linesOf(sale.querySelector("[data-time]")!)).toEqual([
+    formatRelativeDay(1, "eu-ES"),
+    "00:30",
+  ]);
   expect(words(sale.querySelector("[data-amount]"))).toBe("43,50 €");
 });
 

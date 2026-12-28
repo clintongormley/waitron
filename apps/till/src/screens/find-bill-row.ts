@@ -38,17 +38,23 @@ export function remainingTip(row: TransactionRow) {
 
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
-export function rowTime(issuedAt: string, timeZone: string): string {
-  const at = new Date(issuedAt);
-  if (isVenueToday(at, timeZone)) return clockTime(at, timeZone);
+function earlierDay(at: Date, timeZone: string) {
+  if (isVenueToday(at, timeZone)) return null;
   const day = calendarDateKey(at, timeZone);
   return formatRecentDate(day, currentLocale(), { now: new Date(), timeZone });
 }
 
-export const isVenueToday = (at: Date, timeZone: string) =>
+export function rowTime(issuedAt: string, timeZone: string) {
+  const at = new Date(issuedAt);
+  const time = clockTime(at, timeZone);
+  const day = earlierDay(at, timeZone);
+  return day ? html`${day}<br />${time}` : time;
+}
+
+const isVenueToday = (at: Date, timeZone: string) =>
   calendarDateKey(at, timeZone) === calendarDateKey(new Date(), timeZone);
 
-/** Whether the row's date column shows a day instead of a time; a kept tip or an
+/** Whether the row's date column shows a day above the time; a kept tip or an
  * overpaid bill has no such column. */
 export function showsAnotherDay(
   row: import("../api/find-bill-types.js").FoundRow,
@@ -71,7 +77,8 @@ export function placeName(row: SalePlace): string | null {
 
 /** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
-  return [placeName(row), rowTime(row.issuedAt, timeZone), row.staff?.name]
+  const at = new Date(row.issuedAt);
+  return [placeName(row), earlierDay(at, timeZone) ?? clockTime(at, timeZone), row.staff?.name]
     .filter(Boolean)
     .join(" · ");
 }
@@ -243,10 +250,7 @@ export function upcomingBookingRow(
 
 export const findBillRowStyles = css`
   [data-transactions][data-other-days] {
-    --find-bill-date-size: minmax(
-      calc(var(--wt-space-6) + var(--wt-space-4)),
-      calc(2 * var(--wt-space-6) + var(--wt-space-5))
-    );
+    --find-bill-date-size: 70px;
   }
   .sale {
     display: grid;
