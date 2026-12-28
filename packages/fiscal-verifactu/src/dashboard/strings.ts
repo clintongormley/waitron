@@ -261,9 +261,11 @@ const en = {
   "fiscal_filing.put_right.description_control":
     "Remove the invisible character AEAT does not accept; it may have come with pasted text.",
   "fiscal_filing.put_right.send": "Send the correction",
-  "fiscal_filing.put_right.sending": "Sending…",
   "fiscal_filing.put_right.stop": "Stop",
   "fiscal_filing.put_right.sign_in": "Sign in as an administrator to fix this",
+  "fiscal_filing.put_right.resend.confirm":
+    "Waitron will send {number} of {date} to AEAT again, with the same number, date and amounts.",
+  "fiscal_filing.put_right.resend.send": "Send again",
   "fiscal_filing.put_right.replace.heading": "Fix",
   "fiscal_filing.put_right.replace.intro":
     "AEAT refused this simplified invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective receipt for it.",
@@ -692,9 +694,11 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_control":
     "Quita el carácter invisible que la AEAT no acepta; puede haber venido con un texto pegado.",
   "fiscal_filing.put_right.send": "Enviar la subsanación",
-  "fiscal_filing.put_right.sending": "Enviando…",
   "fiscal_filing.put_right.stop": "Parar",
   "fiscal_filing.put_right.sign_in": "Inicia sesión como administrador para corregirlo",
+  "fiscal_filing.put_right.resend.confirm":
+    "Waitron volverá a enviar {number} del {date} a la AEAT, con el mismo número, la misma fecha y los mismos importes.",
+  "fiscal_filing.put_right.resend.send": "Enviar de nuevo",
   "fiscal_filing.put_right.replace.heading": "Corregirlo",
   "fiscal_filing.put_right.replace.intro":
     "La AEAT rechazó esta factura simplificada porque su fecha era futura. Indica el día en que se hizo de verdad la venta y Waitron emite un ticket rectificativo que la sustituye.",

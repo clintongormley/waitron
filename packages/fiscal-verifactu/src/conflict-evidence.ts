@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { invoiceSeries, type Transaction } from "@waitron/db";
 import { IssuanceRefusedError } from "@waitron/fiscal";
@@ -22,6 +22,16 @@ import type {
 
 const observed = alias(verifactuHistory, "observed");
 const lookup = alias(verifactuHistory, "lookup");
+/** True when a `verifactu_records` row's invoice was first issued under another identity, as before
+ * a restore or on a box this one took over from. */
+const NUMBERED_UNDER_ANOTHER_IDENTITY = sql`exists (
+    select 1 from verifactu_records original indexed by verifactu_records_identidad_uq
+    where original.id_emisor_factura = ${verifactuRecords.idEmisorFactura}
+      and original.num_serie_factura = ${verifactuRecords.numSerieFactura}
+      and original.fecha_expedicion_factura = ${verifactuRecords.fechaExpedicionFactura}
+      and original.tipo_registro = 'alta' and original.corrects_registro_id is null
+      and original.sif_id <> ${verifactuRecords.sifId}
+  )`;
 const observedCause = sql<ConflictCause | null>`json_extract(${observed.data}, '$.cause')`;
 
 export async function assertNoActiveConflict(tx: Transaction, nodeId: string): Promise<void> {
@@ -34,7 +44,8 @@ export async function assertNoActiveConflict(tx: Transaction, nodeId: string): P
 }
 
 /** One box only: a conflict stops the box whose identity it concerns. One on a record of a box this
- * box took over from is recorded but cannot stop this box, which never appends to that chain. */
+ * box took over from is recorded but cannot stop this box, which never appends to that chain; nor can
+ * one on a later version of an invoice numbered under another identity. */
 export async function readActiveConflicts(
   tx: Transaction,
   nodeId: string,
@@ -74,6 +85,7 @@ export async function readActiveConflicts(
         isNotNull(verifactuSubmissions.caseOpenedAt),
         eq(verifactuIdentities.nodeId, nodeId),
         isNull(verifactuIdentities.revocadoEn),
+        or(isNull(verifactuRecords.correctsRegistroId), not(NUMBERED_UNDER_ANOTHER_IDENTITY)),
         or(
           isNotNull(observed.id),
           isNotNull(lookup.id),

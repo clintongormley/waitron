@@ -77,6 +77,13 @@ factura completa, Enviament fiscal només permet substituir l’abonament quan l
 tiquet i la factura completa. Si l’AEAT també ha rebutjat la factura completa, primer cal
 corregir-la. Si Waitron no la pot corregir, l’assessor fiscal decidix què cal emetre.
 
+Si l’AEAT ha rebutjat una factura o una rectificació per qualsevol altre motiu, el cas mostra el
+missatge de l’AEAT i un sol botó, **Torna a enviar**. Quan un administrador el prem, el servidor
+torna a enviar la mateixa factura, amb el mateix número, la mateixa data i els mateixos imports. El
+cas es tanca de seguida. Si l’AEAT torna a rebutjar la factura, s’obri un cas nou. Si el missatge
+diu que un NIF «no está identificado en el censo», tornar a enviar només servix quan l’AEAT ja té
+este número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar la factura.
+
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.
 

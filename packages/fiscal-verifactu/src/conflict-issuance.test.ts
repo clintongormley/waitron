@@ -6,13 +6,19 @@ import { invoiceSeries, sales, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { SaleForFiscalRecord } from "@waitron/fiscal";
-import { decimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
+import { decimal, jobOrigin, saleId as brandSaleId, seriesId } from "@waitron/shared";
+import { createFakeAeat } from "@waitron/verifactu/testing";
+import { collideAtAeat } from "../test/drain-fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
-import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import { recordTakeover } from "../test/takeover-fixture.js";
+import { fixedVersionOf, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
+import { drain } from "./drain.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import type { FilingCaseCause } from "./filing-cases.js";
+import { verifactuIdentities } from "./schema/verifactu-identities.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 let backend: VerifactuBackend;
@@ -114,15 +120,50 @@ describe("final fiscal builder conflict check", () => {
     ).resolves.toMatchObject({ fiscal: { backend: "verifactu", state: "pending" } });
   });
 
-  it("does not stop the current identity for a retired identity's conflict", async () => {
-    await conflict("fiscal.duplicado_anulado");
-    await withTransaction(suite.db, async (tx) => {
+  const openNewIdentity = () =>
+    withTransaction(suite.db, async (tx) => {
       await tx.execute(
         sql`update verifactu_identities set revocado_en = ${steadyClock.now().instant.toISOString()} where node_id = ${venue.nodeId}`,
       );
       await tx.execute(sql`insert into verifactu_identities (id, node_id, nif, id_sistema_informatico, numero_instalacion, registrado_en)
         select ${randomUUID()}, node_id, nif, id_sistema_informatico, '2', registrado_en from verifactu_identities where node_id = ${venue.nodeId}`);
     });
+
+  it.each([
+    ["stops sales when this box's identity issued it", "same"],
+    ["does not stop sales after a restore", "restore"],
+    ["does not stop sales on the box that took over", "switch"],
+  ])("another box's 57.00 held under the number of an invoice sent again %s", async (_, by) => {
+    const now = steadyClock.now().instant;
+    const { recordId } = original.fiscal;
+    const { nif } = (await suite.db.select().from(verifactuIdentities))[0]!;
+    let box = venue;
+    if (by === "restore") await openNewIdentity();
+    if (by === "switch") {
+      box = await seedTaxpayerWithSif(suite.db, { nif });
+      await recordTakeover(suite.db, venue.nodeId, box.nodeId);
+      const ownSeries = { nodeId: box.nodeId, code: "B" };
+      const [series] = await suite.db.insert(invoiceSeries).values(ownSeries).returning();
+      box.seriesId = seriesId(series!.id);
+    }
+    await fixedVersionOf(suite.db, box.nodeId, original.saleId, "rechazado", "1243");
+    await suite.db.execute(sql`update verifactu_submissions set
+      proximo_intento_en = ${now.toISOString()}, estado = iif(registro_id = ${recordId}, 'rechazado', 'pendiente')`);
+    const aeat = createFakeAeat({ serverNow: now });
+    const issuer = { legalName: "Waitron SL", nif };
+    await collideAtAeat(suite.db, aeat, issuer, recordId, { ImporteTotal: "57.00" });
+    const resolveClient = async () => aeat.client();
+    await drain({ db: suite.db, resolveClient, environment: "production", skipRetryMs: 1 }, now);
+    const [, resend] = await suite.db.select().from(verifactuSubmissions);
+    expect(resend).toMatchObject({ estado: "rechazado", codigoError: "3000" });
+    const sale = withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(box)));
+    if (by === "same") await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
+    else await expect(sale).resolves.toMatchObject({ fiscal: { state: "pending" } });
+  });
+
+  it("does not stop the current identity for a retired identity's conflict", async () => {
+    await conflict("fiscal.duplicado_anulado");
+    await openNewIdentity();
     await expect(
       withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(venue))),
     ).resolves.toMatchObject({ fiscal: { backend: "verifactu", state: "pending" } });

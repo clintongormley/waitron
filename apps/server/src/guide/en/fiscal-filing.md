@@ -69,6 +69,13 @@ only once AEAT holds that receipt and that full invoice. If AEAT refused the ful
 credit can be replaced only once the full invoice is put right; if Waitron cannot put it right,
 your tax adviser decides what to issue.
 
+When AEAT refused an invoice or correction for any other reason, the case shows AEAT's message and
+one button, **Send again**. An administrator presses it, and the box files the same invoice again,
+with the same number, date and amounts. The case closes at once. If AEAT refuses the invoice again,
+a new case opens. When the message says a tax number «no está identificado en el censo», sending
+again helps only once AEAT has that number; if the customer's number is wrong, AEAT refuses the
+invoice again.
+
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.
 

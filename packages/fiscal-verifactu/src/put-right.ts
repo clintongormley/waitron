@@ -4,6 +4,8 @@ import type { FilingCaseView } from "./filing-overview-types.js";
 
 export type PutRight =
   | { kind: "record-correction" }
+  /** The same invoice filed again, unchanged. */
+  | { kind: "resend" }
   | { kind: "replacement-invoice" }
   | { kind: "repeat-correction" }
   | {
@@ -18,6 +20,7 @@ export interface PutRightCase {
   receiptCredit: boolean;
   receiptAndInvoiceHeld: boolean;
   everyFilingRefused: boolean;
+  lookups: readonly unknown[];
   correction: boolean;
   madeFromReceipt: string | null;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
@@ -74,13 +77,17 @@ export function putRightFor(
       return view.madeFromReceipt === null ? { kind: "none", why: "full-invoice" } : REISSUED;
     return none;
   }
+  // AEAT holds another record under this number, as after a restore from an older backup.
+  if (view.lookups.length > 0) return none;
   if (code === 1100) {
     // A description fix is refused again when AEAT objected to some other field.
     const message = view.submission.mensajeError ?? view.evidence.mensaje ?? "";
     if (message.toLowerCase().includes("descripcionoperacion"))
       return { kind: "record-correction" };
   }
-  return none;
+  // A resend says AEAT holds nothing under the number: not so for a duplicate, or once it took in
+  // another version.
+  return code === 3000 || !view.everyFilingRefused ? none : { kind: "resend" };
 }
 
 /* `@waitron/verifactu`'s `validate` refuses these in `DescripcionOperacion` (`DESCRIPCION_LENGTH`,

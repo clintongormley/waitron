@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "@waitron/db";
-import { validate, type ValidationIssue } from "@waitron/verifactu";
+import { validate, type EnvioRegistro, type ValidationIssue } from "@waitron/verifactu";
 import type { IdentityChangeView, InvoiceIdView } from "../src/filing-overview-types.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "../src/registro-row.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
@@ -23,6 +23,15 @@ export function storedInvoiceNumbers(db: Database): string[] {
     }>(sql`select num_serie_factura as n from verifactu_records order by num_serie_factura`)
     .map((row) => row.n);
 }
+
+/** The totals sent in `batch`, each with whether AEAT is told that it refused the invoice before and
+ * holds nothing of it. */
+export const sentTotals = (batch: EnvioRegistro[]) =>
+  batch.map((entry) => {
+    const sent = "RegistroAlta" in entry ? entry.RegistroAlta : undefined;
+    const again = sent?.Subsanacion === "S" && sent.RechazoPrevio === "X";
+    return { total: sent?.ImporteTotal, again };
+  });
 
 export function heldInvoice(
   number: string,
@@ -172,11 +181,15 @@ export interface FiledInvoiceRecord {
   operationDate?: string;
 }
 
-/** The sale's filed invoice record; throws unless the sale has exactly one record, an invoice. */
-export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord {
-  const rows = db.all<RegistroRow>(sql`select * from verifactu_records where sale_id = ${saleId}`);
-  if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
-  const record = fromRegistroRow(decodeRegistroRow(rows[0]!));
+/** The sale's filed invoice record; throws unless the sale has exactly one record, an invoice. With
+ * `resent`, a sale may have several, and the last one filed answers. */
+export function filedInvoiceOf(db: Database, saleId: string, resent = false): FiledInvoiceRecord {
+  const rows = db.all<RegistroRow>(
+    sql`select * from verifactu_records where sale_id = ${saleId} order by secuencia`,
+  );
+  if (rows.length !== 1 && !(resent && rows.length > 1))
+    throw new Error(`sale ${saleId} has ${rows.length} records`);
+  const record = fromRegistroRow(decodeRegistroRow(rows.at(-1)!));
   if (!("TipoFactura" in record)) throw new Error(`sale ${saleId} has a cancellation record`);
   const amount = record.ImporteRectificacion;
   return {

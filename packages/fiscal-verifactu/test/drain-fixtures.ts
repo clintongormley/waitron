@@ -454,12 +454,14 @@ export async function appendCorrection(
   return id;
 }
 
-/** AEAT already holds another fingerprint under the record's identity: a Route B conflict. */
+/** AEAT already holds another fingerprint, and `other` fields, under the record's identity: a Route B
+ * conflict. */
 export async function collideAtAeat(
   db: Database,
   aeat: FakeAeat,
-  seeded: SeededDrain,
+  seeded: Pick<SeededDrain, "legalName" | "nif">,
   registroId: string,
+  other: Partial<RegistroAlta> = {},
 ): Promise<void> {
   const raw = await db.execute<Record<string, unknown>>(sql`
     select * from verifactu_records where id = ${registroId}
@@ -468,7 +470,7 @@ export async function collideAtAeat(
   await aeat
     .client()
     .submit({ ObligadoEmision: { NombreRazon: seeded.legalName, NIF: seeded.nif } }, [
-      { RegistroAlta: { ...ours, Huella: "D".repeat(64) } },
+      { RegistroAlta: { ...ours, Huella: "D".repeat(64), ...other } },
     ]);
 }
 
