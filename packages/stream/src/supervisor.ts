@@ -68,7 +68,7 @@ export interface StreamStatus {
    * hears, and only `stop()` ends the hearing.
    */
   lagMs: number;
-  /** With position checks, the box time just before the last successful check. */
+  /** Box time just before the latest check whose local transaction the copy has reached. */
   lastConfirmedUploadAt: string | null;
   /** First daily prune unable to read this generation's clock marker; absent once read. */
   pruneBlockedSince?: string;
@@ -140,7 +140,7 @@ export interface SupervisorDeps {
   sentPointers: SentPointers;
 }
 
-/** Streaming tick. A spare gets two ticks inside its one-minute warning threshold. */
+/** Streaming tick. A busy spare may need two checks plus reply time before its one-minute warning. */
 export const TICK_MS = 60_000;
 /**
  * How often, while opening, the bucket is asked whether the first full copy has landed, and the side
@@ -735,7 +735,7 @@ export class StreamSupervisor {
       });
     };
     if (this.#deps.prepareShutdownSync && !this.#resumed) readBucket();
-    const tick = this.#deps.toSpare ? TICK_MS / 2 : TICK_MS;
+    const tick = this.#deps.toSpare ? TICK_MS / 3 : TICK_MS;
     for (;;) {
       const walBytes = await this.#untilOverLimit(tick, signal, () => {
         this.#pruneDaily(generation, signal);

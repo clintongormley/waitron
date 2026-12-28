@@ -2784,6 +2784,27 @@ describe("freshness", () => {
     },
   );
 
+  it("stays below the spare warning before each slow reply during steady sales", async () => {
+    const position = positions();
+    const h = await streaming({ sync: position.sync, toSpare: true });
+    await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).not.toBeNull());
+    position.hold = true;
+    h.clock.advance(1);
+    h.commit();
+    for (let i = 1; i <= 5; i++) {
+      position.local++;
+      position.uploaded = position.local - 1;
+      await h.clock.next();
+      await vi.waitFor(() => expect(position.commands).toHaveLength(i + 1));
+      h.clock.advance(1);
+      h.commit();
+      h.clock.advance(4999);
+      expect(h.supervisor.status().lagMs).toBeLessThanOrEqual(MINUTE);
+      position.commands[i]!.exit(0);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  });
+
   it("still lists a quiet spare every ten minutes without another position check", async () => {
     const position = positions();
     const h = await streaming({ sync: position.sync, toSpare: true });
