@@ -112,30 +112,6 @@ it("a direct department address selects Settings without replacing history", asy
   expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   expect(replace).toHaveBeenCalledTimes(1);
 });
-it("a saved zone address opens its exact editor and a department row removes the zone path", async () => {
-  const shell = await mount("/venue-operations/department/d1/view/zones/zone/z2");
-  const push = vi.spyOn(history, "pushState");
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z2");
-  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z2");
-  expect(push).not.toHaveBeenCalled();
-  emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
-    departmentId: "d1",
-  });
-  await expect
-    .poll(() => shell.shadowRoot!.querySelector("department-page")?.departmentId)
-    .toBe("d1");
-  expect(location.pathname).toBe("/venue-operations/department/d1");
-  expect(push).toHaveBeenCalledTimes(1);
-});
-it("Settings' differing-zone link opens the exact protected zone editor", async () => {
-  const shell = await mount("/venue-operations/department/d1");
-  const editor = shell.shadowRoot!.querySelector("department-page")!;
-  await editor.updateComplete;
-  const settings = editor.shadowRoot!.querySelector("department-settings")!;
-  emit(settings, "zone-change", { zoneId: "z2" });
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z2");
-  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z2");
-});
 it.each(["departments", "zones", "status", "missing", "menus", "kitchen"])(
   "old %s bookmarks replace to the list",
   async (view) => {
@@ -169,8 +145,8 @@ it.each(["en", "es"] as const)(
   },
 );
 it("accepted history changes return to the list and do not write another entry", async () => {
-  const shell = await mount("/venue-operations/department/d1/view/zones/zone/z2");
-  expect(shell.shadowRoot!.querySelector("zone-edit-dialog")!.zoneId).toBe("z2");
+  const shell = await mount("/venue-operations/department/d1");
+  expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   history.replaceState(null, "", "/venue-operations?dev=1&source=saved");
   const push = vi.spyOn(history, "pushState");
   const replace = vi.spyOn(history, "replaceState");
@@ -181,18 +157,6 @@ it("accepted history changes return to the list and do not write another entry",
   expect(push).not.toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
 });
-it("a zone outside this department keeps the list visible without opening an unrelated zone", async () => {
-  const shell = await mount("/venue-operations/department/d1/view/zones/zone/elsewhere");
-  expect(shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
-  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
-  expect(location.pathname).toBe("/venue-operations");
-  expect(
-    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      '[slot="row-refusal"] wt-banner',
-    )?.message,
-  ).toBe("This zone is no longer in this department.");
-});
-
 it.each(["Back", "Close"] as const)("returns to the row link after %s", async (action) => {
   const shell = await mount(undefined, undefined, true);
   const list = shell.shadowRoot!.querySelector("departments-list")!;
@@ -214,7 +178,7 @@ it.each(["Back", "Close"] as const)("returns to the row link after %s", async (a
   expect(location.pathname).toBe("/venue-operations");
 });
 
-it("Close from a zone reached through a department tab returns to the list entry", async () => {
+it("Close from a department tab returns to the list entry", async () => {
   const shell = await mount(undefined, undefined, true);
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   emit(list, "open-department", { departmentId: "d1" });
@@ -224,25 +188,13 @@ it("Close from a zone reached through a department tab returns to the list entry
   const settings = editor.shadowRoot!.querySelector("department-settings")!;
   emit(settings, "department-tab-change", { tab: "service", replace: false });
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1/view/service");
-  emit(settings, "zone-change", { zoneId: "z2" });
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z2");
   const accepted = new Promise<void>((resolve) =>
     window.addEventListener("wt-route-accepted", () => resolve(), { once: true }),
   );
-  emit(shell.shadowRoot!.querySelector("zone-edit-dialog")!, "closed", { zoneId: "z2" });
+  emit(editor, "closed", { departmentId: "d1" });
   await accepted;
   expect(location.pathname).toBe("/venue-operations");
   expect(navigationGuardFor(window)!.position.index).toBe(0);
-});
-
-it("a zone address without a zone returns to the list quietly", async () => {
-  const shell = await mount("/venue-operations/department/d1/view/zones");
-  await expect.poll(() => location.pathname).toBe("/venue-operations");
-  expect(
-    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      '[slot="row-refusal"] wt-banner',
-    ),
-  ).toBeNull();
 });
 
 it("Close and a live removal of the same editor return to the list once", async () => {
@@ -268,52 +220,51 @@ it("Close and a live removal of the same editor return to the list once", async 
   expect(back).toHaveBeenCalledTimes(1);
 });
 
-const zoneWindow = "/ways-to-order/way/tables/zone/z1";
-const linkedZone = `/venue-operations/department/d1/view/zones/zone/z1?back=${encodeURIComponent(zoneWindow)}`;
-const zoneEditor = (shell: HTMLElement) => shell.shadowRoot!.querySelector("zone-edit-dialog");
+const openerPath = "/table-codes";
+const linkedDepartment = `/venue-operations/department/d1/view/service?back=${encodeURIComponent(openerPath)}`;
+const linkedPage = (shell: HTMLElement) => shell.shadowRoot!.querySelector("department-page");
 
-/** Opens the zone's editor as its link does, one step after the page that holds the link. */
-async function openLinkedZone() {
+async function openLinkedDepartment() {
   history.replaceState(null, "", "/before-the-window");
-  history.pushState(null, "", zoneWindow);
-  const shell = await mount(zoneWindow, undefined, true);
-  await navigationGuardFor(window)!.write(linkedZone);
-  await expect.poll(() => zoneEditor(shell)?.zoneId).toBe("z1");
+  history.pushState(null, "", openerPath);
+  const shell = await mount(openerPath, undefined, true);
+  await navigationGuardFor(window)!.write(linkedDepartment);
+  await expect.poll(() => linkedPage(shell)?.departmentId).toBe("d1");
   return shell;
 }
 
 it.each([
-  ["Save returns to the page that opened the zone, once however often it is sent", "saved"],
+  ["Save returns to the page that opened the department, once however often it is sent", "saved"],
   ["Cancel returns too", "closed"],
 ])("%s", async (_name, event) => {
-  const shell = await openLinkedZone();
+  const shell = await openLinkedDepartment();
   const back = vi.spyOn(history, "back");
-  const editor = zoneEditor(shell)!;
-  emit(editor, event, { zoneId: "z1" });
-  emit(editor, event, { zoneId: "z1" });
-  await expect.poll(() => location.pathname).toBe(zoneWindow);
+  const editor = linkedPage(shell)!;
+  emit(editor, event, { departmentId: "d1" });
+  emit(editor, event, { departmentId: "d1" });
+  await expect.poll(() => location.pathname).toBe(openerPath);
   expect(navigationGuardFor(window)!.position.index).toBe(0);
   expect(back).toHaveBeenCalledTimes(1);
 });
 
 it.each([true, false])(
-  "the zone's window takes the editor's place when there is no page to go back to (guarded: %s)",
+  "the opening page takes the editor's place when there is no page to go back to (guarded: %s)",
   async (guarded) => {
-    const shell = await mount(linkedZone.split("?")[0], undefined, guarded);
-    const address = `${linkedZone}&dev=1`;
+    const shell = await mount(linkedDepartment.split("?")[0], undefined, guarded);
+    const address = `${linkedDepartment}&dev=1`;
     if (guarded) navigationGuardFor(window)!.rewrite(address);
     else history.replaceState(null, "", address);
     const push = vi.spyOn(history, "pushState");
-    emit(zoneEditor(shell)!, "closed", { zoneId: "z1" });
-    await expect.poll(() => location.pathname).toBe(zoneWindow);
+    emit(linkedPage(shell)!, "closed", { departmentId: "d1" });
+    await expect.poll(() => location.pathname).toBe(openerPath);
     expect(location.search).toBe("");
     expect(push).not.toHaveBeenCalled();
   },
 );
 
 it("a link with no way back still ends on Departments", async () => {
-  const shell = await mount(linkedZone.split("?")[0], undefined, true);
-  emit(zoneEditor(shell)!, "closed", { zoneId: "z1" });
+  const shell = await mount(linkedDepartment.split("?")[0], undefined, true);
+  emit(linkedPage(shell)!, "closed", { departmentId: "d1" });
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(location.search).toBe("?dev=1&source=saved");
 });
@@ -323,13 +274,13 @@ it.each<[string, (shell: Awaited<ReturnType<typeof mount>>) => void]>([
     "a live update removes it",
     (shell) => {
       const next = model();
-      next.zones = next.zones.filter(({ id }) => id !== "z1");
+      next.departments = [];
       shell.model = next;
     },
   ],
-  ["Save finds it deleted", (shell) => emit(zoneEditor(shell)!, "gone", { zoneId: "z1" })],
-])("a linked zone ends on the list with the reason when %s", async (_, lose) => {
-  const shell = await openLinkedZone();
+  ["Save finds it deleted", (shell) => emit(linkedPage(shell)!, "gone", { departmentId: "d1" })],
+])("a linked department ends on the list with the reason when %s", async (_, lose) => {
+  const shell = await openLinkedDepartment();
   lose(shell);
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(new URLSearchParams(location.search).has("back")).toBe(false);
@@ -338,5 +289,5 @@ it.each<[string, (shell: Awaited<ReturnType<typeof mount>>) => void]>([
     shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       '[slot="row-refusal"] wt-banner',
     )?.message,
-  ).toBe("This zone is no longer in this department.");
+  ).toBe("This department is no longer available.");
 });

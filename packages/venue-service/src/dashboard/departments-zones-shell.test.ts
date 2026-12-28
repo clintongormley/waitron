@@ -58,7 +58,7 @@ it.each([
 ])("the deep link %s shows the list only outside a department page", async (suffix) => {
   const shell = await mount(`/venue-operations${suffix}`);
   const list = shell.shadowRoot!.querySelector("departments-list");
-  if (suffix === "/department/d1" || suffix.endsWith("receipt")) expect(list).toBeNull();
+  if (suffix.startsWith("/department/d1")) expect(list).toBeNull();
   else expect(list).not.toBeNull();
   expect(shell.shadowRoot!.querySelector("department-zones")).toBeNull();
   if (suffix.endsWith("receipt"))
@@ -66,13 +66,11 @@ it.each([
       (await departmentSettings(shell)).shadowRoot!.querySelector("[data-test=receipt-panel]")!
         .textContent,
     ).toBe("d1");
-  else if (suffix.includes("/zone/"))
-    expect(shell.shadowRoot!.querySelector("zone-edit-dialog")!.zoneId).toBe("z1");
-  else if (suffix === "/department/d1")
+  else if (suffix.startsWith("/department/d1"))
     expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   expect(location.search).toBe("?source=saved");
 });
-it("row actions open protected editors and receipt content while preserving the list", async () => {
+it("a row opens the department and Back restores the list", async () => {
   const shell = await mount();
   emit(shell, "open-department", { departmentId: "d2" });
   await expect
@@ -81,9 +79,7 @@ it("row actions open protected editors and receipt content while preserving the 
   history.replaceState(null, "", "/venue-operations?source=saved");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await shell.updateComplete;
-  emit(shell, "edit-zone", { zoneId: "z1" });
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
-  expect(location.pathname).toBe("/venue-operations/department/d1/view/zones/zone/z1");
+  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
 });
 it("Add zone takes the row's department rather than the address", async () => {
   const shell = await mount();
@@ -93,13 +89,6 @@ it("Add zone takes the row's department rather than the address", async () => {
     kind: "add-zone",
     departmentId: "d2",
   });
-});
-it("a deleted editor identity closes while its list remains visible", async () => {
-  const shell = await mount("/venue-operations/department/d1/view/zones/zone/z1");
-  shell.model = { ...shell.model, zones: shell.model.zones.filter((row) => row.id !== "z1") };
-  await shell.updateComplete;
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
-  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
 });
 it("a successful editor write followed by a failed refresh closes and reports only a load failure", async () => {
   const shell = await mount("/venue-operations/department/d1", (async (path) => {
@@ -233,7 +222,7 @@ it("an address naming Transfers with one department opens Details and replaces t
   expect(written(replace)).toContain("/venue-operations/department/d1");
   expect(push).not.toHaveBeenCalled();
 });
-it.each(["unknown", "details"])(
+it.each(["unknown", "details", "zones", "zones/zone/z1"])(
   "an address naming the unrecognised view %s opens Details and replaces the address",
   async (view) => {
     const replace = vi.spyOn(history, "replaceState");
