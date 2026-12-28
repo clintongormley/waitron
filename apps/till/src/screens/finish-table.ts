@@ -110,7 +110,12 @@ export class FinishTable {
 
   constructor(private readonly host: FinishTableHost) {}
 
-  #changed?: { context: BillComposition; ids: string[] };
+  #changed?: { context: BillComposition; ids: string[]; paid?: string };
+
+  payNextChosen(): void {
+    // Pay Bill N reads the bills before switching. Do not start a second switch in that gap.
+    if (this.#changed && this.host.activeTabId) this.#changed.paid = this.host.activeTabId;
+  }
 
   sync(paymentOpen: boolean): void {
     const changed = this.#changed;
@@ -119,6 +124,7 @@ export class FinishTable {
       if (!this.#overpaidCurrent(changed) || !active || !changed.ids.includes(active))
         this.#changed = undefined;
       else if (
+        active !== changed.paid &&
         !paymentOpen &&
         !this.#overpaid &&
         !this.host.finishingTable &&

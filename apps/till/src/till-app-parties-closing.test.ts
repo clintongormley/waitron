@@ -2,7 +2,17 @@ import { deferred } from "../test/clock-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { balanceOf, cardPaymentOf, expectRefundRows, paymentOf } from "../test/bill-pay-app.js";
+import {
+  balanceOf,
+  cardPaymentOf,
+  expectRefundRows,
+  paymentOf,
+  openDialog,
+  takenOf,
+  typeCash,
+  takeBillPaymentFromDialog,
+  cash as cashForTest,
+} from "../test/bill-pay-app.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2485,7 +2495,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             return { ...way, card, booking, paymentId, amount, maximum: amount };
           },
         );
-        const waits = box.after === "unfiled" || left > 0;
+        const waits = box.after === "unfiled" || left !== 0;
         return balanceOf({
           workingOrderId: id,
           saleId: `sale-${id}`,
@@ -2493,7 +2503,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           total: euros(box.finished ? paid - extra : paid),
           received: euros(box.finished ? paid - extra + left : paid),
           outstanding: euros(box.finished ? -left : 0),
-          overpaid: euros(box.finished ? left : 0),
+          overpaid: euros(box.finished ? Math.max(left, 0) : 0),
           payments: pays.map(({ id: paymentId, cents, card, own, booking }) => ({
             ...(card
               ? cardPaymentOf({ entry: after === "failed" ? "reader" : "manual" })
@@ -2535,7 +2545,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       };
       const rows = bills.map(({ id, pays }, index) => ({
         ...dish(`line-${index + 1}`, id),
-        needsFinishPreview: pays.some((pay) => pay.booking === "kept part"),
+        needsFinishPreview: over.get(id)! < 0 || pays.some((pay) => pay.booking === "kept part"),
       }));
       const { el } = await mountFinish({
         readCurrentOrders: async () =>
@@ -2547,7 +2557,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         getTill: async () => ({ ...till, capabilities: [...till.capabilities, ...may] }),
         getCancellation: vi.fn(async (_party: string, lineId: string) => {
           const row = rows.find((each) => each.lineId === lineId)!;
-          const gross = euros(2 * over.get(row.billId)!);
+          const gross = euros(Math.abs(2 * over.get(row.billId)!));
           return { ...consent(row), refundValue: { quantity: "2.000", gross } };
         }),
         previewFinish: vi.fn().mockRejectedValue({
@@ -2567,8 +2577,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         getPartyBills: vi.fn(async (partyId: string) =>
           partyId === "v7"
             ? [{ ...tabBill, workingOrderId: "wo-7", partyId }]
-            : bills.map(({ id }) => ({
+            : bills.map(({ id }, index) => ({
                 ...(id === "wo-4" ? tabBill : checkBill),
+                billNumber: index + 1,
                 ...balance(id),
                 reopened: box.after === "unfiled" && box.finished,
                 partyId,
@@ -2634,6 +2645,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const order = tableOrder(el)!.shadowRoot!;
       order.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!.click();
     }
+
+    it("opens Pay Bill 3 when Bill 2 also has a refund waiting", async () => {
+      drafts.bills.add("wo-third");
+      const { el, settle } = await finished(
+        [
+          { id: "wo-4", pays: [{ id: "first", cents: 1000 }], extra: -700 },
+          { id: "wo-check", pays: [{ id: "second", cents: 600 }], extra: 300 },
+          { id: "wo-third", pays: [{ id: "third", cents: 600 }], extra: -700 },
+        ],
+        {
+          previewFinish: async () => ({ overpaid: "-7.00" }),
+          previewBillPayment: vi.fn().mockResolvedValue(cashForTest("7.00", "0.00")),
+          takeBillPayment: vi.fn(async () =>
+            takenOf({ applied: "7.00", tendered: "7.00" }, settle("wo-4"), saleResult),
+          ),
+        },
+      );
+      await choose(el, true);
+      await openDialog(el, "rest");
+      await typeCash(el, "7");
+      await takeBillPaymentFromDialog(el);
+      await flush(el, 10);
+      const doc = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      const next = doc
+        .shadowRoot!.querySelector("till-paid-screen")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!;
+      expect(next.textContent).toContain("3");
+      next.click();
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-third");
+      await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+    });
 
     it.each([true, false])("shows the next changed bill after refund, empty %s", async (empty) => {
       const first = { id: "wo-4", pays: [{ id: "p1", cents: empty ? 550 : 850 }], extra: 550 };
@@ -2776,6 +2819,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const did = "Refunded €7.80 in cash.";
       const shown = another ? [undefined, `${did} Receipt could not print`] : [did, ""];
       await expect.poll(() => [said(), atTheTop(el)]).toEqual(shown);
+      if (next) {
+        emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
+        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+      }
     });
 
     it("offers the whole dish on a device that may not give money back to the payment on account", async () => {

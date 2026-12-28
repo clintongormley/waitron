@@ -2378,7 +2378,10 @@ export class TillApp extends TillStartup {
       },
       closeRefundFromHistory: () => this.#refunds.closeBillRefunding(true),
       closeRefundApprovalFromHistory: () => this.#refunds.closeRefundApprovers(true),
-      closePayReceipt: (next, done) => this.#settlement.close(next, done),
+      closePayReceipt: (next, done) => {
+        if (typeof next === "string") this.#finishTable.payNextChosen();
+        this.#settlement.close(next, done);
+      },
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
       closeFoundDocument: () => this.#opening.clearFoundDocument(),
     },

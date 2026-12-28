@@ -267,12 +267,9 @@ it("keeps the charge for sent Soup that cannot be priced without saying it start
   });
   const calls = collect(el);
   await click(el, '[data-answer="table.sent_not_started"]');
-  expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).not.toBeNull();
-  expect(
-    root(el).querySelector<HTMLElement & { label: string }>(
-      "[data-answer='cancel.paid_still_charge']",
-    )?.label,
-  ).toBe("Not started, still charge");
+  expect(root(el).querySelector("[data-answer='cancel.paid_still_charge']")).toMatchObject({
+    label: "Not started, still charge",
+  });
   await click(el, "[data-answer='cancel.paid_still_charge']");
   await click(el, "[data-confirm]");
   expect(calls).toMatchObject([{ cancellations: [{ lineId: "soup", preparationStarted: false }] }]);
