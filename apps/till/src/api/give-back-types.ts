@@ -93,8 +93,6 @@ export interface GiveBackRequest {
   cashInstead?: true;
   /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
   cashAmount?: string;
-  /** The cancels the window was opened filled in with. */
-  fromCancel?: string[];
   cancelCollectionId?: string;
   /** Where the corrective full invoice goes. */
   correctiveDelivery?: PressedCorrectiveDelivery;
@@ -129,7 +127,7 @@ export type GiveBackAllocation = Record<string, { count: number; cents: number }
 
 /** The write compares every field of each part, the ids included, with what it plans again. */
 export type GiveBackPart =
-  | { kind: "refund"; amount: string; way: string; cancellationIds?: string[] }
+  | { kind: "refund"; amount: string; way: string }
   | { kind: "extra"; amount: string; way: string }
   | {
       kind: "correction";

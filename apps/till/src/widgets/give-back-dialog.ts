@@ -193,8 +193,6 @@ export class TillGiveBackDialog extends LitElement {
   #lastHeld = false;
   #closeDestination?: GiveBackCloseDetail;
   #filled = false;
-  /** The dishes the window opened ticked; the cancel's ids go only with exactly these. */
-  #filledLines: string[] = [];
   readonly #corrective = correctiveMemory();
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -318,7 +316,6 @@ export class TillGiveBackDialog extends LitElement {
       return;
     this.#filled = true;
     const draft = cancelledDishes(view, fill);
-    this.#filledLines = draft.lineIds;
     this.#choose("dishes", draft);
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
@@ -389,9 +386,9 @@ export class TillGiveBackDialog extends LitElement {
     return this.#way() !== undefined && hasLines;
   }
   #request(): GiveBackRequest | null {
-    const { purpose, draft, fill, view } = this;
+    const { purpose, draft, view } = this;
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    const request = refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
+    const request = refundRequest(purpose, draft, this.#extra(), view!);
     if (purpose === "extra") request.amount = refundMaximum(this.#way()!.extraLeft, request.amount);
     if (this.cancelCollectionId) request.cancelCollectionId = this.cancelCollectionId;
     return request;

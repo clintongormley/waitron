@@ -227,8 +227,6 @@ export function refundRequest(
   purpose: GiveBackPurpose,
   draft: Draft,
   extra: string,
-  fill: GiveBackFill | null,
-  filledLines: readonly string[],
   view: GiveBackView,
 ): GiveBackRequest {
   const { lines, refundDestinations } = view;
@@ -237,15 +235,6 @@ export function refundRequest(
   const amount = typedMoney(draft.amount)!;
   const cashAmount = cash && purpose !== "extra" ? refundMaximum(cash.maximum, amount) : amount;
   const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
-  const fromCancel =
-    purpose === "dishes" &&
-    fill !== null &&
-    fill.cancellationIds.length > 0 &&
-    filledLines.length > 0 &&
-    draft.lineIds.length === filledLines.length &&
-    draft.lineIds.every((id) => filledLines.includes(id))
-      ? [...fill.cancellationIds]
-      : undefined;
   return {
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
@@ -255,7 +244,6 @@ export function refundRequest(
     extra,
     way: draft.way,
     ...(cash && { cashInstead: true }),
-    ...(fromCancel === undefined ? {} : { fromCancel }),
   };
 }
 

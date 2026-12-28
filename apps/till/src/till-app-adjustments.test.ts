@@ -4201,7 +4201,7 @@ describe("till-app: service cancellation consent", () => {
       await filledForm(el);
     }
 
-    it("opens Give money back on A dish with the cancelled dish ticked at what it is owed and the cancel's reason, and gives it back with the cancel's ids and no PIN", async () => {
+    it("opens Give money back on A dish with the cancelled dish ticked at what it is owed and the cancel's reason, and gives it back without cancellation IDs or a PIN", async () => {
       const methods = linkedMethods();
       const { el } = await mountApp(methods);
       await openTable4(el);
@@ -4226,6 +4226,7 @@ describe("till-app: service cancellation consent", () => {
       expect(inForm(el, 'p[data-way="cash"]')!.textContent).toBe(t("tender.cash"));
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]).toMatchObject({
         request: {
           purpose: "dishes",
@@ -4233,7 +4234,6 @@ describe("till-app: service cancellation consent", () => {
           amount: "3.34",
           extra: "0.00",
           way: "cash",
-          fromCancel: [cancelId],
         },
         reasonId: "r-unserved",
         note: null,
@@ -4243,7 +4243,7 @@ describe("till-app: service cancellation consent", () => {
       expect(api.refundTransaction).not.toHaveBeenCalled();
     });
 
-    it("opens a grouped row's cancel with the amount the box says is owed and the cancel's ids", async () => {
+    it("opens a grouped row's cancel with the amount the box says is owed without cancellation IDs", async () => {
       // Three salads filed as one €28.13 row are worth 9.38, 9.38 and 9.37 each; the box says what
       // cancelling one still owes, so the window starts at €9.37, not a third of €28.13.
       const lineIds = ["line-1", "line-2", "line-3"];
@@ -4283,13 +4283,13 @@ describe("till-app: service cancellation consent", () => {
       ).toBe("9.37");
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]!.request).toMatchObject({
         amount: "9.37",
-        fromCancel: [cancelId],
       });
     });
 
-    it("keeps the cancel's ids when the amount is raised above what is owed, leaving the cover to the box", async () => {
+    it("sends the raised amount without cancellation IDs", async () => {
       const methods = linkedMethods();
       const { el } = await mountApp(methods);
       await openTable4(el);
@@ -4297,13 +4297,14 @@ describe("till-app: service cancellation consent", () => {
       await typeAmount(el, "3.35");
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]).toMatchObject({
-        request: { amount: "3.35", fromCancel: [cancelId] },
+        request: { amount: "3.35" },
         reasonId: "r-unserved",
       });
     });
 
-    it("keeps the cancel's ids with the extra paid on top", async () => {
+    it("sends the extra separately without cancellation IDs", async () => {
       const whole = { ...consent("settled"), saleId: "own-sale" };
       const methods = linkedMethods({
         getCancellation: vi.fn().mockResolvedValue(whole),
@@ -4329,14 +4330,14 @@ describe("till-app: service cancellation consent", () => {
       await giving(el)!.updateComplete;
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]!.request).toMatchObject({
         amount: "30.00",
         extra: "2.00",
-        fromCancel: [cancelId],
       });
     });
 
-    it("sends the cancel's ids for an amount below what is owed", async () => {
+    it("sends a lower amount without cancellation IDs", async () => {
       const methods = linkedMethods();
       const { el } = await mountApp(methods);
       await openTable4(el);
@@ -4344,9 +4345,9 @@ describe("till-app: service cancellation consent", () => {
       await typeAmount(el, "3.00");
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]!.request).toMatchObject({
         amount: "3.00",
-        fromCancel: [cancelId],
       });
     });
 
@@ -4396,9 +4397,9 @@ describe("till-app: service cancellation consent", () => {
       ).toBe("10.00");
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
+      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
       expect(gaveBack()[0]!.request).toMatchObject({
         amount: "10.00",
-        fromCancel: [cancelId, waterCancelId],
       });
     });
 
@@ -4675,16 +4676,10 @@ describe("till-app: service cancellation consent", () => {
       expect(vi.mocked(api.previewGiveBack).mock.lastCall![1]).not.toHaveProperty("fromCancel");
     });
 
-    describe("server-held cancellation approval", () => {
+    describe("independent refund approval", () => {
       const marta = [{ personId: "m-1", displayName: "Marta" }];
       const prompt = (el: TillApp) =>
         inForm<TillSupervisorOverrideDialog>(el, "till-supervisor-override-dialog");
-      /** The box's rule (D9): the cancel's approval covers only what the filled window sends with
-       * its cancel's ids, up to what is owed and no extra. */
-      const coveredByCancel = (request: GiveBackRequest) =>
-        request.fromCancel?.join() === cancelId &&
-        Number(request.amount) <= 3.34 &&
-        request.extra === "0.00";
       const pinMethods = (more: Record<string, unknown> = {}) =>
         linkedMethods({
           cancelItem: vi
@@ -4697,7 +4692,7 @@ describe("till-app: service cancellation consent", () => {
           listRefundAuthorizers: vi.fn().mockResolvedValue(marta),
           previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) => ({
             ...previewFor(request),
-            needs: coveredByCancel(request) ? [] : ["sale.refund"],
+            needs: ["sale.refund"],
           })),
           ...more,
         });
@@ -4737,15 +4732,17 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el);
         await cancelWithPin(el);
         await giveBackNow(el);
+        await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(1);
+        expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
         expect(gaveBack()[0]!.request).toMatchObject({
           amount: "3.34",
           extra: "0.00",
-          fromCancel: [cancelId],
         });
-        expect(gaveBack()[0]).not.toHaveProperty("override");
-        expect(prompt(el)).toBeNull();
-        expect(vi.mocked(api.listApprovers)).not.toHaveBeenCalled();
+        expect(gaveBack()[0]!.override).toEqual({ personId: "m-1", pin: "1234" });
+        expect(api.listApprovers).toHaveBeenCalledWith(["sale.refund"], {
+          signal: expect.any(AbortSignal),
+        });
         expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
         expect(Object.keys(localStorage).some((key) => key.includes('"give-back"'))).toBe(true);
         const pin = "7777";
@@ -4769,10 +4766,11 @@ describe("till-app: service cancellation consent", () => {
         }
         answer(completedFor(gaveBack()[0]!));
         await expect.poll(() => inForm(el, "[data-outcome]")).not.toBeNull();
+        expect(prompt(el)).toBeNull();
         expect(giveBack).toHaveBeenCalledOnce();
       });
 
-      it("asks for a PIN when the amount is raised by €0.01, still sending the cancel's ids", async () => {
+      it("asks for a PIN when the amount is raised by €0.01", async () => {
         const methods = pinMethods();
         const { el } = await mountApp(methods);
         await openTable4(el);
@@ -4784,8 +4782,9 @@ describe("till-app: service cancellation consent", () => {
         expect(vi.mocked(api.listApprovers)).toHaveBeenCalledWith(["sale.refund"], {
           signal: expect.any(AbortSignal),
         });
+        expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
         expect(gaveBack()[0]).toMatchObject({
-          request: { amount: "3.35", fromCancel: [cancelId] },
+          request: { amount: "3.35" },
           override: { personId: "m-1", pin: "1234" },
         });
       });
@@ -4801,8 +4800,9 @@ describe("till-app: service cancellation consent", () => {
         await giveBackNow(el);
         await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(1);
+        expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
         expect(gaveBack()[0]).toMatchObject({
-          request: { amount: "3.34", extra: "2.00", fromCancel: [cancelId] },
+          request: { amount: "3.34", extra: "2.00" },
           override: { personId: "m-1", pin: "1234" },
         });
       });
@@ -4822,8 +4822,9 @@ describe("till-app: service cancellation consent", () => {
         await expect.poll(() => prompt(el)?.error?.code).toBe("pin.invalid");
         await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(2);
+        expect(gaveBack()[1]!.request).not.toHaveProperty("fromCancel");
         expect(gaveBack()[1]).toMatchObject({
-          request: { amount: "3.35", fromCancel: [cancelId] },
+          request: { amount: "3.35" },
           override: { personId: "m-1", pin: "1234" },
         });
       });
@@ -4834,8 +4835,9 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el);
         await cancelWithPin(el);
         await giveBackNow(el);
+        await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(1);
-        expect(gaveBack()[0]).not.toHaveProperty("override");
+        expect(gaveBack()[0]!.override).toEqual({ personId: "m-1", pin: "1234" });
         emit(giving(el)!, "give-back-close");
         await flush(el);
         await userEvent.click(

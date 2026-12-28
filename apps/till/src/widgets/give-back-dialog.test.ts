@@ -2404,10 +2404,10 @@ describe("Give back", () => {
     });
   });
 
-  it("hands on the preview's parts with their cancels and dishes", async () => {
+  it("hands on the preview's refund and dish correction", async () => {
     const api = fakeGiveBackApi();
     const parts = [
-      { kind: "refund" as const, amount: "20.00", way: "cash", cancellationIds: ["cancel-1"] },
+      { kind: "refund" as const, amount: "20.00", way: "cash" },
       { kind: "correction" as const, amount: "5.00", way: "cash", lineIds: ["croquetas"] },
     ];
     api.previewGiveBack.mockImplementation(async (_saleId: string, request: GiveBackRequest) => ({
@@ -5743,11 +5743,10 @@ describe("opened filled in after a cancel (D9)", () => {
       amount: "20.00",
       extra: "0.00",
       way: "cash",
-      fromCancel: ["cancel-1"],
     });
   });
 
-  it("gives the dish back sending the cancel's ids and asks for no PIN", async () => {
+  it("submits the dish without cancellation IDs when the preview requires no PIN", async () => {
     const { el, api } = await mountFilled();
     await openRefundMethod(el);
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
@@ -5760,10 +5759,10 @@ describe("opened filled in after a cancel (D9)", () => {
         amount: "20.00",
         extra: "0.00",
         way: "cash",
-        fromCancel: ["cancel-1"],
       },
       reasonId: "complaint",
     });
+    expect(api.giveBack.mock.calls[0]![1].request).not.toHaveProperty("fromCancel");
     expect(api.giveBack.mock.calls[0]![1].override).toBeUndefined();
     expect(api.listApprovers).not.toHaveBeenCalled();
   });
@@ -5804,7 +5803,7 @@ describe("opened filled in after a cancel (D9)", () => {
     expect(amountField(el).value).toBe("20.00");
   });
 
-  it("sends the cancel's ids only while the ticked dishes are the ones it opened with", async () => {
+  it("keeps cancellation IDs out of the preview when the original selection is restored", async () => {
     const { el, api } = await mountFilled();
     await tick(el, "croquetas");
     await vi.waitFor(() =>
@@ -5813,8 +5812,9 @@ describe("opened filled in after a cancel (D9)", () => {
     expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
     await tick(el, "croquetas");
     await vi.waitFor(() =>
-      expect(api.previewGiveBack.mock.lastCall![1].fromCancel).toEqual(["cancel-1"]),
+      expect(api.previewGiveBack.mock.lastCall![1].lineIds).toEqual(["paella"]),
     );
+    expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
     refundBackButton(el).click();
     await el.updateComplete;
     await choose(el, "dishes");
