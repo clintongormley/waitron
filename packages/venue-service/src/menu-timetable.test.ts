@@ -953,17 +953,15 @@ async function venue(options: { timetable?: boolean; unpublished?: MenuName[] } 
         .returning({ id: floorZones.id })
     )[0]!.id;
   return scoped(async (tx) => {
-    const restaurant = (
-      await createDepartment(tx, { name: `Restaurant${suffix}`, orderStart: "table" })
-    ).id;
-    const deli = (await createDepartment(tx, { name: `Deli${suffix}`, orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: `Restaurant${suffix}` })).id;
+    const deli = (await createDepartment(tx, { name: `Deli${suffix}` })).id;
     const bar = await zone("Bar", 0, restaurant);
     const diningRoom = await zone("Dining room", 1, restaurant);
     const terrace = await zone("Terrace", 2, restaurant);
     const counter = await zone("Deli counter", 3, deli);
     for (const zoneId of [bar, diningRoom, terrace])
       await configureZone(tx, { zoneId, departmentId: restaurant });
-    await configureZone(tx, { zoneId: counter, departmentId: deli });
+    await configureZone(tx, { zoneId: counter, departmentId: deli, orderStart: "counter" });
     const menuRows = {} as Record<MenuName, string>;
     for (const name of MENU_NAMES) {
       menuRows[name] = (

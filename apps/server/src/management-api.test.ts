@@ -247,7 +247,6 @@ beforeAll(async () => {
     await withTransaction(suite.db, (tx) =>
       createDepartment(tx, {
         name: unique("Test department"),
-        orderStart: "table",
       }),
     )
   ).id;
@@ -814,7 +813,6 @@ describe("/management-api/tables", () => {
       const departmentId = await withTransaction(suite.db, async (tx) => {
         const department = await createDepartment(tx, {
           name: unique("Dept"),
-          orderStart: "table",
         });
         await configureZone(tx, { zoneId, departmentId: department.id });
         return department.id;

@@ -62,7 +62,6 @@ beforeAll(async () => {
   ({ indoor, indoorDepartment } = await inTx(venue, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Interior",
-      orderStart: "table",
     });
     const zone = await createServiceZone(tx, {
       name: "Interior",

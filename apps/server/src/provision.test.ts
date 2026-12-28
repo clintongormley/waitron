@@ -764,7 +764,7 @@ describe("clearProvisionFixture", () => {
         values (${fiesta}, 'Fiesta', 1)`);
       await tx.execute(sql`insert into special_day_dates (id, special_day_id, date, closed_all_day)
         values (${date}, ${fiesta}, '2026-08-15', 0)`);
-      const department = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Restaurant" });
       await tx.execute(sql`insert into opening_hours (id, special_day_date_id, department_id, kind, period_id, starts_at, ends_at)
         values (${day}, ${date}, ${department.id}, 'closed', null, '12:00:00', '16:00:00')`);
     });
@@ -793,7 +793,6 @@ describe("clearProvisionFixture", () => {
     await withTransaction(db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       });
       await addFloorPlanSet(tx, { departmentId: department.id, name: "Standard" });
     });

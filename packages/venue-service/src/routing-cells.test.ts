@@ -44,7 +44,6 @@ async function venue(tx: Transaction, suffix = "") {
   const cfg = {};
   const department = await createDepartment(tx, {
     name: "Dining",
-    orderStart: "table",
   });
   const zones = await tx
     .insert(floorZones)
@@ -444,9 +443,7 @@ describe("setRoutingCell / clearRoutingCell", () => {
     await scoped((tx) => setRoutingCell(tx, address, station(f.bar)));
     const before = await readStoredCells();
     expect(before).toEqual([expect.objectContaining({ zone_id: f.terrace, station_id: f.bar })]);
-    const closed = await scoped((tx) =>
-      createDepartment(tx, { name: "Closed", orderStart: "table" }),
-    );
+    const closed = await scoped((tx) => createDepartment(tx, { name: "Closed" }));
     await scoped((tx) =>
       (async () => {
         await tx.execute(

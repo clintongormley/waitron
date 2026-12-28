@@ -54,10 +54,9 @@ async function venue() {
     }
     const suffix = existing.revision === 0 ? "" : ` ${randomUUID()}`;
     const cfg = {};
-    const a = await createDepartment(tx, { name: `Deli${suffix}`, orderStart: "table" });
+    const a = await createDepartment(tx, { name: `Deli${suffix}` });
     const b = await createDepartment(tx, {
       name: `Restaurant${suffix}`,
-      orderStart: "table",
     });
     const az = await createServiceZone(tx, {
       name: `Deli counter${suffix}`,

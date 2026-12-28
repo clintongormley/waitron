@@ -105,7 +105,7 @@ useVenueDb({
     venue = await provisionBillVenue(db);
     reasonId = (await inTx(venue, (tx) => listAdjustmentReasons(tx)))[0]!.id;
     const profileId = await inTx(venue, async (tx) => {
-      const department = await createDepartment(tx, { name: "Interior", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Interior" });
       otherZone = (await createServiceZone(tx, { name: "Interior", departmentId: department.id }))
         .id;
       const [profile] = await seedDeviceProfiles(tx, {
@@ -531,7 +531,7 @@ describe("GET /api/invoice-corrections", () => {
 
   it("lists open corrections in the till's zones only", async () => {
     const terrace = await inTx(venue, async (tx) => {
-      const department = await createDepartment(tx, { name: "Terrace", orderStart: "counter" });
+      const department = await createDepartment(tx, { name: "Terrace" });
       const zoneId = (await createServiceZone(tx, { name: "Terrace", departmentId: department.id }))
         .id;
       const [croquettes] = await tx

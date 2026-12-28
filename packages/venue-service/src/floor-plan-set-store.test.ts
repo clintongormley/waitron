@@ -23,8 +23,8 @@ async function venue(tx: Transaction) {
     name: randomUUID(),
     invoiceLocales: ["en-GB"],
   });
-  const restaurant = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
-  const bar = await createDepartment(tx, { name: "Bar", orderStart: "table" });
+  const restaurant = await createDepartment(tx, { name: "Restaurant" });
+  const bar = await createDepartment(tx, { name: "Bar" });
   return { restaurant: restaurant.id, bar: bar.id };
 }
 

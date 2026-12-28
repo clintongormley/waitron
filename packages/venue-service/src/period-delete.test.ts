@@ -77,8 +77,8 @@ async function venue() {
     const seasons = await ensureDefaultSeasons(tx);
     const season = (name: StarterSeason) =>
       seasons.find((entry) => entry.name === starterSeasonName(name, "es"))!.id;
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const deli = (await createDepartment(tx, { name: "Deli", orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const deli = (await createDepartment(tx, { name: "Deli" })).id;
     const menu = (await createMenu(tx, { name: `Period menu ${fixtureId}` })).id;
     const { document } = await buildMenuDocument(tx, menu);
     await publishMenu(tx, menu, menuDocumentHash(document), "person-1");

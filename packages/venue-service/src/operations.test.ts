@@ -246,13 +246,19 @@ describe("order flow from sale policies", () => {
     });
   });
 
-  it("creates a counter department without reading an obsolete style input", async () => {
+  it("ignores retired department service inputs when creating a counter zone", async () => {
     await seedFixtureVenue("Retired create input");
     await scoped(async (tx) => {
       const department = await createDepartment(
         tx,
-        Object.assign({ name: "Counter" }, { defaultServiceMode: "table_tab" }),
+        Object.assign(
+          { name: "Counter" },
+          { defaultServiceMode: "table_tab", orderStart: "table" as const },
+        ),
       );
+      expect(db.all(sql`select order_start from departments where id=${department.id}`)).toEqual([
+        { order_start: "counter" },
+      ]);
       const zone = await createServiceZone(tx, {
         name: "Counter",
         departmentId: department.id,
@@ -269,7 +275,7 @@ describe("order flow from sale policies", () => {
   it("renames a department without reading an obsolete style input", async () => {
     await seedFixtureVenue("Retired update input");
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining" });
       const zone = await createServiceZone(tx, {
         name: "Dining",
         departmentId: department.id,
@@ -296,8 +302,8 @@ describe("order flow from sale policies", () => {
   it("moves a zone without reading an obsolete style input", async () => {
     await seedFixtureVenue("Retired zone input");
     await scoped(async (tx) => {
-      const source = await createDepartment(tx, { name: "Source", orderStart: "counter" });
-      const target = await createDepartment(tx, { name: "Target", orderStart: "counter" });
+      const source = await createDepartment(tx, { name: "Source" });
+      const target = await createDepartment(tx, { name: "Target" });
       const zone = await createServiceZone(tx, {
         name: "Dining",
         departmentId: source.id,
@@ -373,7 +379,6 @@ describe("order flow from sale policies", () => {
       await scoped(async (tx) => {
         const department = await createDepartment(tx, {
           name: "Dining",
-          orderStart: start,
         });
         const zone = await createServiceZone(tx, {
           name: "Flow",
@@ -423,9 +428,7 @@ describe("new department service periods", () => {
       invoiceLocales: ["es-ES"],
       defaultMenuId: menu.id,
     });
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const periods = await db.execute(
       sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
     );
@@ -441,9 +444,7 @@ describe("new department service periods", () => {
       defaultMenuId: menu.id,
     });
     await scoped((tx) => saveVenueFields(tx, { staffLanguage: "ca-ES-valencia" }, null));
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Terrace", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Terrace" }));
     const periods = await db.execute(
       sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
     );
@@ -454,9 +455,7 @@ describe("new department service periods", () => {
     const menu = await scoped((tx) => createMenu(tx, { name: `Menu ${randomUUID()}` }));
     await seedFixtureVenue(`New ${randomUUID()}`);
     await scoped((tx) => setVenueDefaultMenu(tx, menu.id));
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const periods = await db.execute(
       sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
     );
@@ -475,9 +474,7 @@ describe("new department service periods", () => {
 
   it("leaves a menu-less venue without periods", async () => {
     await seedFixtureVenue(`Empty ${randomUUID()}`);
-    const empty = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const empty = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     expect(
       (await db.execute(sql`select id from menu_periods where department_id = ${empty.id}`)).rows,
     ).toEqual([]);
@@ -499,8 +496,7 @@ describe("new department service periods", () => {
   }
   const terraces = async () =>
     (await db.execute(sql`select name from departments where name = 'Terrace'`)).rows;
-  const createTerrace = () =>
-    scoped((tx) => createDepartment(tx, { name: "Terrace", orderStart: "counter" }));
+  const createTerrace = () => scoped((tx) => createDepartment(tx, { name: "Terrace" }));
 
   it("with a 21:00 start waiting, refuses a new department whose default week would clash with it", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-02T12:00:00Z") });
@@ -658,7 +654,7 @@ describe("venue service routing", () => {
     await seedUnitTaxpayer();
     await seedFixtureVenue("Venue");
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Restaurant" });
       const zone = (await seedZoneRow(tx, { name: "Terrace", departmentId: department.id })).id;
       await configureZone(tx, { zoneId: zone, departmentId: department.id });
       const menu = await createMenu(tx, { name: "Terrace menu" });
@@ -693,8 +689,8 @@ describe("venue service routing", () => {
     await seedUnitTaxpayer();
     await seedFixtureVenue("Venue");
     await scoped(async (tx) => {
-      const restaurant = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
-      const bar = await createDepartment(tx, { name: "Bar", orderStart: "counter" });
+      const restaurant = await createDepartment(tx, { name: "Restaurant" });
+      const bar = await createDepartment(tx, { name: "Bar" });
       const menu = await createMenu(tx, { name: "Lunch menu" });
       const lunch = await saveMenuPeriod(tx, restaurant.id, {
         name: "Lunch",
@@ -728,9 +724,9 @@ describe("venue service routing", () => {
     await seedFixtureVenue("Venue");
 
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Restaurant" });
       const zone = (await seedZoneRow(tx, { name: "Terrace", departmentId: department.id })).id;
-      const otherDepartment = await createDepartment(tx, { name: "Bar", orderStart: "counter" });
+      const otherDepartment = await createDepartment(tx, { name: "Bar" });
       const missingBar = {
         code: "department.no_periods",
         departmentId: otherDepartment.id,
@@ -811,7 +807,6 @@ describe("venue service routing", () => {
     await scoped(async (tx) => {
       const department = await createDepartment(tx, {
         name: "Restaurant and bar",
-        orderStart: "table",
       });
       await configureZone(tx, {
         zoneId: upstairsZone,
@@ -883,7 +878,6 @@ describe("venue service routing", () => {
     await scoped(async (tx) => {
       const department = await createDepartment(tx, {
         name: "Deli",
-        orderStart: "counter",
       });
       await configureZone(tx, {
         zoneId: zone,
@@ -1049,7 +1043,7 @@ describe("venue service routing", () => {
     const nodeId = await seedNode(db);
 
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+      const department = await createDepartment(tx, { name: "Deli" });
       await configureZone(tx, { zoneId: zone, departmentId: department.id });
       const menu = await createMenu(tx, { name: "Deli takeaway" });
       // Clearing its stored unit makes the offer read resolve it to the synthetic Each unit.
@@ -1117,7 +1111,6 @@ describe("venue service routing", () => {
       const department = await createDepartment(tx, {
         name: "Restaurant",
         tradingName: "Terrace restaurant",
-        orderStart: "table",
       });
       await expect(
         configureZone(tx, {
@@ -1186,7 +1179,6 @@ async function seedRoutingVenue() {
   await scoped(async (tx) => {
     const department = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
     zone = (await seedZoneRow(tx, { name: "Dining room", departmentId: department.id })).id;
     otherZone = (await seedZoneRow(tx, { name: "Terrace", departmentId: department.id })).id;
@@ -1341,7 +1333,7 @@ describe("service zone name refusals", () => {
   it("lists service zones and setup issues by name despite saved positions", async () => {
     await seedFixtureVenue("Ordered zones");
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Restaurant", orderStart: "counter" });
+      const department = await createDepartment(tx, { name: "Restaurant" });
       const terrace = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: department.id,
@@ -1368,9 +1360,7 @@ describe("service zone name refusals", () => {
 
   it("keeps a primary-key clash as an internal database error", async () => {
     await seedFixtureVenue("Zone key collision");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const existing = await scoped((tx) =>
       createServiceZone(tx, { name: "Terrace", departmentId: department.id }),
     );
@@ -1394,9 +1384,7 @@ describe("service zone name refusals", () => {
 
   it("reports a duplicate zone name and leaves its original assignment intact", async () => {
     await seedFixtureVenue("Zone name collision");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const existing = await scoped((tx) =>
       createServiceZone(tx, { name: "Terrace", departmentId: department.id }),
     );
@@ -1413,8 +1401,8 @@ describe("keeping tables out of counter zones", () => {
   async function seating() {
     await seedFixtureVenue("Bar seating");
     return scoped(async (tx) => {
-      const serving = await createDepartment(tx, { name: "Dining", orderStart: "table" });
-      const pickup = await createDepartment(tx, { name: "Takeaway", orderStart: "counter" });
+      const serving = await createDepartment(tx, { name: "Dining" });
+      const pickup = await createDepartment(tx, { name: "Takeaway" });
       const zone = await createServiceZone(tx, { name: "Bar seating", departmentId: serving.id });
       return { serving, pickup, zone };
     });
@@ -1490,7 +1478,7 @@ describe("departments", () => {
   it("keeps inherited sale rules when configuring its existing assignment", async () => {
     await seedFixtureVenue("Repair zone policy");
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining" });
       const zone = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: department.id,
@@ -1531,8 +1519,8 @@ describe("departments", () => {
   it("keeps all existing zone sale overrides when moving its assignment", async () => {
     await seedFixtureVenue("Retain zone policy");
     await scoped(async (tx) => {
-      const first = await createDepartment(tx, { name: "Dining", orderStart: "table" });
-      const second = await createDepartment(tx, { name: "Bar", orderStart: "table" });
+      const first = await createDepartment(tx, { name: "Dining" });
+      const second = await createDepartment(tx, { name: "Bar" });
       const zone = await createServiceZone(tx, { name: "Terrace", departmentId: first.id });
       const overrides = {
         orderStart: "counter" as const,
@@ -1570,9 +1558,7 @@ describe("departments", () => {
 
   it("creates a zone with explicit order start", async () => {
     await seedFixtureVenue("Explicit zone start");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "table" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const zone = await scoped((tx) =>
       createServiceZone(tx, {
         name: "Counter",
@@ -1587,9 +1573,7 @@ describe("departments", () => {
 
   it("stores service on zones and omits it from department policies", async () => {
     await seedFixtureVenue("Order start storage");
-    const row = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "table" }),
-    );
+    const row = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const zone = await scoped((tx) =>
       createServiceZone(tx, { name: "Terrace", departmentId: row.id }),
     );
@@ -1628,18 +1612,6 @@ describe("departments", () => {
       await scoped((tx) => setZoneSalePolicyOverride(tx, zone.id, "orderStart", value));
       expect(readZone()).toEqual([{ order_start: value }]);
     }
-    for (const [style, start] of [
-      ["table_tab", "table", "table_tab"],
-      ["prepay", "counter", "prepay"],
-      ["ticket_then_pay", "counter", "prepay"],
-    ] as const) {
-      const created = await scoped((tx) =>
-        createDepartment(tx, { name: `Created ${style}`, orderStart: start }),
-      );
-      expect(db.all(sql`select order_start from departments where id=${created.id}`)).toEqual([
-        { order_start: start },
-      ]);
-    }
     await scoped((tx) =>
       configureZone(tx, {
         zoneId: zone.id,
@@ -1661,7 +1633,6 @@ describe("departments", () => {
     await scoped(async (tx) => {
       const department = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "counter",
       });
       await configureZone(tx, { zoneId, departmentId: department.id });
       await setZoneSalePolicyOverride(tx, zoneId, "collectionNumber", "numbered");
@@ -1682,7 +1653,6 @@ describe("departments", () => {
     const department = await scoped(async (tx) => {
       const row = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "counter",
       });
       await configureZone(tx, { zoneId, departmentId: row.id });
       return row;
@@ -1707,7 +1677,6 @@ describe("departments", () => {
       const row = await createDepartment(tx, {
         name: "Restaurant",
         tradingName: "Terrace Kitchen",
-        orderStart: "counter",
       });
       await configureZone(tx, { zoneId, departmentId: row.id, orderStart: "counter" });
       return row;
@@ -1740,7 +1709,6 @@ describe("departments", () => {
     await scoped(async (tx) => {
       const department = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "counter",
       });
       await configureZone(tx, { zoneId, departmentId: department.id });
     });
@@ -1756,9 +1724,7 @@ describe("departments", () => {
 
   it("gives a newly created department the quick-sale and receipt defaults", async () => {
     await seedFixtureVenue("New department policies");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Terrace", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Terrace" }));
 
     const policies = await db.execute<{
       paid_when: string;
@@ -1781,7 +1747,6 @@ describe("departments", () => {
     await scoped(async (tx) => {
       await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       });
     });
     const departmentId = UNKNOWN_ID;
@@ -1808,9 +1773,7 @@ describe("departments", () => {
 
   it("refuses to remove the venue's last active department", async () => {
     await seedFixtureVenue("Single department");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Dining", orderStart: "table" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Dining" }));
 
     await expect(
       scoped((tx) =>
@@ -1841,9 +1804,8 @@ describe("departments", () => {
     const { restaurant, bar, tableId } = await scoped(async (tx) => {
       const restaurant = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       });
-      const bar = await createDepartment(tx, { name: "Bar", orderStart: "counter" });
+      const bar = await createDepartment(tx, { name: "Bar" });
       await configureZone(tx, { zoneId: terrace, departmentId: restaurant.id });
       await configureZone(tx, { zoneId: dining, departmentId: bar.id });
       const [table] = await tx
@@ -1906,9 +1868,8 @@ async function seedSellingVenue() {
   return scoped(async (tx) => {
     const restaurant = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
-    const bar = await createDepartment(tx, { name: "Bar", orderStart: "table" });
+    const bar = await createDepartment(tx, { name: "Bar" });
     const diningZone = (await seedZoneRow(tx, { name: "Dining room", departmentId: restaurant.id }))
       .id;
     const barZone = (await seedZoneRow(tx, { name: "Bar", departmentId: bar.id })).id;
@@ -3100,7 +3061,6 @@ describe("each served menu's structure and Device Home Page", () => {
     const { lunchMenu, dinnerMenu } = await scoped(async (tx) => {
       const restaurant = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       });
       await configureZone(tx, { zoneId, departmentId: restaurant.id });
       const lunchMenu = (await createMenu(tx, { name: "Lunch menu" })).id;
@@ -3169,7 +3129,6 @@ describe("each served menu's structure and Device Home Page", () => {
     const { lunchMenu, drinksMenu } = await scoped(async (tx) => {
       const restaurant = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       });
       await configureZone(tx, { zoneId, departmentId: restaurant.id });
       const lunchMenu = (await createMenu(tx, { name: "Lunch menu" })).id;
@@ -3421,16 +3380,12 @@ describe("reserved venue names", () => {
     "refuses a department $action onto a reserved name (active=$active)",
     async ({ active, action }) => {
       await seedFixtureVenue("Names");
-      const target = await scoped((tx) =>
-        createDepartment(tx, { name: "Deli", orderStart: "counter" }),
-      );
-      const source = await scoped((tx) =>
-        createDepartment(tx, { name: "Bar", orderStart: "counter" }),
-      );
+      const target = await scoped((tx) => createDepartment(tx, { name: "Deli" }));
+      const source = await scoped((tx) => createDepartment(tx, { name: "Bar" }));
       const expected = { code: "department.name_taken", params: { name: "Deli" } };
       const write =
         action === "create"
-          ? (tx: Transaction) => createDepartment(tx, { name: "Deli", orderStart: "counter" })
+          ? (tx: Transaction) => createDepartment(tx, { name: "Deli" })
           : (tx: Transaction) =>
               updateDepartment(tx, source.id, {
                 name: "Deli",
@@ -3458,9 +3413,7 @@ describe("reserved venue names", () => {
 
   it("reuses a deleted zone name with a new id", async () => {
     await seedFixtureVenue("Disabled zone names");
-    const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "counter" }),
-    );
+    const department = await scoped((tx) => createDepartment(tx, { name: "Restaurant" }));
     const zone = await scoped((tx) =>
       createServiceZone(tx, { name: "Terrace", departmentId: department.id }),
     );
@@ -3526,7 +3479,7 @@ describe("combined settings operations", () => {
   it("saves a zone's settings when its policy row is missing", async () => {
     await seedFixtureVenue("Repair zone settings");
     await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining" });
       const zone = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: department.id,
@@ -3616,7 +3569,7 @@ describe("combined settings operations", () => {
   it("writes department fields and zone overrides through the caller transaction", async () => {
     await seedFixtureVenue(`Settings ${randomUUID()}`);
     const { department, zone } = await scoped(async (tx) => {
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining" });
       const zone = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: department.id,
@@ -3723,8 +3676,8 @@ it("keeps a switched-off zone's table rows and today's rows unchanged", async ()
 
 it.each(["create", "rename"])("allows department %s onto a deleted name", async (action) => {
   await seedFixtureVenue("Deleted names");
-  const old = await scoped((tx) => createDepartment(tx, { name: "Deli", orderStart: "counter" }));
-  await scoped((tx) => createDepartment(tx, { name: "Surviving", orderStart: "counter" }));
+  const old = await scoped((tx) => createDepartment(tx, { name: "Deli" }));
+  await scoped((tx) => createDepartment(tx, { name: "Surviving" }));
   await scoped((tx) =>
     (async () => {
       await tx.execute(
@@ -3736,7 +3689,6 @@ it.each(["create", "rename"])("allows department %s onto a deleted name", async 
   const replacement = await scoped((tx) =>
     createDepartment(tx, {
       name: action === "create" ? "Deli" : "Bar",
-      orderStart: "counter",
     }),
   );
   if (action === "rename")

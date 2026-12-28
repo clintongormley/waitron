@@ -2118,7 +2118,6 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       });
       const deli = await createDepartment(tx, {
         name: uniqueName("Deli"),
-        orderStart: "counter",
       });
       const deliCounter = await createServiceZone(tx, {
         name: uniqueName("Deli counter"),

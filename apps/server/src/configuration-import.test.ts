@@ -688,7 +688,6 @@ describe("routing cells in a staged import", () => {
       const variant = await withTransaction(source.db, async (tx) => {
         const department = await createDepartment(tx, {
           name: "Dining room",
-          orderStart: "table",
         });
         const zone = await createServiceZone(tx, {
           name: "Terrace",

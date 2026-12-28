@@ -113,7 +113,7 @@ async function tillOn(
       capabilities: [...actions],
     });
     if (zoned) {
-      const department = await createDepartment(tx, { name, orderStart: "table" });
+      const department = await createDepartment(tx, { name });
       const zone = await createServiceZone(tx, { name, departmentId: department.id });
       const [policy] = await tx
         .select({ departmentId: floorZones.departmentId })

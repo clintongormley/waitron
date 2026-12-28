@@ -1641,7 +1641,6 @@ it("refuses a changed cutover beside a placed period and rolls back other detail
   await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Clock department",
-      orderStart: "counter",
     });
     const menu = (await tx.execute<{ id: string }>(sql`select id from menus limit 1`)).rows[0]!.id;
     const period = await saveMenuPeriod(tx, department.id, {

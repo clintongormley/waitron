@@ -120,11 +120,10 @@ async function ready(destination?: { departmentId: string; zoneId: string }) {
   const f = await withTransaction(suite.db, async (tx) => {
     const a = await createDepartment(tx, {
       name: randomUUID(),
-      orderStart: "table",
     });
     const b =
       destination === undefined
-        ? await createDepartment(tx, { name: randomUUID(), orderStart: "table" })
+        ? await createDepartment(tx, { name: randomUUID() })
         : { id: destination.departmentId };
     for (const department of [a, b])
       await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });

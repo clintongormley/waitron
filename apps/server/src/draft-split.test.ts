@@ -324,7 +324,6 @@ describe("moving unsent dishes to another table", () => {
         if (offered) return createTable(tx, { label: randomUUID(), zoneId: venue.zoneId });
         const { id: departmentId } = await createDepartment(tx, {
           name: "Garden",
-          orderStart: "table",
         });
         const { id: zoneId } = await createServiceZone(tx, { name: "Terrace", departmentId });
         const menu = await createMenu(tx, { name: "Garden menu" });

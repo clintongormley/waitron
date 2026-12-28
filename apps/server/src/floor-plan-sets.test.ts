@@ -53,7 +53,7 @@ const sets = () => floorPlanSetsFor();
 /** A department with zone Inside and sets Standard (its default) and Dinner. */
 async function department() {
   return inTx(v, async (tx) => {
-    const dept = await createDepartment(tx, { name: fresh("Dept"), orderStart: "table" });
+    const dept = await createDepartment(tx, { name: fresh("Dept") });
     const inside = await createServiceZone(tx, {
       name: fresh("Inside"),
       departmentId: dept.id,

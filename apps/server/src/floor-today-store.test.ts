@@ -1976,13 +1976,12 @@ describe("resets onto a set's layout", () => {
     const zoneId = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Setless ${randomUUID().slice(0, 8)}`,
         departmentId: department.id,
       });
-      const other = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+      const other = await createDepartment(tx, { name: randomUUID() });
       const unlinked = {
         id: await addFloorPlanSet(tx, { departmentId: other.id, name: "Other department" }),
       };
@@ -2003,7 +2002,6 @@ describe("resets onto a set's layout", () => {
     const { zoneId, gaining, tableId, label } = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Moved ${randomUUID().slice(0, 8)}`,
@@ -2024,10 +2022,9 @@ describe("resets onto a set's layout", () => {
       );
       const moved = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       await tx.update(floorZones).set({ departmentId: moved.id }).where(eq(floorZones.id, zone.id));
-      const other = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+      const other = await createDepartment(tx, { name: randomUUID() });
       const unlinked = {
         id: await addFloorPlanSet(tx, { departmentId: other.id, name: "Other department" }),
       };
@@ -2091,7 +2088,6 @@ describe("resets onto a set's layout", () => {
     const { zoneId, fromSet } = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Inside ${randomUUID().slice(0, 8)}`,
@@ -2119,7 +2115,6 @@ describe("resets onto a set's layout", () => {
       );
       const gaining = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       await tx
         .update(floorZones)

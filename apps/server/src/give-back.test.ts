@@ -3610,7 +3610,6 @@ async function ownTill(capabilities: ProfileAction[], { zoned = false } = {}) {
     if (zoned) {
       const department = await createDepartment(tx, {
         name: `Interior ${randomUUID()}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Interior ${randomUUID()}`,

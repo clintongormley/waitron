@@ -39,7 +39,7 @@ async function venue() {
       invoiceLocales: ["es-ES"],
     });
     const cfg = {};
-    const departmentId = (await createDepartment(db, { name: "Dining", orderStart: "table" })).id;
+    const departmentId = (await createDepartment(db, { name: "Dining" })).id;
     const zone = async (name: string, displayOrder: number, active = true) => {
       const z = await seedZone(db, { name, displayOrder });
       await configureZone(db, { zoneId: z!.id, departmentId });
@@ -109,7 +109,7 @@ describe("zone closed times", () => {
   it("refuses a switched-off department's zone without changing its rows", async () => {
     const b = await venue();
     await tx((db) => replaceZoneClosedWeek(db, b.terrace, week(), 1));
-    await tx((db) => createDepartment(db, { name: "Other", orderStart: "counter" }));
+    await tx((db) => createDepartment(db, { name: "Other" }));
     await tx((db) =>
       (async () => {
         await db.execute(

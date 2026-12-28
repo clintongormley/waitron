@@ -225,8 +225,8 @@ async function autumnVenue() {
     .returning({ id: seasons.id, name: seasons.name });
   const seasonId = (name: string) => stored.find((season) => season.name === name)!.id;
   return scoped(async (tx) => {
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const bar = (await createDepartment(tx, { name: "Bar", orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const bar = (await createDepartment(tx, { name: "Bar" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId: restaurant });
     const period = async (name: string) => {
       const menuId = (await createMenu(tx, { name: `${name}` })).id;

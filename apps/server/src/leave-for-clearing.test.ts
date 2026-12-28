@@ -36,7 +36,6 @@ describe("leaveForClearing", () => {
     return inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Terrace ${randomUUID()}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Zone ${randomUUID()}`,

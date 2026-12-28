@@ -117,7 +117,7 @@ useVenueDb({
       return { offerId: offer.id, large: large!.id, small: small!.id, setMenuId };
     });
     takeaway = await inTx(venue, async (tx) => {
-      const shop = await createDepartment(tx, { name: "Takeaway shop", orderStart: "counter" });
+      const shop = await createDepartment(tx, { name: "Takeaway shop" });
       await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
       const zone = await createServiceZone(tx, { name: "Takeaway shop", departmentId: shop.id });
       const offers = await offerProducts(tx, { zone: { zoneId: zone.id } });
@@ -283,7 +283,7 @@ it("brings the source's recorded set menus with a dish moved to a bill without l
 it("brings the recorded set menus with a dish moved off a takeaway order switched to eat-in", async () => {
   const { venue, copy } = fixture;
   const choice = await inTx(venue, async (tx) => {
-    const shop = await createDepartment(tx, { name: "Choice shop", orderStart: "counter" });
+    const shop = await createDepartment(tx, { name: "Choice shop" });
     await setDepartmentSalePolicyField(tx, shop.id, "dining", "till_choice");
     const zone = await createServiceZone(tx, { name: "Choice shop", departmentId: shop.id });
     return offerProducts(tx, { zone: { zoneId: zone.id } });

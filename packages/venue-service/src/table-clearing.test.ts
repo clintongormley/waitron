@@ -39,7 +39,7 @@ async function switchOn(departmentId: string): Promise<void> {
 
 async function departmentWithTable(name: string) {
   return scoped(async (tx) => {
-    const department = await createDepartment(tx, { name, orderStart: "table" });
+    const department = await createDepartment(tx, { name });
     const zone = await createServiceZone(tx, { name, departmentId: department.id });
     const [table] = await tx
       .insert(diningTables)

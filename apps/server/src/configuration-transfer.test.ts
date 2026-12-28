@@ -1286,7 +1286,7 @@ describe("configuration transfer database path", () => {
       modules: ALL_MODULES,
     });
     await withTransaction(suite.db, async (tx) => {
-      const department = await createDepartment(tx, { name: "Pickup", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Pickup" });
       const zone = await createServiceZone(tx, {
         name: "Pickup",
         orderStart: "table",
@@ -4582,7 +4582,7 @@ async function shortNamedBundle(taxId: string) {
     modules: ALL_MODULES,
   });
   await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Short service", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Short service" });
     const zone = await createServiceZone(tx, {
       name: "Short zone",
       orderStart: "table",
@@ -5391,8 +5391,8 @@ describe("device profile scope round trip (M4)", () => {
         simplifiedInvoiceLimit: null,
       };
       const ids = await withTransaction(suite.db, async (tx) => {
-        const home = await createDepartment(tx, { name: "Home department", orderStart: "table" });
-        const other = await createDepartment(tx, { name: "Other department", orderStart: "table" });
+        const home = await createDepartment(tx, { name: "Home department" });
+        const other = await createDepartment(tx, { name: "Other department" });
         const moved = await createServiceZone(tx, {
           name: "Moved zone",
           orderStart: "table",
@@ -5519,7 +5519,6 @@ describe("device profile scope round trip (M4)", () => {
     const original = await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Scope restaurant",
-        orderStart: "table",
       });
       const start = await createServiceZone(tx, {
         name: "Scope dining room",
@@ -5597,7 +5596,6 @@ it("transfers a profile's department and zones, leaving a retired profile's behi
   const original = await withTransaction(suite.db, async (tx) => {
     const restaurant = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
     await createServiceZone(tx, {
       name: "Dining room",
@@ -5695,7 +5693,6 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
   const original = await withTransaction(suite.db, async (tx) => {
     const restaurant = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
     const terrace = await createServiceZone(tx, {
       name: "Terrace",
@@ -6568,7 +6565,6 @@ it("A725 transfers station and department choices", async () => {
     });
     const department = await createDepartment(tx, {
       name: "Receipt department",
-      orderStart: "table",
     });
     const explicit = await createServiceZone(tx, {
       name: "Explicit receipts",
@@ -6633,7 +6629,6 @@ it("transfers a department's customer and staff period menus to its zone under t
   const sourceIds = await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Menus restaurant",
-      orderStart: "table",
     });
     const bar = await createServiceZone(tx, {
       name: "Menus bar",
@@ -6730,7 +6725,6 @@ it("exports and imports all seven cell classes into another venue, keeping every
   const sourceIds = await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Routes dining room",
-      orderStart: "table",
     });
     const terrace = await createServiceZone(tx, {
       name: "Routes terrace",
@@ -6842,7 +6836,6 @@ it("carries a cell's period choices with their cell, including a period whose me
   const sourceIds = await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Periods dining room",
-      orderStart: "table",
     });
     const terrace = await createServiceZone(tx, {
       name: "Periods terrace",
@@ -7452,11 +7445,9 @@ it("round-trips departmental transfer directions and desks with the same ids, le
   const original = await withTransaction(suite.db, async (tx) => {
     const a = await createDepartment(tx, {
       name: "Transfer deli",
-      orderStart: "table",
     });
     const b = await createDepartment(tx, {
       name: "Transfer restaurant",
-      orderStart: "table",
     });
     const zone = await createServiceZone(tx, {
       name: "Transfer receiving zone",
@@ -7552,7 +7543,6 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     await seedBusinessDay(tx, { dayCutover: "04:30:00" });
     const department = await createDepartment(tx, {
       name: "Period transfer",
-      orderStart: "table",
     });
     const customer = await createMenu(tx, { name: "Period customer" });
     const zone = await createServiceZone(tx, {
@@ -7750,8 +7740,11 @@ it("transfers order start policies under the same department and zone ids", asyn
   const sourceIds = await withTransaction(suite.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Order start department",
-      orderStart: "table",
     });
+    await tx
+      .update(departments)
+      .set({ orderStart: "table" })
+      .where(eq(departments.id, department.id));
     const counter = await createServiceZone(tx, {
       name: "Counter zone",
       orderStart: "counter",
@@ -8352,7 +8345,6 @@ it("round-trips a deleted service hierarchy behind, keeping its live namesake an
     const old = await createDepartment(tx, {
       name: "Shared service name",
       tradingName: "Retained brand",
-      orderStart: "table",
     });
     const zone = await createServiceZone(tx, {
       name: "Shared zone name",
@@ -8370,7 +8362,6 @@ it("round-trips a deleted service hierarchy behind, keeping its live namesake an
     const live = await createDepartment(tx, {
       name: "Shared service name",
       tradingName: "Live brand",
-      orderStart: "table",
     });
     const liveZone = await createServiceZone(tx, {
       name: "Shared zone name",
@@ -8480,7 +8471,7 @@ it("carries Long table's parts, naming the imported tables", async () => {
     partKeys: [],
   });
   const sourceIds = await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Joined service", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Joined service" });
     const zone = await createServiceZone(tx, {
       name: "Joined zone",
       orderStart: "table",
@@ -8547,7 +8538,7 @@ it("carries a kept size, naming the imported table", async () => {
     modules: ALL_MODULES,
   });
   const sourceIds = await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Sized service", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Sized service" });
     const zone = await createServiceZone(tx, {
       name: "Sized zone",
       orderStart: "table",
@@ -8607,7 +8598,6 @@ describe("dated business-day configuration transfer", () => {
     await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Clock service",
-        orderStart: "table",
       });
       const menu = await createMenu(tx, { name: "Clock menu" });
       const period = await saveMenuPeriod(tx, department.id, {
@@ -8823,7 +8813,6 @@ describe("seasons in a configuration transfer", () => {
       );
       const department = await createDepartment(tx, {
         name: "Season transfer",
-        orderStart: "table",
       });
       const period = async (name: string) =>
         (
@@ -8958,7 +8947,6 @@ describe("special days in a configuration transfer", () => {
     await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Fiesta restaurant",
-        orderStart: "table",
       });
       const { id: bar } = await saveMenuPeriod(tx, department.id, {
         name: "Bar",

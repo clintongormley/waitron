@@ -54,7 +54,7 @@ useVenueDb({
       await inTx(venue, (tx) => offerProducts(tx, { zone: "counter", paidWhen: "prepay" }))
     ).zoneId;
     await inTx(venue, async (tx) => {
-      deli = (await createDepartment(tx, { name: "Deli", orderStart: "table" })).id;
+      deli = (await createDepartment(tx, { name: "Deli" })).id;
       const tables = await seedZone(tx, { name: "Deli tables", departmentId: deli });
       const counter = await seedZone(tx, { name: "Deli counter", departmentId: deli });
       deliTableZone = (

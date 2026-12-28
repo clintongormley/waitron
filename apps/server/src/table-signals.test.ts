@@ -1563,7 +1563,7 @@ describe("Take the order", () => {
     const first = await v.table("Table 1");
     const { partyId } = await seat(v, first);
     const target = await inTx(v, async (tx) => {
-      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Terrace" });
       const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
       const { id } = await createTable(tx, { label: "Outside 1", zoneId: zone.id });
       await tx
@@ -1681,7 +1681,7 @@ it.each([
   const v = await setupPartyVenue(suite.db);
   const inside = await v.table("Table 1");
   const outside = await inTx(v, async (tx) => {
-    const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Terrace" });
     const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
     await tx
       .update(departments)
@@ -1783,7 +1783,7 @@ describe("Check the table", () => {
     const v = await setupPartyVenue(suite.db);
     const inside = await v.table("Table 1");
     const outside = await inTx(v, async (tx) => {
-      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Terrace" });
       const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
       await tx
         .update(departments)
@@ -1960,7 +1960,7 @@ describe("Check the table", () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Table 1");
     const target = await inTx(v, async (tx) => {
-      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Terrace" });
       const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
       await tx
         .update(departments)

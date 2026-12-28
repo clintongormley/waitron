@@ -171,7 +171,6 @@ export async function createDepartment(
   input: {
     name: string;
     tradingName?: string;
-    orderStart?: OrderStart;
   },
 ): Promise<Department> {
   await requireDepartmentName(tx, input.name);
@@ -180,7 +179,6 @@ export async function createDepartment(
     .values({
       name: input.name,
       tradingName: input.tradingName ?? input.name,
-      orderStart: input.orderStart ?? "counter",
     })
     .returning({
       id: departments.id,

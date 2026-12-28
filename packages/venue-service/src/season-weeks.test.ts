@@ -83,8 +83,7 @@ async function venue() {
   });
   const zone = await seedZone(db, { name: "Dining room", displayOrder: 0 });
   return scoped(async (tx) => {
-    const departmentId = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" }))
-      .id;
+    const departmentId = (await createDepartment(tx, { name: "Restaurant" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId });
     const period = async (name: string) => {
       const menuId = (await createMenu(tx, { name: `${name}` })).id;
@@ -894,7 +893,7 @@ describe("saveSeasonWeeks", () => {
     await scoped((tx) => replaceMenuWeek(tx, v.departmentId, menuWeek([lunch]), AT, 1));
     const more = await scoped(async (tx) => {
       const department = async (name: string) => {
-        const id = (await createDepartment(tx, { name, orderStart: "table" })).id;
+        const id = (await createDepartment(tx, { name })).id;
         const menuId = (await createMenu(tx, { name: `${name}` })).id;
         const { document } = await buildMenuDocument(tx, menuId);
         await publishMenu(tx, menuId, menuDocumentHash(document), "person-1");

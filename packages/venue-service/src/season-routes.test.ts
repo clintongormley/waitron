@@ -51,7 +51,7 @@ async function routed() {
   });
   const cfg = {};
   const made = await scoped(async (tx) => {
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
     const menuId = (await createMenu(tx, { name: `Dinner ${randomUUID()}` })).id;
     const { document } = await buildMenuDocument(tx, menuId);
     await publishMenu(tx, menuId, menuDocumentHash(document), "person-1");

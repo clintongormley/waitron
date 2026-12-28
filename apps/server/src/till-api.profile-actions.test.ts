@@ -1420,11 +1420,11 @@ describe("the order of a sale's refusals", () => {
     const deli = await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Deli ${randomUUID()}`,
-        orderStart: "counter",
       });
       return createServiceZone(tx, {
         name: `Deli ${randomUUID()}`,
         departmentId: department.id,
+        orderStart: "counter",
       });
     });
     const restaurantOnly = await profile(allBut("take-orders"));

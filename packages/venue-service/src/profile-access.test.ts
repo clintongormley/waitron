@@ -81,9 +81,8 @@ async function seedVenueWithZones(): Promise<Venue> {
   const ids = await scoped(async (tx) => {
     const restaurant = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
-    const deli = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+    const deli = await createDepartment(tx, { name: "Deli" });
     const dining = await createServiceZone(tx, {
       name: "Dining room",
       departmentId: restaurant.id,

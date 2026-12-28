@@ -2347,7 +2347,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       const department = await createDepartment(tx, {
         name: `Destination ${randomUUID()}`,
         tradingName: "New dining room",
-        orderStart: "table",
       });
       await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurant" });
       const zone = await createServiceZone(tx, {
@@ -2399,7 +2398,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       const department = await createDepartment(tx, {
         name: `Destination ${randomUUID()}`,
         tradingName: "New table",
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Zone ${randomUUID()}`,
@@ -3012,7 +3010,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
           const department = await createDepartment(tx, {
             name: `Terrace ${randomUUID()}`,
             tradingName: "Terrace",
-            orderStart: "table",
           });
           await tx
             .update(workingOrders)
@@ -3061,12 +3058,12 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         const department = await createDepartment(tx, {
           name: `Deli ${randomUUID()}`,
           tradingName: "Deli",
-          orderStart: "counter",
         });
         await seedDepartmentReceipt(tx, department.id, { email: "deli@example.test" });
         const zone = await createServiceZone(tx, {
           name: `Deli counter ${randomUUID()}`,
           departmentId: department.id,
+          orderStart: "counter",
         });
         return { departmentId: department.id, zoneId: zone.id };
       });
@@ -3118,7 +3115,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         const department = await createDepartment(tx, {
           name: `Patio ${randomUUID()}`,
           tradingName: "Patio",
-          orderStart: "table",
         });
         await tx
           .update(workingOrders)

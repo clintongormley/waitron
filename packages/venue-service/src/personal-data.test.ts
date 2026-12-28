@@ -30,10 +30,9 @@ it("exports each transfer sent or resolved once, including their own withdrawal"
       await seedPerson(tx, { id: "ana", displayName: "Ana" });
       await seedPerson(tx, { id: "bea", displayName: "Bea" });
       await seedPerson(tx, { id: "clara", displayName: "Clara" });
-      const source = await createDepartment(tx, { name: "Private source", orderStart: "table" });
+      const source = await createDepartment(tx, { name: "Private source" });
       const destination = await createDepartment(tx, {
         name: "Private destination",
-        orderStart: "table",
       });
       const order = await seedWorkingOrder(tx, { orderNumber: 51, label: "Guest Canary" });
       const pair = {

@@ -36,7 +36,7 @@ async function fixture(permissions = fullAccess) {
     () => {},
   );
   const { old, next, period, set } = await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Dining" });
     const old = await createMenu(tx, { name: "Winter" });
     const next = await createMenu(tx, { name: "Spring" });
     const set = await createMenu(tx, {

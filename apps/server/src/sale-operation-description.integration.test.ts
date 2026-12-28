@@ -204,7 +204,6 @@ it("a zone moved before capture selects the same current department for descript
   const next = await withTransaction(venue.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: `Terrace ${randomUUID()}`,
-      orderStart: "table",
     });
     await seedDepartmentReceipt(tx, department.id, { operationDescription: "Terrace drinks" });
     await configureZone(tx, { zoneId: venue.zoneId, departmentId: department.id });
@@ -257,7 +256,6 @@ it("a whole credit repeats the description its invoice was filed with, after the
   await withTransaction(venue.db, async (tx) => {
     const next = await createDepartment(tx, {
       name: `Terrace ${randomUUID()}`,
-      orderStart: "table",
     });
     await seedDepartmentReceipt(tx, next.id, { operationDescription: "Terrace drinks" });
     await configureZone(tx, { zoneId: venue.zoneId, departmentId: next.id });

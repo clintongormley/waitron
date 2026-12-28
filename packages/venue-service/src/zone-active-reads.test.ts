@@ -41,7 +41,7 @@ const noFloor: FloorDeletion = {
 it("deleted zones leave active zone reads while their department is retained", async () => {
   await withTransaction(suite.db, async (tx) => {
     await seedVenue(tx);
-    const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Dining" });
     await tx
       .update(departments)
       .set({ needsClearing: true })

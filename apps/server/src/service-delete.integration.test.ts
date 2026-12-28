@@ -107,7 +107,6 @@ async function target() {
   return run(async (tx) => {
     const department = await createDepartment(tx, {
       name: randomUUID(),
-      orderStart: "table",
     });
     await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });
     const zone = await createServiceZone(tx, {

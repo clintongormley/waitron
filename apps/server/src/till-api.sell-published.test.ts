@@ -1083,7 +1083,6 @@ describe("who may order a product on its own (spec §9, D12)", () => {
     await withTransaction(suite.db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Tables",
-        orderStart: "table",
       });
       const zone = await seedZone(tx, { name: "Test tables" });
       await configureZone(tx, { zoneId: zone!.id, departmentId: department.id });

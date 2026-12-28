@@ -1277,7 +1277,6 @@ describe("resetting a zone onto a layout", () => {
     const zone = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const { id: zoneId } = await createServiceZone(tx, {
         name: `Inside ${randomUUID().slice(0, 8)}`,
@@ -1287,7 +1286,7 @@ describe("resetting a zone onto a layout", () => {
       const set = {
         id: await addFloorPlanSet(tx, { departmentId: department.id, name: "Standard" }),
       };
-      const other = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+      const other = await createDepartment(tx, { name: randomUUID() });
       const unlinked = {
         id: await addFloorPlanSet(tx, { departmentId: other.id, name: "Other department" }),
       };
@@ -1319,13 +1318,12 @@ describe("resetting a zone onto a layout", () => {
     const zoneId = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const { id } = await createServiceZone(tx, {
         name: `Setless ${randomUUID().slice(0, 8)}`,
         departmentId: department.id,
       });
-      const other = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+      const other = await createDepartment(tx, { name: randomUUID() });
       const unlinked = {
         id: await addFloorPlanSet(tx, { departmentId: other.id, name: "Other department" }),
       };
@@ -1439,7 +1437,6 @@ describe("Reset to … plan", () => {
     return inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       if (withSet) {
         await addFloorPlanSet(tx, { departmentId: department.id, name: "Standard" });

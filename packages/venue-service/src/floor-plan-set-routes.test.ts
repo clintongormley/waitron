@@ -114,9 +114,9 @@ async function casaMarina() {
     noopLog,
   );
   const made = await withTransaction(db, async (tx) => {
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const bar = (await createDepartment(tx, { name: "Bar", orderStart: "table" })).id;
-    const deli = (await createDepartment(tx, { name: "Deli", orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const bar = (await createDepartment(tx, { name: "Bar" })).id;
+    const deli = (await createDepartment(tx, { name: "Deli" })).id;
     const terrace = (
       await createServiceZone(tx, {
         name: "Terrace",
@@ -597,7 +597,7 @@ describe("a period's floor plan choices", () => {
   it("lists each department with a zone holding a table, and its sets with the default first", async () => {
     const v = await casaMarina();
     const garden = await withTransaction(db, async (tx) => {
-      const id = (await createDepartment(tx, { name: "Garden", orderStart: "table" })).id;
+      const id = (await createDepartment(tx, { name: "Garden" })).id;
       await createServiceZone(tx, { name: "Lawn", departmentId: id });
       return id;
     });

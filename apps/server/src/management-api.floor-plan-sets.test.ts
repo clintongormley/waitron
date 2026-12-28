@@ -111,7 +111,6 @@ async function setAndZone(orderStart?: "counter"): Promise<{ setId: string; zone
   return withTransaction(suite.db, async (tx) => {
     const dept = await createDepartment(tx, {
       name: `Dept-${randomUUID().slice(0, 6)}`,
-      orderStart: "table",
     });
     const zone = await createServiceZone(tx, {
       name: `Inside-${randomUUID().slice(0, 6)}`,

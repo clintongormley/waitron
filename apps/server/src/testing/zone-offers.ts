@@ -93,16 +93,16 @@ async function resolveZone(
       .select({ zoneId: floorZones.id })
       .from(floorZones)
       .where(and(eq(floorZones.isCounterDefault, true)));
-    zoneId = counter?.zoneId ?? (await floorZone(tx, COUNTER_ZONE, orderStart));
+    zoneId = counter?.zoneId ?? (await floorZone(tx, COUNTER_ZONE));
   } else {
-    zoneId = await floorZone(tx, TABLES_ZONE, orderStart);
+    zoneId = await floorZone(tx, TABLES_ZONE);
   }
 
   const [policy] = await tx
     .select({ departmentId: floorZones.departmentId })
     .from(floorZones)
     .where(eq(floorZones.id, zoneId));
-  const departmentId = policy?.departmentId ?? (await department(tx, orderStart));
+  const departmentId = policy?.departmentId ?? (await department(tx));
   const [defaultDepartment] = await tx
     .select({ description: departments.operationDescription })
     .from(departments)
@@ -122,22 +122,18 @@ async function resolveZone(
   return zoneId;
 }
 
-async function floorZone(
-  tx: Transaction,
-  name: string,
-  orderStart: "table" | "counter",
-): Promise<string> {
+async function floorZone(tx: Transaction, name: string): Promise<string> {
   const where = and(eq(floorZones.name, name));
   const [existing] = await tx.select({ id: floorZones.id }).from(floorZones).where(where);
   if (existing !== undefined) return existing.id;
-  const created = await seedZone(tx, { name, departmentId: await department(tx, orderStart) });
+  const created = await seedZone(tx, { name, departmentId: await department(tx) });
   return created!.id;
 }
 
-async function department(tx: Transaction, orderStart: "table" | "counter"): Promise<string> {
+async function department(tx: Transaction): Promise<string> {
   const active = (await listDepartments(tx)).find((row) => row.active);
   if (active !== undefined) return active.id;
-  return (await createDepartment(tx, { name: "Test department", orderStart })).id;
+  return (await createDepartment(tx, { name: "Test department" })).id;
 }
 
 /**

@@ -186,13 +186,13 @@ export async function provisionSignedInTill<S extends TillSeed>(
   };
 }
 
-/** A counter department with no periods and an empty week, for a seed that paints its own. */
+/** A department with no periods and an empty week, for a seed that paints its own. */
 export async function createBareDepartment(
   tx: Transaction,
   name: string,
   at: Date,
 ): Promise<string> {
-  const departmentId = (await createDepartment(tx, { name, orderStart: "counter" })).id;
+  const departmentId = (await createDepartment(tx, { name })).id;
   const initialPeriods = await tx
     .select({ id: menuPeriods.id })
     .from(menuPeriods)

@@ -52,7 +52,7 @@ async function routed() {
   const cfg = {};
   const zone = await seedZone(db, { name: "Room", displayOrder: 0 });
   const made = await scoped(async (tx) => {
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId: restaurant });
     const menuId = (await createMenu(tx, { name: `Dinner` })).id;
     const { document } = await buildMenuDocument(tx, menuId);

@@ -292,7 +292,6 @@ it("keeps an unsent eaten-in bill eaten in when its guests move to a table of a 
   const shopZone = await inTx(venue, async (tx) => {
     const shop = await createDepartment(tx, {
       name: `Takeaway shop ${crypto.randomUUID()}`,
-      orderStart: "table",
     });
     await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
     const zone = await createServiceZone(tx, {

@@ -64,7 +64,6 @@ async function authorRange(
   return inTx(async (tx) => {
     const department = await createDepartment(tx, {
       name: options.name ?? "Late service",
-      orderStart: "counter",
     });
     const menuId = (await tx.execute<{ id: string }>(sql`select id from menus limit 1`)).rows[0]!
       .id;
