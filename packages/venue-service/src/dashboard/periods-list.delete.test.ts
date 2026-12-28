@@ -12,6 +12,7 @@ import {
   clockChangeConflict,
   clockChangeConflictSentence,
 } from "../testing/clock-change-conflict.js";
+const restaurantTab = "/venue-operations/department/restaurant/view/periods";
 
 import "./periods-list.js";
 
@@ -106,6 +107,7 @@ async function mount(
   liveData?: LiveData,
 ) {
   const el = document.createElement("periods-list") as PeriodsList;
+  el.departmentId = "restaurant";
   el.api = new OpeningHoursApi(request, liveData);
   applyTokens(el);
   if (into === document.body) hosts.push(el);
@@ -220,7 +222,7 @@ it("asks before deleting, reads the impact, sends the delete with no replacement
       },
     ]);
   await expect.poll(() => deleteDialog(el)).toBeNull();
-  await expect.poll(() => table(el)!.rows.length).toBe(1);
+  await expect.poll(() => table(el)!.rows.length).toBe(0);
 });
 
 it("a replacement chosen is sent, and the dialog says the routing lines go", async () => {
@@ -403,9 +405,7 @@ it("a failed then recovered list read leaves the delete dialog's refusal in plac
   failRead = false;
   data = model([{ ...lunch(), name: "Renamed lunch" }]);
   el.api.rereadWatches();
-  await expect
-    .poll(() => table(el)!.rows.find((row) => row.kind === "period")?.name)
-    .toBe("Renamed lunch");
+  await expect.poll(() => table(el)!.rows[0]?.name).toBe("Renamed lunch");
   expect(failedWords(el)).toEqual([]);
   await dialog.updateComplete;
   expect(deleteDialog(el)).toBe(dialog);
@@ -952,7 +952,7 @@ it("a model in which the period is gone closes its delete dialog", async () => {
   data = model([dinner()]);
   el.api.rereadWatches();
   await expect.poll(() => deleteDialog(el)).toBeNull();
-  await expect.poll(() => table(el)!.rows.length).toBe(2);
+  await expect.poll(() => table(el)!.rows.length).toBe(1);
 });
 
 it("blocks opening a period page while a delete dialog is open, and the other way round", async () => {
@@ -991,7 +991,7 @@ it("blocks opening a period page while a delete dialog is open, and the other wa
   await el.updateComplete;
   expect(periodDialog(el)).toBeNull();
   // The back step lands late, and must not land in the next case.
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
 });
 
 class LeaveApp extends LitElement {
@@ -1069,4 +1069,4 @@ it("keeps the delete dialog on a phone, with its native Confirm visible", async 
   }
 });
 
-beforeEach(() => history.replaceState({}, "", "/periods"));
+beforeEach(() => history.replaceState({}, "", restaurantTab));

@@ -1,5 +1,5 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
-import { encodePathSegment } from "@waitron/ui";
+import { departmentPath } from "./department-tabs.js";
 import { VenueServiceApi } from "./client.js";
 import {
   departmentFields,
@@ -74,7 +74,7 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         return {
           id: row.id,
           label: row.name,
-          path: `/venue-operations/department/${encodePathSegment(row.id)}${tab === "details" ? "" : `/view/${tab}`}`,
+          path: departmentPath(row.id, tab),
         };
       });
     },

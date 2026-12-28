@@ -1,3 +1,4 @@
+import { zonesModel } from "../testing/department-zones-fixture.js";
 import {
   departmentSave,
   departmentCancel,
@@ -224,17 +225,6 @@ it("a successful write with failed refresh closes the dialog and reports a load 
   expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(1);
 });
 
-it("a moved zone closes its old department editor and stays in the list", async () => {
-  const { shell } = await mount("/venue-operations/department/d1/view/zones/zone/z1");
-  const moved = view();
-  moved.departments[1]!.active = true;
-  moved.zones[0]!.departmentId = "d2";
-  shell.model = moved;
-  await shell.updateComplete;
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
-  expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
-  expect(location.pathname).toBe("/venue-operations");
-});
 it("refresh completion retains a newer externally delivered model", async () => {
   const { shell } = await mount();
   let release!: (model: VenueServiceView) => void;
@@ -396,43 +386,29 @@ it("a delivered recovery snapshot clears an earlier load failure", async () => {
   expect(alert(shell)).toBe("");
 });
 
-it.each(["department", "zone"] as const)(
-  "a removed %s editor returns to Add without writing",
-  async (kind) => {
-    const { shell, request } = await mount(
-      kind === "zone" ? "/venue-operations/department/d1/view/zones/zone/z1" : "/venue-operations",
-    );
-    if (kind === "department")
-      (await listTable(shell)).table
-        .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
-        .click();
-    const selector = kind === "department" ? "department-page" : "zone-edit-dialog";
-    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).not.toBeNull();
-    const next = view();
-    if (kind === "department") next.departments = next.departments.filter((row) => row.id !== "d1");
-    else {
-      next.zones = [];
-      next.floorZones = [];
-    }
-    shell.model = next;
-    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).toBeNull();
-    const { list } = await listTable(shell);
-    await expect
-      .poll(() => list.shadowRoot!.activeElement)
-      .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
-    expect(location.pathname).toBe("/venue-operations");
-    expect(
-      shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        '[slot="row-refusal"] wt-banner',
-      )?.message,
-    ).toContain(
-      kind === "department"
-        ? "This department is no longer available."
-        : "This zone is no longer in this department.",
-    );
-    expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
-  },
-);
+it("a removed department returns to Add without writing", async () => {
+  const { shell, request } = await mount();
+  (await listTable(shell)).table
+    .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
+    .click();
+  const selector = "department-page";
+  await expect.poll(() => shell.shadowRoot!.querySelector(selector)).not.toBeNull();
+  const next = view();
+  next.departments = next.departments.filter((row) => row.id !== "d1");
+  shell.model = next;
+  await expect.poll(() => shell.shadowRoot!.querySelector(selector)).toBeNull();
+  const { list } = await listTable(shell);
+  await expect
+    .poll(() => list.shadowRoot!.activeElement)
+    .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
+  expect(location.pathname).toBe("/venue-operations");
+  expect(
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    )?.message,
+  ).toContain("This department is no longer available.");
+  expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
+});
 it("a saved department edit returns focus to the same row menu after refresh", async () => {
   const { shell, loaded, request } = await mount();
   const { table } = await listTable(shell);
@@ -459,18 +435,6 @@ it("a saved department edit returns focus to the same row menu after refresh", a
   await expect
     .poll(() => menu.shadowRoot!.activeElement)
     .toBe(menu.shadowRoot!.querySelector("button"));
-});
-it("removing a zone's department closes its editor and returns to Add", async () => {
-  const { shell, request } = await mount("/venue-operations/department/d1/view/zones/zone/z1");
-  const { list } = await listTable(shell);
-  const next = view();
-  next.departments = next.departments.filter((row) => row.id !== "d1");
-  shell.model = next;
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
-  await expect
-    .poll(() => list.shadowRoot!.activeElement)
-    .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
-  expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
 });
 it("a refresh drops a removed zone without applying its edits to the next row", async () => {
   const { shell } = await mount("/venue-operations/department/d1");
@@ -544,7 +508,7 @@ it.each(["success", "failure"] as const)(
   },
 );
 
-it("a retained dialog cannot write again while its successful write is refreshing", async () => {
+it("a department saving a zone cannot write again while its successful write is refreshing", async () => {
   let finishWrite!: () => void, finishRead!: () => void;
   const write = new Promise<void>((resolve) => {
     finishWrite = resolve;
@@ -552,15 +516,24 @@ it("a retained dialog cannot write again while its successful write is refreshin
   const read = new Promise<void>((resolve) => {
     finishRead = resolve;
   });
+  const model = view();
+  model.salePolicies.zones = [zonesModel.salePolicies.zones[0]!];
   const { shell, request, loaded } = await mount(
     "/venue-operations/department/d1",
-    view(),
+    model,
     write,
     read,
   );
-  const el = await departmentForm(shell);
+  const { form: el, root } = await zoneRows(shell);
+  const zone = root.querySelector("wt-input")!;
+  await userEvent.fill(zone.shadowRoot!.querySelector("input")!, "Garden");
   await saveDepartmentName(el, "Submitted");
   await expect.poll(() => request.mock.calls.filter((call) => call[1] === "PUT").length).toBe(1);
+  expect(zone.disabled).toBe(true);
+  const next = structuredClone(model);
+  next.departments[0]!.name = "Submitted";
+  next.zones[0]!.name = "Garden";
+  loaded(next);
   const box = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   await box.updateComplete;
   await userEvent.fill(page.elementLocator(box.shadowRoot!.querySelector("input")!), "Newer");
@@ -574,12 +547,26 @@ it("a retained dialog cannot write again while its successful write is refreshin
   save.click();
   await el.updateComplete;
   expect(request.mock.calls.filter((call) => call[1] === "PUT")).toHaveLength(1);
-  const next = view();
-  next.departments[0]!.name = "Submitted";
-  loaded(next);
+  expect(zone.disabled).toBe(true);
+  expect(zone.value).toBe("Garden");
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/venue-service/departments/d1/settings",
+    "PUT",
+    {
+      name: "Submitted",
+      tradingName: "Casa",
+      paidWhen: "prepay",
+      collectionNumber: "none",
+      zones: [
+        { id: "z1", name: "Garden", orderStart: "counter", paidWhen: null, collectionNumber: null },
+      ],
+    },
+  );
   finishRead();
   await expect.poll(() => save.disabled).toBe(false);
   expect(save.variant).toBe("primary");
+  expect(zone.disabled).toBe(false);
+  expect(zone.isConnected).toBe(true);
   expect(box.value).toBe("Newer");
   next.departments[0]!.name = "Newer";
   loaded(next);
@@ -587,60 +574,6 @@ it("a retained dialog cannot write again while its successful write is refreshin
   await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   await expect.poll(() => shell.model.departments[0]!.name).toBe("Newer");
   expect(request.mock.calls.filter((call) => call[1] === "PUT")).toHaveLength(2);
-});
-
-it("a retained zone draft cannot save twice while its first write is refreshing", async () => {
-  let finishWrite!: () => void, finishRead!: () => void;
-  const write = new Promise<void>((yes) => {
-    finishWrite = yes;
-  });
-  const read = new Promise<void>((yes) => {
-    finishRead = yes;
-  });
-  const { shell, loaded, request } = await mount(
-    "/venue-operations/department/d1/view/zones/zone/z1",
-    view(),
-    write,
-    read,
-  );
-  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
-  await editor.updateComplete;
-  const field = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-  await field.updateComplete;
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "Submitted");
-  await editor.updateComplete;
-  const save = departmentSave(editor);
-  save.click();
-  await expect
-    .poll(() => request.mock.calls.filter(([, method]) => method === "PUT").length)
-    .toBe(1);
-  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "Newer");
-  finishWrite();
-  await expect.poll(() => shell.getAttribute("aria-busy")).toBe("true");
-  await expect.poll(() => save.disabled).toBe(true);
-  expect(save.variant).toBe("secondary");
-  save.click();
-  await editor.updateComplete;
-  expect(request.mock.calls.filter(([, method]) => method === "PUT")).toEqual([
-    [
-      "/management-api/venue-service/zones/z1/settings",
-      "PUT",
-      {
-        name: "Submitted",
-        orderStart: "table",
-        paidWhen: null,
-        collectionNumber: null,
-      },
-    ],
-  ]);
-  const next = view();
-  next.zones[0]!.name = "Submitted";
-  loaded(next);
-  finishRead();
-  await expect.poll(() => save.disabled).toBe(false);
-  expect(save.variant).toBe("primary");
-  expect(field.value).toBe("Newer");
-  expect(field.isConnected).toBe(true);
 });
 
 it("returns to Add zone after deletion and preserves other edits", async () => {

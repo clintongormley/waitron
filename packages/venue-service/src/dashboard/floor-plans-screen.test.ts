@@ -10,10 +10,12 @@ import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 
+const floorTab = "/venue-operations/department/restaurant/view/floor-plans";
+const back = encodeURIComponent(floorTab);
 const originalUrl = location.href;
 const hosts: HTMLElement[] = [];
 beforeEach(async () => {
-  history.replaceState(null, "", "/floor-plans");
+  history.replaceState(null, "", floorTab);
   setLocale("en");
   await page.viewport(1200, 900);
 });
@@ -32,6 +34,7 @@ function withoutFollowers() {
 type Write = { path: string; method: string; body: unknown };
 async function mountScreen(
   options: {
+    departmentId?: string;
     readOnly?: boolean;
     model?: FloorPlanSetsModel;
     /** Answers a write; a throw is the request's refusal. */
@@ -59,21 +62,20 @@ async function mountScreen(
     return options.page?.() ?? options.model ?? casaMarina();
   }) as DashboardRequest;
   const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
+  screen.departmentId = options.departmentId ?? "restaurant";
   screen.api = new VenueServiceApi(request);
   screen.readOnly = options.readOnly ?? false;
   applyTokens(screen);
   document.body.append(screen);
   hosts.push(screen);
   const root = screen.shadowRoot!;
-  await expect.poll(() => root.querySelector("section h2")).not.toBeNull();
+  await expect.poll(() => root.querySelector("section .lead")).not.toBeNull();
   return { screen, root, paths, writes };
 }
 
 const text = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 const section = (root: ShadowRoot, name: string) =>
-  [...root.querySelectorAll("section")].find(
-    (part) => part.querySelector("h2")?.textContent === name,
-  )!;
+  root.querySelector("#floor-plans-" + name.toLowerCase())!.closest("section")!;
 const grid = (root: ShadowRoot, name = "Restaurant") => section(root, name).querySelector("table")!;
 const setHeading = (root: ShadowRoot, id: string) =>
   root
@@ -84,7 +86,7 @@ const setHeading = (root: ShadowRoot, id: string) =>
 it("compares each set in a column with zone and period row headers", async () => {
   const { root, paths } = await mountScreen();
   expect(paths).toEqual(['/management-api/venue-service/floor-plan-sets {"passive":true}']);
-  expect([...root.querySelectorAll("h2")].map(text)).toEqual(["Restaurant", "Bar", "Deli"]);
+  expect(root.querySelectorAll("section")).toHaveLength(1);
   expect(
     [...grid(root).querySelectorAll("thead th[scope=col]")].map((heading) =>
       text(heading.querySelector(".set-title") ?? heading),
@@ -115,22 +117,25 @@ it("compares each set in a column with zone and period row headers", async () =>
     "/venue-operations/department/restaurant/view/periods/period/dinner-period",
   );
   const cell = rows[2]!.cells[2]!.querySelector("a")!;
-  expect(cell.getAttribute("href")).toBe("/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans");
+  expect(cell.getAttribute("href")).toBe(`/floor-plan/set/dinner/zone/terrace?back=${back}`);
   expect(cell.getAttribute("aria-label")).toBe(
     "Restaurant, Terrace, Dinner: 8 on the plan · 8 spare",
   );
   expect(rows[1]!.cells[1]!.querySelector("a")?.getAttribute("href")).toBe(
-    "/floor-plan/set/standard/zone/inside?back=%2Ffloor-plans",
+    `/floor-plan/set/standard/zone/inside?back=${back}`,
   );
   expect(cell.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   expect(cell.getBoundingClientRect().width).toBeGreaterThan(rows[2]!.cells[2]!.clientWidth - 2);
-  expect(root.querySelector("h1 + wt-help-tooltip")?.getAttribute("guide-href")).toBe(
+  expect(root.querySelector(".lead wt-help-tooltip")?.getAttribute("guide-href")).toBe(
     "/help/en/table-service#floor-plan-sets",
   );
-  expect(root.querySelector(".lead")?.textContent?.trim()).toBe(
+  expect(root.querySelector<HTMLElement>(".lead")?.innerText.trim()).toBe(
     "Each period uses its department's default set unless you choose another for it on Periods.",
   );
-  expect(root.querySelector('a[href="/periods"]')?.textContent).toBe("Periods");
+  expect(
+    root.querySelector('a[href="/venue-operations/department/restaurant/view/periods"]')
+      ?.textContent,
+  ).toBe("Periods");
   expect(root.querySelector("wt-data-table")).toBeNull();
 });
 
@@ -138,7 +143,8 @@ it("says a layout places no table when the zone has tables but none counts as sp
   const model = casaMarina();
   model.departments[1]!.zones[0]!.tableCount = 2;
   const { root } = await mountScreen({ model });
-  const count = grid(root, "Bar").tBodies[0]!.rows[1]!.cells[1]!;
+  const count = grid((await mountScreen({ departmentId: "bar", model })).root, "Bar").tBodies[0]!
+    .rows[1]!.cells[1]!;
   expect(text(count)).toBe("None on the plan");
   expect(count.querySelector(".count")?.classList.contains("muted")).toBe(true);
   expect(
@@ -157,34 +163,33 @@ it("keeps the first set and a zone with no tables reachable, but excludes a depa
     sets: [{ id: "unused", name: "Existing", isDefault: true, usedBy: [], layouts: [] }],
   });
   const { root } = await mountScreen({ model });
-  const counter = section(root, "Counter kitchen");
+  const counter = section((await mountScreen({ departmentId: "counter", model })).root, "counter");
   expect(counter?.textContent ?? "").toContain("Counter kitchen has no table-service zones");
   expect(text(counter.querySelector('a[href="/venue-operations/department/counter"]')!)).toBe(
     "Change how its orders start",
   );
   expect(counter.querySelector("table, wt-button, wt-row-actions")).toBeNull();
   expect(counter.textContent).not.toContain("Existing");
-  expect(text(section(root, "Deli"))).toContain(
-    "No sets yet. Add one to place this department's tables.",
-  );
-  expect(section(root, "Deli").querySelector("[data-test=add-set]")).not.toBeNull();
-  const bar = grid(root, "Bar");
+  const deli = section((await mountScreen({ departmentId: "deli" })).root, "Deli");
+  expect(text(deli)).toContain("No sets yet. Add one to place this department's tables.");
+  expect(deli.querySelector("[data-test=add-set]")).not.toBeNull();
+  const bar = grid((await mountScreen({ departmentId: "bar" })).root, "Bar");
   expect(
     text(
       bar.querySelector(
-        'a[href="/floor-plan/set/bar-standard/zone/bar-zone?back=%2Ffloor-plans"]',
+        'a[href="/floor-plan/set/bar-standard/zone/bar-zone?back=%2Fvenue-operations%2Fdepartment%2Fbar%2Fview%2Ffloor-plans"]',
       )!,
     ),
   ).toBe("No tables yet");
   expect(root.querySelector("[data-set-id=standard]")?.getAttribute("label")).toBe(
     "Standard, Restaurant: Actions",
   );
-  expect(root.querySelector("[data-set-id=bar-standard]")?.getAttribute("label")).toBe(
+  expect(bar.querySelector("[data-set-id=bar-standard]")?.getAttribute("label")).toBe(
     "Standard, Bar: Actions",
   );
   expect(
     section(root, "Restaurant").querySelector("[data-test=add-set]")?.getAttribute("icon"),
-  ).toBe("menu-add");
+  ).toBeNull();
 });
 
 it("gives a venue.view reader the Periods list link and plain grid values", async () => {
@@ -193,43 +198,53 @@ it("gives a venue.view reader the Periods list link and plain grid values", asyn
   const { root } = await mountScreen({ readOnly: true, model });
   expect(root.querySelector("[data-test=add-set], wt-row-actions")).toBeNull();
   expect([...root.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
-    "/periods",
+    "/venue-operations/department/restaurant/view/periods",
   ]);
   expect(text(grid(root).tBodies[0]!.rows[2]!.cells[2]!)).toBe("8 on the plan · 8 spare");
   expect(text(grid(root).tBodies[0]!.rows[0]!.cells[2]!)).toBe("Dinner");
-  expect(section(root, "Deli").textContent).toContain("Deli has no table-service zones");
+  expect(
+    section((await mountScreen({ departmentId: "deli", model, readOnly: true })).root, "Deli")
+      .textContent,
+  ).toContain("Deli has no table-service zones");
 });
 
-it("keeps the named help button next to the title when help mode is on", async () => {
+it("keeps the named help button in the tab introduction when help mode is on", async () => {
   const { root } = await mountScreen();
   setHelpMode(true);
   onTestFinished(() => setHelpMode(false));
   const help = root.querySelector("wt-help-tooltip")!;
   await help.updateComplete;
   const button = help.shadowRoot!.querySelector("button")!;
-  const heading = root.querySelector("h1")!.getBoundingClientRect();
-  const badge = button.getBoundingClientRect();
-  expect(badge.left).toBeGreaterThanOrEqual(heading.right);
-  expect(badge.left - heading.right).toBeLessThanOrEqual(16);
-  expect(Math.abs((badge.top + badge.bottom - heading.top - heading.bottom) / 2)).toBeLessThan(2);
+  expect(help.closest(".lead")).not.toBeNull();
+  await expect.element(button).toBeVisible();
   expect(button.getAttribute("aria-label")).toBe("About floor plan sets");
 });
 
-it("says so when there is no department", async () => {
-  const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
-  screen.api = new VenueServiceApi((async () => ({ departments: [] })) as DashboardRequest);
-  document.body.append(screen);
-  hosts.push(screen);
-  await expect
-    .poll(
-      () =>
-        screen.shadowRoot!.querySelector("[data-test=no-departments] [role=status]")?.textContent,
-    )
-    .toBe("No departments yet. Add one in Departments.");
-});
+it.each(["empty venue", "no selection"])(
+  "shows no sets without a department (%s)",
+  async (reason) => {
+    const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
+    if (reason === "empty venue") screen.departmentId = "restaurant";
+    screen.api = new VenueServiceApi((async () =>
+      reason === "empty venue" ? { departments: [] } : casaMarina()) as DashboardRequest);
+    document.body.append(screen);
+    hosts.push(screen);
+    await expect
+      .poll(() => screen.shadowRoot!.querySelector("section, [data-test=no-departments]"))
+      .not.toBeNull();
+    expect(screen.shadowRoot!.querySelector("section")).toBeNull();
+    await expect
+      .poll(
+        () =>
+          screen.shadowRoot!.querySelector("[data-test=no-departments] [role=status]")?.textContent,
+      )
+      .toBe("No departments yet. Add one in Departments.");
+  },
+);
 
 it("shows placeholders during the first read", async () => {
   const screen = document.createElement("dashboard-floor-plans-screen");
+  screen.departmentId = "restaurant";
   let finish!: (value: FloorPlanSetsModel) => void;
   const pending = new Promise<FloorPlanSetsModel>((resolve) => {
     finish = resolve;
@@ -243,12 +258,12 @@ it("shows placeholders during the first read", async () => {
   hosts.push(screen);
   await screen.updateComplete;
   const root = screen.shadowRoot!;
-  expect(root.querySelector("h1")?.textContent).toBe("Floor plans");
+  expect(root.querySelector("h1")).toBeNull();
   expect(root.querySelector("wt-placeholder")).toBeNull();
   await vi.advanceTimersByTimeAsync(300);
   expect(root.querySelectorAll("wt-placeholder").length).toBeGreaterThan(1);
   vi.useRealTimers();
-  expect(root.querySelector("section h2, [data-test=read-error]")).toBeNull();
+  expect(root.querySelector("section .lead, [data-test=read-error]")).toBeNull();
   finish(casaMarina());
   await expect.poll(() => root.querySelector("table")).not.toBeNull();
   expect(root.querySelector("wt-placeholder")).toBeNull();
@@ -280,7 +295,7 @@ it("keeps the read notice and last counts through Try again, then clears only th
     .toBe("Can't reach the box.");
   const notice = root.querySelector(noticeSelector)!;
   expect(notice.querySelector("[role=alert] wt-button")).toBeNull();
-  expect(root.querySelector("h1")?.textContent).toBe("Floor plans");
+  expect(root.querySelector("h1")).toBeNull();
   expect(text(grid(root).tBodies[0]!.rows[2]!.cells[2]!)).toBe("8 on the plan · 8 spare");
   let finish!: (value: FloorPlanSetsModel) => void;
   nextRead = () =>
@@ -302,7 +317,7 @@ it("keeps the read notice and last counts through Try again, then clears only th
 it("speaks Spanish", async () => {
   setLocale("es");
   const { root } = await mountScreen();
-  expect(text(root.querySelector("h1")!)).toBe(VENUE_SERVICE_STRINGS.es["floor_plans.title"]);
+  expect(root.querySelector(".lead a")?.textContent).toBe("Periodos");
   expect(text(root.querySelector("[data-test=add-set]")!)).toBe(
     VENUE_SERVICE_STRINGS.es["floor_plans.add_set"],
   );
@@ -316,10 +331,14 @@ it("speaks Spanish", async () => {
   expect(text(rows[1]!.cells[1]!)).toBe("12 en el plano");
   expect(text(rows[2]!.cells[1]!)).toBe("10 en el plano · 6 de reserva");
   expect(text(rows[2]!.cells[3]!)).toBe("Ninguna en el plano · 16 de reserva");
-  expect(text(grid(root, "Bar").tBodies[0]!.rows[1]!.cells[1]!)).toBe(
-    VENUE_SERVICE_STRINGS.es["floor_plans.no_tables"],
+  expect(
+    text(
+      grid((await mountScreen({ departmentId: "bar" })).root, "Bar").tBodies[0]!.rows[1]!.cells[1]!,
+    ),
+  ).toBe(VENUE_SERVICE_STRINGS.es["floor_plans.no_tables"]);
+  expect(text(section((await mountScreen({ departmentId: "deli" })).root, "Deli"))).toContain(
+    VENUE_SERVICE_STRINGS.es["floor_plans.no_sets"],
   );
-  expect(text(section(root, "Deli"))).toContain(VENUE_SERVICE_STRINGS.es["floor_plans.no_sets"]);
   expect(root.querySelector("[data-set-id=dinner]")?.getAttribute("label")).toBe(
     "Dinner, Restaurant: Acciones",
   );
@@ -360,7 +379,10 @@ it("draws Rename in a set's menu in the menu's text colour, and the page's own l
 });
 
 it("Add set for a department with no set sends no fromSetId, then reads the page again", async () => {
-  const { screen, paths, writes } = await mountScreen({ write: () => ({ setId: "new" }) });
+  const { screen, paths, writes } = await mountScreen({
+    departmentId: "deli",
+    write: () => ({ setId: "new" }),
+  });
   expect(dialogOf(screen)).toBeNull();
   section(screen.shadowRoot!, "Deli").querySelector<HTMLElement>("[data-test=add-set]")!.click();
   await screen.updateComplete;
@@ -444,10 +466,14 @@ it("keeps the Add set draft while a live refresh makes the department unavailabl
 });
 
 it("opens the saved set from its address without a second history entry", async () => {
-  history.replaceState(null, "", "/floor-plans/rename/bar-standard");
+  history.replaceState(
+    null,
+    "",
+    "/venue-operations/department/bar/view/floor-plans/rename/bar-standard",
+  );
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
-  const { screen } = await mountScreen();
+  const { screen } = await mountScreen({ departmentId: "bar" });
   expect(dialogOf(screen)?.set?.id).toBe("bar-standard");
   expect(push).not.toHaveBeenCalled();
 });
@@ -462,10 +488,10 @@ it.each([
   history.replaceState(
     null,
     "",
-    "/floor-plans/rename/" + (reason === "missing" ? "gone" : "dinner") + "?x=y#here",
+    `${floorTab}/rename/` + (reason === "missing" ? "gone" : "dinner") + "?x=y#here",
   );
   const { screen, root } = await mountScreen({ model, readOnly: reason === "viewer" });
-  expect(location.pathname + location.search + location.hash).toBe("/floor-plans?x=y#here");
+  expect(location.pathname + location.search + location.hash).toBe(`${floorTab}?x=y#here`);
   expect(dialogOf(screen)).toBeNull();
   expect(root.querySelector("wt-banner")?.message).toBe(message);
 });
@@ -473,17 +499,17 @@ it.each([
 it("Rename… and Copy… send the set's routes", async () => {
   const { screen, root, writes } = await mountScreen({ write: () => ({ setId: "new" }) });
   const rename = menuItems(root, "dinner")[0]!;
-  expect(rename.getAttribute("href")).toBe("/floor-plans/rename/dinner");
+  expect(rename.getAttribute("href")).toBe(`${floorTab}/rename/dinner`);
   const push = vi.spyOn(history, "pushState");
   onTestFinished(() => push.mockRestore());
   rename.click();
-  await expect.poll(() => location.pathname).toBe("/floor-plans/rename/dinner");
+  await expect.poll(() => location.pathname).toBe(`${floorTab}/rename/dinner`);
   expect(push).toHaveBeenCalledTimes(1);
   await expect.poll(() => dialogOf(screen)?.mode).toBe("rename");
   await fill(screen, "name", "Evening");
   await saveDialog(screen);
   await expect.poll(() => dialogOf(screen)).toBeNull();
-  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  await expect.poll(() => location.pathname).toBe(floorTab);
   menuItems(root, "dinner")[1]!.click();
   await screen.updateComplete;
   expect(dialogOf(screen)!.mode).toBe("copy");
@@ -536,7 +562,11 @@ it("offers Make default and Delete… on a set that is not the default, and neit
     "Make default…",
     "Delete…",
   ]);
-  expect(menuItems(root, "bar-standard").map((item) => text(item))).toEqual(["Rename…", "Copy…"]);
+  expect(
+    menuItems((await mountScreen({ departmentId: "bar" })).root, "bar-standard").map((item) =>
+      text(item),
+    ),
+  ).toEqual(["Rename…", "Copy…"]);
 });
 
 function askDefault(root: ShadowRoot) {
@@ -640,7 +670,7 @@ it("saves immediately and reports a refusal on the page when no period follows",
   await expect
     .poll(() => body.querySelector("wt-banner")?.message)
     .toBe("This set no longer exists.");
-  expect(section(root, "Bar").querySelector("wt-banner")).toBeNull();
+  expect(root.querySelectorAll("wt-banner")).toHaveLength(1);
   expect(rowOffset()).toBe(top);
   const boxBounds = body.querySelector("wt-banner")!.getBoundingClientRect();
   expect(boxBounds.left).toBeCloseTo(body.getBoundingClientRect().left, 0);
@@ -658,7 +688,7 @@ it("saves immediately and reports a refusal on the page when no period follows",
   await userEvent.click(box.shadowRoot!.querySelector("wt-icon-button")!);
   await screen.updateComplete;
   expect(root.querySelector("wt-banner")).toBeNull();
-  expect(root.activeElement).toBe(section(root, "Restaurant").querySelector("h2"));
+  expect(root.activeElement).toBe(section(root, "Restaurant").querySelector(".department-heading"));
 });
 
 it("keeps a confirmation refusal inside the dialog and Cancel sends no further write", async () => {
@@ -831,7 +861,7 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
   const actions = page.getByRole("button", { name: "Summer terrace, Restaurant: Acciones" });
   await actions.click({ timeout: 2000 });
   await expect.element(page.getByRole("link", { name: "Renombrar…" })).toBeVisible();
-  expect(menuItems(phone, "dinner")[0]!.getAttribute("href")).toBe("/floor-plans/rename/dinner");
+  expect(menuItems(phone, "dinner")[0]!.getAttribute("href")).toBe(`${floorTab}/rename/dinner`);
   expect(phone.querySelectorAll('tr[aria-level="2"]')).toHaveLength(0);
   expect(menuItems(phone, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
@@ -895,7 +925,7 @@ it("follows the live read while Delete… is open, and closes once the set is go
 });
 
 it("clears a bad Rename link refusal when a department menu opens", async () => {
-  history.replaceState(null, "", "/floor-plans/rename/gone");
+  history.replaceState(null, "", `${floorTab}/rename/gone`);
   const { root } = await mountScreen();
   expect(root.querySelector("wt-banner")?.message).toBe("This set no longer exists.");
   await page.getByRole("button", { name: "Dinner, Restaurant: Actions", exact: true }).click();
@@ -910,8 +940,8 @@ it("clears a Rename address without replacing an open Copy window", async () => 
   await screen.updateComplete;
   const copy = dialogOf(screen);
   expect(copy?.mode).toBe("copy");
-  await guard.write("/floor-plans/rename/standard");
-  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  await guard.write(`${floorTab}/rename/standard`);
+  await expect.poll(() => location.pathname).toBe(floorTab);
   expect(dialogOf(screen)).toBe(copy);
 });
 
@@ -927,7 +957,7 @@ it("shows only the latest refusal when Rename and Make default both fail", async
   const messages = () => [...root.querySelectorAll("wt-banner")].map((box) => box.message);
   askDefault(root);
   await expect.poll(messages).toEqual([VENUE_SERVICE_STRINGS.en["menu.save_error"]]);
-  await guard.write("/floor-plans/rename/gone");
+  await guard.write(`${floorTab}/rename/gone`);
   await expect.poll(messages).toEqual(["This set no longer exists."]);
   askDefault(root);
   await expect.poll(messages).toEqual([VENUE_SERVICE_STRINGS.en["menu.save_error"]]);
@@ -961,7 +991,7 @@ it("scrolls extra desktop columns inside the department, even with long set name
   const scroller = grid(root).parentElement!;
   expect(screen.clientWidth).toBe(1000);
   expect(scroller.getAttribute("aria-labelledby")).toBe(
-    section(root, "Restaurant").querySelector("h2")!.id,
+    section(root, "Restaurant").querySelector(".lead")!.id,
   );
   expect(scroller.tabIndex).toBe(0);
   expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
@@ -978,6 +1008,7 @@ it("gives empty and populated set lists the same card corners on a phone", async
   await page.viewport(390, 844);
   const { root } = await mountScreen();
   const phone = await phoneTable(root, "Restaurant");
+  await mountScreen({ departmentId: "deli" });
   const emptyMessage = page.getByText("No sets yet. Add one to place this department's tables.", {
     exact: true,
   });
@@ -1024,16 +1055,16 @@ it.each(["en", "es"] as const)(
     expect(
       [...phone.querySelectorAll("tbody a.row-activate")].map((link) => link.getAttribute("href")),
     ).toEqual([
-      "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
-      "/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans",
+      `/floor-plan/set/dinner/zone/inside?back=${back}`,
+      `/floor-plan/set/dinner/zone/terrace?back=${back}`,
     ]);
     expect(
       [...phone.querySelectorAll('tbody [part="row-link-chevron"]')].map((marker) =>
         marker.closest("td")?.querySelector("a")?.getAttribute("href"),
       ),
     ).toEqual([
-      "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
-      "/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans",
+      `/floor-plan/set/dinner/zone/inside?back=${back}`,
+      `/floor-plan/set/dinner/zone/terrace?back=${back}`,
     ]);
     expect(text(phone.querySelector('tr[aria-level="2"] + tr')!)).toContain("Terrace");
     await userEvent.keyboard("{Enter}");
@@ -1061,7 +1092,7 @@ it("opens a zone’s existing plan when a manager taps the expanded row", async 
   await expect.poll(() => phone.querySelector("tbody a.row-activate")).not.toBeNull();
   await userEvent.click(phone.querySelector<HTMLAnchorElement>("tbody a.row-activate")!);
   expect(location.pathname + location.search).toBe(
-    "/floor-plan/set/dinner/zone/inside?back=%2Ffloor-plans",
+    `/floor-plan/set/dinner/zone/inside?back=${back}`,
   );
 });
 
@@ -1069,6 +1100,7 @@ it("lets a viewer expand a set to read its zone counts with no edit links or men
   await page.viewport(390, 844);
   const { root } = await mountScreen({ readOnly: true });
   const phone = await phoneTable(root, "Restaurant");
+  await mountScreen({ departmentId: "deli", readOnly: true });
   await expect.element(page.getByText("No sets yet", { exact: true })).toBeVisible();
   phone.querySelector<HTMLElement>('wt-button[aria-description="Dinner"]')!.click();
   await expect.poll(() => phone.querySelectorAll('tr[aria-level="2"]').length).toBe(2);
@@ -1094,7 +1126,7 @@ it("lets a viewer expand a set to read its zone counts with no edit links or men
 it("uses the available column width and returns focus to its department when the layout changes", async () => {
   const { screen, root } = await mountScreen();
   const link = grid(root).querySelector<HTMLAnchorElement>('a[href*="/standard/zone/inside"]')!;
-  const heading = section(root, "Restaurant").querySelector("h2");
+  const heading = section(root, "Restaurant").querySelector(".lead");
   const errors: string[] = [];
   const record = (event: ErrorEvent) => errors.push(event.message);
   addEventListener("error", record);

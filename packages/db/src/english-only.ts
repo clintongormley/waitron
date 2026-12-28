@@ -750,7 +750,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/dashboard/service-edit-dialog.legacy.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
-    findings: 5,
+    findings: 1,
   },
   "packages/venue-service/src/dashboard/special-day-painter.paint.test.ts": {
     reason: SPANISH_SCREEN_WORDING,

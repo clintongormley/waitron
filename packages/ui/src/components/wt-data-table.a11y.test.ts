@@ -145,7 +145,7 @@ describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme
 });
 
 test.each(["light", "dark"] as const)(
-  "repeated treegrid headings are exposed in order (%s)",
+  "treegrid headings and groups are exposed in order (%s)",
   async (theme) => {
     type GroupedRow = { name: string; parent: string | null };
     const el = (await mountThemed(
@@ -166,7 +166,6 @@ test.each(["light", "dark"] as const)(
     el.rowParent = (row) => row.parent;
     el.rowCollapsible = () => false;
     el.rowSpansUnpinnedColumns = (row) => row.parent === null;
-    el.rowRepeatsHeadings = (row) => row.parent === null;
     await el.updateComplete;
     await expectNoA11yViolations(host);
 
@@ -182,20 +181,16 @@ test.each(["light", "dark"] as const)(
         }),
       ),
     ).toEqual([
-      [["gridcell", "Restaurant"]],
       [
         ["columnheader", "Period"],
         ["columnheader", "Hours"],
       ],
+      [["gridcell", "Restaurant"]],
       [
         ["gridcell", "Lunch"],
         ["gridcell", "12:00–15:00"],
       ],
       [["gridcell", "Deli"]],
-      [
-        ["columnheader", "Period"],
-        ["columnheader", "Hours"],
-      ],
       [
         ["gridcell", "Open"],
         ["gridcell", "12:00–15:00"],
@@ -203,7 +198,7 @@ test.each(["light", "dark"] as const)(
     ]);
     expect(
       rows.map((row) => row.properties?.find((property) => property.name === "level")?.value.value),
-    ).toEqual([1, undefined, 2, 1, undefined, 2]);
+    ).toEqual([undefined, 1, 2, 1, 2]);
   },
 );
 

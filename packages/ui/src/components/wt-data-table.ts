@@ -335,7 +335,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         border-bottom: 0;
       }
 
-      tbody tr:hover:where(:not([data-repeated-headings])) {
+      tbody tr:hover {
         background: var(--wt-color-surface-raised);
       }
 
@@ -805,8 +805,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Part names for every cell of a row, so a screen can style one kind of row's cells, a group
    * heading row's band for one. */
   @property({ attribute: false }) rowCellParts?: (row: Row) => string;
-  /** Follow each matching tree row with static column headings in place of the top header. */
-  @property({ attribute: false }) rowRepeatsHeadings?: (row: Row) => boolean;
   /** Tree rows with only a heading and pinned controls can use the empty columns for their heading. */
   @property({ attribute: false }) rowSpansUnpinnedColumns?: (
     row: Row,
@@ -1187,23 +1185,15 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const toggle = row.querySelector<HTMLElement>(
       '.tree-toggle, .row-activate[aria-expanded], [part="phone-row-toggle"]',
     );
-    const adjacent = (
-      from: Element,
-      direction: "nextElementSibling" | "previousElementSibling",
-    ) => {
-      const sibling = from[direction];
-      return sibling?.hasAttribute("data-repeated-headings") ? sibling[direction] : sibling;
-    };
     let target: Element | null = null;
-    if (event.key === "ArrowDown") target = adjacent(row, "nextElementSibling");
-    else if (event.key === "ArrowUp") target = adjacent(row, "previousElementSibling");
+    if (event.key === "ArrowDown") target = row.nextElementSibling;
+    else if (event.key === "ArrowUp") target = row.previousElementSibling;
     else if (toggle && open === (event.key === "ArrowRight" ? "false" : "true")) toggle.click();
-    else if (event.key === "ArrowRight")
-      target = open === "true" ? adjacent(row, "nextElementSibling") : null;
+    else if (event.key === "ArrowRight") target = open === "true" ? row.nextElementSibling : null;
     else {
-      target = adjacent(row, "previousElementSibling");
+      target = row.previousElementSibling;
       while (target && Number(target.getAttribute("aria-level")) >= level)
-        target = adjacent(target, "previousElementSibling");
+        target = target.previousElementSibling;
     }
     event.preventDefault();
     if (!(target instanceof HTMLTableRowElement)) return;
@@ -2627,10 +2617,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * `role="treegrid"` complete — axe wants every level named once the table's own role is
    * overridden.
    */
-  #renderHead(visibleKeys: string[], shown: readonly DataTableColumn<Row>[], repeated = false) {
+  #renderHead(visibleKeys: string[], shown: readonly DataTableColumn<Row>[]) {
     const { allSelected, someSelected } = this.#selectionState(visibleKeys);
     const row = html`
-      <tr role="row" ?data-repeated-headings=${repeated}>
+      <tr role="row">
         ${
           this.selectable || this.rowControls
             ? html`<th
@@ -2724,11 +2714,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
         })}
       </tr>
     `;
-    return repeated
-      ? row
-      : html`<thead role="rowgroup" part="table-head">
-          ${columnGroups(shown, this.selectable || this.rowControls !== undefined)} ${row}
-        </thead>`;
+    return html`<thead role="rowgroup" part="table-head">
+      ${columnGroups(shown, this.selectable || this.rowControls !== undefined)} ${row}
+    </thead>`;
   }
 
   /** In a tree, the heading over the column that draws the tree, for a consumer to line up with
@@ -3217,7 +3205,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       this.totalsRows.length > 0 &&
       !this.selectable &&
       this.rowControls === undefined &&
-      (!isTree || (this.report && !this.rowRepeatsHeadings));
+      (!isTree || this.report);
     if (this.rows.length === 0 && !showTotals) {
       const empty = this.readError ? nothing : tableMessage(this.emptyMessage, "empty-action");
       return this.#withToolbar(empty);
@@ -3342,7 +3330,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 </colgroup>`
               : nothing
           }
-          ${this.rowRepeatsHeadings ? nothing : this.#renderHead(visibleKeys, shown)}
+          ${this.#renderHead(visibleKeys, shown)}
           <tbody role="rowgroup" @keydown=${this.#treeKey}>
             ${repeat(
               entries,
@@ -3378,7 +3366,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                     : undefined;
                 const span = this.rowSpansUnpinnedColumns?.(row, unpinned) ? unpinned.length : 1;
                 const rowColumns = span > 1 ? spanningColumns : shown;
-                const dataRow = html`<tr
+                return html`<tr
                   data-row-key=${key}
                   role="row"
                   part="tree-row"
@@ -3478,9 +3466,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
                       ),
                   )}
                 </tr>`;
-                return this.rowRepeatsHeadings?.(row)
-                  ? [dataRow, this.#renderHead(visibleKeys, shown, true)]
-                  : dataRow;
               },
             )}
           </tbody>

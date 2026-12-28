@@ -16,6 +16,7 @@ import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { OpeningHoursApi, type PaintedInRow } from "./opening-hours-client.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import type { PeriodRow, PeriodsList } from "./periods-list.js";
+const restaurantTab = "/venue-operations/department/restaurant/view/periods";
 
 import "./periods-list.js";
 
@@ -23,7 +24,7 @@ const hosts: HTMLElement[] = [];
 beforeEach(async () => {
   await page.viewport(1280, 900);
   setLocale("en");
-  history.replaceState({}, "", "/periods");
+  history.replaceState({}, "", restaurantTab);
 });
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
@@ -116,6 +117,7 @@ async function mount(
   parent: HTMLElement = document.body,
 ) {
   const el = document.createElement("periods-list") as PeriodsList;
+  el.departmentId = "restaurant";
   el.api = new OpeningHoursApi(withPaintedIn(request));
   el.readOnly = readOnly;
   applyTokens(el);
@@ -142,9 +144,7 @@ const tableRefusal = (el: PeriodsList) =>
   table(el)?.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     'wt-banner[variant="floating-dismissible"]',
   );
-const periodRow = (el: PeriodsList, id: string) =>
-  table(el)!.rows.find((row) => row.kind === "period" && row.id === id) as
-    (PeriodRow & { kind: "period" }) | undefined;
+const periodRow = (el: PeriodsList, id: string) => table(el)!.rows.find((row) => row.id === id);
 function editRow(el: PeriodsList, id = "p1") {
   const grid = table(el)!;
   const opener = grid.shadowRoot!.querySelector<HTMLElement>(
@@ -166,11 +166,7 @@ async function edit(el: PeriodsList, existing?: string) {
   expect(dialog!.shadowRoot!.querySelector("wt-modal"), "list opens an individual page").toBeNull();
   expect(el.shadowRoot!.querySelector("nav[aria-label] a")).not.toBeNull();
   expect(location.pathname).toBe(
-    el.departmentId
-      ? `/venue-operations/department/${el.departmentId}/view/periods/period/${existing ?? "new"}`
-      : existing
-        ? `/periods/period/${existing}`
-        : "/periods/view/new",
+    `/venue-operations/department/${el.departmentId}/view/periods/period/${existing ?? "new"}`,
   );
   return dialog!;
 }
@@ -232,9 +228,11 @@ it.each([true, false])(
       .toBe(
         hasSeason
           ? "/opening-hours/view/season/season/winter/department/restaurant/paint/p2"
-          : "/periods",
+          : restaurantTab,
       );
-    expect(location.search).toBe(hasSeason ? "?back=/periods" : "");
+    expect(location.search).toBe(
+      hasSeason ? "?back=%2Fvenue-operations%2Fdepartment%2Frestaurant%2Fview%2Fperiods" : "",
+    );
     expect(replace).toHaveBeenCalledTimes(1);
     await expect.poll(() => writes.length).toBe(1);
     await expect.poll(() => dialogOf(el)).toBeNull();
@@ -389,7 +387,7 @@ it("updates the existing period and preserves every other submitted value", asyn
   ]);
   await expect.poll(() => dialogOf(el)).toBeNull();
   // The back step lands late, and must not land in the next case.
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
 });
 
 it("keeps a field refusal under the name and permits retry", async () => {
@@ -506,7 +504,7 @@ it("does not let a departed dialog's close event dismiss the new dialog", async 
   const el = await mount();
   const old = await edit(el, "p1");
   old.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   const current = await edit(el);
   old.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
   await el.updateComplete;
@@ -552,7 +550,7 @@ it("blocks duplicate pending writes and read-only submissions", async () => {
   expect(writes).toBe(1);
   resolve();
   await expect.poll(() => dialogOf(el)).toBeNull();
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   const next = await edit(el, "p1");
   await change(next, "name", "Supper");
   el.readOnly = true;
@@ -560,7 +558,7 @@ it("blocks duplicate pending writes and read-only submissions", async () => {
   await el.updateComplete;
   expect(writes).toBe(1);
   // The back step lands late, and must not land in the next case.
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
 });
 
 it("ignores a late refused save after the screen disconnects", async () => {
@@ -634,7 +632,7 @@ it("switches between period page addresses and retires the previous editor", asy
   data.departments[0]!.periods = [lunch(), { ...lunch(), id: "p2", name: "Dinner", colour: "red" }];
   const el = await mount((async () => structuredClone(data)) as DashboardRequest);
   const old = await edit(el, "p1");
-  history.replaceState({}, "", "/periods/period/p2");
+  history.replaceState({}, "", "/venue-operations/department/restaurant/view/periods/period/p2");
   window.dispatchEvent(new PopStateEvent("popstate"));
   await expect.poll(() => dialogOf(el)?.period?.id).toBe("p2");
   expect(old.isConnected).toBe(false);
@@ -683,7 +681,7 @@ it.each([
       return { id: "new" };
     }) as DashboardRequest);
     const dialog = await edit(el);
-    expect(dialog.shadowRoot!.querySelector(".department")?.textContent?.trim()).toBe("Restaurant");
+    expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
     expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
     expect(checkedColour(dialog)).toBe(expected);
     expect(saveButton(dialog).variant).toBe("secondary");
@@ -724,7 +722,7 @@ it("keeps a new period's selected colour through background reads and uses fresh
   expect(saveButton(reopened).disabled).toBe(true);
 });
 
-it("marks the new period's missing name, menu and department without submitting", async () => {
+it("marks the new period's missing name and menu without submitting", async () => {
   const writes: unknown[] = [];
   const el = await mount((async (_path, method, body) => {
     if (method === "GET") return twoDepartments();
@@ -737,10 +735,6 @@ it("marks the new period's missing name, menu and department without submitting"
   expect(nameField(dialog).error).toBe(EMPTY_REQUIRED);
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=menuId]")!.error,
-  ).toBe(EMPTY_REQUIRED);
-  expect(
-    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
-      .error,
   ).toBe(EMPTY_REQUIRED);
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
@@ -780,7 +774,7 @@ it("sends a colour-only edit through the real period client and closes before a 
   await expect.poll(() => dialogOf(el)).toBeNull();
   await expect.poll(() => reads).toBe(2);
   // The back step lands late, and must not land in the next case.
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
 });
 
 it("cannot start a period for another department when the open one is inactive", async () => {
@@ -857,91 +851,11 @@ it("lists and creates periods only in the open department", async () => {
   expect(new URL(location.href).searchParams.get("back")).toBe(tab);
 });
 
-it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
-  const writes: unknown[] = [];
-  const el = await mount((async (path, method, body) => {
-    if (method === "GET") return twoDepartments();
-    writes.push({ path, method, body });
-    return { id: "p9" };
-  }) as DashboardRequest);
-  const dialog = await edit(el);
-  expect(
-    dialog.departments?.map(({ id, name, colourUsers }) => ({ id, name, colourUsers })),
-  ).toEqual([
-    { id: "restaurant", name: "Restaurant", colourUsers: [{ name: "Lunch", colour: "green" }] },
-    { id: "bar", name: "Bar", colourUsers: [{ name: "All day", colour: "red" }] },
-  ]);
-  expect(el.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe("Add period");
-  expect(saveButton(dialog).textContent!.trim()).toBe("Save");
-  emit(dialog, "period-save", {
-    periodId: null,
-    input: {
-      name: "No department",
-      colour: "red",
-      menuId: "lunch",
-      staffMenuIds: [],
-    },
-  });
-  await el.updateComplete;
-  expect(writes).toEqual([]);
-  await change(dialog, "departmentId", "bar");
-  await change(dialog, "name", "Dinner");
-  await change(dialog, "menuId", "lunch");
-  submit(dialog);
-  await expect.poll(() => writes.length).toBe(1);
-  expect(writes).toEqual([
-    {
-      path: "/management-api/venue-service/departments/bar/menu-periods",
-      method: "POST",
-      body: {
-        name: "Dinner",
-        colour: "blue",
-        menuId: "lunch",
-        staffMenuIds: [],
-      },
-    },
-  ]);
-  await expect.poll(() => dialogOf(el)).toBeNull();
-});
-
-it("Add period: a chosen department a live update deactivates is no longer sent, and a department.not_found refusal shows under Department", async () => {
-  const data = twoDepartments();
-  const writes: unknown[] = [];
-  const el = await mount((async (path, method) => {
-    if (method === "GET") return structuredClone(data);
-    writes.push(path);
-    throw { code: "department.not_found", params: { departmentId: "restaurant" } };
-  }) as DashboardRequest);
-  const dialog = await edit(el);
-  const department = () =>
-    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!;
-  await change(dialog, "departmentId", "bar");
-  await change(dialog, "name", "Dinner");
-  await change(dialog, "menuId", "lunch");
-  data.departments.find(({ id }) => id === "bar")!.active = false;
-  el.api.rereadWatches();
-  await expect.poll(() => dialog.departments?.map(({ id }) => id)).toEqual(["restaurant"]);
-  await dialog.updateComplete;
-  submit(dialog);
-  await dialog.updateComplete;
-  expect(writes).toEqual([]);
-  expect(department().error).toBe("Choose a department.");
-  expect(saveButton(dialog).disabled).toBe(true);
-  expect(nameField(dialog).value).toBe("Dinner");
-
-  await change(dialog, "departmentId", "restaurant");
-  submit(dialog);
-  await expect
-    .poll(() => writes)
-    .toEqual(["/management-api/venue-service/departments/restaurant/menu-periods"]);
-  await expect.poll(() => department().error).toBe("This department no longer exists.");
-  expect(dialogOf(el)).toBe(dialog);
-});
-
 it("Add period is disabled until the periods have been read, and after a failed first read", async () => {
   let fail!: (error: unknown) => void;
   let reads = 0;
   const el = document.createElement("periods-list") as PeriodsList;
+  el.departmentId = "restaurant";
   el.api = new OpeningHoursApi(
     withPaintedIn((() =>
       ++reads === 1
@@ -967,12 +881,13 @@ it("Add period is disabled until the periods have been read, and after a failed 
   await expect.poll(() => table(el)).not.toBeNull();
   await expect.poll(() => table(el)!.rows.length).toBeGreaterThan(0);
   expect(add().disabled).toBe(false);
-  expect((await edit(el)).departments?.map(({ id }) => id)).toEqual(["restaurant"]);
+  expect((await edit(el)).departmentId).toBe("restaurant");
 });
 
 it("opening a period keeps Open in on the list and makes no extra request", async () => {
   const paintedReads: string[] = [];
   const el = document.createElement("periods-list") as PeriodsList;
+  el.departmentId = "restaurant";
   el.api = new OpeningHoursApi((async (path: string) => {
     if (path.startsWith(PAINTED_IN)) {
       paintedReads.push(path);
@@ -994,7 +909,7 @@ it("opening a period keeps Open in on the list and makes no extra request", asyn
   await expect.poll(() => paintedReads).toEqual([PAINTED_IN]);
   const dialog = await edit(el, "p1");
   expect(dialog.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  expect(dialog.shadowRoot!.querySelector(".department")?.textContent?.trim()).toBe("Restaurant");
+  expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
   await el.updateComplete;
   expect(paintedReads).toEqual([PAINTED_IN]);
 });
@@ -1012,7 +927,7 @@ function liveFixture(): OpeningHoursModel {
   return {
     ...model(),
     menus: [{ id: "m1", name: "Menu", active: true, includes: [] }],
-    departments: ["d1", "d2"].map((id, index) => ({
+    departments: ["restaurant", "d2"].map((id, index) => ({
       id,
       name: id,
       active: true,
@@ -1042,6 +957,7 @@ async function live(write: () => Promise<unknown> = async () => undefined) {
   let current = liveFixture();
   const writes: unknown[][] = [];
   const screen = document.createElement("periods-list") as PeriodsList;
+  screen.departmentId = "restaurant";
   screen.api = new OpeningHoursApi(
     withPaintedIn((async (path, method, body) => {
       if (method === "GET") return structuredClone(current);
@@ -1058,11 +974,7 @@ async function live(write: () => Promise<unknown> = async () => undefined) {
     liveData.invalidate([{ type: "departments" }, { type: "floor_zones" }]);
     await expect
       .poll(() => table(screen)!.rows.length)
-      .toBe(
-        next.departments
-          .filter((department) => department.active)
-          .reduce((count, department) => count + 1 + department.periods.length, 0),
-      );
+      .toBe(next.departments.find((d) => d.active && d.id === "restaurant")?.periods.length ?? 0);
     await screen.updateComplete;
   }
   async function staged() {
@@ -1089,7 +1001,7 @@ it.each(["department", "inactive department", "period"])(
         : {
             ...data,
             departments: data.departments.map((d) =>
-              d.id !== "d1"
+              d.id !== "restaurant"
                 ? d
                 : kind === "period"
                   ? { ...d, periods: [] }
@@ -1098,7 +1010,7 @@ it.each(["department", "inactive department", "period"])(
           },
     );
     await expect.poll(() => dialogOf(screen)).toBeNull();
-    await expect.poll(() => location.pathname).toBe("/periods");
+    await expect.poll(() => location.pathname).toBe(restaurantTab);
     expect(tableRefusal(screen)?.message).toBe("This period is no longer available.");
     expect(dialog.isConnected).toBe(false);
     expect(app.leave.coordinator.isDirty()).toBe(false);
@@ -1111,7 +1023,7 @@ it.each(["department", "inactive department", "period"])(
 it.each(["removed", "removed while leaving", "view-only"])(
   "a dirty copied period returns to its list when it becomes %s",
   async (changeTo) => {
-    history.replaceState({}, "", "/periods/period/p1");
+    history.replaceState({}, "", `${restaurantTab}/period/p1`);
     const { app, screen, replace } = await live();
     const leave = app.leave.coordinator;
     const guard = new NavigationGuard(window, {
@@ -1147,12 +1059,12 @@ it.each(["removed", "removed while leaving", "view-only"])(
       expect(await leaving).toBe("stale");
       screen.api.rereadWatches();
     }
-    await expect.poll(() => location.pathname).toBe("/periods");
+    await expect.poll(() => location.pathname).toBe(restaurantTab);
     if (changeTo === "view-only") {
       screen.readOnly = false;
       await screen.updateComplete;
       expect(tableRefusal(screen)).toBeNull();
-      expect(editRow(screen).getAttribute("href")).toBe("/periods/period/p1");
+      expect(editRow(screen).getAttribute("href")).toBe(`${restaurantTab}/period/p1`);
     }
   },
 );
@@ -1177,7 +1089,7 @@ it("Cancel asks before discarding the period page draft and returns to the list"
   await question.updateComplete;
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect.poll(() => dialogOf(screen)).toBeNull();
-  expect(location.pathname).toBe("/periods");
+  expect(location.pathname).toBe(restaurantTab);
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
 
@@ -1242,14 +1154,14 @@ it("a list redraw that changes neither the periods nor the period edited hands t
   expect(dialog.colourUsers).toEqual([{ name: "Dinner", colour: "blue" }]);
 });
 
-it("a list redraw hands a dialog asking for the department the same department list", async () => {
+it("a list redraw keeps the open department and its colour choices", async () => {
   const el = await mount((async () => twoDepartments()) as DashboardRequest);
   const dialog = await edit(el);
-  const departments = dialog.departments;
+  expect(dialog.departmentId).toBe("restaurant");
   const users = dialog.colourUsers;
   el.requestUpdate();
   await el.updateComplete;
-  expect(dialog.departments).toBe(departments);
+  expect(dialog.departmentId).toBe("restaurant");
   expect(dialog.colourUsers).toBe(users);
 });
 
@@ -1260,11 +1172,13 @@ it.each(["new", "p1", "missing"])(
     history.replaceState(
       {},
       "",
-      id === "new" ? "/periods/view/new?keep=yes" : `/periods/period/${id}?keep=yes`,
+      id === "new"
+        ? "/venue-operations/department/restaurant/view/periods/period/new?keep=yes"
+        : `${restaurantTab}/period/${id}?keep=yes`,
     );
     const el = await mount();
     if (id === "missing") {
-      await expect.poll(() => location.pathname).toBe("/periods");
+      await expect.poll(() => location.pathname).toBe(restaurantTab);
       expect(dialogOf(el)).toBeNull();
       const notice = () => tableRefusal(el);
       expect(notice()?.message).toBe("This period is no longer available.");
@@ -1279,61 +1193,64 @@ it.each(["new", "p1", "missing"])(
     expect(location.search).toBe("?keep=yes");
   },
 );
-it("floats a saved period refusal below the first department's headings when it is empty", async () => {
+it("floats a saved period refusal at the top of an empty tab", async () => {
   await page.viewport(1440, 800);
-  history.replaceState({}, "", "/periods/period/missing");
+  history.replaceState(
+    {},
+    "",
+    "/venue-operations/department/restaurant/view/periods/period/missing",
+  );
   const data = twoDepartments();
   data.departments[0]!.periods = [];
   const el = await mount((async () => data) as DashboardRequest);
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   const grid = table(el)!.shadowRoot!;
-  const firstDepartment = grid.querySelector('tr[data-row-key="department:restaurant"]')!;
-  expect(firstDepartment.textContent).toContain("No periods");
-  const headings = grid.querySelector("tr[data-repeated-headings]")!;
-  expect(headings.previousElementSibling?.getAttribute("data-row-key")).toBe(
-    "department:restaurant",
-  );
+  const empty = grid.querySelector(".empty-read-message")!;
+  expect(empty.textContent).toContain("No periods");
+  const frame = empty.closest(".empty")!;
   const notice = tableRefusal(el)!;
   expect(notice).toBeVisible();
   await expect
-    .poll(() => notice.getBoundingClientRect().top - headings.getBoundingClientRect().bottom)
+    .poll(() => notice.getBoundingClientRect().top - frame.getBoundingClientRect().top)
     .toBeCloseTo(0, 0);
   await userEvent.click(notice.shadowRoot!.querySelector("wt-icon-button")!);
   await expect.poll(() => tableRefusal(el)).toBeNull();
-  await expect
-    .poll(() =>
-      grid
-        .querySelector('tr[data-row-key="department:restaurant"]')
-        ?.nextElementSibling?.getAttribute("data-row-key"),
-    )
-    .toBe("department:bar");
+  expect(empty).toBeVisible();
 });
 
 it("shows the saved period refusal when there are no departments to list", async () => {
-  history.replaceState({}, "", "/periods/period/missing");
+  history.replaceState(
+    {},
+    "",
+    "/venue-operations/department/restaurant/view/periods/period/missing",
+  );
   const data = { ...model(), departments: [] };
   const el = document.createElement("periods-list");
+  el.departmentId = "restaurant";
   el.api = new OpeningHoursApi(withPaintedIn((async () => data) as DashboardRequest));
   applyTokens(el);
   hosts.push(el);
   document.body.append(el);
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner");
   expect(banner?.message).toBe("This period is no longer available.");
   expect(banner).toBeVisible();
 });
 
-it.each(["/periods/period/p1", "/periods/view/new"])("a viewer cannot open %s", async (path) => {
+it.each([
+  `${restaurantTab}/period/p1`,
+  "/venue-operations/department/restaurant/view/periods/period/new",
+])("a viewer cannot open %s", async (path) => {
   history.replaceState({}, "", path);
   const el = await mount(undefined, true);
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   expect(dialogOf(el)).toBeNull();
   const refusal = tableRefusal(el);
   if (path.endsWith("/p1")) {
     expect(refusal?.message).toBe("You don't have permission to edit this period.");
     expect(refusal?.parentElement?.slot).toBe("row-refusal");
     expect(refusal).toBeVisible();
-    const headings = table(el)!.shadowRoot!.querySelector("tr[data-repeated-headings]")!;
+    const headings = table(el)!.shadowRoot!.querySelector("thead")!;
     await expect
       .poll(() => refusal!.getBoundingClientRect().top)
       .toBeGreaterThanOrEqual(headings.getBoundingClientRect().bottom - 0.5);
@@ -1347,14 +1264,14 @@ it("returns an open period page to its list when access becomes view-only", asyn
   await edit(el, "p1");
   el.readOnly = true;
   await el.updateComplete;
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
   expect(dialogOf(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("a.parent")).toBeNull();
+  expect(el.shadowRoot!.querySelector("nav.parent-link a")).toBeNull();
   expect(table(el)!.closest("[hidden]")).toBeNull();
   expect(tableRefusal(el)?.message).toBe("You don't have permission to edit this period.");
 });
 it("Edit opens the period once and Back focuses its menu", async () => {
-  history.replaceState({}, "", "/periods");
+  history.replaceState({}, "", restaurantTab);
   const el = await mount();
   const menu = editRow(el).closest("tr")!.querySelector("wt-row-actions")!;
   const trigger = menu.shadowRoot!.querySelector("button")!;
@@ -1363,16 +1280,16 @@ it("Edit opens the period once and Back focuses its menu", async () => {
   await userEvent.click(trigger);
   await userEvent.click(menu.querySelector("[data-test=edit-period]")!);
   await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
-  expect(location.pathname).toBe("/periods/period/p1");
+  expect(location.pathname).toBe(`${restaurantTab}/period/p1`);
   expect(push).toHaveBeenCalledTimes(1);
   history.back();
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
-  expect(location.pathname).toBe("/periods");
+  expect(location.pathname).toBe(restaurantTab);
 });
 it.each(["Save", "Cancel", "Back"])(
   "%s returns to the preceding list entry and focuses the period link",
   async (action) => {
-    history.replaceState({ listEntry: true }, "", "/periods");
+    history.replaceState({ listEntry: true }, "", restaurantTab);
     const el = await mount();
     const opener = editRow(el);
     const editor = await edit(el, "p1");
@@ -1385,7 +1302,7 @@ it.each(["Save", "Cancel", "Back"])(
         submit(editor);
       } else if (action === "Cancel") await editor.requestClose();
       else history.back();
-      await expect.poll(() => location.pathname).toBe("/periods");
+      await expect.poll(() => location.pathname).toBe(restaurantTab);
       expect(dialogOf(el)).toBeNull();
       expect(history.state.listEntry).toBe(true);
       expect(replace).not.toHaveBeenCalled();
@@ -1399,7 +1316,11 @@ it.each(["Save", "Cancel", "Back"])(
 );
 
 it.each(["Save", "Cancel"])("%s clears a copied period address in place", async (action) => {
-  history.replaceState({}, "", "/periods/period/p1?keep=yes");
+  history.replaceState(
+    {},
+    "",
+    "/venue-operations/department/restaurant/view/periods/period/p1?keep=yes",
+  );
   const el = await mount();
   const editor = dialogOf(el)!;
   const replace = vi.spyOn(history, "replaceState");
@@ -1409,15 +1330,17 @@ it.each(["Save", "Cancel"])("%s clears a copied period address in place", async 
     submit(editor);
   } else await editor.requestClose();
   await expect.poll(() => dialogOf(el)).toBeNull();
-  expect(location.pathname + location.search).toBe("/periods?keep=yes");
+  expect(location.pathname + location.search).toBe(
+    "/venue-operations/department/restaurant/view/periods?keep=yes",
+  );
   expect(replace).toHaveBeenCalledTimes(1);
 });
 
 it("Ctrl-click leaves the Periods breadcrumb to the browser and keeps the editor open", async () => {
   const el = await mount();
   const editor = await edit(el, "p1");
-  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("a.parent")!;
-  expect(link.pathname).toBe("/periods");
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("nav.parent-link a")!;
+  expect(link.pathname).toBe(restaurantTab);
   const prevented: boolean[] = [];
   const record = (event: MouseEvent) => {
     prevented.push(event.defaultPrevented);
@@ -1430,7 +1353,7 @@ it("Ctrl-click leaves the Periods breadcrumb to the browser and keeps the editor
     );
     expect(prevented).toEqual([false]);
     await el.updateComplete;
-    expect(location.pathname).toBe("/periods/period/p1");
+    expect(location.pathname).toBe(`${restaurantTab}/period/p1`);
     expect(dialogOf(el)).toBe(editor);
   } finally {
     window.removeEventListener("click", record);
@@ -1446,7 +1369,7 @@ it("wraps a long single-word period heading within a phone's page", async () => 
     const el = await mount((async () => data) as DashboardRequest);
     await userEvent.click(editRow(el));
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
-    const heading = el.shadowRoot!.querySelector("h1")!;
+    const heading = el.shadowRoot!.querySelector("h2")!;
     expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
     expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
   } finally {

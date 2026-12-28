@@ -18,11 +18,6 @@ export const tableHeadingStyles = css`
     vertical-align: middle;
   }
 
-  tr[data-repeated-headings] > th {
-    border-block-start: 1px solid var(--wt-color-border);
-    background: var(--wt-color-surface);
-  }
-
   thead th:has(.sort) {
     padding-block: 0;
   }
@@ -134,7 +129,7 @@ export const tableRefusalStyles = css`
 `;
 
 export function tableHeading(root: ParentNode): Element | null {
-  const heading = root.querySelector("thead, tr[data-repeated-headings]");
+  const heading = root.querySelector("thead");
   if (!(root instanceof ShadowRoot && root.host.hasAttribute("phone-rows"))) return heading;
   // Phone rows hide the headings, so a tree's one top row, which holds every other row, heads the list.
   const tops = root.querySelectorAll('tbody > tr[aria-level="1"]');
@@ -149,7 +144,6 @@ export function padTableScrollForHeading(root: ParentNode): void {
   const sticky = head?.matches("thead");
   const headingHeight = bounds?.height ?? 0;
   if (scroll) scroll.style.scrollPaddingBlockStart = sticky ? `${headingHeight}px` : "";
-  // Repeated headings sit below their department row inside the scroll area.
   const offset =
     scroll && bounds && !sticky
       ? bounds.bottom - scroll.getBoundingClientRect().top + scroll.scrollTop

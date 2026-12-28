@@ -12,7 +12,8 @@ import { browserToday } from "./hours-view.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { ModelWatches } from "./model-watch.js";
 import { printTableCodes } from "./table-codes-print.js";
-import { layoutPath, zonePath } from "./zone-paths.js";
+import { layoutPath } from "./zone-paths.js";
+import { departmentPath } from "./department-tabs.js";
 
 const PAGE = "/ways-to-order/way/tables";
 
@@ -79,7 +80,7 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
         hours: zoneHours(day, department.id, id),
         devices,
         deviceId,
-        settingsHref: zonePath(department.id, id, `${PAGE}/zone/${encodePathSegment(id)}`),
+        settingsHref: `${departmentPath(department.id, "tables")}?back=${encodeURIComponent(`${PAGE}/zone/${encodePathSegment(id)}`)}`,
         floorPlanHref: plan ? layoutPath(plan.id, id, PAGE) : "/floor-plans",
       };
     }),

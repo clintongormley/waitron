@@ -84,16 +84,12 @@ test("Down and Up move between the rows shown, skipping a closed branch's rows",
   expect(focusedRow(el)).toBe("desserts");
 });
 
-test("Arrow keys skip the column heading row between a branch and its first child", async () => {
+test("Arrow keys move between a branch and its first child", async () => {
   const el = await tree({
     columns: [{ key: "name", label: "Name", cell: (row) => row.name }],
     sortKey: undefined,
     rowCollapsible: (row) => row.id !== "menu",
-    rowRepeatsHeadings: (row: Row) => row.id === "menu",
   });
-  expect(shownRow(el, "menu").nextElementSibling?.querySelector("th")?.textContent?.trim()).toBe(
-    "Name",
-  );
   const parent = shownRow(el, "menu");
   parent.tabIndex = -1;
   parent.focus();

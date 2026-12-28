@@ -527,42 +527,14 @@ it.each(["Zone", "Department"] as const)(
   },
 );
 
-it("does not offer reversible hierarchy removal or retired impact requests", () => {
+it("omits retired hierarchy requests and the separate zone editor write", () => {
   const api = new VenueServiceApi(createRequest());
   for (const name of [
     "deactivateDepartment",
     "deactivateZone",
     "departmentRemovalImpact",
     "zoneRemovalImpact",
+    "saveZoneSettings",
   ])
     expect(api).not.toHaveProperty(name);
-});
-
-it("saves a zone editor with its name and raw nullable overrides in one request", async () => {
-  const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(undefined, 204));
-  const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
-  await api.saveZoneSettings("z1", {
-    name: "Garden",
-    orderStart: "counter",
-    paidWhen: "prepay",
-    collectionNumber: null,
-  });
-  expect(
-    fetchImpl.mock.calls.map(([path, init]) => [
-      path,
-      init.method,
-      JSON.parse(init.body as string),
-    ]),
-  ).toEqual([
-    [
-      "/management-api/venue-service/zones/z1/settings",
-      "PUT",
-      {
-        name: "Garden",
-        orderStart: "counter",
-        paidWhen: "prepay",
-        collectionNumber: null,
-      },
-    ],
-  ]);
 });

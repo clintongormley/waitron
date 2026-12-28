@@ -6,6 +6,7 @@ import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import "./periods-list.js";
+const restaurantTab = "/venue-operations/department/restaurant/view/periods";
 
 function model(): OpeningHoursModel {
   return {
@@ -59,7 +60,11 @@ class PeriodsLeaveApp extends LitElement {
     return model();
   }) as DashboardRequest);
   override render() {
-    return html`<periods-list .api=${this.api} .draftParent=${this.draftParent}></periods-list
+    return html`<periods-list
+        departmentId="restaurant"
+        .api=${this.api}
+        .draftParent=${this.draftParent}
+      ></periods-list
       >${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
   }
 }
@@ -135,7 +140,7 @@ describe.each(["en", "es"])("Periods discard (%s)", (locale) => {
     await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).toBeNull();
     expect(unload()).toBe(false);
     // The back step lands late, and must not land in the next case.
-    await expect.poll(() => location.pathname).toBe("/periods");
+    await expect.poll(() => location.pathname).toBe(restaurantTab);
   });
   it.each(["before", "after"])(
     "keeps discard protection for an edit made %s reconnect",
@@ -174,7 +179,7 @@ it("the Periods link asks before leaving a changed period", async () => {
   expect(unload()).toBe(false);
   expect(app.writes).toEqual([]);
   // The back step lands late, and must not land in the next case.
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(restaurantTab);
 });
 
 it("changing only the period's menu protects the draft and restoring it makes it clean", async () => {
@@ -218,4 +223,4 @@ it("the period dialog's draft is asked about only under the list's draft parent"
   ).toBe("proceeded");
 });
 
-beforeEach(() => history.replaceState({}, "", "/periods"));
+beforeEach(() => history.replaceState({}, "", restaurantTab));

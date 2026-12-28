@@ -14,7 +14,6 @@ import {
   rowActionTail,
   rowLinkChevron,
   baseStyles,
-  pageTitleStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -91,7 +90,6 @@ export class FloorPlansScreen extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     floorPlanGridStyles,
-    pageTitleStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     phoneRowLayoutStyles,
@@ -109,20 +107,15 @@ export class FloorPlansScreen extends LitElement {
         ${phoneJoinedRowInset}
         font-weight: var(--wt-font-weight-normal);
       }
-      .title,
       .department-heading,
       .set-heading {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
       }
-      h1,
-      h2 {
-        margin: 0;
-      }
       .lead {
         max-inline-size: 72ch;
-        margin-block: var(--wt-space-4) var(--wt-space-5);
+        margin: 0;
       }
       .lead a,
       .empty > a,
@@ -139,20 +132,9 @@ export class FloorPlansScreen extends LitElement {
         justify-content: space-between;
       }
       .department-heading {
-        margin-block-end: var(--wt-space-2);
-      }
-      .department-heading:has(.lead) {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
         margin-block-end: var(--wt-space-4);
-      }
-      .department-heading .lead {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .department-heading h2 {
-        font-size: var(--wt-font-size-lg);
-        overflow-wrap: anywhere;
       }
       .department-heading wt-button {
         flex: none;
@@ -275,11 +257,9 @@ export class FloorPlansScreen extends LitElement {
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) pageReadFailed = false;
-  @property() departmentId?: string;
+  @property() departmentId!: string;
   private get page() {
-    return this.departmentId === undefined
-      ? "/floor-plans"
-      : `/venue-operations/department/${encodePathSegment(this.departmentId)}/view/floor-plans`;
+    return `/venue-operations/department/${encodePathSegment(this.departmentId)}/view/floor-plans`;
   }
   @state() private model?: FloorPlanSetsModel;
   @state() private readError: { error: unknown } | null = null;
@@ -293,8 +273,7 @@ export class FloorPlansScreen extends LitElement {
   readonly #layout = new PhoneRowLayout(
     this,
     (focused) =>
-      focused.closest(".grid, wt-data-table")?.closest("section")?.querySelector("h2, .lead") ??
-      null,
+      focused.closest(".grid, wt-data-table")?.closest("section")?.querySelector(".lead") ?? null,
   );
   @state() private busy = false;
   @state() private confirmingDefault?: SetTarget;
@@ -318,15 +297,10 @@ export class FloorPlansScreen extends LitElement {
     basePath: "",
     primary: "dashboard",
     children: {
-      "floor-plans": { rename: "rename" },
       "venue-operations": { department: "department", view: "view", rename: "rename" },
     },
   });
-  readonly #standalone = new ItemAddress(this.#url, "floor-plans", "rename");
-  readonly #embedded = new ItemAddress(this.#url, "venue-operations", "rename");
-  get #rename() {
-    return this.departmentId === undefined ? this.#standalone : this.#embedded;
-  }
+  readonly #rename = new ItemAddress(this.#url, "venue-operations", "rename");
   #pendingRename?: Promise<void>;
   blocksNavigation() {
     return this.#pendingRename?.catch(() => {}) ?? false;
@@ -377,13 +351,8 @@ export class FloorPlansScreen extends LitElement {
       (model) => {
         this.stopFirstRead?.();
         const first = !this.model;
-        this.model =
-          this.departmentId === undefined
-            ? model
-            : {
-                ...model,
-                departments: model.departments.filter((d) => d.id === this.departmentId),
-              };
+        const departments = model.departments.filter((d) => d.id === this.departmentId);
+        this.model = { ...model, departments };
         if (first) this.restoreRename();
         if (this.deleting && !this.liveSet(model, this.deleting)) this.deleting = undefined;
         if (this.confirmingDefault) {
@@ -597,8 +566,8 @@ export class FloorPlansScreen extends LitElement {
     >`;
   }
 
-  private lead(id?: string) {
-    return html`<p class="lead" id=${id ?? nothing} tabindex="-1">
+  private lead(id: string) {
+    return html`<p class="lead" id=${id} tabindex="-1">
       ${t(this.readOnly ? "floor_plans.viewer_lead" : "floor_plans.lead")
         .split(/(\{periods\})/)
         .map((part) =>
@@ -606,7 +575,7 @@ export class FloorPlansScreen extends LitElement {
             ? html`<a href=${departmentPeriodsPath(this.departmentId)}>${t("period.title")}</a>`
             : part,
         )}
-      ${id ? this.help() : nothing}
+      ${this.help()}
     </p>`;
   }
 
@@ -615,13 +584,11 @@ export class FloorPlansScreen extends LitElement {
     const hasZones = department.zones.length > 0;
     return html`<section>
       <div class="department-heading">
-        ${this.departmentId === undefined ? html`<h2 id=${headingId} tabindex="-1">${department.name}</h2>` : this.lead(headingId)}
+        ${this.lead(headingId)}
         ${
           hasZones && !this.readOnly
             ? html`<wt-button
                 variant="secondary"
-                size=${this.departmentId === undefined ? "sm" : nothing}
-                icon=${this.departmentId === undefined ? "menu-add" : nothing}
                 data-test="add-set"
                 @click=${() => this.edit("add", department)}
                 >${t("floor_plans.add_set")}</wt-button
@@ -938,15 +905,6 @@ export class FloorPlansScreen extends LitElement {
       this.readError &&
       readFailure(this.readError.error, t("floor_plans.load_error"), "");
     return html`${phoneRowLayoutProbe}
-    ${
-      this.departmentId === undefined
-        ? html`<div class="title">
-              <h1>${t("floor_plans.title")}</h1>
-              ${this.help()}
-            </div>
-            ${this.lead()}`
-        : nothing
-    }
     ${
       failure
         ? html`<div class="read-notice" data-test="read-error">

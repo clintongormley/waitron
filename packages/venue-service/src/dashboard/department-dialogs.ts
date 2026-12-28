@@ -1,4 +1,3 @@
-import { zoneServiceOptions } from "./service-settings-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -38,14 +37,11 @@ import "@waitron/ui/src/components/wt-delete-dialog.js";
 export type DepartmentDialog =
   | { kind: "add-department" }
   | { kind: "delete-department"; row: Department }
-  | { kind: "add-zone"; departmentId: string }
   | { kind: "add-to-department" | "delete-zone"; row: FloorZone };
-type Draft = { name: string; departmentId: string; orderStart?: "table" | "counter" };
+type Draft = { name: string; departmentId: string };
 const copy = (value: Draft): Draft => ({ ...value });
 const equal = (a: Draft, b: Draft) =>
-  a.name.trim() === b.name.trim() &&
-  a.departmentId === b.departmentId &&
-  a.orderStart === b.orderStart;
+  a.name.trim() === b.name.trim() && a.departmentId === b.departmentId;
 
 @customElement("department-dialogs")
 export class DepartmentDialogs extends LitElement {
@@ -129,7 +125,7 @@ export class DepartmentDialogs extends LitElement {
       const dialog = this.dialog;
       this.draft = {
         name: dialog && "row" in dialog ? dialog.row.name : "",
-        departmentId: dialog?.kind === "add-zone" ? dialog.departmentId : "",
+        departmentId: "",
       };
       this.baseline = copy(this.draft);
       if (dialog && this.confirming) void this.loadImpact(dialog, this.generation);
@@ -168,7 +164,6 @@ export class DepartmentDialogs extends LitElement {
   private get missing(): Partial<Record<keyof Draft, true>> {
     if (this.confirming) return {};
     const missing: Partial<Record<keyof Draft, true>> = {};
-    if (this.dialog?.kind === "add-zone" && !this.draft.orderStart) missing.orderStart = true;
     const field = this.moving ? "departmentId" : "name";
     if (
       field === "name"
@@ -315,7 +310,6 @@ export class DepartmentDialogs extends LitElement {
     if (
       code === "management.request_invalid" &&
       ((params?.field === "name" && !this.moving) ||
-        (params?.field === "orderStart" && this.dialog?.kind === "add-zone") ||
         (params?.field === "departmentId" && this.moving))
     )
       field = params.field as keyof Draft;
@@ -323,15 +317,10 @@ export class DepartmentDialogs extends LitElement {
     if (counter !== undefined && this.draft.departmentId !== submitted.departmentId) return;
     if (this.moving && (code === "department.not_found" || counter !== undefined))
       field = "departmentId";
-    const kind = code?.startsWith("department.name_")
-      ? "department"
-      : code?.startsWith("zone.name_")
-        ? "zone"
-        : undefined;
-    if (kind && !this.moving) {
+    if (code?.startsWith("department.name_") && !this.moving) {
       field = "name";
       if (this.draft.name.trim() !== submitted.name.trim()) return;
-      this.refused = { name: t(`venue.${kind}_name_taken`) };
+      this.refused = { name: t("venue.department_name_taken") };
     } else if (field) this.refused = { [field]: counter ?? t("venue.field_refused") };
     else this.failure = this.refusal(error);
     if (field)
@@ -378,15 +367,6 @@ export class DepartmentDialogs extends LitElement {
           detail = { departmentId: row.id };
           break;
         }
-        case "add-zone": {
-          const row = await this.api.createZone({
-            name: submitted.name.trim(),
-            departmentId: dialog.departmentId,
-            orderStart: submitted.orderStart!,
-          });
-          detail = { zoneId: row.id };
-          break;
-        }
         case "add-to-department":
           await this.api.configureZone(dialog.row.id, {
             departmentId: submitted.departmentId,
@@ -425,8 +405,6 @@ export class DepartmentDialogs extends LitElement {
     switch (dialog.kind) {
       case "add-department":
         return t("venue.add_department");
-      case "add-zone":
-        return t("venue.add_zone");
       case "add-to-department":
         return t("venue.add_to_department");
       case "delete-department":
@@ -522,7 +500,7 @@ export class DepartmentDialogs extends LitElement {
                 ></wt-combobox>`
               : html`<wt-input
                   name="name"
-                  label=${t(dialog.kind.endsWith("department") ? "venue.name" : "venue.zone_name")}
+                  label=${t("venue.name")}
                   required
                   .value=${this.draft.name}
                   .invalid=${!!missing.name}
@@ -532,24 +510,6 @@ export class DepartmentDialogs extends LitElement {
                     if (this.current(dialog, generation)) this.changed("name", event.detail.value);
                   }}
                 ></wt-input>`
-          }
-          ${
-            dialog.kind === "add-zone"
-              ? html`<wt-segmented-control
-                  name="orderStart"
-                  required
-                  label=${t("venue.zone_service")}
-                  .options=${zoneServiceOptions()}
-                  .value=${this.draft.orderStart ?? ""}
-                  .invalid=${!!missing.orderStart}
-                  .error=${this.refused.orderStart ?? ""}
-                  @wt-change=${(event: CustomEvent<{ value: "table" | "counter" }>) => {
-                    event.stopPropagation();
-                    if (this.current(dialog, generation))
-                      this.changed("orderStart", event.detail.value);
-                  }}
-                ></wt-segmented-control>`
-              : nothing
           }
         </div>
         <wt-form-actions slot="footer" .error=${this.failure || this.impactFailure}

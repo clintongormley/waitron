@@ -1,6 +1,5 @@
 import { css, unsafeCSS } from "lit";
 import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
-import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
 
 const swatchColours = unsafeCSS(
@@ -51,10 +50,6 @@ export const periodsListStyles = css`
     margin: 0;
     overflow-wrap: anywhere;
   }
-  h1 {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
   nav {
     gap: var(--wt-space-1);
   }
@@ -83,23 +78,6 @@ export const periodsListStyles = css`
     vertical-align: middle;
   }
   ${swatchColours}
-  wt-data-table::part(department-cell) {
-    background: var(--wt-color-bg);
-    font-size: var(--wt-font-size-lg);
-    padding-block: var(--wt-space-4) var(--wt-space-2);
-  }
-  wt-data-table:not([phone-rows])::part(department-cell) {
-    font-weight: var(--wt-font-weight-bold);
-  }
-  wt-data-table::part(first-department-cell) {
-    padding-block-start: var(--wt-space-2);
-  }
-  wt-data-table::part(closed-now) {
-    margin-inline-start: var(--wt-space-2);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-normal);
-  }
   wt-data-table::part(now) {
     display: inline-block;
     margin-inline-start: var(--wt-space-2);
@@ -114,8 +92,7 @@ export const periodsListStyles = css`
   wt-data-table::part(running-name) {
     font-weight: var(--wt-font-weight-bold);
   }
-  wt-data-table::part(running-cell),
-  wt-data-table::part(tree-row) {
+  wt-data-table::part(running-cell) {
     position: relative;
   }
   wt-data-table::part(now)::before {
@@ -127,11 +104,6 @@ export const periodsListStyles = css`
     background: var(--wt-color-primary);
     pointer-events: none;
   }
-  wt-data-table::part(no-periods) {
-    margin-inline-start: var(--wt-space-3);
-    font-weight: var(--wt-font-weight-normal);
-  }
-  wt-data-table::part(no-periods),
   wt-data-table::part(muted) {
     color: var(--wt-color-text-muted);
   }
@@ -189,7 +161,6 @@ export const periodsListStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
   ${chipTints}
-  ${phoneDepartmentBandStyles}
   wt-data-table::part(period-name) {
     display: inline-flex;
     align-items: baseline;
