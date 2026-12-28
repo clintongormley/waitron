@@ -3,8 +3,9 @@ import "./errors.js";
 import { createHmac, randomBytes } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
-import { eq } from "drizzle-orm";
-import { loginEmailKey, persons } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { liveRecoveryCode, matchesCode } from "./account-action-code.js";
+import { accountActions, loginEmailKey, persons } from "@waitron/db";
 import { normalizeEmail } from "./email.js";
 import { foldForUniqueness } from "./fold.js";
 import { hashPassword, verifyPassword } from "./verify-password.js";
@@ -27,6 +28,7 @@ const DUMMY_PASSWORD_HASH = hashPassword("timing-equalization-dummy");
 
 const PERSON_LOGIN_COLUMNS = {
   id: persons.id,
+  email: persons.email,
   status: persons.status,
   passwordHash: persons.passwordHash,
   totpSecret: persons.totpSecret,
@@ -285,6 +287,25 @@ async function outsideProof(
   const shaped = /^[0-9]{6}$/.test(token);
   const step = totpStep(shaped ? token : "000000", secret?.value ?? DUMMY_SECRET);
   const recovery = await matchesRecoveryCode(tx, person?.id ?? "", input.recoveryCode ?? "");
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const [action] = await tx
+    .select({ id: accountActions.id, hash: accountActions.codeHash })
+    .from(accountActions)
+    .where(
+      and(
+        eq(accountActions.personId, person?.id ?? ""),
+        eq(accountActions.purpose, "sign_in"),
+        liveRecoveryCode(nowIso),
+      ),
+    );
+  const emailMatches = matchesCode(
+    input.totpKeyRing,
+    person?.email ?? "",
+    "sign_in",
+    token,
+    action?.hash ?? "0".repeat(64),
+  );
   function refuse(reason: string) {
     input.onRefusal?.(reason);
     return false;
@@ -292,15 +313,22 @@ async function outsideProof(
   if (!person) return refuse("unknown_account");
   if (person.status !== "active") return refuse(person.status);
   if (!matches) return refuse("code" in input ? "temporary_password_invalid" : "wrong_password");
-  if (!person.totpSecret && !reset) return refuse("not_enrolled");
+  if (!person.totpSecret && !reset && !token && !input.recoveryCode) return refuse("not_enrolled");
   if (dashboardAddress() === null) return refuse("missing_address");
-  const now = Date.now();
   const failures = person.outsideFailures ?? [];
   if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
   if (reset?.cookieAccepted !== undefined)
     return reset.cookieAccepted || refuse("reset_cookie_invalid");
-  if (!person.totpSecret) return true;
+  if (reset && !person.totpSecret) return true;
   if (!token && !input.recoveryCode) return refuse("missing_code");
+  if (!person.totpSecret && !input.recoveryCode && shaped && action && emailMatches) {
+    const [used] = await tx
+      .update(accountActions)
+      .set({ usedAt: nowIso })
+      .where(and(eq(accountActions.id, action.id), isNull(accountActions.usedAt)))
+      .returning({ id: accountActions.id });
+    return !!used;
+  }
   if (
     !input.recoveryCode &&
     secret &&
@@ -310,6 +338,7 @@ async function outsideProof(
   ) {
     await recordStep(tx, person.id, step);
   } else if (
+    !person.totpSecret ||
     token !== "" ||
     !recovery ||
     !input.recoveryCode ||

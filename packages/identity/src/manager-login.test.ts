@@ -684,6 +684,82 @@ async function outside(input: Omit<LoginAttempt, "personId">) {
 }
 
 describe("outside password sign-in", () => {
+  it("accepts an emailed sign-in code once with the current password until ten minutes", async () => {
+    const email = "mail-proof@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const start = Date.now();
+    const issue = () =>
+      run((tx) =>
+        issueAccountAction(tx, {
+          personId,
+          purpose: "sign_in",
+          keyRing: TOTP_KEY_RING,
+          now: new Date(start),
+        }),
+      );
+    const { code } = await issue();
+    const input = { email, password: "correct horse", totp: code };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start + 599999);
+    try {
+      expect(await outside({ ...input, password: "wrong" })).toBeNull();
+      expect(await outside({ ...input, recoveryCode: "other" })).toBeNull();
+      expect((await outside(input))?.personId).toBe(personId);
+      expect(await outside(input)).toBeNull();
+      const next = await issue();
+      clock.mockReturnValue(start + 600000);
+      expect(await outside({ ...input, totp: next.code })).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("rejects an emailed code after enrolment even when the app key is unavailable", async () => {
+    const email = "mail-enrolled@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const { code } = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "sign_in", keyRing: TOTP_KEY_RING }),
+    );
+    const otherRing = {
+      current: { ...TOTP_KEY_RING.current, version: TOTP_KEY_RING.current.version + 1 },
+    };
+    await run((tx) =>
+      tx
+        .update(persons)
+        .set({
+          totpSecret: sealText(otherRing, "totp", generateSecret()),
+        })
+        .where(eq(persons.id, personId)),
+    );
+    const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    expect(await outside({ ...input, totp: code })).toBeNull();
+    expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
+  });
+
+  it("counts five wrong emailed codes across resends but ignores missing codes", async () => {
+    const email = "mail-limit@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const input = { email, password: "correct horse" };
+    const issue = () =>
+      run((tx) =>
+        issueAccountAction(tx, {
+          personId,
+          purpose: "sign_in",
+          keyRing: TOTP_KEY_RING,
+        }),
+      );
+    const first = await issue();
+    expect(await outside(input)).toBeNull();
+    const wrong = { ...input, totp: first.code === "111111" ? "222222" : "111111" };
+    for (let i = 0; i < 4; i++) expect(await outside(wrong)).toBeNull();
+    expect((await outside({ ...input, totp: first.code }))?.personId).toBe(personId);
+    const next = await issue();
+    expect(
+      await outside({ ...input, totp: next.code === "111111" ? "222222" : "111111" }),
+    ).toBeNull();
+    expect(await outside({ ...input, totp: next.code })).toBeNull();
+  });
+
   it("requires both proofs and runs one password check for every refusal", async () => {
     for (const [cause, attempt] of Object.entries(await refusalCauses())) {
       vi.mocked(verifyPassword).mockClear();

@@ -1,3 +1,4 @@
+import { hashCode, matchesCode, liveRecoveryCode } from "./account-action-code.js";
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
 import { checkManagerPassword, outsideResetProof } from "./manager-login.js";
 import { shouldOfferPasskey } from "./passkey-offer.js";
@@ -69,27 +70,6 @@ function recoveryInput(code: string, purpose?: RecoveryPurpose): boolean {
     (purpose !== "password_reset" && /^[0-9]{6}$/.test(code)) ||
     ((purpose === undefined || purpose === "password_reset") && isResetPassword(code))
   );
-}
-
-function hashCode(key: Buffer, email: string, purpose: string, code: string): string {
-  if (purpose === "password_reset") code = code.replaceAll("-", "").toUpperCase();
-  return createHmac("sha256", key)
-    .update(`${normalizeEmail(email)}\0${purpose}\0${code}`, "utf8")
-    .digest("hex");
-}
-
-function matchesCode(
-  keyRing: KeyRing,
-  email: string,
-  purpose: AccountActionPurpose,
-  code: string,
-  codeHash: string,
-): boolean {
-  const stored = Buffer.from(codeHash, "hex");
-  return purposeKeys(keyRing, "account-action-code").some((key) => {
-    const supplied = Buffer.from(hashCode(key, email, purpose, code), "hex");
-    return stored.length === supplied.length && timingSafeEqual(stored, supplied);
-  });
 }
 
 export interface IssuedAccountAction {
@@ -423,14 +403,6 @@ type RecoveryCode = {
   now?: Date;
   personId?: string;
 };
-
-function liveRecoveryCode(nowIso: string) {
-  return and(
-    isNull(accountActions.usedAt),
-    lte(accountActions.createdAt, nowIso),
-    gt(accountActions.codeExpiresAt, nowIso),
-  );
-}
 
 async function findRecoveryCode(
   tx: Transaction,
