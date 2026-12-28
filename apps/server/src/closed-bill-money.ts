@@ -275,12 +275,8 @@ const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_
             join refunds ur on ur.id = ul.tender_refund_id
             where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
 
-/** Whether the receipts of the advance `av`, paid by `ap`, say more than its settled bill takes off. It
- * leaves out refunds not filed yet, as Find a bill is near SQLite's limit of tables in one statement. */
-export const declaredOverBillSql = (sale: SQL) => sql`${overBillSql(sale, sql`0`)} > 0`;
-
 /** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
-function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
+export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`coalesce((select sum(${overBillSql(sale, unfiledBackSql)})
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
         join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
