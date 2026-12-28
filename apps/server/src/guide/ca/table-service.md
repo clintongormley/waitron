@@ -266,8 +266,8 @@ Si has reobert el compte i el seu tiquet o la seva factura continua vigent, **Pa
 **Canvia el client** encara no emeten res. Després d’introduir les dades, el botó diu **Fes servir la factura
 completa** o **Canvia el client**, i llavors la caixa obre el compte reobert, que continua obert. Fins que no es
 tanqui, encara pots corregir un error: tria **Canvia** al costat del client, damunt dels botons que tanquen el
-compte o a **Cobra**, o obre el tiquet o la factura a **Cerca un compte**. Després torna a canviar el client, o
-torna a posar l’anterior. Si un tiquet ha de continuar sent un tiquet, tria **Canvia** al compte, o **Passa a
+compte o a **Cobra**, o obre el tiquet o la factura a **Comptes**. Després torna a canviar el client, o
+torna a posar l’anterior. Si has triat **Canvia** a **Cobra**, la caixa torna a **Cobra**. Si un tiquet ha de continuar sent un tiquet, tria **Canvia** al compte, o **Passa a
 factura completa** al tiquet, i després **Fes un tiquet**. Només s’emet l’última tria.
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
@@ -281,7 +281,7 @@ Tria **Fes una factura completa** a **Cobra** o a la finestra del compte que s�
 i després tria **Passa a factura completa**. Llavors cobra el compte com sempre.
 
 Has desat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** sota el nom del client, a **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Un cop imprès, el compte continua sent una factura completa
+tiquet**, o, mentre el compte encara no tingui tiquet ni factura, tria **Fes un tiquet** sota el nom del client, a **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Un cop imprès, el compte continua sent una factura completa
 tret que el tornis a obrir amb **Reobre el compte**. També ho continua sent si ja té un pagament, llevat que sigui un pagament
 parcial amb el seu propi tiquet o factura.
 

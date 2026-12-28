@@ -266,7 +266,7 @@ If the bill has been reopened and its receipt or invoice still stands, **Make it
 **Change customer** issue nothing yet. After you enter the details, the button reads **Use full invoice** or
 **Change customer**, and the till then opens the reopened bill, which stays open. Until it closes, you can
 still put a mistake right: choose **Change** beside the customer, above the buttons that close the bill or on
-**Pay**, or open the receipt or invoice in **Find a bill**. Then change the customer again, or change it back.
+**Pay**, or open the receipt or invoice in **Bills**. Then change the customer again, or change it back. If you chose **Change** on **Pay**, the till goes back to **Pay**.
 If a receipt should stay a receipt, choose **Change** on the bill, or **Make it a full invoice** on the receipt,
 then **Receipt instead**. Only your last choice is issued.
 
@@ -281,7 +281,7 @@ too: choose **Full invoice instead** on **Pay**, or in the window **Bills** open
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
+instead**, or, while the bill has no receipt or invoice yet, choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 

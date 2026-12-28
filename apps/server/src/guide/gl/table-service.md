@@ -301,8 +301,8 @@ Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, **Convé
 **Cambia o cliente** aínda non emiten nada. Despois de introducir os datos, o botón di **Usa a factura
 completa** ou **Cambia o cliente**, e entón ábrese a conta reaberta, que segue aberta. Ata que se
 peche, aínda podes corrixir un erro: escolle **Cambia** xunto ao cliente, enriba dos botóns que pechan a conta
-ou en **Cobra**, ou abre o tícket ou a factura en **Busca unha conta**. Despois cambia outra vez o cliente, ou
-volve poñer o anterior. Se un tícket debe seguir sendo tícket, escolle **Cambia** na conta, ou **Convérteo en
+ou en **Cobra**, ou abre o tícket ou a factura en **Contas**. Despois cambia outra vez o cliente, ou
+volve poñer o anterior. Se escolliches **Cambia** en **Cobra**, vólvese a **Cobra**. Se un tícket debe seguir sendo tícket, escolle **Cambia** na conta, ou **Convérteo en
 factura completa** no tícket, e despois **Usa un tícket**. Só se emite o último que escolliches.
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
@@ -317,7 +317,7 @@ que se abre para esa conta en **Contas**. Logo escolle **Convérteo en factura
 completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
-tícket**, ou escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
+tícket**, ou, mentres a conta aínda non teña tícket nin factura, escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
 conta, seguirá sendo unha factura completa salvo que a abras de novo con **Reabre a conta**.
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.
