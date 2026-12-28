@@ -171,14 +171,13 @@ export async function readFound(
    * sat down to its order, unless `ids` holds that already. */
   async function rowsOf(ids: readonly string[]) {
     if (ids.length === 0) return { waiting: [], ids };
-    const { found, saleIds } = (await bookings?.find(tx, ids)) ?? { found: [], saleIds: [] };
-    const paid = new Set(saleIds);
+    const { found, bookingOf } = (await bookings?.find(tx, ids)) ?? { found: [] };
     const named = new Set(ids);
     const seated = found.flatMap(({ tabId }) => (tabId && !named.has(tabId) ? tabId : []));
     const orders = await tx.all<{ id: string }>(sql`${visitsOf(idSet(seated), idSet([]))}`);
     return {
       waiting: found.filter(({ tabId }) => tabId === null),
-      ids: [...ids.filter((id) => !paid.has(id)), ...orders.map(({ id }) => id)],
+      ids: [...ids.filter((id) => !bookingOf?.has(id)), ...orders.map(({ id }) => id)],
     };
   }
 

@@ -367,6 +367,8 @@ export const basqueRefunds = {
   "bill_refund.approvers_failed": "Ezin izan da irakurri nork onar dezakeen itzulketa.",
   "bill_refund.unconfirmed": "Itzulketak ez du erantzunik jaso. Baliteke gauzatu izana.",
   "refund_payout.no_drawer": "Gailu honek ez du diru-tiraderarik esleituta.",
+  "refund_payout.paid_guests": "Ordaintzaileak: mahaikideak",
+  "refund_payout.paid_booking": "Ordaintzailea: {payer}",
   "refund_payout.pin": "Sartu «Egin itzulketak eskudirutan» baimena duen pertsona baten PINa",
   "bill_refund.done_cash": "Eskudirutan {amount} itzuli da.",
   "bill_refund.done_outside": "Waitronetik kanpo {amount} itzuli da.",

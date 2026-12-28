@@ -1,6 +1,7 @@
 import { html, type LitElement } from "lit";
 import { cashFrom, readRefundDrawer } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { RefundRight } from "../state/bill-state.js";
 import {
   centsToDecimal,
@@ -24,6 +25,13 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 export function cashPayoutRefusal(code: string): string | undefined {
   return code === "drawer.no_printer" ? t("refund_payout.no_drawer") : undefined;
 }
+
+/** Whether the box refuses this device cash for money that was not paid in cash: it has no drawer,
+ * and its profile may not take the money from another. */
+export const withoutDrawer = (
+  equipment: Pick<DeviceEquipment, "drawerPrinterId"> | null | undefined,
+  capabilities: readonly string[],
+): boolean => equipment?.drawerPrinterId === null && !capabilities.includes("open-cash-drawer");
 
 export function refundText(amount: string, method?: RefundDestination["method"]) {
   const key = method === "outside_waitron" ? "bill_refund.record_outside" : "give_back.submit";
@@ -66,8 +74,8 @@ export function refundAmountInvalid(most: string): string {
 /** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
 const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
 
-export function payoutParts(
-  payments: BillPaymentView[],
+export function payoutParts<P extends Pick<BillPaymentView, "id" | "method">>(
+  payments: readonly P[],
   offer: RefundDestination,
   amount = offer.maximum,
   order: "cash-first" | "as-offered" = "cash-first",
@@ -121,9 +129,21 @@ export class RefundDrawer {
   }
 
   attempted = false;
+  /** The cash given back never entered a drawer or a float, so nothing is asked of where it comes
+   * from. */
+  uncounted = false;
+
+  /** Cash the box is told comes from no drawer, without asking staff. */
+  get #undrawn() {
+    return !!this.drawers && (this.uncounted || !this.drawers.length);
+  }
+
+  get #unchosen() {
+    return !!this.drawers && !this.value && !this.#undrawn;
+  }
 
   blocked(attempted = this.attempted) {
-    return this.loading || (!!this.drawers && !this.value && (attempted || this.unavailable));
+    return this.loading || (this.#unchosen && (attempted || this.unavailable));
   }
 
   private focus() {
@@ -148,7 +168,8 @@ export class RefundDrawer {
       const drawers = await api.refundDrawers({ signal: read.signal });
       if (read.signal.aborted) return;
       this.drawers = drawers;
-      if (drawers && !unavailable) this.value = readRefundDrawer(drawers) ?? "";
+      if (drawers && !unavailable)
+        this.value = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
     } catch {
       if (read.signal.aborted) return;
       this.failed = true;
@@ -158,26 +179,29 @@ export class RefundDrawer {
   }
 
   get request() {
-    return this.value ? { drawer: this.value } : {};
+    const drawer = this.#undrawn ? "none" : this.value;
+    return drawer ? { drawer } : {};
   }
 
   get error() {
     if (this.failed) return t("first_read.failed");
-    return this.unavailable && this.drawers === null ? t("give_back.drawer_unavailable") : "";
+    return this.unavailable && !this.loading && !this.drawers?.length
+      ? t("give_back.drawer_unavailable")
+      : "";
   }
 
   valid(api?: DrawerRead) {
     if (this.failed) void this.load(api, this.unavailable);
-    if (this.drawers && !this.value) {
+    if (this.#unchosen) {
       this.attempted = true;
       this.host.requestUpdate();
       this.focus();
     }
-    return this.drawers === null || !!this.value;
+    return this.drawers !== undefined && !this.#unchosen;
   }
 
   field(busy: boolean, attempted = this.attempted) {
-    if (this.drawers === null) return undefined;
+    if (this.drawers === null || this.#undrawn) return undefined;
     if (!this.drawers) return html``;
     return cashFrom({
       locale: currentLocale(),
@@ -186,6 +210,7 @@ export class RefundDrawer {
       busy,
       attempted: attempted || this.unavailable,
       unavailable: this.unavailable,
+      drawersOnly: true,
       choose: (value) => {
         this.value = value;
         this.unavailable = false;

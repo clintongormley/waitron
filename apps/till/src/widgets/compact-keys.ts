@@ -23,21 +23,31 @@ export function compactKeys(host: ReactiveControllerHost): MediaQueryController 
  * ({@link compactKeysOrPhone}), and otherwise as soon as the dialog's body has to scroll to show
  * everything in it, measured from what it holds rather than from a screen size it happens to fit.
  * A dialog can reserve the typing error’s height under the amount so a half-typed value does not
- * move the keys. When the
- * body still scrolls with compact keys, it is scrolled so the keypad's last row ends above the
- * buttons, with as much of the body's padding under it as is left over its heading but never less
- * than a quarter of it, whenever its contents change size. Compact keys do not go back while the
- * window keeps its size; a resized window measures again from full-size keys. In a dialog, choosing
- * from a dropdown or focusing the amount scrolls to the keys again. A form sheet keeps the first
- * rows in view on opening, unless only the space around them is hidden by scrolling to the keys,
- * and scrolls to the keys when the amount or keypad takes focus.
+ * move the keys. When the body still scrolls by more than its padding under the keys, it gives up
+ * that room, then takes tighter spacing (`tight`), which a short screen has from the start. While
+ * it scrolls by more than all its padding, it then takes the tightest (`tightest`).
+ * When it still scrolls, it is scrolled so the keypad's last row ends above the buttons, with as
+ * much of the body's padding under it as is left over its heading but never less than a quarter of
+ * it, whenever its contents change size. No step goes back while the window keeps its size, nor
+ * does the height of what holds the keypad, so a field that goes moves no key; a resized window
+ * measures again from full-size keys. In a dialog, choosing from a dropdown or focusing the amount
+ * scrolls to the keys again. A form sheet keeps the first rows in view on opening, unless only the
+ * space around them is hidden by scrolling to the keys, and scrolls to the keys when the amount or
+ * keypad takes focus.
  */
 export class DialogKeysFit implements ReactiveController {
   readonly #host: LitElement;
   readonly #typingError: () => string | null;
   readonly #sheet: string;
   readonly #screen: MediaQueryController;
-  #compact = false;
+  readonly #short: MediaQueryController;
+  /** What the window has given up to fit: 1 full-size keys, 2 the typing error's room, 3 and 4
+   * spacing. */
+  #given = 0;
+  /** The element whose height is held, so content leaving it moves no key. */
+  #held: HTMLElement | null = null;
+  /** The least space left under the keys while `#held` is set. */
+  #gap = Infinity;
   #dialog: LitElement | null = null;
   #scroller: HTMLElement | null = null;
   /** The dialog's children being watched: what the host draws in it can change. */
@@ -61,8 +71,9 @@ export class DialogKeysFit implements ReactiveController {
     if ((target as Element).localName === "wt-combobox") this.#scheduleFit();
   };
   readonly #windowResized = () => {
-    if (!this.#compact) return;
-    this.#compact = false;
+    this.#release();
+    if (this.#given === 0) return;
+    this.#given = 0;
     this.#host.requestUpdate();
   };
 
@@ -77,11 +88,25 @@ export class DialogKeysFit implements ReactiveController {
     this.#sheet = sheet;
     this.#typingError = typingError;
     this.#screen = compactKeysOrPhone(host);
+    this.#short = compactKeys(host);
     host.addController(this);
   }
 
+  get #step(): number {
+    return Math.max(this.#given, this.#short.matches ? 3 : this.#screen.matches ? 1 : 0);
+  }
+
   get compactKeys(): boolean {
-    return this.#screen.matches || this.#compact;
+    return this.#step > 0;
+  }
+
+  /** Whether the window draws tighter spacing: `bill-refund-compact.ts`. */
+  get tight(): boolean {
+    return this.#step > 2;
+  }
+
+  get tightest(): boolean {
+    return this.#step > 3;
   }
 
   hostConnected(): void {
@@ -100,6 +125,7 @@ export class DialogKeysFit implements ReactiveController {
 
   hostUpdated(): void {
     this.#watch(this.#host.renderRoot.querySelector<LitElement>(this.#sheet));
+    if (this.#pad() === null) this.#release();
     if (this.#scroller !== null) this.#watchContents();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }
@@ -109,9 +135,13 @@ export class DialogKeysFit implements ReactiveController {
     this.#observer.disconnect();
     cancelAnimationFrame(this.#frame);
     this.#dialog = dialog;
+    this.#release();
     this.#scroller = null;
     this.#contents.clear();
-    if (dialog === null) return;
+    if (dialog === null) {
+      this.#given = 0;
+      return;
+    }
     void dialog.updateComplete.then(() => {
       if (dialog !== this.#dialog) return;
       this.#scroller = dialog.shadowRoot!.querySelector<HTMLElement>("[part=body], [part=rows]")!;
@@ -138,17 +168,21 @@ export class DialogKeysFit implements ReactiveController {
     // The field's width, and so where its error wraps, can change with the window.
     this.#keepErrorRoom();
     const scroller = this.#scroller;
-    if (scroller === null || scroller.scrollHeight <= scroller.clientHeight) return;
-    if (!this.compactKeys) {
-      this.#compact = true;
-      this.#host.requestUpdate();
-      return;
-    }
-    const pad = this.#host.renderRoot.querySelector("till-numeric-pad");
-    if (pad === null) return;
+    if (scroller === null) return;
+    const pad = this.#pad();
     const style = getComputedStyle(scroller);
     const padding = [style.paddingBlockStart, style.paddingBlockEnd].map(parseFloat);
     const overflow = scroller.scrollHeight - scroller.clientHeight;
+    const step = this.#step;
+    const spare = step === 0 ? 0 : step < 3 ? padding[1]! : padding[0]! + padding[1]!;
+    if (step < 4 && overflow > spare) {
+      this.#given = step + 1;
+      this.#release();
+      this.#host.requestUpdate();
+      this.#scheduleFit();
+      return;
+    }
+    if (pad === null) return;
     if (
       overflow > padding[0]! + padding[1]! &&
       this.#dialog?.localName === "wt-step-sheet" &&
@@ -157,10 +191,23 @@ export class DialogKeysFit implements ReactiveController {
     )
       return;
     const shared = Math.min(padding[1]!, (padding[0]! + padding[1]! - overflow) / 2);
-    const gap = Math.max(padding[1]! / 4, shared);
+    if (overflow > 0) this.#gap = Math.min(this.#gap, Math.max(padding[1]! / 4, shared));
+    const gap = overflow > 0 ? this.#gap : padding[1]!;
+    this.#held = pad.parentElement!;
+    this.#held.style.minBlockSize = `${this.#held.offsetHeight - overflow + padding[1]! - gap}px`;
     const below =
       pad.getBoundingClientRect().bottom + gap - scroller.getBoundingClientRect().bottom;
     if (below !== 0) scroller.scrollTop += below;
+  }
+
+  #release(): void {
+    this.#held?.style.removeProperty("min-block-size");
+    this.#held = null;
+    this.#gap = Infinity;
+  }
+
+  #pad(): HTMLElement | null {
+    return this.#host.renderRoot.querySelector("till-numeric-pad");
   }
 
   #amount(): WtPriceInput | null {
@@ -171,7 +218,7 @@ export class DialogKeysFit implements ReactiveController {
   #keepErrorRoom(): void {
     const amount = this.#amount();
     if (amount === null) return;
-    const typing = this.#typingError();
+    const typing = this.#step < 2 ? this.#typingError() : null;
     if (typing === null) {
       amount.style.removeProperty("margin-block-end");
       return;

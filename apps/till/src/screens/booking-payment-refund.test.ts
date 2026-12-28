@@ -66,11 +66,14 @@ async function openRefund(
     permissions = ["payment.take", "sale.refund"],
     refuse,
     takesCash = true,
+    drawer,
     outside,
   }: {
     permissions?: string[];
     refuse?: { code: string; status: number };
     takesCash?: boolean;
+    /** The till's own drawer, null for none; `mayOpen` lets it take cash from another's. */
+    drawer?: { drawerPrinterId: string | null; mayOpen?: true };
     /** What the box offers Outside Waitron, beside Cash. */
     outside?: { paymentId: string; amount: string }[];
   } = {},
@@ -150,9 +153,12 @@ async function openRefund(
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...orderTakingTill,
-      capabilities: orderTakingTill.capabilities.filter((c) => takesCash || c !== "take-cash"),
+      capabilities: [
+        ...orderTakingTill.capabilities.filter((c) => takesCash || c !== "take-cash"),
+        ...(drawer?.mayOpen ? ["open-cash-drawer"] : []),
+      ],
     }),
-    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], ...drawer }),
     getPartyBills: vi.fn(async () => [bill()]),
     getBillBalance: vi.fn(async () => balance()),
     listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
@@ -262,6 +268,24 @@ it("asks for a PIN with Give cash refunds before any of it goes back", async () 
     expect(request.override).toEqual({ personId: "m-1", pin: "1234" });
 });
 
+it("keeps a booking's name once the guest's part has gone back", async () => {
+  const shares = [
+    { paymentId: "guest", amount: "2.00" },
+    { paymentId: "booking", amount: "8.00" },
+  ];
+  const { el, api, sent } = await openRefund([booked({ payer: "Ana" }), guestCash], shares);
+  const answer = vi.mocked(api.refundBillPayment).getMockImplementation()!;
+  vi.mocked(api.refundBillPayment).mockImplementation(async (...args) => {
+    if (sent().length === 2) return new Promise<never>(() => {});
+    const { refund, balance } = await answer(...args);
+    const payments = balance.payments.map((paid) => ({ ...paid, payer: undefined }));
+    return { refund, balance: { ...balance, payments }, replayed: false };
+  });
+  await pressRefund(el);
+  await expect.poll(sent).toHaveLength(2);
+  expect(sheet(el)!.overpaid!.payments.map(({ payer }) => payer)).toEqual(["Ana"]);
+});
+
 describe("outside Waitron", () => {
   const two = [
     { paymentId: "booking", amount: "6.00" },
@@ -298,6 +322,22 @@ describe("outside Waitron", () => {
       ]);
     },
   );
+
+  it("needs Give cash refunds for a guest's own cash", async () => {
+    const share = [{ paymentId: "guest", amount: "2.00" }];
+    const { el, sent } = await openRefund([guestCash], share, {
+      outside: share,
+      permissions: ["payment.take"],
+    });
+    way(el)!.click();
+    await flush(el);
+    await pressRefund(el);
+    const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    await expect
+      .poll(() => approval()?.reason)
+      .toBe("Enter a PIN with Give cash refunds permission");
+    expect(sent()).toEqual([]);
+  });
 
   it("asks for a PIN, then sends the same request again when the connection drops", async () => {
     const { el, api, refundBillPayment } = await openRefund(payments, inCash, {
@@ -340,6 +380,18 @@ it("says so when the device has no cash drawer", async () => {
   await expect
     .poll(() => sheet(el)!.shadowRoot!.querySelector("wt-form-actions")!.error)
     .toBe("This device has no cash drawer assigned.");
+});
+
+it.each([
+  [{ drawerPrinterId: null }, true],
+  [{ drawerPrinterId: null, mayOpen: true as const }, false],
+  [{ drawerPrinterId: "bar" }, false],
+])("on a till with %o, greys Cash back for a card: %s", async (drawer, greyed) => {
+  const { el } = await openRefund([guestCard], [{ paymentId: "guest-card", amount: "2.00" }], {
+    drawer,
+  });
+  const cash = sheet(el)!.shadowRoot!.querySelector('[data-way="cash"]');
+  expect(cash?.hasAttribute("disabled") ?? false).toBe(greyed);
 });
 
 describe("in the payments of an unpaid bill", () => {

@@ -39,6 +39,18 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "Paid by guests", "Paid by {payer}"],
+  ["es-ES", "Pagado por los comensales", "Pagado por {payer}"],
+  ["ca-ES", "Pagat pels comensals", "Pagat per {payer}"],
+  ["ca-ES-valencia", "Pagat pels comensals", "Pagat per {payer}"],
+  ["gl-ES", "Pagado polos comensais", "Pagado por {payer}"],
+  ["eu-ES", "Ordaintzaileak: mahaikideak", "Ordaintzailea: {payer}"],
+])("says whose money goes back in %s", (locale, guests, booking) => {
+  expect(t("refund_payout.paid_guests", locale)).toBe(guests);
+  expect(t("refund_payout.paid_booking", locale)).toBe(booking);
+});
+
+it.each([
   [
     "en-GB",
     "Record {amount} refunded",

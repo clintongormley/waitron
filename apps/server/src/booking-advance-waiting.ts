@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { partyTables, type Transaction } from "@waitron/db";
-import type { BookingPayments, WaitingBookingPayment } from "@waitron/module";
+import type { BookingPayments, CustomerBookings, WaitingBookingPayment } from "@waitron/module";
 import type { Decimal } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
@@ -105,6 +105,27 @@ export async function readWaitingBookingPayments(
     ...views.filter((view) => view.atThisTable),
     ...views.filter((view) => !view.atThisTable),
   ];
+}
+
+/** Who made each of the bookings' payments `saleIds`, named as Pay does, by its sale; one whose
+ * document has no customer has an entry only with `customers`. */
+export async function bookingPayers(
+  tx: Transaction,
+  saleIds: readonly string[],
+  customers: CustomerBookings | undefined,
+): Promise<Map<string, string>> {
+  const payers = new Map<string, string>();
+  if (saleIds.length === 0) return payers;
+  const documents = await currentDocuments(tx, saleIds);
+  const unnamed = saleIds.filter((id) => documents.get(id)!.customer === null);
+  const booked = unnamed.length ? await customers?.find(tx, unnamed) : undefined;
+  for (const id of saleIds) {
+    const payer =
+      documents.get(id)!.customer ??
+      booked?.found.find((booking) => booking.id === booked.bookingOf.get(id))?.contactName;
+    if (payer !== undefined) payers.set(id, payer);
+  }
+  return payers;
 }
 
 /** Whether a booking's payment waits at `now` for a booking at one of party `partyId`'s tables. */

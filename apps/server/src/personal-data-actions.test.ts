@@ -135,7 +135,7 @@ async function seedTenderRefund(
     requestedBy: string;
     authorizedBy: string;
     attestedBy?: string;
-    method: "cash" | "card";
+    method: "cash" | "card" | "outside_waitron";
     manual?: boolean;
     state: "pending" | "completed";
     createdAt: string;
@@ -220,11 +220,12 @@ async function seedBillRefund(
     requestedBy: string;
     authorizedBy: string;
     attestedBy?: string;
+    method?: "outside_waitron";
     createdAt: string;
   },
 ): Promise<void> {
   const [payment] = await db.select().from(billPayments).where(eq(billPayments.id, billPaymentId));
-  const method = payment!.method;
+  const method = row.method ?? payment!.method;
   if (method === "booking_advance")
     throw new Error("fixture: this helper does not write a booking payment's refund");
   await db.insert(refunds).values({
@@ -1105,6 +1106,26 @@ describe("actionsPersonalData", () => {
       for (const spy of reads) spy.mockRestore();
       lock.mockRestore();
     }
+  });
+
+  it("says a refund went back outside Waitron, not how the guest paid", async () => {
+    const { db } = suite;
+    const grace = "00000000-0000-4000-8000-0000000000e4";
+    await seedPerson(db, { id: grace, displayName: "Grace" });
+    const row = {
+      ...{ appliedAmount: 500, tipAmount: 0, requestedBy: grace, authorizedBy: grace },
+      ...{ method: "outside_waitron" as const, createdAt: "2026-10-20T13:00:00.000Z" },
+    };
+    const sale = await seedSale(db, place, { code: "TA", number: 50, total: 500, method: "cash" });
+    const paid = { method: "card" as const, applied: 500, requestedBy: grace };
+    const { billPaymentId } = await seedBillPayment(db, place, paid);
+    const id = "00000000-0000-4000-8000-00000000c001";
+    await seedTenderRefund(db, place, sale, { ...row, id, state: "completed" });
+    await seedBillRefund(db, place, billPaymentId, { ...row, id: id.replace("c001", "c002") });
+    expect(JSON.parse(await text(grace)).refunds).toMatchObject([
+      { kind: "sale", method: "outside Waitron" },
+      { kind: "bill_payment", method: "outside Waitron" },
+    ]);
   });
 });
 

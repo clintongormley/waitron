@@ -116,6 +116,7 @@ drawer stays shut.
 While you have a float, keep the cash you take from guests, including on a till. **More** on any
 device shows what you should hold. To get more change, choose **Add to float** on a till. If you
 refund a payment taken into a float, give the guest the cash from a till's drawer.
+Cash you give back from your float is not **Outside Waitron**: refund it on a till with a drawer.
 
 Before leaving, choose **Settle** on a till. Count the cash you hold, put it in the drawer and
 choose **Save the count**. Check the difference and use **Count again** once if you need to. Choose
@@ -358,7 +359,7 @@ This searches all dates. Open the **Tip** row to see who kept it and when.
 Choose **Refund** to see where the money can go. To refund less, type a smaller amount in **Amount to refund**.
 When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.
 If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash or up to €2 to the card.
-A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day.
+A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day. So does **Outside Waitron**, for a tip you send back yourself.
 The original tip and the refund both stay in the history.
 
 Open an **Overpaid** row to refund the extra or keep it all as a tip.
@@ -561,6 +562,9 @@ the **Reason** from the list. A reason that needs a note, such as **Other**, ask
 and the note is recorded as the reason.
 
 When available, **Cash** is already selected. Choose the card to refund the card instead.
+Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
+then reads, for example, **Record €10.00 refunded**. Waitron only records the refund, and no drawer
+opens. You need **Give cash refunds**, or the PIN of someone who has it.
 
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
@@ -571,8 +575,8 @@ When you see **Cash from**, choose the drawer you’ll take the money from. It o
 expected cash falls by the full refund, even if the guest paid by card.
 If the printer for the drawer you choose is switched off, the drawer can open when you switch it back on.
 Your browser remembers the
-last drawer you used. If the money comes from elsewhere, choose **Not from a drawer**. Cash taken
-into a waiter’s float can only be refunded from a drawer.
+last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of
+**Cash**. Cash taken into a waiter’s float can be refunded in cash only from a drawer.
 
 Choose **Refund** with the amount shown. If you cannot approve refunds yourself, a supervisor or
 manager enters their PIN.
@@ -2353,7 +2357,9 @@ paid, choose **Refund** beside the payment in **Pay**: it opens the payment's ow
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid
-themselves goes back first. **Outside Waitron** refunds only what was paid for the booking.
+themselves goes back first. On a reopened bill, **Outside Waitron** refunds what was paid for the
+booking while any of it is left. When the choices would refund different people's money, each one says
+whose, for example **Paid by Acme SL**.
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.
@@ -2374,7 +2380,7 @@ cash refunds**; if you do not have it, choose someone who does and ask them to e
 Waitron corrects the payment's own receipt or invoice, issues the bill's invoice and closes the
 bill. A bill that still holds dishes not yet sent to the kitchen stays open. If you refund in cash,
 hand the money over.
-When you see **Cash from**, choose the drawer you’ll take the money from, or **Not from a drawer**.
+When you see **Cash from**, choose the drawer you’ll take the money from.
 What the guests paid themselves is not refunded. You can
 do this while another bill of the same party is open.
 

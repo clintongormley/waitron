@@ -131,6 +131,11 @@ describe("A737 post-invoice refund integration", () => {
   }
   const appCapabilities = (el: TillApp) =>
     (el as unknown as { capabilities: readonly string[] }).capabilities;
+  it("tells Find a bill which drawer the device has", async () => {
+    const equipment = { roles: [], drawerPrinterId: null };
+    const { view } = await open({ getDeviceEquipment: vi.fn().mockResolvedValue(equipment) });
+    await expect.poll(() => view.equipment).toMatchObject(equipment);
+  });
   describe("Give money back", () => {
     it("checks a pending day-close refund again and explains a disabled cash offer", async () => {
       const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };

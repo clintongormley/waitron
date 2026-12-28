@@ -47,6 +47,7 @@ export function billMoneyWords(locale: string) {
         "find_page.includes_tip": "Incluye {amount} de propina",
         "find_page.tip_card": "Propina devuelta a la tarjeta",
         "find_page.tip_cash": "Propina devuelta en efectivo",
+        "find_page.tip_outside": "Propina devuelta fuera de Waitron",
         "find_page.tip_digits": "Propina devuelta a la tarjeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "tender.card": "Tarjeta",
@@ -117,6 +118,7 @@ export function billMoneyWords(locale: string) {
         "find_page.includes_tip": "Inclou {amount} de propina",
         "find_page.tip_card": "Propina retornada a la targeta",
         "find_page.tip_cash": "Propina retornada en efectiu",
+        "find_page.tip_outside": "Propina retornada fora de Waitron",
         "find_page.tip_digits": "Propina retornada a la targeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "tender.card": "Targeta",
@@ -201,6 +203,7 @@ export function billMoneyWords(locale: string) {
         "find_page.includes_tip": "Inclúe {amount} de propina",
         "find_page.tip_card": "Propina devolta á tarxeta",
         "find_page.tip_cash": "Propina devolta en efectivo",
+        "find_page.tip_outside": "Propina devolta fóra de Waitron",
         "find_page.tip_digits": "Propina devolta á tarxeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "tender.card": "Tarxeta",
@@ -266,6 +269,7 @@ export function billMoneyWords(locale: string) {
         "find_page.includes_tip": "{amount} eskupekoa barne",
         "find_page.tip_card": "Eskupekoa txartelera itzulita",
         "find_page.tip_cash": "Eskupekoa eskudirutan itzulita",
+        "find_page.tip_outside": "Eskupekoa Waitronetik kanpo itzulita",
         "find_page.tip_digits": "Eskupekoa {card} txartelera itzulita",
         "find_page.tip_kept": "{amount} eskupeko gisa utzita",
         "tender.card": "Txartela",
@@ -330,6 +334,7 @@ export function billMoneyWords(locale: string) {
         "find_page.includes_tip": "Includes {amount} tip",
         "find_page.tip_card": "Tip refunded to the card",
         "find_page.tip_cash": "Tip refunded in cash",
+        "find_page.tip_outside": "Tip refunded outside Waitron",
         "find_page.tip_digits": "Tip refunded to card {card}",
         "find_page.tip_kept": "{amount} kept as tip",
         "tender.card": "Card",
@@ -360,15 +365,15 @@ export function fill(text: string, values: Record<string, string>): string {
 export const billSettlementMessages = {
   "waiter_float.refund_at_till": {
     "eu-ES":
-      "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua tiradera batetik bakarrik itzul daiteke.",
-    en: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
-    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero solo se puede devolver desde un cajón.",
+      "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua eskudirutan tiradera batetik bakarrik itzul daiteke.",
+    en: "This refund was not made: cash taken into a waiter’s float can be refunded in cash only from a drawer.",
+    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero se puede devolver en efectivo solo desde un cajón.",
     "ca-ES":
-      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer es poden retornar en efectiu només des d’un calaix.",
     "ca-ES-valencia":
-      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer es poden retornar en efectiu només des d’un calaix.",
     "gl-ES":
-      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un caixón.",
+      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro pódense devolver en efectivo só desde un caixón.",
   },
   "bill.not_overpaid": {
     "eu-ES": "Kontu honetan ez da guztizkoa baino gehiago ordaindu.",

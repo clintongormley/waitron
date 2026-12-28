@@ -135,7 +135,7 @@ export const wayLinesStyles = css`
   }
 
   [data-how] wt-choice-tile::part(button) {
-    padding-block: var(--wt-space-2);
+    padding-block: calc(var(--wt-space-2) - var(--wt-choice-border-width));
   }
 
   [data-how] wt-choice-tile::part(hint) {

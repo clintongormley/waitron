@@ -123,9 +123,9 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
   const { bookingAdvances: core } = fakeCore({ nodeId: randomUUID() });
   await inTx(async (tx) => {
     const ids = [unpaid, paid, sales[1]!, randomUUID()];
-    const { found, saleIds } = await BOOKINGS_CUSTOMERS.find(tx, ids);
+    const { found, bookingOf } = await BOOKINGS_CUSTOMERS.find(tx, ids);
     expect(found.map(({ id }) => id)).toEqual([paid, unpaid]);
-    expect(saleIds).toEqual([sales[1]]);
+    expect(bookingOf).toEqual(new Map([[sales[1], paid]]));
     const given = await BOOKINGS_CUSTOMERS.withPayments(tx, found, core);
     expect(given.map(({ payments }) => payments.map(({ purpose }) => purpose))).toEqual([
       ["deposit", "advance"],
@@ -136,9 +136,9 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
     );
     expect(await BOOKINGS_CUSTOMERS.find(tx, [sales[0]!])).toMatchObject({
       found: [{ id: paid }],
-      saleIds: [sales[0]],
+      bookingOf: new Map([[sales[0], paid]]),
     });
-    expect(await BOOKINGS_CUSTOMERS.find(tx, [])).toEqual({ found: [], saleIds: [] });
+    expect(await BOOKINGS_CUSTOMERS.find(tx, [])).toEqual({ found: [], bookingOf: new Map() });
   });
 });
 

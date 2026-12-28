@@ -206,6 +206,7 @@ interface RefundAsk {
   tip?: string;
   manualConfirmed?: boolean;
   cashInstead?: boolean;
+  outside?: true;
   withoutPin?: boolean;
   override?: { personId: string; pin: string };
   app?: Hono;
@@ -233,6 +234,7 @@ async function refund(billId: string, paymentId: string, ask: RefundAsk) {
         : { override: ask.override ?? { personId: venue.adminId, pin: "1234" } }),
       ...(ask.manualConfirmed === undefined ? {} : { manualConfirmed: ask.manualConfirmed }),
       ...(ask.cashInstead === undefined ? {} : { cashInstead: ask.cashInstead }),
+      ...(ask.outside && { outside: true }),
     },
   );
   return {
@@ -401,32 +403,57 @@ const otherPhonePayments = (billId: string) =>
         .payments,
   );
 
-it("keeps the tip private when the provider already returned the whole payment", async () => {
-  const billId = await bill("Octopus", "Croquettes");
-  const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
-  returnedByProvider("12.50");
-  expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
-    json: { refund: { state: "failed", returned: "12.50" } },
-  });
-  await inTx(venue, async (tx) => {
-    const balance = await readBillBalance(tx, billId, { now: null });
-    for (const [viewer, tip] of [
-      ["collection", "2.50"],
-      [{}, "0.00"],
-    ] as const) {
-      expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
-        tips: "0.00",
-        payments: [
-          {
-            applied: "10.00",
-            tip,
-            refunds: [{ state: "completed", appliedAmount: "10.00", tipAmount: tip }],
-          },
-        ],
-      });
-    }
-  });
-});
+it.each<{
+  earlier: string;
+  way?: Partial<RefundAsk>;
+  method?: string;
+  left: string;
+  tips: string;
+}>([
+  { earlier: "none", left: "2.50", tips: "0.00" },
+  { earlier: "to the card", way: {}, left: "1.50", tips: "0.00" },
+  { earlier: "in cash", way: { cashInstead: true }, method: "cash", left: "2.50", tips: "-1.00" },
+  {
+    earlier: "outside Waitron",
+    way: { outside: true },
+    method: "outside_waitron",
+    left: "2.50",
+    tips: "-1.00",
+  },
+])(
+  "keeps the tip private when the provider already returned the whole payment (earlier €1.00 tip refund: $earlier)",
+  async ({ way, method, left, tips }) => {
+    // An open bill refuses part of an ordinary tip on its own.
+    const billId = way
+      ? (await seatedWith(venue, "Croquettes")).tabId
+      : await bill("Octopus", "Croquettes");
+    const card = await pay(billId, "card", "10.00", venue.cookie, "2.50");
+    const tipBack = { applied: "0.00", tip: "1.00", ...way };
+    if (way) expect((await refund(billId, card.id, tipBack)).answer).toMatchObject({ status: 200 });
+    returnedByProvider("12.50");
+    expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
+      json: { refund: { state: "failed", returned: left === "1.50" ? "11.50" : "12.50" } },
+    });
+    await inTx(venue, async (tx) => {
+      const balance = await readBillBalance(tx, billId, { now: null });
+      for (const [viewer, tip, tipAmount, total, first] of [
+        ["collection", "2.50", left, tips, way ? [{ tipAmount: "1.00", method }] : []],
+        [{}, "0.00", "0.00", "0.00", []],
+      ] as const) {
+        expect((await guestHistory(tx, balance, viewer)).history).toMatchObject({
+          tips: total,
+          payments: [
+            {
+              applied: "10.00",
+              tip,
+              refunds: [...first, { state: "completed", appliedAmount: "10.00", tipAmount }],
+            },
+          ],
+        });
+      }
+    });
+  },
+);
 
 it("says SumUp already returned an open bill's payment, on the press and on its repeat", async () => {
   const billId = await bill("Octopus", "Croquettes");
@@ -500,6 +527,21 @@ describe("cash on a bill's payment SumUp already returned, for no receipt or for
     expect(answer).toMatchObject(refusal("10.00"));
     expect(await saved()).toEqual(before);
   });
+
+  it.each(["open", "paid"])(
+    "refuses it outside Waitron too on an %s bill, saving nothing",
+    async (at) => {
+      const { billId, a } = await openWithOneReturned();
+      if (at === "paid") {
+        await pay(billId, "cash", "10.00");
+        expect(await statusOf(venue, billId)).toBe("settled");
+      }
+      const before = await saved();
+      const { answer } = await refund(billId, a, { applied: "4.00", outside: true });
+      expect(answer).toMatchObject(refusal("10.00"));
+      expect(await saved()).toEqual(before);
+    },
+  );
 
   it("still asks SumUp again by card", async () => {
     const { billId, a } = await openWithOneReturned();
@@ -590,7 +632,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
   }
   const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const offer = (
-    method: "cash" | "card",
+    method: "cash" | "card" | "outside_waitron",
     maximum: string,
     source: { paymentId: string } | { shares: { paymentId: string; amount: string }[] },
   ) => ({ method, ...source, maximum, available: true, reason: null });
@@ -618,12 +660,20 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
       { paymentId: b, amount: "1.00" },
     ];
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "9.00", { shares }), ...cards],
+      overpaid: [
+        offer("cash", "9.00", { shares }),
+        ...cards,
+        offer("outside_waitron", "9.00", { shares }),
+      ],
       keptTip: [],
     });
     await seeReturned(billId, a, "8.00", { ...till, applied: "8.00" });
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "1.00", { paymentId: b }), ...cards],
+      overpaid: [
+        offer("cash", "1.00", { paymentId: b }),
+        ...cards,
+        offer("outside_waitron", "1.00", { paymentId: b }),
+      ],
       keptTip: [],
     });
 
@@ -640,7 +690,11 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
     expect(await drawers()).toBe(before + 1);
 
     expect(await offersOf(billId)).toEqual({
-      overpaid: [offer("cash", "8.00", { paymentId: a }), cards[0]],
+      overpaid: [
+        offer("cash", "8.00", { paymentId: a }),
+        cards[0],
+        offer("outside_waitron", "8.00", { paymentId: a }),
+      ],
       keptTip: [],
     });
     expect(
@@ -664,6 +718,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
         offer("cash", "8.00", { paymentId: a }),
         offer("card", "8.00", { paymentId: a }),
         offer("card", "1.00", { paymentId: b }),
+        offer("outside_waitron", "8.00", { paymentId: a }),
       ],
       keptTip: [],
     });
@@ -746,6 +801,7 @@ describe("combined cash on a bill when SumUp already returned one of its cards",
         offer("cash", "1.00", { paymentId: b }),
         offer("card", "8.00", { paymentId: a }),
         offer("card", "1.00", { paymentId: b }),
+        offer("outside_waitron", "1.00", { paymentId: b }),
       ],
     });
     const before = await drawers();
@@ -2033,6 +2089,33 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
       .where(atDrawer);
   }
 });
+
+it.each(["cash", "card", "manual-card"] as const)(
+  "stores nothing when Orders asks for a %s payment outside Waitron",
+  async (method) => {
+    const { billId, card, closedAt } = await dayCloseExcess(method);
+    const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+    for (const drawer of [{}, { drawer: "none", balanceSeen: "5.00" }])
+      expect(
+        await send(
+          app,
+          managerCookie,
+          "POST",
+          `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+          {
+            submissionId: randomUUID(),
+            overpaid: true,
+            appliedAmount: "5.00",
+            tipAmount: "0.00",
+            reason: REASON,
+            outside: true,
+            ...drawer,
+          },
+        ),
+      ).toMatchObject({ status: 422, json: { code: "bill.refund_unsupported" } });
+    expect(await refundRowsOf(card.id)).toEqual([]);
+  },
+);
 
 it("returns only the kept part of a card tip from Orders, even after a retry", async () => {
   const { billId, card, closedAt } = await dayCloseExcess("card", "6.00");

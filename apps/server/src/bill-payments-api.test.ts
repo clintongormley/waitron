@@ -5373,6 +5373,10 @@ describe("a bill refund (design §6)", () => {
       [{ ...good, cashInstead: "yes" }, "cashInstead"],
       [{ ...good, outside: "yes" }, "outside"],
       [{ ...good, outside: true, split: "yes" }, "split"],
+      [{ ...good, outside: true, split: true }, "split"],
+      [{ ...good, outside: true, split: true, keptTip: true }, "split"],
+      [{ ...good, outside: true, split: true, overpaid: true, tipAmount: "0.01" }, "split"],
+      [{ ...good, outside: true, split: true, overpaid: true, keptTip: true }, "split"],
     ];
     for (const [body, field] of cases) {
       const refused = await request("POST", path, body);

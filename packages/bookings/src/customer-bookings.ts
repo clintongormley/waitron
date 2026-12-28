@@ -20,7 +20,7 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     const named = oneOf([...ids, ...paid.map(({ booking }) => booking)]);
     return {
       found: await bookingsWhere(tx, sql`${bookings.id} in ${named}`),
-      saleIds: paid.map(({ sale }) => sale),
+      bookingOf: new Map(paid.map(({ sale, booking }) => [sale, booking])),
     };
   },
   async upcoming(tx, ids, from) {

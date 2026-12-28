@@ -20,6 +20,8 @@ import type { RefundSubmission } from "../state/bill-payment.js";
 import { giveBackStyles } from "../widgets/give-back-styles.js";
 import { type RefundEnding } from "../widgets/give-back-result.js";
 import { historyStyles } from "../widgets/bill-pay-dialog-styles.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { withoutDrawer } from "../widgets/refund-payout.js";
 import { tipActionStyles, tipSheet, TipRefund } from "./find-tip-sheet.js";
 import { stillUnanswered } from "./refund-outcome.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
@@ -187,6 +189,7 @@ export class TillFindBillScreen extends LitElement {
     billRefundCompactStyles,
   ];
   @property({ attribute: false }) capabilities: string[] = [];
+  @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) snapshot?: BillSnapshot;
   readonly #clock = new TickingClock(this, 5000, undefined, {
     startOnConnect: false,
@@ -940,12 +943,12 @@ export class TillFindBillScreen extends LitElement {
       ${
         this.tip
           ? tipSheet(
-              this.tip,
+              { ...this.tip, noDrawer: withoutDrawer(this.equipment, this.capabilities) },
               this.#tipLoading.render(),
               this.capabilities,
               () => this.#closeWindows(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
-              this.#tipKeys.compactKeys,
+              this.#tipKeys,
             )
           : nothing
       }

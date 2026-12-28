@@ -4093,7 +4093,10 @@ describe("an open refund SumUp already made", () => {
 
 it("requires Cash from before paying the rest of an open correction and remembers the drawer", async () => {
   const api = fakeApi();
-  api.refundDrawers.mockResolvedValue([{ id: "bar", name: "Bar" }]);
+  api.refundDrawers.mockResolvedValue([
+    { id: "bar", name: "Bar" },
+    { id: "side", name: "Side" },
+  ]);
   const { el } = await mount(OPEN, api);
   press(el, "refund");
   await el.updateComplete;
@@ -4118,13 +4121,15 @@ it("requires Cash from before paying the rest of an open correction and remember
 it("clears a vanished drawer before retrying an open correction", async () => {
   localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
   const api = fakeApi();
-  api.refundDrawers.mockResolvedValueOnce([{ id: "bar", name: "Bar" }]).mockResolvedValue([]);
+  api.refundDrawers
+    .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+    .mockResolvedValue([{ id: "side", name: "Side" }]);
   api.giveInvoiceCorrectionCash.mockRejectedValueOnce(refused("drawer.assignment_changed"));
   const { el } = await mount(OPEN, api);
   press(el, "refund");
   const drawer = () =>
     root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]");
-  await vi.waitFor(() => expect(drawer()?.options.map((o) => o.value)).toEqual(["none"]));
+  await vi.waitFor(() => expect(drawer()?.options.map((o) => o.value)).toEqual(["side"]));
   expect(drawer()?.value).toBe("");
   expect(drawer()?.error).toBeTruthy();
   await vi.waitFor(() => expect(drawer()?.matches(":focus-within")).toBe(true));

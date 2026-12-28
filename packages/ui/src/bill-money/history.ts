@@ -148,7 +148,7 @@ export function paymentHistory<P extends DisplayPayment>(
       const destination = cash
         ? t(kept ? "find_page.tip_cash" : "find_page.history_cash")
         : refund.method === "outside_waitron"
-          ? t("find_page.history_outside")
+          ? t(kept ? "find_page.tip_outside" : "find_page.history_outside")
           : payment.cardLast4
             ? fill(t(kept ? "find_page.tip_digits" : "find_page.history_digits"), {
                 card: payment.cardLast4,

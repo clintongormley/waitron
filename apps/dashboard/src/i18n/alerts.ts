@@ -61,7 +61,14 @@ export function alertMessage(
         const what = pending
           ? alertWords(refunded ? REFUND_STARTED : PAYMENT_STARTED, { amount }, l)
           : alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
-        const how = t(method === "cash" ? "orders.detail.cash" : "orders.detail.card", l);
+        const how = t(
+          method === "outside_waitron"
+            ? "copied_bills.diff.outside_waitron"
+            : method === "cash"
+              ? "orders.detail.cash"
+              : "orders.detail.card",
+          l,
+        );
         const tip = tipCents
           ? " " + alertWords(INCLUDED_TIP, { tip: centsToDecimal(tipCents) }, l)
           : "";

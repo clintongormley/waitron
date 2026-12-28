@@ -114,7 +114,7 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
       await expect
         .element(page.getByRole("button", { name: t("bill_refund.close") }))
         .toBeVisible();
-      await expect.element(page.getByRole("button", { name: payment })).toBeVisible();
+      await expect.element(page.getByRole("button", { name: payment }).first()).toBeVisible();
     }
     await expectNoA11yViolations(host);
   });

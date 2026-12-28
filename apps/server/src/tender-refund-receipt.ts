@@ -23,6 +23,7 @@ import { readReceiptIssuer } from "./receipt-issuer.js";
 import { formatMoney } from "./receipt-money.js";
 import { toRefundView } from "./bill-balance.js";
 import { toTenderRefundView } from "./tender-refunds.js";
+import type { TenderMethod } from "./find-bill-types.js";
 import type { TenderRefundAcknowledgment } from "./tender-refund-types.js";
 import type { TillSaleResult } from "./till-sale.js";
 import "./errors.js";
@@ -35,7 +36,13 @@ export async function readTenderRefundAcknowledgment(
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
   if (row === undefined) throw new AppError("tender.refund_not_found", { refundId });
-  const method = row.method === "outside_waitron" ? null : row.method;
+  // How the guest paid a booking's payment is not known: it is stored as `other` on its own sale.
+  const methodFor = (paidBy: TenderMethod | "booking_advance") =>
+    paidBy === "other" || paidBy === "booking_advance"
+      ? null
+      : row.method === "outside_waitron"
+        ? paidBy
+        : row.method;
   const hasPrint = async () => {
     const [job] = await tx
       .select({ id: printJobs.id })
@@ -46,7 +53,11 @@ export async function readTenderRefundAcknowledgment(
   };
   if (row.billPaymentId !== null) {
     const [bill] = await tx
-      .select({ workingOrderId: billPayments.workingOrderId, locale: workingOrders.receiptLocale })
+      .select({
+        workingOrderId: billPayments.workingOrderId,
+        paidBy: billPayments.method,
+        locale: workingOrders.receiptLocale,
+      })
       .from(billPayments)
       .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
       .where(eq(billPayments.id, row.billPaymentId));
@@ -56,8 +67,9 @@ export async function readTenderRefundAcknowledgment(
       throw new AppError("tender.refund_unavailable", { tenderId: row.billPaymentId });
     const taxpayer = await readTaxpayer(tx);
     if (taxpayer === null) throw new AppError("tender.refund_not_found", { refundId });
+    const method = methodFor(bill.paidBy);
     const card =
-      row.method === "card" ? await findPaymentByBillPayment(tx, row.billPaymentId) : undefined;
+      method === "card" ? await findPaymentByBillPayment(tx, row.billPaymentId) : undefined;
     const { id, paymentId, state, appliedAmount, tipAmount, createdAt, completedAt } =
       toRefundView(row);
     return {
@@ -111,6 +123,14 @@ export async function readTenderRefundAcknowledgment(
     .select({ customerName: sales.counterpartyLegalName })
     .from(sales)
     .where(eq(sales.id, await latestVersionOf(tx, corrected)));
+  const [paid] = await tx
+    .select({ method: tenders.method, billPaymentId: tenders.billPaymentId })
+    .from(tenders)
+    .where(eq(tenders.id, row.tenderId));
+  const outsideCard =
+    row.method === "outside_waitron" && paid!.billPaymentId !== null
+      ? await findPaymentByBillPayment(tx, paid!.billPaymentId)
+      : undefined;
   const card =
     row.provider === null || row.providerPaymentRef === null
       ? []
@@ -123,10 +143,6 @@ export async function readTenderRefundAcknowledgment(
               eq(payments.paymentRef, row.providerPaymentRef),
             ),
           );
-  const [paid] = await tx
-    .select({ method: tenders.method })
-    .from(tenders)
-    .where(eq(tenders.id, row.tenderId));
   return {
     locale: sale!.sale.locale,
     acknowledgment: {
@@ -135,9 +151,8 @@ export async function readTenderRefundAcknowledgment(
       invoiceNumber: formatInvoiceNumber(sale!.code, sale!.sale.invoiceNumber),
       issuer,
       customerName: latest!.customerName,
-      // Only a booking's payment is stored as `other`.
-      method: paid!.method === "other" ? null : method,
-      last4: card[0]?.last4 ?? null,
+      method: methodFor(paid!.method),
+      last4: card[0]?.last4 ?? outsideCard?.cardLast4 ?? null,
       printQueued: await hasPrint(),
     },
   };

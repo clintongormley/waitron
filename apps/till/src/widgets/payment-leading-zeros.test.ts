@@ -169,6 +169,7 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
       const { el } = await mountWidget<TillBillRefundDialog>("till-bill-refund-dialog", {
         payment,
         reasons: [chargedTooMuch],
+        takesCash: true,
       });
       const asked = capture<RefundAsk>(el, "bill-refund-continue");
       await type(el, "amount", amount);

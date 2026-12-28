@@ -83,6 +83,7 @@ async function mount(over: Partial<TillBillRefundDialog> = {}) {
   const { el } = await mountWidget<TillBillRefundDialog>("till-bill-refund-dialog", {
     payment: paymentOf(),
     reasons,
+    takesCash: (over.payment ?? paymentOf()).method === "cash",
     ...over,
   });
   return el;
@@ -251,7 +252,11 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   const drawerApi = {
     refundDrawers: vi
       .fn()
-      .mockResolvedValueOnce([{ id: "bar", name: "Bar" }])
+      .mockResolvedValueOnce([
+        { id: "bar", name: "Bar" },
+        { id: "side", name: "Side" },
+      ])
+      .mockResolvedValueOnce([{ id: "side", name: "Side" }])
       .mockResolvedValue([]),
   };
   const el = await mount({ takesCash: true, drawerApi });
@@ -275,11 +280,17 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
       root(el)
         .querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=drawer]")
         ?.options.map((o) => o.value),
-    ).toEqual(["none"]),
+    ).toEqual(["side"]),
   );
   expect(drawer().value).toBe("");
   expect(drawer().error).toBeTruthy();
   await vi.waitFor(() => expect(root(el).activeElement).toBe(drawer()));
+  el.refusal = { code: "drawer.assignment_changed" };
+  await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
+  expect(field(el, "drawer")).toBeNull();
+  expect(asks).toHaveLength(1);
+  await click(el, "[data-refund-continue]");
+  expect(asks[1]).toEqual({ ...asks[0], drawer: "none" });
   drawerApi.refundDrawers.mockResolvedValue(null);
   el.refusal = { code: "drawer.assignment_changed" };
   await vi.waitFor(() => expect(actions(el).error).toBe("That drawer is unavailable."));
@@ -293,7 +304,7 @@ it("keeps card refunds available if the drawer list fails and retries on Cash", 
       .fn()
       .mockRejectedValueOnce(new Error())
       .mockRejectedValueOnce(new Error())
-      .mockResolvedValue([]),
+      .mockResolvedValue([{ id: "bar", name: "Bar" }]),
   };
   const el = await mount({ payment: cardWithTip, takesCash: true, drawerApi });
   const asks = capture<RefundAsk>(el, "bill-refund-continue");
@@ -354,7 +365,7 @@ it("clears the float refusal on choosing a drawer", async () => {
   expect(actions(el).error).toBe("");
 });
 
-it("offers an explicit no-drawer choice for cash only", async () => {
+it("asks nothing for cash when no till uses a drawer, and tells the box so", async () => {
   const el = await mount({
     payment: cardWithTip,
     takesCash: true,
@@ -362,10 +373,7 @@ it("offers an explicit no-drawer choice for cash only", async () => {
   });
   const asks = capture<RefundAsk>(el, "bill-refund-continue");
   await choose(el, "twice");
-  const drawer = field(el, "drawer");
-  expect(drawer?.label).toBe("Cash from");
-  drawer!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
-  await el.updateComplete;
+  expect(field(el, "drawer")).toBeNull();
   await click(el, "[data-refund-continue]");
   expect(asks[0]).toMatchObject({ cashInstead: true, drawer: "none" });
   await click(el, '[data-way="pay-1"]');
@@ -384,11 +392,12 @@ it("starts a single card payment on Cash without a PIN hint and asks for cash", 
   expect(choices().map((row) => [row.label, row.selected])).toEqual([
     ["Cash", true],
     ["Card ending 4242", false],
+    ["Outside Waitron", false],
   ]);
   expect(root(el).querySelector("[data-how]")?.getAttribute("aria-label")).toBe("Refund method");
   expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
   await type(el, "amount", "5.00");
-  expect(choices().map((row) => row.hint)).toEqual(["up to €5.00", "up to €5.00"]);
+  expect(choices().map((row) => row.hint)).toEqual(Array(3).fill("up to €5.00"));
   expect(text(button(el, "[data-refund-continue]"))).toBe("Refund €5.00");
   expect(root(el).textContent).not.toContain("will be refunded in cash");
   expect(root(el).textContent).not.toContain("The cash drawer opens.");
@@ -428,23 +437,27 @@ describe("a booking's payment", () => {
     });
     const seen = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "wrong");
-    expect(field(el, "drawer")?.label).toBe("Cash from");
+    await click(el, '[data-way="cash"]');
+    expect(field(el, "drawer")).toMatchObject({ label: "Cash from", value: "bar" });
     const combo = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox[name=drawer]",
     )!;
-    expect(combo.options.map((o) => o.value)).toEqual(["bar", "none"]);
-    field(el, "drawer")!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+    expect(combo.options.map((o) => o.value)).toEqual(["bar"]);
     await click(el, "[data-refund-continue]");
-    expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "none" }]);
+    expect(seen).toMatchObject([{ appliedAmount: "10.00", drawer: "bar" }]);
     expect(seen[0]).not.toHaveProperty("cashInstead");
   });
 
-  it("is named, with Cash as its way back", async () => {
+  it("is named, with Cash as its first way back", async () => {
     const el = await mount({ payment: booking, takesCash: true });
     expect(text(root(el).querySelector("[data-refund-payment] dd"))).toBe("Booking payment");
-    expect([...root(el).querySelectorAll("[data-way]")].map(text)).toEqual(["Cash"]);
+    const ways = [
+      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]"),
+    ];
+    expect(ways.map(({ label }) => label)).toEqual(["Cash", "Outside Waitron"]);
     const seen = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "wrong");
+    await click(el, '[data-way="cash"]');
     await click(el, "[data-refund-continue]");
     expect(seen).toMatchObject([{ appliedAmount: "10.00", tipAmount: "0.00" }]);
     expect(seen[0]).not.toHaveProperty("cashInstead");
@@ -580,13 +593,14 @@ describe("the overpaid refund's main button names only the amount", () => {
       expect(choices().map((row) => [row.label, row.selected])).toEqual([
         ["Cash", true],
         ["Card", false],
+        ["Outside Waitron", false],
       ]);
       expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
       expect(continueText(el)).toBe("Refund €9.50");
       if (method === "card") await click(el, '[data-way="card"]');
       expect(continueText(el)).toBe("Refund €9.50");
       await type(el, "amount", "5.00");
-      expect(choices().map((row) => row.hint)).toEqual(["up to €5.00", "up to €5.00"]);
+      expect(choices().map((row) => row.hint)).toEqual(Array(3).fill("up to €5.00"));
       expect(continueText(el)).toBe("Refund €5.00");
       await click(el, "[data-refund-continue]");
       expect(asks).toEqual([
@@ -600,25 +614,6 @@ describe("the overpaid refund's main button names only the amount", () => {
       ]);
     },
   );
-
-  it("explains why this device cannot give the only refund offered", async () => {
-    const payment = paymentOf();
-    const el = await mount({
-      payment,
-      takesCash: false,
-      suggested: "5.00",
-      overpaid: {
-        excess: "5.00",
-        bill: "Bill",
-        payments: [payment],
-        destinations: [
-          { method: "cash", paymentId: payment.id, maximum: "5.00", available: true, reason: null },
-        ],
-      },
-    });
-    expect(actions(el).error).toBe("This device cannot refund cash.");
-    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
-  });
 
   const booking = paymentOf({
     id: "booking",
@@ -736,6 +731,112 @@ describe("the overpaid refund's main button names only the amount", () => {
       ]);
     },
   );
+
+  const guest = paymentOf({ id: "guest", applied: "5.00" });
+  const acme = { ...booking, payer: "Acme SL", applied: "10.00" };
+  const share = (paymentId: string, amount: string) => ({ paymentId, amount });
+  const offer = (method: "cash" | "card" | "outside_waitron", ...shares: { amount: string }[]) => ({
+    method,
+    available: true,
+    reason: null,
+    maximum: shares.reduce((sum, { amount }) => sum + Number(amount), 0).toFixed(2),
+    ...(shares.length > 1 ? { shares } : shares[0]),
+  });
+  const over = (payments: BillPaymentView[], ...destinations: object[]) =>
+    ({ payments, destinations }) as never;
+  const twoPeople = over(
+    [guest, acme],
+    offer("cash", share("guest", "5.00"), share("booking", "3.00")),
+    offer("outside_waitron", share("booking", "8.00")),
+  );
+  const cashAndCard = over(
+    [guest, card],
+    offer("cash", share("card", "3.00"), share("guest", "5.00")),
+    offer("card", share("card", "3.00")),
+    offer("outside_waitron", share("card", "3.00"), share("guest", "5.00")),
+  );
+  it.each<[string, string, Partial<TillBillRefundDialog>, string[]]>([
+    ["a guest's cash alone", "", { payment: guest }, ["*Cash 5", "Outside Waitron 5"]],
+    [
+      "two people's money",
+      "",
+      { payment: guest, overpaid: twoPeople },
+      ["*Cash 8 Paid by guests · Acme SL", "Outside Waitron 8 Paid by Acme SL"],
+    ],
+    [
+      "the guest's part of it",
+      "4",
+      { payment: guest, overpaid: twoPeople },
+      ["*Cash 4 Paid by guests", "Outside Waitron 4 Paid by Acme SL"],
+    ],
+    [
+      "a card alone with no drawer",
+      "",
+      { payment: card, takesCash: true, noDrawer: true },
+      ["-Cash 30", "This device has no cash drawer assigned.", "*Card 30", "Outside Waitron 30"],
+    ],
+    [
+      "cash and a card with no drawer",
+      "",
+      { payment: guest, noDrawer: true, overpaid: cashAndCard },
+      ["*Cash 5", "Card 3", "Outside Waitron 8"],
+    ],
+    [
+      "a booking's payment alone with no drawer",
+      "",
+      { payment: acme, takesCash: true, noDrawer: true },
+      ["-Cash 20", "This device has no cash drawer assigned.", "*Outside Waitron 20"],
+    ],
+    [
+      "cash and a booking's payment with no drawer",
+      "",
+      { payment: guest, noDrawer: true, overpaid: twoPeople },
+      ["*Cash 5 Paid by guests", "Outside Waitron 8 Paid by Acme SL"],
+    ],
+    [
+      "a booking's payment with no name",
+      "",
+      {
+        payment: guest,
+        overpaid: { ...(twoPeople as object), payments: [guest, booking] } as never,
+      },
+      ["*Cash 8 Paid by guests · Booking payment", "Outside Waitron 8 Booking payment"],
+    ],
+  ])("offers for %s %s", async (_, typed, props, expected) => {
+    const overpaid = props.overpaid && { ...props.overpaid, excess: "8.00", bill: "Bill 1" };
+    const el = await mount({ ...props, overpaid, suggested: overpaid ? "8.00" : null });
+    if (typed) await type(el, "amount", typed);
+    const drawn = [...root(el).querySelectorAll("[data-way], [data-way-reason]")].map((node) => {
+      if (node.localName !== "wt-choice-tile") return text(node);
+      const way = node as HTMLElementTagNameMap["wt-choice-tile"];
+      const mark = way.disabled ? "-" : way.selected ? "*" : "";
+      const most = way.hint.replace(/^up to €|\.00$/g, "");
+      return `${mark}${way.label} ${most} ${text(way)}`.trim();
+    });
+    expect(drawn).toEqual(expected);
+  });
+
+  it("draws whose money it is at 14 px, and keeps each way's height when chosen", async () => {
+    const overpaid = { ...(twoPeople as object), excess: "8.00", bill: "Bill 1" } as never;
+    const el = await mount({ payment: guest, overpaid, suggested: "8.00" });
+    const outside = button(el, '[data-way="outside_waitron"]');
+    const height = outside.getBoundingClientRect().height;
+    const line = getComputedStyle(outside.querySelector("[slot=detail]")!);
+    const label = getComputedStyle(outside.shadowRoot!.querySelector("[part=label]")!);
+    expect([line.fontSize, line.color]).toEqual(["14px", label.color]);
+    await click(el, '[data-way="outside_waitron"]');
+    expect(outside.getBoundingClientRect().height).toBe(height);
+  });
+
+  it("asks nothing for cash that was never counted", async () => {
+    const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };
+    const el = await mount({ payment: { ...guest, uncountedCash: true }, drawerApi });
+    const asks = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "twice");
+    expect(field(el, "drawer")).toBeNull();
+    await click(el, "[data-refund-continue]");
+    expect(asks).toMatchObject([{ drawer: "none" }]);
+  });
 
   it("keeps the amount alone for a cash payment", async () => {
     expect(continueText(await overpaid(paymentOf({ applied: "30.00", tendered: "30.00" })))).toBe(
@@ -1710,13 +1811,66 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(pad.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
   });
 
+  const overpaid = { excess: "8.00", bill: "Bill 1", payments: [cardWithTip] };
+  const cash = paymentOf({ id: "cash" });
+  const acme = paymentOf({ id: "acme", method: "booking_advance", payer: "Acme SL" });
+  const digits = { ...cardWithTip, cardLast4: "3721" };
+  const from = (method: "cash" | "card" | "outside_waitron", paymentId: string) => ({
+    ...{ method, paymentId, maximum: "8.00", available: true, reason: null },
+  });
+  const named = {
+    ...{ ...overpaid, payments: [cash, acme, digits] },
+    destinations: [from("cash", "cash"), from("card", digits.id), from("outside_waitron", "acme")],
+  };
+  it.each([
+    { window: "a payment's", width: 390, height: 640, most: 10, hidden: ["h2"] },
+    { window: "a payment's", width: 390, height: 844, most: 5, hidden: [] },
+    { window: "a payment's", width: 1280, height: 800, most: 0, hidden: [] },
+    { window: "the bill's", width: 390, height: 640, most: 0, hidden: [], overpaid },
+    { window: "the bill's named", width: 390, height: 640, most: 0.5, hidden: [], overpaid: named },
+  ])(
+    "at $width × $height shows $window amount and keys with three ways and Cash from, moved at most $most px by leaving Cash",
+    async ({ width, height, most, hidden, overpaid }) => {
+      if (overpaid === named) setLocale("eu-ES");
+      await usePhoneFont();
+      await pageAt(width, height);
+      const drawerApi = { refundDrawers: async () => [{ id: "bar", name: "Bar" }] };
+      const shown = { takesCash: true, drawerApi, suggested: overpaid ? "8.00" : null };
+      const el = await mount({ payment: cardWithTip, ...shown, overpaid });
+      sizeActionsAsTheTill(el);
+      const sheet = root(el).querySelector("wt-step-sheet");
+      if (sheet) await slidIn(slideOf(sheet).sheet);
+      await expect.poll(() => field(el, "drawer")).not.toBeNull();
+      const pad = root(el).querySelector("till-numeric-pad")!;
+      const dialog = sheet ?? root(el).querySelector("wt-dialog")!;
+      const scroller = dialog.shadowRoot!.querySelector("[part=rows], [part=body]")!;
+      const parts = [scroller.querySelector("h2"), field(el, "reason"), field(el, "amount"), pad];
+      const look = async () => {
+        await settled(el);
+        await settled(el);
+        const view = scroller.getBoundingClientRect();
+        const cut = parts.filter((part) => {
+          const { top, bottom } = part?.getBoundingClientRect() ?? view;
+          return top < view.top - 0.5 || bottom > view.bottom + 0.5;
+        });
+        return { hidden: cut.map((part) => part!.localName), top: pad.getBoundingClientRect().top };
+      };
+      const opened = await look();
+      expect(opened.hidden).toEqual(hidden);
+      pad.shadowRoot!.querySelector<HTMLElement>('[data-key="4"]')!.click();
+      expect(await look()).toEqual(opened);
+      await click(el, '[data-way="outside_waitron"]');
+      expect(Math.abs((await look()).top - opened.top)).toBeLessThanOrEqual(most);
+    },
+  );
+
   it("at 1280 × 800 leaves 8 px between the tip, reason, ways and amount", async () => {
     await pageAt(1280, 800);
     const el = await mount({ payment: cardWithTip, takesCash: true });
     await settled(el);
     const parts = "[data-refund-payment], [name=reason], wt-choice-tile, wt-price-input";
     const boxes = [...root(el).querySelectorAll(parts)].map((e) => e.getBoundingClientRect());
-    expect(boxes.slice(1).map(({ top }, i) => top - boxes[i]!.bottom)).toEqual([8, 8, 8, 8]);
+    expect(boxes.slice(1).map(({ top }, i) => top - boxes[i]!.bottom)).toEqual([8, 8, 8, 8, 8]);
   });
 
   it("keeps the keys still when a smaller amount leaves some of the excess to refund", async () => {

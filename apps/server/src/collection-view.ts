@@ -179,7 +179,7 @@ async function confirmedRefunds(
 ) {
   const row = await tx.get<{ card: number | null; cash: number | null; pending: number }>(sql`
     select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup' and r.state = 'completed') as card,
-      sum(r.applied_amount + r.tip_amount) filter (where r.method = 'cash' and r.state = 'completed') as cash,
+      sum(r.applied_amount + r.tip_amount) filter (where r.method in ('cash', 'outside_waitron') and r.state = 'completed') as cash,
       count(*) filter (where r.state = 'pending') as pending
     from sales s join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id and r.sale_id = s.id

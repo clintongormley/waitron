@@ -1,16 +1,97 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import type { LitElement, TemplateResult } from "lit";
+import { css, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices as sharedChoices } from "@waitron/ui";
+import { refundChoices as sharedChoices, refundMaximum } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { sumOf } from "./give-back-result.js";
+import { cashPayoutRefusal, payoutParts } from "./refund-payout.js";
 
 type Way = RefundDestination["method"];
-type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4">;
+type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4" | "payer" | "uncountedCash">;
+
+export const refundWayStyles = css`
+  [data-how] wt-choice-tile::part(detail) {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+  }
+`;
+
+/** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
+ * guests' and `payments` includes a booking's payment. */
+function whoseMoney(
+  offers: readonly RefundDestination[],
+  payments: readonly Paid[],
+  requested?: string | null,
+) {
+  const names = offers.map((offer) => {
+    const most = refundMaximum(offer.maximum, requested);
+    const from = payoutParts(payments, offer, most, "as-offered").flatMap(
+      ({ payment }) => payment ?? [],
+    );
+    if (!from.length) return "";
+    const booked = from.filter(({ method }) => method === "booking_advance");
+    const all = booked.length === from.length;
+    if (all && !booked.some((paid) => paid.payer)) return t("bill_pay.method_booking");
+    const payer = [
+      ...new Set(booked.map((paid) => paid.payer || t("bill_pay.method_booking"))),
+    ].join(" · ");
+    if (all) return fill(t("refund_payout.paid_booking"), { payer });
+    return [t("refund_payout.paid_guests"), payer].filter(Boolean).join(" · ");
+  });
+  const differ = new Set(names.filter(Boolean)).size > 1;
+  const booked = payments.some(({ method }) => method === "booking_advance");
+  return (offer: RefundDestination) => {
+    const name = names[offers.indexOf(offer)]!;
+    return differ || (booked && name === t("refund_payout.paid_guests")) ? name : "";
+  };
+}
+
+export const uncountedCash = (
+  payments: readonly Paid[],
+  cash: RefundDestination,
+  amount: string,
+): boolean =>
+  payoutParts(payments, cash, amount, "as-offered").every(({ payment }) => payment?.uncountedCash);
+
+/** The ways on a device whose cash back for money that was not paid in cash the box refuses
+ * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
+export function waysWithoutDrawer(
+  offers: readonly RefundDestination[],
+  payments: readonly Paid[],
+): RefundDestination[] {
+  return offers.map((offer) => {
+    if (offer.method !== "cash") return offer;
+    const all = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
+    const shares = all.filter((share) =>
+      payments.some(({ id, method }) => id === share.paymentId && method === "cash"),
+    );
+    if (shares.length === all.length) return offer;
+    if (!shares.length)
+      return { ...offer, available: false, reason: { code: "drawer.no_printer" } };
+    return { ...offer, shares, maximum: sumOf(shares.map(({ amount }) => amount)) };
+  });
+}
+
+/** The way a refund opens on: outside Waitron when a booking's payment, which no till took, goes
+ * back first. */
+export function openingWay(
+  offers: readonly RefundDestination[],
+  payments: readonly Paid[],
+  payment?: Paid,
+): RefundDestination | undefined {
+  const cash = offers.find(({ method }) => method === "cash");
+  const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
+  const first = payments.find((paid) => paid.id === id) ?? payment;
+  const outside =
+    first?.method === "booking_advance" &&
+    offers.find(({ method }) => method === "outside_waitron");
+  return outside || offers.find(({ available }) => available);
+}
 
 export function refundChoices(
   offers: readonly RefundDestination[],
-  payments: readonly Pick<BillPaymentView, "id" | "cardLast4">[],
+  payments: readonly Paid[],
   chosen: string,
   busy: boolean,
   choose: (offer: RefundDestination) => void,
@@ -24,7 +105,8 @@ export function refundChoices(
     choose,
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
-    reason: codeMessage,
+    reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
+    detail: whoseMoney(offers, payments, requested),
   });
 }
 
@@ -36,6 +118,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     private readonly host: Pick<LitElement, "requestUpdate"> & {
       payment: P;
       takesCash: boolean;
+      noDrawer?: boolean;
       busy: boolean;
       overpaid?: {
         payments: readonly P[];
@@ -47,25 +130,20 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   ) {}
 
   get way(): Way {
-    if (this.#way !== "cash" || this.host.takesCash) return this.#way;
-    return this.offers()[0]?.method ?? "cash";
+    if (this.#way !== "cash") return this.#way;
+    return this.offers().find(({ available }) => available)?.method ?? "cash";
   }
   set way(value: Way) {
     this.#way = value;
     this.host.requestUpdate();
   }
 
-  /** Opens where the first payment it draws on came in: no till took a booking's payment. */
+  get #payments(): readonly P[] {
+    return this.host.overpaid?.payments ?? [this.host.payment];
+  }
+
   reset() {
-    const { payment, overpaid } = this.host;
-    const offers = this.offers();
-    const cash = offers.find(({ method }) => method === "cash");
-    const id = cash?.paymentId ?? cash?.shares?.[0]?.paymentId;
-    const first = overpaid?.payments.find((paid) => paid.id === id) ?? payment;
-    const outside =
-      first.method === "booking_advance" &&
-      offers.find(({ method }) => method === "outside_waitron");
-    this.#way = (outside || offers[0])?.method ?? "cash";
+    this.#way = openingWay(this.offers(), this.#payments, this.host.payment)?.method ?? "cash";
   }
 
   /** What this device may offer; `most` is each way's limit where the box names no ways. */
@@ -75,11 +153,12 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     const own: Way[] = [
       "cash",
       ...(payment.method === "card" ? (["card"] as const) : []),
-      // The box lists it only for a bill paid over its total.
-      ...(overpaid && payment.method === "booking_advance" ? (["outside_waitron"] as const) : []),
+      "outside_waitron",
     ];
-    const offers = overpaid?.destinations ?? own.map((method) => ({ ...here, method }));
-    return offers.filter(({ method }) => method !== "cash" || takesCash);
+    const offers = (overpaid?.destinations ?? own.map((method) => ({ ...here, method }))).filter(
+      ({ method }) => method !== "cash" || takesCash,
+    );
+    return this.host.noDrawer ? waysWithoutDrawer(offers, this.#payments) : offers;
   }
 
   #selected() {
@@ -99,6 +178,13 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       : requested;
   }
 
+  /** Whether all the cash given back is money no drawer or float counted. The box takes the
+   * payments of one request in the order offered. */
+  uncounted(amount: string): boolean {
+    const cash = this.offers(amount).find(({ method }) => method === "cash");
+    return !!cash && uncountedCash(this.#payments, cash, amount);
+  }
+
   cashPayout(): boolean {
     return this.way === "cash" && this.host.payment.method === "card";
   }
@@ -114,7 +200,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     const { payment, overpaid, busy } = this.host;
     return refundChoices(
       this.offers(most),
-      overpaid?.payments ?? [payment],
+      this.#payments,
       this.way === "card" ? payment.id : this.way,
       busy,
       (offer) => {

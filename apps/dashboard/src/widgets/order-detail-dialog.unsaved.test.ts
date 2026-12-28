@@ -720,6 +720,34 @@ it("keeps the card until it answers and starts the remaining refund on Cash", as
   expect(root.querySelector("[data-send-card]")?.textContent?.trim()).toBe("Refund €3.00");
 });
 
+it("leaves Outside Waitron out, and still sends the card its refund", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  const { overpaid } = balance.refundDestinations;
+  overpaid.push({ ...overpaid[0]!, method: "outside_waitron" });
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(root.querySelector("wt-choice-tile")).toBeNull();
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => refundOrderOverpayment.mock.calls)
+    .toEqual([
+      [
+        "bill-1",
+        "p",
+        { submissionId: expect.any(String), reason: "Overpaid", appliedAmount: "5.00" },
+      ],
+    ]);
+});
+
+it("offers no refund button when only Outside Waitron could give the money back", async () => {
+  const { root, el, balance } = await openCardRefund();
+  balance.refundDestinations.overpaid[0]!.method = "outside_waitron";
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+  expect(root.querySelector("[data-refund-card]")).toBeNull();
+});
+
 it("opens a short cash source list directly on the choices", async () => {
   const { root } = await openCardRefund("reader", true, false, true);
   const drawer = root.querySelector("wt-combobox")!;
@@ -890,7 +918,7 @@ it("explains why cash from a waiter's float needs a drawer", async () => {
   expect
     .soft(error())
     .toBe(
-      "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+      "This refund was not made: cash taken into a waiter’s float can be refunded in cash only from a drawer.",
     );
   root
     .querySelector("wt-combobox")!

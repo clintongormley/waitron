@@ -70,11 +70,13 @@ describe("Refund the difference", () => {
   it.each([
     [true, false, "outside_waitron", "Record €4.00 refunded"],
     [true, false, "cash", "Refund €4.00"],
+    [true, false, "cash", "Refund €4.00", "none"],
     [false, true, "outside_waitron", "Record €4.00 refunded"],
   ] as const)(
-    "takes cash %s, a round not sent %s: sends %s",
-    async (takesCash, unsentRound, way, label) => {
-      const { find, said, press, sent } = await openStep({ takesCash, unsentRound });
+    "takes cash %s, a round not sent %s: sends %s (%s, drawer %s)",
+    async (takesCash, unsentRound, way, label, drawer?: "none") => {
+      const refundDrawers = vi.fn(async () => (drawer ? [] : null));
+      const { find, said, press, sent } = await openStep({ takesCash, unsentRound, refundDrawers });
       expect(find("wt-top-bar")).toHaveProperty("heading", "Refund the difference");
       expect(said("[data-keep-question]")).toBe(
         `€4.00 is refunded and F/3 is corrected to €6.00. This bill will come to €0.00${unsentRound ? "" : " and close now"}.`,
@@ -88,9 +90,11 @@ describe("Refund the difference", () => {
       } else
         expect([said("[data-way]"), find('[data-way="cash"]')]).toEqual(["Outside Waitron", null]);
       expect(said("[data-take-off-refund]")).toBe(label);
+      expect(find("[name=drawer]")).toBeNull();
       await press("[data-take-off-refund]");
       await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
-      expect(sent()).toEqual([["sale-f3", { expectedKept: "4.00", refundDifference: way }]]);
+      const asked = { expectedKept: "4.00", refundDifference: way, ...(drawer && { drawer }) };
+      expect(sent()).toEqual([["sale-f3", asked]]);
     },
   );
 
@@ -152,7 +156,10 @@ describe("Refund the difference", () => {
     const refundDrawers = vi
       .fn<TillApi["refundDrawers"]>()
       .mockRejectedValueOnce(new Error("offline"))
-      .mockResolvedValue([{ id: "bar", name: "Bar" }]);
+      .mockResolvedValue([
+        { id: "bar", name: "Bar" },
+        { id: "side", name: "Side" },
+      ]);
     const { takeOff, find, said, press } = await openStep({ refundDrawers });
     takeOff
       .mockReset()
@@ -199,11 +206,44 @@ describe("Refund the difference", () => {
     expect(takeOff.mock.calls).toEqual([0, 1, 2, 3].map(() => ["sale-f3", asked]));
   });
 
+  it("greys Cash once the till turns out to have no drawer, and records it outside Waitron", async () => {
+    const { el, find, said, press, sent } = await openStep();
+    await press('[data-way="cash"]');
+    el.keep = { ...el.keep!, noDrawer: true };
+    await el.updateComplete;
+    expect(find('[data-way="cash"]')).toMatchObject({ disabled: true, selected: false });
+    expect(said("[data-way-reason]")).toBe(t("refund_payout.no_drawer"));
+    await press("[data-take-off-refund]");
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    const asked = { expectedKept: "4.00", refundDifference: "outside_waitron" };
+    expect(sent()).toEqual([["sale-f3", asked]]);
+  });
+
+  it("sends after a PIN the cash refund that was pressed, though the till has since lost its drawer", async () => {
+    const { el, takeOff, find, press, sent } = await openStep();
+    takeOff
+      .mockReset()
+      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockResolvedValue(undefined);
+    await press('[data-way="cash"]');
+    await press("[data-take-off-refund]");
+    const signIn = () => find("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(signIn()).not.toBeNull());
+    el.keep = { ...el.keep!, noDrawer: true };
+    await el.updateComplete;
+    const override = { personId: "boss", pin: "1234" };
+    signIn()!.dispatchEvent(new CustomEvent("override-confirm", { detail: override }));
+    await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
+    const asked = { expectedKept: "4.00", refundDifference: "cash", override };
+    expect(sent()).toEqual([["sale-f3", asked]]);
+  });
+
   it("keeps the way and amounts it sent while no answer came, whatever the bill and till say since", async () => {
     const { el, takeOff, find, said, press } = await openStep();
     takeOff.mockReset().mockImplementationOnce(async () => {
       el.balance = { ...billAt("0.00"), bookingPaymentsWaiting: [] };
       el.takesCash = false;
+      el.keep = { ...el.keep!, noDrawer: true };
       throw new TypeError("Failed to fetch");
     });
     await press('[data-way="cash"]');

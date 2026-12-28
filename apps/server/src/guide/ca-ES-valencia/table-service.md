@@ -116,6 +116,7 @@ calaix continua tancat.
 Mentre tingues un fons, queda’t l’efectiu que cobres als clients, també en una caixa. **Més**, en qualsevol
 dispositiu, mostra quant hauries de tindre. Per a obtindre més canvi, tria **Afig al fons** en una caixa. Si
 retornes un pagament cobrat amb un fons, dona l’efectiu al client des del calaix d’una caixa.
+L’efectiu que retornes del teu fons no és **Fora de Waitron**: retorna’l en una caixa amb calaix.
 
 Abans d’anar-te’n, tria **Liquida** en una caixa. Compta l’efectiu que tens, posa’l en el calaix i
 tria **Guarda el recompte**. Comprova la diferència i usa **Torna a comptar** una vegada si cal. Tria
@@ -354,7 +355,7 @@ Tria **Retorna** per a vore com pots retornar els diners. Per a retornar menys, 
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per a vore quant hi pots retornar. Pots retornar diners a una sola targeta cada volta.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 5 € en efectiu o fins a 2 € a la targeta.
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
-fins i tot el mateix dia. L’historial conserva tant la propina com la devolució.
+fins i tot el mateix dia. També per a **Fora de Waitron**, si envies tu la propina. L’historial conserva tant la propina com la devolució.
 
 Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo tot de propina.
 
@@ -563,6 +564,9 @@ propina només es pot retornar amb el pagament sencer. Tria el **Motiu** de la l
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
+Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu
+llavors, per exemple, **Registra 10,00 € retornats**. Waitron només registra la devolució i no s’obri
+cap calaix. Necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís.
 
 Mentre el compte no té factura, o una vegada que la seua factura ha descomptat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
@@ -574,8 +578,8 @@ l’efectiu previst baixa per l’import total de la devolució, encara que el c
 targeta.
 Si la impressora del calaix que tries està desactivada, el calaix es pot obrir quan la tornes a activar.
 El navegador recorda l’últim calaix que has utilitzat. Si els diners venen d’un altre
-lloc, tria **No ix d’un calaix**. Els diners cobrats al fons de canvi d’un cambrer només es poden
-retornar des d’un calaix.
+lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Els diners cobrats al fons de canvi d’un cambrer es
+poden retornar en efectiu només des d’un calaix.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, un responsable o
 encarregat introduïx el seu PIN.
@@ -2523,8 +2527,9 @@ s’obri el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
-han pagat els mateixos comensals es retornen primer. **Fora de Waitron** només retorna el que es va
-pagar per la reserva.
+han pagat els mateixos comensals es retornen primer. En un compte reobert, **Fora de Waitron**
+retorna el que es va pagar per la reserva mentre en quede. Quan les opcions retornarien diners de
+persones diferents, cada una diu de qui són, per exemple **Pagat per Acme SL**.
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.
@@ -2545,7 +2550,7 @@ devolucions en efectiu**; si no el tens, tria algú que el tinga i demana-li que
 PIN. Waitron corregix el tiquet o la factura del pagament, emet la factura del compte i tanca el
 compte. Un compte que encara té plats que no s’han enviat a la cuina continua obert. Si tornes en
 efectiu, dona els diners.
-Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners o **No ix d’un calaix**.
+Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners.
 El que han pagat els mateixos comensals no es
 torna. Ho pots fer encara que hi haja un altre compte del mateix grup obert.
 

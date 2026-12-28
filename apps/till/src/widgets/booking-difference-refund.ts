@@ -43,9 +43,9 @@ export class BookingDifferenceRefund {
     void this.#drawer.load(this.#drawerApi, changed);
   }
 
-  render(amount: string, takesCash: boolean, busy: boolean): TemplateResult {
+  render(amount: string, takesCash: boolean, noDrawer: boolean, busy: boolean): TemplateResult {
     const fixed = busy || this.locked;
-    Object.assign(this.#view, { busy: fixed, ...(!fixed && { takesCash }) });
+    Object.assign(this.#view, { busy: fixed, ...(!fixed && { takesCash, noDrawer }) });
     return this.#ways.render(amount, this.#drawer.field(fixed));
   }
 

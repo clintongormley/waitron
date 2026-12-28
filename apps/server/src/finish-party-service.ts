@@ -16,6 +16,7 @@ import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
   centsToDecimal,
+  compareDecimal,
   decimal,
   decimalToThousandths,
   thousandthsToDecimal,
@@ -47,7 +48,7 @@ import { readListedCorrection } from "./refund-receipt-way.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
-import { invalid } from "./bill-allocation.js";
+import { invalid, ZERO } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readBillAdvances, refuseBelowAdvances } from "./bill-advances.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
@@ -296,7 +297,7 @@ async function finish(
       );
       for (const [i, dish] of ticked.entries()) await cancel(dish, "remove_charge", shares?.[i]);
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
-      if (waits || (overpaid > 0 && (await offersOutside(tx, billId))))
+      if (waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
         waiting.set(billId, centsToDecimal(overpaid));
       // A discount that no longer holds is written as the preview priced it, not refused: a
       // broken-up menu's own goes, and an amount is cut down to what is left.
@@ -339,11 +340,14 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 
-/** Whether a booking's payment on the reopened bill `billId` could be given back outside Waitron,
- * which its close would end. */
-async function offersOutside(tx: Transaction, billId: string): Promise<boolean> {
-  const { refundDestinations } = await readBillBalance(tx, billId, { now: null });
-  return refundDestinations?.overpaid.some(({ method }) => method === "outside_waitron") === true;
+/** Whether any of a booking's payment on the reopened bill `billId` can still go back, which its
+ * close would end. */
+async function bookingCanGoBack(tx: Transaction, billId: string): Promise<boolean> {
+  const { payments } = await readBillBalance(tx, billId, { now: null });
+  return payments.some(
+    ({ method, refundable }) =>
+      method === "booking_advance" && compareDecimal(refundable.applied, ZERO) > 0,
+  );
 }
 
 /** What the reopened bill `billId` is overpaid once its dishes are off, in cents, and whether it waits

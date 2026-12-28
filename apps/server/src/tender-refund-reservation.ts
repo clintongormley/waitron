@@ -432,12 +432,13 @@ export async function reserveTenderRefund(
     if ("authorize" in actor) await authorizeStoredTenderRefund(tx, earlier, actor.authorize);
     return { refund: earlier, replayed: true };
   }
+  const notToCard = request.cashInstead || request.outside;
   if (
     emergencyRefundTenders(tx, [saleId]).has(tenderId) &&
-    (request.cashInstead || !(await canRetryCollection(tx, tenderId)))
+    (notToCard || !(await canRetryCollection(tx, tenderId)))
   )
     throw new AppError("tender.refunded_on_another_box", { tenderId });
-  const money = request.cashInstead && returnedElsewhere(tx, sql`paid.id = ${tenderId}`);
+  const money = notToCard && returnedElsewhere(tx, sql`paid.id = ${tenderId}`);
   if (money) throw new AppError("tender.refunded_elsewhere", { money });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
   // advance its invoice took off is checked by checkCorrectionLeg.
@@ -486,7 +487,7 @@ export async function reserveTenderRefund(
     : refundable.method === "card" && !request.cashInstead
       ? "card"
       : "cash";
-  const manual = refundable.manual && !request.cashInstead;
+  const manual = refundable.manual && !notToCard;
   if (manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
 
   let provider: string | null = null;
@@ -536,7 +537,7 @@ export async function reserveTenderRefund(
         kind: "refund",
         amount: centsToDecimal(appliedAmount + tipAmount),
       });
-      if (!request.cashInstead) {
+      if (!notToCard) {
         provider = capture.provider;
         providerPaymentRef = capture.paymentRef;
       }

@@ -30,15 +30,26 @@ it.each([
 });
 
 it.each([
-  ["en-GB", "Outside Waitron", "Refunded outside Waitron"],
-  ["es-ES", "Fuera de Waitron", "Devuelto fuera de Waitron"],
-  ["ca-ES", "Fora de Waitron", "Retornat fora de Waitron"],
-  ["ca-ES-valencia", "Fora de Waitron", "Retornat fora de Waitron"],
-  ["gl-ES", "Fóra de Waitron", "Devolto fóra de Waitron"],
-  ["eu-ES", "Waitronetik kanpo", "Waitronetik kanpo itzulita"],
-])("names money given back outside Waitron in %s", (locale, way, done) => {
+  ["en-GB", "Outside Waitron", "Refunded outside Waitron", "Tip refunded outside Waitron"],
+  ["es-ES", "Fuera de Waitron", "Devuelto fuera de Waitron", "Propina devuelta fuera de Waitron"],
+  ["ca-ES", "Fora de Waitron", "Retornat fora de Waitron", "Propina retornada fora de Waitron"],
+  [
+    "ca-ES-valencia",
+    "Fora de Waitron",
+    "Retornat fora de Waitron",
+    "Propina retornada fora de Waitron",
+  ],
+  ["gl-ES", "Fóra de Waitron", "Devolto fóra de Waitron", "Propina devolta fóra de Waitron"],
+  [
+    "eu-ES",
+    "Waitronetik kanpo",
+    "Waitronetik kanpo itzulita",
+    "Eskupekoa Waitronetik kanpo itzulita",
+  ],
+])("names money given back outside Waitron in %s", (locale, way, done, tip) => {
   expect(billMoneyWords(locale)).toMatchObject({
     "tender.outside_waitron": way,
     "find_page.history_outside": done,
+    "find_page.tip_outside": tip,
   });
 });

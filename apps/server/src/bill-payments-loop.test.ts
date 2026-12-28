@@ -2675,14 +2675,17 @@ function cannotCancel(reason?: string) {
   };
 }
 
-const takeDishOff = async ({ id, paymentId }: RefundableCollection) => {
+const takeDishOff = async (
+  { id, paymentId }: RefundableCollection,
+  how: { outside?: true } = {},
+) => {
   expect((await reopenInPlace(venue, id)).status).toBe(200);
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
     status: 200,
   });
-  expect(await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true })).toMatchObject({
-    status: 200,
-  });
+  expect(
+    await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true, ...how }),
+  ).toMatchObject({ status: 200 });
 };
 
 it.each<{
@@ -2736,6 +2739,16 @@ it.each<{
     sent: ["25.00", "35.00"],
     corrections: [-2500, -3500],
     guest: { refunded: "60.00", refundedCash: null },
+  },
+  {
+    before: "a dish taken off went back outside Waitron",
+    paid: { rice: true },
+    first: (order) => takeDishOff(order, { outside: true }),
+    left: ["35.00"],
+    short: "34.99",
+    sent: ["35.00"],
+    corrections: [-2500, -3500],
+    guest: { refunded: "35.00", refundedCash: "25.00" },
   },
 ])(
   "cancels a collection giving back what is left after $before",

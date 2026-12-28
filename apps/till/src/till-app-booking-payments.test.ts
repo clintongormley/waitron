@@ -559,6 +559,7 @@ async function openRefundDifference(
   status: "settled" | "open",
   lost: boolean,
   drawer?: string,
+  stubs: Parameters<typeof stubApi>[0] = {},
 ) {
   let owed = balanceOf({ total: "500.00", outstanding: "500.00", bookingPaymentsWaiting: [acme] });
   const nothing = { total: "500.00", received: "500.00", outstanding: "0.00", status };
@@ -587,6 +588,7 @@ async function openRefundDifference(
     getBillBalance: vi.fn(async () => owed),
     takeOffBookingPayment,
     refundDrawers: async () => (drawer ? [{ id: drawer, name: "Bar" }] : null),
+    ...stubs,
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -612,6 +614,13 @@ it("sends a new request when Outside Waitron is pressed after cash was refused",
   for (const next of ["take-off-refund", 'way="outside_waitron"', "take-off-refund"])
     await choose(next);
   await vi.waitFor(() => expect(new Set(ids()).size).toBe(2));
+});
+
+it("greys Cash in Refund the difference on a till with no drawer", async () => {
+  const { el } = await openRefundDifference("outside_waitron", "open", false, undefined, {
+    getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], drawerPrinterId: null }),
+  });
+  expect(inDialog(el, '[data-way="cash"]')).toHaveProperty("disabled", true);
 });
 
 it.each([

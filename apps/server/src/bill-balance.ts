@@ -2,6 +2,7 @@ import {
   receivedBeforeTip,
   type Transaction,
   billPayments,
+  drawerEntries,
   workingOrders,
   saleReissues,
   readVenueClock,
@@ -25,7 +26,7 @@ import {
   addDecimal,
   compareDecimal,
 } from "@waitron/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
@@ -64,10 +65,11 @@ import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import type { BookingPayments } from "@waitron/module";
+import type { BookingPayments, CustomerBookings } from "@waitron/module";
 import "./errors.js";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import {
+  bookingPayers,
   readWaitingBookingPayments,
   type WaitingBookingPaymentView,
 } from "./booking-advance-waiting.js";
@@ -94,6 +96,11 @@ export interface BillRefundView {
 
 export interface BillPaymentView extends OutsideCardDetails {
   by?: string;
+  /** Cash received into no drawer and no waiter's float, so no count holds it. */
+  uncountedCash?: true;
+  /** A booking's payment: its current document's customer, else the booking's contact, which only a
+   * balance read with {@link WaitingSeats.customers} names. */
+  payer?: string;
   keptTip?: Decimal;
   canChoose?: true;
   readerChoice?: NonNullable<PaymentRow["readerChoice"]>;
@@ -337,6 +344,7 @@ async function refundDestinations(
     });
     // With only returned payments left, the press is refused and says why.
     const cash = held.length ? held : parts;
+    // First: Outside Waitron copies it.
     if (parts.length) result.unshift(offerOf("cash", cash));
     return result;
   }
@@ -350,6 +358,8 @@ async function refundDestinations(
       ).map(({ row, cents }) => ({ paymentId: row.id, amount: centsToDecimal(cents) }))
     : [];
   if (outside.length) destinations.overpaid.push(offerOf("outside_waitron", outside));
+  for (const ways of [outside.length ? [] : destinations.overpaid, destinations.keptTip])
+    if (ways[0]) ways.push({ ...ways[0], method: "outside_waitron" });
   return destinations.overpaid.length || destinations.keptTip.length ? destinations : undefined;
 }
 
@@ -357,6 +367,7 @@ async function refundDestinations(
 export interface WaitingSeats {
   seats: readonly BookingPayments[];
   now: Date;
+  customers?: CustomerBookings;
 }
 
 export function toRefundView(
@@ -409,6 +420,8 @@ function toView(
     tendered: boolean;
     overpaid: Decimal;
     now: Date | null;
+    uncounted: boolean;
+    payer: string | undefined;
   },
 ): BillPaymentView {
   const own = refunds.filter((refund) => refund.paymentId === payment.id);
@@ -420,6 +433,8 @@ function toView(
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
     ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
+    ...(choices.uncounted && { uncountedCash: true as const }),
+    ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
     ...(payment.state === "pending" &&
       payment.readerChoice && { readerChoice: payment.readerChoice }),
@@ -668,6 +683,14 @@ export async function readBillBalance(
     waiting === undefined
       ? undefined
       : await readWaitingBookingPayments(tx, waiting.seats, order.partyId, waiting.now);
+  const uncounted = await uncountedCash(tx, rows);
+  const payers = await bookingPayers(
+    tx,
+    rows.flatMap(({ id, method }) =>
+      method === "booking_advance" ? [advances.payments.get(id)!.saleId] : [],
+    ),
+    waiting?.customers,
+  );
   const destinations = await refundDestinations(
     tx,
     workingOrderId,
@@ -722,6 +745,8 @@ export async function readBillBalance(
               )
             : overpaid,
           now,
+          uncounted: uncounted.has(payment.row.id),
+          payer: payers.get(advances.payments.get(payment.row.id)?.saleId ?? ""),
         },
       ),
     ),
@@ -732,6 +757,19 @@ export async function readBillBalance(
 /** What the bill's own payments hold over its total. */
 export function ownOverpaid(balance: Pick<BillBalance, "overpaid" | "overpaidInAdvances">) {
   return subtractDecimal(balance.overpaid, balance.overpaidInAdvances ?? ZERO);
+}
+
+async function uncountedCash(tx: Transaction, rows: readonly PaymentRow[]): Promise<Set<string>> {
+  const ids = rows
+    .filter((row) => row.method === "cash" && !row.waiterFloatId)
+    .map((row) => row.id);
+  if (ids.length === 0) return new Set();
+  const counted = await tx
+    .select({ id: drawerEntries.billPaymentId })
+    .from(drawerEntries)
+    .where(inArray(drawerEntries.billPaymentId, ids));
+  const held = new Set(counted.map(({ id }) => id));
+  return new Set(ids.filter((id) => !held.has(id)));
 }
 
 async function itemsBeingPaidOn(

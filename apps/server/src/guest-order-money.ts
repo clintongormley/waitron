@@ -83,7 +83,9 @@ export async function guestHistory(
         p.refunds.reduce(
           (sum, r) =>
             sum +
-            (r.state === "completed" && r.method !== "cash" ? decimalToCents(r.tipAmount) : 0),
+            (r.state === "completed" && (r.method ?? p.method) === "card"
+              ? decimalToCents(r.tipAmount)
+              : 0),
           0,
         );
       const appliedAmount = centsToDecimal(decimalToCents(decimal(amount)) - returnedTip);

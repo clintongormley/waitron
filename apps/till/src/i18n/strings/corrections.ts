@@ -255,6 +255,8 @@ export const catalanCorrections = {
     "No s’ha pogut carregar la llista de persones que ho poden aprovar.",
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
+  "refund_payout.paid_guests": "Pagat pels comensals",
+  "refund_payout.paid_booking": "Pagat per {payer}",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
   "bill_refund.done_cash": "Retornats {amount} en efectiu.",
   "bill_refund.done_outside": "Retornats {amount} fora de Waitron.",

@@ -30,8 +30,9 @@ export function refundNeed(
   payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
   includesTip = false,
+  outside = false,
 ): RefundRight | undefined {
-  if (payment.method === "booking_advance") return "sale.refund";
+  if (outside || payment.method === "booking_advance") return "sale.refund";
   if (includesTip && payment.method === "cash" && payment.refundNeeds?.tipInCash)
     return payment.refundNeeds.tipInCash;
   return payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];

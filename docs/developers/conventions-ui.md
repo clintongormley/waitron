@@ -766,8 +766,8 @@ was (W100).
   whose profile lacks `take-cash` ("Takes cash") is refused `device.cash_not_allowed`
   (`assertTakesCash`, `apps/server/src/device-session.ts`), and the till app offers no cash choice
   there. A bill refund is checked by how its payment was taken (`refundTender`,
-  `apps/server/src/bill-refunds.ts`): a cash one the same way. A booking's payment refunded outside
-  Waitron (`outside: true`) skips this check.
+  `apps/server/src/bill-refunds.ts`): a cash one the same way. A refund recorded outside
+  Waitron (`outside: true`), of any payment, skips this check.
 
 Regressions: the drawer cases in `apps/server/src/receipt-print.test.ts` (among them "every device
 whose profile allows the drawer opens its chosen drawer" and "the drawer follows the device's
@@ -2869,7 +2869,7 @@ against declarations anywhere in the tree.
 
 ### Printing never opens the cash drawer, and a device opens it only when its profile allows it.
 
-For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. The chosen drawer takes the full deduction. Waitron queues one opening even when its printer is switched off, as on Dashboard. An assigned drawer with a switched-off printer records the deduction without queuing an opening. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
+For cash refunds, a till with both cash and drawer rights and no assigned drawer offers **Cash from**. It lists drawers only, and asks nothing when no till uses a drawer. The bill's Refund and Find a bill also ask nothing when the cash never entered a drawer or a waiter's float. The box is then sent `none`. The chosen drawer takes the full deduction. Waitron queues one opening even when its printer is switched off, as on Dashboard. An assigned drawer with a switched-off printer records the deduction without queuing an opening. See the split refund cases in `apps/server/src/bill-refunds.card.test.ts` and the deposit case in `apps/server/src/give-back-advances.test.ts`.
 
 **Printing never opens the cash drawer, and a device opens it only when its profile allows it.** A
 cash payment, or a card hand-keyed on a machine Waitron does not talk to, enqueues a separate

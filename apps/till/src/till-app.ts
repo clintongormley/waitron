@@ -332,11 +332,9 @@ import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 
-import {
-  BillRefunds,
-  refundFromRefusal,
-  type BillRefundRefusal,
-} from "./screens/till-bill-refund.js";
+import { BillRefunds } from "./screens/till-bill-refund.js";
+import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
+import { withoutDrawer } from "./widgets/refund-payout.js";
 import { shownRefundOutcome, type BillRefundOutcome } from "./screens/refund-outcome.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";
@@ -4296,6 +4294,7 @@ export class TillApp extends TillStartup {
         } else app.refundedOn = value;
       },
       takesCash: app.#takesCash.bind(app),
+      noDrawer: () => withoutDrawer(app.deviceEquipment, app.capabilities),
       equipment: () => app.deviceEquipment,
       deviceSheet: app.#deviceSheet,
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),

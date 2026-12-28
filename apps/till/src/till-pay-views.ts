@@ -8,6 +8,7 @@ import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
+import { withoutDrawer } from "./widgets/refund-payout.js";
 import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { billLabel, issuedTableBill } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
@@ -289,7 +290,7 @@ export class TillPayViews {
           if (this.options.billPaying?.id === open.id)
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ drawerApi: this.options.app.api, approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
+        .keep=${{ drawerApi: this.options.app.api, noDrawer: withoutDrawer(this.options.bill.deviceEquipment, this.options.bill.capabilities), approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const { id, billId } = open;
           const { app, refunds, bill, placement } = this.options;

@@ -395,6 +395,7 @@ it("offers no more than the €9.00 extra across two payments, and lists what a 
   const balance = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
   expect(balance.refundDestinations?.overpaid).toMatchObject([
     { method: "cash", paymentId: payments[0], maximum: "9.00" },
+    { method: "outside_waitron", paymentId: payments[0], maximum: "9.00" },
   ]);
   expectOk(await refund(billId, payments[1]!, "4.00"));
   expect(await shown(billId)).toEqual(everywhere("5.00"));
