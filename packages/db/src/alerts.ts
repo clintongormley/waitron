@@ -2,6 +2,7 @@
  * type, because `@waitron/module` depends on this package. */
 export const CORE_ALERTS = {
   events: [
+    { prefix: "append_only.", area: "fiscal", permission: "fiscal.view" },
     { prefix: "chain.", area: "fiscal", permission: "fiscal.view" },
     { prefix: "clock.", area: "fiscal", permission: "fiscal.view" },
     { prefix: "invoice_correction.", area: "fiscal", permission: "fiscal.view" },

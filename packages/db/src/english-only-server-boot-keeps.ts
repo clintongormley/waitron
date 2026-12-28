@@ -114,4 +114,8 @@ export const SERVER_BOOT_KEEPS = {
     reason: VERIFACTU_NAMES,
     findings: 14,
   },
+  "apps/server/src/restored-record-warnings.test.ts": {
+    reason: "changes Veri*Factu columns in a backup copy",
+    findings: 2,
+  },
 };

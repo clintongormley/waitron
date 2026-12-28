@@ -2156,13 +2156,16 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert."],
-  [
-    "ca-ES-valencia",
-    "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
-  ],
+  ["ca-ES", "Faltava una protecció dels registres i s’ha restablert."],
+  ["ca-ES-valencia", "Faltava una protecció dels registres i s’ha restablit."],
 ] as const)("reports restored record protection in %s", (locale, words) => {
   expect(alertMessage("append_only.triggers_restored", {}, locale)).toBe(words);
+});
+
+it("reports faulty restored invoice records in Valencian with the Catalan sentence", () => {
+  expect(alertMessage("chain.restored_records_faulty", {}, "ca-ES-valencia")).toBe(
+    "Waitron ha comprovat els registres de facturació recuperats en la restauració i ha trobat un problema.",
+  );
 });
 
 it.each(["ca-ES", "ca-ES-valencia"] as const)(

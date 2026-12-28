@@ -334,7 +334,8 @@ are relative to this file.
 - **Classify new tables `ledger`, `state` or `local` in the classification of the package holding
   their migration set (`packages/db/src/classification.ts` for core's); use `appendOnly()` for
   uncorrectable tables and `migrationOptionsFor(...)` when migrating.** Marking an existing table
-  append-only must be disclosed in the PR because first start can raise `append_only.triggers_restored`.
+  append-only must be disclosed in the PR because first start, or a restore of a
+  backup made before that release, can raise `append_only.triggers_restored`.
   Guards: `scripts/classification-complete.test.ts`, `scripts/append-only-triggers.test.ts`,
   `scripts/apply-migrations-callers.test.ts`; the last is weaker than its name.
 - **A new append-only table travels in both its set's exported migration descriptor (the host

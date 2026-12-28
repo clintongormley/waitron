@@ -509,10 +509,16 @@ declare module "@waitron/shared" {
      */
     "append_only.triggers_changed": { missing: string[]; altered: string[] };
     /**
-     * A start found an append-only trigger missing before migrating, and migrating put it back.
-     * Built as data by `appendOnlyRestoredAlertSource`, never thrown.
+     * A start or a restore found an append-only trigger missing before migrating, and migrating put
+     * it back. An alert only, never thrown: `appendOnlyRestoredAlertSource` builds it for a start,
+     * and a restore stores it.
      */
     "append_only.triggers_restored": Record<string, never>;
+    /**
+     * An alert only, stored by a restore that found restored invoice records not valid, or not
+     * matching their fingerprints or links.
+     */
+    "chain.restored_records_faulty": Record<string, never>;
     /**
      * An inbound hosted-payment webhook failed signature verification; nothing acts on the event
      * until the `payments.stripe` `webhookSecret` verifies the raw bytes. Carries NOTHING — never the

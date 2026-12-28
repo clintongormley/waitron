@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { CORE_ALERTS } from "./index.js";
 
-it("claims chain., clock. and invoice_correction. incidents for fiscal.view, and start. and backup. incidents for system.manage", () => {
+it("claims append_only., chain., clock. and invoice_correction. incidents for fiscal.view, and start. and backup. incidents for system.manage", () => {
   expect(CORE_ALERTS).toEqual({
     events: [
+      { prefix: "append_only.", area: "fiscal", permission: "fiscal.view" },
       { prefix: "chain.", area: "fiscal", permission: "fiscal.view" },
       { prefix: "clock.", area: "fiscal", permission: "fiscal.view" },
       { prefix: "invoice_correction.", area: "fiscal", permission: "fiscal.view" },

@@ -1724,7 +1724,8 @@ without case, and reads such a replacement as changed. A start runs the check af
 it as the dashboard warning `append_only.triggers_restored` (`missingBeforeMigration` reads which
 were missing before migrating); a changed one is refused. That warning also appears after a crash
 between a set's migration and its trigger install, and can appear at a box's first start on a
-release that marks an EXISTING table `appendOnly()`. **Such a release says so in its PR
+release that marks an EXISTING table `appendOnly()`, or when that release restores a backup made
+before it. **Such a release says so in its PR
 description**, so the warning is expected. While trading, a fault stops the server, and the next
 start serves the recovery page at once, with no count of failed starts (`refusedWhileRunning`,
 `apps/server/src/recovery-state.ts`). The check does not see:
@@ -1736,10 +1737,24 @@ start serves the recovery page at once, with no count of failed starts (`refused
 - `PRAGMA recursive_triggers` turned off, which reopens the `INSERT OR REPLACE` hole above without
   touching a trigger;
 - anything but the stored text: it reads `sqlite_master.sql` and nothing else;
-- a trigger put back by a restore (`waitron-restore`, a staged restore, or a rebuild from the
-  bucket, each through `placeValidated`, `apps/server/src/restore.ts`) or by `waitron-rejoin`
-  (`apps/server/src/rejoin-command.ts`): each migrates before any start can look, so none raises
-  the warning.
+- a trigger put back by `waitron-rejoin` (`apps/server/src/rejoin-command.ts`): it migrates before
+  any start can look, so it does not raise the warning.
+
+**2026-12-28, A2558:** a restore (`waitron-restore`, a staged restore, or a rebuild from the bucket,
+each through `writeValidated`, `apps/server/src/restore.ts`) also migrates before any start can look,
+so it reads the missing triggers from the backup copy before migrating it, and stores
+`append_only.triggers_restored` as an incident. It then runs `checkHandoverCopy` on the placed
+database and stores `chain.restored_records_faulty` when the invoice records do not match their
+fingerprints or their links, or when a stored invoice's own data is not valid, such as an unreadable
+VAT breakdown (`apps/server/src/restored-record-warnings.ts`). Neither stops the restore. Only the
+log says when a check itself fails (`restore.record_check_failed`) or an alert cannot be stored
+(`restore.record_alert_failed`). After a software update, restoring an older backup can raise either
+alert with nothing damaged: the newer version protects a table the older one did not, or is stricter
+about old invoices. The comparison does not see:
+
+- final invoice records missing from the copy;
+- changes in other tables, such as the sale, its lines or its payments;
+- a fingerprint recalculated after the change, if every later one was too.
 
 **2026-11-14, A646:** startup and the contained upgrade data check migrate enabled sets and
 already-installed optional sets, including when Off. They share `modulesForMigration`; unselected
@@ -6826,7 +6841,8 @@ the package holding its migration set (`packages/db/src/classification.ts` for c
 but only from a `migrationOptionsFor(...)` result; a plain options array gets none of those
 triggers, silently. **The CLASS is not the trigger set.** A trigger cannot refuse `DROP TABLE`.
 A release that marks an EXISTING table `appendOnly()` says so in its PR description: a box's
-first start on it can raise `append_only.triggers_restored`.
+first start on it, or a restore on it of a backup made before it, can raise
+`append_only.triggers_restored`.
 Guards: `scripts/classification-complete.test.ts`, `scripts/append-only-triggers.test.ts` and
 `scripts/apply-migrations-callers.test.ts`, the last weaker than its name — it checks the call's
 shape, not the sets handed to it.
