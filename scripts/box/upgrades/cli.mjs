@@ -158,6 +158,7 @@ async function wentBack(boxDirectory, version) {
   return last?.status === "rolled-back" && last.toVersion === version;
 }
 
+const noAnswer = "release-check-unavailable";
 const tooLate = "outside the offered upgrade start window in the venue time zone";
 
 // Matches the messages thrown here and in host.mjs, and the system's own full-disk message.
@@ -165,6 +166,7 @@ function waitingReason(failure) {
   if (failure === "venue has recent or unresolved trading activity") return "busy";
   if (["automatic upgrades are paused", "automatic upgrade hours are cleared"].includes(failure))
     return "off";
+  if (failure === noAnswer) return "cloud";
   if (/not enough room for the upgrade copy|no space left on device/i.test(failure)) return "space";
   return failure?.startsWith("Online migration trial failed") ? "checks" : "other";
 }
@@ -265,9 +267,10 @@ async function selectOffer(boxDirectory, installedVersion, trustDirectory, readO
       return deferred("offer-state-unwritable");
     }
   }
-  if (version && (await releaseHeld(boxDirectory, version, run)))
-    return deferred("release-unavailable");
-  return version ? { status: "offered", version } : { status: "none" };
+  if (!version) return { status: "none" };
+  const held = await releaseHeld(boxDirectory, version, run);
+  if (held) return deferred("release-unavailable");
+  return held === null ? { ...deferred(noAnswer), version } : { status: "offered", version };
 }
 
 const nothingWaits = (offer) => offer.status === "none" || offer.reason === "release-unavailable";
@@ -303,11 +306,12 @@ async function checkUpgradeOffer(
     () => fs.readFile(stagedOffer),
     run,
   );
+  if (!offeredInstall && selected.version) return { status: "offered", version: selected.version };
   if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
+  const returned = selected.version && (await wentBack(boxDirectory, selected.version));
+  if (selected.version) blocked ??= returned ? "version-returned" : selected.reason;
   if (selected.version || nothingWaits(selected))
     await recordWaiting(boxDirectory, installedVersion, selected.version, blocked);
-  if (blocked === undefined && selected.version && (await wentBack(boxDirectory, selected.version)))
-    blocked = "version-returned";
   return blocked === undefined ? selected : deferred(blocked);
 }
 
@@ -378,7 +382,7 @@ export async function recheckOfferedUpgrade(
   if (bytes === null) throw new OfferedUpgradeDeferred("offer-download-failed");
   const offer = await selectOffer(boxDirectory, installedVersion, trustDirectory, () => bytes, run);
   if (offer.version || nothingWaits(offer)) onOffer(offer.version);
-  if (offer.status === "deferred") throw new OfferedUpgradeDeferred(offer.reason);
+  if (offer.status === "deferred" && !offer.version) throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
   if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
   try {
@@ -386,6 +390,7 @@ export async function recheckOfferedUpgrade(
   } catch (error) {
     throw new OfferedUpgradeDeferred(error.message);
   }
+  if (offer.reason) throw new OfferedUpgradeDeferred(offer.reason);
 }
 
 // Upgrade writes hold <box>.upgrade.lock. The host socket serialises settings saves separately.
@@ -417,7 +422,12 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       return settingsRefusal("settings_invalid");
     return upgradeSettingsCommand(`${boxDirectory}.upgrade-settings.json`, prepare[0]);
   }
-  if (verb === "release-held") return releaseHeld(boxDirectory, prepare[0], run);
+  if (verb === "release-held") {
+    const held = await releaseHeld(boxDirectory, prepare[0], run);
+    if (held === null && prepare[1])
+      await recordWaiting(boxDirectory, prepare[1], prepare[0], noAnswer);
+    return held;
+  }
   if (verb === windowVerb) return checkUpgradeWindow(boxDirectory, run);
   if (verb === downloadOfferVerb) return downloadUpgradeOffer(run);
   if (verb === offerVerb || verb === offeredCheckVerb)

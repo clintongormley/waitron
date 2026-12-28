@@ -378,6 +378,7 @@ describe("contained upgrade data checks", () => {
     const material = mintMtlsMaterial();
     const requests: string[] = [];
     let reply: unknown;
+    let status = 200;
     const server = createServer(
       { cert: material.serverCertPem, key: material.serverKeyPem },
       async (req, res) => {
@@ -403,7 +404,7 @@ describe("contained upgrade data checks", () => {
         expect(values.slice(1, 4)).toEqual([saved.origin, "release-held", cloud.installationId]);
         expect(JSON.parse(values[6])).toEqual(saved.lifecycle.lease);
         requests.push(values[7]);
-        if (reply !== undefined) res.end(JSON.stringify(reply));
+        if (reply !== undefined) res.writeHead(status).end(JSON.stringify(reply));
       },
     );
     try {
@@ -414,14 +415,17 @@ describe("contained upgrade data checks", () => {
       const origin = "https://127.0.0.1:" + address.port;
       const ca = join(root, "cloud.pem");
       await writeFile(ca, material.caPem);
+      let printed = "";
       const ask = async (version: string, url = origin) => {
         const result = await execute(process.execPath, [entry, "release-held", version], {
           env: { ...env, NODE_EXTRA_CA_CERTS: ca, WAITRON_CLOUD_ORIGIN: url },
           timeout: 8000,
         });
+        printed = result.stderr;
         return JSON.parse(result.stdout)[0].details;
       };
       expect(await ask("1.10.0")).toBe(false);
+      expect(printed).toBe("");
       const db = new DatabaseSync(join(root, "venue/venue.db"));
       db.exec("pragma journal_mode=wal");
       db.close();
@@ -429,7 +433,7 @@ describe("contained upgrade data checks", () => {
       const file = join(root, "cloud/connection.json");
       const original = await readFile(join(cloud.stateDir, "cloud/connection.json"), "utf8");
       await writeFile(file, original, { mode: 0o600 });
-      expect(await ask("1.10.0", cloud.options.origin)).toBe(false);
+      expect(await ask("1.10.0", cloud.options.origin)).toBeNull();
       const credentials = JSON.stringify({ ...JSON.parse(original), origin });
       reply = { version: "1.10.0", held: true };
       await writeFile(file, credentials);
@@ -448,16 +452,24 @@ describe("contained upgrade data checks", () => {
       } finally {
         await chmod(folder, 0o700);
       }
-      expect(await ask("1.11.0")).toBe(false);
+      expect(await ask("1.11.0")).toBeNull();
       expect(requests).toEqual(['{"version":"1.10.0"}', '{"version":"1.11.0"}']);
       for (const held of [false, "true", 1]) {
         reply = { version: "1.10.0", held };
-        expect(await ask("1.10.0")).toBe(false);
+        expect(await ask("1.10.0")).toBe(held === false ? false : null);
       }
       reply = undefined;
-      expect(await ask("1.10.0")).toBe(false);
+      expect(await ask("1.10.0")).toBeNull();
+      expect(printed).toBe("Cloud release check unavailable: cloud.unavailable\n");
       expect(requests).toHaveLength(6);
       expect(await readFile(file, "utf8")).toBe(credentials);
+      [status, reply] = [403, { error: "revoked" }];
+      expect(await ask("1.10.0")).toBe(false);
+      await writeFile(file, "{");
+      expect(await ask("1.10.0")).toBeNull();
+      expect(printed).toBe("Cloud release check unavailable: SyntaxError\n");
+      await writeFile(file, credentials.replace('"lifecycle":{', '"lifecycle":{"revoked":true,'));
+      expect(await ask("1.10.0")).toBe(false);
     } finally {
       server.closeAllConnections();
       server.close();

@@ -1278,8 +1278,13 @@ cmd_checked_install() (
     fi
     if [ "$current" != "$ref" ]; then
       target="${ref#v}"
-      if [ "$(upgrade_cli release-held "$target" || true)" = true ]; then
-        [ "$mode" = manual ] || defer_upgrade_offer release-unavailable
+      if [ "$mode" = automatic ]; then
+        case "$(upgrade_cli release-held "$target" "${current#v}" || true)" in
+          false) ;;
+          true) defer_upgrade_offer release-unavailable ;;
+          *) defer_upgrade_offer release-check-unavailable ;;
+        esac
+      elif [ "$(upgrade_cli release-held "$target" || true)" = true ]; then
         die 'Waitron Cloud has paused this release.'
       fi
     fi

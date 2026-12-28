@@ -625,8 +625,11 @@ release gives you `{"status":"none"}` when you check offers. An offered install 
 `release-unavailable`. A manual install reports “Waitron Cloud has paused this release.”
 The box checks each new offer, so a later fix can appear as usual.
 
-If Cloud is unavailable or you have no connection configured, the usual local checks still apply.
-The box allows up to three seconds for Cloud and 15 seconds overall. A pause leaves your
+If the box gets no answer, what happens next depends on who asked. An automatic install defers with
+`release-check-unavailable` and tries again later, because nobody is there to decide whether to
+install a release that may be paused. A manual check or install goes on, and prints why there was no
+answer. A box that is not connected to Waitron Cloud has nobody to ask, so its upgrades go on as
+usual. The box allows up to three seconds for Cloud and 60 seconds overall. A pause leaves your
 running version alone. Reinstalling that same version, Keep and Restore skip the Cloud check.
 First installs and reset installs (`--reset install`) also skip it.
 

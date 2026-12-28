@@ -3047,6 +3047,14 @@ export const ALERT_WORDS: Readonly<
         "gl-ES": "A versión nova non superou as comprobacións.",
         "ca-ES": "La versió nova no ha superat les comprovacions.",
       },
+      cloud: {
+        en: "The box could not check with Waitron Cloud whether it could be installed.",
+        es: "El servidor no ha podido comprobar con Waitron Cloud si se podía instalar.",
+        "eu-ES":
+          "Waitron zerbitzariak ezin izan du Waitron Clouden egiaztatu instala ote zitekeen.",
+        "gl-ES": "O servidor non puido comprobar con Waitron Cloud se se podía instalar.",
+        "ca-ES": "El servidor no ha pogut comprovar amb Waitron Cloud si es podia instal·lar.",
+      },
     },
     otherwise: {
       en: "It could not be installed.",

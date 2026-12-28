@@ -222,7 +222,8 @@ function waitingUpgrade(value: unknown): WaitingUpgrade | null {
     !isIsoTime(since)
   )
     return null;
-  const known = (["busy", "off", "space", "checks"] as const).find((name) => name === reason);
+  const reasons = ["busy", "off", "space", "checks", "cloud"] as const;
+  const known = reasons.find((name) => name === reason);
   return { version, since, reason: known ?? "other" };
 }
 

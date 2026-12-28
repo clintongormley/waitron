@@ -218,14 +218,18 @@ it("hides held offers, remembers their serial and asks again before stopping", a
   expect(asked).toEqual(["1.2.3", "1.2.4", "1.2.4"]);
   expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run: f.run })).toBe(true);
 });
-async function offerFixture(onCheck) {
+const cloudReply = (details, stderr) => ({
+  stdout: JSON.stringify([{ name: "release-held", ok: true, details }]),
+  stderr,
+});
+async function offerFixture(onCheck = () => cloudReply(false)) {
   const { root, box } = await fixture();
   const state = join(root, "state");
   const { trust, link, offer } = await offerTrustFixture(root, "box-one");
   await fs.mkdir(state);
   await fs.writeFile(join(state, "trading.env"), 'WAITRON_NODE_ID="box-one"\n');
   const run = async (command, args) => {
-    if (args[0] === "run" && onCheck) return onCheck(args);
+    if (args[0] === "run") return onCheck(args);
     if (args.includes("ps")) return { stdout: "app-id" };
     if (args[0] === "inspect") return { stdout: "installed-image" };
     if (args[0] === "rm") return { stdout: "" };
@@ -408,6 +412,52 @@ it("a release we paused removes the record", async () => {
   expect(await check.waiting()).toBeNull();
 });
 
+const silent = () => cloudReply(null, "Cloud release check unavailable: cloud.unavailable\n");
+const installedCheck = "Installed release check unavailable: ";
+
+it("a night without Cloud's answer defers and keeps the first night and the reason", async () => {
+  const check = await quietNight(null, silent);
+  for (let night = 0; night < 14; night++) {
+    vi.setSystemTime(Date.parse(firstNight) + night * 86_400_000);
+    expect(await check("1.2.3")).toEqual(deferred("release-check-unavailable"));
+    expect(await check.waiting()).toEqual(waits("cloud"));
+  }
+  expect(await check("1.2.3", offerVerb)).toEqual({ status: "offered", version: "1.2.3" });
+});
+
+it("trading and a version that went back keep their reason without Cloud's answer", async () => {
+  expect(await (await quietNight(wentBack, silent))("1.2.3")).toEqual(deferred("version-returned"));
+  expect(await (await busyNight(silent)).waiting()).toEqual(waits("busy"));
+});
+
+it("release-held records the waiting version only for an automatic install", async () => {
+  const f = await offerFixture(silent);
+  const waiting = `${f.box}.upgrade-waiting.json`;
+  const ask = (...args) => runUpgradeCli(["release-held", f.box, "1.2.3", ...args], { run: f.run });
+  expect(await ask()).toBeNull();
+  await expect(fs.access(waiting)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await ask("1.2.2")).toBeNull();
+  expect(JSON.parse(await fs.readFile(waiting, "utf8"))).toMatchObject({ reason: "cloud" });
+});
+
+it.each([
+  [silent, "Cloud release check unavailable: cloud.unavailable"],
+  [{ stderr: "pulling\nno such image\n" }, installedCheck + "no such image"],
+  [{ stderr: "partial", aborted: true }, installedCheck + "no answer within 60 seconds"],
+  [() => cloudReply("true"), installedCheck + "unexpected answer"],
+])("prints why there was no answer, never the box's settings (%#)", async (failure, reason) => {
+  const written = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+  const limit = vi.spyOn(globalThis.AbortSignal, "timeout");
+  if (failure.aborted) limit.mockReturnValue(globalThis.AbortSignal.abort());
+  onTestFinished(() => vi.restoreAllMocks());
+  const f = await offerFixture((args) => {
+    if (typeof failure === "function") return failure();
+    throw Object.assign(new Error("Command failed: docker " + args.join(" ")), failure);
+  });
+  expect(await runUpgradeCli(["release-held", f.box, "1.2.3"], { run: f.run })).toBeNull();
+  expect(written.mock.calls).toEqual([[reason + "\n"]]);
+});
+
 it("another installed version starts the date again", async () => {
   const check = await busyNight();
   vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
@@ -487,7 +537,8 @@ it.each([
 ])(
   "rechecks saved settings while an offered release is being prepared (%s, %s–%s)",
   async (automatic, start, end, reason) => {
-    const f = await offerFixture();
+    let reply = () => cloudReply(false);
+    const f = await offerFixture(() => reply());
     await fs.mkdir(join(`${f.box}.upgrades`, "preparing"), { recursive: true });
     await installVenueZone(f.state);
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -507,6 +558,8 @@ it.each([
         end,
       }),
     );
+    await expect(recheck()).rejects.toThrow(reason);
+    reply = silent;
     await expect(recheck()).rejects.toThrow(reason);
   },
 );
