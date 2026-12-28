@@ -34,7 +34,7 @@
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1250,
   "packages/adjustments/src/dashboard/reasons-screen.ts": 1500,
   "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 1500,
-  "packages/fiscal-verifactu/src/drain.ts": 2000,
+  "packages/fiscal-verifactu/src/drain.ts": 1750,
   "packages/media/src/dashboard/image-library.ts": 1500,
   "packages/menu/src/menu-document.ts": 1750,
   "packages/menu/src/operations.ts": 1500,

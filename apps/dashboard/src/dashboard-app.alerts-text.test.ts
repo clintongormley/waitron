@@ -33,8 +33,8 @@ const station: AlertView = {
 const refusals: AlertView = {
   key: "incident:r1",
   kind: "event",
-  code: "fiscal.registro_rechazado",
-  params: { mensaje: "The recipient tax number is not registered", codigo: 1239 },
+  code: "fiscal.filing_cases_open",
+  params: { count: 5 },
   severity: "error",
   since: "2026-11-14T12:00:00.000Z",
   area: "fiscal",
