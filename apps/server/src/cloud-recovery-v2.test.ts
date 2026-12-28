@@ -206,10 +206,12 @@ describe("live Cloud selection", () => {
       expiresAt: new Date(Date.now() + 30000).toISOString(),
     };
     let granted = source;
+    let reviewed = source;
     f.rewrite = (action, result) => {
       if (action === "points") return { ...result, live: source };
       const info = { version: 2, source, operationExpiresAt: operationExpiresAt() };
-      if (action === "select" || action === "info") return info;
+      if (action === "info") return { ...info, source: reviewed };
+      if (action === "select") return info;
       if (action !== "read") return result;
       const kit = { version: 2, streamId: point.venueId, pointerSignerPublicKey: "signer", bucket };
       return {
@@ -250,6 +252,20 @@ describe("live Cloud selection", () => {
       bucket.bucket = "different";
       await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
     });
+    bucket.bucket = "backup";
+    const place = vi.fn(async () => {});
+    const stage = () => client.readLive(source.sourceDigest, place, "stage");
+    for (reviewed of [
+      { ...source, recoverableAt: new Date(0).toISOString() },
+      { ...source, sourceDigest: "a".repeat(64) },
+    ]) {
+      await expect(stage()).rejects.toMatchObject(cloudUnavailable);
+    }
+    expect(place).not.toHaveBeenCalled();
+    reviewed = source;
+    place.mockRejectedValueOnce(refused);
+    await expect(stage()).rejects.toBe(refused);
+    expect((await f.saved()).phase).toBeUndefined();
     for (const invalid of [
       { prefix: "other/" },
       { endpoint: "http://store.example.test" },
@@ -263,8 +279,27 @@ describe("live Cloud selection", () => {
       Object.assign(bucket, original);
     }
     await expect(stat(scratch)).rejects.toMatchObject({ code: "ENOENT" });
+    await stage();
+    expect(place).toHaveBeenCalledTimes(2);
+    expect((await f.saved()).phase).toBe("staged");
     expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
+    await client.markRestored({ requestId, pointId: source.sourceDigest });
+    const restarted = createCloudRecoveryClient(f.options);
+    f.calls.length = 0;
+    for (reviewed of [
+      { ...source, sourceNodeId: olderId },
+      { ...source, sourceDigest: "a".repeat(64) },
+    ]) {
+      await expect(restarted.reportRestored()).rejects.toMatchObject(cloudUnavailable);
+      expect((await f.saved()).phase).toBe("restored");
+    }
+    reviewed = source;
+    await restarted.reportRestored();
+    expect(f.calls.map((call) => call.action)).toEqual(["info", "info", "info", "restored"]);
+    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
+    expect((await f.saved()).phase).toBe("reported");
   });
+
   it("offers the remaining choices after a live upload and passes through expiry", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient({ ...f.options, live: true });

@@ -45,6 +45,7 @@ async function fixture(
   const target = recoveryVerificationTarget();
   const cloudEnvironment = environment === "production" ? "production" : "test";
   let replyEnvironment = cloudEnvironment;
+  let replyPoint: string | null = pointId;
   await mkdir(join(stateDir, "cloud"), { recursive: true });
   await writeFile(
     join(stateDir, "cloud/recovery.json"),
@@ -105,7 +106,7 @@ async function fixture(
     if (action === "restored") return Response.json({ status: "restored" });
     return Response.json({
       requestId,
-      pointId,
+      pointId: replyPoint,
       venueId: registration.venueId,
       oldInstallationId,
       nodeId: mode === "wrong" ? randomUUID() : nodeId,
@@ -144,6 +145,9 @@ async function fixture(
     setMode: (value: typeof mode) => {
       mode = value;
     },
+    setReplyPoint: (value: string | null) => {
+      replyPoint = value;
+    },
     setReplyEnvironment: (value: typeof cloudEnvironment) => {
       replyEnvironment = value;
     },
@@ -152,6 +156,39 @@ async function fixture(
     requestId,
   };
 }
+
+it("matches a live replacement to its saved venue, box and digest across restart", async () => {
+  const f = await fixture("reported", undefined, "production");
+  const file = join(f.stateDir, "cloud/recovery.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  delete saved.snapshotVerification;
+  saved.pointId = "a".repeat(64);
+  const recoverableAt = new Date().toISOString();
+  saved.live = { venueId: registration.venueId, sourceNodeId: nodeId, recoverableAt };
+  const client = () => createCloudReplacement({ ...f.options, connection: f.connection });
+  const persist = () => writeFile(file, JSON.stringify(saved));
+  await persist();
+  await expect(client().prepare()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  f.setReplyPoint(null);
+  saved.live.venueId = randomUUID();
+  await persist();
+  await expect(client().prepare()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  saved.live.venueId = registration.venueId;
+  saved.live.sourceNodeId = randomUUID();
+  await persist();
+  await expect(client().prepare()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+  saved.live.sourceNodeId = nodeId;
+  await persist();
+  expect(await client().prepare()).toMatchObject({ pointId: null, state: "awaiting_owner" });
+  saved.pointId = "b".repeat(64);
+  await persist();
+  await expect(client().check()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+  saved.pointId = "a".repeat(64);
+  await persist();
+  f.setMode("complete");
+  expect((await client().check()).state).toBe("complete");
+  expect((await client().status())?.registration).toEqual(registration);
+});
 
 it("persists new keys before sending dual signatures and reuses them after a lost reply", async () => {
   const f = await fixture();

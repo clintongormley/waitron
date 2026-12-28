@@ -24,7 +24,7 @@ import { createReadStream } from "node:fs";
 import { openingKeyFor } from "./backup-file-key.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
-import { cloudRestorePointId, cloudReviewPointId } from "./cloud-restore-request.js";
+import { isLiveCopyId, cloudReviewPointId } from "./cloud-restore-request.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -652,7 +652,7 @@ export function mountSetupOperationRoutes(
             nodeRecoverySecret?: unknown;
             recoveryContext?: unknown;
           }>(c);
-          const pointId = cloudRestorePointId(body.pointId);
+          const pointId = cloudReviewPointId(body.pointId);
           if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean") {
             invalidRequest("oldBoxGone");
           }
@@ -670,11 +670,20 @@ export function mountSetupOperationRoutes(
           const binding = await deps.cloudRecovery!.binding();
           if (binding.pointId !== pointId) throw new AppError("setup.operation_conflict", {});
           const execute = async () => {
-            await deps.cloudRecovery!.restore(
-              (request) =>
-                deps.stageRestore!({ ...request, masterKey, ...credentials }, { oldBoxGone }),
-              pointId,
-            );
+            if (isLiveCopyId(pointId)) {
+              if (!oldBoxGone)
+                throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+              if (!deps.stageLive) throw new AppError("setup.not_ready", {});
+              await deps.stageLive(
+                { pointId, masterKey, oldBoxGone, ...credentials },
+                c.req.raw.signal,
+              );
+            } else
+              await deps.cloudRecovery!.restore(
+                (request) =>
+                  deps.stageRestore!({ ...request, masterKey, ...credentials }, { oldBoxGone }),
+                pointId,
+              );
             mustRestart();
             return c.json({ restoreStaged: true, restarting: true }, 202);
           };

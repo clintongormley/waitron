@@ -125,6 +125,7 @@ export interface SetupDeps {
    * is refused when it is unset. */
   recoveryOperationPath?: string;
   prepareRecovery?: PrepareRecovery;
+  stageLive?: ReturnType<typeof createSetupRecoveryPreparation>["stageLive"];
   stageRecovery?: StageRecovery;
   discardStagedRecovery?: DiscardStagedRecovery;
   checkRecoverySource?: CheckRecoverySource;

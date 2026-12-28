@@ -18,8 +18,10 @@ import { currentBackupVerificationTarget } from "./backup-verification-target.js
 import {
   assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable as refuseLocally,
+  livePoint,
   readCloudRecoveryState,
   saveCloudRecoveryState,
+  stageCloudRecovery,
   readSnapshotRecoveryVerification,
   sameSnapshotRecoveryVerification,
   snapshotRecoveryTarget,
@@ -35,7 +37,6 @@ import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { recoveryArchiveFileSourceId } from "./recovery-source.js";
 import { ARCHIVE_DOWNLOAD_PREFIX, RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
-import { readRestoreFlow } from "./restore-flow.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import type { DeploymentEnvironment } from "./config.js";
 import type { RestoreTarget } from "./restore-gate.js";
@@ -531,21 +532,6 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
     return { reply: result, deadline: result.operationExpiresAt };
   }
 
-  function livePoint(source: unknown, venueId: string) {
-    if (
-      !record(source) ||
-      source.kind !== "continuous" ||
-      !uuid(source.sourceNodeId) ||
-      !validDate(source.recoverableAt) ||
-      typeof source.sourceDigest !== "string" ||
-      !/^[0-9a-f]{64}$/.test(source.sourceDigest)
-    )
-      unavailable();
-    return {
-      summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
-      live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
-    };
-  }
   async function listPoints(state: SavedState): Promise<CloudRecoveryView> {
     try {
       const { reply: result, deadline } = approvedResult(await post(state, "points"));
@@ -793,6 +779,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       publicKey: string;
       privateKey: string;
       phase: "restored" | "reported";
+      live?: { venueId: string; sourceNodeId: string };
     }> {
       return locked(async () => {
         const state = await read();
@@ -801,6 +788,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         return {
           requestId: state.requestId,
           pointId: state.pointId,
+          ...(state.version === 2 && state.live ? { live: state.live } : {}),
           publicKey: state.publicKey,
           privateKey: state.privateKey,
           phase: state.phase,
@@ -906,6 +894,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         requestId: string;
         until: number;
       }) => Promise<T>,
+      purpose?: "stage",
     ): Promise<T> {
       return locked(async () => {
         const state = await choiceState();
@@ -922,13 +911,20 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
             unavailable();
           return { code: reply.recoveryKit, until: Date.parse(deadline), issuedAt };
         });
-        return use({
-          environment: options.environment,
-          bucket,
-          until,
-          requestId: state.requestId,
-          cloud: { ...identity, sourceDigest, sourceNodeId, recoverableAt },
-        });
+        const run = () =>
+          use({
+            environment: options.environment,
+            bucket,
+            until,
+            requestId: state.requestId,
+            cloud: { ...identity, sourceDigest, sourceNodeId, recoverableAt },
+          });
+        if (!purpose) return run();
+        const { reply } = approvedResult(await approvedInfo(state));
+        const current = livePoint(reply.source, venueId);
+        if (current.summary.id !== sourceDigest || !isDeepStrictEqual(current.live, selected))
+          unavailable();
+        return stageCloudRecovery(options.stateDir, state, run);
       });
     },
     async preview<T>(
@@ -943,26 +939,9 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       expectedPointId: string,
     ): Promise<void> {
       return locked(() =>
-        withSelectedArchive(expectedPointId, async (request, state) => {
-          try {
-            // Marked first: setup drops a mark with no saved restore, but a saved restore with no
-            // mark can never finish.
-            state.phase = "staged";
-            await save(state);
-            await stage(request);
-          } catch (error) {
-            // Staging can fail after saving this restore. An unreadable one may be this one too.
-            const saved = await readRestoreFlow(options.stateDir).then(
-              (flow) => isDeepStrictEqual(flow?.request?.managedCloud, request.managedCloud),
-              () => true,
-            );
-            if (!saved) {
-              delete state.phase;
-              await save(state).catch(() => undefined);
-            }
-            throw error;
-          }
-        }),
+        withSelectedArchive(expectedPointId, (request, state) =>
+          stageCloudRecovery(options.stateDir, state, () => stage(request)),
+        ),
       );
     },
     async markRestored(binding: { requestId: string; pointId: string }): Promise<void> {
@@ -986,10 +965,18 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         if (!state || state.phase !== "restored" || !state.pointId) return;
         const info = await post(state, "info");
         if (!record(info)) unavailable();
-        const p = point(info.point);
-        if (p.id !== state.pointId) unavailable();
-        checkedVerification(state, info, p);
-        const result = await post(state, "restored", p.digest);
+        let digest = state.pointId;
+        if (state.version === 2 && state.live) {
+          const current = livePoint(info.source, state.live.venueId);
+          if (current.summary.id !== digest || !isDeepStrictEqual(current.live, state.live))
+            unavailable();
+        } else {
+          const p = point(info.point);
+          if (p.id !== state.pointId) unavailable();
+          checkedVerification(state, info, p);
+          digest = p.digest;
+        }
+        const result = await post(state, "restored", digest);
         if (!record(result) || result.status !== "restored") unavailable();
         state.phase = "reported";
         await save(state);

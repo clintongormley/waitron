@@ -1,3 +1,4 @@
+import { isLiveCopyId } from "./cloud-restore-request.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "@waitron/provisioning";
 import {
@@ -25,7 +26,7 @@ const active = new Set<string>();
 
 export interface ReplacementView {
   requestId: string;
-  pointId: string;
+  pointId: string | null;
   venueId: string;
   oldInstallationId: string;
   nodeId: string;
@@ -100,7 +101,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
         value.origin !== options.origin ||
         value.nodeId !== options.nodeId ||
         !uuid(value.requestId) ||
-        !uuid(value.pointId) ||
+        (!uuid(value.pointId) && !isLiveCopyId(value.pointId)) ||
         typeof value.privateKey !== "string" ||
         typeof value.publicKey !== "string" ||
         typeof value.peerPrivateKey !== "string" ||
@@ -169,6 +170,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
   }
   async function candidate(reissue: boolean, overUnreadable: boolean) {
     const proof = await identity();
+    if (proof.live && proof.live.sourceNodeId !== options.nodeId) conflict();
     let saved = overUnreadable ? undefined : await read();
     if (saved && (saved.requestId !== proof.requestId || saved.pointId !== proof.pointId))
       conflict();
@@ -227,7 +229,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
           .sort()
           .join(",") ||
       value.requestId !== state.requestId ||
-      value.pointId !== state.pointId ||
+      value.pointId !== (isLiveCopyId(state.pointId) ? null : state.pointId) ||
       !uuid(value.venueId) ||
       !uuid(value.oldInstallationId) ||
       value.nodeId !== state.nodeId ||
@@ -338,6 +340,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
       unavailable();
     }
     const view = validate(value, saved);
+    if (proof.live && view.venueId !== proof.live.venueId) unavailable();
     await authorize?.();
     saved.view = view;
     await save(saved);

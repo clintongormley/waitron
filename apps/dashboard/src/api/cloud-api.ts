@@ -42,7 +42,7 @@ export interface CloudConnectionStatus {
   replacementApproval?: null | { requestId: string; code: string; openCloudUrl: string };
   replacement?: null | {
     requestId: string;
-    pointId: string;
+    pointId: string | null;
     venueId: string;
     oldInstallationId: string;
     nodeId: string;

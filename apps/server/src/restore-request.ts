@@ -66,6 +66,7 @@ import {
   validateArtifact,
   validateArtifactFile,
   validateDatabaseEntries,
+  validateDatabaseEntriesWithoutStagingNode,
   type CopyTargeted,
   type EntryValidationDeps,
   type PlacementDeps,
@@ -78,6 +79,7 @@ import {
   prepareStreamRestore,
   refuseIfArchiveSourceLive,
   writeStreamRestore,
+  type PreparedStream,
   type PrepareStreamDeps,
   type WriteStreamArgs,
 } from "./restore-stream.js";
@@ -85,6 +87,7 @@ import type { BootReading } from "./boot-reader.js";
 import "./errors.js";
 import { parseBackupVerificationJson } from "./backup-verification-protocol.js";
 import {
+  checkLiveRecoveryBinding,
   assertSnapshotRecoveryArchive,
   cloudRecoveryUnavailable,
   readSnapshotRecoveryBinding,
@@ -246,6 +249,8 @@ export type ArchiveRequest<E extends RestoreTarget = DeploymentEnvironment> =
 /** A rebuild from the bucket: the downloaded database and the unlocked secrets row's entries. */
 export interface StreamRestoreRequest<E extends RestoreTarget = DeploymentEnvironment> {
   kind: "stream";
+  managedCloud?: ArchiveRestoreRequest["managedCloud"];
+  reviewedSourceId?: string;
   databasePath: string;
   entries: ArchiveEntry[];
   environment: E;
@@ -336,9 +341,18 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
   const checked = await validate?.(request, authority);
   try {
     const keyName = secret === undefined ? null : (checked?.masterKeyName ?? null);
-    if (secret !== undefined && recoveryOperation !== undefined) {
-      assertSource(recoveryOperation, await archiveId());
-    }
+    const operationSource = secret !== undefined ? await archiveId() : undefined;
+    if (operationSource !== undefined && recoveryOperation !== undefined)
+      assertSource(recoveryOperation, operationSource);
+    if (request.kind === "stream" && request.managedCloud)
+      await checkLiveRecoveryBinding(
+        stateDir,
+        request.managedCloud,
+        request.environment,
+        request.reviewedSourceId,
+        operationSource ?? (await archiveId()),
+        checked?.environment,
+      );
     const snapshot = await checkSnapshot();
     if (snapshot && request.environment === "copy") {
       if (!checked?.environment) cloudRecoveryUnavailable();
@@ -354,10 +368,12 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
           version: snapshot ? 2 : 1,
           environment: request.environment === "copy" ? checked?.environment : request.environment,
           ...(request.kind === "stream"
-            ? { kind: "stream" }
-            : request.managedCloud === undefined
-              ? {}
-              : { managedCloud: request.managedCloud }),
+            ? {
+                kind: "stream",
+                ...(request.managedCloud && { reviewedSourceId: request.reviewedSourceId }),
+              }
+            : {}),
+          ...(request.managedCloud && { managedCloud: request.managedCloud }),
           ...(recoveryOperation === undefined ? {} : { recoveryOperation }),
           ...(secret === undefined ? {} : { nodeRecoveryKey: true }),
           ...(keyName === null ? {} : { masterKeyName: keyName }),
@@ -422,6 +438,7 @@ export async function stageStreamRestore(
       venueDir?: string;
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
+      reviewed?: { stream: PreparedStream; requestId: string; sourceId: string };
       selectedSourceId?: string;
       recoveryOperation?: RecoveryOperationInput;
       nodeRecoverySecret?: string;
@@ -429,7 +446,7 @@ export async function stageStreamRestore(
       enrolRestoreDiskKey?: PlacementDeps["enrolRestoreDiskKey"];
     },
 ): Promise<void> {
-  const prepared = await prepareStreamRestore(deps);
+  const prepared = deps.reviewed?.stream ?? (await prepareStreamRestore(deps));
   try {
     if (deps.selectedSourceId !== undefined && prepared.sourceId !== deps.selectedSourceId) {
       throw new AppError("restore.copy_changed", {});
@@ -441,6 +458,10 @@ export async function stageStreamRestore(
       deps.stateDir,
       {
         kind: "stream",
+        ...(deps.reviewed && {
+          managedCloud: { requestId: deps.reviewed.requestId, pointId: deps.cloud!.sourceDigest },
+          reviewedSourceId: deps.reviewed.sourceId,
+        }),
         databasePath: prepared.databasePath,
         entries: prepared.entries,
         environment: deps.environment,
@@ -449,11 +470,10 @@ export async function stageStreamRestore(
         recoveryContext: deps.recoveryContext,
       },
       async (request) => {
-        const validated = await validateDatabaseEntries(
-          request.entries,
-          request.databasePath,
-          deps,
-        );
+        const validate = deps.reviewed
+          ? validateDatabaseEntriesWithoutStagingNode
+          : validateDatabaseEntries;
+        const validated = await validate(request.entries, request.databasePath, deps);
         try {
           if (deps.venueDir !== undefined)
             await requireSuccessorGone(
@@ -472,7 +492,7 @@ export async function stageStreamRestore(
       },
     );
   } finally {
-    await prepared.discard();
+    if (!deps.reviewed) await prepared.discard();
   }
 }
 
@@ -620,11 +640,13 @@ async function runHeld(
     environment?: unknown;
     kind?: unknown;
     managedCloud?: unknown;
+    reviewedSourceId?: unknown;
     recoveryOperation?: unknown;
     nodeRecoveryKey?: unknown;
     masterKeyName?: unknown;
     recoveryContext?: unknown;
   };
+  const live = marker.kind === "stream" && marker.managedCloud !== undefined;
   if (
     (marker.version !== 1 && !(marker.version === 2 && snapshot)) ||
     (marker.nodeRecoveryKey !== undefined &&
@@ -633,25 +655,28 @@ async function runHeld(
       (typeof marker.masterKeyName !== "string" || marker.nodeRecoveryKey !== true)) ||
     (marker.environment !== "production" && marker.environment !== "preproduction") ||
     (marker.kind !== undefined && marker.kind !== "stream") ||
-    (marker.kind === "stream" && marker.managedCloud !== undefined) ||
+    live !== (marker.reviewedSourceId !== undefined) ||
     (marker.managedCloud !== undefined &&
-      ((!snapshot && marker.environment !== "preproduction") ||
+      ((!live && !snapshot && marker.environment !== "preproduction") ||
         typeof marker.managedCloud !== "object" ||
         marker.managedCloud === null ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
           String((marker.managedCloud as { requestId?: unknown }).requestId),
         ) ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-          String((marker.managedCloud as { pointId?: unknown }).pointId),
-        )))
+        (!live &&
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+            String((marker.managedCloud as { pointId?: unknown }).pointId),
+          ))))
   ) {
     throw new Error("invalid staged restore request");
   }
   const environment: DeploymentEnvironment = marker.environment;
+  const managedCloud = marker.managedCloud as ArchiveRestoreRequest["managedCloud"];
   if (
     marker.managedCloud !== undefined &&
     environment !==
-      ((await deps.readEnvironment?.(snapshot ? environment : undefined)) ?? "preproduction")
+      ((await deps.readEnvironment?.(snapshot || live ? environment : undefined)) ??
+        "preproduction")
   )
     cloudRecoveryUnavailable();
   const operation =
@@ -664,16 +689,23 @@ async function runHeld(
   const context = recoveryContext(marker.recoveryContext);
   if (context !== undefined && (operation === undefined || marker.nodeRecoveryKey !== true))
     invalidRecoveryContext();
-  if (marker.nodeRecoveryKey === true && operation !== undefined) {
-    assertSource(
-      operation,
+  if (live || (marker.nodeRecoveryKey === true && operation !== undefined)) {
+    const source =
       marker.kind === "stream"
         ? await recoveryStreamSourceId(
             attachmentPath(deps.stateDir, STREAM_DB),
             unpackArchive(await readFile(attachmentPath(deps.stateDir, STREAM_ENTRIES))),
           )
-        : await recoveryArchiveFileSourceId(attachmentPath(deps.stateDir, ARTIFACT)),
-    );
+        : await recoveryArchiveFileSourceId(attachmentPath(deps.stateDir, ARTIFACT));
+    if (live && managedCloud)
+      await checkLiveRecoveryBinding(
+        deps.stateDir,
+        managedCloud,
+        environment,
+        marker.reviewedSourceId,
+        source,
+      );
+    if (marker.nodeRecoveryKey === true && operation !== undefined) assertSource(operation, source);
   }
   // The file bridges the restart; the selected database and current outside source still
   // authenticate each attempt. A marker cannot substitute an environment key for a lost file.
@@ -787,7 +819,6 @@ async function runHeld(
             }),
       });
   }
-  const managedCloud = marker.managedCloud as { requestId: string; pointId: string } | undefined;
   await run();
   if (managedCloud) await deps.onManagedCloudRestored?.(managedCloud, environment);
   const operationPath = join(deps.stateDir, SETUP_OPERATION);

@@ -27,6 +27,7 @@ import {
   STREAM_LOOP_SCENARIO_MS,
   runStreamLoopScenario,
   runCloudRestart,
+  runLiveReplacement,
   type StreamLoopEvent,
 } from "./testing/stream-loop-scenario.js";
 import { STREAM_LOOP_SPARE_MS, type StartedFollow } from "./testing/stream-loop-spare.js";
@@ -182,7 +183,9 @@ describe("the stream loop: stream, rebuild from the bucket, sell under a fresh c
   );
 });
 
-it.for([false, true])(
+const replacements =
+  process.env.WAITRON_LARGE_CLOUD_BACKUP_TEST === "1" ? ["blank replacement" as const] : [];
+it.for([false, true, ...replacements])(
   "resumes Cloud and restores the sale with immediate stop %s",
   { timeout: 120000 },
   async (immediate, ctx) => {
@@ -194,7 +197,9 @@ it.for([false, true])(
     try {
       const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
       try {
-        await runCloudRestart(folder, litestream.bin, server, immediate);
+        if (immediate === "blank replacement")
+          await runLiveReplacement(folder, litestream.bin, server);
+        else await runCloudRestart(folder, litestream.bin, server, immediate);
       } finally {
         await server.stop();
       }

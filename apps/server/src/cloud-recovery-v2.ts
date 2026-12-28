@@ -1,3 +1,5 @@
+import { readRestoreFlow } from "./restore-flow.js";
+import { AppError } from "@waitron/shared";
 import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import type { RestoreTarget } from "./restore-gate.js";
@@ -365,4 +367,69 @@ export async function readSavedSnapshotRecoveryTarget(stateDir: string): Promise
   return state?.version === 2 && !state.live
     ? { requestId: state.requestId, pointId: state.pointId, target: state.target }
     : null;
+}
+
+export function livePoint(source: unknown, venueId: string) {
+  if (
+    !record(source) ||
+    source.kind !== "continuous" ||
+    !uuid(source.sourceNodeId) ||
+    !date(source.recoverableAt) ||
+    !hash(source.sourceDigest)
+  )
+    throw new AppError("cloud.unavailable", {});
+  return {
+    summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
+    live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
+  };
+}
+
+export async function checkLiveRecoveryBinding(
+  stateDir: string,
+  binding: { requestId: string; pointId: string },
+  environment: unknown,
+  reviewed: unknown,
+  actual: string,
+  bind?: DeploymentEnvironment,
+) {
+  if (reviewed !== actual) throw new AppError("restore.copy_changed", {});
+  const state = await readCloudRecoveryState(stateDir);
+  if (
+    state?.version !== 2 ||
+    !state.live ||
+    state.environment !== environment ||
+    state.requestId !== binding.requestId ||
+    state.pointId !== binding.pointId ||
+    !state.phase
+  )
+    cloudRecoveryUnavailable();
+  assertRequestedByThisBuild(state.target);
+  if (environment === "copy") {
+    if (!bind || state.phase !== "staged") cloudRecoveryUnavailable();
+    await saveCloudRecoveryState(stateDir, { ...state, environment: bind });
+  }
+}
+
+export async function stageCloudRecovery<T>(
+  stateDir: string,
+  state: SavedCloudRecoveryState,
+  stage: () => Promise<T>,
+): Promise<T> {
+  const binding = { requestId: state.requestId, pointId: state.pointId };
+  try {
+    // A published restore needs its mark even if setup stops before stage returns.
+    state.phase = "staged";
+    await saveCloudRecoveryState(stateDir, state);
+    return await stage();
+  } catch (error) {
+    const saved = await readRestoreFlow(stateDir).then(
+      (flow) => isDeepStrictEqual(flow?.request?.managedCloud, binding),
+      () => true,
+    );
+    if (!saved) {
+      delete state.phase;
+      await saveCloudRecoveryState(stateDir, state).catch(() => undefined);
+    }
+    throw error;
+  }
 }
