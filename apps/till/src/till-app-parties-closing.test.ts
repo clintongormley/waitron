@@ -1772,9 +1772,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockResolvedValueOnce({ overpaid: "3.50" })
       .mockReturnValueOnce(second.promise)
       .mockResolvedValueOnce({ overpaid: "3.50" })
-      .mockResolvedValueOnce({ overpaid: "8.00" });
+      .mockResolvedValueOnce({ overpaid: "8.00" })
+      .mockResolvedValue({ overpaid: "3.50" });
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(rows))
+      .mockResolvedValue(closedOverpaid(["wo-4", "3.50"]));
     const { el } = await mountFinish({
-      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      finishTable,
       previewFinish,
       getCancellation: async (_p: string, id: string) =>
         consent(rows.find((row) => row.lineId === id)),
@@ -1799,6 +1804,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect([...root.querySelectorAll("dd")].map((node) => node.textContent)).toEqual([
       "€3.50",
       "€8.00",
+    ]);
+    await userEvent.click(
+      root.querySelector<HTMLElement>(
+        '[data-dish="steak"] [data-answer="cancel.paid_still_charge"]',
+      )!,
+    );
+    await flush(el);
+    await choose(el);
+    expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+      { billId: "wo-4", overpaid: "3.50" },
     ]);
   });
 
@@ -1907,7 +1922,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
     const dialog = await openFinish(el);
     expect(dialog!.shadowRoot!.querySelector("dl")?.textContent).toContain("1.67");
-    expect(dialog!.shadowRoot!.querySelector('[data-dish="line-w"] .amount')).toBeNull();
+    expect(dialog!.shadowRoot!.querySelector('[data-dish="line-w"]')!.textContent).not.toContain(
+      "€",
+    );
   });
 
   it.each([

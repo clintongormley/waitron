@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { deferred } from "../../test/clock-app.js";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -6,8 +7,8 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { formMessageOf, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
@@ -810,8 +811,8 @@ it("gives a free item no separate refund choice and brings it back with every pa
   expect(
     root(el).querySelector('[data-dish="water"] :is([data-removal],wt-choice-tile)'),
   ).toBeNull();
-  expect(root(el).querySelector('[data-dish="water"] .amount')).toBeNull();
-  expect(root(el).querySelector('[data-dish="flan"] .amount')).toBeNull();
+  expect(root(el).querySelector('[data-dish="water"]')!.textContent).not.toContain("€");
+  expect(root(el).querySelector('[data-dish="flan"]')!.textContent).not.toContain("€");
   expect(button(el).textContent?.trim()).toBe("Cancel and refund €16.00");
   const calls = collect(el);
   await click(el, "[data-confirm]");
@@ -1155,3 +1156,55 @@ it.each(["soup", "soup-2"])(
     expect(refundOf(calls, "steak")).toBe(true);
   },
 );
+
+it("uses the Spanish refund noun for the bill total", async () => {
+  setLocale("es-ES");
+  const el = await mount({ dishes: [dish("flan")] });
+  expect(root(el).querySelector("dt")!.textContent).toBe(es["close_without_paying.total_refund"]);
+});
+it("reserves the total row while the box answers", async () => {
+  const answer = deferred<Awaited<ReturnType<Dialog["preview"]>>>();
+  const el = await mount({
+    dishes: [dish("flan")],
+    menuBills: ["bill-flan"],
+    preview: () => answer.promise,
+  });
+  const height = () => root(el).querySelector(".balance")!.getBoundingClientRect().height;
+  const waiting = height();
+  await expect.poll(() => root(el).querySelector(".balance wt-placeholder")).not.toBeNull();
+  const loading = height();
+  answer.resolve({ expectedRefunds: [{ billId: "bill-flan", overpaid: "5.50" }] });
+  await expect.poll(() => root(el).querySelector("dd")?.textContent).toBe("€5.50");
+  expect(height()).toBeGreaterThan(40);
+  expect([waiting, loading]).toEqual([height(), height()]);
+});
+it("keeps keyboard focus above the pinned total row", async () => {
+  await pageAt(390, 844);
+  onTestFinished(resetPage);
+  const dishes = Array.from({ length: 6 }, (_, i) => ({
+    ...dish(String(i), "fired"),
+    billId: "bill",
+  }));
+  const el = await mount({
+    dishes,
+    refunds: Object.fromEntries(dishes.map((d) => [d.lineId, "3.00"])),
+  });
+  await slidIn(slideOf(el).sheet);
+  for (const tile of root(el).querySelectorAll<HTMLElement>(
+    '[data-answer="table.sent_not_started"]',
+  ))
+    tile.click();
+  await el.updateComplete;
+  const cards = [...root(el).querySelectorAll("wt-choice-tile")];
+  expect(root(el).querySelector("dl")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    button(el).getBoundingClientRect().top,
+  );
+  cards[0]!.shadowRoot!.querySelector("button")!.focus();
+  for (const card of cards) {
+    expect(root(el).activeElement).toBe(card);
+    expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      root(el).querySelector("dl")!.getBoundingClientRect().top + 1,
+    );
+    await userEvent.tab();
+  }
+});

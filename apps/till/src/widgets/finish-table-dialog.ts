@@ -162,6 +162,9 @@ export class TillFinishTableDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
+      wt-choice-tile::part(button) {
+        scroll-margin-block-end: calc(var(--wt-font-size-xl) * 1.5 + 2 * var(--wt-space-3));
+      }
       .balance {
         position: sticky;
         bottom: 0;
@@ -179,6 +182,10 @@ export class TillFinishTableDialog extends LitElement {
         margin: 0;
         padding-block: var(--wt-space-3);
         border-bottom: 1px solid var(--wt-color-border);
+      }
+      .loading {
+        align-items: center;
+        min-block-size: calc(1lh + 2 * var(--wt-space-3) + 1px);
       }
       dd {
         margin: 0;
@@ -525,7 +532,7 @@ export class TillFinishTableDialog extends LitElement {
         label,
         amount,
         debt,
-        loading: answered && waiting && this.#priceRead.view !== "quiet",
+        loading: answered && waiting && !this.priceFailure && !this.priceRefusal,
       };
     });
   }
@@ -714,7 +721,7 @@ export class TillFinishTableDialog extends LitElement {
                     ${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), billInText: ["es", "ca", "gl"].includes(currentLocale().split("-")[0]!) ? billLabelInText(label) : label })}</p>` : nothing}
                     ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}
                     <div class="balance" aria-live="polite" aria-atomic="true">
-                      ${amount !== undefined ? html`<dl>${billTotalPair(t(debt ? "paid.still_to_pay" : "bill_pay.refund"), debt ? negateDecimal(amount) : compareDecimal(amount, decimal("0")) === 0 ? null : amount)}</dl>` : loading ? html`<div class="loading"><wt-placeholder style="width: 5em"></wt-placeholder><wt-placeholder style="width: 4em"></wt-placeholder></div>` : nothing}
+                      ${amount !== undefined ? html`<dl>${billTotalPair(t(debt ? "paid.still_to_pay" : "close_without_paying.total_refund"), debt ? negateDecimal(amount) : compareDecimal(amount, decimal("0")) === 0 ? null : amount)}</dl>` : loading ? html`<div class="loading">${this.#priceRead.view === "quiet" ? nothing : html`<wt-placeholder style="width: 5em;height:1em"></wt-placeholder><wt-placeholder style="width: 4em;height:1em"></wt-placeholder>`}</div>` : nothing}
                     </div>
                   </div>`;
                 })}
