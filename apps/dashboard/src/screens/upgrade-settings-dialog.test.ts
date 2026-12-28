@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { DashboardApi } from "../api/client.js";
@@ -83,7 +84,11 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
   const { dialog, fetchImpl } = await open();
   await edit(dialog, "end", "");
   await userEvent.click(save(dialog));
-  await expect.poll(() => field(dialog, "end").error).toBe("Enter an end time.");
+  await expect.poll(() => field(dialog, "end").error).toBe(EMPTY_REQUIRED);
+  const input = field(dialog, "end").shadowRoot!.querySelector("input")!;
+  await expect.poll(() => input.matches(":focus")).toBe(true);
+  expect(input.required).toBe(true);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
   expect(save(dialog).disabled).toBe(true);
   expect(await dialogMessageOf(dialog)).toBe("");
   await edit(dialog, "end", "03:59");
@@ -128,18 +133,12 @@ it("marks missing and invalid upgrade times in Valencian", async () => {
   const { dialog } = await open();
   await edit(dialog, "start", "");
   await userEvent.click(save(dialog));
-  await expect
-    .poll(() => field(dialog, "start").error)
-    .toBe(words["box_status.upgrade_settings.start_required"]);
+  await expect.poll(() => field(dialog, "start").error).toBe(EMPTY_REQUIRED);
 
   await edit(dialog, "start", "25:00");
   await edit(dialog, "end", "");
-  await expect
-    .poll(() => field(dialog, "start").error)
-    .toBe(words["box_status.upgrade_settings.invalid_time"]);
-  await expect
-    .poll(() => field(dialog, "end").error)
-    .toBe(words["box_status.upgrade_settings.end_required"]);
+  await expect.poll(() => field(dialog, "start").error).toBe(words["backup.schedule.invalid_time"]);
+  await expect.poll(() => field(dialog, "end").error).toBe(EMPTY_REQUIRED);
 });
 
 it.each([
@@ -199,9 +198,9 @@ function pending() {
 }
 
 it.each([
-  ["start", "", "05:00", "Enter a start time."],
-  ["start", "3am", "05:00", "Enter a time in HH:MM."],
-  ["end", "03:00", "5:00", "Enter a time in HH:MM."],
+  ["start", "", "05:00", EMPTY_REQUIRED],
+  ["start", "3am", "05:00", "Enter a valid time."],
+  ["end", "03:00", "5:00", "Enter a valid time."],
 ] as const)("marks the %s time for %j to %j", async (name, start, end, sentence) => {
   const { dialog, fetchImpl } = await open();
   await edit(dialog, "start", start);

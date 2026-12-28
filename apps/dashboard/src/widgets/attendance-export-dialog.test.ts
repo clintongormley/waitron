@@ -1,5 +1,7 @@
+import { userEvent } from "vitest/browser";
 import { pressOnBox } from "../testing/phone-press.js";
 import { afterEach, expect, it, vi } from "vitest";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import type { WtButton, WtCombobox, WtDialog, WtInput } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
@@ -128,8 +130,10 @@ it("marks every invalid field only after submission and focuses the first, then 
   await change(el, "exportBefore", "2026-02-30");
   expect(field(el, "exportFrom").error).toBe("");
   await send(el);
-  await expect.poll(() => field(el, "exportFrom").error).not.toBe("");
-  expect(field(el, "exportBefore").error).not.toBe("");
+  expect(field(el, "exportFrom").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "exportBefore").error).toBe(t("attendance_export.invalid_date"));
+  await change(el, "exportBefore", "");
+  expect(field(el, "exportBefore").error).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.querySelector<WtButton>("[data-test=export-download]")!.disabled).toBe(
     true,
   );
@@ -146,6 +150,17 @@ it("marks every invalid field only after submission and focuses the first, then 
   await change(el, "exportBefore", "2026-02-01");
   await send(el);
   await expect.poll(() => clicked).toHaveLength(1);
+});
+it("explains a partly entered date even when the browser reports an empty value", async () => {
+  const { el } = await fixture();
+  await change(el, "exportFrom", "");
+  const root = field(el, "exportFrom").shadowRoot!;
+  const input = root.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("01");
+  expect(input.validity.badInput).toBe(true);
+  await send(el);
+  expect(root.querySelector("[data-error]")?.textContent).toBe(t("attendance_export.invalid_date"));
 });
 it.each(["2026-99-99", "2026-00-01", "2026-01-00"])(
   "explains the impossible date %s without breaking the form",

@@ -116,7 +116,7 @@ export const galicianPrinters = {
   "printers.probe_registered": "Pódese conectar coa impresora. Xa está engadida.",
   "printers.probe_page_printer":
     "Pódese conectar coa impresora de oficina. A súa fila aparece na lista de abaixo.",
-  "printers.port_invalid": "Introduce un número de porto enteiro entre 1 e 65535",
+  "printers.port_invalid": "Introduce un número de porto enteiro entre 1 e 65535.",
   "printers.device_required": "Introduce o identificador do dispositivo",
   "printers.poll_required": "Introduce o identificador de consulta na nube",
   "printers.poll_hint":
@@ -506,7 +506,7 @@ export const galicianPrinters = {
   "printers.bluetooth_hide_others": "Oculta os demais dispositivos",
   "printers.bluetooth_pair_title": "Emparella un dispositivo Bluetooth",
   "printers.bluetooth_pin": "PIN",
-  "printers.bluetooth_pin_hint": "O PIN da impresora adoita ser 0000 ou 1234. Consulta o manual.",
+  "printers.bluetooth_pin_hint": "Adoita ser 0000 ou 1234",
   "printers.bluetooth_pin_invalid":
     "Introduce de 1 a 16 letras, números ou símbolos, sen espazos nin acentos.",
   "printers.bluetooth_pairing": "Emparellando…",

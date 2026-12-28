@@ -131,7 +131,6 @@ export const catalanCardReaders = {
   "other_card_machines.add": "Afegeix un datàfon",
   "other_card_machines.remove": "Treu {name}",
   "other_card_machines.remove_new": "Treu el datàfon nou",
-  "other_card_machines.name_required": "El datàfon no té nom.",
   "other_card_machines.name_repeated": "Un altre datàfon ja té aquest nom.",
   "other_card_machines.name_refused": "No s’ha acceptat aquest nom.",
   "other_card_machines.refreshed": "La llista ha canviat mentre l’editaves.",

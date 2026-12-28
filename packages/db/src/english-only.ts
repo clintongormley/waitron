@@ -195,7 +195,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/dashboard/src/screens/venue-details-panel.test.ts": {
     reason: "checks translated venue details and the normalized spelling of an accented name",
-    findings: 18,
+    findings: 16,
   },
   ...SERVER_FIXTURE_KEEPS,
   ...SERVER_MISC_KEEPS,

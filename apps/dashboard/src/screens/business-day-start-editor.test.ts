@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtButton, WtInput, WtFormActions } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtButton, type WtInput, type WtFormActions } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BusinessDayClockModel,
@@ -211,14 +211,38 @@ it("invalidates a ready preview on draft or live-clock change", async () => {
   expect(save(el).disabled).toBe(true);
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBeTruthy();
 });
-it("marks missing and malformed values beside their field", async () => {
+it("explains a malformed start on the first Save", async () => {
+  setLocale("en-GB");
   const { el } = await rig();
   await click(el, "change");
   await change(el, "dayCutover", "bad");
+  expect(save(el).disabled).toBe(false);
   await click(el, "save");
-  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBeTruthy();
+  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("Enter a valid time.");
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(save(el).disabled).toBe(true);
+});
+it("marks a blank start silently and explains a malformed time without previewing either", async () => {
+  setLocale("en-GB");
+  const { el, api, writes } = await rig();
+  await click(el, "change");
+  const field = q<WtInput>(el, "[name=dayCutover]")!;
+  await change(el, "dayCutover", "");
+  expect(save(el).disabled).toBe(false);
+  await click(el, "save");
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(save(el).variant).toBe("primary");
+  expect(el.shadowRoot!.activeElement).toBe(field);
+  expect(save(el).disabled).toBe(true);
+  await change(el, "dayCutover", "bad");
+  expect(field.error).toBe("Enter a valid time.");
+  expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
+  expect(save(el).disabled).toBe(true);
+  expect(api.previewBusinessDayStart).not.toHaveBeenCalled();
+  expect(writes).toEqual([]);
+  await change(el, "dayCutover", "03:00");
+  expect(field.error).toBe("");
+  expect(save(el).disabled).toBe(false);
 });
 it("keeps a refused save retryable and preserves its action message through model refresh", async () => {
   let attempts = 0;

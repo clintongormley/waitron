@@ -220,11 +220,7 @@ function isProbeIpAddress(host: string): boolean {
   }
 }
 
-interface DetailTextFields {
-  name: string;
-  host: string;
-  port: string;
-}
+type DetailTextFields = Pick<PrinterDraft, "name" | "host" | "port">;
 
 interface DetailEditValues extends DetailTextFields {
   settings?: ReceiptPrinterSettings;
@@ -1761,15 +1757,14 @@ export class PrintersScreen extends LitElement {
       discoveredPrinterLabel(device)
     ).trim();
     this.#printerNameFeedback.press();
-    if (!name) {
-      this.#focusFirstInvalid("[data-test=name-printer-modal]");
-      return;
-    }
     const purpose =
       this.namingPrinter === device && this.canManageStationPrinters
         ? this.printerPurpose
         : emptyPurpose();
-    if (!validPurpose(purpose)) return;
+    if (!name || !validPurpose(purpose)) {
+      this.#focusFirstInvalid("[data-test=name-printer-modal]");
+      return;
+    }
     const assignments = submittedPurpose(purpose);
     const opening = this.#printerNameOpening;
     const addOpening = this.#addPrinterOpening;
@@ -2061,8 +2056,12 @@ export class PrintersScreen extends LitElement {
     }));
   }
 
+  #pairAction() {
+    return saveActionState(this.#pairScope, { savableAtOpen: this.pairPin === "" });
+  }
+
   async #pair(device: DiscoveredPrinter): Promise<void> {
-    if (this.pairSubmitting || saveActionState(this.#pairScope).unchanged) return;
+    if (this.pairSubmitting || this.#pairAction().unchanged) return;
     this.pairAttempted = true;
     this.pairRefused = false;
     this.pairErrorKey = null;
@@ -3016,6 +3015,7 @@ export class PrintersScreen extends LitElement {
 
   #openDetailEdit(id: string, saved: DetailEditValues): void {
     this.#disposeDetailDrafts();
+    this.#detailEditFeedback.reset();
     this.detailEdit = { id, ...saved, saving: false, error: null, nameRefusal: null };
     this.#detailEditBaseline = this.#detailEditValues();
     this.#detailEditScope = draftScopeFor<DetailEditValues>(this, {
@@ -3060,19 +3060,26 @@ export class PrintersScreen extends LitElement {
     else proceed();
   }
 
-  /** Only a network receipt printer has an address and port to check. */
   #detailEditErrors(id: string, network: boolean): DetailEditErrors {
     const draft = this.detailEdit;
     if (draft?.id !== id) return { name: "", host: "", port: "" };
-    const port = draft.port.trim();
+    const feedback = this.#detailEditFeedback;
+    const port = network && feedback.checksNumber("port") && draft.port.trim();
     return {
-      name: draft.name.trim() ? (draft.nameRefusal ?? "") : EMPTY_REQUIRED,
-      host: network && !draft.host.trim() ? EMPTY_REQUIRED : "",
+      name: feedback.attempted && !draft.name.trim() ? EMPTY_REQUIRED : "",
+      host: feedback.attempted && network && !draft.host.trim() ? EMPTY_REQUIRED : "",
       port:
-        network && port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+        port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
           ? t("printers.port_invalid")
           : "",
     };
+  }
+
+  #validateDetailEdit(id: string, network: boolean): boolean {
+    this.#detailEditFeedback.press();
+    if (!hasErrors(this.#detailEditErrors(id, network))) return true;
+    this.#focusFirstInvalid("[data-test=printer-details-form]");
+    return false;
   }
 
   async #saveDetailEdit(printer: Printer): Promise<void> {
@@ -3080,7 +3087,7 @@ export class PrintersScreen extends LitElement {
     if (!scope || saveActionState(scope).unchanged) return;
     const draft = this.detailEdit;
     if (draft?.id !== printer.id || draft.saving) return;
-    if (hasErrors(this.#detailEditErrors(printer.id, printer.transport === "network_tcp"))) return;
+    if (!this.#validateDetailEdit(printer.id, printer.transport === "network_tcp")) return;
     const values = this.#detailEditValues();
     const baseline = this.#detailEditBaseline!;
     const saved = this.#savedEditValues(printer);
@@ -3131,7 +3138,7 @@ export class PrintersScreen extends LitElement {
     if (!scope || saveActionState(scope).unchanged) return;
     const draft = this.detailEdit;
     if (draft?.id !== row.id || draft.saving || !this.canManage) return;
-    if (hasErrors(this.#detailEditErrors(row.id, false))) return;
+    if (!this.#validateDetailEdit(row.id, false)) return;
     const values = this.#detailEditValues();
     this.detailEdit = { ...draft, saving: true, error: null, nameRefusal: null };
     try {
@@ -3399,6 +3406,7 @@ export class PrintersScreen extends LitElement {
       if (!(event.currentTarget as HTMLElement).isConnected) return;
       event.stopPropagation();
       if (this.detailEdit?.id !== id) return;
+      if (field === "port") this.#detailEditFeedback.editNumber(field);
       this.detailEdit = {
         ...this.detailEdit,
         [field]: event.detail.value,
@@ -3419,8 +3427,8 @@ export class PrintersScreen extends LitElement {
         required
         ?disabled=${draft.saving}
         .value=${draft.name}
-        .invalid=${errors.name !== ""}
-        .error=${errors.name}
+        .invalid=${errors.name !== "" || !!draft.nameRefusal}
+        .error=${draft.nameRefusal ?? errors.name}
         @wt-change=${change("name")}
       ></wt-input>
       ${
@@ -3446,6 +3454,7 @@ export class PrintersScreen extends LitElement {
                 .value=${draft.port}
                 .invalid=${errors.port !== ""}
                 .error=${errors.port}
+                @focusout=${() => this.#detailEditFeedback.leaveNumber("port")}
                 @wt-change=${change("port")}
               ></wt-input>`
           : nothing
@@ -4464,8 +4473,10 @@ export class PrintersScreen extends LitElement {
     const nameError =
       this.purposeRefused.name ??
       (this.#printerNameFeedback.attempted && !name.trim() ? EMPTY_REQUIRED : "");
-    const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
-    const valid = !!name.trim() && nameError === "" && validPurpose(this.printerPurpose);
+    const action = saveActionState(this.#printerNameScope, { savableAtOpen: true });
+    const invalid =
+      this.#printerNameFeedback.attempted &&
+      (!validPurpose(this.printerPurpose) || nameError === EMPTY_REQUIRED);
     return html`<wt-modal
       size="standard"
       data-test="name-printer-modal"
@@ -4497,7 +4508,6 @@ export class PrintersScreen extends LitElement {
             event.stopPropagation();
             if (opening !== this.#printerNameOpening || d.retainedName !== undefined) return;
             this.discoveredNames = { ...this.discoveredNames, [key]: event.detail.value };
-            this.#printerNameFeedback.press();
             this.purposeRefused = { ...this.purposeRefused, name: undefined };
             this.#printerNameScope?.changed();
           }}
@@ -4509,6 +4519,7 @@ export class PrintersScreen extends LitElement {
                 value: this.printerPurpose,
                 choices: this.#purposeChoices,
                 read: this.#purposeRead,
+                attempted: this.#printerNameFeedback.attempted,
                 disabled: this.submitting,
                 error: this.purposeRefused,
                 change: (field, ids) => {
@@ -4529,10 +4540,10 @@ export class PrintersScreen extends LitElement {
           >${t("action.back")}</wt-button
         >
         <wt-button
-          variant=${valid ? action.variant : "secondary"}
+          variant=${action.variant}
           data-test="confirm-add-printer"
           ?loading=${this.submitting}
-          ?disabled=${this.submitting || action.unchanged || !valid}
+          ?disabled=${this.submitting || action.unchanged || invalid}
           @click=${() => void this.#registerDiscovered(d)}
           >${t("printers.purpose_add")}</wt-button
         >
@@ -4545,8 +4556,13 @@ export class PrintersScreen extends LitElement {
     if (!d) return nothing;
     const epoch = this.#pairEpoch;
     const pinInvalid = this.pairAttempted && !BLUETOOTH_PIN.test(this.pairPin);
-    const pinError = pinInvalid || this.pairRefused ? t("printers.bluetooth_pin_invalid") : "";
-    const s = saveActionState(this.#pairScope);
+    const pinError =
+      pinInvalid || this.pairRefused
+        ? this.pairPin.trim()
+          ? t("printers.bluetooth_pin_invalid")
+          : EMPTY_REQUIRED
+        : "";
+    const s = this.#pairAction();
     return html`<wt-modal
       size="compact"
       data-test="pair-printer-modal"

@@ -20,6 +20,7 @@ import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -264,8 +265,9 @@ export class BusinessDayStartEditor extends LitElement {
   }
   #problems(): Partial<Record<keyof Draft, string>> {
     const errors: Partial<Record<keyof Draft, string>> = {};
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.draft!.dayCutover))
-      errors.dayCutover = t("venue_details.cutover");
+    if (!this.draft!.dayCutover.trim()) errors.dayCutover = EMPTY_REQUIRED;
+    else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.draft!.dayCutover))
+      errors.dayCutover = t("backup.schedule.invalid_time");
     return errors;
   }
   #key(): string {
@@ -338,7 +340,10 @@ export class BusinessDayStartEditor extends LitElement {
     if (!this.draft || this.busy || this.readOnly || saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     this.errors = this.#problems();
-    if (Object.keys(this.errors).length) return;
+    if (Object.keys(this.errors).length) {
+      await this.#feedback.focus(this.renderRoot);
+      return;
+    }
     if (!this.#ready()) return;
     const generation = this.#generation;
     this.busy = true;
@@ -494,7 +499,8 @@ export class BusinessDayStartEditor extends LitElement {
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
     const saveAction = saveActionState(this.#scope);
-    const ready = this.#ready();
+    const invalidTime = !!draft && !!this.#problems().dayCutover;
+    const ready = this.#ready() || (invalidTime && !this.#feedback.attempted);
     const conflicts = preview && this.#conflictLines(preview);
     const action =
       !this.readOnly && !draft
@@ -617,8 +623,8 @@ export class BusinessDayStartEditor extends LitElement {
                     >${t("action.cancel")}</wt-button
                   ><wt-button
                     data-test="save"
-                    variant=${ready ? saveAction.variant : "secondary"}
-                    ?disabled=${saveAction.unchanged || this.busy || this.readOnly || !ready || (this.#feedback.attempted && Object.keys(this.#problems()).length > 0)}
+                    variant=${ready || invalidTime ? saveAction.variant : "secondary"}
+                    ?disabled=${saveAction.unchanged || this.busy || this.readOnly || !ready}
                     @click=${() => {
                       if (active()) void this.#save();
                     }}

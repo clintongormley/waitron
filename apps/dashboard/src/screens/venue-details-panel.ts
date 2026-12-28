@@ -11,6 +11,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -85,6 +86,9 @@ const PROBLEMS: Record<string, StringKey> = {
   postcode_province: "venue_details.postcode_province",
   country_unavailable: "venue_details.geography_context",
 };
+function localProblem(problem: string): string {
+  return problem === "required" ? EMPTY_REQUIRED : t(PROBLEMS[problem]!);
+}
 const REASONS: Record<string, StringKey> = {
   geography_context: "venue_details.geography_context",
 };
@@ -431,7 +435,7 @@ export class VenueDetailsPanel extends LitElement {
     for (const field of Object.keys(values) as VenueDetailField[]) delete errors[field];
     if (this.#feedback.attempted) {
       for (const key of VENUE_DETAIL_FIELDS) {
-        if (next[key]) errors[key] = t(PROBLEMS[next[key]]!);
+        if (next[key]) errors[key] = localProblem(next[key]);
       }
     }
     this.errors = errors;
@@ -444,7 +448,7 @@ export class VenueDetailsPanel extends LitElement {
     this.#feedback.press();
     if (Object.keys(problems).length > 0) {
       this.errors = Object.fromEntries(
-        Object.entries(problems).map(([field, problem]) => [field, t(PROBLEMS[problem]!)]),
+        Object.entries(problems).map(([field, problem]) => [field, localProblem(problem)]),
       );
       this.actionError = "";
       await this.#feedback.focus(this.renderRoot);

@@ -747,6 +747,9 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       new CustomEvent("wt-change", { detail: { value: " " }, bubbles: true, composed: true }),
     );
     await flush(el);
+    expect(q(el, "[data-test=confirm-add-page-printer]")).toHaveProperty("disabled", false);
+    q(el, "[data-test=confirm-add-page-printer]")!.click();
+    await flush(el);
     expect(q(el, "[data-test=confirm-add-page-printer]")).toHaveProperty("disabled", true);
     expect(
       (
@@ -1093,7 +1096,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     q(el, '[data-test="pair-a1:00:11:22:33:44:55"]')!.click();
     await flush(el);
     expect((q(el, "[data-test=confirm-pair]") as HTMLElementTagNameMap["wt-button"]).variant).toBe(
-      "secondary",
+      "primary",
     );
     await expectNoA11yViolations(host);
     q(el, "[data-test=bluetooth-pin]")!.dispatchEvent(

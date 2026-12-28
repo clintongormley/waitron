@@ -9,7 +9,6 @@ export const basqueCardReaders = {
   "other_card_machines.name": "Izena",
   "other_card_machines.name_refused": "Ez da izen hori onartu.",
   "other_card_machines.name_repeated": "Beste datafono batek izen hori du dagoeneko.",
-  "other_card_machines.name_required": "Datafonoak ez du izenik.",
   "other_card_machines.new_machine": "Datafono berria",
   "other_card_machines.not_connected_note":
     "SumUp ez dago konektatuta, eta haren ordainketak beste banku batekoak balira bezala erregistratzen dira.",

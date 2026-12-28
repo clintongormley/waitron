@@ -875,6 +875,7 @@ describe("backup-screen failures and filled-in settings", () => {
     await chooseOption(days, "weekdays");
     await el.updateComplete;
     const first = q(el, "[data-test=weekday-1]")!;
+    expect(first.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Days");
     for (const n of [1, 2, 3, 4, 5]) q(el, `[data-test=weekday-${n}]`)!.click();
     await el.updateComplete;
     const save = q(el, "[data-test=save-settings]")!;

@@ -86,9 +86,6 @@ export const basqueBoxStatus = {
   "box_status.upgrade_settings.automatic": "Baimendu instalazio automatikoa",
   "box_status.upgrade_settings.hours_help":
     "Erabili lokaleko ordua HH:MM formatuan. Bi orduak hutsik utziz gero, zerbitzariak ez ditu eskainitako eguneratzeak instalatuko.",
-  "box_status.upgrade_settings.start_required": "Idatzi hasiera-ordua.",
-  "box_status.upgrade_settings.end_required": "Idatzi amaiera-ordua.",
-  "box_status.upgrade_settings.invalid_time": "Idatzi ordua HH:MM formatuan.",
   "box_status.upgrade_settings.short_window":
     "Bi orduen artean gutxienez 60 minutu egon behar dira.",
   "box_status.upgrade_settings.read_failed":

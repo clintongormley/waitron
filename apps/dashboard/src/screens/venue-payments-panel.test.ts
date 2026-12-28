@@ -1,6 +1,7 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
@@ -87,21 +88,30 @@ it("saves an equal split with offers off and starts the next edit today", async 
   expect(
     (el.shadowRoot!.textContent! + segmented.shadowRoot!.textContent!).match(/Shares/g),
   ).toHaveLength(1);
+  const date = () => el.shadowRoot!.querySelector("wt-input")!;
+  expect(date().value).toBe("2026-12-26");
+  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
   await save.click();
-  await expect.element(page.getByText("Nobody is chosen.")).toBeVisible();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  expect(date().error).toBe(EMPTY_REQUIRED);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(people);
+  await expect.element(save).toBeDisabled();
   expect(saveTipSharing).not.toHaveBeenCalled();
   await page.getByRole("radio", { name: "Equal" }).click();
   await page.getByRole("combobox").click();
   await page.getByRole("option", { name: "Ana" }).click();
   await page.getByRole("heading", { name: "Payments" }).click();
-  const date = () => el.shadowRoot!.querySelector("wt-input")!;
-  expect(date().value).toBe("2026-12-26");
-  date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
-  await save.click();
-  await el.updateComplete;
-  expect(date().error).toBe("The date is not valid.");
+  expect(people.error).toBe("");
+  expect(date().error).toBe(EMPTY_REQUIRED);
+  const input = date().shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("01");
+  expect(input.validity.badInput).toBe(true);
+  await expect.element(page.getByText("Enter a valid date.")).toBeVisible();
+  await expect.element(save).toBeDisabled();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-27" } }));
-  await save.click();
+  await expect.element(save).toBeDisabled();
   await expect.element(page.getByText("The date cannot be after today.")).toBeVisible();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-01" } }));
   await save.click();
@@ -188,6 +198,29 @@ it("saves the decimal rates and fills the boxes from the saved answer", async ()
   await expect.element(third).toHaveValue("");
 });
 
+it("marks all empty suggested tips as one required group and focuses the first", async () => {
+  const { el, savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  const rates = page.getByRole("textbox", { name: /Suggested tip/ });
+  for (const rate of rates.all()) await rate.fill("");
+  const save = page.getByRole("button", { name: "Save" });
+  await save.click();
+  await expect.poll(() => rates.first().element().matches(":focus")).toBe(true);
+  expect(el.shadowRoot!.querySelector("#tips-label [data-required]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("#tips-error")).toBeNull();
+  expect(page.getByRole("group", { name: "Suggested tips" }).element()).toHaveAccessibleDescription(
+    /Required/,
+  );
+  for (const rate of rates.all())
+    await expect.element(rate).toHaveAttribute("aria-invalid", "true");
+  await expect.element(save).toBeDisabled();
+  expect(savePaymentSettings).not.toHaveBeenCalled();
+  await rates.last().fill("8");
+  await expect.element(save).toBeEnabled();
+});
+
 it("marks the offending box and shows its refusal below the three boxes", async () => {
   const { el, savePaymentSettings } = await mount(undefined, async () => ({
     ...initial,
@@ -195,7 +228,8 @@ it("marks the offending box and shows its refusal below the three boxes", async 
   }));
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
   await third.fill("12.345");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("heading", { name: "Payments" }).click();
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await expect.element(third).toHaveAttribute("aria-invalid", "true");
   await expect
     .element(page.getByText("A suggested tip must be a number with at most two decimal places."))
@@ -443,6 +477,101 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   await expect
     .poll(() => el.shadowRoot!.querySelector("wt-combobox")!.values, { timeout: 1000 })
     .toEqual([]);
+});
+
+async function emptySharingList() {
+  const savePaymentSettings = vi
+    .fn()
+    .mockResolvedValue({ ...initial, tipsEnabled: true, revision: 4 });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      getPaymentSettings: async () => initial,
+      savePaymentSettings,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: [
+          { id: "d", name: "Deli", choice: { method: "own", personIds: [], from: "2026-12-01" } },
+        ],
+      }),
+    } as unknown as DashboardApi,
+  });
+  const save = page.getByRole("button", { name: "Save" });
+  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  const third = page.getByRole("textbox", { name: "Suggested tip 3" });
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  return { el, savePaymentSettings, people, save, third };
+}
+
+it("leaves an unchanged empty sharing list alone when a tip is wrong", async () => {
+  const { people, third, save } = await emptySharingList();
+  await third.fill("12.345");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  expect(people.error).toBe("");
+  await expect.element(save).toBeDisabled();
+});
+
+it("lets staff save tip offers after reverting a change to an empty sharing list", async () => {
+  const { el, savePaymentSettings, people, save, third } = await emptySharingList();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await third.fill("12.345");
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await expect.poll(() => third.element().matches(":focus")).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Ana" }).click();
+  await page.getByRole("heading", { name: "Payments" }).click();
+  expect(people.error).toBe("");
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await expect.element(save).toBeDisabled();
+  people.dispatchEvent(new CustomEvent("wt-change", { detail: { values: [] } }));
+  await third.fill("15");
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(people.error).toBe("");
+  await expect.element(save).toBeEnabled();
+  await save.click();
+  expect(savePaymentSettings).toHaveBeenCalledWith({ ...initial, tipsEnabled: true });
+});
+
+it("keeps a department's missing people marked when payment settings refresh", async () => {
+  const liveData = new LiveData();
+  const getPaymentSettings = vi
+    .fn()
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValue({ ...initial, tipsEnabled: true, revision: 4 });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      liveData,
+      getPaymentSettings,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: ["Cafe", "Deli"].map((name) => ({ id: name, name, choice: null })),
+      }),
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("button", { name: /Deli/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  const save = page.getByRole("button", { name: "Save" }).last();
+  await save.click();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  liveData.invalidate([{ type: "settings.payments" }]);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-switch")!.checked).toBe(true);
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await expect.element(save).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: /Cafe/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe("");
+  await expect.element(save).toBeEnabled();
 });
 
 it("marks a refused department list and clears the refresh warning on reopening", async () => {

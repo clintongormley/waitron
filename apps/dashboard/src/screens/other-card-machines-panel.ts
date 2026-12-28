@@ -6,6 +6,7 @@ import {
   bottomMessage,
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -48,7 +49,7 @@ function nameChecks(rows: readonly Row[]): Record<string, string> {
   const seen = new Set<string>();
   for (const row of rows) {
     const key = nameKey(row.name);
-    if (key === "") errors[row.key] = t("other_card_machines.name_required");
+    if (key === "") errors[row.key] = EMPTY_REQUIRED;
     else if (seen.has(key)) errors[row.key] = t("other_card_machines.name_repeated");
     seen.add(key);
   }

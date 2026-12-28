@@ -1449,8 +1449,14 @@ describe("guided printer calibration", () => {
     expect(api.createPrinter).not.toHaveBeenCalled();
     q(el, 'input[name="print-receipts"]')!.click();
     await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-printer]")).toBe(false);
+    q(el, "[data-test=confirm-add-printer]")!.click();
+    await flush(el);
+    expect(api.createPrinter).not.toHaveBeenCalled();
     expect(isDisabled(el, "[data-test=confirm-add-printer]")).toBe(true);
     const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.invalid).toBe(true);
+    await expect.poll(() => profiles.matches(":focus-within")).toBe(true);
     expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
     await chooseOptions(profiles, ["till"]);
     q(el, 'input[name="print-kitchen-tickets"]')!.click();
@@ -5981,6 +5987,11 @@ describe("printers-screen", () => {
     typeField(el, '[name="printer-detail-host"]', "");
     typeField(el, '[name="printer-detail-port"]', "");
     await flush(el);
+    expect(errorOf(el, '[name="printer-detail-host"]')).toBe("");
+    expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+    saveDetailsEdit(el);
+    await expect.poll(() => inputFocused(el, '[name="printer-detail-host"]')).toBe(true);
+    await flush(el);
 
     expect(api.updatePrinter).not.toHaveBeenCalled();
     expect((q(el, '[name="printer-detail-host"]') as import("@waitron/ui").WtInput).error).toBe(
@@ -8130,6 +8141,10 @@ it("marks an empty printer name without a sentence", async () => {
   await flush(el);
   typeField(el, '[name="printer-detail-name"]', " ");
   await flush(el);
+  expect(errorOf(el, '[name="printer-detail-name"]')).toBe("");
+  expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+  saveDetailsEdit(el);
+  await flush(el);
   expect((q(el, '[name="printer-detail-name"]') as import("@waitron/ui").WtInput).error).toBe(
     EMPTY_REQUIRED,
   );
@@ -8172,6 +8187,8 @@ it("marks an invalid network port beside the field and keeps Save disabled", asy
   openDetailsEdit(el);
   await flush(el);
   typeField(el, '[name="printer-detail-port"]', "65536");
+  await flush(el);
+  saveDetailsEdit(el);
   await flush(el);
   expect((q(el, '[name="printer-detail-port"]') as import("@waitron/ui").WtInput).error).toBe(
     t("printers.port_invalid"),
@@ -11922,6 +11939,8 @@ describe("printers-screen printer editor edges", () => {
     await flush(el);
     typeField(el, '[name="printer-detail-port"]', "1e2");
     await flush(el);
+    saveDetailsEdit(el);
+    await flush(el);
 
     expect(errorOf(el, '[name="printer-detail-port"]')).toBe(t("printers.port_invalid"));
     expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(true);
@@ -12384,12 +12403,16 @@ describe("printers-screen field errors and request refusals", () => {
     expect(isDisabled(el, "[data-test=save-agent]")).toBe(false);
   });
 
-  it("shows invalid detail fields immediately and keeps their Saves disabled", async () => {
+  it("marks an empty detail name on Save and keeps Save disabled until corrected", async () => {
     const { el } = await mounted();
     await openPrinterDetails(el, "p1");
     openDetailsEdit(el);
     await flush(el);
     typeField(el, '[name="printer-detail-name"]', "");
+    await flush(el);
+    expect(errorOf(el, '[name="printer-detail-name"]')).toBe("");
+    expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+    saveDetailsEdit(el);
     await flush(el);
     expect(errorOf(el, '[name="printer-detail-name"]')).toBe(EMPTY_REQUIRED);
     expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(true);
@@ -12400,13 +12423,17 @@ describe("printers-screen field errors and request refusals", () => {
     expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(true);
   });
 
-  it("re-checks connection fields after an invalid edit and allows Save when both are valid", async () => {
+  it("re-checks connection fields after an invalid Save and allows Save when both are valid", async () => {
     const { el, api } = await mounted();
     await openPrinterDetails(el, "p1");
     openDetailsEdit(el);
     await flush(el);
     typeField(el, '[name="printer-detail-host"]', "");
     typeField(el, '[name="printer-detail-port"]', "70000");
+    await flush(el);
+    expect(errorOf(el, '[name="printer-detail-host"]')).toBe("");
+    expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+    saveDetailsEdit(el);
     await flush(el);
     expect(errorOf(el, '[name="printer-detail-host"]')).toBe(EMPTY_REQUIRED);
     expect(await detailsBottom(el)).toBe("");
@@ -12449,6 +12476,10 @@ describe("printers-screen field errors and request refusals", () => {
     await flush(el);
     typeField(el, '[name="printer-detail-name"]', " ");
     await flush(el);
+    expect(errorOf(el, '[name="printer-detail-name"]')).toBe("");
+    expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+    saveDetailsEdit(el);
+    await flush(el);
     expect(errorOf(el, '[name="printer-detail-name"]')).toBe(EMPTY_REQUIRED);
     cancelDetailsEdit(el);
     await flush(el);
@@ -12468,7 +12499,7 @@ describe("printers-screen field errors and request refusals", () => {
     expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
   });
 
-  it("keeps Add disabled while the discovered printer name is empty", async () => {
+  it("focuses an empty discovered printer name on Add and waits for a correction", async () => {
     const { el } = await mounted({
       listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
     });
@@ -12480,6 +12511,11 @@ describe("printers-screen field errors and request refusals", () => {
     expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(false);
     typeField(el, name, "");
     await flush(el);
+    expect(errorOf(el, name)).toBe("");
+    expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(false);
+    q(el, name)!.shadowRoot!.querySelector("input")!.blur();
+    q(el, '[data-test="confirm-add-printer"]')!.click();
+    await expect.poll(() => inputFocused(el, name)).toBe(true);
     expect(isDisabled(el, '[data-test="confirm-add-printer"]')).toBe(true);
     expect(errorOf(el, name)).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, nameActions)).toBe("");
@@ -13141,7 +13177,7 @@ describe("printers-screen Bluetooth pairing", () => {
     await flush(el);
     expect(pinField(el).error).toBe("");
     expect(await bottomOf(el, footerOf("pair-printer-modal"))).toBe("");
-    expect(isDisabled(el, sel("confirm-pair"))).toBe(true);
+    expect(isDisabled(el, sel("confirm-pair"))).toBe(false);
     typeField(el, sel("bluetooth-pin"), PIN);
     await flush(el);
     expect(isDisabled(el, sel("confirm-pair"))).toBe(false);
@@ -17432,8 +17468,14 @@ describe("office printers in discovery", () => {
     expect(q(el, 'input[name="print-kitchen-tickets"]')).toBeNull();
     q(el, 'input[name="print-invoices"]')!.click();
     await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(false);
+    q(el, "[data-test=confirm-add-page-printer]")!.click();
+    await flush(el);
+    expect(api.registerPagePrinter).not.toHaveBeenCalled();
     expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(true);
     const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.invalid).toBe(true);
+    await expect.poll(() => profiles.matches(":focus-within")).toBe(true);
     expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
     await chooseOptions(profiles, ["till"]);
     typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "Back office");
@@ -19787,7 +19829,11 @@ describe("an A4 printer's details", () => {
     const { el, api } = await openA4();
     await openEdit(el);
     await typeName(el, "   ");
+    expect(nameField(el)!.error).toBe("");
+    expect(saveButton(el).disabled).toBe(false);
+    nameField(el)!.shadowRoot!.querySelector("input")!.blur();
     await clickIn(el, "[data-test=save-printer-details]");
+    await expect.poll(() => inputFocused(el, '[name="printer-detail-name"]')).toBe(true);
     expect(api.updatePagePrinter).not.toHaveBeenCalled();
     expect(nameField(el)!.error).toBe(EMPTY_REQUIRED);
     expect(await formMessageOf(editActions(el))).toBeNull();
@@ -19813,9 +19859,9 @@ describe("an A4 printer's details", () => {
     expect(listPagePrinters).toHaveBeenCalledTimes(reads);
   });
 
-  it("puts a refusal that names the name field under it, until the name changes", async () => {
-    const { el } = await openA4({
-      updatePagePrinter: vi.fn().mockRejectedValueOnce({
+  it("puts a refusal that names the name field under it and allows retry", async () => {
+    const { el, api } = await openA4({
+      updatePagePrinter: vi.fn().mockRejectedValue({
         code: "management.request_invalid",
         params: { field: "name" },
       }),
@@ -19827,6 +19873,9 @@ describe("an A4 printer's details", () => {
     const field = nameField(el)!;
     expect(field.error).toBe(codeMessage("management.request_invalid"));
     expect(await formMessageOf(editActions(el))).toBeNull();
+    expect(saveButton(el).disabled).toBe(false);
+    await clickIn(el, "[data-test=save-printer-details]");
+    expect(api.updatePagePrinter).toHaveBeenCalledTimes(2);
     await typeName(el, "Upstairs 2");
     expect(field.error).toBe("");
   });
@@ -20327,6 +20376,10 @@ describe("the printer details' footer and its one Edit form", () => {
     const { el, api } = await details();
     await pressEdit(el);
     typeField(el, '[name="printer-detail-name"]', "  ");
+    await flush(el);
+    expect(errorOf(el, '[name="printer-detail-name"]')).toBe("");
+    expect(detailsEditButton(el, "save")!.hasAttribute("disabled")).toBe(false);
+    saveDetailsEdit(el);
     await flush(el);
     expect(errorOf(el, '[name="printer-detail-name"]')).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, footer)).toBe("");

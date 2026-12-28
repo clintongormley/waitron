@@ -12,6 +12,7 @@ import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   type DraftScope,
@@ -212,8 +213,11 @@ export class AttendanceExportDialog extends LitElement {
   }
   #errors(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (!validDate(this.draft.from)) errors.from = t("attendance_export.invalid_date");
-    if (!validDate(this.draft.before)) errors.before = t("attendance_export.invalid_date");
+    for (const key of ["from", "before"] as const) {
+      const value = this.draft[key];
+      if (!validDate(value))
+        errors[key] = value ? t("attendance_export.invalid_date") : EMPTY_REQUIRED;
+    }
     if (!errors.from && !errors.before && this.draft.from >= this.draft.before)
       errors.from = errors.before = t("attendance_export.invalid_range");
     if (
@@ -335,6 +339,7 @@ export class AttendanceExportDialog extends LitElement {
               <wt-input
                 name="exportFrom"
                 type="date"
+                .badInputMessage=${t("attendance_export.invalid_date")}
                 required
                 label=${t("attendance_export.from")}
                 .value=${this.draft.from}
@@ -345,6 +350,7 @@ export class AttendanceExportDialog extends LitElement {
               <wt-input
                 name="exportBefore"
                 type="date"
+                .badInputMessage=${t("attendance_export.invalid_date")}
                 required
                 label=${t("attendance_export.before")}
                 .value=${this.draft.before}

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, setHelpMode } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget, reattachAfterDetachedUpdate } from "./test-helpers.js";
 import "./email-settings-form.js";
@@ -82,8 +82,8 @@ it("requires fresh authentication before changing an authenticated gateway", asy
   await edit(el, "from", "changed@example.test");
   button(el, "save").click();
   await el.updateComplete;
-  expect(field(el, "user").error).not.toBe("");
-  expect(field(el, "password").error).not.toBe("");
+  expect(field(el, "user").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "password").error).toBe(EMPTY_REQUIRED);
   expect(button(el, "save").disabled).toBe(true);
   expect(client.saveEmailSettings).not.toHaveBeenCalled();
   await credentials(el);
@@ -250,14 +250,34 @@ it.each(["0", "65536", "2.5", "port"])(
     expect(client.saveEmailSettings).not.toHaveBeenCalled();
   },
 );
+it("checks an edited port on leaving without marking other missing fields", async () => {
+  const { el } = await mount(null);
+  const port = field(el, "port");
+  port.focus();
+  await edit(el, "port", "65536");
+  expect(port.error).toBe("");
+  port.shadowRoot!.querySelector("input")!.blur();
+  await el.updateComplete;
+  expect(port.error).toBe("Enter a whole port number from 1 to 65535.");
+  expect(field(el, "server").error).toBe("");
+  expect(button(el, "save").disabled).toBe(true);
+  await edit(el, "port", "");
+  expect(port.error).toBe("");
+  expect(button(el, "test").disabled).toBe(false);
+});
 it("opens a new gateway without errors and marks all missing values after a test", async () => {
   const { el, client } = await mount(null);
   expect(field(el, "server").error).toBe("");
   button(el, "test").click();
   await el.updateComplete;
-  expect(field(el, "server").error).not.toBe("");
-  expect(field(el, "from").error).not.toBe("");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
+  expect(field(el, "server").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "from").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "port").error).toBe("");
+  await edit(el, "port", "");
+  expect(field(el, "port").error).toBe(EMPTY_REQUIRED);
+  await edit(el, "from", "ana@");
+  expect(field(el, "from").error).toBe("Enter a valid sender email address.");
   expect(client.testEmailSettings).not.toHaveBeenCalled();
 });
 it("reveals the current password without changing Save's dirty state", async () => {

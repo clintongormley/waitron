@@ -272,7 +272,15 @@ describe("the details form's Save, for the name", () => {
     await typeInto(el, "[name=printer-detail-name]", " Kitchen ");
     expect(await state(el, detailsEditTest("save"))).toEqual(quiet);
     await typeInto(el, "[name=printer-detail-name]", "");
+    expect(await state(el, detailsEditTest("save"))).toEqual(ready);
+    await press(el, detailsEditTest("save"));
     expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
+    await press(el, "cancel-printer-details");
+    await vi.waitFor(() => expect(detailsEditButton(el, "edit")).not.toBeNull());
+    openDetailsEdit(el);
+    await vi.waitFor(() => expect(detailsEditButton(el, "save")).not.toBeNull());
+    await typeInto(el, "[name=printer-detail-name]", "");
+    expect(await state(el, detailsEditTest("save"))).toEqual(ready);
   });
 
   it("a press that reaches an untouched Save's handler sends nothing", async () => {
@@ -359,7 +367,15 @@ describe("the details form's Save, for the address", () => {
 
   it("a port its own check refuses keeps Save drawn as a change but unpressable", async () => {
     const { el } = await openDetail();
+    const port = q<HTMLElementTagNameMap["wt-input"]>(el, "[name=printer-detail-port]")!;
+    port.focus();
     await typeInto(el, "[name=printer-detail-port]", "70000");
+    expect(port.error).toBe("");
+    port.shadowRoot!.querySelector("input")!.blur();
+    await el.updateComplete;
+    expect(port.error).toBe(t("printers.port_invalid"));
+    expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
+    await press(el, detailsEditTest("save"));
     expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
   });
 
@@ -924,11 +940,13 @@ describe("the name dialog's Add, which opening it already asks for", () => {
     expect(vi.mocked(api.createPrinter).mock.calls[0]![0]).toMatchObject({ name: "EPSON TM-T20" });
   });
 
-  it("a name emptied by an edit makes Add quiet immediately and sends nothing", async () => {
+  it("pressing Add with an empty name blocks it and sends nothing", async () => {
     const { el, api } = await openName(unregistered);
     const field = "[data-test=discovered-name-SN-1]";
     await typeInto(el, field, "");
-    expect(await state(el, "confirm-add-printer")).toEqual(quiet);
+    expect(await state(el, "confirm-add-printer")).toEqual(ready);
+    await press(el, "confirm-add-printer");
+    expect(await state(el, "confirm-add-printer")).toEqual(blocked);
     expect(q<HTMLElementTagNameMap["wt-input"]>(el, field)!.error).toBe(EMPTY_REQUIRED);
     await press(el, "confirm-add-printer");
     await settle();
@@ -946,32 +964,35 @@ describe("the Bluetooth Pair dialog's Pair", () => {
     return { el, api };
   }
 
-  it("opens on an empty PIN with Pair quiet, and a press sends nothing and marks nothing", async () => {
+  it("marks and focuses a missing PIN on the first press and sends nothing", async () => {
     const { el, api } = await openPair();
-    expect(q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=bluetooth-pin]")!.value).toBe("");
-    expect(await state(el, "confirm-pair")).toEqual(quiet);
+    const pin = q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=bluetooth-pin]")!;
+    expect(pin.value).toBe("");
+    expect(await state(el, "confirm-pair")).toEqual(ready);
+    noComplaint(el);
     await press(el, "confirm-pair");
     await settle();
     expect(api.pairBluetooth).not.toHaveBeenCalled();
     expect(q(el, "[data-test=pair-printer-modal]")).not.toBeNull();
-    noComplaint(el);
-  });
-
-  it("a typed PIN wakes Pair, and clearing it quiets it", async () => {
-    const { el } = await openPair();
+    expect(pin.error).toBe(EMPTY_REQUIRED);
+    expect(pin.shadowRoot!.activeElement).toBe(pin.shadowRoot!.querySelector("input"));
+    expect(await state(el, "confirm-pair")).toEqual(blocked);
     await typeInto(el, "[data-test=bluetooth-pin]", "8472");
     expect(await state(el, "confirm-pair")).toEqual(ready);
+    noComplaint(el);
     await typeInto(el, "[data-test=bluetooth-pin]", "");
-    expect(await state(el, "confirm-pair")).toEqual(quiet);
+    expect(await state(el, "confirm-pair")).toEqual(blocked);
   });
 
-  it("a press that reaches an untouched Pair's handler sends nothing and marks nothing", async () => {
+  it("a press that reaches an untouched Pair's handler marks the PIN without pairing", async () => {
     const { el, api } = await openPair();
     action(el, "confirm-pair").click();
     await el.updateComplete;
     await settle();
     expect(api.pairBluetooth).not.toHaveBeenCalled();
-    noComplaint(el);
+    expect(q<HTMLElementTagNameMap["wt-input"]>(el, "[data-test=bluetooth-pin]")!.error).toBe(
+      EMPTY_REQUIRED,
+    );
   });
 
   it("a PIN its own check refuses keeps Pair drawn as a change but unpressable once tried", async () => {
@@ -1080,7 +1101,7 @@ describe("under the dashboard's leave coordinator", () => {
     expect(await state(el, "save-printer-p1")).toEqual(ready);
   });
 
-  it("the Pair dialog opens quiet and wakes on a PIN, and the name dialog opens ready", async () => {
+  it("Pair stays ready before a press even after clearing the PIN, and Add opens ready", async () => {
     history.replaceState(null, "", "/printers/view/printers");
     const { el: app } = await mountWidget<SharedLeaveFixture>(
       "printers-save-state-leave-fixture",
@@ -1104,11 +1125,11 @@ describe("under the dashboard's leave coordinator", () => {
     await vi.waitFor(() => expect(q(el, '[data-test="pair-a1:00:11:22:33:44:55"]')).not.toBeNull());
     q(el, '[data-test="pair-a1:00:11:22:33:44:55"]')!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=confirm-pair]")).not.toBeNull());
-    expect(await state(el, "confirm-pair")).toEqual(quiet);
+    expect(await state(el, "confirm-pair")).toEqual(ready);
     await typeInto(el, "[data-test=bluetooth-pin]", "8472");
     expect(await state(el, "confirm-pair")).toEqual(ready);
     await typeInto(el, "[data-test=bluetooth-pin]", "");
-    expect(await state(el, "confirm-pair")).toEqual(quiet);
+    expect(await state(el, "confirm-pair")).toEqual(ready);
     const closed = new Promise((resolve) =>
       q(el, "[data-test=pair-printer-modal]")!.addEventListener("wt-close", resolve, {
         once: true,

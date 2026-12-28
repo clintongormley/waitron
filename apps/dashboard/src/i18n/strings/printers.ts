@@ -195,7 +195,7 @@ export const catalanPrinters = {
   "printers.probe_registered": "S’ha trobat la impressora. Ja està afegida.",
   "printers.probe_page_printer":
     "S’ha trobat una impressora d’oficina. Apareix a la llista de sota.",
-  "printers.port_invalid": "El port ha de ser un nombre enter entre 1 i 65535",
+  "printers.port_invalid": "El port ha de ser un nombre enter entre 1 i 65535.",
   "printers.device_required": "Indica l’identificador del dispositiu",
   "printers.poll_required": "Indica l’identificador de consulta al núvol",
   "printers.poll_hint":
@@ -455,7 +455,7 @@ export const catalanPrinters = {
   "printers.bluetooth_hide_others": "Amaga els altres dispositius",
   "printers.bluetooth_pair_title": "Aparella un dispositiu Bluetooth",
   "printers.bluetooth_pin": "PIN",
-  "printers.bluetooth_pin_hint": "PIN de la impressora. Sol ser 0000 o 1234. Consulta’n el manual.",
+  "printers.bluetooth_pin_hint": "Sol ser 0000 o 1234",
   "printers.bluetooth_pin_invalid":
     "Calen entre 1 i 16 lletres, números o símbols, sense espais ni accents.",
   "printers.bluetooth_pairing": "Aparellant…",

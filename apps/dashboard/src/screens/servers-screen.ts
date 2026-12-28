@@ -14,6 +14,7 @@ import {
   ChangeObserver,
   ListRefusalActions,
   TickingClock,
+  focusFirstInvalid,
   saveFile,
   rowActionTail,
   baseStyles,
@@ -349,6 +350,7 @@ export class ServersScreen extends LitElement {
   /** Set when a Remove without the declarations was refused because the spare finished joining
    * after the list was read. */
   @state() private askDeclarations = false;
+  @state() private confirmationTried = false;
   /** The reset statement on Remove, or the confirmation on Will not return. */
   @state() private ticked = false;
   /** Set when a Remove was refused for want of the reset statement the listing did not ask for. */
@@ -938,6 +940,7 @@ export class ServersScreen extends LitElement {
 
   #forgetDeclarations(): void {
     this.declared = { switchedOff: false, noRecovery: false };
+    this.confirmationTried = false;
     this.askDeclarations = false;
     this.ticked = false;
     this.askResetStatement = false;
@@ -985,13 +988,15 @@ export class ServersScreen extends LitElement {
 
   async #confirm(): Promise<void> {
     const target = this.target;
-    if (
-      target === null ||
-      this.#working ||
-      this.#undeclared(target.action, target.row) ||
-      this.#unticked(target.action, target.row)
-    )
+    if (!target || this.#working) return;
+    this.confirmationTried =
+      this.#undeclared(target.action, target.row) || this.#unticked(target.action, target.row);
+    if (this.confirmationTried) {
+      await this.updateComplete;
+      const dialog = this.renderRoot.querySelector(`[data-test="${target.action}-dialog"]`);
+      if (dialog) await focusFirstInvalid(dialog);
       return;
+    }
     this.busy = true;
     this.actionErrorKey = null;
     try {
@@ -1211,7 +1216,7 @@ export class ServersScreen extends LitElement {
         loading: "",
         refusal: () => "",
       }}
-      .confirmDisabled=${target !== null && (this.#undeclared(action, target) || this.#unticked(action, target))}
+      .confirmDisabled=${this.confirmationTried && target !== null && (this.#undeclared(action, target) || this.#unticked(action, target))}
       .submitting=${this.busy && target !== null}
       .actionError=${target && this.actionErrorKey ? codeMessage(this.actionErrorKey) : ""}
       @wt-close=${() => {
@@ -1250,7 +1255,10 @@ export class ServersScreen extends LitElement {
   #renderDialog(action: "abandon" | "reset"): TemplateResult {
     const target = this.target?.action === action ? this.target.row : null;
     const keys = ACTION_KEYS[action];
-    const undeclared = target !== null && this.#unticked(action, target);
+    const undeclared =
+      (action === "reset" || this.confirmationTried) &&
+      target !== null &&
+      this.#unticked(action, target);
     return html`<wt-dialog
       data-test=${`${action}-dialog`}
       heading=${t(keys.title)}
@@ -1318,7 +1326,9 @@ export class ServersScreen extends LitElement {
       html`<wt-switch
         data-test=${test}
         name=${key}
-        label=${`${t(label)} *`}
+        label=${t(label)}
+        required
+        .invalid=${this.confirmationTried && !this.declared[key]}
         .checked=${this.declared[key]}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
@@ -1349,7 +1359,9 @@ export class ServersScreen extends LitElement {
       <wt-switch
         data-test=${test}
         name=${name}
-        label=${`${t(label)} *`}
+        label=${name === "lossAccepted" ? `${t(label)} *` : t(label)}
+        ?required=${name !== "lossAccepted"}
+        .invalid=${this.confirmationTried && !this.ticked}
         .checked=${this.ticked}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {

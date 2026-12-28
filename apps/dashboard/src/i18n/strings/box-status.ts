@@ -89,9 +89,6 @@ export const catalanBoxStatus = {
   "box_status.upgrade_settings.automatic": "Permet la instal·lació automàtica",
   "box_status.upgrade_settings.hours_help":
     "Fes servir l’hora del local en format HH:MM. Si deixes les dues hores en blanc, el servidor no instal·la les actualitzacions que rep.",
-  "box_status.upgrade_settings.start_required": "Introdueix una hora d’inici.",
-  "box_status.upgrade_settings.end_required": "Introdueix una hora de finalització.",
-  "box_status.upgrade_settings.invalid_time": "Introdueix una hora en format HH:MM.",
   "box_status.upgrade_settings.short_window": "Cal un interval d’almenys 60 minuts.",
   "box_status.upgrade_settings.read_failed":
     "No s’ha pogut llegir la configuració de les actualitzacions.",
@@ -349,9 +346,6 @@ export const valencianBoxStatus = {
   "box_status.network.saved": "Wi-Fi guardada",
   "box_status.upgrade_settings.hours_help":
     "Usa l’hora del local en format HH:MM. Si deixes les dos hores en blanc, el servidor no instal·la les actualitzacions que rep.",
-  "box_status.upgrade_settings.start_required": "Introduïx una hora d’inici.",
-  "box_status.upgrade_settings.end_required": "Introduïx una hora de finalització.",
-  "box_status.upgrade_settings.invalid_time": "Introduïx una hora en format HH:MM.",
   "box_status.upgrade_settings.save_unavailable":
     "El servidor no ha pogut confirmar que s’hagen guardat els canvis.",
   "box_status.upgrade_settings.save_stale":

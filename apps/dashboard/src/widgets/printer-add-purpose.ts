@@ -202,6 +202,7 @@ export function renderPrinterPurpose({
   value,
   choices,
   read,
+  attempted,
   disabled,
   error,
   change,
@@ -210,6 +211,7 @@ export function renderPrinterPurpose({
   value: PrinterPurpose;
   choices: PurposeChoices;
   read: FirstListRead;
+  attempted: boolean;
   disabled: boolean;
   error: Partial<Record<PurposeField, string>>;
   change: (field: PurposeField, ids: string[] | null) => void;
@@ -263,7 +265,7 @@ export function renderPrinterPurpose({
                 .options=${options ?? []}
                 .values=${ids}
                 .error=${message}
-                .invalid=${message !== ""}
+                .invalid=${message !== "" || (attempted && ids.length === 0)}
                 ?disabled=${disabled || !options}
                 @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
                   event.stopPropagation();
@@ -422,13 +424,12 @@ export class PrinterAddPurpose extends LitElement {
 
   async #add(): Promise<void> {
     const entry = this.entry;
-    if (entry === null || this.sending || this.#action().unchanged || !validPurpose(this.purpose))
-      return;
+    if (entry === null || this.sending || this.#action().unchanged) return;
     this.#feedback.press();
     this.refusedCode = null;
     this.fieldErrors = {};
     const name = this.name.trim();
-    if (name === "") {
+    if (name === "" || !validPurpose(this.purpose)) {
       void this.#feedback.focus(this.shadowRoot!);
       return;
     }
@@ -460,7 +461,8 @@ export class PrinterAddPurpose extends LitElement {
   override render() {
     const nameError = this.#nameError();
     const action = this.#action();
-    const valid = !!this.name.trim() && nameError === "" && validPurpose(this.purpose);
+    const invalid =
+      this.#feedback.attempted && (!validPurpose(this.purpose) || nameError === EMPTY_REQUIRED);
     return html`<wt-modal
       size="standard"
       data-test="page-printer-add-modal"
@@ -492,7 +494,6 @@ export class PrinterAddPurpose extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
             this.name = event.detail.value;
-            this.#feedback.press();
             this.fieldErrors = { ...this.fieldErrors, name: undefined };
             this.#scope?.changed();
           }}
@@ -504,6 +505,7 @@ export class PrinterAddPurpose extends LitElement {
                 value: this.purpose,
                 choices: this.choices,
                 read: this.#purposeRead,
+                attempted: this.#feedback.attempted,
                 disabled: this.sending,
                 error: this.fieldErrors,
                 change: (field, ids) => {
@@ -526,9 +528,9 @@ export class PrinterAddPurpose extends LitElement {
         >
         <wt-button
           data-test="confirm-add-page-printer"
-          variant=${valid ? action.variant : "secondary"}
+          variant=${action.variant}
           ?loading=${this.sending}
-          ?disabled=${action.unchanged || !valid}
+          ?disabled=${action.unchanged || invalid}
           @click=${() => void this.#add()}
           >${t("printers.add_printer")}</wt-button
         >

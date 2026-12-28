@@ -144,7 +144,7 @@ describe("a former main box the last handover waits for", () => {
     expect(menu(other)!.querySelector(`[data-test="abandon-${OLD}"]`)).toBeNull();
   });
 
-  it("warns what Will not return loses, and keeps it quiet and disabled until the confirmation is ticked", async () => {
+  it("warns what Will not return loses, and marks a missing confirmation on press", async () => {
     const api = stubApi(waiting);
     const el = await mount(api);
     await openAction(el, "abandon");
@@ -155,12 +155,18 @@ describe("a former main box the last handover waits for", () => {
     expect(
       dialog(el, "abandon").querySelector("[data-test=abandon-warning]")?.textContent?.trim(),
     ).toBe(en["servers.abandon_explanation"]);
-    expect(toggle(el, "abandon", "abandon-confirm")!.label).toBe(
-      `${en["servers.abandon_confirm"]} *`,
-    );
+    const field = toggle(el, "abandon", "abandon-confirm")!;
+    expect(field.label).toBe(en["servers.abandon_confirm"]);
+    expect(field.required).toBe(true);
+    expect(confirmButton(el, "abandon").disabled).toBe(false);
+    await confirm(el, "abandon");
+    expect(api.abandonServerReturn).not.toHaveBeenCalled();
+    expect(field.invalid).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(field);
     expect(confirmButton(el, "abandon").disabled).toBe(true);
     expect(confirmButton(el, "abandon").variant).toBe("secondary");
     await tick(el, "abandon", "abandon-confirm");
+    expect(field.invalid).toBe(false);
     expect(confirmButton(el, "abandon").disabled).toBe(false);
     expect(confirmButton(el, "abandon").variant).toBe("danger");
     vi.mocked(api.listServers).mockResolvedValue(unreturned);
@@ -193,7 +199,7 @@ describe("a former main box the last handover waits for", () => {
     await flush(el);
     await openAction(el, "abandon");
     expect(toggle(el, "abandon", "abandon-confirm")!.checked).toBe(false);
-    expect(confirmButton(el, "abandon").disabled).toBe(true);
+    expect(confirmButton(el, "abandon").disabled).toBe(false);
     expect(api.abandonServerReturn).not.toHaveBeenCalled();
   });
 
@@ -219,12 +225,18 @@ describe("removing a former main box", () => {
     expect(removeDialog(el).querySelector("[data-test=reset-warning]")?.textContent?.trim()).toBe(
       en["servers.reset_warning"],
     );
-    expect(toggle(el, "remove", "reset-statement")!.label).toBe(
-      `${en["servers.reset_statement"]} *`,
-    );
+    const field = toggle(el, "remove", "reset-statement")!;
+    expect(field.label).toBe(en["servers.reset_statement"]);
+    expect(field.required).toBe(true);
+    expect(confirmButton(el, "remove").disabled).toBe(false);
+    await confirm(el, "remove");
+    expect(api.removeServer).not.toHaveBeenCalled();
+    expect(field.invalid).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(field);
     expect(toggle(el, "remove", "declare-switched-off")).toBeNull();
     expect(confirmButton(el, "remove").disabled).toBe(true);
     await tick(el, "remove", "reset-statement");
+    expect(field.invalid).toBe(false);
     expect(confirmButton(el, "remove").disabled).toBe(false);
     await confirm(el, "remove");
     expect(api.removeServer).toHaveBeenCalledExactlyOnceWith(OLD, { resetStatement: true });
@@ -254,7 +266,14 @@ describe("removing a former main box", () => {
     await openAction(el, "remove");
     await confirm(el, "remove");
     expect(await messageIn(el, "remove")).toBe(codeMessage("membership.reset_statement_required"));
-    expect(toggle(el, "remove", "reset-statement")!.checked).toBe(false);
+    const field = toggle(el, "remove", "reset-statement")!;
+    expect(field.checked).toBe(false);
+    expect(field.invalid).toBe(false);
+    expect(confirmButton(el, "remove").disabled).toBe(false);
+    await confirm(el, "remove");
+    expect(api.removeServer).toHaveBeenCalledOnce();
+    expect(field.invalid).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(field);
     expect(confirmButton(el, "remove").disabled).toBe(true);
     await tick(el, "remove", "reset-statement");
     await confirm(el, "remove");
