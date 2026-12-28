@@ -63,6 +63,12 @@ export async function makeFullInvoice(
   return swapped.json as { creditSaleId: string; invoiceSaleId: string };
 }
 
+/** Makes the receipt of the bill `billId` a full invoice naming Acme SL; that invoice's sale id. */
+export async function madeFullInvoiceOf(venue: BillVenue, billId: string): Promise<string> {
+  const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+  return (await makeFullInvoice(venue.app, cookie, await saleOf(venue, billId))).invoiceSaleId;
+}
+
 /** Sets the unpaid bill's invoice to a full invoice naming Harbour Foods, with `delivery` saved as
  * how it goes. */
 export async function chooseFullInvoice(

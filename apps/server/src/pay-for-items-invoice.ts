@@ -38,9 +38,9 @@ export interface ItemsBillFacts {
 /**
  * The bills of `bills` whose items Pay for items moves to a new bill that starts as a full
  * invoice: a placed bill with a sale whose correction target names a customer, reopened as a full
- * invoice to that customer first (`invoicedCustomer`); and any other open or placed bill reopened
- * from a printed one, or in place, whose invoice is a full one, which `moveDishes` copies to the
- * new bill.
+ * invoice to that customer first (`invoicedCustomer`); and any other open or placed bill that was
+ * reopened, either as a copy set for a full invoice or in place, when `readReopenedChoices` names a
+ * customer for it, whose type and customer `moveDishes` gives the new bill.
  * Reads nothing unless a placed bill has a sale.
  */
 export async function itemsStartAsFullInvoice(

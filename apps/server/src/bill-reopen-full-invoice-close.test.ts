@@ -527,7 +527,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     await order(party, "Octopus");
     ok(await closeReopened(party.tabId));
     await payInCash(venue, party.tabId, "20.00");
-    const invoiceId = await madeFullInvoiceOf(party.tabId);
+    const invoiceId = await fixture.madeFullInvoiceOf(venue, party.tabId);
     ok(await reopenInPlace(venue, party.tabId));
     const unchanged = lastSaleRowid();
     ok(await closeReopened(party.tabId, "unchanged"));
@@ -793,7 +793,7 @@ describe("closing a copied invoice whose earlier document gave money back", () =
     const party = await printed(venue, await seatedWith(venue, "Steak", TORTE));
     await payInCash(venue, party.tabId, "43.00");
     await giveBack(await fixture.saleOf(venue, party.tabId), "25.00", "5.00");
-    await madeFullInvoiceOf(party.tabId);
+    await fixture.madeFullInvoiceOf(venue, party.tabId);
     ok(await reopenInPlace(venue, party.tabId));
     const before = lastSaleRowid();
 
@@ -875,20 +875,9 @@ async function movedAfterHouseSaladGivenBack() {
 async function reopenedMadeFullInvoice() {
   const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", TORTE));
   await payInCash(venue, party.tabId, "55.00");
-  const invoiceId = await madeFullInvoiceOf(party.tabId);
+  const invoiceId = await fixture.madeFullInvoiceOf(venue, party.tabId);
   ok(await reopenInPlace(venue, party.tabId));
   return { party, invoiceId };
-}
-
-/** Makes the bill's receipt a full invoice naming Acme SL; that invoice. */
-async function madeFullInvoiceOf(billId: string): Promise<string> {
-  const cookie = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue));
-  const { invoiceSaleId } = await fixture.makeFullInvoice(
-    venue.app,
-    cookie,
-    await fixture.saleOf(venue, billId),
-  );
-  return invoiceSaleId;
 }
 
 async function order(party: Party, name: string) {
