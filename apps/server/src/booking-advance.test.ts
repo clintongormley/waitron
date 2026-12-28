@@ -586,7 +586,7 @@ describe("emailing a booking's receipt made a full invoice", () => {
       status: 409,
       json: {
         code: "sale.reissue_not_admitted",
-        params: { saleId: invoiceSaleId, reason: "unanswered" },
+        params: { saleId: invoiceSaleId, reason: "is_advance" },
       },
     });
     expect(written()).toEqual(before);

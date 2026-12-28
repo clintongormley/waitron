@@ -278,8 +278,21 @@ const REISSUED_AT = "2026-07-20T19:20:30+02:00";
  * The receipt `receiptId` made a full invoice on the box `on`: its credit (numbered `first`) and
  * the full invoice (`first + 1`), each filed there, and their row. The credit's id is given, and
  * sorts before any random id, so a receipt issued in the same second is not ahead of it by chance.
+ * With `moved`, that full invoice of the receipt is moved instead, and the row's id sorts first.
  */
-async function reissue(receiptId: ReturnType<typeof saleId>, on: SeededNode, first: number) {
+async function reissue(
+  receiptId: ReturnType<typeof saleId>,
+  on: SeededNode,
+  first: number,
+  moved?: string,
+) {
+  const linkId = moved === undefined ? "returned-reissue" : "moved-reissue";
+  const customer = {
+    counterpartyTaxId: "89890001K",
+    counterpartyLegalName: "Customer",
+    counterpartyCountryCode: "ES",
+    counterpartyAddress: "Calle Mayor 2, 28013 Madrid",
+  };
   const [identity] = suite.db.all<{ nif: string; numero_instalacion: string }>(
     sql`select nif, numero_instalacion from verifactu_identities where id = ${on.sifId}`,
   );
@@ -306,17 +319,13 @@ async function reissue(receiptId: ReturnType<typeof saleId>, on: SeededNode, fir
     return saleId(row!.id);
   };
   const creditId = await sale(first, {
-    id: "00000000-0000-4000-8000-000000000001",
+    id: `00000000-0000-4000-8000-00000000000${moved === undefined ? 1 : 2}`,
     total: -600,
-    creditsSaleId: receiptId,
+    ...(moved === undefined
+      ? { creditsSaleId: receiptId }
+      : { ...customer, correctsSaleId: moved, correctionReason: "other" }),
   });
-  const invoiceId = await sale(first + 1, {
-    total: 600,
-    counterpartyTaxId: "89890001K",
-    counterpartyLegalName: "Customer",
-    counterpartyCountryCode: "ES",
-    counterpartyAddress: "Calle Mayor 2, 28013 Madrid",
-  });
+  const invoiceId = await sale(first + 1, { total: 600, ...customer });
   await withTransaction(suite.db, async (tx) => {
     for (const [id, invoice] of [
       [creditId, first],
@@ -329,7 +338,7 @@ async function reissue(receiptId: ReturnType<typeof saleId>, on: SeededNode, fir
       await appendToChain(tx, on.nodeId, pending);
     }
     await tx.insert(saleReissues).values({
-      id: "returned-reissue",
+      id: linkId,
       originalSaleId: receiptId,
       creditSaleId: creditId,
       invoiceSaleId: invoiceId,
@@ -338,7 +347,7 @@ async function reissue(receiptId: ReturnType<typeof saleId>, on: SeededNode, fir
   });
   await checkFixture();
   const row = {
-    id: "returned-reissue",
+    id: linkId,
     original_sale_id: receiptId,
     credit_sale_id: creditId,
     invoice_sale_id: invoiceId,
@@ -409,6 +418,24 @@ it("returns a receipt made a full invoice with its credit, its full invoice and 
   expect(await receive(sameIdChanged)).toEqual({ complete: false });
   expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([row]);
   expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
+});
+
+it("returns two moves of one bill in the order they were made, whatever ids the box's clock gave", async () => {
+  const source = await original("Source", 1, copyBase);
+  const made = await reissue(source.saleId, source, 2);
+  const moved = await reissue(source.saleId, source, 4, made.invoiceId);
+  expect(moved.row.id < made.row.id).toBe(true);
+
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+
+  expect(returned.reissues).toEqual([made.row, moved.row]);
+  expect(await receive(returned)).toEqual({ complete: true });
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues order by rowid`)).toEqual([
+    made.row,
+    moved.row,
+  ]);
 });
 
 it("refuses a returned reissue row whose ids or time are not text, writing no row", async () => {

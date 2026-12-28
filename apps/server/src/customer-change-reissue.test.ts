@@ -775,25 +775,37 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     });
   });
 
-  it("refuses moving the new F1, or the old F1 again, writing nothing", async () => {
+  it.each(["new", "old"])("moves the new F1 again, from the %s F1's page", async (page) => {
     const { saleId, invoiceSaleId } = await moved();
-    const before = written();
-
-    for (const id of [invoiceSaleId, saleId])
-      expect(await change(id, { submissionId: randomUUID(), recipient: HARBOUR })).toEqual({
-        status: 409,
-        json: {
-          code: "sale.reissue_not_admitted",
-          params: { saleId: id, reason: "unanswered" },
-        },
-      });
-    expect(written()).toEqual(before);
+    const path = `/api/transactions/${page === "new" ? invoiceSaleId : saleId}/customer-change`;
     await seedFullInvoiceCorrection(venue, brandSaleId(invoiceSaleId), "1.10", {
       sessionId: await adminSessionOf(venue),
     });
-    const path = `/api/transactions/${invoiceSaleId}/customer-change`;
-    const shown = (await send(later, adminCookie, "GET", path)).json as { refusal: unknown };
-    expect(shown.refusal).toEqual({ code: "sale.reissue_not_admitted", reason: "unanswered" });
+    const shown = (await send(later, adminCookie, "GET", path)).json;
+    expect(shown).toMatchObject({ customer: LIGHTHOUSE, offered: true, alwaysMoves: true });
+    expect(shown).not.toHaveProperty("refusal");
+    const before = written();
+
+    const again = await send(later, adminCookie, "POST", path, {
+      submissionId: randomUUID(),
+      recipient: HARBOUR,
+    });
+
+    expect(again).toMatchObject({
+      status: 200,
+      json: {
+        kind: "reissued",
+        corrective: { customer: LIGHTHOUSE.legalName },
+        invoice: { customer: HARBOUR.legalName },
+      },
+    });
+    const { sales: count, records, links, deliveries } = before;
+    expect(written()).toEqual({
+      sales: count + 2,
+      records: records + 2,
+      links: links + 1,
+      deliveries: deliveries + 2,
+    });
   });
 
   it("answers a resend as the first and files nothing more; another body under its id is refused", async () => {
