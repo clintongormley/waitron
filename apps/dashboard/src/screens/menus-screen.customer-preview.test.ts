@@ -553,7 +553,12 @@ describe("the customer menu Online preview", () => {
       const viewport = [innerWidth, innerHeight] as const;
       try {
         await page.viewport(width, 800);
-        const { el, host } = await open(() => Response.json(publishedSections()));
+        const preview = publishedSections();
+        // Leave room to align the heading without hitting the end of the folded menu.
+        const desserts = preview.menu.members.at(-1)!;
+        if (desserts.kind === "section")
+          desserts.members.push({ ...desserts.members[0]!, name: "Cake" });
+        const { el, host } = await open(() => Response.json(preview));
         host.style.cssText += "height: 700px; container-type: size; overflow-y: auto;";
         const choice = page.getByRole("radio", { name: size });
         await expect.element(choice).toBeVisible();
