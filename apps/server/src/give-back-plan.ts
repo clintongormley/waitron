@@ -478,7 +478,8 @@ export async function planWithRights(
     return line;
   });
   // A retry can still name a paid dish alongside the one that remains to correct.
-  if (request.purpose === "dishes" && !ticked.some((line) => line.available))
+  // A set menu can carry the whole price on another line, leaving a dish at zero from the start.
+  if (ticked.some((line) => cents(line.gross) > 0) && !ticked.some((line) => line.available))
     throw invalid("lineIds");
   const way = view.ways.find((row) => row.way === request.way);
   if (way === undefined) throw invalid("way");

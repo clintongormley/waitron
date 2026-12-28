@@ -35,6 +35,7 @@ import { cashPayment, send } from "./testing/bill-venue.js";
 import {
   cancelItemForTest,
   cancelItemHttp,
+  cancelItemsRequest,
   GIVE_AWAY_REASON,
   reasonIdOf,
 } from "./testing/cancel-line.js";
@@ -276,6 +277,25 @@ async function refused(
 const SALAD_AND_WATER: RoundLine[] = [{ name: "Salad" }, { name: "Water" }];
 
 describe("a free item holding a share comes back with the last paid dish", () => {
+  it("requires the waiting free water with the last paid dish on the order", async () => {
+    const t = await ticket(SALAD_AND_WATER);
+    const salad = dish(t, "Salad");
+    const water = dish(t, "Water");
+    const remove = async (ids: string[]) => {
+      const request = await cancelItemsRequest(venue.db, t.billId, ids, {
+        reasonId: venue.reasonId.houseVoid,
+        preparationStarted: false,
+      });
+      return send(venue.app, venue.cookie.manager, "POST", request.path, request.body);
+    };
+    await refused(t, () => remove([salad.id]), "not_listed");
+    const both = await remove([salad.id, water.id]);
+    expect(both.status, JSON.stringify(both.json)).toBe(200);
+    expect((await written(t)).cancels.map((row) => row.lineId).sort()).toEqual(
+      [salad.id, water.id].sort(),
+    );
+  });
+
   it("brings the water back with the salad and hands back the €10.00 paid (the owner's case)", async () => {
     const t = await ticket(SALAD_AND_WATER, "takeaway", async (order) => {
       await venue.db
