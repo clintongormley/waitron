@@ -250,11 +250,27 @@ it.each(["0", "65536", "2.5", "port"])(
     expect(client.saveEmailSettings).not.toHaveBeenCalled();
   },
 );
+it("checks an edited port on leaving without marking other missing fields", async () => {
+  const { el } = await mount(null);
+  const port = field(el, "port");
+  port.focus();
+  await edit(el, "port", "65536");
+  expect(port.error).toBe("");
+  port.shadowRoot!.querySelector("input")!.blur();
+  await el.updateComplete;
+  expect(port.error).toBe("Enter a whole port number from 1 to 65535.");
+  expect(field(el, "server").error).toBe("");
+  expect(button(el, "save").disabled).toBe(true);
+  await edit(el, "port", "");
+  expect(port.error).toBe("");
+  expect(button(el, "test").disabled).toBe(false);
+});
 it("opens a new gateway without errors and marks all missing values after a test", async () => {
   const { el, client } = await mount(null);
   expect(field(el, "server").error).toBe("");
   button(el, "test").click();
   await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
   expect(field(el, "server").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "from").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "port").error).toBe("");

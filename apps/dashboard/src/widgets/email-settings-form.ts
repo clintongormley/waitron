@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-switch.js";
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { type DashboardApi } from "../api/client.js";
 import {
   SMTP_TEST_CODES,
@@ -152,6 +153,7 @@ export class EmailSettingsForm extends LitElement {
   #change(field: Field, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     if (!this.isConnected) return;
+    if (field === "port") this.#feedback.editNumber(field);
     this.values = { ...this.values, [field]: event.detail.value };
     ++this.#revision;
     this.accepted = false;
@@ -285,6 +287,7 @@ export class EmailSettingsForm extends LitElement {
       ?disabled=${!!this.busy || (!this.values.authenticate && ["user", "password"].includes(field))}
       ?invalid=${invalid}
       error=${this.refusal?.field === field && this.refusal.code !== "email.settings_invalid" ? codeMessage(this.refusal.code) : missing ? EMPTY_REQUIRED : invalid ? t(`email.settings.${field}_error`) : ""}
+      @focusout=${field === "port" ? () => this.#feedback.leaveNumber(field) : nothing}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(field, event)}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
@@ -303,9 +306,16 @@ export class EmailSettingsForm extends LitElement {
     </wt-input>`;
   }
   override render(): TemplateResult {
-    const errors = this.#feedback.attempted ? this.#errors() : new Set<Field>(),
+    const problems = this.#errors(),
+      errors = this.#feedback.attempted ? problems : new Set<Field>(),
       save = saveActionState(this.#scope);
-    const error = this.refusal && !this.refusal.field ? codeMessage(this.refusal.code) : "";
+    if (this.#feedback.checksNumber("port") && this.values.port.trim() && problems.has("port"))
+      errors.add("port");
+    const error = this.#feedback.message(
+      { request: this.refusal && !this.refusal.field ? codeMessage(this.refusal.code) : "" },
+      errors,
+      invalidFieldsMessage,
+    );
     return html`${this.settings?.hasAuthentication ? html`<p>${t("email.settings.fresh_authentication")}</p>` : nothing}
       <div class="fields">
         ${this.#field("server", errors)}
@@ -368,7 +378,7 @@ export class EmailSettingsForm extends LitElement {
         <wt-button
           slot="secondary"
           data-test="test"
-          variant=${this.#errors().size === 0 || this.busy === "test" ? "primary" : "secondary"}
+          variant=${problems.size === 0 || this.busy === "test" ? "primary" : "secondary"}
           ?disabled=${!!this.busy || errors.size > 0}
           @click=${() => void this.#submit("test")}
           >${t(this.busy === "test" ? "email.settings.testing" : "email.settings.test")}</wt-button

@@ -231,6 +231,7 @@ it("marks a blank start silently and explains a malformed time without previewin
   expect(save(el).disabled).toBe(false);
   await click(el, "save");
   expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(save(el).variant).toBe("primary");
   expect(el.shadowRoot!.activeElement).toBe(field);
   expect(save(el).disabled).toBe(true);
   await change(el, "dayCutover", "bad");

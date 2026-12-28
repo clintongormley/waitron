@@ -499,8 +499,8 @@ export class BusinessDayStartEditor extends LitElement {
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
     const saveAction = saveActionState(this.#scope);
-    const ready =
-      this.#ready() || (!!draft && !this.#feedback.attempted && !!this.#problems().dayCutover);
+    const invalidTime = !!draft && !!this.#problems().dayCutover;
+    const ready = this.#ready() || (invalidTime && !this.#feedback.attempted);
     const conflicts = preview && this.#conflictLines(preview);
     const action =
       !this.readOnly && !draft
@@ -623,7 +623,7 @@ export class BusinessDayStartEditor extends LitElement {
                     >${t("action.cancel")}</wt-button
                   ><wt-button
                     data-test="save"
-                    variant=${ready ? saveAction.variant : "secondary"}
+                    variant=${ready || invalidTime ? saveAction.variant : "secondary"}
                     ?disabled=${saveAction.unchanged || this.busy || this.readOnly || !ready}
                     @click=${() => {
                       if (active()) void this.#save();

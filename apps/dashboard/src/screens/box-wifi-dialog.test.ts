@@ -77,6 +77,7 @@ it("focuses the missing network and only disables Join after the first press", a
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(choice);
   expect(choice.shadowRoot!.activeElement?.getAttribute("aria-invalid")).toBe("true");
   expect(choice.error).toBe(EMPTY_REQUIRED);
+  expect(join.variant).toBe("primary");
   expect(password.error).toBe(EMPTY_REQUIRED);
   expect(join.disabled).toBe(true);
   expect(joinBoxNetwork).not.toHaveBeenCalled();

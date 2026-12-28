@@ -313,7 +313,7 @@ export class BoxWifiDialog extends LitElement {
         >
         <wt-button
           data-test="wifi-join"
-          variant=${joinDisabled ? "secondary" : "primary"}
+          variant=${joinDisabled && !this.#feedback.attempted ? "secondary" : "primary"}
           ?loading=${this.busy}
           ?disabled=${joinDisabled}
           @click=${() => void this.#join()}
