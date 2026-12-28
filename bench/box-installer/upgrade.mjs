@@ -191,7 +191,7 @@ const bucketReads = `
 copied() { find /opt/a950-bucket/data/rehearsal -name '*.ltx' -printf '%P\\n' | cut -d/ -f1 | sort -u; }
 counter() { ${run(`import {DatabaseSync} from 'node:sqlite'; const db=new DatabaseSync('/var/lib/docker/volumes/waitron_state/_data/venue/venue.db',{readOnly:true}); try { console.log(db.prepare("select seq from _litestream_seq where exists (select 1 from settings where module='backup_watch')").get().seq); } finally {db.close()}`)}; }
 `;
-// The server warns when it will try Litestream again; an error means no copy until its next start.
+// The server warns when it will try Litestream again; after an error it does not try again by itself.
 const bucketBefore = `${bucketReads}
 copy_off() { docker logs --since "$(docker inspect --format '{{.State.StartedAt}}' "$old")" "$old" 2>&1 | grep '"event":"stream\\.litestream_unavailable"' | grep '"level":"error"' >/dev/null; }
 set +x
@@ -313,7 +313,7 @@ docker events --filter type=container --format '{{json .}}' >/opt/waitron/a950-e
 events=$!
 ${onceListening(bucket ? killOnceCopied : killOnceDeclared)}
 ${applyOffered("0.0.2")}
-# "(running)" here would mean a server too slow for the three minutes, not the one killed below.
+# "(running)" here would mean a server too slow for the box's wait, not the one killed above.
 if ! jq -e '.status=="rolled-back" and .reason=="the new version did not open (stopped)"' /opt/waitron/a950-outcome.json; then
  set +e
  echo A950_NOT_TRIED

@@ -153,12 +153,16 @@ written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md) and
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). The rehearsal `upgrade-goes-back` passed in
 the emulator that day, and so did `upgrade-power-cut`. With a backup bucket only the going back was tried, not
 the power cut while the new version opens. The going back with a bucket passed once more on `main` with the
-check of the saved copy ([#7532](https://github.com/clintongormley/waitron/pull/7532)). Three later runs of it
-failed before the going back: the copy to the bucket never started (twice), and the old server did not close
-in time (once). On 28 December, with the cures for both
-([#7649](https://github.com/clintongormley/waitron/pull/7649) and
-[#7663](https://github.com/clintongormley/waitron/pull/7663)), it passed. Still open: the whole path on a real
-box with a signed offer.
+check of the saved copy ([#7532](https://github.com/clintongormley/waitron/pull/7532)). Four later runs of it
+failed before the going back: twice the copy to the bucket never started, once the old server did not close in
+time, and once the tool container's `/run` folder was full. On 28 December it passed with a bucket, on `main` with a
+slow copy program asked again ([#7649](https://github.com/clintongormley/waitron/pull/7649)) and a longer time
+to close ([#7663](https://github.com/clintongormley/waitron/pull/7663)). The runs without a bucket, among them
+the power cut while the new version opens, and `upgrade-power-cut` were last made on 27 December, before those
+two changes and before the check of the saved copy. Still open: those runs again; a second version that is a different build; and the whole path on a
+real box with a signed offer. Before the next run, tighten two checks in `bench/box-installer/upgrade.mjs`:
+`noAttempt` passes when `find` cannot read the folder (it could read it on 28 December; the same line stands twice more in that file), and `copy_off` reads
+the whole log when `docker inspect` fails.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the

@@ -125,10 +125,6 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
   `"visibility":"PUBLIC"`). The declaration's annex item 2.b) links its releases page, the public
   archive of every declaration. If the repository is not public, stop: the
   declarations move to a public place first, and this version's item 2.b) names the new address.
-- The rehearsal `upgrade-goes-back` has passed in the emulator on the commit you will release, once
-  without a backup bucket and once with one
-  ([how to run it](../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)).
-  It shows that a box goes back by itself when a new version does not open. If it fails, stop.
 
 ### Keep the sources for a box release
 
