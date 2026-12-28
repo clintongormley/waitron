@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { departments, deviceProfiles, floorZones } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { AppError, type ErrorParams } from "@waitron/shared";
+import { compareNamedLabels, AppError, type ErrorParams } from "@waitron/shared";
 import "./errors.js";
 
 /**
@@ -86,7 +86,7 @@ export async function readProfileZones(
 
   const allowedZoneIds = (
     await tx
-      .select({ id: floorZones.id })
+      .select({ id: floorZones.id, name: floorZones.name })
       .from(floorZones)
       .innerJoin(departments, eq(departments.id, floorZones.departmentId))
       .where(
@@ -97,7 +97,7 @@ export async function readProfileZones(
           profile.zoneIds === null ? undefined : inArray(floorZones.id, profile.zoneIds),
         ),
       )
-      .orderBy(asc(floorZones.name), asc(floorZones.id))
+      .then((rows) => rows.sort(compareNamedLabels))
   ).map((row) => row.id);
 
   return {
@@ -138,7 +138,7 @@ export async function readProfilesZones(
   if (scoped.length === 0) return answers;
 
   const zones = await tx
-    .select({ profileId: deviceProfiles.id, zoneId: floorZones.id })
+    .select({ profileId: deviceProfiles.id, id: floorZones.id, name: floorZones.name })
     .from(deviceProfiles)
     .innerJoin(floorZones, eq(floorZones.departmentId, deviceProfiles.orderDepartmentId))
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
@@ -150,8 +150,8 @@ export async function readProfilesZones(
         or(isNull(deviceProfiles.orderZoneIds), listedZone),
       ),
     )
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
-  for (const row of zones) answers.get(row.profileId)!.push(row.zoneId);
+    .then((rows) => rows.sort(compareNamedLabels));
+  for (const row of zones) answers.get(row.profileId)!.push(row.id);
   return answers;
 }
 
@@ -237,11 +237,11 @@ export async function readProfileServiceScopes(
     .from(deviceProfiles)
     .where(inArray(deviceProfiles.id, [...profileIds]));
   const zones = await tx
-    .select({ profileId: deviceProfiles.id, zoneId: floorZones.id })
+    .select({ profileId: deviceProfiles.id, id: floorZones.id, name: floorZones.name })
     .from(deviceProfiles)
     .innerJoin(floorZones, listedZone)
     .where(inArray(deviceProfiles.id, [...profileIds]))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
   return profileIds.map((profileId) => {
     const scope = scopes.find((row) => row.profileId === profileId);
     if (scope === undefined)
@@ -252,7 +252,7 @@ export async function readProfileServiceScopes(
       allowedZoneIds:
         scope.zoneIds === null
           ? null
-          : zones.filter((row) => row.profileId === profileId).map((row) => row.zoneId),
+          : zones.filter((row) => row.profileId === profileId).map((row) => row.id),
       startingZoneId: scope.startingZoneId,
     };
   });

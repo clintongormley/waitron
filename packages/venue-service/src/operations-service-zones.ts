@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { departments, floorZones, type Transaction } from "@waitron/db";
 import { and, eq, inArray, type SQL } from "drizzle-orm";
 import { assertNoCounterTables } from "./counter-zone-tables.js";
@@ -20,7 +21,7 @@ export function activeServiceZones(tx: Transaction, affected?: SQL) {
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(affected, eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(floorZones.name, floorZones.id);
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 export async function applyCounterService(

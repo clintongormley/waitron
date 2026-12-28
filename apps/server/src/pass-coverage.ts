@@ -1,5 +1,6 @@
+import { compareNamedLabels } from "@waitron/shared";
 import "./errors.js";
-import { and, asc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   deviceProfiles,
   devices,
@@ -56,7 +57,7 @@ export async function readPassCoverage(tx: Transaction): Promise<PassCoverageGap
   const allZones = await tx
     .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
     .from(floorZones)
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
   const zones = allZones.filter((zone) => zone.active);
 
   const candidates = (

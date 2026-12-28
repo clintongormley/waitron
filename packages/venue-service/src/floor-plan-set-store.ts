@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { floorPlanSets, departments, floorZones, menuPeriods, type Transaction } from "@waitron/db";
 import type { FloorDeletion, FloorPlanSets, FloorPlanSetSummary } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { compareNamedLabels, AppError } from "@waitron/shared";
 import "./errors.js";
 import type {
   FloorPlanSetDeleteImpact,
@@ -107,7 +107,7 @@ async function departmentZones(
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), inArray(floorZones.departmentId, [...departmentIds])))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
   return rows.filter((row) => row.zoneOrderStart !== "counter");
 }
 

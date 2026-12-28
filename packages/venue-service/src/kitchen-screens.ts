@@ -16,7 +16,12 @@ import type {
   ResolvedKitchenScreen,
   ScreenSlot,
 } from "@waitron/module";
-import { AppError, compareStationNames, type ErrorParams } from "@waitron/shared";
+import {
+  compareNamedLabels,
+  AppError,
+  compareStationNames,
+  type ErrorParams,
+} from "@waitron/shared";
 import "./errors.js";
 
 type Field = ErrorParams["device_profile.access_invalid"]["field"];
@@ -231,7 +236,7 @@ async function placesHere(tx: Transaction): Promise<{ stations: Place[]; zones: 
     .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
   return { stations, zones };
 }
 

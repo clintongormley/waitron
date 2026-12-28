@@ -56,8 +56,14 @@ export interface ZoneTab {
   name: string;
 }
 
-export function buildZoneTabs(zones: readonly { id: string; name: string }[]): ZoneTab[] {
-  return [...zones].sort(compareNamedLabels).map((zone) => ({ key: zone.id, name: zone.name }));
+export function buildZoneTabs(
+  zones: readonly { id: string; name: string; closed?: boolean }[],
+  closedLabel?: string,
+): ZoneTab[] {
+  return [...zones].sort(compareNamedLabels).map((zone) => ({
+    key: zone.id,
+    name: zone.closed && closedLabel ? `${zone.name} · ${closedLabel}` : zone.name,
+  }));
 }
 
 /** A pick naming a tab that no longer exists falls back to the first tab, or the floor would go blank. */

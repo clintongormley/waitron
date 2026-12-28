@@ -197,12 +197,7 @@ export function counterFloorContext(
 }
 
 function counterZoneTabs(context: CounterFloorContext | undefined): ZoneTab[] {
-  return buildZoneTabs(
-    (context?.zones ?? []).map((zone) => ({
-      ...zone,
-      name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
-    })),
-  );
+  return buildZoneTabs(context?.zones ?? [], t("floor.closed"));
 }
 
 /** The floor's zone cycle, as a counter's list pages through it. */

@@ -2,7 +2,7 @@
 // its codes.
 import "./errors.js";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
+import { compareNamedLabels, AppError } from "@waitron/shared";
 import { tableInService, diningTables, floorZones, refusalOn, UNIQUE_VIOLATION } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 
@@ -62,7 +62,7 @@ export async function listZones(
     })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(floorZones.name, floorZones.id);
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 export async function updateZone(

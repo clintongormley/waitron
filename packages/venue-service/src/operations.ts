@@ -56,7 +56,7 @@ import type {
   ZoneSelling,
   ZoneSetMenus,
 } from "@waitron/module";
-import { AppError, type HardwareUnit } from "@waitron/shared";
+import { compareNamedLabels, AppError, type HardwareUnit } from "@waitron/shared";
 import {
   publishedOffers,
   servedSetMenus,
@@ -308,7 +308,7 @@ export async function listVenueReadiness(
     .from(floorZones)
     .leftJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(eq(floorZones.active, true))
-    .orderBy(floorZones.name, floorZones.id);
+    .then((rows) => rows.sort(compareNamedLabels));
 
   issues.push(
     ...zones.flatMap((zone): VenueReadinessIssue[] => {

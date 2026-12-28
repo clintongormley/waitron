@@ -1335,12 +1335,12 @@ describe("service zone name refusals", () => {
     await scoped(async (tx) => {
       const department = await createDepartment(tx, { name: "Restaurant" });
       const terrace = await createServiceZone(tx, {
-        name: "Terrace",
+        name: "Room 10",
         departmentId: department.id,
         orderStart: "table",
       });
       const bar = await createServiceZone(tx, {
-        name: "Bar",
+        name: "Room 2",
         departmentId: department.id,
         orderStart: "counter",
       });
@@ -1352,8 +1352,8 @@ describe("service zone name refusals", () => {
       expect(
         (await listVenueReadiness(tx)).filter((issue) => issue.code === "zone.menu_unpublished"),
       ).toEqual([
-        { code: "zone.menu_unpublished", zoneId: bar.id, zoneName: "Bar" },
-        { code: "zone.menu_unpublished", zoneId: terrace.id, zoneName: "Terrace" },
+        { code: "zone.menu_unpublished", zoneId: bar.id, zoneName: "Room 2" },
+        { code: "zone.menu_unpublished", zoneId: terrace.id, zoneName: "Room 10" },
       ]);
     });
   });

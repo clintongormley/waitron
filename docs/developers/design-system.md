@@ -3483,6 +3483,13 @@ behaviour `multi-root.test.ts` asserts. Check both before committing.
 
 ## Shared screen helpers
 
+### Zone tabs
+
+`buildZoneTabs(zones, closedLabel)` in [floor.ts](../../packages/ui/src/floor.ts) returns
+a key and display name for each zone. Supply `id`, `name` and an optional `closed` flag.
+It sorts by name with `compareNamedLabels` before adding the optional translated label
+to closed zones.
+
 ### Touch measures
 
 `packages/ui/src/gestures.ts` exports the measures `Gestures` uses: `LONG_PRESS_MS` (a hold),

@@ -187,8 +187,8 @@ the change (plan PR 8 Decision 1).
   watcher's reading of A506-12. Choosing one station also shows its Changes after sending rule
   under the owner's A1079 answer B. The Prep stations page still needs `venue.configure`.
 - Station lists use names, with the default station in its alphabetical place and its Default label
-  retained. Stations have no hand-set order, reorder route or stored order column. Courses and
-  zones keep their own order.
+  retained. Stations have no hand-set order, reorder route or stored order column. Zones also appear
+  by name. Courses keep their own order.
   Implementation choice, 2026-10-17: every station list uses the same Spanish alphabetical
   comparison, including accents and ñ, independently of the interface language.
 - A new station without an explicit colour takes the first colour unused by active stations,

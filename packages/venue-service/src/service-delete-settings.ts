@@ -15,7 +15,12 @@ import {
   openingHours,
   type Transaction,
 } from "@waitron/db";
-import { createLabelComparator, type DeleteImpactItem, type DeleteTarget } from "@waitron/shared";
+import {
+  compareNamedLabels,
+  createLabelComparator,
+  type DeleteImpactItem,
+  type DeleteTarget,
+} from "@waitron/shared";
 
 import { COLLECTION_SETTINGS, readCollectionSettings } from "./collection-settings.js";
 
@@ -93,7 +98,7 @@ async function settings(
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
   const surviving = candidates.filter(
     (row) => !zoneIds.includes(row.id) && row.departmentId !== departmentId,
   );

@@ -142,22 +142,19 @@ describe("a joined table's parts", () => {
 describe("zone CRUD", () => {
   it("lists active zones by name and moves a renamed zone into place", async () => {
     await setupVenue();
-    await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 0 }));
-    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 1 }));
-    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
-      "Dining room",
-      "Terrace",
-    ]);
+    await asApp((tx) => createZone(tx, { name: "Room 10", displayOrder: 0 }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Room 2", displayOrder: 1 }));
+    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Room 2", "Room 10"]);
     await asApp((tx) => updateZone(tx, id, { name: "Upstairs" }));
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
-      "Terrace",
+      "Room 10",
       "Upstairs",
     ]);
     await asApp(async (tx) =>
       tx.execute(sql`update floor_zones set active = false where id = ${id}`),
     );
     // Inactive hidden.
-    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Terrace"]);
+    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Room 10"]);
   });
 
   it("listZones returns exactly the FloorZone shape (id/name/active — no createdAt)", async () => {

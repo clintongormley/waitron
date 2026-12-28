@@ -43,6 +43,17 @@ test("buildZoneTabs orders the zone tabs by name", () => {
   ]);
 });
 
+test("closing a zone labels its tab without moving it behind a longer name", () => {
+  const zones = [
+    { id: "inside", name: "Bar - inside" },
+    { id: "bar", name: "Bar", closed: true },
+  ];
+  expect(buildZoneTabs(zones, "Closed")).toEqual([
+    { key: "bar", name: "Bar · Closed" },
+    { key: "inside", name: "Bar - inside" },
+  ]);
+});
+
 test("resolveActiveTabKey falls back to the first tab when nothing is requested", () => {
   const tabs = [
     { key: "z1", name: "A" },

@@ -5880,10 +5880,10 @@ they did not test every migration caller.
 
 ## Department and zone service settings
 
-You choose how orders start separately from when a counter order is paid.
-`departments.order_start` holds `table` or `counter`;
-`floor_zones.order_start` is nullable, with null following the department.
-The same zone-first resolution applies to paid-when and collection tickets.
+Choose Table or Counter for each zone. The Dashboard and configuration import require
+`floor_zones.order_start` to be `table` or `counter`. If a stored value is null,
+`effectiveOrderStart` uses Table. A counter can inherit when customers pay and whether to
+print a numbered collection ticket from its department.
 `departments.dining` holds `eat_in`, `takeaway` or `till_choice`, and `dining_starts_as`
 the way a till-choice counter order starts. A new table bill starts as eat-in.
 When you first place an unpaid, unsent Menu basket, the destination sets the way it sells.
@@ -5909,9 +5909,9 @@ keeps those three values. Splitting the recorded mode
 is [future work](../backlog/service-periods.md#split-an-orders-recorded-service-mode-into-two-facts).
 
 The department editor saves its name, trading name, service settings and transfers. The receipt
-editor saves receipt details and whether to print the trading name. The zone editor saves its name
-and nullable service overrides in one transaction. Moving a zone changes its department while keeping
-those overrides; its inherited values then follow the destination. Real-row preservation checks are in
+editor saves receipt details and whether to print the trading name. The zone editor saves the name,
+service and overrides together. Moving a zone keeps its service and overrides. Settings
+that you leave on Inherit follow the new department. Real-row preservation checks are in
 `packages/venue-service/src/routes.test.ts`; order-flow checks are in
 `packages/venue-service/src/operations.test.ts` and
 `apps/server/src/till-api.service-periods.test.ts`. The old department and zone style columns

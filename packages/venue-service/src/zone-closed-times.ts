@@ -1,7 +1,7 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { inForceClock, scheduleCutovers, serviceDayContext } from "./service-day-context.js";
 import { writeHours, sameScheduleRanges } from "./business-day-schedule.js";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   departments,
   floorZones,
@@ -9,7 +9,7 @@ import {
   recordActivity,
   type Transaction,
 } from "@waitron/db";
-import { AppError, type BusinessDayClock } from "@waitron/shared";
+import { compareNamedLabels, AppError, type BusinessDayClock } from "@waitron/shared";
 import { resolveZoneContext } from "./operations.js";
 import { parseClosedRanges, type ClosedRange, rangeSpanInDay } from "./service-day.js";
 import {
@@ -134,7 +134,7 @@ export async function readServiceZones(tx: Transaction) {
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 export async function readZoneClosedTimes(

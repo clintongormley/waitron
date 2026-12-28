@@ -71,12 +71,7 @@ export class FloorZones {
     ];
     if (this.#zoneInputs?.every((input, i) => input === inputs[i])) return this.#zone;
     this.#zoneInputs = inputs;
-    const tabs = buildZoneTabs(
-      options.zones.map((zone) => ({
-        ...zone,
-        name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
-      })),
-    );
+    const tabs = buildZoneTabs(options.zones, t("floor.closed"));
     const refusedZone = options.zones.find(
       (zone) => zone.id === options.refusedZoneId && (zone.closed || !seatsGuests(zone)),
     );

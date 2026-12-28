@@ -141,6 +141,8 @@ describe("a profile's service access", () => {
 
   it("accepts a Restaurant profile starting in its own zone, and lists its zones by name", async () => {
     const venue = await seedVenueWithZones();
+    await db.update(floorZones).set({ name: "Room 2" }).where(eq(floorZones.id, venue.dining));
+    await db.update(floorZones).set({ name: "Room 10" }).where(eq(floorZones.id, venue.terrace));
     await save(venue, restaurantScope(venue));
     await expect(read(venue)).resolves.toEqual({
       departmentId: venue.restaurant,
