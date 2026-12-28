@@ -13,9 +13,9 @@ export function repeatedOffCard(tx: Transaction, row: ReturnRow) {
   );
 }
 
-/** The refund this box found at the card provider that is the old box's refund `row`: matched to it
- * before, or with the same provider id, or, where the old box never learned an id, of the same
- * payment and amount and matched to no other. */
+/** The refund here that is the old box's refund `row`, at least one of them found at the card
+ * provider: matched to it before, or with the same provider id, or, where the old box never learned
+ * an id, of the same payment and amount and matched to no other. */
 function foundFor(tx: Transaction, row: ReturnRow) {
   const same =
     row.provider_refund_ref === null
@@ -25,7 +25,7 @@ function foundFor(tx: Transaction, row: ReturnRow) {
   return tx.all<{ id: string; matched: number }>(sql`
     select refund_id as id, 1 as matched from returned_refund_matches
       where returned_refund_id = ${row.id}
-    union all select f.id, 0 from refunds f where f.source = 'payment_check'
+    union all select f.id, 0 from refunds f where 'payment_check' in (f.source, ${row.source})
       and f.node_id <> ${row.node_id} and f.provider = ${row.provider}
       and f.provider_payment_ref = ${row.provider_payment_ref} and ${same}`)[0];
 }

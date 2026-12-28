@@ -12,6 +12,8 @@ import { decimal } from "@waitron/shared";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
+import { returnMoney, warnMissingMoney } from "./return-money-alert.js";
+import { advanceBills, provisionAdvanceVenue } from "./testing/advance-bills.js";
 import {
   fiscalRecordCount,
   inTx,
@@ -40,7 +42,7 @@ async function takeOver(from: BillVenue, series: string): Promise<BillVenue> {
   const { venue: db, close } = await openVenueDatabase(folder);
   onTestFinished(close);
   const cfg = { ...from.cfg };
-  await recordSuccessor({ ...from, db, cfg }, { series });
+  await recordSuccessor({ ...from, db, cfg }, { series, scenario: "emergency" });
   const environment = "preproduction";
   const seat = { clock: from.clock, db, environment, deploymentEnvironment: environment } as const;
   const backend = new VerifactuBackend(seat);
@@ -100,19 +102,21 @@ async function unheard(
 
 /** `box` learns that the provider lists these refunds of the bill's payment. */
 const finds = (box: BillVenue, ...listed: (readonly [string, string])[]) =>
-  inTx(box, (tx) => {
-    const [payment] = tx.all<{ id: string }>(sql`select id from payments`);
-    return storeFoundRefunds(
+  findsOn(box, box.db.get<{ id: string }>(sql`select id from payments`)!.id, ...listed);
+
+const findsOn = (box: BillVenue, paymentId: string, ...listed: (readonly [string, string])[]) =>
+  inTx(box, (tx) =>
+    storeFoundRefunds(
       tx,
       { nodeId: box.cfg.nodeId, now: new Date() },
-      payment!.id,
+      paymentId,
       listed.map(([providerRefundRef, amount]) => ({
         providerRefundRef,
         amount: decimal(amount),
         at: MADE_AT,
       })),
-    );
-  });
+    ),
+  );
 
 /** `from`'s records come back to `to`, which finds no difference between the two boxes' payments. */
 async function comesBack(from: BillVenue, to: BillVenue) {
@@ -198,6 +202,45 @@ it("keeps the old box's refund beside an equal one that box had found itself", a
   expect(matchesOn(now)).toEqual([]);
 });
 
+it("keeps the old box's refund beside an equal one found on the bill's other card", async () => {
+  const old = await provisionBillVenue(first.db);
+  await stampDeployment(first.db, "preproduction");
+  const billId = await tabWith(old, "Steak");
+  await takeContribution(old, billId, "12.00", { method: "card" });
+  await takeContribution(old, billId, "13.00", { method: "card" });
+  const saleId = await sale.saleOf(old, billId);
+  const now = await takeOver(old, "N");
+  const [one, other] = old.db.all<{ tender: string; payment: string }>(sql`
+    select t.id as tender, p.id as payment from tenders t
+    join payments p on p.bill_payment_id = t.bill_payment_id order by t.amount`);
+  await unheard(old, saleId, one!.tender);
+  await findsOn(now, other!.payment, ["in-app", "5.00"]);
+
+  await comesBack(old, now);
+
+  expect(rowsOn(now)).toEqual([GIVEN, FOUND(500)]);
+  expect(matchesOn(now)).toEqual([]);
+});
+
+it("does not list as missing money a refund it matched", async () => {
+  const fixture = await provisionAdvanceVenue(first.db);
+  const old = fixture.venue;
+  await stampDeployment(first.db, "preproduction");
+  const { seated, cardDeposit } = advanceBills(() => fixture);
+  const deposit = await cardDeposit(await seated("Grill for two"), "22.00", "reader");
+  const now = await takeOver(old, "N");
+  const given = await giveBack(old, deposit, "5.00", sale.tenderOf(old, deposit, "card"));
+  await finds(now, [given.providerRefundRef!, "5.00"]);
+  const { money } = await inTx(old, returnMoney);
+  expect(money).toMatchObject({ ids: expect.arrayContaining([given.id]) });
+  await comesBack(old, now);
+
+  await inTx(now, (tx) => warnMissingMoney(tx, money, new Date(), () => {}));
+
+  const missing = sql`select id from incidents where code = 'bill.returned_payment_conflict'`;
+  expect(now.db.all(missing)).toEqual([]);
+});
+
 it("counts once a refund both boxes found at the provider", async () => {
   const { old, now, saleId, card } = await twoBoxes();
   await finds(old, ["in-app", "5.00"]);
@@ -257,3 +300,22 @@ it("matches the first box's refund where the second had found it too", async () 
   expect(rowsOn(third)).toEqual([{ ...GIVEN, cents: 400 }, FOUND(500)]);
   expect(matchesOn(third).map((row) => row.returnedRefundId)).toEqual([given]);
 });
+
+it.each(["first", "second"])(
+  "counts once a refund the second box had found, when the %s box's records come back first",
+  async (earlier) => {
+    const { old, second, third, saleId, card } = await threeBoxes();
+    const given = await giveBack(old, saleId, "5.00", card);
+    await finds(second, [given.providerRefundRef!, "5.00"]);
+    await giveBack(second, saleId, "4.00", card);
+
+    const boxes = earlier === "first" ? [old, second] : [second, old];
+    for (const box of boxes) await comesBack(box, third);
+
+    expect(
+      rowsOn(third)
+        .map((row) => row.cents)
+        .sort(),
+    ).toEqual([400, 500]);
+  },
+);
