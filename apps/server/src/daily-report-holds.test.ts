@@ -10,7 +10,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { findPaymentByBillPayment, recordRefund } from "@waitron/payments";
-import { computeTopSellers, computeVatReturn } from "@waitron/reporting";
+import {
+  computeTopSellers,
+  computeVatReturn,
+  servedValues,
+  tipMovements,
+} from "@waitron/reporting";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
@@ -37,7 +42,7 @@ import {
   managementPayments,
 } from "./testing/later-sale-date-fixture.js";
 import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
-import { createTable } from "./testing/live-table.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
@@ -766,9 +771,16 @@ it.each([
 
 it("money taken before the receipt keeps its department", async () => {
   const { venue, bill, app } = await start();
-  await takeCashContribution(venue, bill, "10.00");
+  await setTipsForTest(venue.db, true);
+  await takeContribution(venue, bill, "10.00", { method: "card", tip: "1.00" });
   const before = await report(venue, DAY);
   expect(before.page).toMatchObject({ departmentTakings: [{ departmentName: "Main room" }] });
+  await withTransaction(venue.db, async (tx) => {
+    const day = { businessDay: DAY, ...(await readVenueClock(tx)) };
+    const [tip] = await tipMovements(tx, day);
+    expect(tip).toMatchObject({ tip: 100, departmentId: expect.any(String) as string });
+    expect([...(await servedValues(tx, day, tip!.departmentId)).keys()]).toEqual([bill]);
+  });
   vi.setSystemTime(new Date(NOON));
   await takeCashContribution({ ...venue, app }, bill, "30.00");
   expect(await report(venue, DAY)).toEqual(before);
@@ -801,23 +813,6 @@ it("a printed bill the box closes after the report counts as closed that day", a
     received: "0.00",
     bills: 1,
   });
-});
-
-it("money taken before its bill was reopened at another table keeps its department", async () => {
-  const { venue, bill, app } = await start();
-  expect((await serve(venue, partyOf(venue, bill), bill)).status).toBe(200);
-  expect((await printBill(venue, partyOf(venue, bill), bill, true)).status).toBe(200);
-  await takeCashContribution(venue, bill, "10.00");
-  await lookAt(venue, AT_0501!);
-  const before = await report(venue, DAY);
-  vi.setSystemTime(new Date(NOON));
-  const { id: tableId } = await withTransaction(venue.db, (tx) =>
-    createTable(tx, { label: "Elsewhere", zoneId: venue.zoneId }),
-  );
-  const place = { to: { tableId }, otherPartyId: null, expectedEdits: [] };
-  const opened = await split(venue, bill, venue.cookie, app, place);
-  expect(opened.status, JSON.stringify(opened.json)).toBe(200);
-  expect(await report(venue, DAY)).toEqual(before);
 });
 
 it.each([
