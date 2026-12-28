@@ -125,16 +125,7 @@ function fiscalRows() {
 
 describe("POST /api/bills/:id/close", () => {
   it("closes an emptied bill beside another, filing nothing and leaving the other bill and the party", async () => {
-    const p = await billWith(venue, [{ name: "Water" }]);
-    const second = await send(
-      venue.app,
-      venue.cookie.staff,
-      "POST",
-      `/api/parties/${p.partyId}/bills`,
-      { expectedPartyRevision: (await partyOf(p.partyId)).revision },
-    );
-    expect(second.status, JSON.stringify(second.json)).toBe(200);
-    await removeEveryDish(p);
+    const p = await emptiedBill();
     const others = (await venue.db.select().from(workingOrders))
       .filter((bill) => bill.partyId === p.partyId && bill.id !== p.billId)
       .map((bill) => bill.id);
