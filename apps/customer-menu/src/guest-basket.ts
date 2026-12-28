@@ -81,11 +81,11 @@ export class GuestBasket {
     private readonly refresh: (empty?: boolean, change?: string | checks.Pause) => void,
     menu: PublicGuestMenu,
     private readonly standalone: boolean,
-    collecting = false,
+    private readonly keys?: import("./collection-page.js").CollectionKeys,
   ) {
     const storageKey = this.storageKey;
     if (!storageKey) return;
-    const saved = readDraft(storageKey, collecting, menu, this.#counts, this.#lost);
+    const saved = readDraft(storageKey, this.keys, menu, this.#counts, this.#lost);
     this.#nextSet = saved.nextSet;
     this.#last = saved.last;
     if (saved.contact) this.#contact = saved.contact;
@@ -100,8 +100,8 @@ export class GuestBasket {
   }
 
   #key(edition: string) {
-    return this.standalone && location.pathname.startsWith("/_order/")
-      ? basketKey(edition)
+    return this.standalone && (this.keys || location.pathname.startsWith("/_order/"))
+      ? basketKey(edition, this.keys?.departmentId)
       : undefined;
   }
 
@@ -138,7 +138,7 @@ export class GuestBasket {
 
   resumeRefusal(response: Response) {
     // Refusals index the original rows, including dishes absent from the current menu.
-    const { rows, edition } = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
+    const { rows, edition } = JSON.parse(collectionValue(this.keys!.contact) ?? "{}") as {
       rows?: checks.SubmittedRow[];
       edition?: string;
     };
@@ -173,7 +173,7 @@ export class GuestBasket {
       if (body instanceof Response) quote = await checks.changedOrder(body);
       else if (pay) {
         try {
-          await sendCollection(body);
+          await sendCollection(body, undefined, this.keys);
           this.refresh(false, "submitted");
           return;
         } catch (error) {
@@ -200,7 +200,7 @@ export class GuestBasket {
       checks.applyQuote(current, quote, ids, this.#rejected, pass, pay);
       this.#needsWaiter = this.#check.needsWaiter;
     } catch (error) {
-      if ((pay && collectionValue("collection-pending")) || (send && checks.pendingTableOrder())) {
+      if ((pay && collectionValue(this.keys!.pending)) || (send && checks.pendingTableOrder())) {
         this.refresh(false, "unanswered");
         return;
       }
@@ -418,7 +418,7 @@ export class GuestBasket {
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           this.#contact[field] = event.detail.value;
           if (this.storageKey)
-            saveCollectionValue("collection-contact", JSON.stringify(this.#contact));
+            saveCollectionValue(this.keys!.contact, JSON.stringify(this.#contact));
           this.refresh();
         }}
       ></wt-input>`;
@@ -827,11 +827,11 @@ export class GuestBasket {
               this.refresh();
               return;
             }
-          } else if (pay && !collectionValue("collection-pending")) {
+          } else if (pay && !collectionValue(this.keys!.pending)) {
             // A reload can bring back a different menu while this order still awaits a reply.
             if (
               !saveCollectionValue(
-                "collection-contact",
+                this.keys!.contact,
                 JSON.stringify({
                   name,
                   email,
@@ -913,7 +913,7 @@ export class GuestBasket {
                 this.#nextSet = nextSet;
                 for (const { id } of repeat) this.#counts.set(id, counts.get(id)!);
                 this.#removed = this.#counts.size !== last.entries.length;
-                saveCollectionValue("collection-contact", JSON.stringify(this.#contact));
+                saveCollectionValue(this.keys!.contact, JSON.stringify(this.#contact));
                 this.#save();
                 this.refresh();
                 if (this.#counts.size) openOrder(event);

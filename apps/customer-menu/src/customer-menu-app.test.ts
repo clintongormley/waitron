@@ -1264,8 +1264,14 @@ async function collectionBasket(
   departments?: "one" | "two",
 ) {
   atPath(entry);
+  const existing = new Set(Object.keys(sessionStorage));
   onTestFinished(() => {
-    sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
+    for (const key of Object.keys(sessionStorage))
+      if (
+        !existing.has(key) &&
+        (key.startsWith('["guest-basket"') || key.startsWith("collection-"))
+      )
+        sessionStorage.removeItem(key);
     vi.restoreAllMocks();
   });
   const live = {
@@ -1358,6 +1364,35 @@ it.each(["one", "two"] as const)(
     expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   },
 );
+
+it("keeps the basket, contact and time with the counter across translated links", async () => {
+  const { main } = await collectionBasket(null, undefined, "en", "/order/deli", "two");
+  expect.soft(location.pathname).toBe("/order/deli");
+  await fillContact();
+  const data = document.querySelector("#customer-menu-data")!;
+  const snapshot = JSON.parse(data.textContent!);
+  const reopen = (address: string, departmentId: string) => {
+    history.replaceState(null, "", address);
+    snapshot.order.departmentId = departmentId;
+    data.textContent = JSON.stringify(snapshot);
+    mountCustomerMenu(document);
+  };
+  const card = () =>
+    main.querySelector("customer-menu-page")?.shadowRoot?.querySelector(".place")?.textContent;
+  reopen("/order/restaurant", "restaurant");
+  await expect.poll(card, { timeout: 1500 }).toContain("21:00");
+  expect(page.getByRole("button", { name: /View order/ }).query()).toBeNull();
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const name = page.getByRole("textbox", { name: /^Name/ });
+  await expect.element(name).toHaveValue("");
+  await name.fill("Jo");
+  reopen("/en/order/deli", "deli");
+  await expect.poll(card).toContain("Now · ready about 20:45");
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect.element(name).toHaveValue("Sam");
+  await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
+});
 
 async function fillContact() {
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");

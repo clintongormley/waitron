@@ -1,18 +1,24 @@
+import { collectionKeys } from "./collection-page.js";
 const storage = "collection-checkout";
 
-export function prepareCheckout(orderKey: string, body: string) {
+export function prepareCheckout(
+  orderKey: string,
+  body: string,
+  keys: ReturnType<typeof collectionKeys>,
+) {
   const { expectedTotal, collection } = JSON.parse(body) as {
     expectedTotal: string;
     collection: { name: string; email: string };
   };
   const { name, email } = collection;
   const { entries, draftKey, draft, summary, dishes } = JSON.parse(
-    sessionStorage.getItem("collection-contact") ?? "{}",
+    sessionStorage.getItem(keys.contact) ?? "{}",
   ) as Pick<Checkout, "entries" | "draft" | "draftKey" | "summary" | "dishes">;
   sessionStorage.setItem(
     storage,
     JSON.stringify({
       orderKey,
+      departmentId: keys.departmentId,
       expectedTotal,
       name,
       email,
@@ -21,7 +27,7 @@ export function prepareCheckout(orderKey: string, body: string) {
       entries,
       draftKey,
       draft,
-      time: sessionStorage.getItem("collection-time"),
+      time: sessionStorage.getItem(keys.time),
     }),
   );
 }
@@ -32,7 +38,11 @@ export function rememberPaidCollection(key: string) {
   const { name, email, entries, draftKey, paymentId } = checkout;
   try {
     if (paymentId && localStorage.getItem(active) === paymentId) localStorage.removeItem(active);
-    if (entries) localStorage.setItem("collection-last", JSON.stringify({ name, email, entries }));
+    if (entries)
+      localStorage.setItem(
+        collectionKeys(checkout.departmentId).last,
+        JSON.stringify({ name, email, entries }),
+      );
   } catch {
     // Refused storage must not hide a confirmed order.
   }
@@ -101,6 +111,7 @@ type Checkout = {
   summary?: string;
   dishes?: string[];
   entries?: unknown[];
+  departmentId?: string;
   draftKey?: string;
   draft?: string;
   submissionId?: string;

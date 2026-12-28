@@ -1,4 +1,4 @@
-import { selectedCollection } from "./collection-page.js";
+import { collectionKeys, selectedCollection } from "./collection-page.js";
 import { basketKey } from "./customer-menu-basket.js";
 import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
@@ -153,9 +153,9 @@ export function watchAvailability(
   let issued = 0;
   let applied = 0;
   const collecting = place === "collect" && !page.orderPass;
-  const [saved, savedEdition] = collecting
-    ? (collectionValue("collection-time")?.split("|") ?? [])
-    : [];
+  const keys = collectionKeys(order.departmentId);
+  if (collecting) page.collectionKeys = keys;
+  const [saved, savedEdition] = collecting ? (collectionValue(keys.time)?.split("|") ?? []) : [];
   let chosen: string | null | undefined = saved === "now" ? null : saved;
   if (collecting)
     page.chooseTime = (at) => {
@@ -198,7 +198,7 @@ export function watchAvailability(
       page.lostTime = undefined;
       page.choosingTime = false;
       page.orderState = "closed";
-      if (collectionValue("collection-time")) sessionStorage.removeItem("collection-time");
+      if (collectionValue(keys.time)) sessionStorage.removeItem(keys.time);
       return;
     }
     const at =
@@ -241,7 +241,7 @@ export function watchAvailability(
         page.collection = live;
         chosen = at;
         if (at !== undefined && slot)
-          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
+          saveCollectionValue(keys.time, [at ?? "now", slot.menuVersionId].join("|"));
         if (lost) page.lostTime ??= "closed";
         page.collectionAt = at;
       }

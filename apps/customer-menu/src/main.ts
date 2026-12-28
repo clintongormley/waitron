@@ -1,3 +1,4 @@
+import { collectionKeys, openCollectionPage } from "./collection-page.js";
 import { orderLinks, redirectAfterPayment, rememberOrder } from "./collection-navigation.js";
 import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
@@ -34,12 +35,7 @@ import {
   type PaymentStatus,
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
-import {
-  customerMenuPath,
-  parseCustomerMenuPath,
-  formatMoney,
-  guestMenuWords,
-} from "@waitron/shared";
+import { customerMenuPath, formatMoney, guestMenuWords } from "@waitron/shared";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import {
   orderAnnouncement,
@@ -113,20 +109,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
-  // Basket storage is keyed by pathname, including on return from payment.
-  const entry = order?.place === "collect" && parseCustomerMenuPath(location.pathname);
-  if (entry && entry.ordering) {
-    history.replaceState(
-      null,
-      "",
-      "/_order/collect" + (entry.language ? "#" + encodeURIComponent(entry.language) : ""),
-    );
-  }
-  if (order?.place === "collect" && location.pathname.startsWith("/_order/o/")) {
-    const key = location.pathname.slice("/_order/o/".length);
-    history.replaceState(null, "", "/_order/collect" + location.hash);
-    sessionStorage.setItem("collection-order-key", key);
-  }
+  if (order?.place === "collect") openCollectionPage(order.departmentId);
   if (order?.visit) void guestVisit(main, pendingTableOrder()?.pass);
   const language = location.hash.slice(1).split("/")[0];
   if (
@@ -200,7 +183,8 @@ function showMenu(
   page.cloudOrigin = cloudOrigin;
   liveMenu.applySnapshot(page, snapshot);
   const pending = order?.visit && pendingTableOrder();
-  if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
+  if (order && menu.ordering && (order.departmentId || location.pathname.startsWith("/_order/"))) {
+    const keys = collectionKeys(order.departmentId);
     let refreshOrder: ReturnType<typeof liveMenu.watchAvailability> | undefined;
     page.showOrder = sent || !!(pending && pending.waiting);
     page.orderOutcome = outcome;
@@ -258,7 +242,7 @@ function showMenu(
         orderLinks(page, text.yourOrder!, key, currentOrder ?? savedOrder, (earlier) =>
           showMenu(doc, main, snapshot, false, undefined, earlier),
         );
-      if (!pending && !key && !collectionValue("collection-pending")) links();
+      if (!pending && !key && !collectionValue(keys.pending)) links();
       const orderSummary = (
         saved: { name: string; email: string; summary?: string; dishes?: string[] },
         total?: string,
@@ -293,8 +277,8 @@ function showMenu(
           const checkout = checkoutFor(key);
           if (checkout?.entries) {
             const { name, email, time } = checkout;
-            saveCollectionValue("collection-contact", JSON.stringify({ name, email }));
-            if (time) saveCollectionValue("collection-time", time);
+            saveCollectionValue(keys.contact, JSON.stringify({ name, email }));
+            if (time) saveCollectionValue(keys.time, time);
           }
           if (recoverable) sessionStorage.setItem("collection-menu-order", key);
           sessionStorage.removeItem("collection-order-key");
@@ -523,7 +507,7 @@ function showMenu(
             .catch(() => undefined);
           if (!panel.isConnected || savedChange()?.id !== result.id) return;
           if (Array.isArray(live) || live?.ordering.state !== "open") return showCancelled(view);
-          prepareChange(key, result, view.number);
+          prepareChange(key, result, view.number, keys.time);
           showMenu(doc, main, snapshot, false, result.basket.lines);
         };
         let cancelling = false;
@@ -770,11 +754,11 @@ function showMenu(
       }
       if (!pending)
         page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
-      if (pending || (!key && collectionValue("collection-pending"))) {
+      if (pending || (!key && collectionValue(keys.pending))) {
         panel.className = pending ? "collection-status table-retry" : "collection-status";
         if (!(pending && pending.waiting)) page.append(panel);
         const saved = (
-          pending ? pending.summary : JSON.parse(collectionValue("collection-contact") ?? "{}")
+          pending ? pending.summary : JSON.parse(collectionValue(keys.contact) ?? "{}")
         ) as {
           draftKey: string;
           more?: boolean;
@@ -841,10 +825,10 @@ function showMenu(
             );
             return;
           }
-          void sendCollection(undefined, saved.until).then(
+          void sendCollection(undefined, saved.until, keys).then(
             () => showMenu(doc, main, snapshot),
             (error: unknown) => {
-              if (collectionValue("collection-pending")) show(false);
+              if (collectionValue(keys.pending)) show(false);
               else
                 showMenu(doc, main, snapshot, false, error instanceof Response ? error : undefined);
             },

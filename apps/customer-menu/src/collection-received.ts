@@ -191,10 +191,15 @@ export interface ChangedOrder {
     lines: import("./customer-menu-basket.js").CollectionLines;
   };
 }
-export function prepareChange(key: string, result: ChangedOrder, number: number | null) {
+export function prepareChange(
+  key: string,
+  result: ChangedOrder,
+  number: number | null,
+  timeKey: string,
+) {
   rememberOrder(key, number);
   const { wantedAt, menuVersionId } = result.basket;
-  saveCollectionValue("collection-time", wantedAt + "|" + menuVersionId);
+  saveCollectionValue(timeKey, wantedAt + "|" + menuVersionId);
   saveCollectionValue("collection-order-key", key);
 }
 

@@ -276,6 +276,7 @@ export class CustomerMenuPage extends LitElement {
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
   collectionVenue?: string;
+  collectionKeys?: import("./collection-page.js").CollectionKeys;
   collectionAt?: string | null;
   collection?: placeCard.CollectionAvailability;
   @state() choosingTime = false;
@@ -403,7 +404,6 @@ export class CustomerMenuPage extends LitElement {
   #scroller() {
     return this.#source instanceof Document ? this.#source.scrollingElement : this.#source;
   }
-
   #jump(event: MouseEvent): void {
     event.preventDefault();
     const link = event.currentTarget as HTMLAnchorElement;
@@ -700,7 +700,7 @@ export class CustomerMenuPage extends LitElement {
         this.#basket =
           edition === undefined
             ? undefined
-            : new GuestBasket(edition, refresh, menu, this.standalone, !!this.chooseTime);
+            : new GuestBasket(edition, refresh, menu, this.standalone, this.collectionKeys);
       }
     }
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
