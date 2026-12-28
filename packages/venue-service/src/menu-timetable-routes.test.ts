@@ -197,6 +197,7 @@ it("shows collection settings to viewers and saves only for venue managers", asy
       expectedClockRevision: undefined,
     });
   await answers(await get(r.staff), 403);
+  await answers(await r.send("GET", "/collection?departmentId=" + randomUUID(), r.manager), 404);
   expect(await (await get(r.supervisor)).json()).toMatchObject({
     revision: 0,
     doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },

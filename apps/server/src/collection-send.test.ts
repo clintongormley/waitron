@@ -20,7 +20,7 @@ import {
 } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { menuItems, writeContentLanguages } from "@waitron/menu";
+import { createMenu, addProductToMenu, menuItems, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { AppError, decimal, guestMenuWords } from "@waitron/shared";
@@ -331,6 +331,50 @@ it("refuses a second dish naming another department even with a shared menu", as
     error: { code: "request.invalid", params: { field: "departmentId" } },
   });
   expect(await saved()).toEqual(nothing);
+});
+
+it("rejects a basket mixing two departments' menu items for the same product", async () => {
+  const { menuId, itemId, version } = await withTransaction(suite.db, async (tx) => {
+    const [steak] = await tx
+      .select()
+      .from(menuItems)
+      .where(eq(menuItems.id, lunch.venue.offerFor("Steak")));
+    const { id: menuId } = await createMenu(tx, { name: "Deli specials" });
+    const item = await addProductToMenu(tx, { menuId, productId: steak!.productId! });
+    return { menuId, itemId: item.id, version: await publishWorkingMenu(tx, menuId) };
+  });
+  const deli = await addDeli(suite.db, { ...lunch, menuId });
+  const body = order(one, { departmentId: deli.departmentId });
+  const local = { ...body.dishes[0]!, key: "local", menuItemId: itemId };
+  const mixed = { ...body, menuVersionId: version, dishes: [local, ...body.dishes] };
+  const differences = [{ key: "steak", what: "not_on_menu", now: null }];
+  expect(await checkCollection(deps, mixed)).toMatchObject({ total: "25.00", differences });
+  expect(await send(mixed)).toMatchObject({ status: 409, error: { params: { differences } } });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("keeps a timed pause in place when another department pauses", async () => {
+  const deli = await addDeli(suite.db, lunch);
+  const { app, cookie } = lunch.venue;
+  const route = "/api/orders/collection/pause";
+  for (const change of [
+    { zoneId: deli.zoneId, minutes: 30 },
+    { zoneId: lunch.zoneId, minutes: null },
+  ]) {
+    expect((await till(app, cookie, "POST", route, change)).status).toBe(200);
+  }
+  expect(await collectionLive(suite.db, "en", deps.now)()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        departmentId: deli.departmentId,
+        ordering: { state: "paused", opensAt: one },
+      }),
+      expect.objectContaining({
+        departmentId: lunch.departmentId,
+        ordering: { state: "paused", opensAt: null },
+      }),
+    ]),
+  );
 });
 
 it("shares one live read and pauses only the till's department", async () => {

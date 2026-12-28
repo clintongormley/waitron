@@ -2,7 +2,6 @@ import { isUuid } from "@waitron/shared";
 import {
   defineSettingsDocument,
   readSettings,
-  type SettingsDocument,
   type SettingsParse,
   type Transaction,
 } from "@waitron/db";
@@ -24,34 +23,25 @@ const defaultCollection = (): CollectionSettings => ({
   limit: 6,
 });
 
-function byDepartment<T extends object>(
-  module: string,
-  parse: (value: unknown) => SettingsParse<T>,
-  clearMissing?: SettingsDocument<Record<string, T>>["clearMissing"],
-) {
-  return defineSettingsDocument<Record<string, T>>({
-    module,
-    version: 1,
-    transfers: !!clearMissing,
-    defaults: () => ({}),
-    ...(clearMissing ? { clearMissing } : {}),
-    parse(value) {
-      if (!isRecord(value)) return { ok: false, field: "doc" };
-      const doc: Record<string, T> = {};
-      for (const [id, entry] of Object.entries(value)) {
-        if (!isUuid(id)) return { ok: false, field: "departmentId" };
-        const result = parse(entry);
-        if (!result.ok) return result;
-        doc[id] = result.doc;
-      }
-      return { ok: true, doc };
-    },
-  });
+function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse<T>) {
+  return (value: unknown): SettingsParse<Record<string, T>> => {
+    if (!isRecord(value)) return { ok: false, field: "doc" };
+    const doc: Record<string, T> = {};
+    for (const [id, entry] of Object.entries(value)) {
+      if (!isUuid(id)) return { ok: false, field: "departmentId" };
+      const result = parse(entry);
+      if (!result.ok) return result;
+      doc[id] = result.doc;
+    }
+    return { ok: true, doc };
+  };
 }
-
-export const COLLECTION_SETTINGS = byDepartment<CollectionSettings>(
-  "collection",
-  (value) => {
+export const COLLECTION_SETTINGS = defineSettingsDocument<Record<string, CollectionSettings>>({
+  module: "collection",
+  version: 1,
+  transfers: true,
+  defaults: () => ({}),
+  parse: byDepartment<CollectionSettings>((value) => {
     if (!isRecord(value)) return { ok: false, field: "doc" };
     if (typeof value.enabled !== "boolean") return { ok: false, field: "enabled" };
     if (value.zoneId !== null || value.enabled) {
@@ -71,8 +61,8 @@ export const COLLECTION_SETTINGS = byDepartment<CollectionSettings>(
     const extra = Object.keys(value).find((key) => !["enabled", "zoneId", ...fields].includes(key));
     if (extra !== undefined) return { ok: false, field: extra };
     return { ok: true, doc: value as unknown as CollectionSettings };
-  },
-  (doc, held) =>
+  }),
+  clearMissing: (doc, held) =>
     Object.fromEntries(
       Object.entries(doc)
         .filter(([id]) => held("departments", id))
@@ -83,7 +73,7 @@ export const COLLECTION_SETTINGS = byDepartment<CollectionSettings>(
             : { ...settings, enabled: false, zoneId: null },
         ]),
     ),
-);
+});
 
 export async function collectionChoice(tx: Transaction, departmentId?: string) {
   const { doc, revision } = await readSettings(tx, COLLECTION_SETTINGS);
@@ -91,6 +81,7 @@ export async function collectionChoice(tx: Transaction, departmentId?: string) {
   const id = departmentId ?? (ids.length === 1 ? ids[0] : undefined);
   return {
     departmentId: id,
+    ambiguous: departmentId === undefined && ids.length > 1,
     revision,
     doc: (id && Object.hasOwn(doc, id) ? doc[id] : undefined) ?? defaultCollection(),
   };
@@ -102,17 +93,21 @@ export async function readCollectionSettings(tx: Transaction, departmentId?: str
 }
 
 // A pause is working state, so an open configuration form must keep its own revision.
-export const COLLECTION_PAUSE = byDepartment<{ paused: boolean; until: number | null }>(
-  "collection_pause",
-  (value) => {
+type Pause = { paused: boolean; until: number | null };
+export const COLLECTION_PAUSE = defineSettingsDocument<Record<string, Pause>>({
+  module: "collection_pause",
+  version: 1,
+  transfers: false,
+  defaults: () => ({}),
+  parse: byDepartment<Pause>((value) => {
     if (!isRecord(value)) return { ok: false, field: "doc" };
     const { paused, until } = value;
     if (typeof paused !== "boolean") return { ok: false, field: "paused" };
     if (until !== null && (typeof until !== "number" || new Date(until).getTime() !== until))
       return { ok: false, field: "until" };
     return { ok: true, doc: { paused, until } };
-  },
-);
+  }),
+});
 
 export async function collectionPause(tx: Transaction, at: Date, departmentId: string) {
   const doc = (await readSettings(tx, COLLECTION_PAUSE)).doc[departmentId];

@@ -2,7 +2,7 @@ import { readSettings, saveSettings, type Transaction, type SettingsChange } fro
 import { AppError } from "@waitron/shared";
 import {
   COLLECTION_SETTINGS,
-  readCollectionSettings,
+  collectionChoice,
   type CollectionSettings,
 } from "./collection-settings.js";
 import { assertDepartment, collectionDay, listServiceZones } from "./operations.js";
@@ -48,11 +48,19 @@ export async function saveCollectionSettings(
 }
 
 export async function readCollectionManagement(tx: Transaction, at: Date, departmentId?: string) {
-  const settings = await readCollectionSettings(tx, departmentId);
+  if (departmentId !== undefined) await assertDepartment(tx, departmentId);
+  const choice = await collectionChoice(tx, departmentId);
+  if (choice.ambiguous)
+    throw new AppError("settings.invalid", {
+      module: COLLECTION_SETTINGS.module,
+      field: "departmentId",
+    });
   const counters = (await collectionCounters(tx)).filter(
     (c) => departmentId === undefined || c.departmentId === departmentId,
   );
-  const counter = counters.find(({ id }) => id === settings.doc.zoneId);
+  const counter = counters.find(
+    (c) => c.id === choice.doc.zoneId && c.departmentId === choice.departmentId,
+  );
   const day = counter && (await collectionDay(tx, counter.id, at));
   const periods =
     day?.periods.map(({ menuId, startsAt, endsAt }) => ({
@@ -60,5 +68,6 @@ export async function readCollectionManagement(tx: Transaction, at: Date, depart
       startsAt,
       endsAt,
     })) ?? [];
-  return { ...settings, counters, periods };
+  const doc = counter ? choice.doc : { ...choice.doc, enabled: false, zoneId: null };
+  return { revision: choice.revision, doc, counters, periods };
 }

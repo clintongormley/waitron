@@ -317,44 +317,42 @@ async function liveDays(tx: Transaction, at: Date) {
       day.zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, day.zoneId)).departmentId;
     return [{ departmentId, day }];
   }
-  return Promise.all(
-    choices.map(async ({ departmentId }) => ({
+  const days = [];
+  for (const { departmentId } of choices)
+    days.push({
       departmentId,
       day: await readCollectionTimes(tx, at, { live: true, departmentId }),
-    })),
-  );
+    });
+  return days;
 }
 
 function readCollectionLive(db: Database, venueLocale: string, at: Date) {
   return db.withReadTransaction(async (tx) => {
     const days = await liveDays(tx, at);
-    const answers = await Promise.all(
-      days.map(async ({ day, departmentId }) => {
-        const { enabled, times, menu, reopensAt } = day;
-        const { editionOf, editions } = collectionEditions(day);
+    const answers = [];
+    for (const { day, departmentId } of days) {
+      const { enabled, times, menu, reopensAt } = day;
+      const { editionOf, editions } = collectionEditions(day);
 
-        const now = times.find((time) => time.now);
-        return {
-          ...(days.length > 1 ? { departmentId } : {}),
-          ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
-          ordering:
-            day.pause ??
-            (times.length
-              ? { state: "open" }
-              : { state: enabled ? "closed" : "off", opensAt: reopensAt }),
-          menuVersionId: menu?.versionId ?? null,
-          now: now
-            ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId }
-            : null,
-          times: times
-            .filter((time) => !time.now)
-            .map(({ wantedAt, menuId }) => ({
-              at: wantedAt,
-              menuVersionId: editionOf(menuId).versionId,
-            })),
-        };
-      }),
-    );
+      const now = times.find((time) => time.now);
+      answers.push({
+        ...(days.length > 1 ? { departmentId } : {}),
+        ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
+        ordering:
+          day.pause ??
+          (times.length
+            ? { state: "open" }
+            : { state: enabled ? "closed" : "off", opensAt: reopensAt }),
+        menuVersionId: menu?.versionId ?? null,
+        now: now ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId } : null,
+        times: times
+          .filter((time) => !time.now)
+          .map(({ wantedAt, menuId }) => ({
+            at: wantedAt,
+            menuVersionId: editionOf(menuId).versionId,
+          })),
+      });
+    }
     return answers.length === 1 ? answers[0]! : answers;
   });
 }

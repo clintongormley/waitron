@@ -3,8 +3,8 @@ import {
   clearServiceDeleteSettings,
   readServiceDeleteSettings,
 } from "./service-delete-settings.js";
-import { readCollectionSettings } from "./collection-settings.js";
-import { saveCollectionSettings } from "./collection-management.js";
+import { COLLECTION_SETTINGS, readCollectionSettings } from "./collection-settings.js";
+import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
@@ -190,6 +190,14 @@ describe("deleting a period menu", () => {
       expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual(
         expect.arrayContaining([v.deli, v.restaurant]),
       );
+      await expect(readCollectionManagement(tx, AT)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "departmentId" },
+      });
+      await clearServiceDeleteSettings(tx, [v.counter], v.deli);
+      expect((await readSettings(tx, COLLECTION_SETTINGS)).doc).toEqual({
+        [v.restaurant]: { ...deli.doc, zoneId: v.bar, limit: 3 },
+      });
     });
   });
 
@@ -211,6 +219,9 @@ describe("deleting a period menu", () => {
         orderStart: "counter",
       });
       expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual([]);
+      expect(await readCollectionManagement(tx, AT, v.deli)).toMatchObject({
+        doc: { enabled: false, zoneId: null },
+      });
       const settings = await readCollectionSettings(tx, v.deli);
       await saveCollectionSettings(
         tx,
