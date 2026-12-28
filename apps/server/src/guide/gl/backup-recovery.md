@@ -32,7 +32,7 @@ Se se interrompe o comando de restauración, volve executalo antes de iniciar o 
 
 Antes de engadir `--confirm-old-box-gone`, comproba que o servidor de substitución está apagado. Se segue en marcha pero non enviou datos recentemente á túa localización das copias de seguridade, pode superar a comprobación da restauración.
 
-Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Un servidor deste restaurante seguía en marcha o {time}. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
+Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Antes de restaurar, a configuración pregunta se este é o servidor principal ou un de reserva. Se este servidor conserva un rexistro do traspaso, a páxina indica o número do servidor que o substituíu. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
 
 A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro se fixo cargo do local ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
 

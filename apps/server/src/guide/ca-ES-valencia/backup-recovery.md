@@ -45,7 +45,7 @@ Si l’ordre s’interromp, torna-la a executar abans d’iniciar el servei.
 Abans d’afegir `--confirm-old-box-gone`, comprova que el servidor de substitució està apagat. Si fa temps que no envia
 res a la ubicació de la còpia de seguretat, pot passar la comprovació encara que continue funcionant.
 
-Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Un servidor d’este restaurant encara funcionava el {time}. A la
+Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Abans de restaurar, la configuració pregunta si este servidor és el principal o un de reserva. Si este servidor conserva un registre del traspàs, la pàgina indica el número del servidor que el va substituir. A la
 línia d’ordres cal autoritzar la recuperació amb la clau mestra i afegir `--confirm-successor-gone`. En un disc nou o
 restablert pot ser que no hi haja cap registre del traspàs.
 

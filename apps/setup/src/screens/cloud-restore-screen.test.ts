@@ -230,9 +230,18 @@ describe("Cloud restore screen", () => {
       capturedAt: "2026-09-25T10:00:00.000Z",
     };
     const { el, sent, previewCloudRestore } = await mountApproved({
+      mainFor: undefined,
       view: { ...view, points: [newer, view.point] },
     });
+    async function chooseMain() {
+      expect(inCheck(el, "use-live")).toBeNull();
+      expect(checkOf(el)!.shadowRoot!.querySelector("dl.details")).toBeNull();
+      expect(await bottomOf(checkOf(el)!)).toBe("");
+      inCheck(el, "main")!.click();
+      await checkOf(el)!.updateComplete;
+    }
     await reviewed(el);
+    await chooseMain();
     expect(await bottomOf(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
     expect(checkOf(el)!.shadowRoot!.querySelector("time.whole")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
@@ -247,6 +256,7 @@ describe("Cloud restore screen", () => {
     });
     el.view = { ...el.view!, point: newer };
     await checkShown(el);
+    await chooseMain();
     expect(previewCloudRestore.mock.calls).toEqual([
       [view.point.id, KEY],
       [newer.id, KEY],
@@ -254,9 +264,13 @@ describe("Cloud restore screen", () => {
     expect(checkOf(el)!.shadowRoot!.querySelector("time")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
     );
-    expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(ticksOf(el)).toEqual([false, false]);
     expect(await bottomOf(checkOf(el)!)).toBe("");
     expect(inCheck(el, "use-live")).toBeNull();
+    inCheck(el, "back")!.click();
+    await checkOf(el)!.updateComplete;
+    inCheck(el, "back")!.click();
+    await pageBefore(el);
   });
   it("keeps older choices visible and does not recommend a stalled continuous copy", async () => {
     const view = approvedView();

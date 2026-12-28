@@ -777,6 +777,7 @@ it.each([undefined, "2026-09-23T11:59:55.000Z"])(
     const time = () => q(el, "[data-test=old-box-reason] time");
     await vi.waitFor(() => expect(time()?.getAttribute("datetime")).toBe(lastChangeAt));
     expect(text(time())).toBe(localTime(lastChangeAt, "absolute"));
+    expect(await bottomOf(el)).toBe(liveSince ? "The other box is still running." : "");
     expect(q(el, "[data-test=main]")).not.toBeNull();
     expect(q(el, "[data-test=restore]")).toBeNull();
     expect(prepare).not.toHaveBeenCalled();

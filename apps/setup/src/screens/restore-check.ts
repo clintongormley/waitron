@@ -39,6 +39,8 @@ import { SetupRecovery, mainOrSpare } from "./setup-recovery.js";
 import { redLine } from "./red-line.js";
 import {
   answeredWrite,
+  changedWrite,
+  stillRunning,
   oldBoxLiveAnswer,
   restoreRefusalWords,
   type Message,
@@ -239,7 +241,9 @@ export class SetupRestoreCheck extends LitElement {
       this.recheck =
         this.copyChanged ||
         this.successorRefused ||
-        (this.#askingOldBox && !this.errorMessage && !this.otherKey) ||
+        (this.#askingOldBox &&
+          (!this.errorMessage || this.refusal === stillRunning) &&
+          !this.otherKey) ||
         (!this.#main && (!this.kept || this.preview?.successorNodeId != null));
       if (this.recheck) this.draft = { ...this.draft, oldBoxGone: false };
       this.#focusAfterUpdate = !this.recheck && opensOnKey ? "[data-test=other-key]" : "h1";
@@ -413,6 +417,7 @@ export class SetupRestoreCheck extends LitElement {
     else {
       this.recheck = true;
       this.#answer(false);
+      this.checkRefusal = changedWrite(this.liveSince ?? this.lastWriteAt, live.liveSince);
       this.liveSince = live.liveSince;
       this.liveUnknown = live.liveUnknown;
     }
@@ -428,6 +433,8 @@ export class SetupRestoreCheck extends LitElement {
 
   #answer(oldBoxGone: boolean): void {
     this.#edit({ oldBoxGone });
+    this.checkRefusal = undefined;
+    if (this.refusal === stillRunning) this.feedback.dismiss("refusal");
     this.#focusAfterUpdate = "h1";
   }
 
@@ -580,7 +587,10 @@ export class SetupRestoreCheck extends LitElement {
       return mainOrSpare(
         preview.successorNodeId ?? null,
         false,
-        this.copyChanged && !this.answeredSince ? (this.errorMessage ?? "") : "",
+        this.checkRefusal?.() ??
+          ((this.copyChanged || this.refusal === stillRunning) && !this.answeredSince
+            ? (this.errorMessage ?? "")
+            : ""),
         (choice) => (choice === "spare" ? dispatchSetupGoto(this, "connect") : this.#answer(true)),
         () => this.#back(),
         this.liveSince,

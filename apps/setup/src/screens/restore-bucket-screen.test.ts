@@ -642,13 +642,10 @@ describe("the backup location's page before", () => {
 
 describe("the old-box question on the page before", () => {
   it.each([
-    [
-      LIVE,
-      `The box that made this backup was still running on ${localTime(LAST_WRITE, "absolute")}.`,
-    ],
+    [LIVE, `A box of this restaurant was still running on ${localTime(LAST_WRITE, "absolute")}.`],
     [
       { code: "restore.stream_source_live", params: { lastChangeAt: "not a time" } },
-      "The box that made this backup was still running on not a time.",
+      "A box of this restaurant was still running on not a time.",
     ],
     [UNCHECKED, null],
     [{ code: "restore.stream_source_live", params: {} }, null],
@@ -702,6 +699,16 @@ describe("the old-box question on the page before", () => {
     expect(sent[0]!.request.oldBoxGone).toBe(true);
     expect(sent[0]!.request.recoveryContext?.successorGone).toBe(true);
     expect(sent[0]!.answered).toEqual({ liveSince: LAST_WRITE, liveUnknown: false });
+  });
+
+  it("explains a second write while Review checks Main", async () => {
+    const { el, previewBucketRestore } = await mountAsked();
+    previewBucketRestore.mockRejectedValueOnce({
+      ...LIVE,
+      params: { lastChangeAt: new Date(Date.parse(LAST_WRITE) + 1).toISOString() },
+    });
+    await answer(el);
+    await expect.poll(() => bottomOf(el)).toBe("The other box is still running.");
   });
 
   it("the check page does not ask again what was answered before Review", async () => {

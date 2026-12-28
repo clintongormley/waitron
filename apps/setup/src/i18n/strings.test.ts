@@ -185,10 +185,13 @@ it.each([
   "emergency.source_contact",
   "emergency.source_contact_unknown",
   "emergency.status_source_recent",
-  "old_box.wrote_at",
   "shell.bucket.state_missing",
 ] as const)("identifies the previous box in Basque for %s", (key) => {
   expect(t(key, "eu-ES")).toMatch(/aurreko (Waitron )?zerbitzaria/i);
+});
+
+it("does not attribute the write to a particular box in Basque", () => {
+  expect(t("old_box.wrote_at", "eu-ES")).toContain("Jatetxe honetako zerbitzari bat");
 });
 
 it("distinguishes the replacement box from a spare in Basque restore confirmations", () => {

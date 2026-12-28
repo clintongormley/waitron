@@ -207,7 +207,8 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
   "successor.problem":
     "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",
-  "old_box.wrote_at": "Kopia hau egin zuen aurreko zerbitzaria martxan zegoen oraindik ({time}).",
+  "old_box.wrote_at": "Jatetxe honetako zerbitzari bat martxan zegoen oraindik ({time}).",
+  "old_box.still_running": "Beste zerbitzaria martxan dago oraindik.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",
   "server_fields.legal_name":
     "Izenak gehienez 120 karaktere izan behar ditu. Kendu Zerga Agentziaren erregistroek onartzen ez dituzten ezkutuko karaktereak. Izena itsatsi ordez eskuz idatzita kendu ohi dira.",

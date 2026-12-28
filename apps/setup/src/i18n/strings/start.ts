@@ -197,7 +197,8 @@ export const startEn = {
   "successor.unknown": "If there is a replacement box, it is switched off for good.",
   "successor.gone": "The replacement box{id} is switched off for good.",
   "successor.problem": "Confirm that the replacement box is switched off for good.",
-  "old_box.wrote_at": "The box that made this backup was still running on {time}.",
+  "old_box.wrote_at": "A box of this restaurant was still running on {time}.",
+  "old_box.still_running": "The other box is still running.",
   "old_box.consequence": "If two boxes sell, it cannot be undone.",
 
   // The message's 120 is `NOMBRE_RAZON_MAX` (`packages/fiscal-verifactu/src/venue-fields.ts`).
@@ -414,7 +415,8 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Si hay un servidor de sustitución, está apagado para siempre.",
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
   "successor.problem": "Confirma que el servidor de sustitución está apagado para siempre.",
-  "old_box.wrote_at": "El servidor que hizo esta copia seguía en marcha el {time}.",
+  "old_box.wrote_at": "Un servidor de este restaurante seguía en marcha el {time}.",
+  "old_box.still_running": "El otro servidor sigue en marcha.",
   "old_box.consequence": "Si venden dos servidores, no se puede deshacer.",
 
   "server_fields.legal_name":
@@ -638,7 +640,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Si hi ha un servidor de substitució, està apagat definitivament.",
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
   "successor.problem": "Confirma que el servidor de substitució està apagat definitivament.",
-  "old_box.wrote_at": "El servidor que va fer aquesta còpia encara funcionava el {time}.",
+  "old_box.wrote_at": "Un servidor d’aquest restaurant encara funcionava el {time}.",
+  "old_box.still_running": "L’altre servidor continua en marxa.",
   "old_box.consequence": "Si venen dos servidors, no es pot desfer.",
 
   "server_fields.legal_name":
@@ -671,7 +674,8 @@ export const startValencia = {
   "role.heading": "Unix-te a un restaurant existent o recupera’l",
   "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
-  "old_box.wrote_at": "El servidor que va fer esta còpia encara funcionava el {time}.",
+  "old_box.wrote_at": "Un servidor d’este restaurant encara funcionava el {time}.",
+  "old_box.still_running": "L’altre servidor continua en marxa.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",

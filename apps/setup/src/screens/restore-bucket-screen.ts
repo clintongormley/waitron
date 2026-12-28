@@ -40,7 +40,7 @@ import type { RecoveryEntryField } from "./recovery-entry.js";
 import "./recovery-copy.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
-import { oldBoxLiveAnswer, type OldBoxLive } from "../restore-refusal.js";
+import { changedWrite, oldBoxLiveAnswer, type OldBoxLive } from "../restore-refusal.js";
 import { currentLocale, format, invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -191,8 +191,10 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private oldBoxGone = false;
   @state() private checkingMain = false;
   #answeredSourceId?: string;
+  #writeChanged = false;
 
   #setQuestion(question?: OldBoxLive): void {
+    this.#writeChanged = !!changedWrite(this.asked?.liveSince, question?.liveSince);
     this.asked = question;
     this.oldBoxGone = false;
     this.#answeredSourceId = undefined;
@@ -509,7 +511,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         ? mainOrSpare(
             null,
             this.checkingMain,
-            bottom,
+            this.#writeChanged ? t("old_box.still_running") : bottom,
             (choice) => {
               if (choice === "spare") return dispatchSetupGoto(this, "connect");
               this.checkingMain = true;

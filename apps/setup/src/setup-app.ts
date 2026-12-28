@@ -121,6 +121,7 @@ import type { StringKey } from "./i18n/strings.js";
 import { refusedKeyName } from "./i18n/master-key-words.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
+  changedWrite,
   checkThenRetry,
   diskFullKey,
   finishRefusalKey,
@@ -2408,6 +2409,7 @@ export class SetupApp extends LitElement {
       };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
+        this.restoreError = changedWrite(event.detail.answeredAt, live.liveSince);
         this.restoreLiveSince = live.liveSince;
         this.restoreLiveUnknown = live.liveUnknown;
       } else {
@@ -2521,6 +2523,10 @@ export class SetupApp extends LitElement {
       };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
+        this.bucketRestoreError = changedWrite(
+          answered?.liveSince ?? this.bucketLiveSince,
+          live.liveSince,
+        );
         this.bucketLiveSince = live.liveSince;
         this.bucketLiveUnknown = live.liveUnknown;
         this.bucketAnswered = undefined;
@@ -2676,6 +2682,10 @@ export class SetupApp extends LitElement {
               live !== undefined || this.restoreSuccessorRefused || field === "recoveryOperation",
           };
         if (live !== undefined) {
+          this.cloudRecoveryError = changedWrite(
+            event.detail.action === "restore" ? event.detail.answeredAt : undefined,
+            live.liveSince,
+          );
           this.cloudLiveSince = live.liveSince;
           this.cloudLiveUnknown = live.liveUnknown;
         } else {

@@ -277,6 +277,24 @@ it.each(["file", "cloud"])(
   },
 );
 
+it.each(["file", "cloud"])("%s explains a different write at final send", async (source) => {
+  const file = source === "file";
+  const { app, form, api } = await (file ? mountFileRestore() : mountCloudRestore());
+  const check = () => (file ? checkPage(app) : cloudCheck(app));
+  api.checkRecoverySource.mockRejectedValueOnce(liveWrite);
+  vi.mocked(file ? api.restore : api.restoreFromCloud).mockRejectedValueOnce({
+    ...liveWrite,
+    params: { lastChangeAt: "2026-12-12T20:14:00.001Z" },
+  });
+  await confirmCheckPage(form);
+  await expect.poll(() => inPage(check()!, "old-box-reason")).toBeTruthy();
+  const first = check()!;
+  await chooseMain(first);
+  inPage(first, "restore")!.click();
+  await expect.poll(() => check() !== null && check() !== first).toBe(true);
+  expect(await checkBottom(check()!)).toBe("The other box is still running.");
+});
+
 it("a second send refused for another reason, focuses the check page's heading", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore

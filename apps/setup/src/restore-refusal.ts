@@ -77,6 +77,14 @@ export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
   return { liveSince, liveUnknown: liveSince === undefined };
 }
 
+export const stillRunning = say("old_box.still_running");
+
+export function changedWrite(previous?: string, current?: string): Message | undefined {
+  return previous !== undefined && current !== undefined && previous !== current
+    ? stillRunning
+    : undefined;
+}
+
 export function answeredWrite(error: unknown, main: boolean, answeredAt?: string): boolean {
   const live = oldBoxLiveAnswer(error);
   return main && live !== undefined && (live.liveUnknown || live.liveSince === answeredAt);
