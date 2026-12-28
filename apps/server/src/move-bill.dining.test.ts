@@ -129,6 +129,16 @@ function moveTo(billId: string, tableId: string) {
   });
 }
 
+function filedRates(id: string) {
+  const records = venue.db.all<{ desglose: string }>(
+    sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
+          where s.working_order_id = ${id}`,
+  );
+  expect(records).toHaveLength(1);
+  const bands = JSON.parse(records[0]!.desglose) as { TipoImpositivo: string }[];
+  return bands.map(({ TipoImpositivo }) => TipoImpositivo);
+}
+
 it("keeps a saved room basket eat-in without a choice before placement", async () => {
   await takeawayRates(venue, { Octopus: "4.00" });
   const id = randomUUID();
@@ -205,13 +215,7 @@ it.each([
     });
   }
   expect(await cashPayment(venue, venue.cookie, bill, "100.00")).toMatchObject({ status: 200 });
-  const records = venue.db.all<{ desglose: string }>(
-    sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
-      where s.working_order_id = ${bill}`,
-  );
-  expect(records.map((row) => JSON.parse(row.desglose))).toMatchObject([
-    [{ TipoImpositivo: rate }],
-  ]);
+  expect(filedRates(bill)).toEqual([rate]);
 });
 
 it("offers the choice after a move to the Counter without a zone", async () => {
@@ -343,12 +347,7 @@ describe("a bill moved into another department keeps its way", () => {
       [second, "10.00"],
     ] as const) {
       expect((await cashPayment(venue, venue.cookie, bill, "100.00")).status).toBe(200);
-      const records = venue.db.all<{ desglose: string }>(
-        sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
-          where s.working_order_id = ${bill}`,
-      );
-      expect(records).toHaveLength(1);
-      expect(JSON.parse(records[0]!.desglose)).toMatchObject([{ TipoImpositivo: rate }]);
+      expect(filedRates(bill)).toEqual([rate]);
     }
   });
 
@@ -373,13 +372,7 @@ describe("a bill moved into another department keeps its way", () => {
           where s.working_order_id = ${id}`,
     );
     expect(filed).toEqual([{ vat_rate: 1000 }]);
-    const records = venue.db.all<{ desglose: string }>(
-      sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
-          where s.working_order_id = ${id}`,
-    );
-    expect(records).toHaveLength(1);
-    const bands = JSON.parse(records[0]!.desglose) as { TipoImpositivo: string }[];
-    expect(bands.map(({ TipoImpositivo }) => TipoImpositivo)).toEqual(["10.00"]);
+    expect(filedRates(id)).toEqual(["10.00"]);
   });
 
   it("keeps an unsent eaten-in table bill eaten in at the counter of a takeaway-only department", async () => {
