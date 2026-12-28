@@ -1,3 +1,4 @@
+import { partlyActive } from "../state/sent-panel.js";
 import { draftSelectBox, rowSelectionStyles } from "./row-selection.js";
 import type { TillSentOrders } from "./sent-orders.js";
 import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
@@ -237,9 +238,6 @@ export function sentRowDiscounts(view: BillDiscountsView | null, row: SentRow) {
   const dishes = owned.map((dish) => dish.lineId);
   return discountsUnder(view, [...dishes, ...extras], true, extras);
 }
-
-const partlyActive = (dish: CurrentOrderRow) =>
-  compareDecimal(decimal(dish.quantity), decimal(dish.cancelledQuantity ?? "0")) > 0;
 
 /** Another bill's held dish in a held group, which Fire sends too: no price and no action. */
 export function sentCompanion(

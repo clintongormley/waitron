@@ -1,3 +1,4 @@
+import { hasRemainingDish } from "../state/sent-panel.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BillComposition } from "../state/bill-windows.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -62,7 +63,7 @@ export async function showChangedBill(
     changed.find(
       (bill) =>
         overpaidOf(bill) !== null &&
-        !hasSentDishes(orders, bill.workingOrderId) &&
+        !hasRemainingDish(orders, bill.workingOrderId) &&
         !hasUnsent(app, bill.workingOrderId),
     );
   const id = (empty || changed[0])?.workingOrderId;

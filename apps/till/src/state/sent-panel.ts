@@ -60,6 +60,15 @@ export const listedQuantity = (
 export const isListed = (...dish: Parameters<typeof listedQuantity>): boolean =>
   positive(listedQuantity(...dish));
 
+export const partlyActive = (dish: CurrentOrderRow) =>
+  compareDecimal(decimal(dish.quantity), decimal(dish.cancelledQuantity ?? "0")) > 0;
+
+export function hasRemainingDish(orders: CurrentOrders, billId?: string): boolean {
+  const remains = (row: CurrentOrderRow) =>
+    (billId === undefined || row.workingOrderId === billId) && partlyActive(row);
+  return orders.ungrouped.some(remains) || orders.groups.some((group) => group.rows.some(remains));
+}
+
 const bounded = (value: Decimal, max: Decimal): Decimal =>
   compareDecimal(value, zero) < 0 ? zero : compareDecimal(value, max) > 0 ? max : value;
 

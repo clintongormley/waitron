@@ -1706,9 +1706,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    ["a free dish remains on Bill 1", true, "wo-check"],
-    ["both bills are empty and Bill 2 arrives first", false, "wo-4"],
-  ] as const)("opens Refund on the first empty paid bill when %s", async (_, free, expected) => {
+    ["a free dish remains on Bill 1", true, "wo-check", false],
+    ["both bills are empty and Bill 2 arrives first", false, "wo-4", false],
+    ["the cancelled portion stays on Bill 1", false, "wo-4", true],
+  ] as const)("opens Refund on the first empty bill if %s", async (_, free, expected, stored) => {
     let removed = false;
     const rows = [dish(), dish("line-2", "wo-check")];
     const balance = (id: string) =>
@@ -1743,7 +1744,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
                   servedQuantity: "1.000",
                 }),
               ]
-            : [],
+            : stored && removed
+              ? [sentDish("line-1", { workingOrderId: "wo-4", cancelledQuantity: "1.000" })]
+              : [],
         ),
       getPartyBills: async () =>
         (removed && !free ? [checkBill, tabBill] : [tabBill, checkBill]).map((bill) => ({

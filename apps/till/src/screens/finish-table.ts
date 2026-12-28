@@ -1,3 +1,4 @@
+import { hasRemainingDish } from "../state/sent-panel.js";
 import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
@@ -191,7 +192,9 @@ export class FinishTable {
       this.host.partyBills.some(
         (bill) => bill.workingOrderId === asked.billId && bill.status === "settled",
       ) &&
-      paidTableFoot(screen, screen.draftStore ?? null)
+      paidTableFoot(screen, screen.draftStore ?? null) &&
+      screen.currentOrders &&
+      !hasRemainingDish(screen.currentOrders)
     )
       await this.onFinishTable();
   }

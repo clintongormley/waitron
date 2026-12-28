@@ -1,4 +1,5 @@
 import { chooseCounterDining } from "../test/bill-pay-app.js";
+import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { heldMenu } from "./till-app-discounts.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
@@ -4314,24 +4315,22 @@ describe("till-app: a bill paid more than it comes to", () => {
     expect(billRefundWindow(el)).toBeNull();
   });
 
-  it.each(["last bill", "unread orders", "another bill due"])(
+  it.each(["last bill", "unread orders", "another bill due", "free dish left"])(
     "Keep as tip checks the table before finishing: %s",
     async (scenario) => {
       let kept = false;
       const finishTable = vi.fn().mockResolvedValue(undefined);
+      const bread = sentDish("bread", {
+        workingOrderId: "wo-4",
+        netAmount: "0.00",
+        servedQuantity: "1.000",
+      });
+      const groups = scenario === "free dish left" ? [sentGroup("g", [bread])] : [];
       const { el } = await mountApp({
         readCurrentOrders:
           scenario === "unread orders"
             ? vi.fn().mockRejectedValue(new Error("offline"))
-            : vi.fn().mockResolvedValue({
-                revision: 1,
-                hasGroups: false,
-                nextDisplayNumber: 1,
-                retainedCourses: [],
-                reminder: null,
-                groups: [],
-                ungrouped: [],
-              }),
+            : vi.fn().mockResolvedValue(sentCurrent([], groups)),
         finishTable,
         getPartyBills: vi.fn(async () => [
           kept
