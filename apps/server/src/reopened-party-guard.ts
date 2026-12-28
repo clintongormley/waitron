@@ -139,7 +139,7 @@ export async function refuseReopenedBills(
 }
 
 /** Whether the bill is reopened and its own receipt is from before the current trading day; one the
- * day close issued counts on the day the bill was opened. */
+ * day close issued is taken as from the day the bill was opened, whichever day the reports use. */
 async function isReopenedFromEarlierDay(tx: Transaction, billId: string): Promise<boolean> {
   const [bill] = await tx
     .select({

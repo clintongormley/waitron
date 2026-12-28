@@ -225,8 +225,8 @@ function notReissuedClause(): SQL {
     indexed by sale_reissues_credit_key where rc.credit_sale_id = s.id)`;
 }
 
-/** Whether the box closed a bill at `closedAt` after it wrote the report of the day `at` falls in: the
- * bill then counts when it was closed, not at `at`. */
+/** Whether the box closed a bill at `closedAt` after it wrote the report of the day `at` falls in, or
+ * a later one that covers a day the box was off: the bill then counts when it was closed, not at `at`. */
 export function closedAfterReport(at: SQL, closedAt: SQL): SQL {
   return sql`coalesce((select r.written_at from day_reports r where r.end_at > ${at}
     order by r.end_at limit 1) < ${closedAt}, 0)`;
