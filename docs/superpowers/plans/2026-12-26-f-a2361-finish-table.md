@@ -50,6 +50,8 @@ files:
 
 ## Till PR · owner lands
 
+**28 December 2026.** The [till plan](2026-12-28-f-a2361-till.md#checks-first) supersedes this section. In row 5 the €14 bill stays open until you print or email the corrected receipt.
+
 - **Current design** — [Taking dishes off a bill](../../../DESIGN.md#current-drawings) c7/c7b/c11 and [One refund window](../specs/2026-12-08-one-refund-window-design.md) O17, §3 row 6b, owner 8 Dec 2026. **Wait for lane P’s DESIGN-A2361 and owner approval** before replacing 23/25 Dec card amounts with the watcher’s single figure.
 - **Pieces used** — `packages/ui/src/components/` wt-step-sheet, wt-choice-tile, wt-menu-row, wt-foot-button-bar, wt-button. `apps/till/src/widgets/` bill-total-pair.ts, reason-steps.ts, approval-step.ts, first-read-notice.ts, recovery-refusal.ts. Existing words and `packages/shared/src/money-format.ts`.
 - **“Every tap order gives one amount per bill”** (closing test). Switch preview and till together to **Refund** or **Still to pay** per box-priced bill. Drop dish amounts there, trials, subset retries and the second lookup. Test zero, ordinary dish amounts, late and failed reads. Any debt disables Finish, even beside a refund. Keep **Mark sent dishes served**, reason, approval and `expectedRefunds`. Keep `finish-table.ts` within 1,000 lines.

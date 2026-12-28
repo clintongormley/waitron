@@ -734,6 +734,15 @@ Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
 Al quitar otro plato, el importe que se devuelve puede bajar si un menú pierde su descuento.
 Revisa cada cuenta por separado. Una devolución en una cuenta no paga lo que se debe en otra.
+
+Al quitar platos, los clientes pueden perder el descuento de un menú y acabar pagando más.
+Por ejemplo, han pagado 14 € por dos menús con descuento. Sin las dos sopas y el solomillo,
+la lubina y el agua cuestan 21 €. Si quieres mantener el total en 14 €, cierra la ventana,
+elige **Reabrir cuenta** y cancela los tres platos juntos. Elige **Descuento en la cuenta**
+y descuenta 7 €. Elige **Quitarlo** para cada uno de los dos descuentos de menú que ya
+no se aplican. Para cerrar la cuenta en 14 €, elige **Imprimir ticket corregido** o
+**Enviar ticket corregido**.
+
 Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y

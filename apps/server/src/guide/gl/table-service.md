@@ -781,6 +781,15 @@ Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
 Ao retirar outro prato, o importe que se devolve pode baixar se un menú pechado perde o desconto.
 Revisa cada conta por separado. Unha devolución nunha conta non paga o que se debe noutra.
+
+Ao retirar pratos, os clientes poden perder o desconto dun menú pechado e acabar pagando máis.
+Por exemplo, pagaron 14 € por dous menús con desconto. Sen as dúas sopas e o solombo,
+a robaliza e a auga custan 21 €. Se queres manter o total en 14 €, pecha a xanela,
+escolle **Reabre a conta** e cancela os tres pratos xuntos. Escolle **Desconto na conta**
+e desconta 7 €. Escolle **Retírao** para cada un dos dous descontos de menú que xa
+non se aplican. Para pechar a conta en 14 €, escolle **Imprime o tícket corrixido** ou
+**Envía o tícket corrixido**.
+
 Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.

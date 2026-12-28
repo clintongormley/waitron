@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readPendingDiscounts } from "@waitron/adjustments";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { loginWithPin } from "@waitron/identity";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -758,7 +759,7 @@ async function askFinish(
   });
 }
 
-async function filedByRate({ venue }: Awaited<ReturnType<typeof menuQuote>>) {
+async function filedByRate({ venue }: Pick<Awaited<ReturnType<typeof dailyBill>>, "venue">) {
   const gross: Record<string, number> = {};
   for (const sale of await venue.db.select().from(sales)) {
     for (const { rate, base, tax } of sale.vatBreakdown) {
@@ -1277,6 +1278,50 @@ it("Reopen then Cancel leaves the Special and Water at 7.00", async () => {
   const result = await send(app, cookie, "POST", req.path, req.body);
   expect(result.status, JSON.stringify(result.json)).toBe(200);
   expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("7.00");
+});
+
+it("keeps the discounted 14.00 bill open until staff print the corrected receipt", async () => {
+  const bill = await reopenedDaily(dbOf.db, "12.00", 0, "14.00", {
+    ...mixedMenus,
+    waterAt21: true,
+  });
+  const { venue, tabId, app, cookie, rows, spec } = bill;
+  const ids = rows
+    .filter(
+      ({ productId }) =>
+        productId === spec.productIds.Soup || productId === spec.productIds.Sirloin,
+    )
+    .map(({ id }) => id);
+  expect(ids).toHaveLength(3);
+  const req = await cancelItemsRequest(venue.db, tabId, ids);
+  const result = await send(app, cookie, "POST", req.path, req.body);
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe("21.00");
+  const menus = await inTx(venue, (tx) => readPendingDiscounts(tx, [tabId]));
+  expect(menus).toHaveLength(2);
+  await bill.discount(null, "7.00");
+  for (const menu of menus) {
+    const removed = await send(
+      app,
+      cookie,
+      "DELETE",
+      `/api/working-orders/${tabId}/discounts/${menu.id}`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+      },
+    );
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+  }
+  expect(await statusOf(venue, tabId)).toBe("open");
+  expect(await filedByRate(bill)).toEqual({ "10.00": 1200, "21.00": 200 });
+  expect(await bill.post("close-reopened", { how: "print" })).toMatchObject({
+    amountDue: "14.00",
+    closedReceipt: { corrected: true, how: "printed" },
+  });
+  expect(await statusOf(venue, tabId)).toBe("settled");
+  expect(await filedByRate(bill)).toEqual({ "10.00": 1267, "21.00": 133 });
 });
 
 async function checkCards(
