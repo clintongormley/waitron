@@ -512,7 +512,7 @@ describe("finishing paid food service", () => {
       const receipts = (jobs: typeof after.jobs) =>
         jobs.filter((job) => job.saleId !== null || job.printerId === printer.id);
       expect(receipts(after.jobs)).toEqual(receipts(before.jobs));
-      expect(after.party[0]?.state).toBe("open");
+      expect(after.party[0]?.state).toBe("closed");
       const deliveries = await venue.db.select().from(invoiceDeliveries);
       expect(deliveries.filter((row) => row.saleId === filed[0]!.id)).toHaveLength(1);
 
@@ -684,6 +684,31 @@ describe("finishing paid food service", () => {
       venue.managerId,
     );
     expect(rows.find((row) => row.workingOrderId === today.billId)?.authorizedBy).toBeNull();
+  });
+
+  it("finishes joined tables only when the last emptied bill settles", async () => {
+    await letTheTillPrintReceipts(venue);
+    const p = await fixture();
+    const other = await fixture();
+    const joined = await joinedCancellations(p, other);
+    expect(
+      await post(p, {
+        ...joined,
+        cancellations: joined.cancellations.map((item) => ({ ...item, removeCharge: true })),
+      }),
+    ).toMatchObject({ status: 200, body: { state: "open" } });
+    await refundExcess(p, "26.00");
+    expect((await snapshot(p)).party[0]?.state).toBe("open");
+    const kept = await send(
+      venue.app,
+      venue.cookie.manager,
+      "POST",
+      `/api/working-orders/${other.billId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "26.00" },
+    );
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    expect((await snapshot(other)).bill[0]?.status).toBe("settled");
+    expect((await snapshot(p)).party[0]?.state).toBe("closed");
   });
 
   it("cancels paid dishes from every merged party bill without reassigning filed money", async () => {
