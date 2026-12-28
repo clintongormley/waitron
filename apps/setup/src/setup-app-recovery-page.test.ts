@@ -751,3 +751,18 @@ it.each([true, false])(
     expect(root.querySelector("wt-choice-row, wt-master-key-input")).toBeNull();
   },
 );
+
+import { settingsSpare } from "./i18n/settings-spare.js";
+
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "localises both spare steps and headings in %s",
+  (locale) => {
+    const english = settingsSpare("en-GB");
+    const words = settingsSpare(locale);
+    expect(words.title).not.toBe(english.title);
+    expect(words.alternative).not.toBe(english.alternative);
+    expect(words.stopped).not.toBe(english.stopped);
+    expect(words.steps).toHaveLength(2);
+    for (const step of words.steps) expect(english.steps).not.toContain(step);
+  },
+);
