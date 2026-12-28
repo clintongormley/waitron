@@ -831,86 +831,120 @@ it("opens Bills from a room and returns to All zones with Tables", async () => {
   expect(floor(el)!.shadowRoot!.querySelector("[data-floor-overview-zone]")).toBeVisible();
 });
 
-it.each([true, false])(
-  "opens the searchable Bills page directly from All zones (Bookings on: %s)",
-  async (on) => {
-    const el = await venue(390, 844, free, {
-      api: {
-        getTill: vi.fn(async () => ({ ...till, formFactor: "pos", takesBookings: on })),
-        findBillOptions: vi.fn().mockResolvedValue(billOptions),
-        listTransactions: vi.fn().mockResolvedValue(openPage([])),
-      },
-    });
-    await toFloor(el);
-    await navigate(el, "Bills");
-    const screen = await vi.waitFor(() => {
-      const found = el.shadowRoot!.querySelector("till-find-bill-screen");
-      expect(found).not.toBeNull();
-      return found!;
-    });
-    await screen.updateComplete;
-    expect(screen.shadowRoot!.querySelector('wt-input[name="search"]')).toBeVisible();
-    expect(screen.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Bills");
-    expect(screen.shadowRoot!.querySelector("wt-full-screen-panel")!.bodyLabel).toBe("Bills");
-  },
-);
-
-it("opens a placed order from Bills through Counter's sent order read", async () => {
-  const sent = {
-    ...waitingOrder("c1"),
-    status: "placed",
-    settledAt: null,
-    serviceMode: "ticket_then_pay",
-    label: "Joe",
-  };
-  const bill = billRow({
-    workingOrderId: sent.id,
-    zoneId: "c1",
-    tables: [],
-    orderNumber: 11,
-    label: "Joe",
-    orderStatus: "placed",
-    state: "unpaid",
-    paid: "0.00",
-    total: sent.total,
-    stillOwed: sent.total,
-  });
-  const retrievePlacedOrder = vi.fn().mockResolvedValue({
-    ...sent,
-    revision: 0,
-    discounts: [],
-    lines: [],
-    kitchenNote: {
-      scope: { workingOrderId: sent.id },
-      note: null,
-      revision: 0,
-      ownerRevision: 0,
-    },
-  });
+it("opens the searchable Bills page directly from All zones", async () => {
   const el = await venue(390, 844, free, {
-    counters: ["c1"],
     api: {
-      listCounterWaiting: vi.fn(async () => [sent]),
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
-      getFindBill: vi.fn().mockResolvedValue(bill),
-      retrievePlacedOrder,
+      listTransactions: vi.fn().mockResolvedValue(openPage([])),
     },
   });
   await toFloor(el);
-  floor(el)!.setAllZones!(true);
-  await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
   await navigate(el, "Bills");
-  const row = () =>
-    el
-      .shadowRoot!.querySelector("till-find-bill-screen")
-      ?.shadowRoot?.querySelector<HTMLElement>('[data-bill="wo-1"]');
-  await vi.waitFor(() => expect(row()).toBeVisible());
-  expect(row()!.querySelector(".place")?.textContent?.trim()).toContain("11 · Joe");
-  expect(row()!.textContent).not.toContain("Paid");
-  await userEvent.click(row()!);
-  await vi.waitFor(() =>
-    expect(retrievePlacedOrder).toHaveBeenCalledWith("wo-1", expect.anything()),
-  );
-  await vi.waitFor(() => expect(counterScreen(el)?.store.id).toBe("wo-1"));
+  const screen = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector("till-find-bill-screen");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await screen.updateComplete;
+  expect(screen.shadowRoot!.querySelector('wt-input[name="search"]')).toBeVisible();
+  expect(screen.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Bills");
+  expect(screen.shadowRoot!.querySelector("wt-full-screen-panel")!.bodyLabel).toBe("Bills");
 });
+
+it.each([
+  [390, false, null],
+  [1280, false, null],
+  [390, true, null],
+  [1280, true, null],
+  [390, false, { countedPending: true }],
+  [390, false, { collectionStatus: "waiting_for_payment" }],
+] as const)(
+  "placed order in Bills at %i px, paused %s, payment %j",
+  async (width, paused, payment) => {
+    const sent = {
+      ...waitingOrder("c1"),
+      status: "placed",
+      settledAt: null,
+      serviceMode: "ticket_then_pay",
+      label: "Joe",
+    };
+    const bill = billRow({
+      workingOrderId: sent.id,
+      zoneId: "c1",
+      tables: [],
+      orderNumber: 11,
+      label: "Joe",
+      orderStatus: "placed",
+      state: "unpaid",
+      paid: "0.00",
+      total: sent.total,
+      stillOwed: sent.total,
+    });
+    const retrievePlacedOrder = vi.fn().mockResolvedValue({
+      ...sent,
+      revision: 0,
+      discounts: [],
+      lines: [],
+      kitchenNote: {
+        scope: { workingOrderId: sent.id },
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      },
+    });
+    const formFactor = width === 390 ? "pos" : "till";
+    const el = await venue(width, 844, free, {
+      counters: ["c1"],
+      api: {
+        getTill: vi.fn(async () => ({
+          ...till,
+          formFactor,
+          capabilities: ["take-orders", "hand-over-orders"],
+        })),
+        getDeviceIdentity: vi.fn(async () => ({ deviceId: "device", formFactor })),
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [],
+          notices: paused
+            ? [
+                {
+                  owner: "box-clock",
+                  key: "clock.unconfirmed",
+                  code: "clock.unconfirmed",
+                  severity: "error",
+                  params: { agreed: 1, cause: "start" },
+                },
+              ]
+            : [],
+        }),
+        listCounterWaiting: vi.fn(async () => [sent]),
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+        getFindBill: vi.fn().mockResolvedValue({ ...bill, ...payment }),
+        retrievePlacedOrder,
+      },
+    });
+    await toFloor(el);
+    floor(el)!.setAllZones!(true);
+    await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
+    await navigate(el, "Bills");
+    const row = () =>
+      el
+        .shadowRoot!.querySelector("till-find-bill-screen")
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-bill="wo-1"]');
+    await vi.waitFor(() => expect(row()).toBeVisible());
+    expect(row()!.querySelector(".place")?.textContent?.trim()).toContain("11 · Joe");
+    expect(row()!.textContent).not.toContain("Paid");
+    await userEvent.click(row()!);
+    if (payment) {
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).not.toBeNull(),
+      );
+      expect(retrievePlacedOrder).not.toHaveBeenCalled();
+      return;
+    }
+    await vi.waitFor(() =>
+      expect(retrievePlacedOrder).toHaveBeenCalledWith("wo-1", expect.anything()),
+    );
+    await vi.waitFor(() => expect(counterScreen(el)?.store.id).toBe("wo-1"));
+  },
+);

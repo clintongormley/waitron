@@ -41,7 +41,7 @@ to check the amount and record **Refunded** or **Put on a bill** with a manager 
 
 ## Print a refund acknowledgment
 
-Open a completed refund from the bill’s payments or, once invoiced, in **Find a bill**. Choose
+Open a completed refund from the bill’s payments or, once invoiced, in **Bills**. Choose
 **Print** for the first copy. For seven days, you can reprint it from
 **Print queue** on the dashboard. Choose **Older print jobs** to see past the latest 100.
 A bill refund keeps its payment reference after you issue the invoice. The first print uses the

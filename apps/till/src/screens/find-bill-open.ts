@@ -63,6 +63,27 @@ export function billSnapshot(
   };
 }
 
+export function findBill(h: FoundBillOpeningHost, bills: FoundBillOpening) {
+  const { opening } = h;
+  opening.requestLeave(async () => {
+    if (opening.tableMenuActive()) {
+      const visit = opening.orderVisit();
+      const session = h.operatorSession();
+      if (
+        !(await opening.flushDraft(true)) ||
+        visit !== opening.orderVisit() ||
+        session !== h.operatorSession() ||
+        !opening.tableMenuActive()
+      )
+        return;
+    }
+    bills.cancelFindBillRead();
+    h.setFindBillError(undefined);
+    h.historicalReceipt = null;
+    h.navigation().pushDrill({ kind: "find-bill" });
+  });
+}
+
 export function selectBill(
   h: FoundBillOpeningHost,
   opening: FoundBillOpening,

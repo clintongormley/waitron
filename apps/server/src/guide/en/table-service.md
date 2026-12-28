@@ -886,7 +886,8 @@ You can answer in the list on **Tables**, in the menu you open by holding a tabl
 Tap **On my way** beside **Calling** to tell the guests you’re coming.
 
 An online order waits for you if staff haven’t seated the party yet or the table exceeds
-its ten-minute limit for dishes or spending. Tap **Review** in the alert or the **Tables** list.
+its ten-minute limit for dishes or spending. Tap **Review** in the alert.
+On the map, press and hold the table and tap **Review**.
 Check the table, dishes, allergies and total. Tap **Accept** to approve the order.
 In a zone that takes payment first, the kitchen gets the order only after payment.
 To take payment yourself, open the order and tap **Pay**. If the guest has started paying
@@ -1733,8 +1734,9 @@ Before you seat a party, check the booking times above the guest count. If table
 are joined and Garcia booked table 4, the warning names table 4 so you know which table to
 separate. If the bookings don’t load, you can retry or seat a walk-in.
 
-If the table is still taken when the booking is due, the jobs list shows the table and **Booking due at**
-with the booking time for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
+If the table is still taken when the booking is due, the jobs list on a wide screen shows the table and **Booking due at**
+with the booking time for up to 30 minutes. On the map, press and hold the table.
+Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.
 A manager can approve the move in the same window if approval is needed. The guests already seated

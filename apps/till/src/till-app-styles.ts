@@ -116,6 +116,9 @@ export const tillAppStyles = css`
     margin: 0;
   }
 
+  .page-notice ~ till-shell {
+    --room-title-rise: 0px;
+  }
   /* A shell that rises by the page's padding (shell-edge.ts: under a table order, a drill screen
      with its own top bar, or the Counter's live ticket) takes that padding back from below the last
      page notice above it, which leaves --till-notice-room (--wt-space-3 unless the notice sets it)

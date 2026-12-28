@@ -113,8 +113,9 @@ export class FloorTableDialogs {
       this.options.emit("open-table", { tableId: table.id, seated: true, draft: true });
       return;
     }
-    if (needsClearing(table)) {
-      this.options.setClearing(table);
+    const clearing = this.#toClear(table);
+    if (clearing) {
+      this.options.setClearing(clearing);
       return;
     }
     if (needsMovingToday(table)) {
@@ -316,9 +317,13 @@ export class FloorTableDialogs {
     });
   }
 
+  #toClear(table: TableState): TableState | undefined {
+    return needsClearing(table) ? table : this.#mergeOf(table)?.find(needsClearing);
+  }
+
   #detailsPrimary(table: TableState, draft: boolean): FloorDetailsOptions["primary"] {
-    if (needsClearing(table))
-      return { label: "floor.mark_cleared", run: () => this.markCleared(table) };
+    const clearing = this.#toClear(table);
+    if (clearing) return { label: "floor.mark_cleared", run: () => this.markCleared(clearing) };
     if (needsMovingToday(table))
       return this.options.host.canChangeToday
         ? { label: "floor.mark_moved", run: () => this.markMoved(table) }

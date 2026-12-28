@@ -3673,9 +3673,7 @@ over Collect, in that order.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
-Bills in the bottom bar opens the list for all zones. Pass a list renderer to `floorOverview` for each room.
-Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
-follow Parked under Preparing.
+Bills in the bottom bar opens the searchable list for all zones in `till-find-bill-screen`.
 
 ### The order's sent rows (till)
 

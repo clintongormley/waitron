@@ -1,3 +1,5 @@
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { offerProducts } from "./testing/zone-offers.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
@@ -345,8 +347,14 @@ describe("Find Bills SQL paging", () => {
   });
 
   it("prices unsent tables with one service read per zone on each Open refresh", async () => {
-    for (const quantity of ["1", "3"]) {
-      const seated = await seatedWith(venue);
+    const other = await inTx(venue, async (tx) => {
+      const department = await createDepartment(tx, { name: "Garden", orderStart: "table" });
+      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      await offerProducts(tx, { zone: { zoneId: zone.id }, orderStart: "table" });
+      return zone.id;
+    });
+    for (const quantity of ["1", "3", "2"]) {
+      const seated = await seatedWith(quantity === "2" ? { ...venue, zoneId: other } : venue);
       await inTx(venue, (tx) =>
         saveDraft(tx, seated.partyId, venue.operatorId, {
           billId: seated.tabId,
@@ -364,9 +372,12 @@ describe("Find Bills SQL paging", () => {
           expect.arrayContaining([
             expect.objectContaining({ bill: expect.objectContaining({ total: "3.00" }) }),
             expect.objectContaining({ bill: expect.objectContaining({ total: "9.00" }) }),
+            expect.objectContaining({
+              bill: expect.objectContaining({ total: "6.00", zoneId: other }),
+            }),
           ]),
         );
-        expect(service).toHaveBeenCalledTimes(refresh);
+        expect(service).toHaveBeenCalledTimes(2 * refresh);
       }
     } finally {
       service.mockRestore();

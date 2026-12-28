@@ -1,3 +1,4 @@
+import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { applyTokens } from "@waitron/ui";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
@@ -236,9 +237,14 @@ describe("A737 Find a bill page", () => {
     },
   );
 
-  it.each([390, 1280])(
-    "keeps Bills selected on a second tap and both headings below a printer warning at %i px",
-    async (width) => {
+  it.each([
+    [390, false],
+    [1280, false],
+    [390, true],
+    [1280, true],
+  ] as const)(
+    "keeps Bills selected on a second tap and both headings below notices at %i px, update %s",
+    async (width, update) => {
       const root = document.documentElement;
       const themed = root.hasAttribute("data-wt-theme-root");
       applyTokens(root);
@@ -261,22 +267,30 @@ describe("A737 Find a bill page", () => {
             ]),
             getDeviceEquipment: vi.fn().mockResolvedValue({
               ...receiptPrinterEquipment(),
-              notices: [
-                {
-                  owner: "box",
-                  key: "printer.ticket_failed:p1",
-                  code: "printer.ticket_failed",
-                  severity: "warning",
-                  params: { printer: "Kitchen", printerId: "p1" },
-                },
-              ],
+              notices: update
+                ? []
+                : [
+                    {
+                      owner: "box",
+                      key: "printer.ticket_failed:p1",
+                      code: "printer.ticket_failed",
+                      severity: "warning",
+                      params: { printer: "Kitchen", printerId: "p1" },
+                    },
+                  ],
             }),
           },
           false,
         );
         el.parentElement!.style.blockSize = "100%";
+        if (update) {
+          window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
+          await flush(el);
+        }
         const strip = el.shadowRoot!.querySelector("till-notice-strip")!;
-        const warning = strip.shadowRoot!.querySelector('[data-notice-tone="warning"]')!;
+        const warning = update
+          ? el.shadowRoot!.querySelector("[data-test=update-bar]")!
+          : strip.shadowRoot!.querySelector('[data-notice-tone="warning"]')!;
         const title = view.shadowRoot!.querySelector("wt-top-bar")!;
         expect(title.shadowRoot!.querySelector("[part=back] wt-button")).toBeNull();
         expect(warning.getBoundingClientRect().height).toBeGreaterThan(0);

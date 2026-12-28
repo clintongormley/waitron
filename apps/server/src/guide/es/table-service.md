@@ -917,7 +917,8 @@ Puedes responder en la lista de **Mesas**, en el menú que se abre al mantener p
 Toca **Ya voy** junto a **Llamando** para avisar a los clientes.
 
 Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de importe en diez minutos,
-el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso o en la lista de **Mesas**.
+el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso.
+En el plano, mantén pulsada la mesa y toca **Revisar**.
 Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para aprobar el pedido.
 En una zona donde se cobra antes de enviar, el pedido solo llega a cocina tras el pago.
 Para cobrar tú, abre el pedido y toca **Cobrar**. Si el cliente ha empezado a pagar
@@ -1815,8 +1816,9 @@ Si las mesas 4 y 6 están unidas y García ha reservado la mesa 4, el aviso indi
 para que sepas cuál separar. Si no se cargan las reservas, puedes volver a intentarlo o sentar
 a un grupo sin reserva.
 
-Si la mesa sigue ocupada a la hora de la reserva, la lista de tareas muestra la mesa y **Reserva a las**
-con la hora de la reserva durante 30 minutos como máximo. Toca **Mover la reserva**. Busca la
+Si la mesa sigue ocupada a la hora de la reserva, en una pantalla ancha la lista de tareas muestra la mesa y **Reserva a las**
+con la hora de la reserva durante 30 minutos como máximo. En el plano, mantén pulsada la mesa.
+Toca **Mover la reserva**. Busca la
 hora de la reserva junto a las mesas con una reserva pendiente o para más tarde ese día. La fila
 puede mostrar también el nombre y el número de comensales. Elige una mesa y confirma. Una mesa
 con una reserva a la misma hora no admite este cambio. Si hace falta autorización, un responsable

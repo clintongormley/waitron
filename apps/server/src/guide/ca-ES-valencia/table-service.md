@@ -909,7 +909,8 @@ Pots respondre a la llista de **Taules**, al menú que s’obre en mantenir prem
 Toca **Ja vinc** al costat de **Cridant** per avisar els clients.
 
 Si encara no heu assegut el grup o si la taula supera el límit de plats o d’import en deu minuts,
-la comanda en línia espera la teua confirmació. Toca **Revisa** a l’avís o a la llista de **Taules**.
+la comanda en línia espera la teua confirmació. Toca **Revisa** a l’avís.
+Al plànol, mantén premuda la taula i toca **Revisa**.
 Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per aprovar la comanda.
 En una zona on es cobra abans d’enviar, la comanda només arriba a cuina després del pagament.
 Per cobrar tu, obre la comanda i toca **Cobra**. Si el client ha començat a pagar
@@ -1837,8 +1838,9 @@ taules 4 i 6 estan unides i Garcia ha reservat la taula 4, l’avís indica la t
 quina has de separar. Si no es carreguen les reserves, pots tornar-ho a provar o fer seure un grup
 sense reserva.
 
-Si la taula continua ocupada a l’hora de la reserva, la llista de tasques mostra la taula i **Reserva
-a les** amb l’hora de la reserva durant 30 minuts com a màxim. Toca **Mou la reserva**. Busca l’hora
+Si la taula continua ocupada a l’hora de la reserva, en una pantalla ampla la llista de tasques mostra la taula i **Reserva
+a les** amb l’hora de la reserva durant 30 minuts com a màxim. Al plànol, mantén premuda la taula.
+Toca **Mou la reserva**. Busca l’hora
 de la reserva al costat d’una taula amb una reserva que encara espera o que és per a més tard eixe
 dia. La fila també pot mostrar el nom del client i el nombre de persones del grup. Tria una taula i
 confirma. Una taula reservada a la mateixa hora no pot acollir esta reserva. Si cal autorització, un

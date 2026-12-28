@@ -1264,6 +1264,22 @@ describe("till-app: Not sent after leaving a table", () => {
     return { el, answer };
   }
 
+  it("reads Bills after the dish just added to the table has been saved", async () => {
+    const listTransactions = vi.fn().mockResolvedValue(openPage([]));
+    const { el, answer } = await leaveT4ForT9(phone, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions,
+    });
+    try {
+      await navigate(el, "Bills");
+      await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+      expect(listTransactions).not.toHaveBeenCalled();
+    } finally {
+      answer();
+    }
+    await vi.waitFor(() => expect(listTransactions).toHaveBeenCalled());
+  });
+
   async function openT9(el: TillApp): Promise<void> {
     await toFloor(el);
     await unsentRow("T9").click({ timeout: 1500 });

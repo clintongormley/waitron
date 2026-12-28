@@ -759,6 +759,31 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
+  it.each(["tap", "details"])("clears the remaining joined table from a map %s", async (action) => {
+    const joined = today({ joinId: "j1", joinSeats: 6 });
+    const el = await mount([
+      table("t4", { today: joined }),
+      table("t5", { today: joined, condition: "needs_clearing" }),
+    ]);
+    const heard: unknown[] = [];
+    el.addEventListener("mark-cleared", (event) => heard.push((event as CustomEvent).detail));
+    if (action === "tap") {
+      el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
+        new CustomEvent("wt-table-tap", {
+          detail: { tableId: "t4" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await el.updateComplete;
+    }
+    const root = action === "tap" ? el.shadowRoot : (await askDetails(el, "t4")).shadowRoot;
+    const clear = root!.querySelector<HTMLElement>("[data-mark-cleared]");
+    expect(clear).not.toBeNull();
+    clear!.click();
+    expect(heard).toEqual([{ tableId: "t5" }]);
+  });
+
   it("Mark cleared in the sheet reaches the app and closes the sheet", async () => {
     const el = await mount([table("t4", { condition: "needs_clearing" })]);
     const heard: unknown[] = [];

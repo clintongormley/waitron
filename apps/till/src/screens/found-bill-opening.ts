@@ -112,6 +112,8 @@ export interface FoundBillOpeningHost {
     | "resolveScreen"
     | "tables"
     | "requestLeave"
+    | "flushDraft"
+    | "tableMenuActive"
     | "orderVisit"
     | "activeTabId"
     | "orderScreenShown"
@@ -681,21 +683,26 @@ export class FoundBillOpening {
           : [];
       if (!current()) return;
       if (row.state !== "paid-not-handed-over") sayUnanswered();
-      const presentedWithoutCounter =
-        !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
+      const placedCounter = row.orderStatus === "placed" && row.partyId === null;
+      const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
+      if (
+        placedCounter &&
+        !recorded &&
+        !reopened &&
+        !paymentRead &&
+        !held &&
+        bills.openPreparingOrder(h, row)
+      )
+        return;
       if (
         recorded ||
         restored.length > 0 ||
         row.collectionStatus !== null ||
         pending !== undefined ||
         (row.pendingReader && h.readerOnly(row.workingOrderId)) ||
-        (presentedWithoutCounter && !row.pendingReader)
+        (placedCounter && !row.pendingReader && !this.#canLoadFoundCounterBill())
       ) {
-        const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
         if (!held && h.paymentsPaused()) return;
-        const preparing =
-          presentedWithoutCounter && !recorded && !reopened && !paymentRead && !held;
-        if (preparing && bills.openPreparingOrder(h, row)) return;
         this.showCollection(row, restored, recorded);
         if (unanswered) {
           h.setErrorKey(undefined);
@@ -844,12 +851,7 @@ export class FoundBillOpening {
   }
 
   findBill() {
-    this.host.opening.requestLeave(() => {
-      this.cancelFindBillRead();
-      this.host.setFindBillError(undefined);
-      this.host.historicalReceipt = null;
-      this.host.navigation().pushDrill({ kind: "find-bill" });
-    });
+    bills.findBill(this.host, this);
   }
   closeWindow(detail: FindBillCloseDetail | null) {
     this.host.foundReopen().reset();
