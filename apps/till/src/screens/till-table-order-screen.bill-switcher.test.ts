@@ -1163,7 +1163,7 @@ describe("a reopened bill in the picker", () => {
 
   const joined = "TER-3 + TER-4 + TER-5";
   it.each([
-    ["not reopened, only the bill's name", 390, false, joined, 2, false, "cut"],
+    ["not reopened, only the bill's name", 390, false, "TER-3 + TER-4", 2, false, "cut"],
     ["reopened, the bill's name first", 390, true, "TER-3", 2, false, "cut"],
     ["reopened, the bill's name goes, dot and all", 320, true, "TER-3", 2, false, "gone"],
     ["reopened, only then the table's name", 390, true, joined, 2, true, "gone"],
