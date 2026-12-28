@@ -8,6 +8,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
   baseStyles,
+  pageTitleStyles,
   bottomMessage,
   draftScopeFor,
   tickListRows,
@@ -89,6 +90,7 @@ function keyFieldWords(): ReturnType<typeof masterKeyFieldWords> {
 export class SetupRestoreCheck extends LitElement {
   static override styles = [
     baseStyles,
+    pageTitleStyles,
     SetupRecovery.styles,
     fieldStyles,
     errorStyles,

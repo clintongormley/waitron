@@ -7,6 +7,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
   baseStyles,
+  pageTitleStyles,
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
@@ -75,6 +76,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     baseStyles,
     fieldStyles,
     errorStyles,
+    pageTitleStyles,
     SetupRecovery.styles,
     actionsStyles,
     css`
