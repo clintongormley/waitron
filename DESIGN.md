@@ -2924,8 +2924,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and the bill decides the ending the same way. It is greyed while a card payment is unconfirmed, and
   not shown while the order has changes not yet sent (owner approved the pictures, 20 Dec 2026 23:39,
   A1988-2, #6618).
-  - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"), else the
-    payments ("Paid €20.00 by card"), else nothing.
+  - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"; from another
+    day, "Receipt S/412 · printed: Yesterday 21:06"), else the payments ("Paid €20.00 by card"),
+    else nothing.
   - **Groups:** the list is read-only: Served, with a green check, "stays on the bill"; then Sent and
     Held, "comes off". Each has the shared course heading with its total at the right, and a group
     with no dishes is not drawn.
@@ -3976,6 +3977,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Counter row `R2-counter-390-light` (pictures in `~/waitron-campaign-l/receipts/a1914/drawing/`).
   Spec: plan `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md` §4, §6. Approved 7 Dec; the Counter, 7 Dec. Later words win: the tiles read "Defer payment" and
   "Reopen bill", with no hints (owner, 7 Dec).
+  On a bill the box closed unpaid at the day's end, the last tile is "Cancel bill" («Cancelar
+  cuenta»), with the exit icon, at a table or on the Counter, while the bill holds no money, tips
+  included, no dish is marked served and this box issued the receipt. "Reopen bill" is then left
+  out, because the box refuses it while no dish is marked served. While a card payment on such a
+  bill is unconfirmed, neither is shown. "Cancel bill" opens the Close without paying screen under
+  the title "Cancel bill", with the red "Cancel A/1"; on a wide till it sits in the order column's
+  place, as Pay does, and Back returns to the bill's window, or to the list when the box never
+  answered the cancel. (A2397; no frame; lane P's read, and the watcher, 28 Dec 2026 01:27, for
+  leaving out Reopen bill; not an owner decision.)
 - **Bills' collection window, paying the bill (one Pay button; the connected reader):**
   `mockups/2026-12-08-collection-reader/proposed/` P0-window, P0-counter. Plan: `docs/superpowers/plans/2026-12-08-a1945-collection-window-reader.md`
   Task 0. Drawn to the owner's 8 Dec answers on where the Pay button goes and what it opens.
