@@ -1,3 +1,5 @@
+import { acceptedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import * as setup from "../test/start-again-held-fixture.js";
 import { heldSetup } from "../test/held-setup-database.js";
@@ -562,13 +564,13 @@ it("omits the unsent count when an older log hides acceptance of the same sales"
   const file = venueDb(f);
   const wal = await readFile(file + "-wal");
   checkpointed(file);
-  const db = new DatabaseSync(file);
+  const db = await openVenueDatabase(f.roots.venueDir);
   try {
-    expect(db.prepare("update verifactu_submissions set estado = 'aceptado'").run().changes).toBe(
-      2,
-    );
+    const rows = await db.venue.select({ id: verifactuRecords.saleId }).from(verifactuRecords);
+    expect(rows).toHaveLength(2);
+    for (const sale of rows) await acceptedByAeat(db.venue, sale.id);
   } finally {
-    db.close();
+    await db.close();
   }
   await writeFile(file + "-wal", wal);
   const entry = await resolveFirstSetupEntry(f.roots, {});
