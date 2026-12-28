@@ -38,6 +38,7 @@ import {
 import {
   overpaidOf,
   owing,
+  refundableOverpaid,
   refundNeedsApproval,
   refusedRight,
   type RefundRight,
@@ -109,7 +110,7 @@ export function liveRefundRefusal(balance: BillBalance) {
 
 /** What the bill is paid over, but never more than `most`. */
 function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
-  const excess = overpaidOf(balance);
+  const excess = refundableOverpaid(balance);
   if (excess === null || most === undefined) return excess;
   return compareDecimal(decimal(excess), decimal(most)) <= 0 ? excess : most;
 }
@@ -186,7 +187,7 @@ export function directBillRefund(
   if (refusal !== null) return { error: "sale.error" };
   if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
     return { error: { code: "bill.refund_in_progress" } };
-  if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
+  if (refundableOverpaid(balance) === null) return { error: { code: "bill.not_overpaid" } };
   const payments = liveRefundPayments(balance);
   const source = balance.refundDestinations?.overpaid.find(
     (offer) => offer.available && offer.paymentId,

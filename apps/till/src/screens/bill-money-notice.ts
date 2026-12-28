@@ -18,7 +18,7 @@ import {
   paidOnBill,
   refundableOf,
 } from "../state/bill-payment.js";
-import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { ignoreEarlyPress } from "../widgets/reason-steps.js";
@@ -157,6 +157,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
+  const back = pending ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
@@ -187,14 +188,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      notice.balance && !held && excess !== null && draftTotal === undefined
+      notice.balance && !held && back !== null && draftTotal === undefined
         ? html`${
             first === undefined
               ? nothing
-              : overpaidActions(excess, {
-                  displayAmount: full,
+              : overpaidActions(excess ?? back, {
+                  displayAmount: full ?? back,
                   busy: notice.busy || refundPending,
-                  onGiveBack: notice.onGiveBack,
+                  onGiveBack: () => notice.onGiveBack(back),
                   onKeepAsTip: keep,
                 })
           }
@@ -216,8 +217,8 @@ export function overpaidActions(
   actions: {
     busy: boolean;
     keeping?: boolean;
-    displayAmount?: string;
-    onGiveBack?: (excess: string) => void;
+    displayAmount?: string | null;
+    onGiveBack?: () => void;
     onKeepAsTip?: (excess: string) => void;
   },
 ): TemplateResult {
@@ -232,7 +233,7 @@ export function overpaidActions(
             size="md"
             data-give-back
             ?disabled=${actions.busy}
-            @click=${() => actions.onGiveBack?.(excess)}
+            @click=${() => actions.onGiveBack?.()}
             >${fill(t("table.give_back"), { amount })}</wt-button
           >`
     }

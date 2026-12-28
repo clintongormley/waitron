@@ -11,6 +11,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { billMoneyWords } from "../i18n/bill-money-strings.js";
+import type { RefundOffer } from "./way-lines.js";
 
 export interface BillMoneyPayment {
   state: string;
@@ -29,6 +30,7 @@ export interface BillMoneyBalance {
   overpaid?: string;
   /** The part of `overpaid` its advances hold, neither given back nor kept as a tip. */
   overpaidInAdvances?: string;
+  refundDestinations?: { overpaid?: readonly RefundOffer[] };
   alreadyRefunded?: string;
   cancelled?: boolean;
   payments: readonly BillMoneyPayment[];
@@ -66,6 +68,14 @@ export function overpaidOf(balance: { overpaid?: string; overpaidInAdvances?: st
     ? subtractDecimal(decimal(balance.overpaid!), decimal(balance.overpaidInAdvances))
     : balance?.overpaid;
   return over === undefined || compareDecimal(decimal(over), decimal("0")) <= 0 ? null : over;
+}
+
+/** What Refund can give back of a bill's extra, or null when there is nothing. Once its advances hold
+ * some, that is what the box offers in cash: it can offer less than all of it. */
+export function refundableOverpaid(balance: Partial<BillMoneyBalance> | null) {
+  const offers = balance?.overpaidInAdvances && balance.refundDestinations?.overpaid;
+  const cash = offers && offers.find(({ method }) => method === "cash");
+  return cash ? cash.maximum : overpaidOf(balance);
 }
 
 /** What cards still in progress hold of the bill, or null when they hold nothing. */

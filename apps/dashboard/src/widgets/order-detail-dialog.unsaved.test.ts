@@ -17,6 +17,16 @@ afterEach(() => {
 async function openCardRefund(entry = "reader", split = false, kept = false, cash = false) {
   setLocale("en");
   const { detail, balance } = paidOrder(entry);
+  if (entry === "booked") {
+    const guest = { ...balance.payments[0]!, applied: "5.00" };
+    const payments = [guest, { ...guest, id: "q", method: "booking_advance", payer: "Acme" }];
+    const part = (paymentId: string, amount: string) => ({ paymentId, amount });
+    const shares = [part("p", "5.00"), part("q", "3.00")];
+    const offer = { method: "cash", available: true, maximum: "8.00", shares };
+    const outside = { ...offer, method: "outside_waitron", shares: [...shares].reverse() };
+    Object.assign(balance, { overpaid: "8.00", overpaidInAdvances: "3.00", payments });
+    Object.assign(balance.refundDestinations, { overpaid: [offer, outside] });
+  }
   if (kept) {
     balance.overpaid = "0.00";
     balance.tips = "7.00";
@@ -106,7 +116,7 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
     expect(root.querySelector("[data-keep-tip]")).toBeNull();
   } else await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeTruthy();
   const refund = root.querySelector<HTMLElement>("[data-refund-card]");
-  expect(refund?.textContent?.trim()).toBe("Refund €5.00");
+  expect(refund?.textContent?.trim()).toBe(entry === "booked" ? "Refund €8.00" : "Refund €5.00");
   refund!.click();
   await el.updateComplete;
   if (kept && !cash) {
@@ -777,6 +787,40 @@ it.each([
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "sale.refund" }));
   },
 );
+
+it.each([
+  ["cash", "8.00", "p", { drawer: "bar" }, 1],
+  ["cash", "3.00", "p", { drawer: "bar" }, 0],
+  ["outside_waitron", "3.00", "q", { outside: true }, 1],
+])("refunds a booking's part of the extra: %s %s", async (way, amount, id, how, signIns) => {
+  const { root, el, signIn, ...opened } = await openCardRefund("booked", false, false, true);
+  const change = async (field: string, value: string) => {
+    root.querySelector(field)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await el.updateComplete;
+  };
+  await change("wt-price-input", amount);
+  if (way === "cash") await change("wt-combobox[name=drawer]", "bar");
+  else root.querySelector<HTMLElement>(`[data-way=${way}]`)!.click();
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  const sent = { appliedAmount: amount, balanceSeen: "8.00", split: true, ...how };
+  const request = { submissionId: expect.any(String), reason: "Overpaid", ...sent };
+  await expect
+    .poll(() => opened.refundOrderOverpayment.mock.calls)
+    .toEqual([["bill-1", id, request]]);
+  expect(signIn).toHaveBeenCalledTimes(signIns);
+});
+
+it("keeps as a tip only what a booking's payment does not hold", async () => {
+  const { root, el, balance } = await openCardRefund("booked", false, false, true);
+  const keepOrderOverpayment = vi.fn(async () => balance);
+  Object.assign(el.api, { keepOrderOverpayment });
+  const keep = root.querySelector<HTMLElement>("[data-keep-tip]")!;
+  expect(keep.textContent?.trim()).toBe("Keep €5.00 as tip");
+  keep.click();
+  const kept = ["bill-1", expect.any(String), "5.00"];
+  await expect.poll(() => keepOrderOverpayment.mock.calls).toEqual([kept]);
+});
 
 it("offers a refund when only Outside Waitron can give the money back", async () => {
   const { root, el, balance } = await openCardRefund();

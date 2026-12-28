@@ -167,7 +167,8 @@ describe("A737 post-invoice refund integration", () => {
       expect(extra()!.hasAttribute("disabled")).toBe(true);
     });
 
-    it("offers day-close money once before the remaining tip", async () => {
+    const parts = [{}, { overpaidInAdvances: "2.00" }];
+    it.each(parts)("offers day-close money once before the remaining tip %j", async (held) => {
       const cashOffer = { method: "cash" as const, paymentId: "pay-1", maximum: "7.00" };
       const destinations = [{ ...cashOffer, ...VIEW.choices.extra }];
       const billExtra = {
@@ -182,6 +183,7 @@ describe("A737 post-invoice refund integration", () => {
         saleId: "sale-1",
         dayClosed: true,
         overpaid: "7.00",
+        ...held,
         total: "48.00",
         received: "50.00",
         outstanding: "-7.00",

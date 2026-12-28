@@ -4899,6 +4899,8 @@ it("says only Not decided for an open overpaid bill whose receipt the day close 
 const decisionCases = [
   "Keep €5.00 as tip",
   "Refund €2.00",
+  "an advance's part too",
+  "an advance's part first",
   "beside an advance",
   "all in advances",
   "refused",
@@ -4912,7 +4914,16 @@ it.each(decisionCases)(
   "decides a day-closed overpayment separately from an ordinary tip: %s",
   async (label) => {
     const partial = label === "partial";
-    const inAdvances = { "beside an advance": "4.00", "all in advances": "9.00" }[label];
+    const back = {
+      "an advance's part too": ["cash", "cash", { drawer: "bar" }] as const,
+      "an advance's part first": ["card", "outside_waitron", { outside: true }] as const,
+    }[label];
+    const others = { "beside an advance": "4.00", "all in advances": "9.00" };
+    const inAdvances = back ? "4.00" : others[label as keyof typeof others];
+    const part = (paymentId: string, amount: string) => ({ paymentId, amount });
+    const shares = [part("cash", "5.00"), part("card", "4.00")];
+    const whole = { method: "cash", maximum: "9.00", available: true, reason: null, shares };
+    const outside = { ...whole, method: "outside_waitron", shares: [...shares].reverse() };
     let gone = false;
     let kept = false;
     let answer!: (response: Response) => void;
@@ -4960,6 +4971,7 @@ it.each(decisionCases)(
                     },
                   ],
             },
+            ...(back && { refundDestinations: { overpaid: [whole, outside], keptTip: [] } }),
             tips: "1.00",
             payments: ["cash", "card"].map((method) => ({
               id: method,
@@ -5019,6 +5031,8 @@ it.each(decisionCases)(
       }),
     );
     el.permissions = label === "no permission" ? [] : ["payment.take"];
+    if (back) el.permissions = ["payment.take", "sale.refund"];
+    if (back) vi.spyOn(el.api, "refundDrawers").mockResolvedValue([{ id: "bar", name: "Bar" }]);
     el.capabilities = ["take-cash", "integrated-card-payment"];
     await ready(el);
     const item = row(el, "overpaid:order");
@@ -5049,6 +5063,22 @@ it.each(decisionCases)(
       sheet()?.querySelector<HTMLElement & { loading: boolean }>("[data-keep-as-tip]");
     if (inAdvances) {
       expect(totals).toContain("Overpaid €9.00");
+      if (back) {
+        const [id, way, how] = back;
+        const buttons = [...sheet()!.querySelectorAll(".tip-actions wt-button")].map(words);
+        expect(buttons).toEqual(["Refund €9.00", "Keep €5.00 as tip"]);
+        const steps = [".tip-actions wt-button", `[data-way=${way}]`, "[data-refund-continue]"];
+        for (const css of steps) {
+          pastEarlyPress();
+          await userEvent.click(sheet()!.querySelector<HTMLElement>(css)!);
+        }
+        const url = `/payments/${id}/refunds`;
+        const sent = () => fetcher.mock.calls.filter(([to]) => String(to).endsWith(url));
+        await vi.waitFor(() => expect(sent()).toHaveLength(1));
+        const body = { overpaid: true, appliedAmount: "9.00", split: true, ...how };
+        expect(JSON.parse(String(sent()[0]![1]?.body))).toMatchObject(body);
+        return;
+      }
       expect([...sheet()!.querySelectorAll(".tip-actions wt-button")].map(words)).toEqual(
         inAdvances === "4.00" ? ["Refund €5.00", "Keep €5.00 as tip"] : [],
       );

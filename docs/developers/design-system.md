@@ -814,7 +814,7 @@ Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amoun
 
 Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
 
-Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Bills, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `overpaidOf(balance)` for the part a button may refund or keep; it leaves out `overpaidInAdvances`. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
+Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Bills, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `refundableOverpaid(balance)` for what a Refund button names, which is the box’s own cash offer once `overpaidInAdvances` is set, and `overpaidOf(balance)` for what a Keep as tip button names, which leaves out `overpaidInAdvances`. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.
 On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.

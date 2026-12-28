@@ -44,8 +44,8 @@ interface RefundTarget {
 }
 
 export function target(balance: OrderMoney): RefundTarget {
-  const own = ui.overpaidOf(balance);
-  if (own) return { kind: "overpaid", amount: own };
+  const extra = ui.refundableOverpaid(balance);
+  if (extra) return { kind: "overpaid", amount: extra };
   // The cash offer counts every share, less those SumUp returned unless only those are left.
   const total = balance.refundDestinations?.keptTip?.find((o) => o.method === "cash");
   return { kind: "keptTip", amount: total?.maximum ?? "0.00" };
@@ -97,7 +97,7 @@ export function refundFields(
         if (left <= 0) return false;
         left -= stringToCents(share.amount);
         const part = balance.payments.find((p) => p.id === share.paymentId);
-        return part?.method === "card" || part?.refundNeeds?.inCash === "sale.refund";
+        return part?.method !== "cash" || part.refundNeeds?.inCash === "sale.refund";
       }));
   return {
     ...fields,
@@ -342,11 +342,12 @@ export function settlementButtons(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
+  const own = ui.overpaidOf(balance);
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
-    selected.kind === "overpaid"
+    own
       ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
-          >${label("orders.detail.keep_tip", { amount })}</wt-button
+          >${label("orders.detail.keep_tip", { amount: formatMoney(own, currentLocale()) })}</wt-button
         >`
       : nothing
   }`;

@@ -14,6 +14,7 @@ import {
   EMPTY_REQUIRED,
   formMessage,
   payoutParts,
+  refundableOverpaid,
   refundFooter,
   refundWayStyles,
   rememberRefundDrawer,
@@ -539,7 +540,7 @@ export function tipSheet(
     ) ?? [];
   const offers = noDrawer ? waysWithoutDrawer(allowed, payments) : allowed;
   const own = overpaidOf(balance ?? null);
-  const total = undecided ? own : remainingTip(row);
+  const total = undecided ? refundableOverpaid(balance ?? null) : remainingTip(row);
   const chosen = refund?.choice;
   // A refund under way, or waiting for a PIN, keeps the way it was pressed with.
   if (chosen && !step && !blocked && !refund.busy && !refund.approval) {
