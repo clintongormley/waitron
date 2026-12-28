@@ -1197,7 +1197,7 @@ describe("BackupSupervisor lifecycle (a real migrated venue directory)", () => {
     const venueDir = await makeDestDir();
     await writeFile(join(venueDir, "venue.db"), "not a database, just bytes");
     const refs: Refs = {
-      config: { ...localFsConfig([dest], STRONG_KEY_1), revision: "saved" },
+      config: { ...localFsConfig([dest], STRONG_KEY_1), revision: "saved", cloud: true },
       role: "primary",
       venueDir,
       logs: [],
@@ -1217,6 +1217,7 @@ describe("BackupSupervisor lifecycle (a real migrated venue directory)", () => {
       expect(sup.plannedAfter()).toBeTypeOf("function");
       expect(sup.watchSettings()).toMatchObject({
         revision: "saved",
+        cloud: true,
         destinations: [{ id: "primary" }],
       });
       expect((await sup.status()).backupStatus).toEqual({ configured: false });
