@@ -585,9 +585,6 @@ export async function planWithRights(
   if (refund > 0 && (await isPartPayment(tx, saleId)))
     await refusePlainRefundOfAdvance(tx, saleId, { tenderId: tenders[0]!.tenderId });
 
-  if (request.purpose === "dishes" && correction !== undefined && facts.overpaid > 0)
-    throw refusal(overpaidFirstReason(facts.overpaid));
-
   const parts: GiveBackPart[] = [];
   if (refund > 0)
     parts.push({

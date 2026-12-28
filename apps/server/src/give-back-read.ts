@@ -477,13 +477,13 @@ export function overpaidFirstReason(overpaid: number): WaitReason {
 function overpaidFirst(
   choices: Record<GiveBackPurpose, Availability>,
   overpaid: number,
-  { owes, offered }: { owes: boolean; offered: number },
+  offered: number,
 ): Record<GiveBackPurpose, Availability> {
   if (overpaid === 0) return choices;
   const refused = { available: false, reason: overpaidFirstReason(overpaid) };
   return {
     ...choices,
-    dishes: choices.dishes.available && !owes ? refused : choices.dishes,
+    dishes: choices.dishes.available ? refused : choices.dishes,
     goodwill: choices.goodwill.available && offered < overpaid ? refused : choices.goodwill,
   };
 }
@@ -791,11 +791,6 @@ export async function readFacts(
         : {}),
     };
   });
-  const owed = lines.reduce(
-    (sum, line) => sum + decimalToCents(decimal(line.cancelled?.owed ?? "0.00")),
-    0,
-  );
-  const owes = owed > 0;
   const payouts = eitherPayout
     ? [...waysOf(cashInputs, ...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
     : [];
@@ -806,18 +801,14 @@ export async function readFacts(
       const money = [{ ...way, reason: here }];
       const choices = choiceAvailability(lines, money, waits);
       if (!moneyAvailability(money).available) choices.dishes = moneyAvailability(money);
-      const state = overpaidFirst(choices, overpaid, {
-        owes,
-        offered: overpaidHere,
-      })[purpose];
+      const state = overpaidFirst(choices, overpaid, overpaidHere)[purpose];
       let maximum = room;
       if (purpose === "goodwill" && overpaid > 0) {
         const left = decimalToCents(decimal(room)) - overpaid;
         if (left <= 0 && state.available) return [];
         maximum = centsToDecimal(Math.max(0, left));
       }
-      if (purpose === "dishes" && overpaid > 0)
-        maximum = centsToDecimal(Math.min(owed, decimalToCents(decimal(room))));
+      if (purpose === "dishes" && overpaid > 0) maximum = ZERO;
       return [
         {
           way: way.way,
@@ -852,10 +843,11 @@ export async function readFacts(
         openCorrectionId === undefined
           ? null
           : await readInvoiceCorrection(tx, deps.backend, cfg, openCorrectionId),
-      choices: overpaidFirst(choiceAvailability(lines, usableHere, waits), overpaid, {
-        owes,
-        offered: Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
-      }),
+      choices: overpaidFirst(
+        choiceAvailability(lines, usableHere, waits),
+        overpaid,
+        Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
+      ),
     },
     paying: correctable.paying,
     waits,

@@ -779,7 +779,7 @@ describe("Goodwill on a bill closed €9.50 overpaid, paid €25.00 in cash and 
   });
 });
 
-it("limits dishes to the unpaid cancellation and never offers zero goodwill", async () => {
+it("blocks both dish payouts while overpaid and never offers zero goodwill", async () => {
   const { tabId, saleId } = await closedOverpaid({
     method: "cash",
     second: { amount: "9.50" },
@@ -788,21 +788,28 @@ it("limits dishes to the unpaid cancellation and never offers zero goodwill", as
   const before = await windowOf(saleId);
   await cancelCroquettes(tabId);
   const view = await windowOf(saleId);
-  expect(view.refundDestinations.dishes.map((row) => row.maximum)).toEqual(["10.00", "9.50"]);
+  const blocked = {
+    available: false,
+    maximum: "0.00",
+    reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+  };
+  expect(view.refundDestinations.dishes).toMatchObject([blocked, blocked]);
   expect(
     before.refundDestinations.goodwill.filter((row) => row.available).map((row) => row.maximum),
   ).toEqual(["20.50"]);
   const lineIds = [view.lines.find((line) => line.cancelled !== null)!.id];
-  ok(
-    await preview(saleId, {
-      purpose: "dishes",
-      amount: "10.00",
-      extra: "0.00",
-      way: "cash",
-      cashInstead: true,
-      lineIds,
-    }),
-  );
+  expect(
+    refusalOf(
+      await preview(saleId, {
+        purpose: "dishes",
+        amount: "10.00",
+        extra: "0.00",
+        way: "cash",
+        cashInstead: true,
+        lineIds,
+      }),
+    ),
+  ).toEqual(OVERPAID_FIRST);
 });
 
 describe("Dishes on a bill closed €9.50 overpaid", () => {
@@ -862,11 +869,14 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
     expect(fiscalRecordCount(venue)).toBe(records);
   });
 
-  it("stays offered while a cancelled dish still owes money, and refuses a dish that would be corrected", async () => {
+  it("blocks the served dish too after a cancellation", async () => {
     const { tabId, saleId } = await closedOverpaid({ served: [1] });
     await cancelCroquettes(tabId);
     const view = await windowOf(saleId);
-    expect(view.choices.dishes).toEqual({ available: true, reason: null });
+    expect(view.choices.dishes).toEqual({
+      available: false,
+      reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
+    });
     const octopus = view.lines.find((line) => line.cancelled === null)!;
     expect(view.lines.find((line) => line.cancelled !== null)).toMatchObject({
       cancelled: { owed: "10.00" },
@@ -965,10 +975,7 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
         way: "cash",
       });
 
-      expect({ status: refused.status, json: refused.json }).toEqual({
-        status: 400,
-        json: { code: "management.request_invalid", params: { field: "amount" } },
-      });
+      expect(refusalOf(refused)).toEqual(OVERPAID_FIRST);
     },
   );
 
