@@ -2,6 +2,7 @@ import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from "dri
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   billReopenings,
+  documentCancelledBy,
   firstOfRepeatsSql,
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -56,17 +57,39 @@ export async function paymentSaleOf(tx: Transaction, saleId: SaleId): Promise<Sa
   );
 }
 
+/** The documents the bill of the full invoice `invoiceId` was made or moved from: each the one a
+ * link's credit cancelled, back to the bill's first sale. None for any other sale, a replacement
+ * included. */
+export async function documentsBefore(tx: Transaction, invoiceId: SaleId): Promise<SaleId[]> {
+  const rows = await tx.all<{ id: string }>(sql`
+    with recursive earlier(id) as (
+      select ${documentCancelledBy(sql`link.credit_sale_id`)}
+        from sale_reissues link where link.invoice_sale_id = ${invoiceId}
+      union select ${documentCancelledBy(sql`link.credit_sale_id`)}
+        from earlier join sale_reissues link on link.invoice_sale_id = earlier.id)
+    select id from earlier`);
+  return rows.map(({ id }) => brandSaleId(id));
+}
+
+/** A condition true when the `sales` row is one of `documents`' own correctives
+ * ({@link ownCorrectivesOf}), each link's credit included; false when there are none. */
+export function ownCorrectivesOfAny(documents: readonly SaleId[]) {
+  return or(...documents.map((id) => ownCorrectivesOf(sql`${sales}`, sql`${id}`))) ?? sql`false`;
+}
+
 /**
- * The completed refunds of corrections that a full invoice made from the receipt `receiptId` lists,
- * from the receipt's payments or an advance's it took off: those of the receipt's corrections and its replacement's
+ * The completed refunds of corrections that a full invoice made from `documents`
+ * ({@link documentsBefore}) lists, from the payments of `receiptId`, the bill's first sale, or an
+ * advance's it took off: those of each document's corrections and its replacement's
  * (`ownCorrectivesOf`), and those of every filed correction of each of `advanceIds`, the advances
- * the receipt backed out, its full invoice's included. Once the receipt is made a full invoice,
- * every correction of it that gives money back is filed against that invoice or its replacement
+ * those documents backed out, its full invoice's included. Once a document is invoiced again,
+ * every correction of it that gives money back is filed against the new invoice or its replacement
  * (`correctionTargetFor`) and prints its own refund, whatever order this box holds the rows in.
  */
 async function refundsListedOnReissue(
   tx: Transaction,
   receiptId: SaleId,
+  documents: readonly SaleId[],
   advanceIds: readonly SaleId[],
 ): Promise<TenderRefund[]> {
   return tx
@@ -90,21 +113,17 @@ async function refundsListedOnReissue(
         // `refunds_recovery_idx`, through which it reads every completed refund.
         inArray(invoiceCorrections.originalSaleId, [receiptId, ...advanceIds]),
         sql`+${refunds.state} = 'completed'`,
-        or(
-          ne(invoiceCorrections.originalSaleId, receiptId),
-          ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
-        ),
+        or(ne(invoiceCorrections.originalSaleId, receiptId), ownCorrectivesOfAny(documents)),
       ),
     )
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
 }
 
-/** The advances the sale `receiptId` (a receipt made a full invoice, or a full invoice Change
- * customer moved) took off whose deduction line a filed corrective of it, or of its replacement,
- * reversed without deducting the same advance again, but for one whose money stayed its own
- * ({@link stoppedTakingOff}). A link's credit is left out, as `correctivesOf` leaves it
- * out: the link's new invoice takes the advance off again. */
-async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<SaleId[]> {
+/** The advances `documents` ({@link documentsBefore}) took off whose deduction line a filed
+ * corrective of one of them, or of its replacement, reversed without deducting the same advance
+ * again, but for one whose money stayed its own ({@link stoppedTakingOff}). A link's credit is left
+ * out, as `correctivesOf` leaves it out: the link's new invoice takes the advance off again. */
+async function advancesBackedOut(tx: Transaction, documents: readonly SaleId[]): Promise<SaleId[]> {
   const retained = alias(saleLines, "retained");
   const rows = await tx
     .selectDistinct({ advanceId: saleLines.deductsSaleId })
@@ -112,7 +131,7 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
     .innerJoin(saleLines, eq(saleLines.saleId, sales.id))
     .where(
       and(
-        ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
+        ownCorrectivesOfAny(documents),
         isNotNull(saleLines.deductsSaleId),
         isNotNull(saleLines.correctsLineId),
         notExists(
@@ -145,8 +164,8 @@ async function advancesBackedOut(tx: Transaction, receiptId: SaleId): Promise<Sa
  * The payments a sale's paper lists, and what it still owes. A full invoice a link made
  * (`sale_reissues`: a receipt made a full invoice, or Change customer's new invoice) moved no money:
  * it lists its original's payments, settled as the original is, then the payments of each advance
- * that a correction of the original other than the link's credit backed out, each less the refunds
- * its own total already has taken off and those of every filed correction of the advance. The
+ * that a correction of an earlier document other than a link's credit backed out, each less the
+ * refunds its own total already has taken off and those of every filed correction of the advance. The
  * link's credit has none of its own and lists nothing.
  */
 export async function readSalePayments(
@@ -183,8 +202,9 @@ export async function readSalePayments(
     .from(sales)
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.id, receiptId));
-  const backedOut = await advancesBackedOut(tx, receiptId);
-  const given = await refundsListedOnReissue(tx, receiptId, backedOut);
+  const documents = await documentsBefore(tx, saleId);
+  const backedOut = await advancesBackedOut(tx, documents);
+  const given = await refundsListedOnReissue(tx, receiptId, documents, backedOut);
   const advanceLines =
     backedOut.length === 0
       ? []

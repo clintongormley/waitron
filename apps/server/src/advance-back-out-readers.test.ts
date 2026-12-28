@@ -20,6 +20,7 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -313,6 +314,23 @@ describe("a full invoice made from the table's ticket after Give money back", ()
     expect(await paperPayments(invoiceSaleId)).toEqual({
       total: "16.50",
       payments: [["cash", "16.50", ["5.50"]]],
+    });
+  });
+
+  it("moved to another customer after €55.00 back on it, the new invoice lists the €16.50 kept from the deposit's payment and the one it left keeps its €49.50", async () => {
+    const { saleId } = await exampleTable("cash");
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, adminCookie, saleId);
+    await giveBack(invoiceSaleId, "55.00", "cash", adminCookie);
+
+    const movedId = await moveTo({ venue: venue() }, invoiceSaleId);
+
+    expect(await paperPayments(movedId)).toEqual({
+      total: "16.50",
+      payments: [["cash", "16.50", ["5.50"]]],
+    });
+    expect(await paperPayments(invoiceSaleId)).toEqual({
+      total: "49.50",
+      payments: [["cash", "49.50", []]],
     });
   });
 

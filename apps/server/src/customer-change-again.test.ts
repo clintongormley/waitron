@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { readWaitingCustomers } from "@waitron/core";
-import { taxpayer } from "@waitron/db";
+import { invoiceDeliveries, printJobs, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { filedRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -16,13 +16,16 @@ import {
   settlesAt,
   type Document,
 } from "./testing/answered-bill.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send, statusOf } from "./testing/bill-venue.js";
+import { cancelReasonId } from "./testing/cancel-line.js";
 import { replaceRefused } from "./testing/customer-fix.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: OrderVenue;
 let sessionId: string;
@@ -65,6 +68,29 @@ const linksOf = (bill: Bill) =>
 /** Moves the bill to each of `customers` in turn, answered or not. */
 async function movedTo(bill: Bill, ...customers: (typeof HARBOUR)[]) {
   for (const each of customers) expect(await bill.change(each)).toBe("reissued");
+}
+
+/** Gives each of `backs` back in cash on the wine of the bill's last invoice, moving the bill after each. */
+async function givenBackAndMoved(bill: Bill, backs: readonly string[]) {
+  const reasonId = await inTx(venue, cancelReasonId);
+  for (const [index, back] of backs.entries()) {
+    if (back !== "0.00") {
+      const invoice = linksOf(bill).at(-1)?.invoice ?? bill.saleId;
+      const path = `/api/transactions/${invoice}/give-back`;
+      const read = await send(venue.app, admin, "GET", path);
+      const [wine] = read.json.lines as { id: string }[];
+      const ask = gb.ask("dishes", back, { lineIds: [wine!.id] });
+      const body = await gb.giveBackBody(venue, admin, invoice, ask, reasonId);
+      const given = await send(venue.app, admin, "POST", path, body);
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+    }
+    await movedTo(bill, [LIGHTHOUSE, BAKERY, HARBOUR][index]!);
+  }
+}
+
+async function everythingDelivered() {
+  await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
+  await venue.db.update(invoiceDeliveries).set({ status: "sent" });
 }
 
 describe.each([
@@ -177,6 +203,84 @@ describe.each([
     expect(await bill.holds()).toBe("84.00");
     await pressOnPage(venue, credit, "record-correction");
     await settlesAt(bill, "42.00");
+  });
+
+  describe.each([
+    ["4.00 back, then a move", ["4.00"], 38, false],
+    ["4.00 back between two moves", ["0.00", "4.00"], 38, false],
+    ["4.00 back between two moves, the last invoice replaced", ["0.00", "4.00"], 38, true],
+    ["money back on each of three invoices", ["3.00", "4.00", "5.00"], 30, false],
+    ["no money back and no move, the invoice replaced", [], 42, true],
+  ])("%s", (_, backs, left, replaced) => {
+    it.each([
+      ["nothing changed, printed", false, "print"],
+      ["nothing changed, at the day close", false, "day close"],
+      ["a dish of 12.00 off, printed", true, "print"],
+      ["a dish of 12.00 off, at the day close", true, "day close"],
+    ])("closes for what the guest paid: %s", async (_, dishOff, how) => {
+      const bill = await invoiced(fromReceipt, () => undefined);
+      await givenBackAndMoved(bill, backs);
+      if (replaced) await replaceRefused(venue, bill.newest());
+      await everythingDelivered();
+      if (dishOff) await saladOff({ venue, admin }, bill.tabId);
+      else await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
+      const { length } = bill.documents();
+
+      const at = new Date(Date.now() + 86_400_000);
+      if (how === "print")
+        expect(await fixture.printReopened(venue, bill.tabId)).toMatchObject({ status: 200 });
+      else expect(await newDayCloseJob(venue, { at }).pass()).toBeNull();
+
+      expect(await statusOf(venue, bill.tabId)).toBe("settled");
+      expect(bill.documents()).toHaveLength(length + (dishOff ? 1 : 0));
+      await settlesAt(bill, (left - (dishOff ? 12 : 0)).toFixed(2));
+    });
+
+    it("lists on each invoice's paper only the money given back before it", async () => {
+      const bill = await invoiced(fromReceipt, () => undefined);
+      await givenBackAndMoved(bill, backs);
+
+      const invoices = linksOf(bill).map(({ invoice }) => invoice);
+      const papers = await inTx(venue, async (tx) => {
+        const read = [];
+        for (const id of invoices.slice(invoices.length - backs.length))
+          read.push(await readTransactionReceipt(venue.backend, tx, venue.cfg, id));
+        return read;
+      });
+      const given = backs.map((_, index) =>
+        backs.slice(0, index + 1).filter((back) => back !== "0.00"),
+      );
+      expect(
+        papers.map(({ total, payments }) => ({
+          total,
+          paid: payments!.map(({ amount }) => amount),
+          back: payments!.flatMap(({ refunds }) => refunds.map(({ amount }) => amount)),
+        })),
+      ).toEqual(
+        given.map((back) => {
+          const total = (42 - back.reduce((sum, each) => sum + Number(each), 0)).toFixed(2);
+          return { total, paid: [total], back };
+        }),
+      );
+    });
+  });
+
+  it("holds 42.00, sending no refused credit again, when AEAT refused both papers for a future date and the bill moves on", async () => {
+    const bill = await invoiced(fromReceipt, () => undefined);
+    await movedTo(bill, LIGHTHOUSE);
+    const [credit, invoice] = bill.documents().slice(-2);
+    await bill.answer({ [credit!.id]: 1112, [invoice!.id]: 1112 });
+    expect(await bill.holds()).toBe("42.00");
+    const { length } = bill.documents();
+
+    await movedTo(bill, BAKERY);
+
+    await bill.answer();
+    expect(await bill.holds()).toBe("42.00");
+    expect(bill.documents()).toHaveLength(length + 2);
+    expect(await bill.open()).toMatchObject({ cases: 2 });
+    const records = sql`select count(*) as n from verifactu_records where sale_id = ${credit!.id}`;
+    expect(venue.db.get(records)).toEqual({ n: 1 });
   });
 });
 

@@ -11,7 +11,6 @@ import {
   billReopenings,
   cameBackSql,
   correctivesOf,
-  ownCorrectivesOf,
   saleLines,
   sales,
   workingOrderLines,
@@ -44,6 +43,7 @@ import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js"
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { UNCHANGED, readReturnedCorrections } from "./returned-corrections.js";
+import { documentsBefore, ownCorrectivesOfAny } from "./sale-payments.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 import { groupBy } from "./group-by.js";
@@ -513,7 +513,13 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     }
   }
   if (ownId !== invoiceId) {
-    figures = await keepEarlierGivenBack(tx, ownId, receipt, figures);
+    figures = await keepEarlierGivenBack(
+      tx,
+      ownId,
+      await documentsBefore(tx, brandSaleId(replacedId ?? invoiceId)),
+      receipt,
+      figures,
+    );
     await leaveOutEarlierLeft(tx, ownId, receipt, copyOf);
   }
   return {
@@ -595,13 +601,14 @@ async function leaveOutEarlierLeft(
 
 /**
  * Adds back to the rows of a full invoice reissued from the bill's own sale `ownId` (`sale_reissues`)
- * what give-backs of `ownId` took off the rows they were copied from, as goodwill, and to `figures`:
- * the reissue left that money out, or the row out when it was given back whole, while the bill
- * still charges the dish in full.
+ * what give-backs of `earlier`, the documents it came from (`documentsBefore`), took off the rows
+ * they were copied from, as goodwill, and to `figures`: the reissue left that money out, or the row
+ * out when it was given back whole, while the bill still charges the dish in full.
  */
 async function keepEarlierGivenBack(
   tx: Transaction,
   ownId: SaleId,
+  earlier: readonly SaleId[],
   receipt: Map<string, ChargedRow>,
   figures: ReturnType<typeof storedFigures>,
 ) {
@@ -611,10 +618,9 @@ async function keepEarlierGivenBack(
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
     .where(
       and(
-        ownCorrectivesOf(sql`${sales}`, sql`${ownId}`),
+        ownCorrectivesOfAny(earlier),
         givenBackSql(sql`${sales}`),
         isNull(saleLines.deductsSaleId),
-        sql`exists (select 1 from sale_reissues r where r.original_sale_id = ${ownId})`,
       ),
     )
     .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
