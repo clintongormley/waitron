@@ -1659,7 +1659,7 @@ keep their original choice.
 At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for
 a drink you pour yourself. If you send the order first, choose at **Send**. Pay keeps that choice.
 
-With **Chosen on the till**, you also choose at **Pay** if the order has no table, even in a dining room.
+With **Ask**, you also choose at **Pay** if the order has no table, even in a dining room.
 
 Every new bill at a table is **Eat here**. If a guest at a table wants something to take
 away, sell it at the **Counter**.

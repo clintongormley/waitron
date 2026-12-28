@@ -1784,7 +1784,7 @@ No **Mostrador**, escolle **Para comer aquí** ou **Para levar** cando premas **
 para unha bebida que sirvas ti. Se envías primeiro o pedido, escolle ao premer **Envía**.
 **Cobra** conserva esa elección.
 
-Con **Escóllese no punto de venda**, tamén escolles ao premer **Cobra** se o pedido non ten mesa, mesmo no comedor.
+Con **Preguntar**, tamén escolles ao premer **Cobra** se o pedido non ten mesa, mesmo no comedor.
 
 Cada conta nova nunha mesa é **Para comer aquí**. Se un cliente dunha mesa pide algo
 para levar, véndeo no **Mostrador**.

@@ -1663,7 +1663,7 @@ taulell. Les comandes obertes conserven la seva opció.
 Al **Taulell**, tria **Per menjar aquí** o **Per emportar** quan premis **Cobra**, encara que sigui
 una beguda que serveixis tu. Si primer envies la comanda, tria l’opció a **Envia**. Cobra conserva la tria.
 
-Amb **Es tria al terminal**, també tries en prémer **Cobra** si la comanda no té taula, fins i tot al menjador.
+Amb **Pregunta**, també tries en prémer **Cobra** si la comanda no té taula, fins i tot al menjador.
 
 Cada compte nou en una taula és **Per menjar aquí**. Si un client d’una taula demana
 alguna cosa per emportar, ven-la al **Taulell**.

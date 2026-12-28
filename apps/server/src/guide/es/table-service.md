@@ -1730,7 +1730,7 @@ En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Co
 si solo sirves una bebida. Si envías el pedido primero, elige al pulsar **Enviar**. Al cobrar, la caja
 conserva esa elección.
 
-Con **Se elige en la caja**, también eliges al pulsar **Cobrar** si el pedido no tiene mesa, incluso en el comedor.
+Con **Preguntar**, también eliges al pulsar **Cobrar** si el pedido no tiene mesa, incluso en el comedor.
 
 Cada cuenta nueva en una mesa es **Para tomar aquí**. Si un cliente de una mesa pide
 algo para llevar, véndelo en el **Mostrador**.

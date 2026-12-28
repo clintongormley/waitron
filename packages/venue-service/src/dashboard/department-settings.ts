@@ -38,7 +38,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import { offersDiningStart } from "./service-settings-fields.js";
 import "./service-settings-fields.js";
 import "./department-zone-rows.js";
 import * as zone from "./department-zones.js";
@@ -676,10 +675,7 @@ export class DepartmentSettings extends LitElement {
     };
   }
   private get showsDining() {
-    return !!this.model?.takeawayVat;
-  }
-  private get showsDiningStart() {
-    return offersDiningStart(this.model, this.departmentId);
+    return !!this.model?.takeawayVat && this.offeredTabs.includes("service");
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
@@ -752,8 +748,7 @@ export class DepartmentSettings extends LitElement {
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
     if (changes.length) submitted.zones = changes.map((change) => change.input);
     if (!this.showsDining) delete submitted.dining;
-    if (!this.showsDiningStart || submitted.dining !== "till_choice")
-      delete submitted.diningStartsAs;
+    if (!this.showsDining || submitted.dining !== "till_choice") delete submitted.diningStartsAs;
     const description =
       operationDescription !== undefined &&
       operationDescription !== this.baseline!.operationDescription
@@ -1105,7 +1100,6 @@ export class DepartmentSettings extends LitElement {
               .value=${{ ...draft }}
               .errors=${serviceErrors}
               .takeawayVat=${this.showsDining}
-              .showDiningStart=${this.showsDiningStart}
               ?disabled=${disabled}
               @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
                 e.stopPropagation();

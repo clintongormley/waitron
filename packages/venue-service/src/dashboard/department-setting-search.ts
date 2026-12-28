@@ -1,6 +1,5 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
 import { encodePathSegment } from "@waitron/ui";
-import { offersDiningStart } from "./service-settings-fields.js";
 import { VenueServiceApi } from "./client.js";
 import {
   departmentFields,
@@ -64,7 +63,6 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         field.name === "diningStartsAs"
           ? departments.filter(
               (row) =>
-                offersDiningStart(model, row.id) &&
                 model.salePolicies.departments.find((policy) => policy.departmentId === row.id)
                   ?.dining === "till_choice",
             )

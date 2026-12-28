@@ -1747,7 +1747,7 @@ En el **Taulell**, tria **Per a menjar ací** o **Per a emportar** quan prems **
 per a una beguda que servixes tu mateix. Si primer envies la comanda, tria-ho en **Envia**. Cobra
 conserva eixa tria.
 
-Amb **Es tria al terminal**, també tries en prémer **Cobra** si la comanda no té taula, fins i tot al menjador.
+Amb **Pregunta**, també tries en prémer **Cobra** si la comanda no té taula, fins i tot al menjador.
 
 Cada compte nou en una taula és **Per a menjar ací**. Si un client d’una taula demana
 alguna cosa per a emportar, ven-la en el **Taulell**.
