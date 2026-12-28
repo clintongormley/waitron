@@ -291,13 +291,11 @@ async function resolveLegacyFirstSetupEntry(
     if (pair && !pair.publicationComplete) return;
     return settingsRecovery(roots, environment, log);
   };
-  const inspectSettings = () =>
-    settings().catch((error: unknown) => {
-      log("warn", "settings.inspection_failed", {
-        code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
-      });
+  const lost = await settings().catch((error: unknown) => {
+    log("warn", "settings.inspection_failed", {
+      code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
     });
-  const lost = await inspectSettings();
+  });
   if (lost) {
     if (
       "unknownRole" in lost &&
@@ -311,10 +309,7 @@ async function resolveLegacyFirstSetupEntry(
       retry: undefined,
       roots,
       ...(await resolutionApp(roots, environment, requestRestart, log, spare, {
-        status: async () =>
-          "inspectionFailed" in lost
-            ? ((await inspectSettings())?.status ?? lost.status)
-            : lost.status,
+        initial: lost,
         read: settings,
       })),
     };
@@ -344,7 +339,7 @@ async function resolutionApp(
   log: Logger = () => {},
   spare?: SpareOption,
   settings?: {
-    status: () => Promise<{ copy: boolean; spare: boolean }>;
+    initial: NonNullable<Awaited<ReturnType<typeof settingsRecovery>>>;
     read: () => ReturnType<typeof settingsRecovery>;
   },
 ) {
@@ -389,6 +384,14 @@ async function resolutionApp(
       { "Cache-Control": "no-store" },
     ),
   );
+  const settingsStatus = async ({ initial, read }: NonNullable<typeof settings>) => {
+    if (!("inspectionFailed" in initial)) return initial.status;
+    const current = await host.resolution
+      .withVenueExclusion(() => host.coordinator.run(read))
+      .catch(() => undefined);
+    if (!current) return initial.status;
+    return { copy: current.status.copy, spare: initial.status.spare || current.status.spare };
+  };
   app.get("/setup-api/first-setup/status", async (c) =>
     c.json(
       {
@@ -396,7 +399,7 @@ async function resolutionApp(
         resolution: true,
         ...(settings && {
           settings: {
-            ...(await settings.status()),
+            ...(await settingsStatus(settings)),
             reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
           },
         }),

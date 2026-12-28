@@ -27,12 +27,17 @@ After `plan.sh` review and watcher clearance, run `pnpm exec vitest run --maxWor
 3. **Which box.** Keep deliberate membership exits. If the read failed before identifying the box, read membership and the public keys (`readMembershipTrustSetTx`) together through `readRecoveryDatabase`. Reuse the joined spare check in `settings-recovery.ts:146–151`. With the same damage on a main box with a joined spare, assert `settings: { copy: false, spare: true }` so the switch instructions stay visible. Test the same page damage on a spare and on a box with healthy settings. Both keep normal entry. A genuinely absent venue file with no setup record also keeps normal entry. Preserve unfinished setup, restore, reset, move, replacement and handover.
 4. **Unknown role.** If membership itself is unreadable, a past join cannot establish the current role (`box-tls-install.ts:49`). Reuse the joined-box refusal in `first-setup-entry.ts:101–119` for a join marker or marker read error, with a test. Otherwise stop on #7673’s settings page with `settings: { copy: false, spare: false }`. Never offer repair on an unknown role.
 
+Watcher decision in lane K’s questions.md, 28 December 2026 at 19:05.
+
+- Try again checks the settings copy on a status request only after a failed inspection. Offer repair once that read succeeds. Keep the locked check and master key check on confirmation.
+- Withhold repair while other damage prevents a complete database read, even when the copy itself is readable. Keep the joined-box refusal if a journal prevents checking membership.
+
 Update the settings decision in `docs/backlog/box.md`. Lane L reads the change before landing. K files the landing request. The owner lands it.
 
 ```text
 Land-check:
-product: 20-59
-tests: 70-149
+product: 20-75
+tests: 70-170
 files:
 - apps/server/src/settings-recovery.ts
 - apps/server/src/first-setup-entry.ts

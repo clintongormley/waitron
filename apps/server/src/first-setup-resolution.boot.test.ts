@@ -1227,7 +1227,12 @@ describe("settings recovery", () => {
     if (kind === "healthy" || kind === "spare") expect((await start()).kind).toBe("normal");
     else {
       const log = vi.fn();
-      await expectNoCopy(await resolveFirstSetupEntry(roots, env, undefined, log), kind === "main");
+      const result = await resolveFirstSetupEntry(roots, env, undefined, log);
+      await expectNoCopy(result, kind === "main");
+      if (kind === "main") {
+        await damageTable(roots.venueDir, "node_membership");
+        await expectNoCopy(result, true);
+      }
       expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", {
         code: "errcode 11",
       });
@@ -1281,13 +1286,22 @@ describe("settings recovery", () => {
     const { roots, env, file } = await soloSettings(true);
     await writeFile(file, "bad database");
     const log = vi.fn();
-    vi.spyOn(sealed, "readSealedStateRow")
+    using reads = vi
+      .spyOn(sealed, "readSealedStateRow")
+      .mockClear()
       .mockRejectedValueOnce(new Error("read failed"))
       .mockRejectedValueOnce(new Error("still unavailable"));
     const result = await resolveFirstSetupEntry(roots, env, undefined, log);
+    if (result.kind !== "resolution") throw new Error(result.kind);
+    {
+      using blocker = new DatabaseSync(join(roots.venueDir, "venue.lock"));
+      blocker.exec("begin immediate");
+      const reply = await result.app.request("/setup-api/first-setup/status");
+      expect(await reply.json()).toMatchObject({ moveUnavailable: true });
+      expect(reads).toHaveBeenCalledTimes(1);
+    }
     await expectNoCopy(result);
     expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", expect.anything());
-    if (result.kind !== "resolution") throw new Error(result.kind);
     expect(await (await result.app.request("/setup-api/first-setup/status")).json()).toMatchObject({
       settings: { copy: true, spare: false },
     });
@@ -1416,6 +1430,7 @@ describe("settings recovery", () => {
 
   it("reports lost settings once and shows acceptance only after delivery", async () => {
     const { roots, env } = await soloSettings(true);
+    using reads = vi.spyOn(sealed, "readSealedStateRow").mockClear();
     let delivered = false;
     const reports = {
       keepSending: vi.fn(async () => {}),
@@ -1432,6 +1447,7 @@ describe("settings recovery", () => {
     delivered = true;
     expect(await read()).toMatchObject({ settings: { reportSent: true } });
     expect(reports.keepSending).toHaveBeenCalledExactlyOnceWith("credentials.missing");
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it("refuses settings recovery over HTTP even with forwarded HTTPS", async () => {
