@@ -28,13 +28,9 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "Este servidor recibe a carta, o persoal, a configuración e as vendas desta copia. O que xa teña substitúese.",
   "restore.review.newer": "Ningún outro servidor activo ten vendas máis recentes.",
   "restore.review.newer_why": "Un servidor de reserva pode telo. Perderíanse.",
-  "restore.review.newer_missing":
-    "Confirma que ningún outro servidor activo ten vendas máis recentes.",
   "restore.review.alone":
     "Ninguén máis está configurando nin restaurando un servidor desta empresa.",
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",
-  "restore.review.alone_missing":
-    "Confirma que ninguén máis está configurando nin restaurando un servidor desta empresa.",
   "restore.review.newer_live_copy": "A copia continua é máis recente ca esta copia.",
   "restore.review.live_newer": "A copia continua actualizouse despois de crear este ficheiro.",
   "restore.review.use_live": "Usa a copia continua",
@@ -53,7 +49,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file_help_label": "Axuda sobre o ficheiro de copia de seguridade",
   "restore.backup_file_help":
     "A lista amosa os ficheiros de copia de seguridade das memorias USB ou discos conectados a este servidor, e o ficheiro que subas. Escolle a copia do servidor que estás recuperando. Un ficheiro de máis de 4\u00a0GB necesita unha memoria USB.",
-  "restore.backup_file_missing": "Escolle un ficheiro de copia de seguridade.",
   "restore.backup": "Copia de seguridade",
   "restore.show_more": "Amosa máis",
   "restore.drive.look_again": "Busca de novo",
@@ -73,7 +68,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "O ficheiro non é unha copia de seguridade de Waitron.",
   "restore.upload.no_space": "O servidor non ten espazo libre suficiente para este ficheiro.",
   "restore.upload.in_progress": "O servidor xa está recibindo un ficheiro.",
-  "restore.master_key_missing": "Escribe a chave mestra.",
   "restore.before": "Antes de restaurar",
   "restore.acknowledge_help":
     "Unha copia pode ser máis antiga que un servidor que segue funcionando.",
@@ -86,7 +80,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "Non se atopou ningunha copia de seguridade nesta localización.",
   "restore_bucket.progress": "Descargando a copia: {done} de {size}",
   "restore_bucket.downloading": "Descargando a copia…",
-  "restore_bucket.choose": "Escolle unha copia de seguridade.",
   "restore_bucket.incomplete": "Poden faltar copias máis recentes nesta lista.",
   "restore_bucket.gone": "A copia de seguridade seleccionada xa non está dispoñible.",
   "restore_bucket.heading": "Restaura desde a miña localización das copias de seguridade",
@@ -130,7 +123,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Axuda sobre a exportación de configuración",
   "live_source.export_help":
     "Escolle a configuración cifrada que exportaste do teu restaurante preparado ou actual.",
-  "live_source.export_missing": "Escolle unha exportación de configuración.",
   "live_source.passphrase": "Contrasinal de exportación",
   "live_source.passphrase_short": "Introduce un contrasinal de polo menos 12 caracteres.",
   "live_source.passphrase_hint": "A que se usou ao exportar",

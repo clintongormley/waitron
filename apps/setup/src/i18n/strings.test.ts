@@ -195,11 +195,7 @@ it("does not attribute the write to a particular box in Basque", () => {
 });
 
 it("distinguishes the replacement box from a spare in Basque restore confirmations", () => {
-  for (const key of [
-    "successor.gone",
-    "successor.problem",
-    "shell.restore.successor_unconfirmed",
-  ] as const) {
+  for (const key of ["successor.gone", "shell.restore.successor_unconfirmed"] as const) {
     expect(t(key, "eu-ES")).toMatch(/lekua hartu duen Waitron zerbitzaria/i);
   }
   expect(t("mode.join_spare.heading", "eu-ES")).toBe("Egin bat ordezko gisa");

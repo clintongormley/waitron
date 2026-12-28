@@ -3,7 +3,12 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { AGREEMENT_MS } from "@waitron/module/src/device-clock.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
-import { submitOnEnter, type MasterKeyChangeDetail, type WtMasterKeyInput } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  submitOnEnter,
+  type MasterKeyChangeDetail,
+  type WtMasterKeyInput,
+} from "@waitron/ui";
 import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
 import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
 import "@waitron/ui/src/components/wt-box-time-dialog.js";
@@ -47,6 +52,7 @@ export class SetupRestoreClockWaiting extends LitElement {
   @state() private keyChoice?: Choice;
   @state() private keyError = "";
   @state() private keyRequestError = "";
+  @state() private attempted = false;
   @state() private enteredKey?: string;
   @state() private sending?: Choice;
   @query("wt-master-key-input") private keyField?: WtMasterKeyInput;
@@ -73,6 +79,7 @@ export class SetupRestoreClockWaiting extends LitElement {
   #leave = (): void => {
     this.#generation += 1;
     this.#key = undefined;
+    this.attempted = false;
     this.keyChoice = undefined;
     this.enteredKey = undefined;
     this.sending = undefined;
@@ -145,6 +152,7 @@ export class SetupRestoreClockWaiting extends LitElement {
       if (generation !== this.#generation) return;
       this.#key = key;
       this.enteredKey = undefined;
+      this.attempted = false;
       this.keyChoice = undefined;
       if (answer?.result === "confirmed") {
         this.view = { kind: "done", text: boxTimeWord(currentLocale(), "box_time.confirmed") };
@@ -272,6 +280,7 @@ export class SetupRestoreClockWaiting extends LitElement {
 
   #cancelKey(): void {
     if (this.sending !== undefined) return;
+    this.attempted = false;
     this.keyChoice = undefined;
     this.enteredKey = undefined;
     this.keyError = "";
@@ -280,7 +289,11 @@ export class SetupRestoreClockWaiting extends LitElement {
 
   #submit(event: Event): void {
     event.preventDefault();
-    if (this.keyChoice !== undefined && this.enteredKey !== undefined) {
+    if (this.keyChoice === undefined || this.sending !== undefined) return;
+    if (this.enteredKey === undefined) {
+      this.attempted = true;
+      this.keyField?.focus();
+    } else {
       void this.#send(this.keyChoice, this.enteredKey);
     }
   }
@@ -320,7 +333,8 @@ export class SetupRestoreClockWaiting extends LitElement {
                   .readPack=${loadRecoveryPackReader}
                   .maxPdfBytes=${MAX_PACK_PDF}
                   .disabled=${this.sending !== undefined}
-                  .error=${this.keyError}
+                  .attempted=${this.attempted}
+                  .error=${this.keyError || (this.attempted && !this.enteredKey ? EMPTY_REQUIRED : "")}
                   @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
                     event.stopPropagation();
                     this.enteredKey = event.detail.masterKey ?? undefined;
@@ -338,7 +352,7 @@ export class SetupRestoreClockWaiting extends LitElement {
                   <wt-button
                     id="continue-restore-clock"
                     variant="primary"
-                    .disabled=${this.enteredKey === undefined}
+                    .disabled=${this.attempted && this.enteredKey === undefined}
                     .loading=${this.sending !== undefined}
                     @click=${this.#submit}
                     >${this.page.keyContinue}</wt-button

@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   baseStyles,
   pageTitleStyles,
@@ -291,16 +292,12 @@ export class SetupRestoreScreen extends LitElement {
     const refused = this.#refusalUnder(shownRefusal);
     const fileError = this.#fieldError(
       "file",
-      this.feedback.attempted && this.file === undefined
-        ? t("restore.backup_file_missing")
-        : undefined,
+      this.feedback.attempted && this.file === undefined ? EMPTY_REQUIRED : undefined,
       refused,
     );
     const keyError = this.#fieldError(
       "masterKey",
-      this.feedback.attempted && this.masterKey === ""
-        ? t("restore.master_key_missing")
-        : undefined,
+      this.feedback.attempted && this.masterKey === "" ? EMPTY_REQUIRED : undefined,
       refused,
     );
     const changed = this.fileChanged ? t("shell.restore.copy_changed") : "";

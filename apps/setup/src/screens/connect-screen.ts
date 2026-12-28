@@ -3,6 +3,7 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { groupedJoinCode } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   TickingClock,
   submitOnEnter,
@@ -603,7 +604,7 @@ export class SetupConnectScreen extends LitElement {
 
   #address(): TemplateResult {
     const error = this.#blank()
-      ? t("connect.primary_url.error")
+      ? EMPTY_REQUIRED
       : this.addressRefused
         ? t("connect.primary_url.refused")
         : "";

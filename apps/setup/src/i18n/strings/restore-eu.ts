@@ -32,13 +32,9 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
     "Martxan dagoen beste ezein Waitron zerbitzarik ez du salmenta berriagorik.",
   "restore.review.newer_why":
     "Baliteke ordezko Waitron zerbitzari batek izatea. Galdu egingo lirateke.",
-  "restore.review.newer_missing":
-    "Berretsi martxan dagoen beste ezein Waitron zerbitzarik ez duela salmenta berriagorik.",
   "restore.review.alone":
     "Beste inor ez da ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
   "restore.review.alone_why": "Bi fakturak zenbaki bera jaso lezakete.",
-  "restore.review.alone_missing":
-    "Berretsi beste inor ez dela ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
   "restore.review.newer_live_copy": "Etengabeko kopia hau baino berriagoa da.",
   "restore.review.live_newer": "Etengabeko kopia fitxategi hau sortu ondoren eguneratu zen.",
   "restore.review.use_live": "Erabili etengabeko kopia honen ordez",
@@ -59,14 +55,12 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "Ez da segurtasun-kopiarik aurkitu kokaleku honetan.",
   "restore_bucket.progress": "Segurtasun-kopia deskargatzen: {done} / {size}",
   "restore_bucket.downloading": "Segurtasun-kopia deskargatzen…",
-  "restore_bucket.choose": "Aukeratu segurtasun-kopia bat.",
   "restore_bucket.incomplete": "Baliteke zerrenda honetan kopia berriagoak falta izatea.",
   "restore_bucket.gone": "Aukeratutako segurtasun-kopia jada ez dago erabilgarri.",
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",
   "restore.backup_file_help":
     "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak eta igotzen duzun fitxategia ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. 4\u00a0GB baino gehiagoko fitxategietarako USB memoria behar da.",
-  "restore.backup_file_missing": "Aukeratu segurtasun-kopiaren fitxategi bat.",
   "restore.drive.look_again": "Bilatu berriro",
   "restore.upload.action": "Igo fitxategi bat",
   "restore.upload.sending": "Igotzen… {total}(e)tik {sent}. Utzi orri hau irekita.",
@@ -84,7 +78,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.drive.failed": "Waitron zerbitzariak ezin izan ditu USB unitateak irakurri.",
   "restore.drive.load_failed": "Ezin izan dira babeskopia-fitxategiak kargatu.",
   "restore.drive.list_failed": "Eragiketak huts egin du, saiatu berriro.",
-  "restore.master_key_missing": "Idatzi gako nagusia.",
   "restore.before": "Leheneratu aurretik",
   "restore.acknowledge_help":
     "Baliteke martxan dagoen Waitron zerbitzari batek kopiak baino datu berriagoak izatea.",
@@ -136,7 +129,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ezarpenak esportatzeari buruzko laguntza",
   "live_source.export_help":
     "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako ezarpen zifratuak.",
-  "live_source.export_missing": "Aukeratu esportatutako ezarpenak.",
   "live_source.passphrase": "Esportazioaren pasaesaldia",
   "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
   "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",

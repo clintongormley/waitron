@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
@@ -97,9 +98,12 @@ describe.each(["light", "dark"] as const)("the drive backup list at phone width 
       theme,
     );
     el.file = undefined;
-    el.error = "Choose a backup file.";
+    el.error = EMPTY_REQUIRED;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull();
+    const group = el.shadowRoot!.querySelector("fieldset")!;
+    expect(group.querySelector("[data-test=error]")).toBeNull();
+    expect(group.getAttribute("aria-required")).toBe("true");
+    expect(group.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     await expectNoA11yViolations(host);
   });
 

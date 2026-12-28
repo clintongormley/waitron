@@ -1,6 +1,7 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   submitOnEnter,
   baseStyles,
@@ -33,39 +34,32 @@ const FIELDS: readonly AdminField[] = [
 
 interface FieldText {
   label: StringKey;
-  error: StringKey;
   hint: StringKey;
 }
 
 const FIELD_TEXT: Record<AdminField, FieldText> = {
   firstNames: {
     label: "admin.first_names.label",
-    error: "admin.first_names.error",
     hint: "admin.first_names.hint",
   },
   lastNames: {
     label: "admin.last_names.label",
-    error: "admin.last_names.error",
     hint: "admin.last_names.hint",
   },
   displayName: {
     label: "admin.display_name.label",
-    error: "admin.display_name.error",
     hint: "admin.display_name.hint",
   },
   email: {
     label: "admin.email.label",
-    error: "admin.email.error",
     hint: "admin.email.hint",
   },
   password: {
     label: "admin.password.label",
-    error: "admin.password.error",
     hint: "admin.password.hint",
   },
   pin: {
     label: "admin.pin.label",
-    error: "admin.pin.error",
     hint: "admin.pin.hint",
   },
 };
@@ -238,7 +232,7 @@ export class SetupAdminScreen extends LitElement {
       type=${type}
       .passwordVisibility=${key === "pin" ? { ...passwordVisibility(), show: t("admin.show_pin"), hide: t("admin.hide_pin") } : key === "password" ? passwordVisibility() : undefined}
       ?required=${this.#required(key)}
-      error=${invalid ? t(text.error) : ""}
+      error=${invalid ? EMPTY_REQUIRED : ""}
       ?invalid=${invalid}
       .value=${this.values[key]}
       @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(key, e)}

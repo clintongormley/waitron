@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -71,7 +72,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     await expectNoA11yViolations(host);
   });
 
-  it("has no axe violations with the field marked and the message above Review backup", async () => {
+  it("has no axe violations with the field marked without a message", async () => {
     await page.viewport(375, 812);
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
@@ -95,10 +96,8 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
-    expect(el.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(
-      "Enter the master key.",
-    );
+    expect(await bottomOf(el)).toBe("");
+    expect(el.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
     await expectNoA11yViolations(host);
   });

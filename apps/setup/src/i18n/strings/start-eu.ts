@@ -38,7 +38,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Saioa hasita ({name}).",
   "emergency.stops": "Kopia hau beranduenez une honetan geldituko da",
   "emergency.sign_out": "Amaitu saioa",
-  "emergency.required": "Idatzi balio hau.",
   "emergency.source_contact":
     "Cloud zerbitzuak aurreko Waitron zerbitzariaren berri azkenekoz izan zuen unea",
   "emergency.source_contact_unknown":
@@ -75,7 +74,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.intro":
     "Zerbitzari hau nagusiarekin elkartuko da ordezko gisa. Jatetxeko datuen kopia eguneratua gordeko du eta nagusiaren lekua har dezake hark huts egiten badu.",
   "connect.primary_url.label": "Waitron zerbitzari nagusiaren helbidea",
-  "connect.primary_url.error": "Idatzi Waitron zerbitzari nagusiaren helbidea.",
   "connect.primary_url.refused":
     "Ezin da helbide hau erabili. Waitron zerbitzari nagusiaren helbideak haren izena eta https:// behar ditu, adibidez https://waitron.local. Ez da sare lokaleko IP helbiderik onartzen, hala nola https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
@@ -177,22 +175,16 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "mode.confirm.button": "Abiarazi jatetxe berri bat",
   "admin.heading": "Zure kontua",
   "admin.first_names.label": "Izena edo izenak",
-  "admin.first_names.error": "Idatzi zure izena edo izenak.",
   "admin.first_names.hint": "Nortasun-agirian bezala",
   "admin.last_names.label": "Abizena edo abizenak",
-  "admin.last_names.error": "Idatzi zure abizena edo abizenak.",
   "admin.last_names.hint": "Nortasun-agirian bezala",
   "admin.display_name.label": "Bistaratzeko izena",
-  "admin.display_name.error": "Idatzi bistaratzeko izena.",
   "admin.display_name.hint": "Lankideek ikusiko duten izena",
   "admin.email.label": "Helbide elektronikoa",
-  "admin.email.error": "Idatzi zure helbide elektronikoa.",
   "admin.email.hint": "Saioa hasteko eta kontua berreskuratzeko",
   "admin.password.label": "Pasahitza",
-  "admin.password.error": "Idatzi zure pasahitza.",
   "admin.password.hint": "Kontrol-panelean saioa hasteko",
   "admin.pin.label": "PINa",
-  "admin.pin.error": "Idatzi zure PINa.",
   "admin.pin.hint": "Salmenta-puntuko terminalean saioa hasteko digituak",
   "admin.show_password": "Erakutsi pasahitza",
   "admin.hide_password": "Ezkutatu pasahitza",
@@ -205,8 +197,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "successor.heading": "Baliteke beste Waitron zerbitzari batek lekua hartu izana",
   "successor.unknown": "Lekua hartu duen Waitron zerbitzaririk badago, behin betiko itzalita dago.",
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
-  "successor.problem":
-    "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.wrote_at": "Jatetxe honetako zerbitzari bat martxan zegoen oraindik ({time}).",
   "old_box.still_running": "Beste zerbitzaria martxan dago oraindik.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",

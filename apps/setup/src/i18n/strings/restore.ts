@@ -29,11 +29,8 @@ export const restoreEn = {
     "This box gets the menu, staff, settings and sales in this backup. Anything already on it is replaced.",
   "restore.review.newer": "No other working box has newer sales.",
   "restore.review.newer_why": "A spare box may have them. They would be lost.",
-  "restore.review.newer_missing": "Confirm that no other working box has newer sales.",
   "restore.review.alone": "Nobody else is setting up or restoring a box for this business.",
   "restore.review.alone_why": "Two invoices could get the same number.",
-  "restore.review.alone_missing":
-    "Confirm that nobody else is setting up or restoring a box for this business.",
   "restore.review.newer_live_copy": "The continuous copy is newer than this backup.",
   "restore.review.live_newer": "The continuous copy was updated after this file was made.",
   "restore.review.use_live": "Use the continuous copy instead",
@@ -52,7 +49,6 @@ export const restoreEn = {
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
     "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. A file over 4\u00a0GB needs a USB stick.",
-  "restore.backup_file_missing": "Choose a backup file.",
   "restore.backup": "Backup",
   "restore.show_more": "Show more",
   "restore.drive.look_again": "Look again",
@@ -72,7 +68,6 @@ export const restoreEn = {
   "restore.upload.not_backup": "The file is not a Waitron backup.",
   "restore.upload.no_space": "The box does not have enough free space for this file.",
   "restore.upload.in_progress": "The box is already receiving a file.",
-  "restore.master_key_missing": "Enter the master key.",
   "restore.before": "Before you restore",
   "restore.acknowledge_help": "A backup may be older than a box that is still running.",
   "restore.review_first": "The backup review is incomplete.",
@@ -85,7 +80,6 @@ export const restoreEn = {
   "restore_bucket.empty": "No backups were found at this location.",
   "restore_bucket.progress": "Downloading backup: {done} of {size}",
   "restore_bucket.downloading": "Downloading backup…",
-  "restore_bucket.choose": "Choose a backup.",
   "restore_bucket.incomplete": "Newer backups may be missing from this list.",
   "restore_bucket.gone": "The selected backup is no longer available.",
   "restore_bucket.heading": "Restore from my backup location",
@@ -128,7 +122,6 @@ export const restoreEn = {
   "live_source.export_help_label": "Help with configuration export",
   "live_source.export_help":
     "Choose the encrypted configuration exported from your prepared or current restaurant.",
-  "live_source.export_missing": "Choose a configuration export.",
   "live_source.passphrase": "Export passphrase",
   "live_source.passphrase_short": "Enter a passphrase of at least 12 characters.",
   "live_source.passphrase_hint": "The passphrase set when exporting",
@@ -195,12 +188,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Este servidor recibe la carta, el personal, la configuración y las ventas de esta copia. Lo que ya tenga se sustituye.",
   "restore.review.newer": "Ningún otro servidor que funcione tiene ventas más recientes.",
   "restore.review.newer_why": "Un servidor de reserva puede tenerlas. Se perderían.",
-  "restore.review.newer_missing":
-    "Confirma que ningún otro servidor que funcione tiene ventas más recientes.",
   "restore.review.alone": "Nadie más está configurando ni restaurando un servidor de esta empresa.",
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
-  "restore.review.alone_missing":
-    "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
   "restore.review.newer_live_copy": "La copia continua es más reciente que esta copia.",
   "restore.review.live_newer": "La copia continua se actualizó después de crear este archivo.",
   "restore.review.use_live": "Usar la copia continua",
@@ -220,7 +209,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
     "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
-  "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
   "restore.backup": "Copia de seguridad",
   "restore.show_more": "Mostrar más",
   "restore.drive.look_again": "Buscar de nuevo",
@@ -240,7 +228,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "El archivo no es una copia de seguridad de Waitron.",
   "restore.upload.no_space": "El servidor no tiene espacio libre suficiente para este archivo.",
   "restore.upload.in_progress": "El servidor ya está recibiendo un archivo.",
-  "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.before": "Antes de restaurar",
   "restore.acknowledge_help":
     "Una copia puede ser más antigua que un servidor que sigue funcionando.",
@@ -254,7 +241,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No se ha encontrado ninguna copia de seguridad en esta ubicación.",
   "restore_bucket.progress": "Descargando la copia: {done} de {size}",
   "restore_bucket.downloading": "Descargando la copia…",
-  "restore_bucket.choose": "Elige una copia de seguridad.",
   "restore_bucket.incomplete": "Pueden faltar copias más recientes en esta lista.",
   "restore_bucket.gone": "La copia de seguridad seleccionada ya no está disponible.",
   "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
@@ -300,7 +286,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ayuda sobre la exportación de configuración",
   "live_source.export_help":
     "Elige la configuración cifrada que exportaste de tu restaurante preparado o actual.",
-  "live_source.export_missing": "Elige una exportación de configuración.",
   "live_source.passphrase": "Contraseña de exportación",
   "live_source.passphrase_short": "Introduce una contraseña de al menos 12 caracteres.",
   "live_source.passphrase_hint": "La que se usó al exportar",
@@ -367,12 +352,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Aquest servidor rep la carta, el personal, la configuració i les vendes d’aquesta còpia. El que ja tingui se substitueix.",
   "restore.review.newer": "Cap altre servidor en funcionament té vendes més recents.",
   "restore.review.newer_why": "Un servidor de reserva les pot tenir. Es perdrien.",
-  "restore.review.newer_missing":
-    "Confirma que cap altre servidor en funcionament té vendes més recents.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
-  "restore.review.alone_missing":
-    "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
   "restore.review.newer_live_copy": "La còpia contínua és més recent que aquesta còpia.",
   "restore.review.live_newer":
     "La còpia contínua es va actualitzar després de crear aquest fitxer.",
@@ -393,7 +374,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
-  "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
   "restore.backup": "Còpia de seguretat",
   "restore.show_more": "Mostra’n més",
   "restore.drive.look_again": "Torna a cercar",
@@ -413,7 +393,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "El fitxer no és una còpia de seguretat de Waitron.",
   "restore.upload.no_space": "El servidor no té prou espai lliure per a aquest fitxer.",
   "restore.upload.in_progress": "El servidor ja està rebent un fitxer.",
-  "restore.master_key_missing": "Introdueix la clau mestra.",
   "restore.before": "Abans de restaurar",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
@@ -427,7 +406,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en aquesta ubicació.",
   "restore_bucket.progress": "S’està baixant la còpia: {done} de {size}",
   "restore_bucket.downloading": "S’està baixant la còpia…",
-  "restore_bucket.choose": "Tria una còpia de seguretat.",
   "restore_bucket.incomplete": "En aquesta llista hi poden faltar còpies més recents.",
   "restore_bucket.gone": "La còpia de seguretat seleccionada ja no està disponible.",
   "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
@@ -473,7 +451,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ajuda sobre l’exportació de configuració",
   "live_source.export_help":
     "Tria la configuració xifrada que vas exportar del restaurant en preparació o en funcionament.",
-  "live_source.export_missing": "Tria una exportació de configuració.",
   "live_source.passphrase": "Frase de pas de l’exportació",
   "live_source.passphrase_short": "Introdueix una frase de pas de 12 caràcters com a mínim.",
   "live_source.passphrase_hint": "La frase de pas que vas establir en exportar",
@@ -530,7 +507,6 @@ export const restoreValencia = {
     "No s’ha trobat cap fitxer de còpia de seguretat a les memòries USB o les unitats connectades a este servidor de reserva.",
   "restore.upload.sending": "S’està pujant… {sent} de {total}. No tanques esta pàgina.",
   "restore.upload.no_space": "El servidor no té prou espai lliure per a este fitxer.",
-  "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
   "restore_bucket.folder_required":
@@ -555,8 +531,6 @@ export const restoreValencia = {
   "restore.review.replaces":
     "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
-  "restore.review.alone_missing":
-    "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.newer_live_copy": "La còpia contínua és més recent que esta còpia.",
   "restore.review.live_newer": "La còpia contínua es va actualitzar després de crear este fitxer.",
   "restore.review.other_key": "Esta còpia necessita una altra clau mestra",

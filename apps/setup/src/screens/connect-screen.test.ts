@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, mountWithLeave } from "../widgets/test-helpers.js";
@@ -134,6 +135,7 @@ describe("setup-connect-screen: the address", () => {
   it("marks a blank address on Join and sends nothing", async () => {
     const { el, api } = await mount();
     await press(el, "join");
+    expect(q(el, "[data-test=primaryUrl]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(q(el, "[data-test=primaryUrl]")!.hasAttribute("invalid")).toBe(true);
     expect(await bottomOf(el)).toBe("");
     expect(api.startJoin).not.toHaveBeenCalled();

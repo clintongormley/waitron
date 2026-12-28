@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   baseStyles,
@@ -355,6 +356,11 @@ export class SetupVenueScreen extends LitElement {
 
       fieldset.locales[invalid] {
         border-color: var(--wt-color-danger);
+      }
+
+      fieldset.locales .required,
+      fieldset.locales[invalid] legend {
+        color: var(--wt-color-danger);
       }
 
       fieldset.locales legend {
@@ -1051,9 +1057,9 @@ export class SetupVenueScreen extends LitElement {
   }
 
   #fieldMessage(key: FormField): string {
-    if (key === "invoiceLocales") return t("venue.error.invoice_locales");
-    if (this.values[key].trim() === "")
-      return format("venue.enter_field", { field: t(FIELD_NOUNS[key]) });
+    if (key === "invoiceLocales")
+      return this.invoiceLocales.length ? t("venue.error.invoice_locales") : EMPTY_REQUIRED;
+    if (this.values[key].trim() === "") return EMPTY_REQUIRED;
     if (key === "city" || key === "registeredCity") return t("venue.error.city_comma");
     if (key === "taxId") return t("venue.error.tax_id");
     if (key === "registeredPostalCode") return t("venue.error.registered_postal_code");
@@ -1133,6 +1139,7 @@ export class SetupVenueScreen extends LitElement {
         spellcheck=${code ? "false" : nothing}
         data-test=${key}
         type=${type}
+        .badInputMessage=${key === "dayCutover" ? format("venue.check_field", { field: t(FIELD_NOUNS[key]) }) : ""}
         hint=${source || (hasHint(key) && !demoName ? t(FIELD_HINT[key]) : "")}
         ?readonly=${locked}
         ?invalid=${error !== ""}
@@ -1238,6 +1245,8 @@ export class SetupVenueScreen extends LitElement {
     const fixedReason =
       fixed === undefined ? "" : resolveContentText(fixed.reason, currentLocale(), "en");
     const errors = this.#errors;
+    const localeError = errors.get("invoiceLocales");
+    const showLocaleError = localeError !== undefined && localeError !== EMPTY_REQUIRED;
     const fieldErrors = new Set([...errors.keys()].filter((key) => this.#showsAsField(key)));
     const invalid = [...this.#invalid].some((key) => this.#shows(key));
     const bottom = this.#feedback.message(
@@ -1335,18 +1344,21 @@ export class SetupVenueScreen extends LitElement {
           ? nothing
           : html`<fieldset
               class="locales"
-              tabindex="-1"
+              role="radiogroup"
+              aria-required="true"
+              tabindex=${localeError === EMPTY_REQUIRED && receipt?.choices.length ? nothing : "-1"}
               ?invalid=${errors.has("invoiceLocales")}
               aria-invalid=${errors.has("invoiceLocales") ? "true" : "false"}
               aria-describedby=${
                 [
                   ...(fixedReason === "" ? [] : ["invoice-locales-fixed"]),
-                  ...(errors.has("invoiceLocales") ? ["invoice-locales-error"] : []),
+                  ...(showLocaleError ? ["invoice-locales-error"] : []),
                 ].join(" ") || nothing
               }
             >
               <legend>
-                ${t("venue.label.invoice_locales")} *
+                ${t("venue.label.invoice_locales")}
+                <span class="required" aria-hidden="true">*</span>
                 <wt-help-tooltip aria-label=${t("venue.invoice_locales_help_label")}
                   >${t("venue.invoice_locales_help")}</wt-help-tooltip
                 >
@@ -1368,6 +1380,8 @@ export class SetupVenueScreen extends LitElement {
                     <input
                       type="radio"
                       name="invoiceLocales"
+                      required
+                      aria-invalid=${errors.has("invoiceLocales") ? "true" : nothing}
                       value=${locale}
                       data-test=${`locale-${locale}`}
                       .checked=${receiptLanguages.includes(locale)}
@@ -1377,7 +1391,7 @@ export class SetupVenueScreen extends LitElement {
                     ${Object.hasOwn(RECEIPT_LANGUAGES, locale) ? t(RECEIPT_LANGUAGES[locale].selectionLabel) : locale}
                   </label>`,
               )}
-              ${errors.has("invoiceLocales") ? html`<p class="error" id="invoice-locales-error">${errors.get("invoiceLocales")}</p>` : nothing}
+              ${showLocaleError ? html`<p class="error" id="invoice-locales-error">${localeError}</p>` : nothing}
             </fieldset> `
       }
       ${

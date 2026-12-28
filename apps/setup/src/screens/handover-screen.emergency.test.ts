@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { handoverEu } from "../i18n/strings/handover-eu.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -1318,6 +1319,19 @@ it.each(localesAndThemes)(
         await page.viewport(1280, 720);
       }
     }
+    expect(use.disabled).toBe(false);
+    use.click();
+    await el.updateComplete;
+    expect(backupPosts(posts)).toHaveLength(1);
+    expect.soft(actions(el)).toBe(invalidFieldsMessage(1));
+    expect(drawnKeyField(el).error).toBe(EMPTY_REQUIRED);
+    expect(el.shadowRoot!.activeElement).toBe(field);
+    expect(use.disabled).toBe(true);
+    await typeBackupMasterKey(el, "AAAA");
+    expect.soft(actions(el)).toBe(invalidFieldsMessage(1));
+    expect(drawnKeyField(el).error).toBe(
+      MASTER_KEY_FIELD_WORDS[locale === "es-ES" ? "es" : "en"].notWhole,
+    );
     expect(use.disabled).toBe(true);
     await typeBackupMasterKey(el, OLDER_MASTER_KEY);
     expect(use.disabled).toBe(false);
@@ -1483,6 +1497,16 @@ it.each([
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.no_date"));
     await proceed(el);
     const action = q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]");
+    expect(action.disabled).toBe(false);
+    const before = posts.length;
+    action.click();
+    await el.updateComplete;
+    const missing = el.shadowRoot!.querySelectorAll('input[type="checkbox"][aria-invalid=true]');
+    expect(missing).toHaveLength(3);
+    expect(getComputedStyle(q(el, ".statements")).marginBlockEnd).toBe("12px");
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(missing[0]));
+    expect(q<HTMLElement & { error: string }>(el, "wt-textarea").error).toBe(EMPTY_REQUIRED);
+    expect(posts).toHaveLength(before);
     expect(action.disabled).toBe(true);
     if (locale === "gl-ES" || locale === "eu-ES") {
       const statements = locale === "eu-ES" ? handoverEu : handoverGl;
@@ -1491,7 +1515,7 @@ it.each([
     }
     await edit(el, "emergency-reason", "x".repeat(501));
     expect(action.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-    await vi.waitFor(() => expect(actions(el)).toContain(invalidFieldsMessage(1)));
+    await vi.waitFor(() => expect(actions(el)).toContain(invalidFieldsMessage(4)));
     await edit(el, "emergency-reason", saved.reason);
     for (const field of el.shadowRoot!.querySelectorAll<HTMLInputElement>(
       'input[type="checkbox"]',
@@ -1935,9 +1959,11 @@ it("shows a fresh copy and asks for confirmation again when it changed before de
   expect(q(el, '[name="emergency-reason"]').shadowRoot!.querySelector("textarea")!.disabled).toBe(
     false,
   );
-  expect(q(el, "[data-test=emergency-declare]").shadowRoot!.querySelector("button")!.disabled).toBe(
-    true,
-  );
+  const retry = q(el, "[data-test=emergency-declare]").shadowRoot!.querySelector("button")!;
+  expect(retry.disabled).toBe(false);
+  retry.click();
+  await el.updateComplete;
+  expect(retry.disabled).toBe(true);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
   await startVenue(el);
@@ -3339,7 +3365,7 @@ it("after a refused pick with no email typed, the method step offers the passkey
   expect(email.getAttribute("autocomplete")).toBe("username");
   const sent = posts.length;
   q(el, "[data-test=sign-in-password]").click();
-  await vi.waitFor(() => expect(email.error).toBe(t("handover.required")));
+  await vi.waitFor(() => expect(email.error).toBe(EMPTY_REQUIRED));
   expect(actions(el)).toBe("");
   expect(posts).toHaveLength(sent);
   await edit(el, "handover-email", signIn.email);
@@ -3833,6 +3859,15 @@ it("on Ready to switch, a sign-in a refusal opened only chooses the method, and 
   await chooseMethod(el, "password");
   expect(method.value).toBe("password");
   expect(q(el, '[name="handover-password"]')).not.toBeNull();
+  const retry = q<HTMLButtonElement>(el, "[data-test=emergency-declare]");
+  expect(retry.disabled).toBe(false);
+  retry.click();
+  const password = q<HTMLElement & { error: string }>(el, '[name="handover-password"]');
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(password));
+  expect(password.error).toBe(EMPTY_REQUIRED);
+  expect(actions(el)).toBe(invalidFieldsMessage(1));
+  expect(retry.disabled).toBe(true);
+  expect(posts).toHaveLength(sent);
   await chooseMethod(el, "passkey");
   expect(q(el, '[name="handover-password"]')).toBeNull();
   expect(posts).toHaveLength(sent);
@@ -3877,7 +3912,7 @@ it("on Ready to switch, a passkey picked from the email field only chooses the p
 it("on Ready to switch with no email typed, the passkey asks for no email and the password asks for one", async () => {
   const { autofills } = stubAutofill();
   const proof = newProof();
-  const { el } = await mount({ proof });
+  const { el, posts } = await mount({ proof });
   await vi.waitFor(() => expect(autofills).toHaveLength(1));
   autofills[0]!.pick();
   await vi.waitFor(() => expect(q(el, "[data-test=emergency-copy]")).not.toBeNull());
@@ -3893,9 +3928,14 @@ it("on Ready to switch with no email typed, the passkey asks for no email and th
   const email = q<LitElement & { required: boolean }>(el, '[name="handover-email"]');
   expect(email.required).toBe(true);
   expect(q(el, '[name="handover-password"]')).not.toBeNull();
-  expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]").disabled).toBe(
-    true,
-  );
+  const retry = q<HTMLButtonElement>(el, "[data-test=emergency-declare]");
+  const sent = posts.length;
+  expect(retry.disabled).toBe(false);
+  retry.click();
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(email));
+  expect(actions(el)).toBe(invalidFieldsMessage(2));
+  expect(retry.disabled).toBe(true);
+  expect(posts).toHaveLength(sent);
 });
 
 /** Chooses how to sign in where a later button sends the sign-in. */
@@ -4335,6 +4375,25 @@ it("a folded sign-in is still sent with the declaration", async () => {
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
 });
 
+it("Switch after Change with a valid email reveals the missing password without sending", async () => {
+  const { el, posts } = await mount({ expired: true });
+  await authenticate(el);
+  await declarationFields(el);
+  q(el, "[data-test=emergency-declare]").click();
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.code_expired")));
+  q(el, "[data-test=change-email]").click();
+  await el.updateComplete;
+  expect(q(el, '[name="handover-password"]')).toBeNull();
+  const sent = posts.length;
+  q(el, "[data-test=emergency-declare]").click();
+  await el.updateComplete;
+  const password = q<HTMLElement & { error: string }>(el, '[name="handover-password"]');
+  expect(password).not.toBeNull();
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(password));
+  expect(password.error).toBe(EMPTY_REQUIRED);
+  expect(posts).toHaveLength(sent);
+});
+
 it("a refusal that needs the sign-in opens it again, before Declare", async () => {
   const { el } = await mount({ expired: true });
   await authenticate(el);
@@ -4377,7 +4436,7 @@ it("a successful start whose progress cannot be read asks for nothing until the 
   expect(actions(el)).toBe("");
   expect(signInDrawn(el)).toEqual([true, true, true, true, false]);
   const password = q<LitElement & { error: string }>(el, '[name="handover-password"]');
-  expect(password.error).toBe(t("handover.required"));
+  expect(password.error).toBe(EMPTY_REQUIRED);
   await password.updateComplete;
   expect(password.shadowRoot!.querySelector("input")!.value).toBe("");
 });
@@ -4446,9 +4505,11 @@ it.each(["en-GB", "es-ES"])(
     await proceed(el);
     const statements = q(el, ".statements");
     expect(statements.previousElementSibling).toBeNull();
-    expect([...statements.querySelectorAll("label")].map((label) => label.textContent)).toEqual(
+    expect(
+      [...statements.querySelectorAll("label")].map((label) => label.textContent!.trim()),
+    ).toEqual(
       (["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const).map(
-        (key) => `${t(`handover.emergency.${key}`)} *`,
+        (key) => `${t(`handover.emergency.${key}`)}*`,
       ),
     );
   },
@@ -4653,8 +4714,8 @@ it.each(["en-GB", "es-ES"])(
             "I accept that the latest activity might be missing.",
           ];
     for (const [index, name] of ["noParallelRecovery", "missingTailAccepted"].entries())
-      expect(q(el, `[name="${name}"]`).closest("label")!.textContent!.trim()).toBe(
-        `${statements[index]} *`,
+      expect(q(el, `input[value="${name}"]`).closest("label")!.textContent!.trim()).toBe(
+        `${statements[index]}*`,
       );
     expect(heading(el)).toBe(t("handover.emergency.ready_heading"));
     expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
@@ -4667,7 +4728,7 @@ it.each(["en-GB", "es-ES"])(
       ),
     ).toEqual(
       (["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const).map(
-        (key) => `${t(`handover.emergency.${key}`)} *`,
+        (key) => `${t(`handover.emergency.${key}`)}*`,
       ),
     );
     expect(q<HTMLElement & { label: string }>(el, '[name="emergency-reason"]').label).toBe(
@@ -4675,6 +4736,9 @@ it.each(["en-GB", "es-ES"])(
     );
     const declare = q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]");
     expect(declare.textContent!.trim()).toBe(t("handover.emergency.declare"));
+    expect(declare.disabled).toBe(false);
+    declare.click();
+    await el.updateComplete;
     expect(declare.disabled).toBe(true);
     await edit(el, "emergency-reason", saved.reason);
     const boxes = [...el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];

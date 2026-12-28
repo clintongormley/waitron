@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   pageTitleStyles,
   focusFirstInvalid,
@@ -179,7 +180,7 @@ export class SetupLiveSourceScreen extends LitElement {
           .locale=${currentLocale()}
           .error=${
             this.#artifactMissing
-              ? t("live_source.export_missing")
+              ? EMPTY_REQUIRED
               : this.#artifactRefused
                 ? (this.errorMessage ?? "")
                 : ""
@@ -206,7 +207,7 @@ export class SetupLiveSourceScreen extends LitElement {
           .passwordVisibility=${{ ...passwordVisibility(), show: t("live_source.show_passphrase"), hide: t("live_source.hide_passphrase") }}
           autocomplete="off"
           required
-          error=${this.#passphraseShort ? t("live_source.passphrase_short") : this.#passphraseRefused ? this.errorMessage : ""}
+          error=${this.#passphraseShort ? (this.passphrase === "" ? EMPTY_REQUIRED : t("live_source.passphrase_short")) : this.#passphraseRefused ? this.errorMessage : ""}
           ?invalid=${this.#passphraseShort}
           .value=${this.passphrase}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {

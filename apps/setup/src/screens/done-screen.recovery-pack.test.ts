@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -348,13 +349,18 @@ it("marks the required password and clears the error when typing", async () => {
   const { el, field } = await replacementStep();
   q(el, "[data-test=make-pack]")!.click();
   await el.updateComplete;
-  expect(field.error).toBe("Enter your password.");
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(q(el, "[data-test=make-pack]")).toHaveProperty("disabled", true);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
   expect(field.required).toBe(true);
   expect(field.name).toBe("password");
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
   await userEvent.fill(field.shadowRoot!.querySelector("input")!, "again");
   await expect.poll(() => field.error).toBe("");
+  expect(q(el, "[data-test=make-pack]")).toHaveProperty("disabled", false);
+  await userEvent.clear(field.shadowRoot!.querySelector("input")!);
+  await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
 });
 
 it.each([

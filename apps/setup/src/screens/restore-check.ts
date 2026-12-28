@@ -6,6 +6,7 @@ import type {
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   baseStyles,
   pageTitleStyles,
@@ -494,7 +495,7 @@ export class SetupRestoreCheck extends LitElement {
             label: t(`restore.review.${id}`),
             description: t(`restore.review.${id}_why`),
             required: true,
-            error: marked.has(id) ? t(`restore.review.${id}_missing`) : undefined,
+            error: marked.has(id) ? EMPTY_REQUIRED : undefined,
           })),
           getSelected: () => this.draft.ticks,
           change: (selected) => this.#edit({ ticks: selected as ReadonlySet<Tick> }),

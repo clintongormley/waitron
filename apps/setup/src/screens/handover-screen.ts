@@ -23,6 +23,9 @@ import {
   wrongAddressOr,
 } from "@waitron/ui/src/passkey-sign-in.js";
 import {
+  EMPTY_REQUIRED,
+  tickGroup,
+  tickListStyles,
   autofillUsername,
   autofillUsernameStyles,
   baseStyles,
@@ -142,6 +145,7 @@ export class SetupHandoverScreen extends LitElement {
     readStyles,
     insideCardStyles,
     baseStyles,
+    tickListStyles,
     autofillUsernameStyles,
     pageTitleStyles,
     formMessageStyles,
@@ -160,6 +164,9 @@ export class SetupHandoverScreen extends LitElement {
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface-raised);
         --wt-form-actions-surface: var(--wt-color-surface-raised);
+      }
+      .statements {
+        margin-block-end: var(--wt-space-3);
       }
       .choices {
         display: flex;
@@ -209,17 +216,6 @@ export class SetupHandoverScreen extends LitElement {
       }
       h1[tabindex="-1"]:focus {
         outline: none;
-      }
-      .statements label {
-        display: flex;
-        align-items: start;
-        gap: var(--wt-space-2);
-        margin-block: var(--wt-space-3);
-        min-height: var(--wt-tap-min);
-      }
-      input[type="checkbox"] {
-        accent-color: var(--wt-color-primary);
-        flex-shrink: 0;
       }
       h2 {
         font-size: var(--wt-font-size-lg);
@@ -315,6 +311,8 @@ export class SetupHandoverScreen extends LitElement {
   /** A copy placed earlier is not the main box's latest once the person chose it as the held copy. */
   @state() private heldChosen = false;
   #heldTimer?: ReturnType<typeof setTimeout>;
+  @state() private keyAttempted = false;
+  @state() private declarationAttempted = false;
   @state() private reason = "";
   @state() private statements = {
     sourceSwitchedOff: false,
@@ -554,6 +552,7 @@ export class SetupHandoverScreen extends LitElement {
     this.preparing = this.proceeded = this.backupOpen = false;
     this.declarationSaved = false;
     this.reason = "";
+    this.declarationAttempted = false;
     this.statements = {
       sourceSwitchedOff: false,
       noParallelRecovery: false,
@@ -1320,7 +1319,12 @@ export class SetupHandoverScreen extends LitElement {
     }
   }
   async #selectBackup(): Promise<void> {
-    if (this.busy || !this.backup || !this.#valid() || this.#awaitingMasterKey) return;
+    if (this.busy || !this.backup || !this.#valid()) return;
+    if (this.#awaitingMasterKey) {
+      this.keyAttempted = true;
+      this.shadowRoot!.querySelector("wt-master-key-input")?.focus();
+      return;
+    }
     this.#stopFollowing();
     this.busy = true;
     this.actionError = "";
@@ -1337,6 +1341,7 @@ export class SetupHandoverScreen extends LitElement {
       this.copyStep = "check";
       this.backupOpen = this.proceeded = false;
       this.#pendingDeclaration = undefined;
+      this.declarationAttempted = false;
       this.statements = {
         sourceSwitchedOff: false,
         noParallelRecovery: false,
@@ -1374,6 +1379,7 @@ export class SetupHandoverScreen extends LitElement {
     return this.backupKeyName !== undefined && !this.masterKey;
   }
   #forgetBackup(): void {
+    this.keyAttempted = false;
     this.backup = this.backupKeyName = undefined;
     this.masterKey = "";
     this.masterKeyRefused = false;
@@ -1394,7 +1400,16 @@ export class SetupHandoverScreen extends LitElement {
     );
   }
   async #declareEmergency(): Promise<void> {
-    if (this.busy || !this.#validDeclaration() || this.copyRefused) return;
+    if (this.busy || this.copyRefused) return;
+    if (!this.#validDeclaration()) {
+      if (this.signInOpen && this.#emailValid) this.signInStep = "method";
+      this.attempted = true;
+      this.actionError = "";
+      this.declarationAttempted = true;
+      await this.updateComplete;
+      await focusFirstInvalid(this.shadowRoot!);
+      return;
+    }
     this.busy = true;
     this.actionError = "";
     const locale = wordsLanguage();
@@ -1469,6 +1484,7 @@ export class SetupHandoverScreen extends LitElement {
   #backToPreparing(): void {
     this.copyPreview = undefined;
     this.#pendingDeclaration = undefined;
+    this.declarationAttempted = false;
     this.statements = {
       sourceSwitchedOff: false,
       noParallelRecovery: false,
@@ -1567,6 +1583,7 @@ export class SetupHandoverScreen extends LitElement {
             this.preparing = this.proceeded = false;
             this.declarationSaved = false;
             this.reason = "";
+            this.declarationAttempted = false;
             this.statements = {
               sourceSwitchedOff: false,
               noParallelRecovery: false,
@@ -1637,11 +1654,9 @@ export class SetupHandoverScreen extends LitElement {
   }
   #fieldError(name: "email" | "password" | "code"): string {
     if (!this.attempted || name === "code") return "";
-    if (name === "password") return this.password ? "" : t("handover.required");
+    if (name === "password") return this.password ? "" : EMPTY_REQUIRED;
     if (this.#emailValid) return "";
-    return this.#isEmergency && this.email.trim() !== ""
-      ? t("handover.email_invalid")
-      : t("handover.required");
+    return this.email.trim() !== "" ? t("handover.email_invalid") : EMPTY_REQUIRED;
   }
   get #emailStep(): boolean {
     return this.signInStep === "email";
@@ -1749,7 +1764,8 @@ export class SetupHandoverScreen extends LitElement {
           this.actionError,
           this.backupOpen
             ? invalidFieldsMessage(
-                Number(this.masterKeyRefused) + Number(this.backupFileError !== undefined),
+                Number(this.masterKeyRefused || (this.keyAttempted && this.#awaitingMasterKey)) +
+                  Number(this.backupFileError !== undefined),
               )
             : "",
         ),
@@ -1759,7 +1775,7 @@ export class SetupHandoverScreen extends LitElement {
           this.backup
             ? html`<wt-button
                 data-test="emergency-backup"
-                .disabled=${this.busy || !this.#valid() || this.#awaitingMasterKey}
+                .disabled=${this.busy || !this.#valid() || (this.keyAttempted && this.#awaitingMasterKey)}
                 variant=${this.#valid() && !this.#awaitingMasterKey ? "primary" : "secondary"}
                 @click=${() => void this.#selectBackup()}
                 >${t("handover.emergency.use_backup")}</wt-button
@@ -1883,7 +1899,8 @@ export class SetupHandoverScreen extends LitElement {
         .copy=${words}
         .readPack=${loadRecoveryPackReader}
         .maxPdfBytes=${MAX_PACK_PDF}
-        .error=${this.masterKeyRefused ? words.wrongKey(keyName) : ""}
+        .attempted=${this.keyAttempted}
+        .error=${this.masterKeyRefused ? words.wrongKey(keyName) : this.keyAttempted && this.#awaitingMasterKey ? EMPTY_REQUIRED : ""}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
           event.stopPropagation();
@@ -1913,29 +1930,38 @@ export class SetupHandoverScreen extends LitElement {
   }
   /** Ready to switch: the statements and the reason the switch records, then Switch to this box. */
   #readyPage() {
+    const keys = ["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const;
+    const signInErrors = this.usePasskey
+      ? 0
+      : Number(!!this.#fieldError("email")) + Number(!!this.#fieldError("password"));
+    const missing = keys.filter((key) => this.declarationAttempted && !this.statements[key]);
+    const reasonError =
+      this.reason.length > 500
+        ? t("handover.emergency.reason_long")
+        : this.declarationAttempted && !this.reason.trim()
+          ? EMPTY_REQUIRED
+          : "";
     return html`<section data-test="emergency-ready" data-wording-version="a1018-emergency-v3">
         ${this.#signInShown ? this.#signInFields(true) : nothing} ${this.#controlledLink()}
         <div class="statements">
-          ${(["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const).map(
-            (key) =>
-              html`<label
-                ><input
-                  type="checkbox"
-                  name=${key}
-                  required
-                  .checked=${this.statements[key]}
-                  ?disabled=${this.busy || !!this.#pendingDeclaration}
-                  @change=${(event: Event) => {
-                    this.statements = {
-                      ...this.statements,
-                      [key]: (event.currentTarget as HTMLInputElement).checked,
-                    };
-                  }}
-                /><span
-                  >${t(`handover.emergency.${key}`)} <span aria-hidden="true">*</span></span
-                ></label
-              >`,
-          )}
+          ${tickGroup({
+            name: "statements",
+            disabled: this.busy || !!this.#pendingDeclaration,
+            rows: keys.map((id) => ({
+              id,
+              label: t(`handover.emergency.${id}`),
+              required: true,
+              error: missing.includes(id) ? EMPTY_REQUIRED : undefined,
+            })),
+            getSelected: () => new Set(keys.filter((key) => this.statements[key])),
+            change: (selected) => {
+              this.statements = {
+                sourceSwitchedOff: selected.has("sourceSwitchedOff"),
+                noParallelRecovery: selected.has("noParallelRecovery"),
+                missingTailAccepted: selected.has("missingTailAccepted"),
+              };
+            },
+          })}
         </div>
         <wt-textarea
           name="emergency-reason"
@@ -1943,17 +1969,17 @@ export class SetupHandoverScreen extends LitElement {
           required
           .value=${this.reason}
           ?disabled=${this.busy || !!this.#pendingDeclaration}
-          .error=${this.reason.length > 500 ? t("handover.emergency.reason_long") : ""}
+          .error=${reasonError}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             this.reason = event.detail.value;
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(Number(this.reason.length > 500))))}
+      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(signInErrors + missing.length + Number(!!reasonError))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"
-          .disabled=${this.busy || !this.#validDeclaration() || this.copyRefused}
+          .disabled=${this.busy || this.copyRefused || (this.declarationAttempted && !this.#validDeclaration())}
           variant=${this.#validDeclaration() && !this.copyRefused ? "danger" : "secondary"}
           @click=${() => void this.#declareEmergency()}
           >${t("handover.emergency.declare")}</wt-button

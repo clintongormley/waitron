@@ -27,7 +27,6 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.compare": "Continúa á comprobación do reloxo",
   "handover.starting": "Iniciando o local neste servidor…",
   "handover.try_again": "Téntao de novo",
-  "handover.required": "Completa este campo.",
   "handover.email_invalid": "Introduce un correo electrónico válido.",
   "handover.zone": "As horas de abaixo están no fuso horario do local.",
   "handover.emergency.sign_in_heading": "Identifícate para cambiar",

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -268,6 +269,9 @@ it("announces a network failure without showing raw transport details", async ()
 });
 it.each([
   ["server", ""],
+  ["server", "   "],
+  ["port", ""],
+  ["from", ""],
   ["server", "smtp://invalid"],
   ["port", "0"],
   ["port", "65536"],
@@ -281,7 +285,14 @@ it.each([
   button(el, "test").click();
   await el.updateComplete;
   expect(runEmailTest).not.toHaveBeenCalled();
-  expect(el.shadowRoot!.querySelector(`[data-test=${field}]`)!.getAttribute("error")).toBeTruthy();
+  const control = button(el, field);
+  expect(control.hasAttribute("invalid")).toBe(true);
+  const error = control.getAttribute("error");
+  if (value.trim() === "") expect(error).toBe(EMPTY_REQUIRED);
+  else {
+    expect(error).toBeTruthy();
+    expect(error).not.toBe(EMPTY_REQUIRED);
+  }
 });
 it("refuses a mail server with no login without sending the test", async () => {
   const { el, runEmailTest } = await mount();
@@ -290,16 +301,13 @@ it("refuses a mail server with no login without sending the test", async () => {
   button(el, "test").click();
   await el.updateComplete;
   expect(runEmailTest).not.toHaveBeenCalled();
-  for (const [key, message] of [
-    ["user", "Enter your mail server's username."],
-    ["password", "Enter your mail server's password."],
-  ]) {
+  for (const key of ["user", "password"]) {
     const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       `[data-test=${key}]`,
     )!;
     await control.updateComplete;
     expect(control.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-    expect(control.error).toBe(message);
+    expect(control.error).toBe(EMPTY_REQUIRED);
   }
 });
 it("accepts a TLS selection", async () => {

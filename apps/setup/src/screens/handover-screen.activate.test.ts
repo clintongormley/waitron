@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -373,7 +374,7 @@ it("sends nothing while the password is empty during the automatic clock wait, a
     await el.updateComplete;
     expect(requests).toHaveLength(before);
     expect(q<HTMLElement & { error: string }>(el, '[name="handover-password"]').error).toBe(
-      "Complete this field.",
+      EMPTY_REQUIRED,
     );
     expect(q(clockEntry, "[data-test=clock-wait]")).not.toBeNull();
     await edit(el, "handover-password", "new password");
@@ -428,7 +429,7 @@ it("sends nothing when Proceed is pressed with an empty password, and the clock 
   await vi.waitFor(() => expect(retry.textContent!.trim()).toBe("Try again"));
   expect(requests).toHaveLength(0);
   expect(q<HTMLElement & { error: string }>(el, '[name="handover-password"]').error).toBe(
-    "Complete this field.",
+    EMPTY_REQUIRED,
   );
   expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toBe("");
   await edit(el, "handover-password", "new password");
@@ -483,7 +484,7 @@ it("Try again refuses an emptied password the way the clock-check button does, a
   const retry = q<HTMLElement & { disabled: boolean }>(el, "[data-test=retry-activation]");
   expect(retry.disabled).toBe(true);
   expect(q<HTMLElement & { error: string }>(el, '[name="handover-password"]').error).toBe(
-    "Complete this field.",
+    EMPTY_REQUIRED,
   );
   expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe("");
   retry.click();
@@ -521,6 +522,10 @@ it("focuses the first missing field after an empty clock-check submission", asyn
       q(el, '[name="handover-email"]').shadowRoot!.querySelector("input")!.matches(":focus"),
     ).toBe(true),
   );
+  const email = q<HTMLElement & { error: string }>(el, '[name="handover-email"]');
+  expect(email.error).toBe(EMPTY_REQUIRED);
+  await edit(el, "handover-email", "bad");
+  expect(email.error).toBe("Enter a valid email address.");
 });
 
 it.each([

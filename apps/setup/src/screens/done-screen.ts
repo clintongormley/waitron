@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   TickingClock,
   focusFirstInvalid,
   submitOnEnter,
@@ -164,7 +165,6 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ attribute: false }) api!: SetupApi;
 
-  /** True after a successful adopt, where the box restarts as a joining spare, not a trading server. */
   @property({ type: Boolean }) mirrorJoin = false;
 
   @property({ attribute: false }) recoveryPackPdf?: string;
@@ -173,6 +173,7 @@ export class SetupDoneScreen extends LitElement {
   @state() private makingPack = false;
   @state() private retrySignOut?: () => Promise<void>;
   @state() private packError?: StringKey;
+  @state() private packPasswordMissing?: boolean;
 
   /** The setup's new master key, as printed; the server keeps none, so this step shows it once. */
   @property({ attribute: false }) masterKey?: string;
@@ -190,10 +191,8 @@ export class SetupDoneScreen extends LitElement {
    * addresses, so devices may need pointing at this server. */
   @property() restored?: "bucket" | "archive" | "cloud";
 
-  /** The main box's Servers page, from the address typed to join; unset when it is not a URL. */
   @property({ attribute: false }) serversUrl?: string;
 
-  /** This box's own address, which its label opens; unset when setup's answer did not name it. */
   @property({ attribute: false }) contactUrl?: string;
 
   @property({ attribute: false }) drawQr?: (page: string) => Promise<string>;
@@ -205,12 +204,10 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ type: Number }) requestTimeoutMs = 5000;
 
-  /** When to say the restart is taking longer, or the joining page has lost the box. */
   @property({ type: Number }) lostAfterMs = 60_000;
 
   @property({ type: Number }) lostPollIntervalMs = 5000;
 
-  /** After a restore, how long without an answer before the page offers the box's own links. */
   @property({ type: Number }) silentAfterMs = 20_000;
 
   /** In memory only, to confirm the restore's start's time; dropped once ready or off the page. */
@@ -388,7 +385,6 @@ export class SetupDoneScreen extends LitElement {
     this.#pollClock.schedule(() => void this.#tick(), this.pollIntervalMs);
   }
 
-  // Check for restore clock confirmation and failed-start pages before interpreting health.
   async #pollOnce(): Promise<"needs-attention" | undefined> {
     const signal = AbortSignal.timeout(this.requestTimeoutMs);
     const confirmationsBefore = this.#confirmations;
@@ -639,7 +635,8 @@ export class SetupDoneScreen extends LitElement {
     if (this.makingPack) return;
     const password = input.value;
     if (!password) {
-      this.packError = "admin.password.error";
+      this.packError = undefined;
+      this.packPasswordMissing = true;
       await this.updateComplete;
       if (this.isConnected) void focusFirstInvalid(this.shadowRoot!);
       return;
@@ -670,17 +667,18 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #replacementStep(email: string): TemplateResult {
-    const fieldError =
-      this.packError === "admin.password.error" || this.packError === "done.pack.invalid";
+    const fieldError = this.packError === "done.pack.invalid";
     return html`<h1>${t("done.pack.heading")}</h1>
       <p>${format("done.pack.replace", { email })}</p>
       <wt-input
         type="password"
         name="password"
         required
-        ?invalid=${fieldError}
-        error=${fieldError && this.packError ? t(this.packError) : ""}
-        @wt-change=${() => {
+        ?invalid=${fieldError || this.packPasswordMissing}
+        error=${fieldError ? t("done.pack.invalid") : this.packPasswordMissing ? EMPTY_REQUIRED : ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          if (this.packPasswordMissing !== undefined)
+            this.packPasswordMissing = event.detail.value === "";
           if (fieldError) this.packError = undefined;
         }}
         autocomplete="current-password"
@@ -698,6 +696,7 @@ export class SetupDoneScreen extends LitElement {
         <wt-button
           variant="primary"
           data-test="make-pack"
+          ?disabled=${this.packPasswordMissing}
           ?loading=${this.makingPack}
           @click=${() => void this.#makePack(email)}
           >${t("done.pack.make")}</wt-button

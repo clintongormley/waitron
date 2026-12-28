@@ -117,7 +117,6 @@ export const venueEn = {
   "venue.field.city": "city",
   "venue.field.province": "province",
   "venue.field.day_cutover": "business day cutover",
-  "venue.enter_field": "Enter the {field}.",
   "venue.check_field": "Check the {field}.",
   "venue.help_with_field": "Help with {field}",
 
@@ -199,11 +198,9 @@ export const venueEn = {
   "cert.file_help_label": "Help with certificate file",
   "cert.file_help":
     "Choose the exported signing certificate, including its private key, so this box can sign fiscal records.",
-  "cert.file_required": "Choose the certificate file.",
   "cert.loaded": "Certificate loaded.",
   "cert.loaded_named": "Certificate loaded — {name}.",
   "cert.passphrase_label": "Certificate passphrase",
-  "cert.passphrase_required": "Enter the certificate passphrase.",
   "cert.passphrase_hint": "The passphrase set when exporting",
   "cert.show_passphrase": "Show certificate passphrase",
   "cert.hide_passphrase": "Hide certificate passphrase",
@@ -376,7 +373,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "la ciudad",
   "venue.field.province": "la provincia",
   "venue.field.day_cutover": "la hora de cambio de día comercial",
-  "venue.enter_field": "Introduce {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ayuda sobre {field}",
 
@@ -459,11 +455,9 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.file_help_label": "Ayuda sobre el archivo del certificado",
   "cert.file_help":
     "Elige el certificado de firma exportado, con su clave privada, para que este servidor pueda firmar los registros fiscales.",
-  "cert.file_required": "Elige el archivo del certificado.",
   "cert.loaded": "Certificado cargado.",
   "cert.loaded_named": "Certificado cargado — {name}.",
   "cert.passphrase_label": "Contraseña del certificado",
-  "cert.passphrase_required": "Introduce la contraseña del certificado.",
   "cert.passphrase_hint": "La contraseña que elegiste al exportar",
   "cert.show_passphrase": "Mostrar la contraseña del certificado",
   "cert.hide_passphrase": "Ocultar la contraseña del certificado",
@@ -640,7 +634,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "el municipi",
   "venue.field.province": "la província",
   "venue.field.day_cutover": "l’hora de canvi de dia comercial",
-  "venue.enter_field": "Indica {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ajuda sobre {field}",
 
@@ -723,11 +716,9 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.file_help_label": "Ajuda sobre el fitxer del certificat",
   "cert.file_help":
     "Tria el certificat de signatura que has exportat amb la clau privada. El servidor el necessita per a la signatura dels registres fiscals.",
-  "cert.file_required": "Tria el fitxer del certificat.",
   "cert.loaded": "S’ha carregat el certificat.",
   "cert.loaded_named": "S’ha carregat el certificat — {name}.",
   "cert.passphrase_label": "Contrasenya del certificat",
-  "cert.passphrase_required": "Indica la contrasenya del certificat.",
   "cert.passphrase_hint": "La contrasenya que vas triar en exportar-lo",
   "cert.show_passphrase": "Mostra la contrasenya del certificat",
   "cert.hide_passphrase": "Amaga la contrasenya del certificat",

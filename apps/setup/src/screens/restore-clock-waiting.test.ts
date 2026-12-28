@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { SetupApi } from "../api/client.js";
@@ -100,6 +101,7 @@ async function enter(el: SetupRestoreClockWaiting, keyboard = false) {
       }),
     );
   } else {
+    el.shadowRoot!.querySelector<HTMLElement>("#continue-restore-clock")!.focus();
     el.shadowRoot!.querySelector<HTMLElement>("#continue-restore-clock")!.click();
   }
 }
@@ -126,8 +128,25 @@ it("rechecks the waiting page before it has a key and asks Yes when the new cloc
 it("keeps an entered key only when the box accepts it and names a refused key beside its field", async () => {
   const { el, clockRoute, fetchClock } = await open();
   await press(el, "yes");
-  clockRoute.mockResolvedValueOnce(refusedKey("2026-11-13 · QCPS"));
+  const proceed = el.shadowRoot!.querySelector<HTMLButtonElement>("#continue-restore-clock")!;
+  expect(proceed.disabled).toBe(false);
+  proceed.click();
+  await el.updateComplete;
+  expect(fetchClock).not.toHaveBeenCalled();
+  expect(keyField(el)?.error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.activeElement).toBe(keyField(el));
+  expect(proceed.disabled).toBe(true);
+  let release!: (response: Response) => void;
+  clockRoute.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
   await enter(el);
+  await el.updateComplete;
+  await vi.waitFor(() => expect(proceed.hasAttribute("loading")).toBe(true));
+  await new Promise(requestAnimationFrame);
+  expect(proceed.disabled).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(proceed);
+  proceed.click();
+  expect(fetchClock).toHaveBeenCalledTimes(1);
+  release(refusedKey("2026-11-13 · QCPS"));
   await vi.waitFor(() =>
     expect(keyField(el)?.error).toBe(
       "Wrong master key. The expected key is dated 2026-11-13 · QCPS.",
