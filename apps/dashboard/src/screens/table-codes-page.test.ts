@@ -960,8 +960,11 @@ it("offers the public address only while Cloud offers a choice and codes can be 
   expect(link()?.target).toBe("_blank");
   expect(link()?.relList.contains("noopener")).toBe(true);
   expect(link()?.querySelector("wt-icon")?.getAttribute("name")).toBe("open-in-new");
+  link()!.focus();
+  expect(root.activeElement).toBe(link());
   await send(view([on]));
   expect(link()).toBeNull();
+  expect(root.activeElement).toBe(root.querySelector("h1"));
   await send({ ...view([off]), publicAddressUrl });
   expect(link()).toBeNull();
   await send({ ...view([on], "unknown"), publicAddressUrl });

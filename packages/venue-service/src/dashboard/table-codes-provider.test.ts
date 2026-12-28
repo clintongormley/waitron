@@ -318,12 +318,21 @@ it("drops the address offer when the box no longer returns it on tab return", as
     status: "ready",
     publicAddressUrl,
   };
-  const { codes } = provider({ [CLOUD]: answer }, new LiveData());
+  const live = new LiveData();
+  const invalidate = vi.spyOn(live, "invalidate");
+  const { codes } = provider({ [CLOUD]: answer }, live);
   const views: (TableCodesView | null)[] = [];
   const stop = codes.watch((view) => views.push(view));
   try {
     await vi.waitFor(() => expect(views).toHaveLength(1));
     expect(views[0]).toMatchObject({ address: "ready", publicAddressUrl });
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    try {
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(invalidate).not.toHaveBeenCalled();
+    } finally {
+      visibility.mockRestore();
+    }
     delete answer.publicAddressUrl;
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(views).toHaveLength(2));
@@ -332,4 +341,7 @@ it("drops the address offer when the box no longer returns it on tab return", as
   } finally {
     stop();
   }
+  invalidate.mockClear();
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(invalidate).not.toHaveBeenCalled();
 });

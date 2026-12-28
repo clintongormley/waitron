@@ -52,6 +52,9 @@ it("offers the address choice only for the paired venue and an explicit Cloud ye
       expect(await f.client.customerMenuStatus("table-codes")).toEqual(ready);
     }
     configuration.publicAddressUrl = link;
+    Reflect.deleteProperty(configuration, "showAddressReminder");
+    await f.client.refresh();
+    expect(await f.client.customerMenuStatus("table-codes")).toEqual(ready);
     configuration.showAddressReminder = false;
     await f.client.refresh();
     expect(await f.client.customerMenuStatus("table-codes")).toEqual(ready);

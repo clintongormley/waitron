@@ -543,6 +543,18 @@ a restart cannot extend it. Expiry closes remote connections while local HTTPS
 continues. The local peer container grants no access to the rest of your LAN and
 has no SSH support feature.
 
+### Choose a short address before printing table codes
+
+On **Table QR codes**, the Dashboard offers the link when a zone is on and the
+address is ready. The box supplies it only when the remote configuration has
+`showAddressReminder: true` and `publicAddressUrl` matches
+`/account/remote-access/<venueId>#public-address` on the paired Cloud origin.
+
+When you return to the tab, the Dashboard reads the box’s saved answer again.
+If the box still has the old answer, the link can stay until the box receives
+the next Cloud update and the page reads it. Both normally check once a minute.
+The wait can be longer if Cloud cannot be reached.
+
 ### Pair a gateway with the customer menu
 
 Route the gateway to the serving box's WireGuard address on port `8443`. Use the staff
@@ -552,12 +564,6 @@ identity, the serving gate and the saved remote-access switch before serving the
 shares `customer-menu.sock` with the tunnel companion, which forwards customer traffic
 independently of staff HTTPS on port `443`. [Box listener](../../apps/server/src/customer-menu-public.ts)
 · [Tunnel companion](../../deploy/tunnel/peer.sh)
-
-Before you print table codes, you can choose a short web address in Waitron Cloud.
-On **Table QR codes**, the link appears when a zone is on, the address is ready
-and Cloud offers the choice for the paired venue. When you return to the tab, the
-Dashboard reads the box’s saved answer again. The link can stay until the box
-receives the next update from Cloud.
 
 Send GET or HEAD. Print the link without a language code so the restaurant can change
 its default language later. With English as the default, `/menu/lunch` redirects to

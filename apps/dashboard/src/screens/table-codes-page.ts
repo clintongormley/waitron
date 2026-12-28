@@ -237,7 +237,10 @@ export class TableCodesPage extends LitElement {
     );
   }
 
+  #addressFocused = false;
+
   override willUpdate(changed: PropertyValues) {
+    this.#addressFocused = !!this.shadowRoot?.activeElement?.matches(".choose-address a");
     if (changed.has("provider")) {
       this.#restored = false;
       this.payment = undefined;
@@ -248,6 +251,8 @@ export class TableCodesPage extends LitElement {
   }
 
   override updated(changed: PropertyValues) {
+    if (this.#addressFocused && !this.renderRoot.querySelector(".choose-address"))
+      this.renderRoot.querySelector<HTMLElement>("h1")?.focus();
     const left = changed.get("zoneId") as string | null | undefined;
     if (left && !this.zoneId) this.#focusRow(left);
     if (!this.zoneId || !this.view) return;
@@ -465,7 +470,7 @@ export class TableCodesPage extends LitElement {
         back: () => void this.address?.write(clearedWay),
       })}
       <div class="heading">
-        <h1>${t("table_codes.title")}</h1>
+        <h1 tabindex="-1">${t("table_codes.title")}</h1>
         ${this.#paper()}
       </div>
       ${

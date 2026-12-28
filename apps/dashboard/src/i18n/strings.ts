@@ -11342,7 +11342,7 @@ export const regionalDashboardCatalogues = {
     ...basqueSetMenus,
     ...basqueMenuPublishing,
     "table_codes.choose_address": "Inprimatu aurretik, web-helbide labur bat aukera dezakezu.",
-    "table_codes.choose_address_link": "Aukeratu Waitron Cloud-en",
+    "table_codes.choose_address_link": "Aukeratu Waitron Clouden",
     ...basqueBackupRecovery,
     ...basqueHandoverIntervals,
     ...basqueBackups,
