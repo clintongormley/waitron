@@ -162,7 +162,6 @@ describe("vf-fiscal-filing-screen", () => {
       aceptado: "120",
       aceptado_con_errores: "2",
       rechazado: "5",
-      detenido: "3",
       retenido: "6",
     });
     const progress = text(screen, "[data-test=progress]");
@@ -172,15 +171,14 @@ describe("vf-fiscal-filing-screen", () => {
       "Accepted",
       "Accepted with errors",
       "Refused",
-      "Held",
       "Set aside",
     ])
       expect(progress).toContain(label);
+    expect(progress).not.toContain("Held");
     expect(text(screen, "[data-test=oldest-waiting]")).toContain(
       minute("2026-11-10T08:00:00.000Z"),
     );
     expect(text(screen, "[data-test=last-accepted]")).toContain(minute("2026-11-10T09:00:00.000Z"));
-    expect(text(screen, "[data-test=held-without-case]")).toContain("7");
     expect(screen.shadowRoot!.querySelector("[data-test=filing-off]")).toBeNull();
     applyTokens(screen.parentElement!);
     const title = screen.shadowRoot!.querySelector("h1");
@@ -196,11 +194,10 @@ describe("vf-fiscal-filing-screen", () => {
     expect(getComputedStyle(title!).fontSize).toBe(size("--wt-font-size-xl"));
   });
 
-  it("leaves out the held-with-no-case line at 0, and says when nothing is sent", async () => {
+  it("says when nothing is sent", async () => {
     const { screen } = await mount(
       vi.fn(async () =>
         overview({
-          heldWithoutCase: 0,
           progress: {
             ...overview().progress,
             oldestWaitingGeneratedAt: null,
@@ -210,7 +207,6 @@ describe("vf-fiscal-filing-screen", () => {
         }),
       ),
     );
-    expect(screen.shadowRoot!.querySelector("[data-test=held-without-case]")).toBeNull();
     expect(text(screen, "[data-test=oldest-waiting]")).toContain("None");
     expect(text(screen, "[data-test=last-accepted]")).toContain("None");
     expect(text(screen, "[data-test=filing-off]")).toBe(
@@ -436,7 +432,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(unfolded(item)).toBe(
       "AEAT's answer to 2 records sent together had a different number of lines (1), so Waitron applied none of them. " +
         `Seen ${minute(REPLY_MISMATCH.detectedAt)} ` +
-        "What happens now When this answer arrived, Waitron put each record back to be sent again, except any already on hold, which stayed on hold. Each record's state now is under Technical details.",
+        "What happens now When this answer arrived, Waitron put each record back to be sent again. Each record's state now is under Technical details.",
     );
     const fold = item.querySelector("wt-disclosure[data-test=technical]")!;
     expect(fold.getAttribute("heading")).toBe("Technical details");
@@ -444,7 +440,7 @@ describe("vf-fiscal-filing-screen", () => {
     for (const shown of [
       "A-YZ3K7QW2",
       "T1/50 · 2026-11-09 · Waiting to be sent to AEAT.",
-      "T1/51 · 2026-11-09 · Held back: not sent for now.",
+      "T1/51 · 2026-11-09 · Being sent to AEAT now.",
       "T1/50 · 2026-11-09 · Alta Incorrecto 1100",
       "These are the lines AEAT gave the first time while this warning is open; a later answer may differ.",
     ])
@@ -721,8 +717,9 @@ describe("vf-fiscal-filing-screen", () => {
     const table = screen.shadowRoot!.querySelector("wt-data-table[data-test=case-table]")!;
     await vi.waitFor(() => expect(table.shadowRoot?.querySelector("tbody tr")).not.toBeNull());
     const cells = table.shadowRoot!.querySelector("tbody tr")!;
-    expect(table.shadowRoot!.querySelector('th[part="column-held"][data-numeric]')).not.toBeNull();
-    expect(cells.querySelector("td[data-numeric]")?.textContent?.trim()).toBe("3");
+    expect(
+      [...table.shadowRoot!.querySelectorAll("thead th")].map((th) => th.getAttribute("part")),
+    ).toEqual(["opened", "invoice", "reason", "code", "view"].map((key) => `column-${key}`));
     const row = (cells.textContent ?? "").replace(/\s+/g, " ");
     expect(row).toContain("T1/41 · 3 Nov 2026");
     expect(row).toContain("AEAT holds a different record");
@@ -1020,7 +1017,6 @@ describe("vf-fiscal-filing-screen", () => {
     ["aceptado", "AEAT accepted it."],
     ["aceptado_con_errores", "AEAT accepted it and pointed out an error."],
     ["rechazado", "AEAT refused it."],
-    ["detenido", "Held back: not sent for now."],
     ["retenido", "Set aside: not sent."],
   ] as const)("says where a %s record stands", async (estado, line) => {
     const base = conflictCase("rec-1", "2026-11-03T11:02:00.000Z");
@@ -2102,16 +2098,12 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     expect(confirmation()).toContain(
       `Waitron will issue a replacement corrective receipt for invoice T1/41 of ${calendar("2026-11-03")}, total ${formatMoney("12.10", "en")}, dated ${calendar(deviceDay())}.`,
     );
-    expect(confirmation()).toContain(
-      "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
-    );
+    expect(confirmation()).toContain("The refused invoice stays as it is.");
     expect(confirmation()).not.toContain("VAT belongs to");
     await pick(screen, details, "2026-10-31");
     expect(dateField(details).error).toBe("");
     expect(action(details).disabled).toBe(false);
-    expect(confirmation()).toContain(
-      "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
-    );
+    expect(confirmation()).toContain("The refused invoice stays as it is.");
     expect(confirmation()).not.toContain("VAT belongs to");
   });
 

@@ -65,7 +65,6 @@ import { takeOver } from "./testing/taken-over.js";
 import { filedInvoiceOf, onOpenChainOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
   acceptedByAeat,
-  heldFromSending,
   waitingToBeSent,
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { systemClock } from "./till-backend.js";
@@ -1600,7 +1599,7 @@ describe("File now and Close", () => {
     });
   });
 
-  it("refuses Close while the ticket's filing is stopped, and after another box takes over while AEAT has not answered it or its filing is stopped; File now files on the new box's chain naming it at once", async () => {
+  it("refuses Close while the ticket waits to be sent, and after another box takes over while AEAT has not answered it; File now files on the new box's chain naming it at once", async () => {
     const saleId = await soldForCash("Set menu", ["40.00"]);
     const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "25.00" });
     const { refunds } = await cash(correction.id, "15.00");
@@ -1610,13 +1609,10 @@ describe("File now and Close", () => {
         params: { correctionId: correction.id },
       });
 
-    await heldFromSending(venue.db, saleId);
-    await stillCorrectable();
     await waitingToBeSent(venue.db, saleId);
+    await stillCorrectable();
 
     const box = await takeOver(venue);
-    await stillCorrectable();
-    await heldFromSending(venue.db, saleId);
     await stillCorrectable();
     await acceptedByAeat(venue.db, saleId);
     await stillCorrectable();

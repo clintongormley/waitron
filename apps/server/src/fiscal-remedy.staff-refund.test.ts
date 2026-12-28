@@ -305,7 +305,7 @@ it("preserves an unsuitable existing ordinary cancellation instead of generating
   expect(await accounting()).toEqual(facts);
 });
 
-it.each(["pendiente", "enviando", "detenido"])(
+it.each(["pendiente", "enviando"])(
   "keeps an existing staff refund and cancellation unchanged while the original outcome is unknown (%s)",
   async (state) => {
     const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
@@ -349,7 +349,7 @@ it.each(["fiscal.huella_divergente", "fiscal.duplicado_anulado"] as const)(
     const { refundBody, refunded, facts } = await cancelAndRefund();
     await store.db
       .update(verifactuSubmissions)
-      .set({ estado: "detenido", codigoError: "3000" })
+      .set({ estado: "rechazado", codigoError: "3000" })
       .where(eq(verifactuSubmissions.registroId, originalId));
     const filingCase = await withTransaction(store.db, (tx) =>
       openFilingCase(tx, {
@@ -453,7 +453,7 @@ it("releases the old chain's cancellation once a correction issued on another ch
   expect(await accounting()).toEqual(facts);
 });
 
-it.each(["pendiente", "enviando", "aceptado", "aceptado_con_errores", "rechazado", "detenido"])(
+it.each(["pendiente", "enviando", "aceptado", "aceptado_con_errores", "rechazado"])(
   "refuses a record correction while its existing ordinary cancellation is %s",
   async (state) => {
     const { cancellationId, facts } = await cancelAndRefund();

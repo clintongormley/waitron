@@ -67,7 +67,6 @@ export function conflictCase(registroId: string, openedAt: string): FilingCaseVi
       },
     ],
     lookups: [],
-    heldBehind: 3,
     cancelledNeverHeld: false,
     receiptCredit: false,
     receiptAndInvoiceHeld: false,
@@ -159,7 +158,7 @@ export const REPLY_MISMATCH: ReplyMismatchView = {
       numSerieFactura: "T1/51",
       fechaExpedicionFactura: "2026-11-09",
       tipoRegistro: "alta",
-      estado: "detenido",
+      estado: "enviando",
     },
   ],
   lines: [
@@ -211,7 +210,7 @@ export function overview(over: Partial<FilingOverviewAnswer> = {}): FilingOvervi
         aceptado: 120,
         aceptado_con_errores: 2,
         rechazado: 5,
-        detenido: 3,
+        detenido: 0,
         retenido: 6,
       },
       oldestWaitingGeneratedAt: "2026-11-10T08:00:00.000Z",
@@ -219,7 +218,6 @@ export function overview(over: Partial<FilingOverviewAnswer> = {}): FilingOvervi
     },
     cases: [conflictCase("rec-1", "2026-11-03T11:02:00.000Z")],
     totalCases: 1,
-    heldWithoutCase: 7,
     warnings: {
       replyMismatches: [REPLY_MISMATCH],
       recordWarnings: [TOTALS_WARNING, FLAGGED_WARNING],

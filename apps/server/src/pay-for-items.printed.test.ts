@@ -9,7 +9,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import {
-  heldFromSending,
+  waitingToBeSent,
   refusedByAeat,
 } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -793,10 +793,10 @@ describe("Pay for items on a printed bill", () => {
     expect(fixture.reopeningsOf(venue, party.tabId)).toEqual(["split"]);
   });
 
-  it("a ticket another box issued whose filing is held from sending is reopened and corrected", async () => {
+  it("a ticket another box issued waiting to be sent is reopened and corrected", async () => {
     const party = await printed(await seated("soup", "hake"));
     const original = await fixture.invoiceOf(venue, party.tabId);
-    await inTx(venue, (tx) => heldFromSending(tx, original.id));
+    await inTx(venue, (tx) => waitingToBeSent(tx, original.id));
     await takeOver(venue, { standard: true });
     const body = await itemsBody(
       party,

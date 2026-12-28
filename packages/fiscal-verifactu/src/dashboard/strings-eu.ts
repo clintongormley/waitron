@@ -189,13 +189,11 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.state.aceptado": "Onartuta",
   "fiscal_filing.state.aceptado_con_errores": "Erroreekin onartuta",
   "fiscal_filing.state.rechazado": "Baztertuta",
-  "fiscal_filing.state.detenido": "Atxikita",
   "fiscal_filing.state.retenido": "Alde batera utzita",
   "fiscal_filing.oldest_waiting": "Zain dagoen zaharrena",
   "fiscal_filing.last_accepted": "Onartutako azkena",
   "fiscal_filing.none": "Bat ere ez",
   "fiscal_filing.cases": "Bidalketa-kasuak",
-  "fiscal_filing.held_without_case": "Kasurik gabe atxikita: {count}",
   "fiscal_filing.warnings": "Abisuak",
   "fiscal_filing.warnings.none": "Ez dago abisu irekirik.",
   "fiscal_filing.warnings.bounded":
@@ -205,7 +203,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Batera bidalitako {sent} erregistroei AEATk emandako erantzunean lerro kopurua ez zetorren bat ({lines}). Horregatik, Waitronek ez zuen lerro bakar bat ere aplikatu.",
   "fiscal_filing.warnings.reply.seen": "Ikusia: {time}",
   "fiscal_filing.warnings.reply.now":
-    "Erantzuna iritsi zenean, Waitronek erregistroak berriro bidaltzeko zain utzi zituen. Lehendik atxikitakoek atxikita jarraitu zuten. Bakoitzaren uneko egoera «Xehetasun teknikoak» atalean dago.",
+    "Erantzuna iritsi zenean, Waitronek erregistroak berriro bidaltzeko zain utzi zituen. Bakoitzaren uneko egoera «Xehetasun teknikoak» atalean dago.",
   "fiscal_filing.warnings.reply.csv": "Bidalketaren kodea (CSV)",
   "fiscal_filing.warnings.reply.sent": "Bidalitako erregistroak",
   "fiscal_filing.warnings.reply.lines": "AEATren lerroak",
@@ -246,7 +244,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.invoice": "Faktura",
   "fiscal_filing.column.reason": "Arrazoia",
   "fiscal_filing.column.code": "AEATren kodea",
-  "fiscal_filing.column.held": "Atzean atxikita",
   "fiscal_filing.view": "Ikusi kasua",
   "fiscal_filing.close": "Itxi",
   "fiscal_filing.put_right.heading": "Zuzendu deskribapena",
@@ -285,10 +282,9 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Waitron zerbitzariak ezin dio orain datarik jarri ordezko tiketari. Ezin da ezer bidali.",
   "fiscal_filing.put_right.replace.undated_full":
     "Waitron zerbitzariak ezin dio orain datarik jarri ordezko fakturari. Ezin da ezer bidali.",
-  "fiscal_filing.put_right.replace.order":
-    "Waitronek atxikita dituen aurreko fakturen ondoren bidaliko zaio AEATri. Baztertutako faktura bere horretan geratuko da.",
+  "fiscal_filing.put_right.replace.order": "Baztertutako faktura bere horretan geratuko da.",
   "fiscal_filing.put_right.replace.order_correction":
-    "Waitronek atxikita dituen aurreko fakturen ondoren bidaliko zaio AEATri. Baztertutako zuzenketa bere horretan geratuko da.",
+    "Baztertutako zuzenketa bere horretan geratuko da.",
   "fiscal_filing.put_right.replace.day_differs":
     "Waitron zerbitzariaren data ({server}) eta gailu honen erlojuaren araberako lokalaren data ({device}) ez datoz bat.",
   "fiscal_filing.put_right.replace.send": "Bidali ordezko tiketa",
@@ -378,8 +374,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cause.fiscal.anulacion_retenida": "Baliogabetzea alde batera utzita",
   "fiscal_filing.cause.fiscal.huella_divergente": "AEATk beste erregistro bat du",
   "fiscal_filing.cause.fiscal.duplicado_anulado": "AEATn baliogabetua",
-  "fiscal_filing.now.fiscal.registro_rechazado":
-    "Ondorengo erregistroak bidaltzen jarraitzen da. Kode berarekin hiru aldiz jarraian baztertuz gero, etorkizuneko data batengatik izan ezean, hurrengo erregistroak atxiki eta lehenengoa bidaltzen saiatzen da berriro orduro.",
+  "fiscal_filing.now.fiscal.registro_rechazado": "Ondorengo erregistroak bidaltzen jarraitzen da.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "AEATk erregistro hau gorde eta onartutzat jo du, goian adierazitako errorearekin.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
@@ -408,7 +403,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.record_state.aceptado": "AEATk onartu du.",
   "fiscal_filing.record_state.aceptado_con_errores": "AEATk onartu du eta errore bat adierazi du.",
   "fiscal_filing.record_state.rechazado": "AEATk baztertu du.",
-  "fiscal_filing.record_state.detenido": "Atxikita dago. Oraingoz ez da bidaliko.",
   "fiscal_filing.record_state.retenido": "Alde batera utzi da. Ez da bidaliko.",
   "fiscal_filing.detail.recorded": "Erregistratuta",
   "fiscal_filing.technical": "Xehetasun teknikoak",

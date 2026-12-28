@@ -714,10 +714,10 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
 
 it("words the refusals of cancelling a receipt AEAT has not answered, holds or refused, in both languages", () => {
   expect(codeMessage("fiscal.original_unanswered", "en")).toBe(
-    "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer, or sending it to the agency is on hold.",
+    "This receipt cannot be cancelled yet. It is waiting for the tax agency's answer.",
   );
   expect(codeMessage("fiscal.original_unanswered", "es")).toBe(
-    "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria o su envío está detenido.",
+    "Este ticket aún no se puede anular. Está esperando la respuesta de la Agencia Tributaria.",
   );
   expect(codeMessage("fiscal.original_refused", "en")).toBe(
     "AEAT refused this receipt, so it cannot be cancelled.",

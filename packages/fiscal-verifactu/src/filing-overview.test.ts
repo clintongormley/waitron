@@ -9,7 +9,6 @@ import {
   appendCorrection,
   appendPendingAlta,
   seedPendingEnvios,
-  seedSecondChain,
 } from "../test/drain-fixtures.js";
 import { recordConflictEvidence } from "./conflict-evidence.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
@@ -67,10 +66,9 @@ async function openCase(
 }
 
 /**
- * One chain: accepted, sending, pending, refused (with a case and two records held behind it),
- * a diverged record (case, reply evidence and a lookup), a set-aside cancellation (case), and a
- * record whose case was resolved. A second chain holds one record with no case. Cases open in that
- * order, at times running backwards, so an order by time would reverse them.
+ * One chain: accepted, sending, pending, refused (with a case), a diverged record (case, reply
+ * evidence and a lookup), a set-aside cancellation (case), and a record whose case was resolved.
+ * Cases open in that order, at times running backwards, so an order by time would reverse them.
  */
 async function seedOverview() {
   const seeded = await seedPendingEnvios(suite.db, { count: 1 });
@@ -84,12 +82,9 @@ async function seedOverview() {
       destinatarios: { IDDestinatario: [{ NombreRazon: RECIPIENT_NAME, NIF: "B12345674" }] },
     })
   ).registroId;
-  const heldFirst = (await appendPendingAlta(suite.db, seeded, 5)).registroId;
-  const heldSecond = (await appendPendingAlta(suite.db, seeded, 6)).registroId;
   const diverged = (await appendPendingAlta(suite.db, seeded, 7)).registroId;
   const cancellation = await appendCancellation(suite.db, accepted, 8);
   const resolved = (await appendPendingAlta(suite.db, seeded, 9)).registroId;
-  const heldAlone = (await seedSecondChain(suite.db, seeded, 10)).registroId;
 
   await setEnvio(accepted, {
     estado: "aceptado",
@@ -97,9 +92,8 @@ async function seedOverview() {
   });
   await setEnvio(sending, { estado: "enviando" });
   await setEnvio(refused, { estado: "rechazado" });
-  for (const id of [heldFirst, heldSecond, heldAlone]) await setEnvio(id, { estado: "detenido" });
   await setEnvio(diverged, {
-    estado: "detenido",
+    estado: "rechazado",
     codigoError: "3000",
     mensajeError: "Registro duplicado.",
     enviadoEn: SENT_AT,
@@ -247,8 +241,8 @@ describe("readFilingOverview", () => {
         enviando: 1,
         aceptado: 2,
         aceptado_con_errores: 0,
-        rechazado: 1,
-        detenido: 4,
+        rechazado: 2,
+        detenido: 0,
         retenido: 1,
       },
       // The sending record's; every record not waiting was generated earlier.
@@ -257,7 +251,7 @@ describe("readFilingOverview", () => {
     });
   });
 
-  it("lists the open cases newest first with what was held behind each, and counts held records with no case", async () => {
+  it("lists the open cases newest first", async () => {
     const { seeded, installation, refused, diverged, cancellation } = await seedOverview();
 
     const overview = await inTx((tx) =>
@@ -270,8 +264,6 @@ describe("readFilingOverview", () => {
       refused,
     ]);
     expect(overview.totalCases).toBe(3);
-    expect(overview.cases.map((each) => each.heldBehind)).toEqual([0, 0, 2]);
-    expect(overview.heldWithoutCase).toBe(1);
     // The values the read builds or converts; which keys appear is the field-list case's.
     expect(overview.cases[1]).toMatchObject({
       openedAt: "2026-07-21T08:00:00.000Z",
@@ -283,7 +275,7 @@ describe("readFilingOverview", () => {
       record: {
         fechaExpedicionFactura: "2026-07-20",
         huella: huellaOf(7),
-        anteriorHuella: huellaOf(6),
+        anteriorHuella: huellaOf(4),
         fechaHoraHusoGenRegistro: "2026-07-20T18:20:30.000Z",
         numeroInstalacion: installation,
       },
@@ -411,15 +403,7 @@ describe("readFilingOverview", () => {
     const comparison = ["kind", "storedFingerprint", "storedSystem"];
     const lookup = ["invoice", "state", "fingerprint", "system"];
     const expected: Record<string, string[]> = {
-      "": [
-        "readAt",
-        "progress",
-        "cases",
-        "totalCases",
-        "heldWithoutCase",
-        "activeConflicts",
-        "missingHistory",
-      ],
+      "": ["readAt", "progress", "cases", "totalCases", "activeConflicts", "missingHistory"],
       ".missingHistory": ["notIssuedHere", "identityChanges"],
       ".progress": ["counts", "oldestWaitingGeneratedAt", "lastConfirmedAt"],
       ".progress.counts": [
@@ -440,7 +424,6 @@ describe("readFilingOverview", () => {
         "submission",
         "conflicts",
         "lookups",
-        "heldBehind",
         "cancelledNeverHeld",
         "receiptCredit",
         "receiptAndInvoiceHeld",

@@ -11,14 +11,8 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { isAppError } from "@waitron/shared";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { seedPendingEnvios } from "../test/drain-fixtures.js";
 import {
-  appendCancellation,
-  appendPendingAlta,
-  seedPendingEnvios,
-  seedSecondChain,
-} from "../test/drain-fixtures.js";
-import {
-  heldRecords,
   listFilingCases,
   openFilingCase,
   recordCaseEvent,
@@ -364,7 +358,7 @@ describe("listFilingCases", () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 2 });
     const [rejected, conflicted] = seeded.registroIds as [string, string];
     await setEstado(rejected, "rechazado");
-    await setEstado(conflicted, "detenido");
+    await setEstado(conflicted, "pendiente");
     const [resolvedCase, openCase] = await inTx(async (tx) => [
       await openFilingCase(tx, {
         registroId: rejected,
@@ -407,7 +401,7 @@ describe("listFilingCases", () => {
         status: "resolved",
         events: [note, resolution],
       },
-      { ...openCase, estado: "detenido", status: "open", events: [] },
+      { ...openCase, estado: "pendiente", status: "open", events: [] },
     ]);
   });
 
@@ -502,190 +496,6 @@ describe("listFilingCases", () => {
         case_resolution_action: "Accepted as filed",
         case_remedy_registro_id: null,
       },
-    ]);
-  });
-});
-
-describe("heldRecords", () => {
-  it("lists every held record with no case of its own, beside the nearest earlier held record's case on its chain", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 5 });
-    const [first, heldAfterFirst, second, heldAfterSecond, waiting] = seeded.registroIds as [
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
-    for (const id of [first, heldAfterFirst, second, heldAfterSecond]) {
-      await setEstado(id, "detenido");
-    }
-    // A later position than every case above, on ANOTHER chain: a lookup blind to the chain would
-    // pin this record to the first chain's latest case.
-    const otherChain = await seedSecondChain(suite.db, seeded, 10);
-    await setEstado(otherChain.registroId, "detenido");
-    const [firstCase, secondCase] = await inTx(async (tx) => [
-      await openFilingCase(tx, {
-        registroId: first,
-        cause: "fiscal.huella_divergente",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      }),
-      await openFilingCase(tx, {
-        registroId: second,
-        cause: "fiscal.duplicado_anulado",
-        evidence: EVIDENCE,
-        now: LATER,
-      }),
-    ]);
-
-    const held = await inTx((tx) => heldRecords(tx));
-
-    expect(held).toHaveLength(3);
-    expect(held).toEqual(
-      expect.arrayContaining([
-        { registroId: heldAfterFirst, caseRegistroId: firstCase.registroId },
-        { registroId: heldAfterSecond, caseRegistroId: secondCase.registroId },
-        { registroId: otherChain.registroId, caseRegistroId: null },
-      ]),
-    );
-    expect(held.map((record) => record.registroId)).not.toContain(waiting);
-  });
-
-  it("names the nearest earlier HELD record's case, not a later rejected record's", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const [conflict, rejected, held] = seeded.registroIds as [string, string, string];
-    await setEstado(conflict, "detenido");
-    await setEstado(rejected, "rechazado");
-    await setEstado(held, "detenido");
-    const conflictCase = await inTx(async (tx) => {
-      const opened = await openFilingCase(tx, {
-        registroId: conflict,
-        cause: "fiscal.huella_divergente",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      });
-      await openFilingCase(tx, {
-        registroId: rejected,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: LATER,
-      });
-      return opened;
-    });
-
-    const listed = await inTx((tx) => heldRecords(tx));
-
-    expect(listed).toEqual([{ registroId: held, caseRegistroId: conflictCase.registroId }]);
-  });
-
-  it("names a held cancellation's original's case, and the records held behind it the same case", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 2 });
-    const [original, unrelated] = seeded.registroIds as [string, string];
-    await setEstado(original, "detenido");
-    await setEstado(unrelated, "detenido");
-    const originalCase = await inTx(async (tx) => {
-      const opened = await openFilingCase(tx, {
-        registroId: original,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      });
-      await openFilingCase(tx, {
-        registroId: unrelated,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: LATER,
-      });
-      return opened;
-    });
-    const cancellation = await appendCancellation(suite.db, original, 3);
-    await setEstado(cancellation, "detenido");
-    const behind = await appendPendingAlta(suite.db, seeded, 4);
-    await setEstado(behind.registroId, "detenido");
-
-    const held = await inTx((tx) => heldRecords(tx));
-
-    expect(held).toEqual([
-      { registroId: cancellation, caseRegistroId: originalCase.registroId },
-      { registroId: behind.registroId, caseRegistroId: originalCase.registroId },
-    ]);
-  });
-
-  it("names the case of the rejected record immediately before a held record that nothing earlier holds, and the records held behind it the same case", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 4 });
-    const [earlierRefusal, lastRefusal, held, behind] = seeded.registroIds as [
-      string,
-      string,
-      string,
-      string,
-    ];
-    await setEstado(earlierRefusal, "rechazado");
-    await setEstado(lastRefusal, "rechazado");
-    await setEstado(held, "detenido");
-    await setEstado(behind, "detenido");
-    const lastRefusalCase = await inTx(async (tx) => {
-      await openFilingCase(tx, {
-        registroId: earlierRefusal,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      });
-      return openFilingCase(tx, {
-        registroId: lastRefusal,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: LATER,
-      });
-    });
-
-    const listed = await inTx((tx) => heldRecords(tx));
-
-    expect(listed).toEqual([
-      { registroId: held, caseRegistroId: lastRefusalCase.registroId },
-      { registroId: behind, caseRegistroId: lastRefusalCase.registroId },
-    ]);
-  });
-
-  it("names no case for a held record whose immediate predecessor was accepted, though a rejected record sits before that", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const [rejected, accepted, held] = seeded.registroIds as [string, string, string];
-    await setEstado(rejected, "rechazado");
-    await setEstado(accepted, "aceptado");
-    await setEstado(held, "detenido");
-    await inTx((tx) =>
-      openFilingCase(tx, {
-        registroId: rejected,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      }),
-    );
-
-    const listed = await inTx((tx) => heldRecords(tx));
-
-    expect(listed).toEqual([{ registroId: held, caseRegistroId: null }]);
-  });
-
-  it("names what an earlier held record names, even when the record immediately before is a rejected one", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const [heldFirst, rejected, heldLater] = seeded.registroIds as [string, string, string];
-    await setEstado(heldFirst, "detenido");
-    await setEstado(rejected, "rechazado");
-    await setEstado(heldLater, "detenido");
-    await inTx((tx) =>
-      openFilingCase(tx, {
-        registroId: rejected,
-        cause: "fiscal.registro_rechazado",
-        evidence: EVIDENCE,
-        now: OPENED_AT,
-      }),
-    );
-
-    const listed = await inTx((tx) => heldRecords(tx));
-
-    expect(listed).toEqual([
-      { registroId: heldFirst, caseRegistroId: null },
-      { registroId: heldLater, caseRegistroId: null },
     ]);
   });
 });

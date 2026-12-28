@@ -190,13 +190,11 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.state.aceptado": "Aceptados",
   "fiscal_filing.state.aceptado_con_errores": "Aceptados con erros",
   "fiscal_filing.state.rechazado": "Rexeitados",
-  "fiscal_filing.state.detenido": "Retidos",
   "fiscal_filing.state.retenido": "Apartados",
   "fiscal_filing.oldest_waiting": "O pendente máis antigo",
   "fiscal_filing.last_accepted": "Último aceptado",
   "fiscal_filing.none": "Ningún",
   "fiscal_filing.cases": "Casos de envío",
-  "fiscal_filing.held_without_case": "Retidos sen caso aberto ({count})",
   "fiscal_filing.warnings": "Advertencias",
   "fiscal_filing.warnings.none": "Non hai advertencias abertas.",
   "fiscal_filing.warnings.bounded":
@@ -206,7 +204,7 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A resposta da AEAT aos {sent} rexistros enviados xuntos tiña un número distinto de liñas ({lines}). Waitron non aplicou ningunha.",
   "fiscal_filing.warnings.reply.seen": "Detectado · {time}",
   "fiscal_filing.warnings.reply.now":
-    "Ao recibir esta resposta, Waitron deixou os rexistros pendentes de enviar de novo, agás os que xa estaban retidos, que seguiron retidos. O estado actual de cada rexistro figura en «Detalles técnicos».",
+    "Ao recibir esta resposta, Waitron deixou os rexistros pendentes de enviar de novo. O estado actual de cada rexistro figura en «Detalles técnicos».",
   "fiscal_filing.warnings.reply.csv": "Código seguro de verificación (CSV)",
   "fiscal_filing.warnings.reply.sent": "Rexistros enviados",
   "fiscal_filing.warnings.reply.lines": "Liñas da AEAT",
@@ -246,7 +244,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.column.invoice": "Factura",
   "fiscal_filing.column.reason": "Motivo",
   "fiscal_filing.column.code": "Código da AEAT",
-  "fiscal_filing.column.held": "Retidos detrás",
   "fiscal_filing.view": "Abre o caso",
   "fiscal_filing.close": "Pecha",
   "fiscal_filing.put_right.heading": "Corrixe a descrición",
@@ -284,10 +281,8 @@ export const gl: Record<AeatCertificateKey, string> = {
     "O servidor non pode asignar agora unha data á substitución. Non se pode enviar nada.",
   "fiscal_filing.put_right.replace.undated_full":
     "O servidor non pode asignar agora unha data á substitución. Non se pode enviar nada.",
-  "fiscal_filing.put_right.replace.order":
-    "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A factura rexeitada non cambia.",
-  "fiscal_filing.put_right.replace.order_correction":
-    "Enviarase á AEAT despois das facturas anteriores que Waitron teña retidas. A rectificación rexeitada non cambia.",
+  "fiscal_filing.put_right.replace.order": "A factura rexeitada non cambia.",
+  "fiscal_filing.put_right.replace.order_correction": "A rectificación rexeitada non cambia.",
   "fiscal_filing.put_right.replace.day_differs":
     "A data do servidor, {server}, non coincide coa data do local segundo o reloxo deste dispositivo, {device}.",
   "fiscal_filing.put_right.replace.send": "Envía a substitución",
@@ -374,8 +369,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cause.fiscal.anulacion_retenida": "Anulación apartada",
   "fiscal_filing.cause.fiscal.huella_divergente": "A AEAT ten un rexistro distinto",
   "fiscal_filing.cause.fiscal.duplicado_anulado": "Anulada na AEAT",
-  "fiscal_filing.now.fiscal.registro_rechazado":
-    "Os rexistros posteriores seguen a enviarse. Tras tres rexeitamentos seguidos co mesmo código por un motivo distinto dunha data futura, retéñense os rexistros posteriores e téntase enviar de novo o primeiro cada hora.",
+  "fiscal_filing.now.fiscal.registro_rechazado": "Os rexistros posteriores seguen a enviarse.",
   "fiscal_filing.now.fiscal.aceptado_con_errores":
     "A AEAT gardou este rexistro e considérao aceptado co erro indicado arriba.",
   "fiscal_filing.now.fiscal.anulacion_retenida":
@@ -405,7 +399,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.record_state.aceptado": "A AEAT aceptouno.",
   "fiscal_filing.record_state.aceptado_con_errores": "A AEAT aceptouno e sinalou un erro.",
   "fiscal_filing.record_state.rechazado": "A AEAT rexeitouno.",
-  "fiscal_filing.record_state.detenido": "Retido. Polo de agora non se envía.",
   "fiscal_filing.record_state.retenido": "Apartado. Non se envía.",
   "fiscal_filing.detail.recorded": "Rexistrado",
   "fiscal_filing.technical": "Detalles técnicos",

@@ -92,8 +92,6 @@ export interface FilingCaseView {
   } | null;
   conflicts: ConflictObservationView[];
   lookups: LookupObservationView[];
-  /** How many held records name this case as the one holding them. */
-  heldBehind: number;
   /** The record's sale was cancelled in Waitron, and AEAT refused every version of its invoice
    * this box holds, each with a code and none as a duplicate (3000): AEAT never held that invoice.
    * The page's "nothing to fix" for it holds only while the `release-held-cancellation` remedy is
@@ -159,7 +157,6 @@ export interface FilingOverview {
   /** The newest open cases first, at most the read's limit. */
   cases: FilingCaseView[];
   totalCases: number;
-  heldWithoutCase: number;
   activeConflicts: ActiveConflictView[];
   /** Scoped to the venue's taxpayer and this database's environment; empty when either is unset. */
   missingHistory: MissingHistory;

@@ -27,7 +27,7 @@ import { staticResolver } from "../test/write-path-fixtures.js";
 import type { DrainClient } from "./aeat-transport.js";
 import { markCertificateRefused } from "./certificate-refusal.js";
 import { DEFAULT_SKIP_RETRY_MS, backoffMs, drain, type DrainDeps } from "./drain.js";
-import { heldRecords, listFilingCases, recordCaseEvent } from "./filing-cases.js";
+import { listFilingCases, recordCaseEvent } from "./filing-cases.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import "./errors.js";
 
@@ -214,7 +214,6 @@ describe("drain — records behind three refusals with one code, one of them una
       await drain(deps(wire.client), new Date(FIRST.getTime() + backoffMs(1)));
 
       expect(wire.sent).toEqual([[unreadable]]);
-      expect((await envioOf(unreadable)).estado).not.toBe("detenido");
     });
 
     it("sends again, at its retry, a record whose line in the reply carries another reference", async () => {
@@ -230,7 +229,6 @@ describe("drain — records behind three refusals with one code, one of them una
       await drain(deps(wire.client), new Date(FIRST.getTime() + backoffMs(1)));
 
       expect(wire.sent).toEqual([[unanswered]]);
-      expect((await envioOf(unanswered)).estado).not.toBe("detenido");
     });
   });
 
@@ -640,7 +638,6 @@ describe("drain — the records around a conflict", () => {
     expect(result.recordsHalted).toBe(0);
     const [opened] = await cases();
     expect(opened).toMatchObject({ registroId: conflicting, cause: "fiscal.huella_divergente" });
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([]);
   });
 
   it("sends a record of the conflict's envío whose status was unreadable again once its retry is due", async () => {
@@ -661,7 +658,6 @@ describe("drain — the records around a conflict", () => {
     expect(wire.sent).toEqual([[unreadable]]);
     expect(await envioOf(unreadable!)).toMatchObject({ estado: "aceptado" });
     expect(result.recordsHalted).toBe(0);
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([]);
   });
 });
 
@@ -773,7 +769,6 @@ describe("drain — a cancellation whose original was not accepted", () => {
       "fiscal.anulacion_retenida",
       "fiscal.registro_rechazado",
     ]);
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([]);
   });
 
   it("sets aside a cancellation of an original refused for a conflict, without sending it", async () => {
@@ -1138,7 +1133,6 @@ describe("drain — a cancellation answered Anulada whose lookup finds nothing",
     await drain(deps(wire.client), new Date(SECOND.getTime() + 30_000));
     expect(wire.sent).toEqual([[cancellation]]);
     expect(await envioOf(later.registroId)).toMatchObject({ estado: "pendiente" });
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([]);
   });
 });
 

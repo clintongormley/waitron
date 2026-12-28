@@ -7,7 +7,7 @@ import type {
   ConflictEvidence,
   LookupConflictEvidence,
 } from "./conflict-types.js";
-import { heldRecords, openFilingCases } from "./filing-cases.js";
+import { openFilingCases } from "./filing-cases.js";
 import { lookupConflicts, observedConflicts } from "./history.js";
 import type {
   ComparisonView,
@@ -41,16 +41,9 @@ export async function readFilingOverview(
   const { cases, total, recordIds: listed } = await openFilingCases(tx, scope.limit);
   const conflictRows = await observedConflicts(tx, listed);
   const lookupRows = await lookupConflicts(tx, listed);
-  const held = await heldRecords(tx);
   const active = scope.nodeId === null ? [] : await readActiveConflicts(tx, scope.nodeId);
   const missingHistory = await readMissingHistory(tx);
 
-  const heldByCase = new Map<string, number>();
-  let heldWithoutCase = 0;
-  for (const { caseRegistroId } of held) {
-    if (caseRegistroId === null) heldWithoutCase += 1;
-    else heldByCase.set(caseRegistroId, (heldByCase.get(caseRegistroId) ?? 0) + 1);
-  }
   const conflictsByRecord = groupBy(conflictRows, (row) => row.registroId);
   const lookupsByRecord = groupBy(lookupRows, (row) => row.registroId);
 
@@ -84,7 +77,6 @@ export async function readFilingOverview(
         recordedAt: row.recordedAt.toISOString(),
         ...lookupEvidence(row.evidence),
       })),
-      heldBehind: heldByCase.get(found.registroId) ?? 0,
       cancelledNeverHeld: found.cancelledNeverHeld,
       receiptCredit: found.receiptCredit,
       receiptAndInvoiceHeld: found.receiptAndInvoiceHeld,
@@ -97,7 +89,6 @@ export async function readFilingOverview(
       madeFromReceipt: found.madeFromReceipt,
     })),
     totalCases: total,
-    heldWithoutCase,
     activeConflicts: active.map((conflict) => ({
       ...(conflict.registroId === undefined
         ? { source: "series", registroId: null }

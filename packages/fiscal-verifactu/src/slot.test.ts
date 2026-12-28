@@ -378,13 +378,13 @@ describe("the fiscal readiness rejection reader", () => {
 
   it("returns saved rejection details without changing fiscal records or other outcomes", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const [rejected, halted, pending] = seeded.registroIds;
+    const [rejected, setAside, pending] = seeded.registroIds;
     await withTransaction(suite.db, async (tx) => {
       await tx.execute(
         sql`update verifactu_submissions set estado = 'rechazado', codigo_error = '1161', mensaje_error = 'Importe total incorrecto' where registro_id = ${rejected}`,
       );
       await tx.execute(
-        sql`update verifactu_submissions set estado = 'detenido' where registro_id = ${halted}`,
+        sql`update verifactu_submissions set estado = 'retenido' where registro_id = ${setAside}`,
       );
       await tx.execute(
         sql`update verifactu_submissions set codigo_error = '999', mensaje_error = 'Retry later' where registro_id = ${pending}`,

@@ -6,13 +6,12 @@ import type { EnvioState } from "../filing-states.js";
 import { minute } from "./dates.js";
 import { t } from "./strings.js";
 
-const STATES: readonly EnvioState[] = [
+const STATES: readonly Exclude<EnvioState, "detenido">[] = [
   "pendiente",
   "enviando",
   "aceptado",
   "aceptado_con_errores",
   "rechazado",
-  "detenido",
   "retenido",
 ];
 

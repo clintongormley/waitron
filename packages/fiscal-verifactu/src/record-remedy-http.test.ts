@@ -382,7 +382,7 @@ it.each(
   expect(await snapshot()).toEqual(before);
 });
 
-it.each(["rechazado", "pendiente", "enviando", "detenido", "aceptado", "retenido"])(
+it.each(["rechazado", "pendiente", "enviando", "aceptado", "retenido"])(
   "refuses outcome %s for an accepted-with-errors decision",
   async (estado) => {
     const decision = await acceptedDescriptionDecision();
@@ -788,7 +788,7 @@ it("keeps the invoice's original date when generation moves to another local day
   });
 });
 
-it.each(["aceptado_con_errores", "pendiente", "enviando", "detenido", "aceptado"])(
+it.each(["aceptado_con_errores", "pendiente", "enviando", "aceptado"])(
   "refuses outcome %s on the rejected-description adapter",
   async (estado) => {
     await suite.db

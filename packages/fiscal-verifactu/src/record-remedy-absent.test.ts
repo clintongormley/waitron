@@ -218,7 +218,7 @@ it("serialises simultaneous retries into one saved result", async () => {
   expect((await snapshot()).cases[0]!.events).toHaveLength(1);
 });
 
-it.each(["pendiente", "enviando", "detenido", "retenido", "aceptado", "aceptado_con_errores"])(
+it.each(["pendiente", "enviando", "retenido", "aceptado", "aceptado_con_errores"])(
   "refuses the original outcome %s rather than choosing a cancellation",
   async (estado) => {
     await suite.db

@@ -31,7 +31,6 @@ const EMPTY = overview({
   cases: [],
   totalCases: 0,
   activeConflicts: [],
-  heldWithoutCase: 0,
   missingHistory: { notIssuedHere: [], identityChanges: [] },
   warnings: { replyMismatches: [], recordWarnings: [], total: 0 },
 });

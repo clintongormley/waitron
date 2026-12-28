@@ -507,7 +507,7 @@ describe("resetInFlightClaims — the restart reset (topology design §5.2)", ()
     ]);
   });
 
-  it("leaves pendiente, aceptado and detenido rows alone", async () => {
+  it("leaves pendiente, aceptado and retenido rows alone", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 3 });
     const [, second, third] = seeded.registroIds;
     await withTransaction(suite.db, async (tx) => {
@@ -515,11 +515,11 @@ describe("resetInFlightClaims — the restart reset (topology design §5.2)", ()
         sql`update verifactu_submissions set estado = 'aceptado' where registro_id = ${second}`,
       );
       await tx.execute(
-        sql`update verifactu_submissions set estado = 'detenido' where registro_id = ${third}`,
+        sql`update verifactu_submissions set estado = 'retenido' where registro_id = ${third}`,
       );
     });
     const before = await stateOf(seeded);
-    expect(before.map((row) => row.estado).sort()).toEqual(["aceptado", "detenido", "pendiente"]);
+    expect(before.map((row) => row.estado).sort()).toEqual(["aceptado", "pendiente", "retenido"]);
 
     await resetInFlightClaims(suite.db, now);
 
@@ -717,7 +717,7 @@ describe("drain — error 3000: Route A + Route B resolution", () => {
     aeat = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z"), tiempoEsperaInicial: 5 });
   });
 
-  it("TEETH: a 3000 whose RegistroDuplicado is Correcta resolves to aceptado, not rechazado/detenido", async () => {
+  it("TEETH: a 3000 whose RegistroDuplicado is Correcta resolves to aceptado, not rechazado", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 1 });
     const deps = drainDeps(staticResolver(aeat.client()));
     await drain(deps, new Date("2026-07-21T00:01:00Z")); // stores it — AEAT now genuinely holds "Correcta"

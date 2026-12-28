@@ -563,9 +563,6 @@ export class FiscalFilingScreen extends LitElement {
       dd li span {
         display: block;
       }
-      .held {
-        margin-top: var(--wt-space-3);
-      }
       h3 {
         margin: var(--wt-space-4) 0 var(--wt-space-2);
         font-size: var(--wt-font-size-sm);
@@ -1272,13 +1269,6 @@ export class FiscalFilingScreen extends LitElement {
         label: t("fiscal_filing.column.code"),
         cell: (row) => (row.evidence.codigo === null ? "—" : String(row.evidence.codigo)),
       },
-      {
-        key: "held",
-        choosable: "shown",
-        label: t("fiscal_filing.column.held"),
-        numeric: true,
-        cell: (row) => count(row.heldBehind),
-      },
       rowLinkColumn(t("fiscal_filing.view")),
     ];
   }
@@ -1477,13 +1467,6 @@ export class FiscalFilingScreen extends LitElement {
         <h2>${t("fiscal_filing.cases")}</h2>
         ${this.#cases(overview)}
       </section>
-      ${
-        overview.heldWithoutCase === 0
-          ? nothing
-          : html`<p class="held" data-test="held-without-case">
-              ${t("fiscal_filing.held_without_case", { count: count(overview.heldWithoutCase) })}
-            </p>`
-      }
       ${warnings(overview.warnings)} ${missingHistory(overview.missingHistory)}`;
   }
 }

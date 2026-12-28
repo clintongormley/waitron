@@ -12,10 +12,7 @@ import {
 } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import {
-  heldFromSending,
-  refusedByAeat,
-} from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackLine, GiveBackView } from "./give-back-read.js";
@@ -449,8 +446,6 @@ describe("links of a corrective given back over two payments", () => {
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 1000 },
     ]);
-    expect(await shown(saleId, "18.00")).toEqual({ left: "8.00", owed: "8.00", back: "10.00" });
-    await inTx(venue, (tx) => heldFromSending(tx, saleId));
     expect(await shown(saleId, "18.00")).toEqual({ left: "8.00", owed: "8.00", back: "10.00" });
   });
 

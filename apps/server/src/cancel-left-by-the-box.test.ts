@@ -206,7 +206,6 @@ describe("cancelling a bill the box left unpaid", () => {
     ["waiting to be sent", aeat.waitingToBeSent],
     ["refused", (db: never, id: string) => aeat.refusedByAeat(db, id, "1100")],
     ["refused as in the future", (db: never, id: string) => aeat.refusedByAeat(db, id)],
-    ["held behind a refused one", aeat.heldFromSending],
     ["accepted", aeat.acceptedByAeat],
   ] as const)("credits what is left while the box's correction is %s", async (_name, leave) => {
     const bill = await closedByTheBox(printed(withHeld));
