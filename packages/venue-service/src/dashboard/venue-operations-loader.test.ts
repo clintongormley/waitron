@@ -46,6 +46,7 @@ async function mount(path = "/venue-operations", initial = model()) {
   setLocale("en");
   let value = initial;
   let failRead = false;
+  let hoursError: unknown;
   let failWrite = false;
   let pendingRead: Promise<VenueServiceView> | undefined;
   let pendingSave: Promise<VenueServiceView> | undefined;
@@ -61,6 +62,7 @@ async function mount(path = "/venue-operations", initial = model()) {
         }
         return url.endsWith("/settings") ? structuredClone(value) : { id: "new" };
       }
+      if (url.endsWith("/opening-hours") && hoursError) throw hoursError;
       if (url === "/management-api/venue-service") {
         if (pendingRead) {
           const pending = pendingRead;
@@ -97,6 +99,10 @@ async function mount(path = "/venue-operations", initial = model()) {
     liveData,
     value: (next: VenueServiceView) => {
       value = next;
+    },
+    failHours: (error: unknown) => {
+      hoursError = error;
+      loader.api.openingHours.rereadWatches();
     },
     readFailure: (failed: boolean) => {
       failRead = failed;
@@ -730,4 +736,36 @@ it("a department save answered after leaving reaches its shell without restartin
       () => second.shadowRoot?.querySelector("venue-departments-shell")?.model.departments[0]!.name,
     )
     .toBe("Restaurant revised");
+});
+
+it("combines failed hours and department reads in one retry", async () => {
+  const { shell, failHours, readFailure, request, liveData } = await mount();
+  const root = shell.shadowRoot!;
+  const list = root.querySelector("departments-list")!.shadowRoot!;
+  const buttons = () => [
+    ...root.querySelectorAll("[data-first-read-retry]"),
+    ...list.querySelectorAll("[data-first-read-retry]"),
+  ];
+  failHours(new Error("offline"));
+  await expect.poll(() => buttons().length).toBe(1);
+  expect(
+    (root.querySelector("[role=alert]") ?? list.querySelector("[role=alert]"))?.textContent?.trim(),
+  ).toBe("Opening hours could not be loaded.");
+  failHours({ code: "connection.failed" });
+  readFailure(true);
+  await invalidate(liveData, request);
+  await expect.poll(() => shell.readFailure).not.toBeNull();
+  expect(buttons()).toHaveLength(1);
+  expect(root.querySelector("[role=alert]")?.textContent).toContain("Can't reach the box.");
+  readFailure(false);
+  request.mockClear();
+  (buttons()[0] as HTMLElement).click();
+  await expect
+    .poll(() => request.mock.calls.map(([url]) => url))
+    .toEqual(
+      expect.arrayContaining([
+        "/management-api/venue-service",
+        "/management-api/venue-service/opening-hours",
+      ]),
+    );
 });

@@ -12,6 +12,7 @@ afterEach(() => {
 
 it.each([
   ["details", 390, "en-GB"],
+  ["receipt", 844, "en-GB"],
   ["service", 390, "en-GB"],
   ["receipt", 390, "en-GB"],
   ["transfers", 390, "en-GB"],
@@ -23,7 +24,7 @@ it.each([
   await page.viewport(width, 844);
   const { app, department, editor } = await mountReceiptTab({
     locale,
-    zones: Array.from({ length: 6 }, (_, i) => ({
+    zones: Array.from({ length: 12 }, (_, i) => ({
       id: "z" + i,
       name: "Zone " + i,
       departmentId: "bar",
@@ -64,7 +65,30 @@ it.each([
   }
   body.scrollTop = 0;
   const save = controls[1]!.getBoundingClientRect();
-  expect(department.shadowRoot!.elementFromPoint(save.right - 17, save.top + 12)).toBe(controls[1]);
+  expect(actions.getBoundingClientRect().right).toBeCloseTo(
+    department.getBoundingClientRect().right,
+    0,
+  );
+  if (tab === "details") {
+    const table = form
+      .shadowRoot!.querySelector("departments-list")!
+      .shadowRoot!.querySelector("wt-data-table")!;
+    const menus = [...table.shadowRoot!.querySelectorAll("wt-row-actions")];
+    const target = menus.find((menu) => {
+      const rect = menu.getBoundingClientRect();
+      return rect.top >= save.top && rect.left < save.right;
+    })!;
+    const box = target.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    body.scrollTop = box.top - save.top;
+    const y = target.getBoundingClientRect().top + 12;
+    expect(department.shadowRoot!.elementFromPoint(x, y)).toBe(controls[1]);
+    body.scrollTop = box.top - body.getBoundingClientRect().top;
+    expect(form.shadowRoot!.elementFromPoint(x, target.getBoundingClientRect().top + 12)).toBe(
+      tabs,
+    );
+    body.scrollTop = 0;
+  }
   const before = actions.getBoundingClientRect().top;
   const contentBefore = filler.getBoundingClientRect().top;
   body.scrollTop = 400;

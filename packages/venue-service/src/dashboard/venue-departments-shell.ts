@@ -1,8 +1,14 @@
 import { RetryFocus } from "./retry-focus.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
-import { type DashboardPanelRenderer } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  readFailure,
+  panelReadFailure,
+  type DashboardPanelRenderer,
+} from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cache } from "lit/directives/cache.js";
@@ -17,8 +23,7 @@ import {
 import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./client.js";
 import { t } from "./strings.js";
 import { closeLinkedPainter } from "./opening-hours-paths.js";
-import { venueReadPanel } from "./departments-list.js";
-export { venueReadPanel };
+import "./departments-list.js";
 import "./department-page.js";
 import {
   offeredDepartmentTabs,
@@ -42,6 +47,24 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
     : view === "service" || view === "tables" || view === "transfers" || view === "receipt"
       ? view
       : undefined;
+
+export function venueReadPanel(
+  failure: { error: unknown } | null,
+  retry: () => void,
+  hours?: { error: unknown } | null,
+) {
+  const panel = panelReadFailure(
+    failure ? readFailure(failure.error, t("venue.load_error"), "") : undefined,
+    hours ? readFailure(hours.error, t("opening.load_error"), "") : undefined,
+  );
+  if (!panel) return nothing;
+  return firstReadNotice(
+    panel.unreachable ? "unreachable" : { failed: panel.message },
+    readStateCopy(currentLocale()),
+    retry,
+    true,
+  );
+}
 
 @customElement("venue-departments-shell")
 export class VenueDepartmentsShell extends LitElement {
@@ -82,6 +105,7 @@ export class VenueDepartmentsShell extends LitElement {
   @property({ attribute: false }) readFailure: { error: unknown } | null = null;
   @property({ attribute: false }) retry!: () => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
+  @state() private hoursError: { error: unknown } | null = null;
   @state() private missing?: "department" | "zone";
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = undefined;
@@ -316,8 +340,6 @@ export class VenueDepartmentsShell extends LitElement {
     const root = opener?.getRootNode();
     const zoneId = root instanceof ShadowRoot ? root.host.getAttribute("data-zone-id") : null;
     const sameRow = zoneId === null || (dialog && "row" in dialog && zoneId === dialog.row.id);
-    if (dialog?.kind === "delete-zone" && this.departmentId && (!opener?.isConnected || !sameRow))
-      return this.#restoreFocus(undefined, false, this.departmentId);
     const target =
       opener?.isConnected && sameRow
         ? opener
@@ -400,9 +422,10 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#closeDialog();
     const refreshed = await this.#refresh(generation);
     if (refreshed && this.#current(generation) && location.pathname === path) {
-      if (dialog?.kind === "add-department" && event.detail.departmentId)
+      if (dialog?.kind === "add-department" && event.detail.departmentId) {
         await this.#navigate({ department: event.detail.departmentId, view: null, zone: null });
-      else if (event.detail.zoneId && this.departmentId && this.view === "zones") {
+        focusPath = location.pathname;
+      } else if (event.detail.zoneId && this.departmentId && this.view === "zones") {
         const zone = this.model.zones.find(
           (row) => row.id === event.detail.zoneId && row.departmentId === this.departmentId,
         );
@@ -415,8 +438,12 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.#current(generation)) {
       this.busy = false;
       await this.updateComplete;
-      if (this.#current(generation) && location.pathname === focusPath)
-        await this.#returnFocus(opener, dialog);
+      if (!this.#current(generation) || location.pathname !== focusPath) return;
+      if (dialog?.kind === "add-department" && event.detail.departmentId === this.departmentId)
+        await this.#focusDepartment(this.departmentId);
+      else if (dialog?.kind === "delete-zone" && this.departmentId)
+        await this.#restoreFocus(undefined, false, this.departmentId);
+      else await this.#returnFocus(opener, dialog);
     }
   }
   readonly #url = new UrlStateController(this, () => this.#restore(), {
@@ -480,9 +507,12 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#navigate({ department: id, view: null, zone: null });
     if (this.#current(generation) && this.departmentId === id && tabOf(this.view)) {
       this.#editorOrigin = { kind: "department", id, row: !!opener };
-      const heading = await this.listHeading();
-      if (heading && this.departmentId === id) focusAsHeading(heading);
+      await this.#focusDepartment(id);
     }
+  }
+  async #focusDepartment(id: string) {
+    const heading = await this.listHeading();
+    if (heading && this.departmentId === id) focusAsHeading(heading);
   }
   async #openZone(event: CustomEvent<{ zoneId: string; opener?: HTMLElement }>) {
     event.stopPropagation();
@@ -620,13 +650,25 @@ export class VenueDepartmentsShell extends LitElement {
     if (!this.model) return nothing;
     const department = this.#openDepartment();
     const zone = this.#openZoneModel();
-    const notice = venueReadPanel(this.loadError ?? this.readFailure, this.retry);
     const onPage = department && this.view !== "zones";
+    const failure = this.loadError ?? this.readFailure;
+    const hours = onPage ? null : this.hoursError;
+    const notice = venueReadPanel(
+      failure,
+      () => {
+        if (hours) this.api.openingHours.rereadWatches();
+        if (failure) void this.retry();
+      },
+      hours,
+    );
     // Detach the list while editing, retaining the sorted rows and their focus targets.
     const list = onPage
       ? nothing
       : html`<departments-list
           .api=${this.api}
+          .hoursFailure=${(failure: { error: unknown } | null) => {
+            this.hoursError = failure;
+          }}
           .model=${this.model}
           .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
           @open-department=${this.#open}

@@ -10,10 +10,7 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import { createLabelComparator, formatAbsoluteDate } from "@waitron/shared";
-import { RetryFocus } from "./retry-focus.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale, readFailure, tableNoMatches } from "@waitron/dashboard-kit";
+import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { type TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -29,17 +26,6 @@ import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { zonePath } from "./zone-paths.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
-
-export function venueReadPanel(failure: { error: unknown } | null, retry: () => void) {
-  if (!failure) return nothing;
-  const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
-  return firstReadNotice(
-    unreachable ? "unreachable" : { failed: message },
-    readStateCopy(currentLocale()),
-    retry,
-    true,
-  );
-}
 
 export type DepartmentZoneRow =
   | ({ kind: "department"; zoneNames: string | null } & Department)
@@ -80,9 +66,10 @@ function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_da
 export class DepartmentsList extends LitElement {
   static override styles = [
     baseStyles,
-    firstReadNoticeStyles,
+
     css`
       :host {
+        isolation: isolate;
         display: block;
         min-width: 0;
       }
@@ -196,11 +183,7 @@ export class DepartmentsList extends LitElement {
   ];
   @property({ attribute: false }) api?: VenueServiceApi;
   @state() private hours?: OpeningHoursModel;
-  @state() private hoursFailure: { error: unknown } | null = null;
-  constructor() {
-    super();
-    new RetryFocus(this, "h2");
-  }
+  @property({ attribute: false }) hoursFailure?: (failure: { error: unknown } | null) => void;
   #detachHours?: () => void;
   override connectedCallback() {
     super.connectedCallback();
@@ -210,7 +193,7 @@ export class DepartmentsList extends LitElement {
     this.#detachHours?.();
     this.#detachHours = undefined;
     this.hours = undefined;
-    this.hoursFailure = null;
+    this.hoursFailure?.(null);
     super.disconnectedCallback();
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
@@ -218,19 +201,19 @@ export class DepartmentsList extends LitElement {
       this.#detachHours?.();
       this.#detachHours = undefined;
       this.hours = undefined;
-      this.hoursFailure = null;
+      this.hoursFailure?.(null);
     }
     if (this.isConnected && !this.#detachHours)
       this.#detachHours = this.api?.openingHours?.watchOpeningHours(
         (hours) => {
           this.hours = hours;
-          this.hoursFailure = null;
+          this.hoursFailure?.(null);
         },
         (error) => {
-          this.hoursFailure = { error };
+          this.hoursFailure?.({ error });
         },
         () => {
-          this.hoursFailure = null;
+          this.hoursFailure?.(null);
         },
       );
   }
@@ -459,7 +442,6 @@ export class DepartmentsList extends LitElement {
         >
       </div>
       <slot></slot>
-      ${venueReadPanel(this.hoursFailure, () => this.api!.openingHours.rereadWatches())}
       ${model.readiness.some((issue) => issue.code === "venue.default_station_missing") ? html`<p class="issue" data-test="default-station-missing">${t("venue.readiness.default_station_missing")} <a href="/prep-stations">${t("nav.prep_stations")}</a></p>` : nothing}
       ${model.readiness.map((issue) =>
         issue.code === "special_day.date_shared"

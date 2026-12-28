@@ -217,14 +217,11 @@ describe("department list", () => {
       await expect.poll(text).toContain("Lunch until 16:00");
       read.mockRejectedValueOnce(new Error("offline"));
       await vi.advanceTimersByTimeAsync(60_000);
-      const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
-      expect(retry()).not.toBeNull();
       expect(text()).toContain("Lunch until 16:00");
       department.runningPeriodId = null;
       delete department.runningPeriodEndsAt;
-      retry()!.click();
+      el.api.openingHours.rereadWatches();
       await expect.poll(text).toContain("Closed now");
-      expect(retry()).toBeNull();
       expect(text()).not.toContain("Lunch");
       hours.clockReadable = false;
       await vi.advanceTimersByTimeAsync(60_000);
@@ -707,9 +704,9 @@ describe("department list", () => {
       })),
     });
     const menu = find(el, 'wt-row-actions[data-zone-id="z1"]')!;
-    expect(menu.querySelector('[data-test="edit-zone-z1"]')).not.toBeNull();
-    expect(menu.querySelector('[data-test="delete-zone-z1"]')).not.toBeNull();
-    expect(menu.querySelector('[data-test="move-to-department-z1"]')).toBeNull();
+    expect(
+      [...menu.querySelectorAll<HTMLElement>("[data-test]")].map((item) => item.dataset.test),
+    ).toEqual(["edit-zone-z1", "delete-zone-z1"]);
   });
 
   it("lists unassigned zones by name with their own assignment actions", async () => {

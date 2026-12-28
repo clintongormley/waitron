@@ -16,6 +16,7 @@ export class DepartmentPage extends LitElement {
     parentLinkStyles,
     css`
       :host {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         --wt-field-max-width: var(--wt-form-max-width);
@@ -30,7 +31,9 @@ export class DepartmentPage extends LitElement {
       }
       wt-form-actions {
         flex: none;
-        max-inline-size: var(--wt-field-max-width);
+      }
+      wt-form-actions > wt-button:not([slot]) {
+        margin-inline-end: max(0px, 100cqi - var(--wt-field-max-width));
       }
     `,
   ];

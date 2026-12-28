@@ -189,6 +189,11 @@ it("Add saves once, closes, refreshes passively and opens the created department
   const el = await dialogs(shell);
   await saveName(el, " Brunch ");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/new");
+  await expect
+    .poll(
+      () => shell.shadowRoot!.querySelector("department-page")?.shadowRoot?.activeElement?.tagName,
+    )
+    .toBe("H1");
   expect(el.dialog).toBeUndefined();
   expect(shell.model.departments.find((row) => row.id === "new")!.name).toBe("Brunch");
   expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(1);
