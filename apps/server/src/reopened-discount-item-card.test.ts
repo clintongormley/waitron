@@ -110,6 +110,26 @@ async function reopenedWithTenOff() {
   return bill;
 }
 
+it("refunds the original payment after removing the discount and collecting the difference", async () => {
+  const bill = await reopenedWithTenOff();
+  await steps.removeDiscounts(bill);
+  expect(await steps.payRest(bill)).toBe("3.85");
+  const { saleId } = await balanceOf(bill.tabId);
+
+  await steps.giveBack(saleId!, "34.65");
+
+  expect(ledger()).toEqual({
+    kept: "3.85",
+    bills: [
+      {
+        status: "settled",
+        charged: { 10: "35.00", 21: "3.50" },
+        filed: { 10: "3.50", 21: "0.35" },
+      },
+    ],
+  });
+});
+
 /** Pays for the bill's Paella on the reader, which gives no answer yet or declines the card at once. */
 async function payPaella(bill: Bill, answer: "attempting" | "declined" = "attempting") {
   const lineId = await specLineId(corrected.spec, bill.tabId, "Paella");
