@@ -7,6 +7,29 @@ export const boxStatusStyles = css`
     container-type: inline-size;
     color: var(--wt-color-text);
   }
+  .station-tabs [slot^="leading-"] {
+    margin-inline-end: var(--wt-space-1);
+  }
+  .station-tabs::part(tab-actions) {
+    padding-inline: 0;
+  }
+  .station-dot {
+    border-radius: var(--wt-radius-full);
+    inline-size: var(--wt-space-2);
+    block-size: var(--wt-space-2);
+    background: var(--wt-color-success);
+  }
+  .station-tabs .tab-dot-slot .station-dot.age-overdue {
+    background: var(--wt-color-warning);
+  }
+  .station-tabs[data-kept] .tab-dot-slot {
+    filter: grayscale(1);
+  }
+  @container (max-width: 480px) {
+    .station-tabs::part(tab) {
+      padding-inline: var(--wt-space-2);
+    }
+  }
   .title {
     margin: 0 0 var(--wt-space-2);
   }
@@ -24,10 +47,11 @@ export const boxStatusStyles = css`
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 3fr) auto;
     gap: var(--wt-space-2);
   }
-  .rows > li {
+  .rows > li,
+  .box-network {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: subgrid;
+    grid-template-columns: var(--wt-space-3) 13rem minmax(0, 1fr) auto;
     grid-template-areas: "dot name words actions";
     gap: var(--wt-space-3);
     align-items: start;
@@ -91,7 +115,9 @@ export const boxStatusStyles = css`
     .rows {
       grid-template-columns: auto minmax(0, 1fr);
     }
-    .rows > li {
+    .rows > li,
+    .box-network {
+      grid-template-columns: var(--wt-space-3) minmax(0, 1fr);
       grid-template-areas:
         "dot name"
         ". words"
@@ -140,7 +166,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .health:has(.read-kept > [data-first-read-failed]) > :not(.kept-rows, .load-error) {
+  .health:has(.read-kept > [data-first-read-failed]) > .legend {
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,
@@ -148,27 +174,29 @@ export const boxStatusStyles = css`
   .box-restart {
     margin: 0 0 var(--wt-space-4);
   }
-  .box-restart > p {
-    margin: 0 0 var(--wt-space-2);
-    overflow-wrap: anywhere;
+  .power {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
   }
-  .box-network {
+  .power h2 {
+    ${visuallyHiddenStyles}
+  }
+  .power .box-restart {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2) var(--wt-space-1);
+  }
+  .box-restart[data-stopping] {
     padding: var(--wt-space-3);
     background: var(--wt-color-surface);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
   }
-  .box-network dl {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--wt-space-2) var(--wt-space-3);
-  }
-  .box-network dd {
-    margin: 0;
+  .box-restart > p {
+    margin: 0 0 var(--wt-space-2);
     overflow-wrap: anywhere;
-  }
-  .box-network dt {
-    font-weight: var(--wt-font-weight-bold);
   }
   .words a,
   .box-network a,

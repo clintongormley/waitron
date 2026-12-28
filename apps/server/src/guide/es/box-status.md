@@ -6,6 +6,8 @@ disco. También es donde se libera espacio cuando el disco del servidor se llena
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
 
+Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la última oferta y configurar las actualizaciones automáticas. El punto de cada pestaña indica el problema más urgente.
+
 ## Abre la página {#open}
 
 En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo o imprimir desde el navegador. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Las impresoras de Waitron siguen imprimiendo como siempre.
@@ -66,7 +68,7 @@ Cada parte tiene una fila con un punto de color:
 Cada fila muestra los avisos de esa parte. Las filas **Copia continua**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
 que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
-para esa página. Los avisos que no corresponden a ninguna fila se cuentan bajo las filas, junto a
+para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
 **Ver todos los avisos**.
 
 En **Hacienda**, selecciona **caso** donde aparezca en una incidencia o en el resumen de un solo
@@ -108,7 +110,7 @@ Cuando no pasa nada, cada fila dice:
   hasta que quedan libres unos 24 MB y el servidor ha vuelto a apartar los 8 MB.
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
-Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
+Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
 Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
@@ -163,7 +165,7 @@ guarda. Elige **Cancelar** para conservar los ajustes guardados.
 ## Consultar la red {#network}
 
 Cuando tu servidor puede informar de su red, **Red** muestra la conexión por cable y su dirección,
-el nombre de la Wi-Fi actual y el de la Wi-Fi guardada. Pulsa **Buscar redes Wi-Fi**, elige tu red,
+el nombre de la Wi-Fi actual y el de la Wi-Fi guardada. Pulsa **Conectar a una Wi-Fi**, elige tu red,
 introduce su contraseña y pulsa **Conectar**. Las redes con seguridad no compatible aparecen,
 pero no se pueden seleccionar.
 

@@ -5,6 +5,8 @@ the continuous copy, printers, card readers, the clock and disk space. It is als
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
+Open **Selling** to check sales, filing, printers and card readers. Choose **Box** for backups, the clock, disk space, the network and power controls. **Upgrades** shows the last offer and the automatic upgrade settings. Each tab’s dot shows its most urgent problem.
+
 ## Open the page {#open}
 
 On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
@@ -60,7 +62,7 @@ Each part has a row with a coloured dot:
 A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
 when you can open it, and an alert that has a page of its own adds a button for that page too.
-Alerts that belong to none of the rows are counted below the rows, beside **See all alerts**.
+Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
 
 In **Tax agency**, select **filing case** where it appears in an incident or a summary for one
 open case. The case opens over [Fiscal filing](fiscal-filing.md#cases). Ctrl-click, Cmd-click or
@@ -97,7 +99,7 @@ When nothing is wrong, each row says:
   the box has put the 8 MB aside again.
   If you see **Disk not locked**, anyone who steals the disk can read everything on it.
 
-Check **Last offered upgrade** to see when the attempt finished and whether your box installed
+Check **Waitron version** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
 Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
@@ -145,7 +147,7 @@ to leave your saved settings as they were.
 ## Check the network {#network}
 
 When your box can report its network, **Network** shows the wired connection and its address,
-the current Wi-Fi name and the saved Wi-Fi name. Choose **Scan Wi-Fi**, pick your network and
+the current Wi-Fi name and the saved Wi-Fi name. Choose **Connect to Wi-Fi**, pick your network and
 enter its password, then **Join**. Unsupported security stays listed but cannot be selected.
 
 Changing Wi-Fi can disconnect this page. If you have no wired connection, keep a network cable

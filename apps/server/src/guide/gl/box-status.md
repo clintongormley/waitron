@@ -5,6 +5,8 @@ a copia continua, as impresoras, os lectores de tarxetas e o reloxo, e canto esp
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
+Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a última oferta e configurar as actualizacións automáticas. O punto de cada lapela indica o problema máis urxente.
+
 ## Abre a páxina {#open}
 
 Na pantalla do servidor, o panel mostra **Abrir no teléfono** cando gardas ou escolles un ficheiro ou imprimes desde o navegador. Conecta o teléfono á mesma rede, escanea o código, inicia sesión e repite a acción no teléfono. Para abrir unha ligazón externa, abonda con escanear o código. As impresoras de Waitron seguen imprimindo coma sempre.
@@ -61,7 +63,7 @@ Cada parte ten unha fila cun punto de cor.
 Cada fila amosa os avisos que lle corresponden. En **Copia continua**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
 se tes acceso, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
-aparece un botón para abrila. Debaixo das filas, a carón de **Ve todos os avisos**, ves cantos
+aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
 avisos non corresponden a ningunha fila.
 
 En **Axencia Tributaria**, escolle **caso de envío** cando apareza nunha incidencia ou no resumo
@@ -102,7 +104,7 @@ Cando todo vai ben, ves o seguinte.
   o servidor volve reservar os 8 MB.
   Se ves **Disco sen bloquear**, quen roube o disco poderá ler todo o que hai nel.
 
-En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
+En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
 Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
@@ -154,7 +156,7 @@ Escolle **Cancela** para deixar os axustes como estaban.
 ## Comproba a rede {#network}
 
 Se o servidor pode informar da súa rede, en **Rede** ves a conexión por cable e o seu enderezo,
-o nome da wifi actual e o da gardada. Escolle **Busca redes wifi**, selecciona a túa rede,
+o nome da wifi actual e o da gardada. Escolle **Conecta a unha wifi**, selecciona a túa rede,
 introduce o contrasinal e preme **Conecta**. As redes con seguridade non compatible aparecen
 na lista pero non se poden seleccionar.
 

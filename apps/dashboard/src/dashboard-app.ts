@@ -24,6 +24,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import {
+  boxStatusAddress,
   clearedDayAddress,
   clearedWay,
   dashboardPath,
@@ -2441,7 +2442,7 @@ export class DashboardApp extends LitElement {
     const result = await signInInPlace(this.#permissionContinuation, "system.manage");
     this.diskStopSignIn = false;
     if (result === "signed-in" && this.#canOpenScreen("box-status")) {
-      this.#selectScreen("box-status", () => void this.#focusMain());
+      this.#selectScreen("box-status", () => void this.#focusMain(), "disk");
     }
   }
 
@@ -2462,7 +2463,7 @@ export class DashboardApp extends LitElement {
       ><wt-button
         @click=${() =>
           canOpenBoxStatus
-            ? this.#selectScreen("box-status", () => void this.#focusMain())
+            ? this.#selectScreen("box-status", () => void this.#focusMain(), "disk")
             : void this.#signInForDiskStop()}
         >${t(canOpenBoxStatus ? "disk_stop.open_box_status" : "disk_stop.sign_in_as_manager")}</wt-button
       ></wt-stop-screen
@@ -2657,6 +2658,11 @@ export class DashboardApp extends LitElement {
     const removeQuery = this.#departingViewQuery(destination);
     const navigate = () => {
       switch (destination) {
+        case "box-status":
+          return this.#writeNavigationPath(
+            view === "disk" ? boxStatusAddress("disk") : "/box-status",
+            removeQuery,
+          );
         case "sales":
           return this.#writeNavigationPath("/sales", removeQuery);
         case "opening-hours":

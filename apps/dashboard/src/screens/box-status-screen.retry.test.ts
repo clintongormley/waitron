@@ -96,6 +96,12 @@ async function flush(el: BoxStatusScreen): Promise<void> {
   }
 }
 
+async function showBox(el: BoxStatusScreen) {
+  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+  await userEvent.click(tabs.shadowRoot!.querySelectorAll("[role=tab]")[1]!);
+  expect(q(el, "[data-test=free]")!.checkVisibility()).toBe(true);
+}
+
 async function mount(api: DashboardApi, canOpen: (screen: string) => boolean = () => false) {
   const mounted = await mountWidget<BoxStatusScreen>("dashboard-box-status-screen", {
     api,
@@ -208,6 +214,7 @@ describe("box-status-screen Retry now", () => {
         stubApi(health({ outbox: outbox({ waiting: 12 }), notices: [UNSENT] })),
       );
       for (const action of ["retry", "free"]) {
+        if (action === "free") await showBox(el);
         const button = q(el, `[data-test=${action}]`)!.getBoundingClientRect();
         const badge = q(el, `.${action} wt-help-tooltip`)!.getBoundingClientRect();
         expect(badge.width).toBeGreaterThan(0);
@@ -247,6 +254,7 @@ describe("box-status-screen Retry now", () => {
     await flush(el);
     expect(q(el, "[data-test=row-tax] [data-test=go-to]")).toBeNull();
     const retry = q(el, "[data-test=retry]")!.getBoundingClientRect();
+    await showBox(el);
     const free = q(el, "[data-test=free]")!.getBoundingClientRect();
     expect(retry.width).toBeGreaterThan(0);
     expect(retry.right).toBe(free.right);
@@ -426,6 +434,7 @@ describe("box-status-screen Retry now", () => {
         expect(q(el, "[data-test=load-error]")).toBeNull();
         expect(text(refusalOf(el))).toBe(codeMessage(code));
 
+        await showBox(el);
         await userEvent.click(q(el, "[data-test=free]") as HTMLElement);
         await flush(el);
         expect(text(q(el, "h1 + .form-message[role=alert]"))).toBe(

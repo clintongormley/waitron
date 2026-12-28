@@ -46,7 +46,13 @@ export const catalanBoxStatus = {
   "box_status.network.copy_unsafe":
     "No s’ha pogut comprovar que es pugui escriure a la unitat d’arrencada o a la ubicació de la còpia.",
   "box_status.network.scan_failed": "No s’han pogut carregar les xarxes Wi‑Fi.",
-  "box_status.network.scan": "Cerca xarxes Wi-Fi",
+  "box_status.network.cable": "Connectat per cable",
+  "box_status.network.by_wifi": "Connectat a {name} per Wi-Fi",
+  "box_status.network.address": "Adreça · {address}",
+  "box_status.network.saved_as": "Wi-Fi desada · {name}",
+  "box_status.network.after_restart":
+    "És possible que el servidor no es connecti a aquesta Wi-Fi després de reiniciar-se.",
+  "box_status.network.scan": "Connecta a una Wi-Fi",
   "box_status.network.scan_again": "Torna a cercar",
   "box_status.network.join": "Connecta",
   "box_status.network.password": "Contrasenya de la Wi-Fi",
@@ -67,6 +73,11 @@ export const catalanBoxStatus = {
   "box_status.network.guide": "Guia de xarxa",
   "box_status.legend":
     "Actualitzat {time} · ambre: requereix atenció, tot continua funcionant · vermell: hi ha alguna cosa que no es pot desar o cobrar",
+  "box_status.tabs": "Parts del servidor",
+  "box_status.tab.selling": "Vendre",
+  "box_status.tab.box": "Servidor",
+  "box_status.tab.upgrades": "Actualitzacions",
+  "box_status.shutting_down": "Apagant el servidor",
   "box_status.part.sales": "Vendes",
   "box_status.part.tax": "Hisenda",
   "box_status.part.bucket": "Còpia contínua",
@@ -82,7 +93,7 @@ export const catalanBoxStatus = {
   "box_status.part.readers": "Lectors de targetes",
   "box_status.part.clock": "Rellotge",
   "box_status.part.disk": "Espai al disc",
-  "box_status.part.upgrade": "Última actualització oferta",
+  "box_status.part.upgrade": "Versió de Waitron",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
   "box_status.upgrade_settings.start": "Hora d’inici",
   "box_status.upgrade_settings.end": "Hora de finalització",
@@ -363,7 +374,10 @@ export const valencianBoxStatus = {
   "box_status.network.copy_io": "No s’ha pogut escriure la còpia per a l’arrancada.",
   "box_status.network.copy_unverified":
     "No s’ha pogut comprovar la còpia escrita per a l’arrancada.",
-  "box_status.network.scan": "Busca xarxes Wi-Fi",
+  "box_status.network.saved_as": "Wi-Fi guardada · {name}",
+  "box_status.network.after_restart":
+    "És possible que el servidor no es connecte a esta Wi-Fi després de reiniciar-se.",
+  "box_status.network.scan": "Connecta a una Wi-Fi",
   "box_status.network.scan_again": "Torna a buscar",
   "box_status.network.warning":
     "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",

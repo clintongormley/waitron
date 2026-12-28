@@ -10132,7 +10132,7 @@ describe("alerts in the shell", () => {
     goTo.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("dashboard-box-status-screen")).not.toBeNull();
-    expect(location.pathname).toBe("/box-status");
+    expect(location.pathname).toBe("/box-status/view/box/row/disk");
   });
 
   it("does not open the Alerts screen for a staff session", async () => {

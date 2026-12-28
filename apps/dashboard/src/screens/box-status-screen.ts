@@ -1,3 +1,8 @@
+import { networkRow, networkState } from "./box-status-network.js";
+import { UrlStateController } from "@waitron/ui";
+import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
+import { dashboardPath } from "../navigation.js";
+import { focusBoxRow, boxStatusTabs, selectedTab, type BoxTab } from "./box-status-tabs.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -64,7 +69,6 @@ import {
   boxStatusRows,
   cloudConnectionEnded,
   ssidName,
-  networkOutcome,
   type PartRow,
 } from "./box-status-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
@@ -88,6 +92,7 @@ export class BoxStatusScreen extends LitElement {
     dashboardReadNoticeStyles,
     pageTitleStyles,
     wholeTimesStyles,
+    tabMarkStyles,
     boxStatusStyles,
   ];
 
@@ -159,6 +164,7 @@ export class BoxStatusScreen extends LitElement {
   #alertsError: unknown;
   #networkError: unknown;
   /** The `data-test` of the panel whose Try again had focus as this update began. */
+  #guideFocused = false;
   #focusedRetry: string | null = null;
 
   // One controller per read: a controller's error callback does not say which query failed.
@@ -196,6 +202,22 @@ export class BoxStatusScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
   }
 
+  @state() private tab: BoxTab = "selling";
+  #target: string | null = null;
+  readonly #url = new UrlStateController(this, () => this.#restoreTab(), dashboardPath);
+
+  #restoreTab(): void {
+    if (this.#url.read("dashboard") !== "box-status") return;
+    this.tab = selectedTab(this.#url.read("view"));
+    this.#target = this.#url.read("row");
+    this.requestUpdate();
+  }
+
+  get #stopping() {
+    const shutdown = this.health?.shutdown;
+    return shutdown && shutdown.phase !== "idle" ? shutdown : undefined;
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#watchNetwork();
@@ -204,10 +226,13 @@ export class BoxStatusScreen extends LitElement {
   }
 
   override willUpdate(): void {
+    this.#guideFocused = !!this.shadowRoot?.activeElement?.matches(".box-network a");
     this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
   }
 
   override updated(): void {
+    if (this.shadowRoot && focusBoxRow(this.shadowRoot, this.tab, this.#target, this.#guideFocused))
+      this.#target = null;
     if (this.#focusUpgrade) {
       const button = this.renderRoot.querySelector<LitElement>(
         "[data-test=upgrade-" + this.#focusUpgrade + "]",
@@ -827,7 +852,7 @@ export class BoxStatusScreen extends LitElement {
               ></span
             >`
       }
-      <div class="name">${t(`box_status.part.${row.id}` as StringKey)}</div>
+      <div class="name" tabindex="-1">${t(`box_status.part.${row.id}` as StringKey)}</div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
         ${renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
@@ -891,11 +916,11 @@ export class BoxStatusScreen extends LitElement {
         }
       </div>
       <div class="actions">
-        ${outbox === null ? nothing : this.#retryAction(health)}
+        ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
         ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
-        ${row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
-        ${disk ? this.#freeAction(health) : nothing}
-        ${row.id === "clock" ? this.#clockActions(health, row) : nothing}
+        ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
+        ${!this.#stopping && disk ? this.#freeAction(health) : nothing}
+        ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>
     </li>`;
   }
@@ -903,14 +928,15 @@ export class BoxStatusScreen extends LitElement {
   #renderBody(): TemplateResult | typeof nothing {
     const health = this.health;
     const alertsFailed = this.failingReads.has("listAlerts");
-    // A pending alert read ends in an answer or a failure (it has a time limit); until then the
-    // rows wait rather than look clear. A failed one must not hide the box's own read: on a full
-    // disk the alert read is refused while this one answers.
     if (this.#healthPending) return this.#healthRead.render("box-health-loading");
-    if (health === null) return nothing;
+    if (health === null)
+      return html`${this.#renderNetwork()}${this.#renderRestart()}${this.#automaticUpgrades()}`;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
     const kept = this.#keptUnderPanel();
+    const phase = this.#stopping?.phase;
+    const selling =
+      phase === "paused" || phase === "stalled" ? "stopped" : phase ? "hidden" : undefined;
     return html`<div class="health">
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
@@ -922,14 +948,7 @@ export class BoxStatusScreen extends LitElement {
               ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
             </p>`
       }
-      <div class="kept-rows" data-test=${kept ? "load-error" : nothing}>
-        ${keptRead(
-          kept ? this.#pageNotice(false) : nothing,
-          html`<ul class="rows">
-            ${rows.map((row) => this.#renderRow(row, health))}
-          </ul>`,
-        )}
-      </div>
+      ${this.#stopping && !this.#stopping.goLive ? this.#renderShutdown() : nothing}
       ${
         checksUnavailable
           ? html`<p class="note" data-test="checks-unavailable">
@@ -962,7 +981,37 @@ export class BoxStatusScreen extends LitElement {
               >
             </p>`
       }
-      <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
+      ${boxStatusTabs(
+        this.tab,
+        phase ? rows.filter((row) => row.id !== "sales") : rows,
+        selling,
+        networkState(this.network),
+        kept,
+        (tab) => {
+          void this.#url.write({ dashboard: "box-status", view: tab, row: null });
+          this.#restoreTab();
+        },
+        (tab, parts) =>
+          html`<div
+            class="kept-rows"
+            data-test=${kept && tab === this.tab ? "load-error" : nothing}
+          >
+            ${keptRead(
+              kept && tab === this.tab ? this.#pageNotice(false) : nothing,
+              html`<ul class="rows">
+                  ${parts.map((row) => this.#renderRow(row, health))}
+                </ul>
+                ${
+                  tab === "box"
+                    ? html`${this.#renderNetwork()}
+                        <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
+                        ${phase ? nothing : html`<div class="power">${this.#renderRestart()}${this.#renderShutdown()}</div>`}`
+                    : nothing
+                }
+                ${tab === "upgrades" && !phase ? this.#automaticUpgrades() : nothing}`,
+            )}
+          </div>`,
+      )}
     </div>`;
   }
 
@@ -1169,8 +1218,7 @@ export class BoxStatusScreen extends LitElement {
       : "box_status.shutdown.title";
     const anyway = this.shutdownConfirmation === "shut-down-anyway";
     const file = typeof this.shutdownConfirmation === "object" ? this.shutdownConfirmation : null;
-    return html`<section class="box-restart">
-      <h2>${t("box_status.shutdown.title")}</h2>
+    return html`<section class="box-restart" ?data-stopping=${phase !== "idle"}>
       ${renderShutdownStatus(status)}
       ${this.shutdownConfirmation === null ? formMessage(this.shutdownError) : nothing}
       ${
@@ -1365,103 +1413,64 @@ export class BoxStatusScreen extends LitElement {
   #renderNetwork(): TemplateResult | typeof nothing {
     if (this.networkState === "unavailable") return nothing;
     const network = this.network;
-    return html`<section
-      class="box-network"
-      data-test="box-network"
-      aria-labelledby="network-title"
-    >
-      <h2 id="network-title" tabindex="-1">${t("box_status.network.title")}</h2>
-      ${
-        network === null
-          ? this.networkState === "failed"
-            ? this.#inOutage(this.#networkError)
-              ? nothing
-              : html`<div class="load-error" data-test="network-load-error">
-                  ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
-                </div>`
-            : this.#networkRead.render("box-network-loading", !this.#healthPending)
-          : html`<dl>
-                <dt>${t("box_status.network.wired")}</dt>
-                <dd>
-                  ${!network.wired.connected ? t("box_status.network.disconnected") : (network.wired.address ?? t("box_status.network.no_address"))}
-                </dd>
-                <dt>${t("box_status.network.wifi")}</dt>
-                <dd>
-                  ${network.wifi.connectedSsidHex === null ? t("box_status.network.disconnected") : ssidName(network.wifi.connectedSsidHex)}
-                </dd>
-                <dt>${t("box_status.network.saved")}</dt>
-                <dd>
-                  ${network.wifi.savedSsidHex === null ? t("box_status.network.not_reported") : ssidName(network.wifi.savedSsidHex)}
-                </dd>
-              </dl>
-              ${network.change ? html`<p role="status">${networkOutcome(network)}</p>` : nothing}
-              <div class="actions">
-                <wt-button
-                  data-test="wifi-scan"
-                  variant="secondary"
-                  ?disabled=${this.#networkBusy()}
-                  @click=${() => this.renderRoot.querySelector("dashboard-box-wifi-dialog")?.show(network.wired.connected)}
-                  >${t("box_status.network.scan")}</wt-button
-                >
-                ${
-                  network.wifi.savedSsidHex === null
-                    ? nothing
-                    : html`<wt-button
-                        data-test="wifi-forget"
-                        variant="secondary"
-                        ?disabled=${this.#networkBusy()}
-                        @click=${() => {
-                          this.forgetError = "";
-                          this.forgetTarget = {
-                            ssidHex: network.wifi.savedSsidHex!,
-                            wired: network.wired.connected,
-                          };
-                        }}
-                        >${t("box_status.network.forget")}</wt-button
-                      >`
-                }
-              </div>`
-      }
-      ${this.networkAccepted ? html`<p role="status">${t("box_status.network.accepted")}</p>` : nothing}
-      <a href=${guideHref("box-status.network")} target="_blank" rel="noopener"
-        >${t("box_status.network.guide")}</a
+    const pending = network
+      ? nothing
+      : this.networkState !== "failed"
+        ? this.#networkRead.render("box-network-loading", !this.#healthPending)
+        : this.#inOutage(this.#networkError)
+          ? nothing
+          : html`<div class="load-error" data-test="network-load-error">
+              ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
+            </div>`;
+    return networkRow(
+      network,
+      pending,
+      this.networkAccepted,
+      this.#networkBusy(),
+      !!this.#stopping,
+      () =>
+        this.renderRoot.querySelector("dashboard-box-wifi-dialog")?.show(network!.wired.connected),
+      () => {
+        this.forgetError = "";
+        this.forgetTarget = {
+          ssidHex: network!.wifi.savedSsidHex!,
+          wired: network!.wired.connected,
+        };
+      },
+    );
+  }
+
+  #automaticUpgrades() {
+    if (!this.canManageUpgrades) return nothing;
+    return html`<div class="box-upgrades">
+      <wt-button
+        variant="secondary"
+        data-test="automatic-upgrades"
+        @click=${(event: Event) =>
+          this.renderRoot
+            .querySelector("dashboard-upgrade-settings-dialog")
+            ?.show(event.currentTarget as HTMLElement)}
+        >${t("box_status.upgrade_settings.title")}</wt-button
       >
-    </section>`;
+      <dashboard-upgrade-settings-dialog
+        @upgrades-paused=${() => {
+          this.#upgradeEpoch++;
+          if (this.health?.upgradeBackup) {
+            const next = { ...this.health };
+            delete next.upgradeBackup;
+            this.health = next;
+          }
+        }}
+        .api=${this.api}
+      ></dashboard-upgrade-settings-dialog>
+    </div>`;
   }
 
   override render(): TemplateResult {
     return html`
       <h1 class="title" tabindex="-1">${t("box_status.title")}</h1>
-      ${this.#renderError()} ${this.#renderBody()}
-      ${
-        this.canManageUpgrades
-          ? html`<div class="box-upgrades">
-              <wt-button
-                variant="secondary"
-                data-test="automatic-upgrades"
-                @click=${(event: Event) =>
-                  this.renderRoot
-                    .querySelector("dashboard-upgrade-settings-dialog")
-                    ?.show(event.currentTarget as HTMLElement)}
-                >${t("box_status.upgrade_settings.title")}</wt-button
-              >
-              <dashboard-upgrade-settings-dialog
-                @upgrades-paused=${() => {
-                  this.#upgradeEpoch++;
-                  if (this.health?.upgradeBackup) {
-                    const next = { ...this.health };
-                    delete next.upgradeBackup;
-                    this.health = next;
-                  }
-                }}
-                .api=${this.api}
-              ></dashboard-upgrade-settings-dialog>
-            </div>`
-          : nothing
-      }
-      ${this.#renderNetwork()} ${this.#renderRestart()} ${this.#renderShutdown()}
-      ${this.#upgradeDialog()} ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()}
-      ${this.#renderForgetDialog()}
+      ${this.#renderError()} ${this.#renderBody()} ${this.#upgradeDialog()}
+      ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()} ${this.#renderForgetDialog()}
       <dashboard-box-wifi-dialog
         .api=${this.api}
         .blocked=${this.#networkBusy()}

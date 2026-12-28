@@ -21,7 +21,14 @@ import { guideHref } from "../help-guide.js";
 import "./box-status-screen.js";
 import type { BoxStatusScreen } from "./box-status-screen.js";
 
-beforeEach(() => setLocale("en"));
+function openTab(tab: "box" | "selling" | "upgrades") {
+  history.replaceState(null, "", "/box-status/view/" + tab);
+}
+
+beforeEach(() => {
+  setLocale("en");
+  openTab("box");
+});
 afterEach(() => {
   cleanupWidgets();
   setLocale("en");
@@ -628,6 +635,7 @@ function deferred<T>() {
 
 describe("dashboard-box-status-screen", () => {
   it("opens upgrade settings for a system manager even before the first offer", async () => {
+    openTab("upgrades");
     const getBoxUpgradeSettings = vi.fn().mockResolvedValue({
       version: 1,
       revision: 0,
@@ -661,20 +669,16 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it.each([
-    ["en", "upgraded", "Last offered upgrade", "Upgraded from 1.2.2 to 1.2.3"],
-    [
-      "en",
-      "rolled-back",
-      "Last offered upgrade",
-      "Reopened version 1.2.2. The offer was for 1.2.3.",
-    ],
+    ["en", "upgraded", "Waitron version", "Upgraded from 1.2.2 to 1.2.3"],
+    ["en", "rolled-back", "Waitron version", "Reopened version 1.2.2. The offer was for 1.2.3."],
     [
       "es",
       "rolled-back",
-      "Última actualización ofrecida",
+      "Versión de Waitron",
       "Volvió a la versión 1.2.2. La versión ofrecida era la 1.2.3.",
     ],
   ] as const)("shows the finished upgrade in %s after %s", async (locale, status, label, line) => {
+    openTab("upgrades");
     setLocale(locale);
     const finishedAt = "2026-11-21T03:45:00.000Z";
     const { el } = await mount(
@@ -700,6 +704,7 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it("keeps the offered version in the question until saved and refuses a replacement", async () => {
+    openTab("upgrades");
     const offer = {
       version: "1.5.0",
       start: "02:00",
@@ -776,6 +781,7 @@ describe("dashboard-box-status-screen", () => {
       },
       health({ lastOfferedUpgrade: previous, upgradeBackup: offer }),
     );
+    openTab("upgrades");
     const { el } = await mount(api);
     el.canManageUpgrades = true;
     await el.updateComplete;
@@ -841,6 +847,7 @@ describe("dashboard-box-status-screen", () => {
       previous,
       [alert("upgrade.waiting", "box", { params: { reason } })],
     );
+    openTab("upgrades");
     const { el } = await mount(api, (screen) => screen === "backup");
     const row = () => q(el, "[data-test=row-upgrade]")!;
     const go = () => row().querySelector("[data-test=go-to]");
@@ -895,6 +902,7 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it("wraps a long release version inside the upgrade row on a phone", async () => {
+    openTab("upgrades");
     const previous = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(390, 844);
     onTestFinished(() => page.viewport(previous.width, previous.height));
@@ -1007,9 +1015,9 @@ describe("dashboard-box-status-screen", () => {
     expect(rows.map((row) => row.getAttribute("data-test"))).toEqual([
       "row-sales",
       "row-tax",
-      "row-bucket",
       "row-printers",
       "row-readers",
+      "row-bucket",
       "row-clock",
       "row-disk",
     ]);
@@ -1481,6 +1489,7 @@ describe("dashboard-box-status-screen", () => {
   );
 
   it("keeps the tax row's Go to action for several filing cases", async () => {
+    openTab("selling");
     const { el } = await mount(
       stubApi({}, health(), [filingSummaryAlert("record/one", "record/two")]),
       (screen) => screen === "fiscal-filing",
@@ -1535,6 +1544,7 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it("opens a row's screen and the Alerts screen", async () => {
+    openTab("selling");
     const api = stubApi({}, health(), [PRINTER_ALERT, OTHER_ALERT]);
     const { el } = await mount(api, (screen) => screen === "printers");
     const seen: string[] = [];
@@ -1698,6 +1708,7 @@ describe("dashboard-box-status-screen's layout", () => {
   });
 
   it("on a wide page puts the name, the words and the actions side by side, as picture 4 does", async () => {
+    openTab("selling");
     const { el } = await mountAt(1000, stubApi({}, health(), [PRINTER_ALERT]));
     const name = box(el, "[data-test=row-printers] .name");
     const line = box(el, "[data-test=row-printers] .line");
@@ -1709,6 +1720,7 @@ describe("dashboard-box-status-screen's layout", () => {
   });
 
   it("on a phone puts the name above the words and the actions below them, across the row", async () => {
+    openTab("selling");
     const { el } = await mountAt(358, stubApi({}, health(), [PRINTER_ALERT]));
     const name = box(el, "[data-test=row-printers] .name");
     const line = box(el, "[data-test=row-printers] .line");
@@ -1717,6 +1729,10 @@ describe("dashboard-box-status-screen's layout", () => {
     expect(name.bottom).toBeLessThanOrEqual(line.top);
     expect(goTo.top).toBeGreaterThanOrEqual(detail.bottom);
     expect(goTo.left).toBeGreaterThanOrEqual(line.left);
+    await userEvent.click(
+      el.shadowRoot!.querySelector("wt-tabs")!.shadowRoot!.querySelectorAll("[role=tab]")[1]!,
+    );
+    expect(q(el, "[data-test=row-disk]")!.checkVisibility()).toBe(true);
     expect(box(el, "[data-test=row-disk] [data-test=free]").top).toBeGreaterThanOrEqual(
       box(el, "[data-test=row-disk] .detail").bottom,
     );
@@ -1824,6 +1840,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
     expect(signIn(admin)).toBeNull();
     expect(q(admin, "[data-test=row-clock] [data-test=clock-admin-hint]")).toBeNull();
     cleanupWidgets();
+    openTab("box");
     const el = await mountClock(clockApi(), false);
     expect(openButton(el)).toBeNull();
     expect(text(signIn(el))).toBe(t("staff.sign_in_as_admin"));
@@ -2212,6 +2229,7 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
         const api = setApi(undefined, {
           clockSet: vi.fn().mockRejectedValue({ code: "clock.set_failed", params: { reason } }),
         });
+        openTab("box");
         const el = await mountClock(api);
         await open(el);
         await useThisTime(el);
@@ -2969,6 +2987,7 @@ describe("backup preparation space choices", () => {
       expect(text(freeButton(first.el))).toBe(fill("box_status.free", { size: size(45_000_000) }));
       cleanupWidgets();
       expect(api.freeBoxSpace).not.toHaveBeenCalled();
+      openTab("box");
       const second = await mount(api);
       await userEvent.click(freeButton(second.el)!);
       await flush(second.el);
@@ -3058,7 +3077,7 @@ describe("couldn't-load panels across the page's reads", () => {
     expect(getComputedStyle(floating).position).toBe("absolute");
     expect(getComputedStyle(floating).boxShadow).not.toBe("none");
     expect(opacity(floating)).toBe(1);
-    const rows = q(el, "ul.rows")!;
+    const rows = q(el, '[slot="box"] ul.rows')!;
     // The shared `keptRead` draws both.
     expect(floating.parentElement!.matches(".read-kept")).toBe(true);
     expect(floating.parentElement!.querySelector(":scope > .read-kept-content > ul.rows")).toBe(
@@ -3112,7 +3131,7 @@ describe("couldn't-load panels across the page's reads", () => {
       api.liveData.refresh();
       await expect.poll(() => retryOf(panel(el))).toBeTruthy();
       await flush(el);
-      const first = q(el, "ul.rows > li")!.getBoundingClientRect();
+      const first = q(el, '[slot="box"] ul.rows > li')!.getBoundingClientRect();
       const floating = notice(el)!.getBoundingClientRect();
       expect(floating.top).toBeLessThanOrEqual(first.top);
       expect(floating.bottom).toBeGreaterThanOrEqual(first.bottom);
@@ -3296,7 +3315,8 @@ describe("couldn't-load panels across the page's reads", () => {
     guide.focus();
     answer(health());
     await expect.poll(() => qa(el, "ul.rows > li")).toHaveLength(7);
-    expect(el.shadowRoot!.activeElement).toBe(guide);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=box-network] a"));
+    expect(el.shadowRoot!.activeElement?.getAttribute("href")).toBe(guide.getAttribute("href"));
   });
 
   it("moves focus from the page's Try again to the network's when only the alerts come back", async () => {
@@ -3419,3 +3439,151 @@ describe("couldn't-load panels across the page's reads", () => {
     },
   );
 });
+
+it("opens Selling first, then shows Disk space under Box with the worst spoken state", async () => {
+  const original = location.href;
+  onTestFinished(() => history.replaceState(null, "", original));
+  history.replaceState(null, "", "/box-status");
+  const { el } = await mount(stubApi({}, health(), [alert("storage.space_low", "box")]));
+  const tabs = el.shadowRoot!.querySelector("wt-tabs");
+  expect(tabs?.value).toBe("selling");
+  expect(tabs?.items.map((item) => item.accessibleLabel ?? item.label)).toEqual([
+    "Selling",
+    "Box, Needs attention",
+    "Upgrades",
+  ]);
+  expect(q(el, "[data-test=row-sales]")?.checkVisibility()).toBe(true);
+  expect(q(el, "[data-test=row-disk]")?.checkVisibility()).toBe(false);
+  await userEvent.click(tabs!.shadowRoot!.querySelectorAll("[role=tab]")[1]!);
+  expect(location.pathname).toBe("/box-status/view/box");
+  expect(q(el, "[data-test=row-disk]")?.checkVisibility()).toBe(true);
+  expect(q(el, "[data-test=row-sales]")?.checkVisibility()).toBe(false);
+});
+
+it("focuses the named row when a link opens Box status before health arrives", async () => {
+  const original = location.href;
+  onTestFinished(() => history.replaceState(null, "", original));
+  history.replaceState(null, "", "/box-status/view/box/row/clock");
+  const { el } = await mount(stubApi());
+  expect(el.shadowRoot!.querySelector("wt-tabs")?.value).toBe("box");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-clock] .name"));
+});
+
+it.each(["checking", "stalled"] as const)(
+  "keeps %s above the tabs without blocked actions",
+  async (phase) => {
+    const { el } = await mount(stubApi({}, health({ shutdown: { phase, available: true } })));
+    el.canRestart = el.canManageUpgrades = el.canCheckClock = true;
+    await el.updateComplete;
+    expect(q(el, "[data-test=box-shutdown-status]")?.checkVisibility()).toBe(true);
+    expect(
+      q(
+        el,
+        "[data-test=row-sales], [data-test=box-restart], [data-test=automatic-upgrades], [data-test=free]",
+      ),
+    ).toBeNull();
+    const dot = q(el, "[slot=leading-selling] .station-dot");
+    if (phase === "checking") expect(dot).toBeNull();
+    else expect(dot?.classList.contains("age-forgotten")).toBe(true);
+  },
+);
+
+it("keeps the recovery controls without tabs when health fails on the first read", async () => {
+  const { el } = await mount(
+    stubApi({
+      getBoxHealth: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      getBoxNetwork: vi.fn().mockResolvedValue({
+        wired: { connected: true, address: null },
+        wifi: { connectedSsidHex: null, savedSsidHex: null },
+        change: null,
+        bootCopy: { state: "absent", reason: "cable-only", failure: null },
+      }),
+    }),
+  );
+  el.canRestart = el.canManageUpgrades = true;
+  await el.updateComplete;
+  expect(q(el, "wt-tabs")).toBeNull();
+  for (const id of ["load-error", "wifi-scan", "box-restart", "automatic-upgrades"])
+    expect(q(el, `[data-test=${id}]`)?.checkVisibility()).toBe(true);
+});
+
+it("shows a Wi-Fi restart warning on the row and its tab when the boot copy failed", async () => {
+  const { el } = await mount(
+    stubApi({
+      getBoxNetwork: async () => ({
+        wired: { connected: false, address: null },
+        wifi: { connectedSsidHex: "426172", savedSsidHex: "426172" },
+        change: null,
+        bootCopy: { state: "failed", reason: null, failure: "io-failed" },
+      }),
+    }),
+  );
+  const row = q(el, "[data-test=box-network]");
+  expect(text(row)).toContain("Connected to Bar by Wi-Fi");
+  expect(text(row)).toContain("The box may not connect to this Wi-Fi after a restart.");
+  expect(el.shadowRoot!.querySelector("wt-tabs")!.items[1]!.accessibleLabel).toBe(
+    "Box, Needs attention",
+  );
+});
+
+it("shows a hidden upgrade warning at the edge until Upgrades comes into view", async () => {
+  openTab("selling");
+  const { el, host } = await mount(
+    stubApi({}, health(), [alert("upgrade.waiting", "box", { params: { reason: "backup" } })]),
+  );
+  host.style.width = "225px";
+  const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
+  const edge = tabs.querySelector(".tab-edge.right .age-overdue")!;
+  await expect.poll(() => edge.getBoundingClientRect().width).toBe(12);
+  const strip = tabs.shadowRoot!.querySelector("[role=tablist]")!;
+  strip.scrollLeft = strip.scrollWidth;
+  await expect.poll(() => edge.getBoundingClientRect().width).toBe(0);
+  expect(
+    tabs.querySelector("[slot=leading-upgrades] .station-dot")!.getBoundingClientRect().width,
+  ).toBe(12);
+});
+
+it("keeps a shutdown owned by Going live out of the shutdown card", async () => {
+  const { el } = await mount(
+    stubApi({}, health({ shutdown: { phase: "checking", available: true, goLive: true } })),
+  );
+  el.canRestart = el.canManageUpgrades = el.canCheckClock = true;
+  await el.updateComplete;
+  expect(
+    q(
+      el,
+      "[data-test=box-shutdown-status], [data-test=row-sales], [data-test=box-restart], [data-test=box-shutdown], [data-test=automatic-upgrades], [data-test=free]",
+    ),
+  ).toBeNull();
+});
+
+it("marks a paused shutdown in the card and the Selling tab without flashing", async () => {
+  const { el } = await mount(
+    stubApi(
+      {},
+      health({ shutdown: { phase: "paused", available: true, errorCode: "backup.failed" } }),
+    ),
+  );
+  el.canCheckClock = true;
+  await el.updateComplete;
+  expect(q(el, ".box-restart .dot.stopped")?.checkVisibility()).toBe(true);
+  const mark = q(el, "[slot=leading-selling] .station-dot")!;
+  expect(getComputedStyle(mark).animationName).toBe("none");
+  expect(el.shadowRoot!.querySelector("wt-tabs")!.items[0]!.accessibleLabel).toBe(
+    "Selling, Something can't be saved or paid",
+  );
+});
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "fits all three tabs on a 390 px phone in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el, host } = await mount(stubApi());
+    host.style.width = "358px";
+    await document.fonts.ready;
+    const strip = el
+      .shadowRoot!.querySelector("wt-tabs")!
+      .shadowRoot!.querySelector("[role=tablist]")!;
+    expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
+  },
+);

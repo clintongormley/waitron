@@ -1,3 +1,4 @@
+import { boxStatusAddress } from "../navigation.js";
 import { encodePathSegment, leftToBrowser } from "@waitron/ui";
 import { formatRecentMinute, isCalendarDate, type IncidentSource } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -156,6 +157,18 @@ export type AlertDestination = {
 };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {
+  if (screen === "box-status") {
+    const row = alert.code.startsWith("upgrade.")
+      ? "upgrade"
+      : alert.code.startsWith("storage.")
+        ? "disk"
+        : alert.code.startsWith("clock.") ||
+            alert.code === "sif.identity_change_blocked" ||
+            alert.code === "fiscal.clock_drift"
+          ? "clock"
+          : undefined;
+    return { screen, path: boxStatusAddress(row) };
+  }
   const { orderId, businessDay: day } = alert.params;
   if (
     alert.code === "drawer.close_overdue" &&
@@ -248,7 +261,7 @@ export function alertButtonTemplates(
             }
             emitFrom(e, "wt-alert-go-to", destination);
           }}
-          >${destination.path ? t("alerts.see_bills") : goToLabel(destination.screen)}${alert.params.moneyLink ? ` #${alert.params.orderNumber}` : ""}</wt-button
+          >${destination.screen === "orders" && destination.path ? t("alerts.see_bills") : goToLabel(destination.screen)}${alert.params.moneyLink ? ` #${alert.params.orderNumber}` : ""}</wt-button
         >`
   }${
     diagnostics

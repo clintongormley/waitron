@@ -179,7 +179,7 @@ it.each<[State, string[], string[], string[], (string | null)[]]>([
   ["pack-old", [], USUAL, ["Print*"], [MAKE]],
   ["no-master-key", [], ["Back up now"], ["Make a new master key*"], [MAKE]],
   ["new key not loaded", [], ["Keys and backup check", "Back up now"], [], ["/backup/view/keys"]],
-  ["disk-low", [], ["Go to Box status", ...USUAL], [], ["/box-status"]],
+  ["disk-low", [], ["Go to Box status", ...USUAL], [], ["/box-status/view/box/row/disk"]],
   ["alert-no-row", ["Go to Alerts"], USUAL, [], ["/alerts"]],
   ["continuous-stopped", ["Start the copy again*"], USUAL, [], [null]],
   ["scheduled-off", [], ["Turn on backups", "Download"], [], ["/backup/view/scheduled"]],

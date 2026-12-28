@@ -1,6 +1,6 @@
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -103,13 +103,17 @@ async function flush(el: BoxStatusScreen): Promise<void> {
   }
 }
 
+const initialUrl = location.href;
+beforeEach(() => history.replaceState(null, "", "/box-status/view/box"));
 afterEach(() => {
+  history.replaceState(null, "", initialUrl);
   cleanupWidgets();
   setLocale("en");
 });
 
 it("announces both upgrade decisions and focuses the opposite action", async () => {
   setLocale("en");
+  history.replaceState(null, "", "/box-status/view/upgrades");
   const offer = { version: "1.5.0", start: "02:00", end: "04:00" };
   const waiting = {
     key: "upgrade.waiting",

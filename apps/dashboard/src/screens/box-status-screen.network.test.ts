@@ -64,15 +64,11 @@ it.each(["en", "es"])(
     );
     await vi.waitFor(() =>
       expect(card(el)?.textContent).toContain(
-        locale === "en" ? "Address not reported" : es["box_status.network.no_address"],
+        locale === "en" ? "Connected by cable" : es["box_status.network.cable"],
       ),
     );
-    expect(card(el)!.textContent).toContain(
-      locale === "en" ? "Not connected" : es["box_status.network.disconnected"],
-    );
-    expect(card(el)!.textContent).toContain(
-      locale === "en" ? "Not reported" : es["box_status.network.not_reported"],
-    );
+    expect(card(el)!.querySelector(".detail")).toBeNull();
+    expect(card(el)!.querySelector("[data-test=wifi-forget]")).toBeNull();
   },
 );
 
@@ -101,7 +97,9 @@ it("shows loading, hides stale observations on failure and recovers independentl
   expect(card(el)!.textContent).not.toContain("PRIVATE");
   read.mockResolvedValue({ ...observation, wired: { connected: false, address: null } });
   client.liveData.refresh();
-  await vi.waitFor(() => expect(card(el)?.textContent).toContain("Not connected"));
+  await vi.waitFor(() =>
+    expect(card(el)?.textContent).toContain("Connected to Guest’s Wi-Fi by Wi-Fi"),
+  );
   expect(card(el)!.textContent).not.toContain("could not be loaded");
   expect(el.shadowRoot!.querySelector("[data-test=load-error]")).not.toBeNull();
 });

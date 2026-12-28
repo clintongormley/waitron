@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-spinner.js";
 import { html, nothing } from "lit";
 import type { BoxHealth } from "../api/servers-api.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -7,6 +8,16 @@ export function renderShutdownStatus(status: NonNullable<BoxHealth["shutdown"]>)
   const { phase } = status;
   const powerOff = phase === "ready" ? status.powerOff : undefined;
   return html`
+    <h2>
+      ${
+        phase === "checking"
+          ? html`<wt-spinner size="sm" decorative></wt-spinner>`
+          : phase === "paused" || phase === "stalled"
+            ? html`<span class="dot stopped"></span>`
+            : nothing
+      }
+      ${phase === "idle" ? t("box_status.shutdown.title") : t("box_status.shutting_down")}
+    </h2>
     <p role="status" data-test="box-shutdown-status">
       ${
         powerOff !== undefined

@@ -208,11 +208,17 @@ export function movedDashboardPage(screen: string | null) {
   }
 }
 
+export function boxStatusAddress(row?: "disk" | "clock" | "upgrade"): string {
+  const view = row === "upgrade" ? "upgrades" : "box";
+  return `/box-status/view/${view}${row ? "/row/" + row : ""}`;
+}
+
 export const dashboardPath: UrlPathConfig = {
   basePath: "",
   primary: "dashboard",
   children: {
     "*": { view: "view" },
+    "box-status": { view: "view", row: "row" },
     periods: { period: "period", view: "view" },
     "floor-plans": { rename: "rename" },
     diagnostics: { report: "report" },

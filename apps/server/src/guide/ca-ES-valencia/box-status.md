@@ -5,6 +5,8 @@ la còpia contínua, les impressores, els lectors de targetes, el rellotge i l�
 Ací pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’ací. Per a llegir el registre, obri **Diagnòstics**.
 
+Obri **Vendre** per a comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per a reiniciar i apagar. A **Actualitzacions** pots consultar la última oferta i configurar les actualitzacions automàtiques. El punt de cada pestanya indica el problema més urgent.
+
 ## Com obrir la pàgina {#open}
 
 En la pantalla del servidor, el tauler mostra **Obri-ho en el telèfon** quan guardes o tries un fitxer o imprimixes des del navegador. Connecta el telèfon a la mateixa xarxa, escaneja el codi, inicia la sessió i repetix l’acció en el telèfon. Per a obrir un enllaç extern, només cal escanejar el codi. Les impressores de Waitron imprimixen com sempre.
@@ -62,7 +64,7 @@ Cada fila té un punt de color.
 Cada fila mostra els avisos corresponents. A **Còpia contínua**, **Servidor de reserva**,
 **Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
-botó per a obrir-la. Sota les files, al costat de **Mostra tots els avisos**, veuràs quants
+botó per a obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
 avisos queden fora de les files.
 
 A **Hisenda**, tria **cas** quan aparega en una incidència o al resum d’un sol cas obert.
@@ -109,7 +111,7 @@ Quan tot va bé, veuràs estes dades.
   reservar els 8 MB.
   Si veus **Disc sense bloquejar**, qui robe el disc podrà llegir tot el que hi ha.
 
-Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
+Consulta **Versió de Waitron** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
 Abans de la primera actualització automàtica, esta fila només apareix mentres hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
@@ -165,7 +167,7 @@ en blanc i guarda els canvis. **Cancel·la** conserva la configuració anterior.
 ## Comprova la xarxa {#network}
 
 Quan el servidor pot informar de la connexió, **Xarxa** mostra la connexió per cable i la seua
-adreça, el nom de la Wi-Fi actual i el de la Wi-Fi guardada. Tria **Busca xarxes Wi-Fi**,
+adreça, el nom de la Wi-Fi actual i el de la Wi-Fi guardada. Tria **Connecta a una Wi-Fi**,
 selecciona la xarxa, introduïx la contrasenya i prem **Connecta**. Les xarxes amb un tipus
 de seguretat no admès apareixen a la llista, però no les pots seleccionar.
 
