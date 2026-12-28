@@ -42,7 +42,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { metricStyles, renderMetric } from "../widgets/metric-row.js";
+import { metricStyles, renderFromOldBox, renderMetric } from "../widgets/metric-row.js";
 import { methodName, sourceLabel } from "../widgets/alert-format.js";
 import {
   renderTopSellers,
@@ -831,11 +831,11 @@ export class SalesScreen extends LitElement {
     return html`
       <div data-test="daily-close">
         ${renderDepartmentTakings(close.departmentTakings, "waitron.sales.departments")}
-        ${this.#renderTender(close.cash, close.closureSummary)}
+        ${this.#renderTender(close.cash, close.closureSummary, close.fromOldBox)}
         ${this.canExport ? renderTipShares(close.tipShares, this) : nothing}
         ${renderCashRefunds(close.cash.cashGivenBackForCardPayments)}
         ${renderOutsidePayments(close.outsidePayments, close.timeZone)}
-        ${this.#renderVat(close.vat)}
+        ${this.#renderVat(close.vat)} ${renderFromOldBox(close.fromOldBox?.gross, "old-box-gross")}
         <h2>${t("sales.counts_title")}</h2>
         <div class="counts" data-test="counts">
           ${renderMetric(
@@ -864,7 +864,11 @@ export class SalesScreen extends LitElement {
     `;
   }
 
-  #renderTender(cash: CashUpDto, summary: ClosureSummaryDto): TemplateResult {
+  #renderTender(
+    cash: CashUpDto,
+    summary: ClosureSummaryDto,
+    fromOldBox: DailyCloseDto["fromOldBox"],
+  ): TemplateResult {
     const rows = cash.byOrigin.flatMap((origin) =>
       origin.byMethod
         .filter((line) => line.method !== "deferred")
@@ -927,6 +931,7 @@ export class SalesScreen extends LitElement {
         .rowKey=${(row: TenderRow) => row.key}
         .totalsRows=${[{ label: t("sales.total"), cells: { amount: money(summary.received), tip: money(cash.tipTotal) } }]}
       ></wt-data-table>
+      ${renderFromOldBox(fromOldBox?.received, "old-box-received")}
       ${renderMetric(
         t("sales.deferred_payments"),
         money(summary.deferredPayments),

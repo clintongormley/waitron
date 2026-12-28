@@ -323,6 +323,7 @@ export interface DailyCloseDto {
   departmentTakings: DepartmentTakingsDto[];
   counts: SalesCounts;
   topSellers: TopSellerRow[];
+  fromOldBox?: { gross: string; received: string };
 }
 
 export interface SalesPeriodDto {

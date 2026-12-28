@@ -3810,6 +3810,8 @@ export const en = {
   "sales.outside_partially_refunded": "Partially refunded",
   "sales.outside_failed": "Failed",
   "sales.cash_refunds": "Cash refunds for card payments",
+  "sales.old_box_sales": "Includes older sales of {amount} synced from the old box",
+  "sales.old_box_changes": "Includes older changes of {amount} synced from the old box",
   "sales.overpaid_title": "Overpaid",
   "sales.waiting": "Not settled",
   "sales.kept": "Kept as tip",
@@ -9478,6 +9480,10 @@ export const es: Record<StringKey, string> = {
   "sales.outside_partially_refunded": "Reembolsado parcialmente",
   "sales.outside_failed": "Fallido",
   "sales.cash_refunds": "Devoluciones en efectivo de pagos con tarjeta",
+  "sales.old_box_sales":
+    "Incluye ventas antiguas por {amount} sincronizadas desde el servidor anterior",
+  "sales.old_box_changes":
+    "Incluye cambios antiguos por {amount} sincronizados desde el servidor anterior",
   "sales.overpaid_title": "Pagado de más",
   "sales.waiting": "Sin resolver",
   "sales.kept": "Dejado de propina",
