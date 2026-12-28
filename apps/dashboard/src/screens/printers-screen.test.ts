@@ -9106,6 +9106,43 @@ it.each([
   },
 );
 
+it.each(
+  (
+    [
+      ["print_job.could_not_connect", "Waitron couldn't connect to Kitchen."],
+      ["print_job.connection_refused", "Kitchen refused the connection."],
+      ["print_job.stopped_answering", "Kitchen stopped answering."],
+    ] as const
+  ).flatMap(([failure, reason]) => [390, 1280].map((width) => [failure, width, reason] as const)),
+)(
+  "says once why a failed receipt waits for another try (%s at %ipx)",
+  async (failure, width, reason) => {
+    const before = currentLocale();
+    setLocale("en-GB");
+    onTestFinished(() => setLocale(before));
+    await showWideTables();
+    await page.viewport(width, 900);
+    const between = { ...jobs[0]!, attempts: 1, lastError: failure, stuck: true };
+    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+      api: stubApi({
+        listRecentJobs: vi.fn().mockResolvedValue([
+          { ...between, id: "same", waitReason: failure },
+          { ...between, id: "different", waitReason: "printer.not_visible" },
+        ]),
+      }),
+    });
+    await flush(el);
+    await selectTab(el, "queue");
+    const table = q(el, "[data-test=jobs-table]")!;
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(width === 390);
+    const row = q(el, "[data-test=job-send-attempts-same]")!.closest("tr, li")!;
+    expect.soft(row.textContent!.split(reason)).toHaveLength(2);
+    expect(text(el, "[data-test=job-wait-different]")).toBe(
+      "No print agent currently sees this printer.",
+    );
+  },
+);
+
 it.each(["single", "group"])(
   "moves the whole offered set and clears its result when the %s picker reopens",
   async (nextPicker) => {

@@ -659,10 +659,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 
 - **One session at the real box: printers, paper, tax QR, the drawer** (size S, needs the real hardware). Holds the remaining A739, A773 and A552 checks. [Detail](backlog/printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)
 
-- **Print queue on the Dashboard.** Show the connection failure once when a receipt is waiting
-  for another try. Check the reason beside the attempt count and the line below it on USB,
-  Bluetooth and network printers (A2541, lane P’s second read).
-
 - **Measure one-job print pulls on the box.** Physical throughput, authentication and large retained queues remain unmeasured. [Detail](backlog/printers.md#measure-one-job-print-pulls-on-the-box)
 
 
