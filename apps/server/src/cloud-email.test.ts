@@ -150,6 +150,31 @@ it.each([
   },
 );
 
+it("offers sign-in codes only while the current relay supports them, without a network read", async () => {
+  const f = await installationFixture(undefined, { emailConfiguration: true });
+  try {
+    const ordinary = { ...grant(), paid: true };
+    const codes = { ...ordinary, signInCode: true };
+    for (const [answer, refresh, available] of [
+      [ordinary, true, false],
+      [codes, true, true],
+      [ordinary, false, false],
+      [codes, false, true],
+      [{ ...codes, enabled: false }, true, false],
+    ] as const) {
+      f.patch({ emailRelay: { version: 1, grant: answer } });
+      if (refresh) await f.client.refresh();
+      else await f.client.emailRelay();
+      const before = f.requests.length;
+      const restarted = createCloudConnection(f.options);
+      expect(await restarted.emailRelayEnabled("sign_in")).toBe(available);
+      expect(f.requests).toHaveLength(before);
+    }
+  } finally {
+    await f.close();
+  }
+});
+
 it("learns from the refresh of a live box whether Cloud sends its emails", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,

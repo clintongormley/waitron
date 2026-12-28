@@ -5,7 +5,7 @@ import {
   readHeldSetupAdmin,
   type CloudSignInState,
 } from "./cloud-sign-in.js";
-import { rememberPaidEmailConfiguration } from "./cloud-email.js";
+import { rememberEmailConfiguration } from "./cloud-email.js";
 import type { BillingRefusal } from "./cloud-billing.js";
 import { createCloudClientServices } from "./cloud-client-services.js";
 import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
@@ -246,6 +246,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         value.environment !== options.environment ||
         (value.demo !== undefined && (value.demo !== true || value.signedIn !== true)) ||
         (value.emailRelayEnabled !== undefined && typeof value.emailRelayEnabled !== "boolean") ||
+        (value.signInCodeRelayEnabled !== undefined && value.signInCodeRelayEnabled !== true) ||
         (value.paidEmailRelayEnabled !== undefined &&
           typeof value.paidEmailRelayEnabled !== "boolean") ||
         (value.remoteAccessEnabled !== undefined &&
@@ -828,7 +829,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           }
           state = stored;
           if (!state?.view?.registration) return await statusOf(state);
-          const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
+          const client = installationClient(state, save, options, rememberEmailConfiguration);
           await client.refresh(signal);
           await resumeGoLive(state, options, writeState, project, true);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
@@ -864,6 +865,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         else await installationClient(state, save, options).revoke(authorizeStop, signal);
         state.emailRelayEnabled = false;
         state.paidEmailRelayEnabled = false;
+        delete state.signInCodeRelayEnabled;
         await save(state);
         if (localFailure) throw localFailure;
         return project(state);

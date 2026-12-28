@@ -33,7 +33,10 @@ export interface ManagementApiDeps {
   paymentsEnabled?: boolean;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
   tableCodeCloud?: { isPrimary: () => boolean; status: () => Promise<CustomerMenuCloudStatus> };
-  accountMailMode?: (tx: Transaction) => Promise<EmailDelivery["mode"] | "cloud">;
+  accountMailMode?: (
+    tx: Transaction,
+    purpose?: "sign_in",
+  ) => Promise<EmailDelivery["mode"] | "cloud">;
   assertAccountMailPrimary?: () => Promise<void>;
   passwordThrottle?: PasswordThrottle;
   accountActionRateLimiters?: {

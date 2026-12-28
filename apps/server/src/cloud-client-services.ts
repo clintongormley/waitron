@@ -6,6 +6,7 @@ import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-typ
 import {
   checkCloudMailRetry,
   fetchCloudEmailGrant,
+  rememberEmailGrant,
   fetchPaidMailFailures,
   resumePaidCloudMail,
   sendCloudEmail,
@@ -127,22 +128,23 @@ export function createCloudClientServices({
   }
   async function rememberEmailRelay(
     used: SavedCloudState,
-    enabled: boolean,
+    grant: CloudEmailGrant | null,
     signal?: AbortSignal,
-    paid?: boolean,
   ) {
     await run(
       async () => {
         const latest = await read();
         requireSamePairing(latest, used);
-        const paidEnabled = enabled ? paid : false;
-        const paidChanged =
-          paidEnabled !== undefined &&
-          latest.paidEmailRelayEnabled !== paidEnabled &&
-          (paidEnabled || latest.paidEmailRelayEnabled !== undefined);
-        if (latest.emailRelayEnabled === enabled && !paidChanged) return;
+        const { paidEmailRelayEnabled, signInCodeRelayEnabled } = latest;
+        rememberEmailGrant(latest, grant);
+        const enabled = grant !== null;
+        if (
+          latest.emailRelayEnabled === enabled &&
+          latest.paidEmailRelayEnabled === paidEmailRelayEnabled &&
+          latest.signInCodeRelayEnabled === signInCodeRelayEnabled
+        )
+          return;
         latest.emailRelayEnabled = enabled;
-        if (paidChanged) latest.paidEmailRelayEnabled = paidEnabled;
         await save(latest);
       },
       true,
@@ -206,7 +208,9 @@ export function createCloudClientServices({
     leaseState,
     recordRefusal,
     addressLookup: registeredAddressLookup({ read, registrationOf, leaseState, recordRefusal }),
-    async emailRelayEnabled() {
+    async emailRelayEnabled(purpose?: "sign_in") {
+      if (purpose === "sign_in")
+        return (await staffEmailPairing())?.signInCodeRelayEnabled === true;
       const state = await read();
       return (
         state?.emailRelayEnabled === true ||
@@ -230,7 +234,7 @@ export function createCloudClientServices({
         if (latest?.emailRelayEnabled || latest?.paidEmailRelayEnabled) throw error;
         return null;
       }
-      await rememberEmailRelay(used, grant !== null, signal, grant?.paid === true);
+      await rememberEmailRelay(used, grant, signal);
       return grant;
     },
     async paidMailFailures() {

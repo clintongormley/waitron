@@ -90,6 +90,7 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   outsideDashboardNode?: string;
   emailRelayEnabled?: boolean;
   paidEmailRelayEnabled?: boolean;
+  signInCodeRelayEnabled?: true;
   emergencyHints?: SavedEmergencyHints;
   goLive?: {
     confirmedBy?: string;

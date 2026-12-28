@@ -55,17 +55,21 @@ export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
   return grant.enabled ? grant : null;
 }
 
-export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: unknown): void {
-  let paid: boolean;
-  try {
-    paid =
-      record(reply) &&
-      !state.lifecycle?.revoked &&
-      readCloudEmailGrant(reply.emailRelay)?.paid === true;
-  } catch {
-    paid = false;
-  }
+export function rememberEmailGrant(state: SavedCloudState, grant: CloudEmailGrant | null) {
+  const paid = grant?.paid === true;
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
+  if (grant?.signInCode === true) state.signInCodeRelayEnabled = true;
+  else delete state.signInCodeRelayEnabled;
+}
+
+export function rememberEmailConfiguration(state: SavedCloudState, reply: unknown): void {
+  let grant = null;
+  try {
+    if (record(reply) && !state.lifecycle?.revoked) grant = readCloudEmailGrant(reply.emailRelay);
+  } catch {
+    grant = null;
+  }
+  rememberEmailGrant(state, grant);
 }
 
 type DetachedEmailContent = { attachment: string; logo?: string };
