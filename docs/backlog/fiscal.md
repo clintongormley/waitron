@@ -2108,6 +2108,10 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
   first leaves its alert open.
 - **AEAT accepts the invoice while the form is open** (after Send again). The form said an updated invoice; the
   press files a credit and a new invoice, or, made from a receipt, is refused. AEAT holds 42.00 either way.
+- **A later refund can go to the old address.** The refused invoice was emailed, and the updated one was
+  not sent because the till had no printer that worked. A refund's corrective invoice then names the right
+  customer but by default goes by email to the refused invoice's address, which the form shows (`readWayOf`,
+  `apps/server/src/corrective-delivery.ts`). About 12 lines and a test put it right.
 - **A printed bill split after AEAT refused its invoice:** both cases stay open.
 - **Pressed before any answer.** Paid as a full invoice and another number: 42.00, with two cases left
   open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.
