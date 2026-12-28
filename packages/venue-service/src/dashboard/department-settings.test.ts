@@ -2137,3 +2137,85 @@ it("a margin the server refuses is marked beside the field", async () => {
   await expect.poll(() => margin.error).toBe(VENUE_SERVICE_STRINGS.en["venue.field_refused"]);
   expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
 });
+
+it("validates a blank zone before sending department changes and new rows together", async () => {
+  const { el, writes } = await mount();
+  const editor = el.shadowRoot!.querySelector("department-zone-rows");
+  expect(editor).toBeTruthy();
+  const root = editor!.shadowRoot!;
+  root.querySelector<HTMLElement>("[data-test=add-zone]")!.click();
+  await change(el, "name", "Evening");
+  save(el).click();
+  await el.updateComplete;
+  expect(writes).toEqual([]);
+  const service = [...root.querySelectorAll("wt-segmented-control")].at(-1)!;
+  expect(service.invalid).toBe(true);
+  await userEvent.fill(
+    [...root.querySelectorAll("wt-input")].at(-1)!.shadowRoot!.querySelector("input")!,
+    "Garden",
+  );
+  await userEvent.click(service.shadowRoot!.querySelector("[role=radio]")!);
+  await el.updateComplete;
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toMatchObject({
+    name: "Evening",
+    zones: [{ name: "Garden", orderStart: "table", paidWhen: null, collectionNumber: null }],
+  });
+  await expect.poll(() => el.hasUnsavedChanges).toBe(false);
+});
+
+it.each([
+  ["zone.name_taken", "wt-input", "A zone with this name already exists."],
+  [
+    "zone.counter_has_tables",
+    "wt-segmented-control",
+    "Same has tables, and Counter service needs a zone without tables.",
+  ],
+] as const)("marks Details and the changed zone for %s", async (code, tag, message) => {
+  const { el, writes } = await mount(structuredClone(model), {
+    code,
+    params: { zoneIndex: 0, zoneName: "Same", field: "orderStart" },
+  });
+  const editor = el.shadowRoot!.querySelector("department-zone-rows");
+  expect(editor).toBeTruthy();
+  const root = editor!.shadowRoot!;
+  if (tag === "wt-input")
+    await userEvent.fill(
+      root.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+      "Taken",
+    );
+  else
+    await userEvent.click(
+      root
+        .querySelectorAll("wt-segmented-control")[1]!
+        .shadowRoot!.querySelectorAll("[role=radio]")[1]!,
+    );
+  await selectDepartmentTab(el, "service");
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(el.tab).toBe("details");
+  expect(el.shadowRoot!.querySelector("wt-tabs")!.items[0]!.marked).toBeTruthy();
+  expect(root.querySelectorAll(tag)[1]!.error).toBe(message);
+  expect(root.querySelectorAll(tag)[0]!.error).toBe("");
+  expect(save(el).disabled).toBe(false);
+});
+
+it("turns off Pay before sending with Counter service and shows the unpaid table on refusal", async () => {
+  const view = structuredClone(model);
+  Object.assign(view.salePolicies.zones[1]!, { orderStart: "table", tablePayFirst: true });
+  const { el, writes } = await mount(view, {
+    code: "zone.table_payment_waiting",
+    params: { zoneIndex: 0, tableName: "Bar 4" },
+  });
+  const service = el
+    .shadowRoot!.querySelector("department-zone-rows")!
+    .shadowRoot!.querySelector("wt-segmented-control")!;
+  await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[1]!);
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toMatchObject({
+    zones: [{ id: "z2", orderStart: "counter", tablePayFirst: false }],
+  });
+  expect(service.error).toBe("Bar 4 has dishes waiting for payment.");
+});

@@ -41,7 +41,7 @@ function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;
 }
 
-function periodsIssue(departmentId: string) {
+export function periodsIssue(departmentId: string) {
   return setupIssue(
     html`${t("venue.readiness.department_no_periods")}
       <a part="link setup-link" href=${departmentPeriodsPath(departmentId)}
@@ -50,6 +50,24 @@ function periodsIssue(departmentId: string) {
   );
 }
 
+export function zoneSetup(id: string, issue: VenueReadinessIssue) {
+  if (issue.code === "zone.menu_unpublished" && issue.zoneId === id)
+    return setupIssue(
+      html`${t("venue.readiness.zone_menu_unpublished")}
+        <a part="link setup-link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
+    );
+  if (issue.code === "zone.menu_empty" && issue.zoneId === id)
+    return setupIssue(
+      html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
+        <a
+          part="link setup-link"
+          href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
+          aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
+          >${t("venue.readiness.add_products")}</a
+        >`,
+    );
+  return nothing;
+}
 function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_day.date_shared" }>) {
   const parts = {
     "{otherLink}": html`<a href=${specialDayPainterPath({ specialDayId: issue.otherSpecialDayId })}
@@ -262,21 +280,7 @@ export class DepartmentsList extends LitElement {
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
         return periodsIssue(row.id);
     } else {
-      if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
-        return setupIssue(
-          html`${t("venue.readiness.zone_menu_unpublished")}
-            <a part="link setup-link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
-        );
-      if (issue.code === "zone.menu_empty" && issue.zoneId === row.id)
-        return setupIssue(
-          html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
-            <a
-              part="link setup-link"
-              href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
-              aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
-              >${t("venue.readiness.add_products")}</a
-            >`,
-        );
+      return zoneSetup(row.id, issue);
     }
     return nothing;
   }

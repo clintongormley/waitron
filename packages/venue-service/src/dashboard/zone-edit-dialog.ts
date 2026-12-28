@@ -18,9 +18,9 @@ import {
 import type { VenueServiceApi, VenueServiceView, ZoneEditInput } from "./client.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import { t } from "./strings.js";
-import { format } from "./hours-view.js";
+
 import { effectiveOrderStart } from "../zone-order-start.js";
-import { zoneFieldError, zoneValues } from "./department-zones.js";
+import { paymentWaiting, zoneFieldError, zoneValues } from "./department-zones.js";
 import { refusalOf } from "./refusal.js";
 import { formFooterStyles } from "./form-footer-styles.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -273,11 +273,7 @@ export class ZoneEditDialog extends LitElement {
         return;
       }
       if (code === "zone.table_payment_waiting") {
-        const details = refusalOf(error).params;
-        this.failure =
-          typeof details?.tableName === "string"
-            ? format("venue.table_payment_waiting", { tableName: details.tableName })
-            : format("venue.bill_payment_waiting", { orderNumber: String(details?.orderNumber) });
+        this.failure = paymentWaiting(error);
         return;
       }
       const refusal = zoneFieldError(error);

@@ -479,39 +479,18 @@ it("Details offers the department's active zones by name, with setup links and z
     readiness: [{ code: "zone.menu_unpublished", zoneId: "z1", zoneName: "Terrace" }],
   });
   const form = await departmentSettings(shell);
-  const list = form.shadowRoot!.querySelector("[slot=details] departments-list");
-  expect(list).not.toBeNull();
-  const table = list!.shadowRoot!.querySelector("wt-data-table")!;
-  await table.updateComplete;
-  const rows = [...table.shadowRoot!.querySelectorAll("tbody tr")];
-  expect(rows.map((row) => row.getAttribute("data-row-key"))).toEqual(["zone:z2", "zone:z1"]);
+  const list = form.shadowRoot!.querySelector("department-zone-rows")!;
+  await list.updateComplete;
+  const rows = [...list.shadowRoot!.querySelectorAll(".row")];
+  expect(rows.map((row) => row.querySelector("wt-input")!.value)).toEqual(["Bar", "Terrace"]);
   expect(rows[1]!.querySelector('a[href="/menus"]')).not.toBeNull();
-  expect(rows[1]!.querySelector("[data-test=delete-zone-z1]")).not.toBeNull();
-  await userEvent.click(rows[1]!.querySelector("a.row-activate")!);
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
-});
-
-it("adding a zone from Details refreshes the zones and returns to Add without leaving Details", async () => {
-  const shell = await mount(
-    "/venue-operations/department/d1",
-    (async (path) => {
-      if (path.includes("profiles") || path === "/management-api/zones") return [];
-      if (path === "/management-api/venue-service") return structuredClone(zonesModel);
-      return { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
-    }) as DashboardRequest,
-    { ...zonesModel, zones: zonesModel.zones.slice(1) },
+  expect(rows[1]!.querySelector("[data-action=delete]")).not.toBeNull();
+  await userEvent.fill(
+    rows[1]!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "Garden",
   );
-  const form = await departmentSettings(shell);
-  const list = form.shadowRoot!.querySelector("departments-list")!;
-  const add = list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-  await userEvent.click(add);
-  const dialogs = shell.shadowRoot!.querySelector("department-dialogs")!;
-  expect(dialogs.dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
-  dialogs.dispatchEvent(new CustomEvent("saved", { detail: { zoneId: "z1" } }));
-  await expect.poll(() => shell.model.zones.some((row) => row.id === "z1")).toBe(true);
-  await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
+  expect(form.hasUnsavedChanges).toBe(true);
   expect(location.pathname).toBe("/venue-operations/department/d1");
-  expect(list.shadowRoot!.activeElement).toBe(add);
 });
 
 it("Details keeps Add zone without an empty table for a department with no zones", async () => {
@@ -520,7 +499,7 @@ it("Details keeps Add zone without an empty table for a department with no zones
     zones: [],
   });
   const form = await departmentSettings(shell);
-  const list = form.shadowRoot!.querySelector("departments-list")!;
-  expect(list.shadowRoot!.querySelector("[data-test=add-zone-d1]")).not.toBeNull();
+  const list = form.shadowRoot!.querySelector("department-zone-rows")!;
+  expect(list.shadowRoot!.querySelector("[data-test=add-zone]")).not.toBeNull();
   expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
 });

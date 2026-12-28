@@ -308,7 +308,9 @@ export class VenueDepartmentsShell extends LitElement {
   #current(generation: object) {
     return this.isConnected && this.#generation === generation;
   }
-  #openDialog(event: CustomEvent<{ departmentId?: string; zoneId?: string }>) {
+  #openDialog(
+    event: CustomEvent<{ departmentId?: string; zoneId?: string; opener?: HTMLElement }>,
+  ) {
     event.stopPropagation();
     if (this.busy || this.dialog || !this.model) return;
     const kind = event.type as DepartmentDialog["kind"];
@@ -360,6 +362,7 @@ export class VenueDepartmentsShell extends LitElement {
             `[data-test="${kind}-${CSS.escape(event.detail.zoneId!)}"]`,
           );
       this.#opener =
+        event.detail.opener ??
         action?.closest("wt-row-actions")?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
         undefined;
     }
@@ -684,7 +687,14 @@ export class VenueDepartmentsShell extends LitElement {
     await editor?.updateComplete;
     const form = editor?.shadowRoot?.querySelector("department-settings");
     await form?.updateComplete;
-    const list = (departmentId ? form : this)?.shadowRoot?.querySelector("departments-list");
+    if (departmentId && atDestination() && !this.busy) {
+      form?.shadowRoot
+        ?.querySelector("department-zone-rows")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-zone]")
+        ?.focus();
+      return;
+    }
+    const list = this.shadowRoot?.querySelector("departments-list");
     await list?.updateComplete;
     const table = list?.shadowRoot?.querySelector("wt-data-table");
     await table?.updateComplete;

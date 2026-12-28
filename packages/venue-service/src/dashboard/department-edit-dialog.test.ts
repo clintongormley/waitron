@@ -78,7 +78,7 @@ it.each([
 it("gives Zones and the settings sections the same small muted heading", async () => {
   const { form } = await mount();
   const root = form.shadowRoot!;
-  const zones = root.querySelector("departments-list")!;
+  const zones = root.querySelector("department-zone-rows")!;
   await zones.updateComplete;
   const headings = [zones.shadowRoot!.querySelector("h2")!, ...root.querySelectorAll(".panel h2")];
   const sample = document.createElement("span");

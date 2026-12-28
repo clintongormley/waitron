@@ -1,5 +1,6 @@
 import { serviceDeleteError } from "./service-delete-copy.js";
 import { counterZoneRefusal, refusalOf } from "./refusal.js";
+import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { createLabelComparator } from "@waitron/shared";
@@ -37,6 +38,22 @@ export function departmentZones(model: VenueServiceView, id: string): ZoneDraft[
 const fields = ["name", "orderStart", "paidWhen", "collectionNumber", "tablePayFirst"] as const;
 function changed(row: ZoneDraft, old: ZoneDraft, field: (typeof fields)[number]) {
   return field === "name" ? row.name.trim() !== old.name.trim() : row[field] !== old[field];
+}
+
+export function sameZones(a: ZoneDraft[], b: ZoneDraft[]) {
+  return (
+    a.length === b.length &&
+    a.every((row, i) => row.id === b[i]!.id && !fields.some((field) => changed(row, b[i]!, field)))
+  );
+}
+export function missingZoneFields(rows: ZoneDraft[], saved: ZoneDraft[]) {
+  return rows.reduce(
+    (count, row, i) =>
+      count +
+      Number(!row.name.trim()) +
+      Number(!row.orderStart && (!row.id || !sameZones([row], [saved[i]!]))),
+    0,
+  );
 }
 
 export function refreshZones(draft: ZoneDraft[], saved: ZoneDraft[], fresh: ZoneDraft[]) {
@@ -95,6 +112,8 @@ export function zoneRefusal(changes: ReturnType<typeof zoneChanges>, error: unkn
   const position = params?.zoneIndex;
   const change = typeof position === "number" && changes[position];
   if (!change) return;
+  if (code === "zone.table_payment_waiting")
+    return { index: change.index, field: "orderStart" as const, message: paymentWaiting(error) };
   if (code === "zone.collection_waiting")
     return {
       index: change.index,
@@ -103,4 +122,11 @@ export function zoneRefusal(changes: ReturnType<typeof zoneChanges>, error: unkn
     };
   const refusal = zoneFieldError(error);
   if (refusal) return { index: change.index, ...refusal };
+}
+
+export function paymentWaiting(error: unknown) {
+  const details = refusalOf(error).params;
+  return typeof details?.tableName === "string"
+    ? format("venue.table_payment_waiting", { tableName: details.tableName })
+    : format("venue.bill_payment_waiting", { orderNumber: String(details?.orderNumber) });
 }
