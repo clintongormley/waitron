@@ -2,41 +2,47 @@
 
 ## Reuse search
 
-- Traced [checkout](2026-12-24-g-a2280-checkout.md), `rememberPaidCollection` and `GuestBasket.view`. **Order again** needs an empty basket, uses the last order and skips sold-out dishes. Extend `restoreBasket`. For older orders and email links, recover choices before `collection-view.ts` groups stored lines. Use the online menu for options and extras, grouping sets by course. The zone lookup in `guest-table.ts` can miss online-only dishes.
-- Extend `cancelGuestCollection`. Reuse the refund, emailed correction and fresh checkout. No bill reopening, schema change or new filing logic.
+- Traced `placeCollectionOrder` in `collection-send.ts`. Save the submitted dishes, choices, extras, sets, weights, time and menu without name or email in one per-order `service_commands` row, following `made-here.ts:236–243`. No schema change. Every emailed link can then recover the basket. `rememberPaidCollection` keeps only the last order on one phone.
+- Extend `cancelGuestCollection` for the refund and emailed correction. Reuse checkout for a new order. No bill reopening or new filing logic. Extend `restoreBasket` because **Order again** needs an empty basket and skips sold-out dishes.
 
 ## Current design
 
 - Owner, 27 Dec 2026 12:17, “we need a way to edit the order too, before prep starts”. At 21:36, “One Change order button (Recommended)” (`desk/done/a2521-change-a-paid-order.md`).
-- `~/waitron-campaign-p/designs/a2521-button/` frames 1–14 (owner, 28 Dec 00:36) replace A2520 round 2 frames 8–10. Keep [§5](../specs/2026-12-22-online-ordering-design.md#5-collection), c1/c2 (22 Dec) and A2510’s rows (27 Dec, `DESIGN.md:4916–5002`).
+- `~/waitron-campaign-p/designs/a2521-button/` frames 1–14 (owner, 28 Dec 00:36) replace A2520 round 2 frames 8–10. Keep [§5](../specs/2026-12-22-online-ordering-design.md#5-collection), c1/c2 (22 Dec) and A2510’s rows (27 Dec, `DESIGN.md:4916–5002`). The watcher’s 01:23 refund rule below supersedes the earlier-refund note in `builder-notes.md`.
 
 ## Pieces used
 
-- Extract `main.ts`’s Cancel question into `collection-received.ts`. Reuse `wt-foot-button-bar`, `wt-button` with pencil and spinner, `formMessage`, Call and `formatMoney`. Apply Lane P’s `guest-menu.ts` wording, including both Spanish fixes.
+- Extract `main.ts`’s Cancel question into `collection-received.ts`. Reuse `wt-foot-button-bar`, `wt-button` with pencil and spinner, `formMessage`, Call and `formatMoney`. Apply lane P’s `guest-menu.ts` wording, in all four guest languages, including the changeOrder and timeFull corrections.
 - Keep `customer-menu-place.ts`’s picker and `formatClockTime`, `guest-basket.ts`’s editors, contact fields and Pay, and `collection-navigation.ts`’s numbered links.
 
-## One PR after A2402 PR 1, #7475 and #7570
+## One PR
 
-**Watcher decision pending.** The original estimate was 80–150 product and 120–200 test lines. Saving each paid basket on the phone instead would leave only Cancel on another device. The estimate below covers email links everywhere.
+1. Offer Change only for a saved basket while cancellation is allowed, ordering is open, the full payment is refundable and staff have cancelled no dish. Exclude Now. Show the amount paid and read the terms aloud with the question via `aria-describedby`. Recheck eligibility in the cancel transaction, rolling back if ordering is closed or paused after freeing the place. Leave Cancel unchanged, including for orders placed before baskets were saved.
+2. Give Change its own request ID. Return the saved basket on success and on a retry with that ID. Replay a pending Change after timeout or reload before showing a cancelled page. Merge once, even after a lost reply.
+3. In `customer-menu-basket.ts` split set picks by course count. Use `savedPicks` and `restoreBasket` to add to the original time’s menu draft. Combine matching counts within limits, keep sets and weights separate, flag omissions and preserve other drafts. Open **Your order** with remembered contact and the unreserved time. Recheck stock, prices and time, show sold-out rows grey and ask again if full or past. Charge in full.
 
-1. Refresh live availability with the paid page. Show Change above Cancel while open and cancellable, never for Now. Quote the remaining card refund from the order view, omitting the refund sentence at zero. In the cancel transaction check preparation, refund what remains and roll back Change if live ordering is closed or paused after freeing the place. Keep Cancel available. Card refusal leaves the attempted action and Call.
-2. Keep Cancel’s request unchanged. Replay a pending Change with its own ID and intent before showing a cancelled page after timeout or reload. Restore once only on that request’s success. Keep the numbered link until repayment is seen.
-3. In customer-menu-basket.ts merge into the original time’s live menu draft. Preserve other menus’ drafts. Combine matching counts within limits, keep weights and sets separate and flag omissions with the existing missing-dishes message. Show sold-out rows grey. Open Your order with remembered contact and unreserved time, asking again if full or past. Show “Nothing is ordered until you pay.” once. Recheck prices and stock and charge in full.
+Test first in `collection-send` (saved picks without name or email), `collection-view` (retry returns the same basket with one refund, pause or cutoff cancels nothing, eligibility) and `customer-menu-app` (empty phone storage, emailed link, choices, set, weighed dish, dinner during lunch, lost reply merges once). Keep Cancel’s refund tests. Add a dated note to §5. Lane P checks the screens before owner landing.
 
-Test first in collection-view (pause, cutoff, card refusal, staff cancelled first), customer-menu-public (distinct retry, one refund) and customer-menu-app (dinner during lunch, required choices, sets, weights, unavailable dishes, changed total, lost reply then one merge). Add a dated note to §5. Lane P checks the screens before owner landing.
+## PR description
+
+Design rule change: Put outlined **Change order** with a pencil above **Cancel order**. Hide both during either question. An earlier refund or staff cancellation removes Change only. If eligibility ends, close the question and show the refusal above the remaining buttons.
+
+Design rule change: Explain the full refund and new payment before confirmation. On card refusal keep Call and the attempted action. On pause keep Cancel without Call. After Change show the old numbered link immediately and “Nothing is ordered until you pay.” under the place card until payment.
+
+Design rule change: Use «Cambiar pedido» on the waiting table order too.
 
 ```text
 Land-check:
-product: 350-550
-tests: 300-500
+product: 240-340
+tests: 220-320
 files:
 - apps/server/src/collection-*.ts
 - apps/server/src/customer-menu-public*.ts
-- apps/server/src/guest-table.ts
 - apps/customer-menu/src/collection-*.ts
 - apps/customer-menu/src/customer-menu-*.ts
 - apps/customer-menu/src/guest-basket*.ts
 - apps/customer-menu/src/main.ts
+- apps/customer-menu/src/main.css
 - packages/shared/src/i18n/guest-menu*.ts
 - docs/superpowers/specs/2026-12-22-online-ordering-design.md
 - docs/superpowers/plans/2026-12-27-a2521-paid-collection.md
