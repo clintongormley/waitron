@@ -10,11 +10,13 @@
 
 ## Proposed first change · owner lands
 
+**28 December 2026.** The watcher settled the €13 question at 01:35 in Lane I’s questions.md. Keep €13 payable and warn staff. At 02:45 the watcher cleared refusing Close for €0 with €3 still due, retaining both repeat answers after Print. The table list uses the same total as Pay. The existing correction query adds up the returned changes.
+
 Watcher 28 December 01:22 allowed a start. Claude recommended separating Pay from the missing €9.50. No new storage, return format, filing or screen layout. Recheck on lane L’s A2530 before landing, including paper. Keep the same tests if correction lines arrive.
 
-- [ ] **A2473 Pay agrees with close.** Return a €5 refund on €37 and reopen unchanged. Reproduce €5 due. Expect €32 total and paid, €0 due or overpaid before and after close. Check grouped reads, refusal of a second charge and no second correction.
+- [x] **A2473 Pay agrees with close.** Return a €5 refund on €37 and reopen unchanged. Reproduce €5 due. Expect €32 total and paid, €0 due or overpaid before and after close. Check grouped reads, refusal of a second charge and no second correction.
 - [ ] In `reopened-bill-money.ts` use the closed figures when `closedThere` holds, or when `some` holds and the live amount matches the prior close before the returned change. Resolve the invoice without writing discounts. Keep live pricing for unresolved invoices, changed prices, local edits and advances. Test a price-only change. In `bill-balance.ts` check Total and Paid as well as the balance.
-- [ ] **A2473 Steak.** Check actual payments. €50 with €37 recorded leaves a €13 difference, never €12 to refund or tip. With €50 recorded expect zero left. #7560 warns only. Neither an invoice nor an alert proves payment. Settle with the watcher how to avoid charging the missing €13 again before building.
+- [x] **A2473 Steak.** Check actual payments. €50 with €37 recorded leaves a €13 difference, never €12 to refund or tip. With €50 recorded expect zero left. #7560 warns only. Neither an invoice nor an alert proves payment. Settle with the watcher how to avoid charging the missing €13 again before building.
 
 Run each case red then green, then the whole file without the filter.
 

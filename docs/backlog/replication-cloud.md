@@ -443,6 +443,11 @@ a corrected full invoice lists its own dishes on paper. When the old box reduced
 to €20.50 after the last copy, the spare missed the €9.50 in Overpaid. Check with and without
 a copy of the bill.
 
+After a €5 refund on a €37 bill, adding a €3 beer on the spare can put €8 due on Pay.
+Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print refused both
+edits in server tests on 28 December. On a €71.50 bill with a €22 deposit and a €5 refund,
+Pay asked for €5 before Print closed it with nothing due.
+
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
 correction is refused until the main box has accepted the earlier boxes' records. Where the late
