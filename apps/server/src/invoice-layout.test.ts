@@ -1655,6 +1655,23 @@ describe("layoutA4Invoice, printed", () => {
     expect(shown).toContain(`4 ${labels.guests} · ${labels.perPerson} ${money("4.92")}`);
   });
 
+  it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "leaves guests off a total of zero or below in %s",
+    (invoiceLocale) => {
+      const { perPerson } = receiptLabelsFor(invoiceLocale);
+      const shown = (total: string) => {
+        const input = fixture();
+        Object.assign(input, { guests: 2, invoiceLocale });
+        input.result.total = total;
+        return texts(allElements(layoutA4Invoice(input))).map((text) => text.text);
+      };
+      const guestLine = expect.stringContaining(perPerson);
+      expect(shown("30.00")).toContainEqual(guestLine);
+      expect(shown("0.00")).not.toContainEqual(guestLine);
+      expect(shown("-30.00")).not.toContainEqual(guestLine);
+    },
+  );
+
   it("prints the filed domicile and never the venue's current address, and no logo without a picture", () => {
     for (const domicile of ["Filed fiscal street", undefined]) {
       const input = fixture();

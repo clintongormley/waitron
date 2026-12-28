@@ -788,7 +788,9 @@ export function receiptFacts(
       ...(result.owed === undefined ? {} : { owed: decimal(result.owed) }),
       ...(input.deferredPayment === undefined ? {} : { deferred: input.deferredPayment }),
     },
-    ...(input.guests === undefined ? {} : { guests: input.guests }),
+    ...(input.guests === undefined || compareDecimal(figures.total, ZERO) <= 0
+      ? {}
+      : { guests: input.guests }),
     ...(footerMessage ? { footerMessage } : {}),
   };
 }

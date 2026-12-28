@@ -1173,6 +1173,24 @@ describe("guests and the amount per person", () => {
     ).toContainEqual(["3 comensals · per persona", "6,56 €"]); // 19,69 ÷ 3 = 6,5633 → 6,56
   });
 
+  it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "leaves guests off a total of zero or below in %s",
+    (invoiceLocale) => {
+      const { perPerson } = receiptLabelsFor(invoiceLocale);
+      const captions = (total: string) =>
+        amounts({
+          ...FULL_INVOICE_DOCUMENT_FIXTURE,
+          guests: 2,
+          invoiceLocale,
+          result: { ...FULL_INVOICE_DOCUMENT_FIXTURE.result, total },
+        }).map(([caption]) => caption);
+      const guestLine = expect.stringContaining(perPerson);
+      expect(captions("30.00")).toContainEqual(guestLine);
+      expect(captions("0.00")).not.toContainEqual(guestLine);
+      expect(captions("-30.00")).not.toContainEqual(guestLine);
+    },
+  );
+
   it("prints it after the payment on a simplified receipt too", () => {
     const { elements } = buildReceiptDocument({
       ...FULL_INVOICE_DOCUMENT_FIXTURE,

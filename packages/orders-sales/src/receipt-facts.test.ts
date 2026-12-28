@@ -392,6 +392,16 @@ describe("receiptFacts", () => {
     expect(receiptFacts(input).corrects).toEqual({ ...named, inFull: false });
   });
 
+  it("carries guests only with a total above zero", () => {
+    const guestsAt = (total: string) => {
+      const input = fixture();
+      input.guests = 2;
+      input.result.total = total;
+      return receiptFacts(input).guests;
+    };
+    expect(["-0.01", "0.00", "0.01"].map(guestsAt)).toEqual([undefined, undefined, 2]);
+  });
+
   it("carries practice, a test page, guests, what is owed and every bill payment", () => {
     const input = fixture();
     input.simulated = true;
