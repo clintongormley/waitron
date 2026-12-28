@@ -20,9 +20,13 @@ import { readPartyBills } from "./parties.js";
 import {
   chooseFullInvoice,
   CUSTOMER_TAX_ID,
+  madeFullInvoiceOf,
   markDelivered,
+  payPart,
+  saleOf,
 } from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import {
   forgetPrints,
   letTheTillPrintReceipts,
@@ -159,6 +163,13 @@ async function reopenedOf(party: Party): Promise<string> {
   return reopened.json.billId as string;
 }
 
+/** `party`'s printed bill, reopened in place. */
+async function reopenedInPlace(party: Party): Promise<{ party: Party; billId: string }> {
+  const reopened = await fixture.reopenInPlace(venue, party.tabId);
+  expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+  return { party, billId: party.tabId };
+}
+
 /** Each kind of bill Pay for items is asked on, made fresh: the party and the bill paid from. */
 const SOURCES: Record<string, () => Promise<{ party: Party; billId: string }>> = {
   "a printed full invoice": async () => {
@@ -192,6 +203,20 @@ const SOURCES: Record<string, () => Promise<{ party: Party; billId: string }>> =
     await chooseFullInvoice(venue, billId);
     return { party, billId };
   },
+  "a printed full invoice, reopened in place": async () =>
+    reopenedInPlace(await printedFull(TORTE, "House salad")),
+  "a printed receipt, reopened in place": async () =>
+    reopenedInPlace(await fixture.printed(venue, await seatedWith(venue, TORTE, "House salad"))),
+  "a full invoice moved to another customer, then reopened in place": async () => {
+    const party = await printedFull(TORTE, "House salad");
+    await moveTo({ venue }, await saleOf(venue, party.tabId));
+    return reopenedInPlace(party);
+  },
+  "a receipt made a full invoice, then reopened in place": async () => {
+    const party = await fixture.printed(venue, await seatedWith(venue, TORTE, "House salad"));
+    await madeFullInvoiceOf(venue, party.tabId);
+    return reopenedInPlace(party);
+  },
   "an open bill never printed, set for a full invoice": async () => {
     const party = await seatedWith(venue, TORTE, "House salad");
     await chooseFullInvoice(venue, party.tabId);
@@ -217,13 +242,18 @@ const STARTS_FULL: Record<keyof typeof SOURCES, boolean> = {
   "a bill reopened from a printed full invoice, switched to a receipt": false,
   "a bill reopened from a printed receipt": false,
   "a bill reopened from a printed receipt, switched to a full invoice": true,
+  "a printed full invoice, reopened in place": true,
+  "a printed receipt, reopened in place": false,
+  "a full invoice moved to another customer, then reopened in place": true,
+  "a receipt made a full invoice, then reopened in place": true,
   "an open bill never printed, set for a full invoice": false,
 };
 
 describe("the bill list's mark and the invoice choice follow what Pay for items issues by default", () => {
   it.each(Object.entries(STARTS_FULL))("on %s (a full invoice: %s)", async (source, full) => {
     const plain = await SOURCES[source]!();
-    const marked = (await listedBill(plain.billId)).itemsStartAsFullInvoice === true;
+    const listed = await listedBill(plain.billId);
+    const marked = listed.itemsStartAsFullInvoice === true;
 
     const paid = await payItems(
       plain.billId,
@@ -233,6 +263,12 @@ describe("the bill list's mark and the invoice choice follow what Pay for items 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const kind = (await ticketOf(paid.json.billId as string)).kind;
     expect({ kind, marked }).toEqual({ kind: full ? "F1" : "F2", marked: full });
+    const customer =
+      source === "a full invoice moved to another customer, then reopened in place"
+        ? LIGHTHOUSE.taxId
+        : CUSTOMER_TAX_ID;
+    if (full) expect(listed.recipient).toMatchObject({ taxId: customer });
+    expect((await ticketOf(paid.json.billId as string)).taxId).toBe(full ? customer : null);
 
     const chosen = await SOURCES[source]!();
     const asked = await payItems(
@@ -253,6 +289,48 @@ describe("the bill list's mark and the invoice choice follow what Pay for items 
         json: { code: "management.request_invalid", params: { field: "invoice" } },
       });
     }
+  });
+});
+
+it("a paid full invoice reopened in place: another guest's dish gets a receipt, and the invoice comes down to 20.00 with 10.00 to give back", async () => {
+  const party = await seatedWith(venue, "Octopus", "Croquettes");
+  await fixture.serve(venue, party, party.tabId);
+  await payPart(venue, party.tabId, { cash: "30.00" });
+  const invoiceId = await madeFullInvoiceOf(venue, party.tabId);
+  await reopenedInPlace(party);
+
+  const paid = await payItems(
+    party.tabId,
+    await itemBody(party, party.tabId, "Croquettes", { invoice: { invoiceType: "F2" } }),
+  );
+
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  const items = await fixture.invoiceOf(venue, paid.json.billId as string);
+  expect({ total: items.total, name: items.counterpartyLegalName }).toEqual({
+    total: 1000,
+    name: null,
+  });
+  expect(filedInvoiceOf(venue.db, items.id)).toMatchObject({ kind: "F2", total: "10.00" });
+  expect(correctiveRecordsOf(venue.db, invoiceId)).toEqual([
+    {
+      type: "R4",
+      by: "replacement",
+      purpose: "full_corrective",
+      customer: CUSTOMER_TAX_ID,
+      total: -1000,
+    },
+  ]);
+  expect(await statusOf(venue, party.tabId)).toBe("settled");
+  expect((await fixture.balanceOf(venue, party.tabId)).json).toMatchObject({
+    total: "20.00",
+    received: "30.00",
+    overpaid: "10.00",
+    refundDestinations: {
+      overpaid: [
+        { method: "cash", maximum: "10.00" },
+        { method: "outside_waitron", maximum: "10.00" },
+      ],
+    },
   });
 });
 
