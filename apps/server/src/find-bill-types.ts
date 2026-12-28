@@ -60,6 +60,13 @@ export interface BillRow {
   countedPending?: true;
   state: BillState;
   earlierDay: boolean;
+  /** Reopened, and its table has finished. */
+  reopenedAway?: {
+    /** When it was last paid; null when it closed but was never settled. */
+    paidAt: string | null;
+    /** Nothing is owed or overpaid, and closing it files a correction. */
+    correctionDue?: true;
+  };
   /** The sale the bill issued; absent while it has none. */
   saleId?: string;
   /** That sale was made a full invoice, or reissued by Change customer. */

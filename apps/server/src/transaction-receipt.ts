@@ -193,7 +193,7 @@ export async function readTransactionReceiptWithBill(
   cfg: TradingContext,
   saleId: string,
   settlement: { justSettled?: boolean } = {},
-): Promise<{ ticket: TillSaleResult; workingOrderId: string | null }> {
+): Promise<{ ticket: TillSaleResult; workingOrderId: string | null; billId?: string }> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
     .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
@@ -240,5 +240,9 @@ export async function readTransactionReceiptWithBill(
     ...(await readSalePayments(tx, sale, issued.settlementId !== null, settlement)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
-  return { ticket, workingOrderId: sale.workingOrderId };
+  return {
+    ticket,
+    workingOrderId: sale.workingOrderId,
+    ...(sale.correctsSaleId !== null && groupId !== undefined ? { billId: groupId } : {}),
+  };
 }
