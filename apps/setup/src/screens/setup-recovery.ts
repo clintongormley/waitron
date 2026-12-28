@@ -69,6 +69,9 @@ export class SetupRecovery {
     tickListStyles,
     oldBoxStyles,
     css`
+      .recovery-choices + wt-form-actions {
+        margin-block-start: var(--wt-space-4);
+      }
       .recovery-choices[inert] {
         opacity: var(--wt-opacity-disabled);
       }
@@ -139,6 +142,7 @@ export class SetupRecovery {
             if (current()) focusOldBoxQuestion(host.shadowRoot!, "successor");
           }
           update();
+          if (this.phase === "full") return focus("retry-recovery");
           if (sales && this.phase === "failed") {
             if (this.successor !== undefined) return focus(target === "connect" ? "spare" : "main");
             return focus(target === "role" ? "recover-backup" : "start-again");
@@ -148,6 +152,7 @@ export class SetupRecovery {
       }
       this.phase = "waiting";
       update();
+      void focus("restart-title");
       const result = await waitForRecovery(api, current);
       if (result === "stopped") {
         sessionStorage.removeItem(recoveryDestination);
@@ -221,7 +226,9 @@ export class SetupRecovery {
       </section>`;
     }
     return html`<section data-test="screen-first-owner">
-      <h1>${waiting || offline ? words.restartTitle : title}</h1>
+      <h1 data-test="restart-title" tabindex="-1">
+        ${waiting || offline ? words.restartTitle : title}
+      </h1>
       ${
         waiting
           ? html`<p role="status"><wt-spinner></wt-spinner> ${words.continues}</p>`

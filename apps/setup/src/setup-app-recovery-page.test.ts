@@ -37,6 +37,10 @@ it.each(["role", "mode", "connect"])(
     const { api } = wizardApi();
     const { el } = await mountWidget<SetupApp>("setup-app", { api });
     await expect.poll(() => q(el, "screen-" + screen)).not.toBeNull();
+    if (screen === "connect") {
+      const root = q(el, "screen-connect")!.shadowRoot!;
+      expect(root.activeElement).toBe(root.querySelector("h1"));
+    }
     expect(sessionStorage.getItem(destination)).toBeNull();
   },
 );
@@ -236,6 +240,8 @@ it.each([
     id ? "Box 5F3A 9C12 was set up to replace this one" : "Is this the main box or a spare?",
   );
   expect(el.shadowRoot!.activeElement).toBe(title);
+  const footer = q(el, "back")!.parentElement!;
+  expect(getComputedStyle(footer).marginBlockStart).toBe("16px");
   expect(shown(el)).toContain("Only one Waitron box should be allowed to take sales at a time.");
   expect(shown(el)).toContain(
     "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
@@ -270,14 +276,22 @@ it.each([
 it("refocuses Spare after failure and keeps the confirmation through a full disk", async () => {
   const { el, requests } = await stopped(true, "restore.successor_unconfirmed");
   await click(el, "recover-backup");
+  let refuse!: (error: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    refuse = reject;
+  });
   const send = vi
     .spyOn(el.api, "recoverFirstSetup")
-    .mockRejectedValueOnce(new Error())
+    .mockReturnValueOnce(pending)
     .mockRejectedValueOnce({ code: "storage.disk_full" });
   await click(el, "spare");
-  expect(shown(el)).toContain("Request unsuccessful, please try again.");
+  expect(q(el, "back")!.hasAttribute("disabled")).toBe(true);
+  for (const name of ["main", "spare"]) expect(q(el, name)!.closest("[inert]")).not.toBeNull();
+  refuse(new Error());
+  await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
   expect(el.shadowRoot!.activeElement).toBe(q(el, "spare"));
   await click(el, "spare");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "retry-recovery"));
   await click(el, "retry-recovery");
   await expect.poll(() => q(el, "screen-connect")).not.toBeNull();
   expect(send.mock.calls.map((args) => args[2])).toEqual([true, true, true]);
@@ -352,6 +366,7 @@ it("offers a fresh choice if a lost request never reached the box", async () => 
   await click(el, "start-again");
   await expect.poll(() => shown(el)).toContain("restarting");
   expect(shown(el)).toContain("The box is restarting");
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("section h1"));
   expect(shown(el)).toContain("This page will continue when the box is ready.");
   clock.mockReturnValue(now + 65000);
   await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();

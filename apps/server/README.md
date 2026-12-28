@@ -50,7 +50,8 @@ If your first setup is interrupted, direct and supervised startup can serve a re
 API before ordinary database opens or staged restore/reset work. You can inspect the attempt
 with `GET /setup-api/first-setup/resolution`. The recovery page sends
 `POST /setup-api/first-setup/resolution/recover` over HTTPS. Anyone who can reach the page
-can confirm that any replacement box is permanently off. Recovery requires no sign-in.
+can start recovery without signing in. When sales may exist, choosing Main or Spare
+sends `confirmed: true` to move the files. A Spare answer does not mean the other box is off.
 The box rechecks the attempt, sets the files aside and requests a restart
 (`apps/server/src/first-setup-entry.ts`, `apps/server/src/first-setup-resolution.ts`).
 

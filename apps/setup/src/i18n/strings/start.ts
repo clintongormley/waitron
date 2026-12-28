@@ -670,6 +670,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "connect.intro":
+    "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
   "successor.reason": "En restaurar esta còpia es perd tota la faena posterior.",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",

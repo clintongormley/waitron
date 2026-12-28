@@ -2,8 +2,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, mountWithLeave } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { startCa as ca } from "../i18n/strings/start.js";
-import { es } from "../i18n/strings.js";
+import { catalogues, es } from "../i18n/strings.js";
 import "./connect-screen.js";
 import type { SetupConnectScreen } from "./connect-screen.js";
 import type { JoinStarted, JoinState } from "../api/client.js";
@@ -117,7 +116,7 @@ describe("setup-connect-screen: the address", () => {
       "This box joins the main box as a spare. It keeps an up-to-date copy of the restaurant's data and can take over if the main box fails.",
     ],
     ["es-ES", es["connect.intro"]],
-    ["ca-ES-valencia", ca["connect.intro"]],
+    ["ca-ES-valencia", catalogues["ca-ES-valencia"]!["connect.intro"]],
   ] as const)(
     "says what joining does in one paragraph, with the address example as the field's placeholder (%s)",
     async (locale, intro) => {
