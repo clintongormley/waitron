@@ -467,7 +467,8 @@ the reports and its paper; no later correction is worked out from them. What sta
   issued; the old box counts it on the reopening's.
 - The new box counts a returned day-close receipt in daily VAT on the day it was issued. The old
   box can count it on the earlier day the bill opened, even in another reporting period. A late
-  return can change a day already read or emailed (A2458). **Bills closed** still leaves out
+  return can change a day already read or emailed (A2458). A part payment taken before the copy
+  can stay on the earlier day even when the sale counts later. **Bills closed** still leaves out
   returned day-close receipts.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).

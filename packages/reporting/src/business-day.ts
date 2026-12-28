@@ -249,6 +249,7 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
+    -- A returned receipt has no order ID here. Use its issue day even if the bill was copied.
     select receipt.id from sales receipt indexed by sales_issued_idx
     where ${window(sql`receipt.issued_at`)} and receipt.source = 'business_day_close'
       and receipt.working_order_id is null and receipt.corrects_sale_id is null
