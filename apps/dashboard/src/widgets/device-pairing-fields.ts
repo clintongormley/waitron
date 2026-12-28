@@ -135,6 +135,9 @@ export const devicePairingStyles = [
       padding: 0;
       border: 0;
     }
+    .pair-choices .error {
+      margin-block-start: calc(var(--wt-space-1) - var(--wt-space-2));
+    }
     .pair-choices legend {
       margin-block-end: var(--wt-space-2);
       padding: 0;
@@ -214,7 +217,6 @@ export function renderPairProfileChoices(
   const message = error === EMPTY_REQUIRED ? "" : error;
   return html`<fieldset class="pair-choices" data-test="pair-profile">
     <legend>${t("devices.join_profile_question")}${requiredMarker(true)}</legend>
-    ${renderGroupError("pair-profile", message)}
     ${renderRadioChoices({
       name: "profileId",
       selected,
@@ -230,6 +232,7 @@ export function renderPairProfileChoices(
       required: true,
       onChoice,
     })}
+    ${renderGroupError("pair-profile", message)}
   </fieldset>`;
 }
 

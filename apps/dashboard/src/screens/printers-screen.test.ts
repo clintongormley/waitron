@@ -4873,12 +4873,15 @@ describe("printers-screen", () => {
   });
 
   it("marks the missing address and explains an invalid port after Check address", async () => {
+    await showWideTables();
     const probePrinterAddress = vi.fn();
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
       api: stubApi({ probePrinterAddress }),
     });
     await flush(el);
     q(el, "[data-test=open-add-printer]")!.click();
+    await flush(el);
+    q(el, "[data-test=probe-panel]")!.shadowRoot!.querySelector("button")!.click();
     await flush(el);
     expect(q(el, "[data-test=probe-printer]")).not.toBeNull();
     q(el, "[data-test=probe-port]")!.dispatchEvent(
@@ -4893,6 +4896,10 @@ describe("printers-screen", () => {
     expect((q(el, "[data-test=probe-port]") as unknown as { error: string }).error).toBe(
       t("printers.port_invalid"),
     );
+    const host = q(el, "[data-test=probe-host]")!.getBoundingClientRect();
+    const port = q(el, "[data-test=probe-port]")!.getBoundingClientRect();
+    expect(host.width).toBeGreaterThan(0);
+    expect(host.top).toBeCloseTo(port.top, 0);
     expect(probeMessage(el)).toBe("");
     expect(isDisabled(el, "[data-test=probe-printer]")).toBe(true);
   });

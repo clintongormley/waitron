@@ -3280,6 +3280,27 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     },
   );
 
+  it("marks the zones group when the box refuses the selected zones", async () => {
+    const { el } = await openEdit(
+      { ...profiles[0]!, allowedZoneIds: ["z1"] },
+      {
+        updateDeviceProfile: vi.fn().mockRejectedValue({
+          code: "device_profile.access_invalid",
+          params: { field: "allowedZoneIds", reason: "outside_department" },
+        }),
+      },
+    );
+    rename(el);
+    await save(el);
+    const zones = q(el, "profile-zones")!;
+    expect(zones.getAttribute("aria-invalid")).toBe("true");
+    expect(zones.getAttribute("aria-describedby")).toBe("profile-zones-error");
+    const heading = zones.querySelector(".panel-subtitle")!;
+    expect(getComputedStyle(heading).color).toBe(
+      getComputedStyle(heading.querySelector("[data-required]")!).color,
+    );
+  });
+
   it("drops a refusal from its field once that field changes", async () => {
     const { el } = await openEdit(profiles[0]!, {
       updateDeviceProfile: vi.fn().mockRejectedValue({

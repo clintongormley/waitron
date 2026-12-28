@@ -14,6 +14,7 @@ import { centsToDecimal, stringToCents } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -304,10 +305,14 @@ export class TableCodesLimitsCard extends LitElement {
   }
 
   #errors({ dishes, amount }: Draft): Partial<Record<keyof Draft, string>> {
-    return {
-      ...(wholeDishes(dishes) === null ? { dishes: t("backup.retention_invalid") } : {}),
-      ...(centsAboveZero(amount) === null ? { amount: t("table_codes.amount_invalid") } : {}),
-    };
+    const errors: Partial<Record<keyof Draft, string>> = {};
+    if (dishes.trim() === "") {
+      if (this.#feedback.attempted) errors.dishes = EMPTY_REQUIRED;
+    } else if (wholeDishes(dishes) === null) errors.dishes = t("backup.retention_invalid");
+    if (amount.trim() === "") {
+      if (this.#feedback.attempted) errors.amount = EMPTY_REQUIRED;
+    } else if (centsAboveZero(amount) === null) errors.amount = t("table_codes.amount_invalid");
+    return errors;
   }
 
   async #save() {

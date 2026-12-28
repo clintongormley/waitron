@@ -25,7 +25,7 @@ export function renderSwitchGroup(
   return html`<div
     class="field"
     role="group"
-    aria-invalid=${error === EMPTY_REQUIRED ? "true" : nothing}
+    aria-invalid=${error ? "true" : nothing}
     aria-labelledby="${test}-heading"
     aria-description=${requiredLabel ?? nothing}
     aria-describedby=${described === "" ? nothing : described}

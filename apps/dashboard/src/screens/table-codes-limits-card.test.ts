@@ -86,6 +86,25 @@ it("saves €400.50 as 40050 cents with the revision, and a second Save sends th
   expect(saveLimits).toHaveBeenLastCalledWith({ dishes: 30, cents: 40050, revision: 1 });
 });
 
+it("marks both blank limits without sentences and focuses Dishes and drinks", async () => {
+  const { send, dishes, amount, save, error } = await openCard();
+  await send(settings());
+  await dishes.fill("");
+  await amount.fill("");
+  expect([error("dishes"), error("amount")]).toEqual([undefined, undefined]);
+  await save.click();
+  await expect.poll(() => dishes.element().matches(":focus")).toBe(true);
+  for (const field of [dishes, amount]) {
+    await expect.element(field).toHaveAttribute("aria-invalid", "true");
+  }
+  expect([error("dishes"), error("amount")]).toEqual([undefined, undefined]);
+  await expect.element(save).toBeDisabled();
+  await dishes.fill("12");
+  await expect.element(save).toBeDisabled();
+  await amount.fill("25");
+  await expect.element(save).toBeEnabled();
+});
+
 it("refuses 0 and 1.5 dishes and an amount of 0 or too long beside their fields, and sends nothing", async () => {
   const { send, dishes, amount, save, saveLimits, error } = await openCard();
   await send(settings());

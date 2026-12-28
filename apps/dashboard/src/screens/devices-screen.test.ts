@@ -6001,7 +6001,10 @@ describe("add a device", () => {
     expect(
       getComputedStyle(q(el, 'input[name="profileId"]:not(:checked)')!.parentElement!).borderColor,
     ).not.toBe(red);
-    expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);
+    const last = el.shadowRoot!.querySelectorAll("[data-test=pair-profile] .radio-choice");
+    expect(
+      error.getBoundingClientRect().top - last[last.length - 1]!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(4, 0);
     expect((q(el, "[data-test=pair-name]") as Field).error).toBe("");
   });
 
