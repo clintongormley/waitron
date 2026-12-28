@@ -116,7 +116,10 @@ cursor: pointer;
 .row small { color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 .row .icon { color: var(--wt-color-text-muted); --icon: ${ARROW_ICON}; }
 .code { display: none; }
-.line { max-width: 65ch; }
+.line { margin: var(--wt-space-3) 0 0; max-width: 65ch; }
+form[action^="/recovery-api/retry"] { margin-block-start: var(--wt-space-4); }
+form[action^="/recovery-api/retry"] button, .form-message + form[action^="/recovery-api/retry"] { margin: 0; }
+.form-message:has(+ form[action^="/recovery-api/retry"]) { margin-block-end: var(--wt-space-3); }
 .line:empty { margin: 0; }
 h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .line { margin-block-start: 0; }

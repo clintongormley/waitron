@@ -175,6 +175,18 @@ it.each([
   expect(acceptedFor.mock.calls.length).toBe(calls);
 });
 
+it("stands the lines and Try again as far apart as drawn", async () => {
+  const state = { ...FRESH, lastErrorCode: "provisioning.database_holder_stalled" };
+  const { page } = await open("/", { state, reports: { acceptedFor: async () => true } });
+  const parts = page.locator("h1, .line, main button:not(header *)");
+  const gaps = await parts.evaluateAll((all) =>
+    all
+      .map((el) => el.getBoundingClientRect())
+      .flatMap(({ top }, at, boxes) => (at ? [Math.round(top - boxes[at - 1]!.bottom)] : [])),
+  );
+  expect(gaps).toEqual([15, 12, 16]);
+});
+
 it("asks for no report's line where nothing sends reports", async () => {
   const { page } = await open();
   const asked = vi.fn();
