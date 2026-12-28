@@ -331,8 +331,9 @@ A trial that counted the old box's refund on the new box (24 December 2026, not 
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp
 refund reference once per payment (`refunds_provider_event_key`). A refund that either box found in SumUp
-itself is now matched and counted once (A2396). A power cut while SumUp's list is
-read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
+itself is now matched by SumUp's reference and counted once (A2396). One confirmed by hand here, that the
+other box found, still counts twice. A power cut while SumUp's list is read after its refusal still leaves
+that refund pending; an ordinary stop saves the refusal first.
 Two boxes' corrections of one receipt
 both arrive now (A2409), and Alerts says so, as it does when both sold one
 bill ([limits](fiscal.md#decisions-and-deliberate-limits)).
@@ -354,10 +355,10 @@ Returning sales does not copy bill payments or tip history. After an emergency s
 the Alerts page lists missing cash and card payments and completed refunds, including money
 set aside when a bill ended. It flags card payments and refunds whose outcome the old box
 did not learn. An advance with a receipt can still show as due on the bill.
-Recording it again can duplicate the receipt. A refund on a bill with no receipt that this box also
-found in SumUp is counted once but still listed. The warning shows up to
-20 entries and counts the rest when their IDs fit. It does not reconstruct who kept a tip
-or when. The tip total can be wrong if the bill history is missing.
+Recording it again can duplicate the receipt. A refund that this box also found in SumUp is counted
+once but still listed when its payment has no receipt, or when the old box had only found it too.
+The warning shows up to 20 entries and counts the rest when their IDs fit. It does not reconstruct
+who kept a tip or when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed or was already in the copy. One exception is a declined SumUp refund at collection
