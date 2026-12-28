@@ -11,6 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
+import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
 export { PAYMENT_METHODS };
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import {
@@ -559,5 +560,7 @@ export function paymentHistory(
             </li>`,
         }
       : undefined,
+    true,
+    ({ note }) => paymentNoteText(note, currentLocale()),
   );
 }

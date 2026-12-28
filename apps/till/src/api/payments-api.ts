@@ -400,6 +400,7 @@ export interface BillRefundView {
   appliedAmount: string;
   tipAmount: string;
   reason: string;
+  note?: string;
   state: "pending" | "completed" | "failed";
   createdAt: string;
   completedAt: string | null;
@@ -556,6 +557,7 @@ export interface BookingKeep {
   refundDifference?: "cash" | "outside_waitron";
   /** The drawer the cash comes from, or "none", on a till without its own. */
   drawer?: string;
+  outsideNote?: string;
 }
 
 /** A booking's payment Pay lists while no bill has taken it off. */
@@ -599,6 +601,7 @@ export interface BillRefundRequest {
   cashInstead?: true;
   /** Money given back without a till; Waitron only records it. */
   outside?: true;
+  outsideNote?: string;
   /** How the corrected receipt goes; absent leaves it to the box. */
   receipt?: RefundReceiptChoice;
 }

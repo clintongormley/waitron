@@ -11677,6 +11677,33 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
+  it.each(["", "TX1"])(
+    "sends the note %j through the PIN, and locks it while that refund has no answer",
+    async (typed) => {
+      const refundBillPayment = vi.fn().mockRejectedValue({ code: "bill.refund_exceeds_payment" });
+      const el = await askRefund({ refundBillPayment }, cashPaid);
+      await expect.poll(() => refundBillPayment.mock.calls.length).toBe(1);
+      refundBillPayment.mockRejectedValue(new TypeError("Failed to fetch"));
+      const note = () => inRefund(el, "[name=outside-note]");
+      inRefund(el, '[data-way="outside_waitron"]')!.click();
+      await expect.poll(note).toMatchObject({ disabled: false });
+      emit(note()!, "wt-change", { value: typed });
+      for (const calls of [4, 7]) {
+        inRefund(el, "[data-refund-continue]")!.click();
+        await expect.poll(() => approval(el)).not.toBeNull();
+        emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
+        await expect
+          .poll(() => refundBillPayment.mock.calls.length, { timeout: 5_000 })
+          .toBe(calls);
+        await expect.poll(() => approval(el), { timeout: 5_000 }).toBeNull();
+        expect(note()).toMatchObject({ disabled: true, value: typed });
+      }
+      const [first, ...again] = refunds().slice(1);
+      expect(first!.request.outsideNote).toBe(typed || undefined);
+      for (const { request } of again) expect(request).toEqual(first!.request);
+    },
+  );
+
   it.each([
     ["a new number once the bill lists the first", true, true],
     ["the first one's number while the bill does not list it", false, true],

@@ -1,4 +1,5 @@
 export * from "./bill-money/cash-from.js";
+export { outsideNote } from "./bill-money/outside-note.js";
 export { terminalNotice, type TerminalReply } from "./bill-money/terminal-notice.js";
 export { terminalStep, refundFooter, refundStepStyles } from "./bill-money/terminal-step.js";
 export { billSettlementMessages } from "./i18n/bill-money-strings.js";

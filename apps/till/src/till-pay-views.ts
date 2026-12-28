@@ -297,7 +297,7 @@ export class TillPayViews {
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const { id, billId } = open;
           const { app, refunds, bill, placement } = this.options;
-          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept, keep?.drawer]}`;
+          const key = `${[id, billId, saleId, keep?.refundDifference, keep?.expectedKept, keep?.drawer, keep?.outsideNote]}`;
           if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
           const sent = this.#takeOffSent.id;
           const session = placement.operatorSession();

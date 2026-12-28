@@ -101,6 +101,7 @@ type RefundDraft = {
   amount: string | null;
   reasonId: string;
   note: string;
+  outsideNote: string;
   way: RefundDestination["method"];
   receipt: RefundDeliveryDraft;
 };
@@ -261,7 +262,8 @@ export class TillBillRefundDialog extends LitElement {
     "terminalRefund"
   >;
   @property({ attribute: false }) drawerApi?: DrawerRead;
-  @property({ attribute: false }) drawerLocked = false;
+  /** The refund sent from here that no answer has come back for: its drawer or note stays as sent. */
+  @property({ attribute: false }) unanswered?: RefundAsk;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
   });
@@ -319,6 +321,7 @@ export class TillBillRefundDialog extends LitElement {
       if (payment) this.#emit("bill-refund-payment", payment);
       this.#scope?.changed();
     },
+    () => this.#scope?.changed(),
   );
   readonly #delivery = new BillRefundDelivery(
     this,
@@ -365,6 +368,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: this.typedAmountValue,
       reasonId: this.reasonId,
       note: this.note,
+      outsideNote: this.#ways.note,
       way: this.#ways.way,
       receipt: this.#delivery.draft,
     };
@@ -381,6 +385,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: amount === opened ? null : amount,
       reasonId: value.reasonId,
       note: value.note.trim(),
+      outsideNote: value.outsideNote.trim(),
       way: value.way,
       receipt: this.#delivery.recipient(value.receipt),
     });
@@ -484,6 +489,7 @@ export class TillBillRefundDialog extends LitElement {
         this.reasonId = value.reasonId;
         this.note = value.note;
         this.#ways.way = value.way;
+        this.#ways.note = value.outsideNote;
         this.#delivery.draft = value.receipt;
         this.requestUpdate();
       },
@@ -869,9 +875,15 @@ export class TillBillRefundDialog extends LitElement {
         });
     const amount = this.#amountEntry(errors.get("amount"));
     this.#drawer.uncounted = this.#ways.uncounted(giving ?? this.#most());
-    const drawer = this.#drawer.field(this.busy || this.drawerLocked, this.#feedback.attempted);
+    const drawer = this.#drawer.field(
+      this.busy || !!this.unanswered?.drawer,
+      this.#feedback.attempted,
+    );
+    const ways = this.#ways.render(giving ?? this.#most(), drawer, this.unanswered?.outside);
+    // The only way and its note stay together, clear of the gap between the window's parts.
+    const noted = this.#ways.way === "outside_waitron" && this.#ways.offers().length === 1;
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
-    ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
+    ${noted ? html`<div>${ways}</div>` : ways} ${this.#delivery.render()}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const actions = html`<wt-form-actions

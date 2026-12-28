@@ -247,6 +247,19 @@ for (const action of ["Escape"]) {
     expect(unload()).toBe(false);
   });
 }
+it("draws the note 8 px under the only way, and counts it as unsaved", async () => {
+  const { form } = await mount();
+  form.payment = { ...payment, id: "booking", method: "booking_advance" };
+  form.takesCash = false;
+  await form.updateComplete;
+  expect(unload()).toBe(false);
+  const note = form.shadowRoot!.querySelector("[name=outside-note]")!;
+  const way = note.previousElementSibling!.getBoundingClientRect();
+  expect(note.getBoundingClientRect().top - way.bottom).toBe(8);
+  await fill(form, "outside-note", "Transfer");
+  expect(unload()).toBe(true);
+});
+
 it("an untouched or reverted refund closes directly", async () => {
   const { app, form } = await mount();
   await choose(form, "Too much");

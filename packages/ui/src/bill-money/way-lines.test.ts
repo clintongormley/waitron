@@ -1,6 +1,7 @@
 import { focusFirstInvalid } from "../interactive.js";
 import { expect, it, vi } from "vitest";
 import { adoptStyles, html, render } from "lit";
+import { outsideNote } from "./outside-note.js";
 import { refundChoices, wayLines, wayLinesStyles } from "./way-lines.js";
 
 const cash = { id: "cash", name: "Cash", most: "12.00", choose: vi.fn() };
@@ -103,6 +104,21 @@ it("matches each refund to its card by id and caps it at the smaller of the requ
   expect(root.querySelector("[data-way-reason=cash]")?.textContent).toBe("Refused closed");
   tiles[1]!.click();
   expect(choose).toHaveBeenCalledWith(offers[1]);
+});
+
+it("draws the note under Outside Waitron, one of several ways or the only one", () => {
+  const root = document.createElement("div");
+  const offer = (method: "cash" | "outside_waitron") =>
+    ({ method, maximum: "9.00", available: true }) as const;
+  const outside = offer("outside_waitron");
+  for (const offers of [[outside], [offer("cash"), outside, offer("cash")]]) {
+    const afterOutside = outsideNote({ locale: "eu-ES", value: "TX1", change: vi.fn() });
+    const options = { locale: "eu-ES", chosen: outside.method, choose: vi.fn(), reason: String };
+    render(refundChoices(offers, [], { ...options, afterOutside }), root);
+    const note = root.querySelector("wt-input")!;
+    expect(note).toMatchObject({ name: "outside-note", label: "Oharra", value: "TX1" });
+    expect(note.previousElementSibling).toHaveProperty("dataset.way", outside.method);
+  }
 });
 
 it("marks every missing refund choice and focuses the first available method", async () => {

@@ -7,7 +7,7 @@ export const billRefundCompactStyles = css`
   .body[data-compact][data-tight] [data-how] {
     gap: var(--refund-gap, var(--wt-space-2));
   }
-  .body[data-tight]:has([name="drawer"]) {
+  .body[data-tight]:has(:is([name="drawer"], [name="outside-note"])) {
     --refund-gap: var(--wt-space-1);
   }
   .body[data-tight] {
@@ -33,14 +33,15 @@ export const billRefundCompactStyles = css`
     .body[data-tight] {
       --refund-gap: var(--wt-space-1);
     }
-    .body[data-tight]:has([name="drawer"]) {
+    .body[data-tight]:has(:is([name="drawer"], [name="outside-note"])) {
       --refund-gap: calc(var(--wt-space-1) / 2);
     }
     .body[data-tight] :is(wt-choice-tile, wt-answer-row)::part(button) {
       min-block-size: var(--wt-tap-min);
     }
     .body[data-tight] wt-answer-row::part(button),
-    .body[data-tight]:is([data-tightest], :has([name="drawer"])) wt-choice-tile::part(button) {
+    .body[data-tight]:is([data-tightest], :has(:is([name="drawer"], [name="outside-note"])))
+      wt-choice-tile::part(button) {
       padding-block: 0;
     }
     :is(wt-dialog, wt-step-sheet):has([data-tight][data-tightest]) :is(h2, wt-choice-tile) {

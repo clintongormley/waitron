@@ -861,6 +861,24 @@ describe("the overpaid refund's main button names only the amount", () => {
   });
 });
 
+it("keeps the note while another way is chosen, and sends it only with Outside Waitron", async () => {
+  const el = await mount({ takesCash: true });
+  const sent = capture<RefundAsk>(el, "bill-refund-continue");
+  const press = async (way: string) => {
+    await click(el, `[data-way="${way}"]`);
+    await click(el, "[data-refund-continue]");
+    return sent.at(-1);
+  };
+  await choose(el, "twice");
+  expect(await press("outside_waitron")).not.toHaveProperty("outsideNote");
+  field(el, "outside-note")!.focus();
+  await userEvent.keyboard(" 12 ");
+  expect(field(el, "amount")!.value).toBe("50.00");
+  expect(await press("cash")).not.toHaveProperty("outsideNote");
+  expect(field(el, "outside-note")).toBeNull();
+  expect(await press("outside_waitron")).toMatchObject({ outside: true, outsideNote: "12" });
+});
+
 describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {
   it("names the refund and its amount on the rendered controls", async () => {
     setLocale(locale);

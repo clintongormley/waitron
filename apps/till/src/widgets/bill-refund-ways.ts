@@ -1,7 +1,12 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import type { LitElement, TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices as sharedChoices, uncountedCash, whoseMoney } from "@waitron/ui";
+import {
+  outsideNote,
+  refundChoices as sharedChoices,
+  uncountedCash,
+  whoseMoney,
+} from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale } from "../i18n/t.js";
 import { sumOf } from "./give-back-result.js";
@@ -54,6 +59,7 @@ export function refundChoices(
   requested?: string | null,
   afterCash?: TemplateResult,
   history?: { payments: readonly BillPaymentView[]; timeZone?: string },
+  afterOutside?: TemplateResult,
 ) {
   return sharedChoices(offers, payments, {
     locale: currentLocale(),
@@ -63,6 +69,7 @@ export function refundChoices(
     choose,
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
+    afterOutside: chosen === "outside_waitron" ? afterOutside : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
     detail: whoseMoney(payments, currentLocale(), requested),
   });
@@ -71,6 +78,7 @@ export function refundChoices(
 /** Where a bill's refund sends the money. */
 export class BillRefundWays<P extends Paid = BillPaymentView> {
   #way: Way = "cash";
+  note = "";
 
   constructor(
     private readonly host: Pick<LitElement, "requestUpdate"> & {
@@ -89,6 +97,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     },
     private readonly requested: () => string | null,
     private readonly chosen: (payment?: P) => void,
+    private readonly noted: () => void = () => {},
   ) {}
 
   get way(): Way {
@@ -100,11 +109,18 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     this.host.requestUpdate();
   }
 
+  /** The note as sent: only with Outside Waitron, and never blank. */
+  get outsideNote(): { outsideNote?: string } {
+    const outsideNote = this.way === "outside_waitron" && this.note.trim();
+    return outsideNote ? { outsideNote } : {};
+  }
+
   get #payments(): readonly P[] {
     return this.host.overpaid?.payments ?? [this.host.payment];
   }
 
   reset() {
+    this.note = "";
     this.#way = openingWay(this.offers(), this.#payments, this.host.payment)?.method ?? "cash";
   }
 
@@ -153,11 +169,22 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   ask() {
     if (this.cashPayout()) return { cashInstead: true as const };
     if (this.way !== "outside_waitron") return {};
-    return { outside: true as const, ...(this.#selected()?.shares && { split: true as const }) };
+    const split = this.#selected()?.shares && { split: true as const };
+    return { outside: true as const, ...split, ...this.outsideNote };
   }
 
-  render(most: string, afterCash?: TemplateResult) {
+  render(most: string, afterCash?: TemplateResult, noteLocked = false) {
     const { payment, overpaid, busy } = this.host;
+    const note = outsideNote({
+      locale: currentLocale(),
+      value: this.note,
+      busy: busy || noteLocked,
+      change: (value) => {
+        this.note = value;
+        this.host.requestUpdate();
+        this.noted();
+      },
+    });
     return refundChoices(
       this.offers(most),
       overpaid?.onBill ?? this.#payments,
@@ -174,6 +201,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
         payments: this.host.historyPayments,
         timeZone: this.host.timeZone,
       },
+      note,
     );
   }
 }

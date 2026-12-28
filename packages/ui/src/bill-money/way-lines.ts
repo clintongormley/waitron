@@ -94,6 +94,7 @@ export function refundChoices<T extends RefundOffer>(
     invalid?: boolean;
     requiredLabel?: string;
     afterCash?: TemplateResult;
+    afterOutside?: TemplateResult;
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
@@ -126,6 +127,7 @@ export function refundChoices<T extends RefundOffer>(
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
       choose: () => options.choose(offer),
+      field: offer.method === "outside_waitron" ? options.afterOutside : undefined,
     };
   });
   return wayLines(rows, options.chosen, options.locale, options);
@@ -218,6 +220,9 @@ export const wayLinesStyles = css`
   [data-way-reason] {
     overflow-wrap: anywhere;
     margin: 0;
+  }
+  p[data-way] + wt-input {
+    margin-block-start: var(--wt-space-2);
   }
   [data-way-reason] {
     color: var(--wt-color-text-muted);

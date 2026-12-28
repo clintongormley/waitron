@@ -29,6 +29,7 @@ import {
   refusalOf,
   unansweredAfter,
   type RefundPress,
+  type RefundAsk,
   type RefundSubmission,
   moneyPlus,
   issuedRefund,
@@ -222,7 +223,7 @@ export function chooseRefundPayment(
 }
 
 export function renderBillRefunding(view: {
-  drawerLocked: boolean;
+  unanswered?: RefundAsk;
   api: TillApi;
   open: BillRefunding;
   balance: BillBalance | null;
@@ -271,7 +272,7 @@ export function renderBillRefunding(view: {
   return html`<till-bill-refund-dialog
       .noticeApi=${view.api}
       .drawerApi=${view.api}
-      .drawerLocked=${view.drawerLocked}
+      .unanswered=${view.unanswered}
       .billId=${open.billId}
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
@@ -435,8 +436,8 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        drawerLocked:
-          this.#sentFrom?.id === open.id && !!pending?.unconfirmed && !!pending.request.drawer,
+        unanswered:
+          this.#sentFrom?.id === open.id && pending?.unconfirmed ? pending.request : undefined,
         api: this.actions.api,
         open: { ...open, payment },
         balance,

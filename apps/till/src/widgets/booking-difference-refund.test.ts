@@ -125,6 +125,8 @@ describe("Refund the difference", () => {
     );
     await press('[data-way="outside_waitron"]');
     expect(said("[data-take-off-refusal]")).toBe("");
+    const typed = new CustomEvent("wt-change", { detail: { value: " TX1 " } });
+    find("[name=outside-note]")!.dispatchEvent(typed);
     await press("[data-take-off-refund]");
     await vi.waitFor(() =>
       expect(said("[data-take-off-refusal]")).toBe(
@@ -141,11 +143,14 @@ describe("Refund the difference", () => {
       );
     await vi.waitFor(() => expect(signIn()).not.toBeNull());
     expect(approvers.mock.calls).toEqual([["sale.refund"]]);
+    expect(find("[name=outside-note]")).toHaveProperty("disabled", true);
     expect(signIn()!.reason).toBe("Enter a PIN with Give cash refunds permission");
     const override = { personId: "boss", pin: "1234" };
     signIn()!.dispatchEvent(new CustomEvent("override-confirm", { detail: override }));
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
-    const asked = { expectedKept: "5.00", refundDifference: "outside_waitron" };
+    const asked = {
+      ...{ expectedKept: "5.00", refundDifference: "outside_waitron", outsideNote: "TX1" },
+    };
     expect(sent().slice(1)).toEqual([
       ["sale-f3", asked],
       ["sale-f3", { ...asked, override }],
