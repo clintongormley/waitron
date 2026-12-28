@@ -713,3 +713,117 @@ it("removes a discarded overflow suggestion from the waiting count without distu
   expect(drafts.value(cells[100]!)).toBe("");
   expect(drafts.waitingCount).toBe(0);
 });
+
+describe("suggested names of one dish", () => {
+  const singles = (count: number) => Array.from({ length: count }, (_, n) => cell(`one-${n}`));
+  const dish = (id: string) => ["en", "es"].map((language) => cell(id, { language }));
+  const origins = (drafts: TranslationDrafts, cells: TranslationCell[]) =>
+    cells.map((target) => drafts.origin(target));
+
+  it("fills both languages when exactly two places are left, and neither when only one is", () => {
+    const [before, soup, stew] = [singles(97), dish("soup"), dish("stew")];
+    const drafts = new TranslationDrafts(config, [...before, ...soup, ...stew]);
+    drafts.suggest(before.map((target) => view(target)));
+    drafts.edit(stew[0]!, "Mine");
+    drafts.suggest(soup.map((target) => view(target)));
+    expect(origins(drafts, soup)).toEqual(["suggested", "suggested"]);
+    expect(drafts.waitingCount).toBe(0);
+    drafts.discardSuggestion("s-one-0-es");
+    const pie = dish("pie");
+    drafts.receive(page([...soup, ...stew, ...pie]));
+    drafts.suggest(pie.map((target) => view(target)));
+    expect(origins(drafts, pie)).toEqual([null, null]);
+    expect(drafts.waitingCount).toBe(2);
+    expect(drafts.staged()).toHaveLength(99);
+    expect(drafts.validate()).toEqual([]);
+  });
+
+  it("counts only the fields it would fill, and a course with the same id apart", () => {
+    const [before, soup] = [singles(98), dish("soup")];
+    const course = cell("soup", { kind: "course" });
+    const drafts = new TranslationDrafts(config, [...before, ...soup, course]);
+    drafts.edit(soup[0]!, "Mine");
+    drafts.suggest([...before, ...soup].map((target) => view(target)));
+    drafts.suggest([view(course, { id: "course-es" })]);
+    expect(origins(drafts, [...soup, course])).toEqual(["personal", "suggested", null]);
+    drafts.edit(before[0]!, "Also mine");
+    drafts.edit(course, "Mine too");
+    expect(origins(drafts, [...soup, course])).toEqual(["personal", null, "personal"]);
+    const both = new TranslationDrafts(config, [...before, ...soup, course]);
+    both.suggest([...before, ...soup].map((target) => view(target)));
+    both.unstage(soup[0]!);
+    both.unstage(soup[1]!);
+    both.suggest([
+      ...soup.map((target) => view(target, { id: `new-${target.language}` })),
+      view(course, { id: "course-es" }),
+    ]);
+    expect(origins(both, [...soup, course])).toEqual(["suggested", "suggested", null]);
+  });
+
+  it("leaves a dish waiting when a further language is suggested for it", () => {
+    const [before, soup] = [singles(99), dish("soup")];
+    const french = cell("soup", { language: "fr" });
+    const drafts = new TranslationDrafts(config, [...before, ...soup, french]);
+    drafts.suggest([...before, ...soup].map((target) => view(target)));
+    expect(drafts.waitingCount).toBe(2);
+    for (const n of [0, 1, 2]) drafts.discardSuggestion(`s-one-${n}-es`);
+    drafts.suggest([...soup, french].map((target) => view(target)));
+    expect(origins(drafts, [...soup, french])).toEqual([null, null, null]);
+    expect(drafts.waitingCount).toBe(3);
+  });
+
+  it("takes back a dish's filled name when its next language has no room", () => {
+    const [before, spanish] = [singles(99), cell("soup")];
+    const french = cell("soup", { language: "fr" });
+    const drafts = new TranslationDrafts(config, [...before, spanish, french]);
+    drafts.suggest([...before, spanish].map((target) => view(target)));
+    expect(drafts.origin(spanish)).toBe("suggested");
+    drafts.suggest([spanish, french].map((target) => view(target)));
+    expect(origins(drafts, [spanish, french])).toEqual([null, null]);
+    expect(drafts.waitingCount).toBe(2);
+    expect(drafts.staged()).toHaveLength(99);
+  });
+
+  it("keeps the suggestions of the dish being typed in while another can make room", () => {
+    const [before, soup, stew] = [singles(96), dish("soup"), dish("stew")];
+    const french = cell("stew", { language: "fr" });
+    const drafts = new TranslationDrafts(config, [...before, ...soup, ...stew, french]);
+    drafts.suggest([...before, ...soup, ...stew].map((target) => view(target)));
+    expect(drafts.staged()).toHaveLength(100);
+    drafts.edit(french, "Mine");
+    expect(origins(drafts, [...stew, french])).toEqual(["suggested", "suggested", "personal"]);
+    expect(origins(drafts, soup)).toEqual([null, null]);
+    expect(drafts.waitingCount).toBe(2);
+    expect(drafts.suggestedCount).toBe(98);
+  });
+
+  it("takes back the dish being typed in when no other can make room", () => {
+    const [before, stew] = [singles(98), dish("stew")];
+    const french = cell("stew", { language: "fr" });
+    const drafts = new TranslationDrafts(config, [...before, ...stew, french]);
+    for (const target of before) drafts.edit(target, "Mine");
+    drafts.suggest(stew.map((target) => view(target)));
+    drafts.edit(french, "Mine");
+    expect(origins(drafts, [...stew, french])).toEqual([null, null, "personal"]);
+    expect(drafts.waitingCount).toBe(2);
+  });
+
+  it("takes back every suggested name of a dish to make room, but not the person's own", () => {
+    const [before, soup, stew] = [singles(97), dish("soup"), dish("stew")];
+    const french = cell("soup", { language: "fr" });
+    const drafts = new TranslationDrafts(config, [...before, ...soup, french, ...stew]);
+    drafts.edit(french, "Mine");
+    drafts.suggest([...before, ...soup].map((target) => view(target)));
+    expect(drafts.staged()).toHaveLength(100);
+    drafts.edit(stew[0]!, "Also mine");
+    expect(origins(drafts, soup)).toEqual([null, null]);
+    expect(drafts.personalSubmission().edits.map((mine) => mine.text)).toEqual([
+      "Mine",
+      "Also mine",
+    ]);
+    expect(drafts.waitingCount).toBe(2);
+    expect(drafts.suggestedCount).toBe(97);
+    drafts.suggest(soup.map((target) => view(target)));
+    expect(origins(drafts, soup)).toEqual([null, null]);
+  });
+});

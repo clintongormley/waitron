@@ -31,10 +31,12 @@ async function mount(
   permissions = ADMINISTRATOR,
   path = "/alerts",
   isPrimary = true,
+  read?: () => Promise<BackupDownloadDto>,
 ) {
   history.replaceState(null, "", path);
   const box = backupBox(first);
   const { getBackupDownload } = box.answers;
+  if (read) getBackupDownload.mockImplementation(read);
   const shell = stubShellApi(true, "en-GB");
   const me = (await shell.getMe()) as { personId: string; permissions: string[] };
   me.permissions = permissions;
@@ -276,6 +278,40 @@ it("reads the box every ten seconds while the file is made and the stream is dow
   holds(refused("unknown"));
   await pass(el, 10_000);
   expect(notice(el)?.tone).toBe("error");
+});
+
+/** The box refuses every read with `code`; says how often it is asked, in turn, after an
+ * announcement, after a reconnection and at the next session read. */
+async function askedAgain(code: string) {
+  const { el, getBackupDownload } = await mount(making(), undefined, undefined, undefined, () =>
+    Promise.reject({ code }),
+  );
+  expect(getBackupDownload).toHaveBeenCalled();
+  const asked: number[] = [];
+  const count = async (act: () => unknown) => {
+    getBackupDownload.mockClear();
+    await act();
+    await settle(el);
+    await settle(el);
+    asked.push(getBackupDownload.mock.calls.length);
+  };
+  const liveData = el.api.liveData;
+  await count(() => liveData.invalidate([{ type: "backup_download" }]));
+  await count(() => liveData.catchUp([]));
+  await count(async () => {
+    const reads = vi.spyOn(el.api, "getMe");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => reads).toHaveBeenCalled();
+  });
+  return asked;
+}
+
+it("stops asking for a file the box will not tell this page about, until the session is read again", async () => {
+  expect(await askedAgain("node.operation_page_required")).toEqual([0, 0, 1]);
+});
+
+it("keeps asking after any other failure", async () => {
+  expect(await askedAgain("connection.failed")).toEqual([1, 1, 1]);
 });
 
 it("reads the box again before that offer, and makes none for a file requested meanwhile", async () => {

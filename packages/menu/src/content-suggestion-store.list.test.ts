@@ -167,7 +167,7 @@ it("matches a pending base suggestion to its editor cell after a regional langua
   });
 });
 
-it("lists 100 suggestions a page, by id", async () => {
+it("lists 100 suggestions a page, by dish", async () => {
   const venue = await seedSuggestionVenue(suite.db);
   const ids = await app(async (tx) => {
     const created = await addPlainProducts(tx, venue.menuId, 120);
@@ -184,7 +184,7 @@ it("lists 100 suggestions a page, by id", async () => {
   });
   const first = await page();
   expect(first.suggestions).toHaveLength(100);
-  expect(first.next).toBe(first.suggestions.at(-1)!.id);
+  expect(first.next).toBe(`product:${[...ids].sort()[99]!}`);
   const second = await page({ after: first.next!, configuration: first.configuration });
   expect(second.suggestions).toHaveLength(20);
   expect(second.next).toBeNull();

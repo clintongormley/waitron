@@ -82,7 +82,12 @@ export abstract class DownloadNotice<V extends FileView> {
     this.#queries = new DashboardQueries(
       shell,
       () => shell.api,
-      (error) => diag.record("warn", `${this.topic}.load_failed`, { code: codeOf(error) }),
+      (error) => {
+        const code = codeOf(error);
+        diag.record("warn", `${this.topic}.load_failed`, { code });
+        // Every read from this page's connection is refused alike.
+        if (code === "node.operation_page_required") this.#queries.release(this.query);
+      },
     );
     this.#late = new TickingClock(shell, 10_000, undefined, {
       startOnConnect: false,

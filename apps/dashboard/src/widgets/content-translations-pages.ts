@@ -35,16 +35,27 @@ export interface TranslationSelection {
   languageView?: boolean;
 }
 const itemKey = (ref: TranslationRef): string => JSON.stringify([ref.kind, ref.id]);
-function last(cursor: string): TranslationRef {
-  const parsed = JSON.parse(cursor) as { last: TranslationRef };
-  if (
-    !parsed.last ||
-    !TRANSLATION_GAP_KINDS.includes(parsed.last.kind) ||
-    typeof parsed.last.id !== "string" ||
-    !parsed.last.id
-  )
+function checked(ref: TranslationRef | undefined): TranslationRef {
+  if (!ref || !TRANSLATION_GAP_KINDS.includes(ref.kind) || typeof ref.id !== "string" || !ref.id)
     throw new Error("Invalid translation cursor");
-  return parsed.last;
+  return ref;
+}
+const last = (cursor: string) => checked((JSON.parse(cursor) as { last?: TranslationRef }).last);
+function lastSuggested(cursor: string): TranslationRef {
+  const [kind, ...id] = cursor.split(":");
+  return checked({ kind: kind as TranslationRef["kind"], id: id.join(":") });
+}
+function follows(right: TranslationRef, left: TranslationRef): boolean {
+  const difference =
+    TRANSLATION_GAP_KINDS.indexOf(right.kind) - TRANSLATION_GAP_KINDS.indexOf(left.kind);
+  return difference > 0 || (difference === 0 && right.id > left.id);
+}
+function suggestionsAdvance(next: string, after: string): boolean {
+  try {
+    return follows(lastSuggested(next), lastSuggested(after));
+  } catch {
+    return false;
+  }
 }
 function advances(next: string, query: TranslationQuery, configuration: string): boolean {
   if ("targets" in query) return false;
@@ -61,11 +72,7 @@ function advances(next: string, query: TranslationQuery, configuration: string):
   )
     return false;
   const right = last(next);
-  if (!query.after) return true;
-  const left = last(query.after);
-  const difference =
-    TRANSLATION_GAP_KINDS.indexOf(right.kind) - TRANSLATION_GAP_KINDS.indexOf(left.kind);
-  return difference > 0 || (difference === 0 && right.id > left.id);
+  return !query.after || follows(right, last(query.after));
 }
 
 function updatedPage(
@@ -203,6 +210,7 @@ export class TranslationPages {
     this.drafts = new TranslationDrafts(this.#config, []);
     this.page = null;
     this.suggestions = null;
+    this.#suggestionAfter = undefined;
     this.readError = null;
     this.suggestionError = null;
     const opening = this.#opening;
@@ -239,7 +247,9 @@ export class TranslationPages {
     if (this.#selection.missing.mode !== "all") delete this.#selection.waitingFixes;
     this.#cursors = [undefined];
     await this.#readItems(0);
-    if (wasFixes !== (this.#selection.waitingFixes === true)) await this.refreshSuggestions();
+    if (wasFixes === (this.#selection.waitingFixes === true)) return;
+    this.#suggestionAfter = undefined;
+    await this.refreshSuggestions();
   }
   async reveal(cell: TranslationCellRef, languageView = false): Promise<void> {
     if (!this.#active) return;
@@ -351,7 +361,7 @@ export class TranslationPages {
     if (
       page.configuration !== this.page?.configuration ||
       page.suggestions.length > 100 ||
-      (after !== undefined && page.next !== null && page.next <= after)
+      (after !== undefined && page.next !== null && !suggestionsAdvance(page.next, after))
     ) {
       this.suggestionError = new Error("Suggestion page changed or did not advance");
       return;
@@ -422,10 +432,19 @@ export class TranslationPages {
     const sequence = ++this.#suggestionSequence;
     const current = () => this.#active && sequence === this.#suggestionSequence;
     try {
-      const page = await this.api.suggestions(
+      // Only the first page carries the run's progress.
+      const first = await this.api.suggestions(
         this.#selection.waitingFixes ? { fixesOnly: true } : {},
       );
-      if (current()) await this.#applySuggestions(page, undefined, current);
+      if (!current()) return;
+      const query = this.suggestionQuery;
+      if (query.after !== undefined && query.configuration === first.configuration) {
+        const page = await this.api.suggestions(query);
+        if (!current()) return;
+        if (page.suggestions.length > 0 || page.next !== null)
+          return await this.#applySuggestions({ ...page, run: first.run }, query.after, current);
+      }
+      await this.#applySuggestions(first, undefined, current);
     } catch (error) {
       if (current()) this.suggestionError = error;
     }

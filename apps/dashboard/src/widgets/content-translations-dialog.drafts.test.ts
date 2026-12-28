@@ -153,7 +153,7 @@ function fakeApi(state: Venue, overrides: Record<string, unknown> = {}) {
       cells: refs.map(find),
     })),
     getContentSuggestions: vi.fn(async (query: ContentSuggestionQuery = {}) => {
-      const start = query.after === undefined ? 0 : Number(query.after);
+      const start = query.after === undefined ? 0 : Number(query.after.split(":")[1]);
       const end = start + state.suggestionPage;
       return {
         ...facts(),
@@ -162,7 +162,7 @@ function fakeApi(state: Venue, overrides: Record<string, unknown> = {}) {
         service: "on" as const,
         cloudOrigin: null,
         suggestions: state.suggestions.slice(start, end),
-        next: end < state.suggestions.length ? String(end) : null,
+        next: end < state.suggestions.length ? `product:${end}` : null,
       };
     }),
     saveContentTranslations: vi.fn(async (batch: { edits: TranslationCellEdit[] }) => {
@@ -354,13 +354,13 @@ describe("Translate all suggestions as drafts", () => {
     expect(field(el, "three")!.value).toBe("");
     await click(el, "next-suggestions");
     expect(api.getContentSuggestions).toHaveBeenLastCalledWith({
-      after: "1",
+      after: "product:1",
       configuration: "configuration-one",
     });
     expect(field(el, "two")!.value).toBe("CLIENT-es two");
     await click(el, "next-suggestions");
     expect(api.getContentSuggestions).toHaveBeenLastCalledWith({
-      after: "2",
+      after: "product:2",
       configuration: "configuration-one",
     });
     expect(field(el, "three")!.value).toBe("CLIENT-es three");
@@ -1055,14 +1055,14 @@ describe("Translate all suggestions as drafts", () => {
     const { el, api } = await open(state, {
       getContentSuggestions: vi.fn(async (query: ContentSuggestionQuery = {}) => {
         const value = await base.getContentSuggestions(query);
-        if (query.after === "1") await gate;
+        if (query.after === "product:1") await gate;
         return value;
       }),
     });
     await click(el, "next-suggestions");
     await vi.waitFor(() =>
       expect(api.getContentSuggestions).toHaveBeenCalledWith({
-        after: "1",
+        after: "product:1",
         configuration: "configuration-one",
       }),
     );
@@ -1072,7 +1072,7 @@ describe("Translate all suggestions as drafts", () => {
     await delivered(api.getContentSuggestions.mock.results.at(-1)!.value, el);
     expect(el.open).toBe(false);
     expect(api.getContentSuggestions).not.toHaveBeenCalledWith({
-      after: "2",
+      after: "product:2",
       configuration: "configuration-one",
     });
   });
@@ -1692,7 +1692,7 @@ it("rejects a continuation from another configuration while retaining previously
   await click(el, "next-suggestions");
   await vi.waitFor(() => expect(bar(el).error).not.toBe(""));
   expect(api.getContentSuggestions).toHaveBeenLastCalledWith({
-    after: "1",
+    after: "product:1",
     configuration: "configuration-one",
   });
   expect(field(el, "one")!.value).toBe("CLIENT-es one");

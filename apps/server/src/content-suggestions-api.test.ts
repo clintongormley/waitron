@@ -532,7 +532,7 @@ it("forwards the last-examined cursor, configuration and fix filter, including e
     Array.from({ length: 100 }, (_, i) => ({
       id: `a-${String(i).padStart(3, "0")}`,
       kind: "product" as const,
-      itemId: i === 0 ? id : `gone-${i}`,
+      itemId: i === 0 ? id : `-gone-${String(i).padStart(3, "0")}`,
       language: "en",
       text: "CLIENT English",
       expected: "{}",
@@ -543,7 +543,7 @@ it("forwards the last-examined cursor, configuration and fix filter, including e
   expect(response.status).toBe(200);
   const first = (await response.json()) as ContentSuggestionRead;
   expect(first.suggestions).toEqual([]);
-  expect(first.next).toBe("a-099");
+  expect(first.next).toBe("product:-gone-099");
   expect(first.waitingFixes).toBe(1);
   const params = new URLSearchParams({
     after: first.next!,

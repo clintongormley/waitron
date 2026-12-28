@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { TranslationTarget } from "./content-translation-targets.js";
-import { and, asc, eq, gt, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
 import { batches } from "./batches.js";
@@ -27,6 +27,7 @@ import type {
   SuggestionResult,
   SuggestionPage,
 } from "./content-suggestion-types.js";
+import { POSITION } from "./content-translation-candidates.js";
 import {
   liveTranslationRows,
   readTranslationEditorSettings,
@@ -445,17 +446,27 @@ export async function listContentSuggestions(
   const configuration = translationConfiguration(settings);
   if (query.configuration !== undefined && query.configuration !== configuration)
     throw new AppError("content.translation_stale", { scope: "configuration" });
-  const rows = await tx
+  const { kind, itemId, language } = contentSuggestions;
+  const after = query.after === undefined ? undefined : parseSuggestionRef(query.after);
+  if (after === null) invalidTranslationQuery();
+  const read = await tx
     .select()
     .from(contentSuggestions)
     .where(
       and(
-        inArray(contentSuggestions.kind, kinds),
-        query.after === undefined ? undefined : gt(contentSuggestions.id, query.after),
+        inArray(kind, kinds),
+        after &&
+          sql`(${POSITION}, ${itemId}) > (${TRANSLATION_GAP_KINDS.indexOf(after.kind)}, ${after.id})`,
       ),
     )
-    .orderBy(asc(contentSuggestions.id))
-    .limit(SUGGESTION_PAGE);
+    .orderBy(POSITION, asc(itemId), asc(language))
+    .limit(SUGGESTION_PAGE + 1);
+  // A dish the page cannot hold whole opens the next one.
+  const cut = read[SUGGESTION_PAGE];
+  const rows = cut
+    ? read.filter((row) => row.kind !== cut.kind || row.itemId !== cut.itemId)
+    : read;
+  const last = rows.at(-1);
   const counts = await tx.execute<{ count: number }>(sql`
     select count(*) as count from content_suggestions s
     join (${liveTranslationRows(kinds, settings)}) live
@@ -476,7 +487,7 @@ export async function listContentSuggestions(
     waitingFixes: counts.rows[0]!.count,
     ...(run === undefined ? {} : { run }),
     suggestions,
-    next: rows.length === SUGGESTION_PAGE ? rows.at(-1)!.id : null,
+    next: cut && last ? suggestionRef({ kind: last.kind, id: last.itemId }) : null,
   };
 }
 

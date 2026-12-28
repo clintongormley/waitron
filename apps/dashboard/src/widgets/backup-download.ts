@@ -98,10 +98,18 @@ export class BackupDownloadButton extends LitElement {
   @state() private deleteRefusal = "";
   /** The file whose deletion is being asked about. */
   @state() private deleting: string | null = null;
+  /** The box refuses this page every read; a press still says why. */
+  @state() private unreadable = false;
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    () => this.requestUpdate(),
+    (error) => {
+      this.requestUpdate();
+      // Every read from this page's connection is refused alike.
+      if (codeOf(error) !== "node.operation_page_required") return;
+      this.unreadable = true;
+      this.#queries.release("getBackupDownload");
+    },
   );
 
   constructor() {
@@ -198,7 +206,7 @@ export class BackupDownloadButton extends LitElement {
       variant="secondary"
       data-test="backup-download"
       ?loading=${making || (ready !== null && this.pending === "save")}
-      ?disabled=${!making && file === undefined && !this.#queries.failing("getBackupDownload")}
+      ?disabled=${!making && file === undefined && !this.unreadable && !this.#queries.failing("getBackupDownload")}
       @click=${({ detail }: MouseEvent) =>
         void (ready ? detail < 2 && this.#save(ready.id) : this.#start())}
       >${making || retry ? nothing : html`<wt-icon name="download"></wt-icon>`}${

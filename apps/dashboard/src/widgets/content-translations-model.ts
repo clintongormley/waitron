@@ -38,6 +38,7 @@ const reference = ({ kind, id, language, field }: TranslationCellRef): Translati
   language,
   field,
 });
+const itemKey = ({ kind, id }: TranslationCellRef): string => JSON.stringify([kind, id]);
 const sameConfig = (left: ContentLanguages, right: ContentLanguages): boolean =>
   left.defaultLanguage === right.defaultLanguage &&
   sameValue([...left.languages].sort(), [...right.languages].sort());
@@ -138,13 +139,19 @@ export class TranslationDrafts {
         origin: "personal",
         revision,
       });
-    this.#makeRoom();
+    this.#makeRoom(itemKey(cell));
     return true;
   }
-  #makeRoom(): void {
-    for (const [key, draft] of [...this.#drafts].reverse()) {
+  #makeRoom(keep?: string): void {
+    const dishes = [...this.#drafts.values()].map((draft) => itemKey(draft.base)).reverse();
+    for (const dish of [...dishes.filter((other) => other !== keep), ...(keep ? [keep] : [])]) {
       if (this.#drafts.size <= 100) break;
-      if (draft.origin !== "suggested") continue;
+      this.#takeBack(dish);
+    }
+  }
+  #takeBack(dish: string): void {
+    for (const [key, draft] of this.#drafts) {
+      if (draft.origin !== "suggested" || itemKey(draft.base) !== dish) continue;
       if (draft.suggestionId) this.#waiting.add(draft.suggestionId);
       this.#drafts.delete(key);
     }
@@ -195,7 +202,18 @@ export class TranslationDrafts {
       !this.#dismissed.has(view.id)
     );
   }
+  #fill(view: ContentSuggestionView, current: TranslationCell): void {
+    this.#drafts.set(translationCellKey(current), {
+      base: structuredClone(current),
+      config: structuredClone(this.#config),
+      value: view.text!,
+      origin: "suggested",
+      suggestionId: view.id,
+      revision: ++this.#revision,
+    });
+  }
   suggest(views: readonly ContentSuggestionView[]): void {
+    const dishes = new Map<string, [ContentSuggestionView, TranslationCell][]>();
     for (const view of views) {
       if (!view.cell) continue;
       const key = translationCellKey(view.cell),
@@ -217,18 +235,20 @@ export class TranslationDrafts {
         (previous && previous.origin !== "suggested")
       )
         continue;
-      if (!previous && (this.#waiting.has(view.id) || this.#drafts.size >= 100)) {
-        this.#waiting.add(view.id);
-        continue;
+      if (previous) this.#fill(view, current);
+      else {
+        const dish = itemKey(current);
+        dishes.set(dish, [...(dishes.get(dish) ?? []), [view, current]]);
       }
-      this.#drafts.set(key, {
-        base: structuredClone(current),
-        config: structuredClone(this.#config),
-        value: view.text!,
-        origin: "suggested",
-        suggestionId: view.id,
-        revision: ++this.#revision,
-      });
+    }
+    for (const [key, dish] of dishes) {
+      const waits =
+        this.#drafts.size + dish.length > 100 || dish.some(([view]) => this.#waiting.has(view.id));
+      if (waits) this.#takeBack(key);
+      for (const [view, current] of dish) {
+        if (waits) this.#waiting.add(view.id);
+        else this.#fill(view, current);
+      }
     }
   }
   useFix(view: ContentSuggestionView, current: TranslationCell): "staged" | "stale" | "full" {
