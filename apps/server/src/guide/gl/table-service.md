@@ -300,9 +300,10 @@ e cobras a conta como de costume. Tamén podes cambiar o cliente dunha factura c
 Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, **Convérteo en factura completa** e
 **Cambia o cliente** aínda non emiten nada. Despois de introducir os datos, o botón di **Usa a factura
 completa** ou **Cambia o cliente**, e entón ábrese a conta reaberta, que segue aberta. Ata que se
-peche, aínda podes corrixir un erro: abre o tícket ou a factura en **Busca unha conta** e cambia outra vez o
-cliente, ou volve poñer o anterior. Se un tícket debe seguir sendo tícket, escolle nel **Convérteo en factura
-completa** e despois **Usa un tícket**. Só se emite o último que escolliches.
+peche, aínda podes corrixir un erro: escolle **Cambia** xunto ao cliente, enriba dos botóns que pechan a conta
+ou en **Cobra**, ou abre o tícket ou a factura en **Busca unha conta**. Despois cambia outra vez o cliente, ou
+volve poñer o anterior. Se un tícket debe seguir sendo tícket, escolle **Cambia** na conta, ou **Convérteo en
+factura completa** no tícket, e despois **Usa un tícket**. Só se emite o último que escolliches.
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
 devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto

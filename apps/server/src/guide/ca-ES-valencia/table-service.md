@@ -266,9 +266,10 @@ a un altre client.
 Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, **Passa a factura completa** i
 **Canvia el client** encara no emeten res. Després d’introduir les dades, el botó diu **Fes servir la factura
 completa** o **Canvia el client**, i llavors la caixa obri el compte reobert, que continua obert. Fins que no es
-tanque, encara pots corregir un error: obri el tiquet o la factura en **Busca un compte** i torna a canviar el
-client, o torna a posar l’anterior. Si un tiquet ha de continuar sent un tiquet, tria-hi **Passa a factura
-completa** i després **Fes un tiquet**. Només s’emet l’última tria.
+tanque, encara pots corregir un error: tria **Canvia** al costat del client, damunt dels botons que tanquen el
+compte o en **Cobra**, o obri el tiquet o la factura en **Busca un compte**. Després torna a canviar el client, o
+torna a posar l’anterior. Si un tiquet ha de continuar sent un tiquet, tria **Canvia** en el compte, o **Passa a
+factura completa** en el tiquet, i després **Fes un tiquet**. Només s’emet l’última tria.
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
 devolució o els diners de més que es deixen de propina el deixen pagat exactament

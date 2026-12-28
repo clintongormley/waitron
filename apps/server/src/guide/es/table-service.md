@@ -277,9 +277,10 @@ también puede pasar a otro cliente.
 Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, **Pasar a factura completa** y
 **Cambiar cliente** no emiten nada todavía. Después de introducir los datos, el botón dice **Usar factura
 completa** o **Cambiar cliente**, y la caja abre entonces la cuenta reabierta, que sigue abierta. Hasta que se
-cierre, aún puedes corregir un error: abre el ticket o la factura en **Buscar cuenta** y cambia otra vez el
-cliente, o vuelve a poner el anterior. Si un ticket debe seguir siendo ticket, elige en él **Pasar a factura
-completa** y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
+cierre, aún puedes corregir un error: elige **Cambiar** junto al cliente, encima de los botones que cierran la
+cuenta o en **Cobrar**, o abre el ticket o la factura en **Buscar cuenta**. Después cambia otra vez el cliente,
+o vuelve a poner el anterior. Si un ticket debe seguir siendo ticket, elige **Cambiar** en la cuenta, o **Pasar a
+factura completa** en el ticket, y después **Ticket en su lugar**. Solo se emite lo último que elegiste.
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro, una
 devolución o el dinero de más que se deja de propina la dejan pagada justo
