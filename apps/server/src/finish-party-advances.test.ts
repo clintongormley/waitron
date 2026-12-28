@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
@@ -770,6 +770,8 @@ describe("a refund of a booking's payment", () => {
 
   it.each([
     { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then day close", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order then tip", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order", source: "guest", cash: "12.50", filed: ["R5 S 6.50", ""] },
     { route: "Order", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
     { route: "Finish", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
@@ -777,6 +779,11 @@ describe("a refund of a booking's payment", () => {
   ])(
     "corrects the unserved Side once via $route ($source, cash $cash)",
     async ({ route, source, cash, filed }) => {
+      const afterClose = route === "Order then day close";
+      if (afterClose) {
+        vi.setSystemTime(Date.now() - 2 * 86_400_000);
+        onTestFinished(() => void vi.useRealTimers());
+      }
       const dishes = ["Burger", "Side"];
       const split = cash === "4.00";
       let billId: string;
@@ -816,14 +823,35 @@ describe("a refund of a booking's payment", () => {
       });
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 2250 });
       expect(fiscalRecordCount(v)).toBe(before);
+      if (afterClose) {
+        const day = dayCloseReopenedSteps(() => advanceVenue);
+        const close = await day.nextDayClose();
+        vi.useRealTimers();
+        expect(await newDayCloseJob(v, close).pass()).toBeNull();
+        expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 1650 });
+        expect(await corrections(billId)).toEqual(filed);
+      }
+      const tip = route === "Order then tip";
       const submissionId = randomUUID();
-      const giveBack = () => refund(billId, payment, split ? "4.00" : "6.00", { submissionId });
+      const giveBack = () =>
+        refund(billId, payment, split || tip ? "4.00" : "6.00", { submissionId });
       ok(await giveBack());
-      if (split) {
+      if (split || tip) {
         expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
         expect(fiscalRecordCount(v)).toBe(before);
-        const [booking] = (await balanceOf(billId)).payments;
-        ok(await refund(billId, booking!.id, "2.00"));
+        if (tip) {
+          const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+          ok(
+            await send(v.app, v.cookie, "POST", keep, {
+              submissionId: randomUUID(),
+              overpaid: "2.00",
+            }),
+          );
+          expect((await balanceOf(billId)).payments).toMatchObject([{ tip: "2.00" }]);
+        } else {
+          const [booking] = (await balanceOf(billId)).payments;
+          ok(await refund(billId, booking!.id, "2.00"));
+        }
       }
       await closedHolding(billId, 1650);
       ok(await giveBack());
@@ -847,7 +875,7 @@ describe("a refund of a booking's payment", () => {
           { tender_id: await bills.tenderOf(id), state: "completed", applied_amount: amount },
         ]);
       };
-      await checkRefund(sale, split ? 400 : 600);
+      await checkRefund(sale, split || tip ? 400 : 600);
       if (split) {
         const [advance] = await bills.advancesOf(billId);
         await checkRefund(advance!, 200);
