@@ -1720,7 +1720,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Paella, Beer × 3" }));
   });
 
-  it("A1762: names a free dish too when the dishes chosen beside it are the whole bill", async () => {
+  it("A1762: skips a free dish for focus but names it when the whole bill is chosen", async () => {
     const croquette = (lineNo: number, name: string, owed?: string): PayLine => ({
       lineNo,
       lineId: `line-${lineNo}`,

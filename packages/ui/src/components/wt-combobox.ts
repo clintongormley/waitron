@@ -413,7 +413,7 @@ export class WtCombobox extends LitElement {
         margin-block-end: var(--wt-space-1);
       }
 
-      .field-label.above:has(+ .row > .field[data-invalid]) {
+      .field-label.above:has(+ .row > .field[data-invalid]:not([data-disabled])) {
         color: var(--wt-color-danger);
       }
 

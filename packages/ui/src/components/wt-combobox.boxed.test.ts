@@ -128,6 +128,10 @@ test("an above label names the compact boxed trigger and marks it required", asy
   el.invalid = true;
   await el.updateComplete;
   expect(getComputedStyle(label).color).toBe(TOKENS["--wt-color-danger"]);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(getComputedStyle(label).color).toBe(TOKENS["--wt-color-text-muted"]);
+  el.disabled = false;
   el.invalid = false;
   await el.updateComplete;
   expect(getComputedStyle(label).color).toBe(TOKENS["--wt-color-text-muted"]);
