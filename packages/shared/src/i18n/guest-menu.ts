@@ -16,6 +16,8 @@ bookedSoon|Reserved for {time}|Reservada para las {time}|Reservada per a les {ti
 table.to_clear|This table is waiting to be cleared|Esta mesa está pendiente de recoger|Aquesta taula està pendent de recollir|Esta mesa está pendente de recoller
 table.area_closed|This area is closed|Esta zona está cerrada|Aquesta zona està tancada|Esta zona está pechada
 change|Change|Cambiar|Canvia|Cambiar
+changeSplit|Change split|Cambiar la división|Canvia la divisió|Cambiar a división
+changeTip|Change tip|Cambiar la propina|Canvia la propina|Cambiar a propina
 changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
 save|Save|Guardar|Desa|Gardar
 close|Close|Cerrar|Tanca|Pechar

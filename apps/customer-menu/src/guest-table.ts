@@ -82,6 +82,8 @@ export interface GuestTable {
     split?: {
       left: number;
       paid: number;
+      /** Of those paid for, the ones since the split started. */
+      paidSinceStart: number;
       shares: string[];
       tips: string[];
       tip: { percent: number } | { amount: string } | null;

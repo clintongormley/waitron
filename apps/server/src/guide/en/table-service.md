@@ -2284,8 +2284,9 @@ something still to pay. **Choose dishes** starts with nothing ticked. Check the 
 
 To share what’s left equally, a guest presses **Split equally** on their phone and chooses how many
 people and what tip to leave. Anyone at the table who then presses **Split equally** sees their
-share and how many people are left to pay. If someone joins or leaves, or the tip is wrong, press
-**Change** on a phone. A share taken on the till counts as one person paid.
+share and how many people are left to pay. If the venue takes tips and the table chose none, each
+guest can add their own. If someone joins or leaves, or the table’s tip is wrong, press
+**Change split** on a phone. A share taken on the till counts as one person paid.
 
 ## Close a bill with nothing left to pay {#close-paid-bill}
 

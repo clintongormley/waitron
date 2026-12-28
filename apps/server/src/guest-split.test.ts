@@ -4,6 +4,7 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import {
   billPayments,
   invoiceDeliveries,
+  refunds,
   sales,
   serviceCommands,
   workingOrderLines,
@@ -21,11 +22,12 @@ import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { collectionPaymentRoutes } from "./online-payment.js";
 import { insertPartyBill } from "./parties.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
-import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { billRefundFields, observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
+  refundCashAsManager,
   seatedWith,
   send,
   takeContribution,
@@ -166,6 +168,7 @@ it("starts a split once, and offers each person's share and tip in turn", async 
   const split = {
     left: 3,
     paid: 0,
+    paidSinceStart: 0,
     shares: ["33.34", "33.33", "33.33"],
     tips: ["3.33", "3.33", "3.33"],
     tip: { percent: 10 },
@@ -198,6 +201,7 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
   expect((await read()).split).toEqual({
     left: 2,
     paid: 1,
+    paidSinceStart: 1,
     shares: ["33.33", "33.33"],
     tips: ["2.00", "2.00"],
     tip: { amount: "10.00" },
@@ -215,6 +219,7 @@ it("divides a typed tip, less the tips paid since on this bill and with chosen d
   expect((await read()).split).toEqual({
     left: 2,
     paid: 1,
+    paidSinceStart: 1,
     shares: ["23.33", "23.33"],
     tips: ["1.50", "1.50"],
     tip: { amount: "10.00" },
@@ -231,7 +236,7 @@ it("holds people with their money, and gives both back only when the payment sto
   const { paymentId } = json.payment;
   const held = {
     owed: "60.00",
-    split: { left: 3, shares: ["20.00", "20.00", "20.00"], tips: ["3.00", "3.00", "3.00"] },
+    split: { left: 3, shares: ["20.00", "20.00", "20.00"], tips: ["2.00", "2.00", "2.00"] },
   };
   expect(await read()).toMatchObject(held);
   expect(await rows()).toMatchObject([
@@ -274,6 +279,34 @@ it("counts one person for a till share, and none for a till payment of another a
   expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("18.00") });
 });
 
+it("counts a till share until its money has all been given back", async () => {
+  const { db, venue, billId, set, read } = await table(...FIVE);
+  await set(start(5, { amount: "10.00" }));
+  const path = `/api/working-orders/${billId}/payments`;
+  const cash = { method: "cash", tendered: "20.00", applied: "20.00", tip: "0.00" };
+  const share = async () => {
+    const asked = { submissionId: randomUUID(), kind: "share", shareOf: 5, ...cash };
+    const sent = await observedPaymentBody(db, path, asked);
+    const { json } = await send(venue.app, venue.cookie, "POST", path, sent);
+    return (json.payment as { id: string }).id;
+  };
+  const id = await share();
+  await refundCashAsManager(venue, billId, id, "5.00");
+  expect((await read()).split).toMatchObject({ left: 4, shares: Array(4).fill("21.25") });
+  await refundCashAsManager(venue, billId, id, "15.00");
+  const shares = Array(5).fill("20.00");
+  const all = { left: 5, paid: 0, paidSinceStart: 0, shares, tips: Array(5).fill("2.00") };
+  expect(await read()).toMatchObject({ owed: "100.00", split: all });
+  const billPaymentId = await share();
+  const by = { authorizedBy: venue.adminId, requestedBy: venue.operatorId };
+  await db.insert(refunds).values({
+    ...{ billPaymentId, ...billRefundFields(db, venue.cfg.nodeId, billPaymentId), ...by },
+    ...{ submissionId: randomUUID(), fingerprint: "f", reason: "r", deviceId: venue.device2Id },
+    ...{ appliedAmount: 2000, state: "pending", source: "device" },
+  });
+  expect((await read()).split).toMatchObject({ left: 4, paid: 1 });
+});
+
 it("gives back the person and tip of a till card payment staff chose to replace", async () => {
   const { db, venue, billId, set, read } = await table(...FIVE);
   await set(start(5, { amount: "10.00" }));
@@ -309,13 +342,14 @@ it("changes who is left, with the tip sent again, even after the clock goes back
     json: { table: { bill: { split: { left: 2, shares: ["37.50", "37.50"] } } } },
   });
   expect(await set(change(3, { amount: "10.00" }), id)).toMatchObject({ status: 200 });
-  expect((await read()).split).toMatchObject({ left: 2, tips: ["4.50", "4.50"] });
+  expect((await read()).split).toMatchObject({ left: 2, tips: ["3.33", "3.33"] });
   expect(await set(change(1, { amount: "10.00" }))).toMatchObject({ status: 200 });
   expect((await read()).split).toEqual({
     left: 1,
     paid: 1,
+    paidSinceStart: 1,
     shares: ["75.00"],
-    tips: ["9.00"],
+    tips: ["5.00"],
     tip: { amount: "10.00" },
     tipsPaid: "1.00",
   });
@@ -343,7 +377,7 @@ it("takes tips paid in the split, and none from before it, off a total typed lat
   expect((await read()).split).toMatchObject({ tip: { percent: 10 }, tipsPaid: "3.00" });
   for (const [amount, tip] of [
     ["12.00", "3.00"],
-    ["15.00", "4.00"],
+    ["15.00", "3.75"],
   ])
     expect(await set(change(3, { amount }, 1))).toMatchObject({
       status: 200,
@@ -352,6 +386,21 @@ it("takes tips paid in the split, and none from before it, off a total typed lat
   await set(change(3, { percent: 10 }, 1));
   const tips = ["2.00", "2.00", "2.00"];
   expect((await read()).split).toMatchObject({ tips, tip: { percent: 10 } });
+});
+
+it("divides a typed tip by everybody in the split, and nobody who paid before it", async () => {
+  const { db, venue, billId, set, read, share } = await table(...FIVE);
+  const path = `/api/working-orders/${billId}/payments`;
+  const cash = { method: "cash", tendered: "20.00", applied: "20.00", tip: "0.00" };
+  const earlier = { submissionId: randomUUID(), kind: "share", shareOf: 5, ...cash };
+  const sent = await observedPaymentBody(db, path, earlier);
+  expect(await send(venue.app, venue.cookie, "POST", path, sent)).toMatchObject({ status: 200 });
+  await set(start(4, { amount: "10.00" }));
+  await share(1, "20.00");
+  const tips = Array(3).fill("2.50");
+  expect((await read()).split).toMatchObject({ left: 3, paid: 2, paidSinceStart: 1, tips });
+  await set(change(4, { amount: "10.00" }, 2));
+  expect((await read()).split).toMatchObject({ left: 4, tips: Array(4).fill("2.00") });
 });
 
 it("refuses a change that chooses a tip while tips are off, writing nothing", async () => {

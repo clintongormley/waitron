@@ -318,6 +318,12 @@ The table code always prints with **Order from your phone**, in the menu languag
 
 ### Splitting equally
 
+**28 December 2026 · A2277.** When the table chose a tip, each guest who has not answered yet sees their part of it with **Change**,
+which opens **Pay** and **Tip included**. When it chose none, or nothing is left of it, and the venue takes tips, the page asks "Add a
+tip?" (owner, 27 December 21:41 and 28 December 00:35). That answer stays if the table chooses a tip later (my call). On the phone, a
+guest's part of a typed tip never starts above their equal part. The link that corrects the split is now **Change split**. A share
+refunded in full puts its people back among those left to pay (my call).
+
 `s7`. The owner's words (22 December): "when somebody chooses "split equally" it asks how much tip to leave overall, and the number
 of people. that then leaves a running account of how much to pay each, and the number of people left to pay. when the next person
 pays, it asks how many you're paying for … and then it does the calculation, says "pay X, tip Y", both of these amounts are

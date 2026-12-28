@@ -15,6 +15,7 @@ export const field = (name: string) => page.getByRole("textbox", { name, exact: 
 export const four: Split = {
   left: 4,
   paid: 1,
+  paidSinceStart: 0,
   shares: ["30.01", "30.00", "30.00", "29.99"],
   tips: ["3.07", "3.05", "3.00", "2.90"],
   tip: { percent: 10 },
@@ -23,11 +24,14 @@ export const four: Split = {
 export const three: Split = {
   left: 3,
   paid: 2,
+  paidSinceStart: 1,
   shares: ["30.00", "30.00", "30.00"],
   tips: ["3.00", "3.00", "3.00"],
   tip: { percent: 10 },
   tipsPaid: "0.00",
 };
+/** The same, where the table chose no tip. */
+export const none: Split = { ...three, tips: ["0.00", "0.00", "0.00"], tip: null };
 
 /** The guest's Pay page over a €120.00 bill, answering each press with `answer`. */
 export async function openSplit(bill: Partial<Bill> = {}, changes: Partial<GuestTable> = {}) {

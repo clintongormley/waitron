@@ -1,6 +1,6 @@
 import { dishText } from "./customer-menu-dish.js";
 import { pendingTableOrder, type CheckoutChanges, type tableDecision } from "./guest-table-send.js";
-import { unavailableDish } from "./customer-menu-page-basket.js";
+import { focusAbove, unavailableDish } from "./customer-menu-page-basket.js";
 import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { amountRemainder, moneyPlus } from "@waitron/ui/src/bill-money/balance.js";
@@ -318,7 +318,7 @@ export class TableCheckout {
     if (!answer) return;
     const older = answer.table && this.latest !== table;
     if (answer.table) {
-      this.split.reset();
+      this.split.saved();
       if (answer.table.bill?.split) this.bill = answer.table.bill;
     } else {
       const { code } = answer.error!;
@@ -421,6 +421,12 @@ export class TableCheckout {
         }
         this.bill = bill;
         if (this.kind === "split") {
+          if (this.form.value?.querySelector(":is(.tips, [data-tip], [class^=split]):focus-within"))
+            requestAnimationFrame(() => {
+              const next = ".split-tip wt-button, .tips *, [data-amount], .order-bar wt-button";
+              if (!this.form.value?.matches(":focus-within"))
+                this.form.value?.querySelector<HTMLElement>(next)?.focus();
+            });
           const said = this.split.moved(previous, bill);
           // What became of the split explains new sums better than the general line.
           const general = said === "pay.payment.amount_changed";
@@ -534,9 +540,10 @@ export class TableCheckout {
         .join(", ");
 
     const focusTip = () =>
-      requestAnimationFrame(() =>
-        this.form.value?.querySelector<HTMLElement>("[data-tip]")?.focus(),
-      );
+      requestAnimationFrame(() => {
+        const field = this.form.value?.querySelector<HTMLElement>("[data-tip]");
+        if (field) focusAbove(field, this.form.value!.querySelector(".order-bar"));
+      });
     const choose = (rate: typeof this.rate) => {
       this.rate = rate;
       if (rate === "other") focusTip();

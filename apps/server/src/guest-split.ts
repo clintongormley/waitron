@@ -79,8 +79,9 @@ export function splitPress(body: unknown): SplitPress | { field: string } {
 const isLive = ({ state, readerChoice }: { state: string; readerChoice?: string | null }) =>
   state === "received" || (state === "pending" && readerChoice !== "replace");
 
-/** The bill's saved split, and how many people its live payments cover. */
-async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBalance) {
+/** The bill's saved split, and how many people its live payments cover, in all and since it
+ * started. A payment leaving nothing on the bill covers nobody. Unsplit, 0 unless `starting`. */
+async function savedSplit(tx: Transaction, { workingOrderId }: BillBalance, starting = false) {
   const rows = await tx
     .select({
       kind: serviceCommands.kind,
@@ -104,10 +105,16 @@ async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBal
       if (!latest || split.no > latest.no) latest = split;
     }
   }
-  const covered = payments
-    .filter(isLive)
-    .reduce((sum, p) => sum + (p.kind === "share" ? 1 : (people.get(p.submissionId) ?? 0)), 0);
-  return { latest, covered };
+  const { held } = latest || starting ? await readHeld(tx, [workingOrderId]) : { held: [] };
+  let covered = 0;
+  let paidSinceStart = 0;
+  for (const { row, netApplied } of held) {
+    if (!isLive(row) || compareDecimal(netApplied, ZERO) <= 0) continue;
+    const count = row.kind === "share" ? 1 : (people.get(row.submissionId) ?? 0);
+    covered += count;
+    if (!latest?.before.includes(row.id)) paidSinceStart += count;
+  }
+  return { latest, covered, paidSinceStart };
 }
 
 /** The payments on the bill and on the bills that dishes paid for from it left on. */
@@ -133,7 +140,7 @@ async function tipsSince(tx: Transaction, billId: string, before: readonly strin
  * in turn. Null while the bill has none to show. */
 export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOffered: boolean) {
   if (bill.status !== "open" || bill.saleId || bill.cancelled) return null;
-  const { latest, covered } = await savedSplit(tx, bill);
+  const { latest, covered, paidSinceStart } = await savedSplit(tx, bill);
   if (!latest) return null;
   const left = latest.total - covered;
   if (!isValidGuestCount(left) || decimalToCents(bill.outstanding) < left) return null;
@@ -144,11 +151,12 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
   const tips = shares.map((share, index): string => {
     if (!tip) return ZERO;
     if ("percent" in tip) return guestTipAmount(share, tip.percent)!;
-    const part = agreedTipShare(decimal(tip.amount), paid, left - index) ?? ZERO;
+    const amount = decimal(tip.amount);
+    const part = agreedTipShare(amount, paid, left - index, paidSinceStart + index) ?? ZERO;
     paid = addDecimal(paid, part);
     return part;
   });
-  return { left, paid: covered, shares, tips, tip, tipsPaid };
+  return { left, paid: covered, paidSinceStart, shares, tips, tip, tipsPaid };
 }
 
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */
@@ -216,7 +224,7 @@ export async function setGuestSplit(
         throw refuse("bill.closed", { billId });
       await refuseUnansweredCopiedBill(tx, [billId]);
       const active = await readGuestSplit(tx, bill, false);
-      const { latest, covered } = await savedSplit(tx, bill);
+      const { latest, covered } = await savedSplit(tx, bill, true);
       if (set.kind === "change" && !active) throw refuse("split.none");
       if (set.kind === "start" && active) throw refuse("split.exists");
       // Whoever paid since the phone last looked was one of the people it counted.
