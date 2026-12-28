@@ -326,11 +326,14 @@ it("marks a blank added shift's empty fields and sends nothing when Save is pres
     .toBe(getComputedStyle(why.querySelector("strong")!).color);
   const time = field(el, "attendanceTime4");
   time.focus();
-  await userEvent.keyboard("20");
+  await userEvent.keyboard("1");
+  const native = time.shadowRoot!.querySelector("input")!;
+  expect(native.validity.badInput).toBe(true);
   const text = () => time.shadowRoot!.querySelector("[part=error]")?.textContent;
   expect.soft(text()).toBe("Enter a valid time.");
-  await userEvent.keyboard("{ArrowLeft}{Backspace}");
-  expect.soft(text()).toBeUndefined();
+  await userEvent.keyboard("{Backspace}");
+  expect(native.validity.badInput).toBe(false);
+  await expect.poll(text).toBeUndefined();
   const control = reason.querySelector("textarea")!;
   await userEvent.click(page.elementLocator(control));
   await userEvent.keyboard("{Home}");

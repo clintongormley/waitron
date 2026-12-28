@@ -95,6 +95,7 @@ import {
   managerRows,
   equalDrafts,
   draftChanges,
+  rowErrors,
   invalidTips,
   tipEdits,
   departmentFields,
@@ -384,24 +385,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
   }
   #errors() {
-    const rows = this.draft.rows.map((row) => ({
-      date:
-        isSkipped(row) || validDate(row.date)
-          ? ""
-          : row.date === ""
-            ? EMPTY_REQUIRED
-            : this.#t("attendance.date_required"),
-      time: isSkipped(row)
-        ? ""
-        : !validTime(row.time)
-          ? row.time === ""
-            ? EMPTY_REQUIRED
-            : this.#t("attendance.time_required")
-          : validDate(row.date) && offsetChoices(row, this.#zone).length === 0
-            ? this.#t("attendance.time_skipped")
-            : "",
-      offset: offsetChoices(row, this.#zone).length > 1 && row.offset === "" ? EMPTY_REQUIRED : "",
-    }));
+    const rows = this.draft.rows.map((row) => rowErrors(row, this.#zone, this.locale));
     const changes = draftChanges(this.draft.rows, this.#zone);
     const fixDay = this.#fixDay();
     if (this.managerDay)

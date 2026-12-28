@@ -4,9 +4,9 @@ import { nextDate } from "../record-dates.js";
 import { html, noChange, nothing } from "lit";
 import { originalEntry } from "../effective-entries.js";
 import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
-import { countedRows, type FixRow } from "./fix-my-hours-rows.js";
+import { countedRows, isSkipped, type FixRow } from "./fix-my-hours-rows.js";
 import { dayOffsetSuffix, managerDayRows, type ManagerDay } from "./hours-day-editor.js";
-import { offsetChoices, timeDraft, wallTime } from "./time.js";
+import { validTime, validDate, offsetChoices, timeDraft, wallTime } from "./time.js";
 import { hoursText } from "./strings.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 
@@ -47,6 +47,27 @@ export function managerRows(day: ManagerDay) {
     ...(optional && { optional }),
   }));
 }
+export function rowErrors(row: TimeDraft, zone: string, locale: string) {
+  return {
+    date:
+      isSkipped(row) || validDate(row.date)
+        ? ""
+        : row.date === ""
+          ? EMPTY_REQUIRED
+          : hoursText(locale, "attendance.date_required"),
+    time: isSkipped(row)
+      ? ""
+      : !validTime(row.time)
+        ? row.time === ""
+          ? EMPTY_REQUIRED
+          : hoursText(locale, "attendance.time_required")
+        : validDate(row.date) && offsetChoices(row, zone).length === 0
+          ? hoursText(locale, "attendance.time_skipped")
+          : "",
+    offset: offsetChoices(row, zone).length > 1 && row.offset === "" ? EMPTY_REQUIRED : "",
+  };
+}
+
 export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[] | null {
   const result: AttendanceChange[] = [];
   for (const row of countedRows(rows)) {
