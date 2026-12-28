@@ -1463,7 +1463,7 @@ describe("stream settings routes", () => {
       }
     });
 
-    it("keeps the saved location until the writer accepts a switch to Cloud", async () => {
+    it("offers Cloud and keeps the saved location until the writer accepts a switch to Cloud", async () => {
       await storeBucketSettings();
       try {
         const reload = vi.fn(async (write?: () => Promise<void>, destination?: "cloud") => {
@@ -1471,8 +1471,15 @@ describe("stream settings routes", () => {
           expect((await readStreamSettings(suite.db, RING))?.bucket.bucket).toBe(BUCKET.bucket);
           await write!();
         });
-        const { app } = harness({ stream: { reload, status: () => STREAMING } });
+        const { app } = harness({
+          stream: { reload, status: () => STREAMING, cloudAvailable: async () => true },
+        });
         const cookie = await login(app);
+        const res = await app.request("/api/backup/stream", { headers: { cookie } });
+        expect(await res.json()).toMatchObject({
+          cloudAvailable: true,
+          bucket: { bucket: BUCKET.bucket },
+        });
         const save = () =>
           app.request("/api/backup/stream?destination=cloud", {
             method: "DELETE",
@@ -1484,23 +1491,6 @@ describe("stream settings routes", () => {
         expect((await save()).status).toBe(200);
         expect(reload).toHaveBeenCalledOnce();
         expect(await readStreamSettings(suite.db, RING)).toBeNull();
-      } finally {
-        await clearBucket();
-      }
-    });
-
-    it("offers Cloud while the current copy still uses personal storage", async () => {
-      await storeBucketSettings();
-      try {
-        const { app } = harness({
-          stream: { reload: vi.fn(), status: () => STREAMING, cloudAvailable: async () => true },
-        });
-        const cookie = await login(app);
-        const res = await app.request("/api/backup/stream", { headers: { cookie } });
-        expect(await res.json()).toMatchObject({
-          cloudAvailable: true,
-          bucket: { bucket: BUCKET.bucket },
-        });
       } finally {
         await clearBucket();
       }
