@@ -71,9 +71,9 @@ export class SetupRecovery {
       }
     `,
   ];
-  private phase: "ready" | "sending" | "waiting" | "offline" | "full" | "failed";
+  private phase: "ready" | "changed" | "sending" | "waiting" | "offline" | "full" | "failed";
 
-  constructor(initial: "ready" | "failed" = "ready") {
+  constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
   }
   private successor?: string | null;
@@ -173,7 +173,7 @@ export class SetupRecovery {
         : words.restaurantClosed;
     const error = offline
       ? words.boxMissing
-      : this.phase === "failed"
+      : this.phase === "failed" || (this.phase === "changed" && !sales)
         ? t("shell.provision.failed")
         : "";
     const count =

@@ -102,6 +102,7 @@ async function stopped(
   unavailable = () => false,
   unsentRecords?: number,
   salesReadable?: boolean,
+  refreshedSales = mayHaveSales,
 ) {
   let changed = false;
   let restarted = false;
@@ -135,7 +136,7 @@ async function stopped(
             : {
                 claimed: true,
                 resolution: true,
-                mayHaveSales: changed || mayHaveSales,
+                mayHaveSales: changed ? refreshedSales : mayHaveSales,
                 unsentRecords,
                 salesReadable,
                 moveUnavailable: unavailable(),
@@ -258,7 +259,8 @@ it("opens connection help when the stopped box refuses an insecure request", asy
 
 it("offers only Retry until the box can check its files", async () => {
   let blocked = true;
-  const { el, requests } = await stopped(true, undefined, () => blocked);
+  const { el, requests } = await stopped(true, undefined, () => blocked, undefined, true);
+  expect(shown(el)).toContain("Recover a restaurant");
   expect(q(el, "start-again")).toBeNull();
   expect(q(el, "recover-backup")).toBeNull();
   let offline!: (error: Error) => void;
@@ -314,6 +316,7 @@ it.each([false, true])(
       undefined,
       undefined,
       salesReadable,
+      true,
     );
     await click(el, "start-again");
     await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
@@ -408,10 +411,14 @@ it("keeps backup recovery available after the replacement check", async () => {
   );
 });
 
-it("reports a refused choice if a fresh inspection still offers the same two choices", async () => {
-  const { el, requests } = await stopped(true, "setup.attempt_conflict");
-  await click(el, "recover-backup");
-  await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
-  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
-  expect(q(el, "recover-backup")).not.toBeNull();
-});
+it.each([true, false])(
+  "reports a refusal if a new inspection leaves the same choices (sales %s)",
+  async (mayHaveSales) => {
+    const { el, requests } = await stopped(mayHaveSales, "setup.attempt_conflict");
+    const name = mayHaveSales ? "recover-backup" : "start-again";
+    await click(el, name);
+    await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
+    expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+    expect(q(el, name)).not.toBeNull();
+  },
+);

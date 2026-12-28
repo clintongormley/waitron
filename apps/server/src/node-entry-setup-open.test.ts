@@ -1,6 +1,7 @@
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import * as setup from "../test/start-again-held-fixture.js";
 import { heldSetup } from "../test/held-setup-database.js";
+import * as handover from "./restore-handover.js";
 import * as copies from "./venue-private-copy.js";
 import { secureSetupPost } from "../test/hour-first-fiscal.js";
 import { startAgainAttempt } from "@waitron/provisioning/testing/start-again-attempt";
@@ -481,6 +482,12 @@ it("counts unsent records from the readable copy with a leftover journal", async
     mayHaveSales: true,
     salesReadable: true,
     unsentRecords: 2,
+  });
+  using blocked = vi.spyOn(handover, "inspectSetupMove");
+  blocked.mockRejectedValueOnce(new Error("blocked"));
+  expect(await (await entry.app.request(first + "/status")).json()).toMatchObject({
+    moveUnavailable: true,
+    salesReadable: true,
   });
   unchanged();
 });

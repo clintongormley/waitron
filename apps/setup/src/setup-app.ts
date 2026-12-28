@@ -2965,7 +2965,9 @@ export class SetupApp extends LitElement {
             this.firstOwnerError === unreachableWords,
           );
       return html`<section data-test="screen-first-owner">
-        <h1>${sales ? t.restaurantClosed : t.setupStopped}</h1>
+        <h1>
+          ${!sales ? t.setupStopped : this.#firstSession?.salesReadable ? say("mode.recover.heading")() : t.restaurantClosed}
+        </h1>
         ${notice}
       </section>`;
     }
@@ -2974,7 +2976,7 @@ export class SetupApp extends LitElement {
     if (sales !== undefined && snapshot && session)
       return this.#recovery.render(this, this.api, snapshot, sales, session, (screen, box) => {
         if (screen === "retry" || screen === "changed") {
-          this.#recovery = new SetupRecovery(screen === "retry" ? "failed" : "ready");
+          this.#recovery = new SetupRecovery(screen === "retry" ? "failed" : "changed");
           void this.#reconnectFirstSetup();
           return;
         }

@@ -511,21 +511,24 @@ export function createFirstSetupResolutionActions(
       host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {
           let sales = true;
+          let salesReadable: boolean | undefined;
           try {
             const risk = await salesRisk(true);
             sales = risk.mayHaveSales;
+            salesReadable = risk.complete;
             // The source only selects the name in the confirmation question.
             await inspectSetupMove(roots, "");
             if (!sales) return { mayHaveSales: false };
             return {
               mayHaveSales: true,
-              salesReadable: risk.complete,
+              salesReadable,
               unsentRecords: risk.unsentRecords || undefined,
             };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
             return {
               mayHaveSales: sales,
+              salesReadable,
               moveUnavailable: true,
               diskFull: fullDiskFailure(failure, await free().catch(() => null)),
             };
