@@ -238,6 +238,7 @@ product: 110-170
 tests: 220-330
 files:
 - docs/superpowers/plans/2026-12-28-a2565-empty-required.md
+- packages/db/src/english-only.ts
 - apps/dashboard/src/screens/backup-screen*.ts
 - apps/dashboard/src/screens/box-wifi-dialog*.ts
 - apps/dashboard/src/screens/business-day-start-editor*.ts
