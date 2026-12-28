@@ -275,7 +275,7 @@ export class GuestBasket {
     closed: boolean,
     pass?: string,
     collectionAt?: string | null,
-    summary?: string,
+    timing?: { summary?: string; departmentId?: string },
     target?: ReturnType<typeof import("./guest-first-order.js").orderBill>,
     table?: GuestTable,
     refusalCode?: string,
@@ -391,11 +391,12 @@ export class GuestBasket {
           void this.#verify(pass, ids, basket, false, menu.language);
         }, 200);
     }
+    const departmentId = timing?.departmentId;
+    const collection = { at: collectionAt, language: menu.language, departmentId };
     if (this.#recheck && collectionAt !== undefined && availableLines.length && !closed) {
       if (typeof this.#recheck === "string" && !unavailableLines.size)
         basket.expectedTotal = decimal(this.#recheck);
       this.#recheck = false;
-      const collection = { at: collectionAt, language: menu.language };
       void this.#verify(undefined, ids, { ...basket, collection }, false);
     }
     const total = money(expectedTotal);
@@ -835,7 +836,7 @@ export class GuestBasket {
                   name,
                   email,
                   total,
-                  summary,
+                  summary: timing?.summary,
                   until: retryUntil(),
                   draftKey: this.storageKey,
                   draft: JSON.stringify(savedEntries(this.#counts)),
@@ -862,13 +863,12 @@ export class GuestBasket {
               return;
             }
           }
-          const collection = { at: collectionAt, language: menu.language, name, email };
           const shown =
             warning &&
             result?.warnings?.filter(({ key }) => basket.dishes.some((dish) => dish.key === key));
           if (shown && shown.length && basket.table)
             Object.assign(basket.table, { warnings: shown });
-          const body = pay ? { ...basket, collection } : basket;
+          const body = pay ? { ...basket, collection: { ...collection, name, email } } : basket;
           void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
         >${combined && !sheet ? html`<span class="order-summary"><span>${text.save}</span> <span>${combined}</span></span>` : pay || (table?.payFirst && this.#needsWaiter === false) ? text.payTotal!.replace("{price}", total) : table?.payFirst ? text.sendOrder : target ? text.sendKitchen : text.checkOrder}</wt-button

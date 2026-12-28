@@ -1261,6 +1261,7 @@ async function collectionBasket(
   scheme?: keyof typeof menuAppearances,
   language = menu.language,
   entry = "/_order/collect",
+  departments?: "one" | "two",
 ) {
   atPath(entry);
   onTestFinished(() => {
@@ -1268,6 +1269,8 @@ async function collectionBasket(
     vi.restoreAllMocks();
   });
   const live = {
+    departmentId: departments && "deli",
+    departmentName: departments && "Deli",
     at: "2026-12-23T23:00:00Z",
     timeZone: "Asia/Tokyo",
     menuVersionId: "lunch",
@@ -1292,7 +1295,14 @@ async function collectionBasket(
             { error: { code: "order.changed", params: { lines, differences } } },
             { status: 409 },
           )
-        : Response.json(live),
+        : Response.json(
+            departments === "two"
+              ? [
+                  { ...live, departmentId: "restaurant", departmentName: "Restaurant", now: null },
+                  live,
+                ]
+              : live,
+          ),
     );
   const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
   const main = openMenu(
@@ -1301,7 +1311,7 @@ async function collectionBasket(
     { ...menu, language, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
     scheme && prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[scheme]),
     undefined,
-    { order: { place: "collect", label: "Collection" } },
+    { order: { place: "collect", label: "Collection", departmentId: live.departmentId } },
   );
   const card = () =>
     main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")?.textContent;
@@ -1312,6 +1322,42 @@ async function collectionBasket(
   expect(page.getByRole("button", { name: /Pay.*6[.,]50/ }).query()).toBeTruthy();
   return { read, differences, main, lines };
 }
+
+it.each(["one", "two"] as const)(
+  "sends the selected collection department with %s available",
+  async (count) => {
+    const { read, main } = await collectionBasket(
+      null,
+      undefined,
+      "en",
+      count === "one" ? "/order" : "/order/deli",
+      count,
+    );
+    const card = main.querySelector("customer-menu-page")!.shadowRoot!.querySelector(".place")!;
+    expect.soft(card.textContent?.includes("Collect from Deli")).toBe(count === "two");
+    await fillContact();
+    await page.getByRole("button", { name: /Pay.*6[.,]50/ }).click();
+    const request = read.mock.calls.find(([url]) => url === "/_order/api/orders")![1];
+    expect(JSON.parse(String(request?.body)).collection).toMatchObject({
+      departmentId: "deli",
+      at: null,
+    });
+    read.mockImplementation(async () =>
+      Response.json({
+        departmentId: "restaurant",
+        ordering: { state: "open" },
+        menuVersionId: "lunch",
+        now: { menuVersionId: "lunch" },
+        soldOut: { products: [], optionLabels: [] },
+      }),
+    );
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect
+      .element(page.getByRole("status").getByText("Online orders are closed"), { timeout: 1500 })
+      .toBeVisible();
+    expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  },
+);
 
 async function fillContact() {
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");

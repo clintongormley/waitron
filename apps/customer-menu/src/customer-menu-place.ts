@@ -17,6 +17,8 @@ import {
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 
 export type CollectionAvailability = {
+  departmentId?: string;
+  departmentName?: string;
   venue?: { address: string };
   at: string;
   timeZone: string;
@@ -51,6 +53,7 @@ export function collectionLabel(page: CustomerMenuPage, words: ReturnType<typeof
       : time);
   return {
     time,
+    departmentId: collection.departmentId,
     summary:
       !page.lostTime && label
         ? label + " · " + (names ? menuName(page, names) : page.menu!.name)
@@ -88,7 +91,12 @@ export function orderPlace(
         }}
       >
         <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
-        <span><strong>${words.text.collect}</strong> <span>${summary}</span></span>
+        <span
+          ><strong
+            >${collection.departmentName ? words.text.collectFrom!.replace("{name}", () => collection.departmentName!) : words.text.collect}</strong
+          >
+          <span>${summary}</span></span
+        >
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
       >${page.orderState === "failed" ? formMessage(words.text.checkFailed!) : page.lostTime ? formMessage(warning) : nothing}`;
   }

@@ -1,3 +1,4 @@
+import { selectedCollection } from "./collection-page.js";
 import { basketKey } from "./customer-menu-basket.js";
 import { forgetChangedOrder } from "./guest-table-send.js";
 import { TableCheckout } from "./table-checkout.js";
@@ -182,12 +183,14 @@ export function watchAvailability(
       cache: "no-store",
     });
     if (!response.ok) return;
-    const live = (await response.json()) as CollectionAvailability & {
+    type Live = CollectionAvailability & {
       menuVersionId: string | null;
       soldOut: MenuUnavailable;
     };
+    const choices = (await response.json()) as Live | Live[];
     if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
-    if (collecting && Array.isArray(live)) {
+    const live = selectedCollection(choices, order.departmentId);
+    if (!live) {
       applied = sequence;
       chosen = undefined;
       page.collection = undefined;

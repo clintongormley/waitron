@@ -717,7 +717,7 @@ export class CustomerMenuPage extends LitElement {
       !available,
       table && !target ? undefined : this.orderPass,
       this.lostTime ? undefined : this.collectionAt,
-      timing.summary,
+      timing,
       this.isConnected && detail?.member.kind === "basket" ? target : undefined,
       this.table,
       this.orderRefusal,

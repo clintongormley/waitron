@@ -178,6 +178,7 @@ menus|Menus|Cartas|Cartes|Cartas
 whereCollect|Where will you collect?|¿Dónde recogerás tu pedido?|On recolliràs la comanda?|Onde recollerás o pedido?
 orderForCollection|Order for collection|Pedidos para recoger|Comandes per recollir|Pedidos para recoller
 orderToCollect|Order to collect|Pedir para recoger|Demanar per recollir|Pedir para recoller
+collectFrom|Collect from {name}|Recoger en {name}|Recollir a {name}|Recoller en {name}
 collect|Collect|Recoger|Recollir|Recoller
 whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
 collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {time}|Abren hoxe ás {time}
