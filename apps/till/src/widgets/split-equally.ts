@@ -74,7 +74,8 @@ export class TillSplitEqually extends LitElement {
   /** The count chosen; the count shown and started is this held inside the limits. */
   @state() private count = 2;
 
-  /** Guests are splitting by phone, or money is on the bill and no record says whose, so the count is of the guests still to pay. */
+  /** Guests are splitting by phone, or money is on the bill and no record says whose, so the count is
+   * of the guests still to pay. */
   get #asksLeft(): boolean {
     return this.byPhone || (this.taken && this.paid.length === 0);
   }

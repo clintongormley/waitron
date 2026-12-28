@@ -86,11 +86,11 @@ export const billRead = (pay: TillBillPayDialog, changed: PropertyValues): boole
  * draft Pay opened with, `kept`, follows too. */
 export function followSplit(
   balance: BillBalance | null,
-  pay: Pick<EntryOptions, "chosenWay" | "people" | "run" | "setPeople" | "splitsOnScreen">,
+  pay: Pick<EntryOptions, "chosenWay" | "people" | "run" | "setPeople">,
   kept: PaymentDraft | undefined,
 ): boolean {
   const left = balance?.split?.left;
-  if (left === undefined || !pay.splitsOnScreen()) return false;
+  if (left === undefined) return false;
   pay.run().regroup(pay.run().paidCount + left);
   const before = pay.people();
   if (pay.chosenWay() !== "share" || before === "" || before === String(left)) return false;

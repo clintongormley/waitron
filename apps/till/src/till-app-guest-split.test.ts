@@ -140,6 +140,17 @@ describe("the split guests started on their phones, opened on the till", () => {
     expect(box.sent()[1]).toMatchObject({ shareOf: 1, applied: "20.00", addedTip: "2.40" });
   });
 
+  it("closes from Paid without asking about unsaved changes once a phone has paid too", async () => {
+    const box = splitByPhone(0);
+    const el = await onGuest1(box);
+    await charge(el);
+    await paid(el);
+    box.phonePays();
+    await reread(el);
+    await dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.requestClose("navigation");
+    await expect.poll(() => dialog(el)).toBeNull();
+  });
+
   it.each(["Charge", "Start"])(
     "sends nothing when a phone has paid since the till's last read before %s, then the box's share",
     async (press) => {

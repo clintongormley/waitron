@@ -29,6 +29,16 @@ const states: [string, Partial<TillSplitEqually>][] = [
       ],
     },
   ],
+  [
+    "counting those still to pay beside a paid guest",
+    {
+      left: "50.00",
+      taken: true,
+      byPhone: true,
+      startCount: 3,
+      paid: [{ amount: "25.00", method: "card", tip: "2.50", state: "received" }],
+    },
+  ],
   ["at a limit", { left: "0.02", startCount: 2 }],
 ];
 
