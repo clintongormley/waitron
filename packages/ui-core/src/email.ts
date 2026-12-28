@@ -22,8 +22,8 @@ type Email = {
   subtitle?: string;
   opening?: { title: string; sentence: string };
   body?: string;
-  /** A row with no value is a sentence about the row above it. */
-  rows?: readonly (readonly [label: string, value?: string])[];
+  /** A row of one text is a sentence about the row above it. */
+  rows?: readonly (readonly [label: string, value: string] | readonly [sentence: string])[];
   language: string;
   logo?: { width: number; height: number };
   badge?: string;

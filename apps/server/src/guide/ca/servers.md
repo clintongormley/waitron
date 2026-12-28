@@ -221,8 +221,8 @@ Fins que hi arribin els seus, a **Sistema → Servidors** del nou hi diu **S’e
 Mentrestant no pots tornar a traspassar el local ni retirar l’antic. Si a la pàgina de l’antic
 encara hi diu que envia dades quan el nou ja no espera, deixa’l encès.
 
-Les vendes i els pagaments que retorna compten a **Vendes i cobraments** el dia que arriben, perquè un
-informe ja escrit no canvia mai. Si l’antic va vendre 123,45 € el dia 23 i els retorna el 24, l’informe
+Les vendes i els pagaments que retorna l’antic compten a **Vendes i cobraments** el dia que arriben, perquè
+els totals d’un dia ja no canvien un cop escrit l’informe. Si l’antic va vendre 123,45 € el dia 23 i els retorna el 24, l’informe
 del 24 inclou aquests 123,45 € i ho indica sota els diners rebuts i sota **Total brut**. L’efectiu que
 mostra el 24 inclou llavors diners que van entrar en un calaix, o van anar al banc, el 23. No esperis
 trobar-los al calaix el 24. Cada factura conserva la seva data, i la declaració de l’IVA la compta en

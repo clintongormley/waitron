@@ -1,8 +1,7 @@
 # Vendes
 
-Les xifres de vendes d’un dia anterior poden canviar si es registra un moviment amb la data
-d’aquell dia. A **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte
-i la retirada que vas desar.
+A **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte i la retirada
+que vas desar.
 
 Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc no es carreguen els recomptes,
 tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-los a consultar.

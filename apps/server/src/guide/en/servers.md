@@ -195,8 +195,8 @@ yet. Until its own records arrive, its row in **System → Servers** on the new 
 cannot be handed over again or that box removed. The old box's own page can keep saying it is
 sending after that row stops waiting; leave it switched on.
 
-The sales and payments it returns count in **Sales & takings** on the day they arrive, because a report
-that has been written never changes. If the old box sold €123.45 on the 23rd and returns it on the
+The sales and payments it returns count in **Sales & takings** on the day they arrive, because the totals
+of a day no longer change once its report is written. If the old box sold €123.45 on the 23rd and returns it on the
 24th, the report for the 24th includes that €123.45 and says so under the money received and under
 **Gross total**. The cash shown for the 24th then includes money that went into a drawer, or to the
 bank, on the 23rd, so do not expect to find it in the drawer on the 24th. Each invoice keeps its own

@@ -1,8 +1,7 @@
 # Ventas
 
-Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se registra un movimiento
-con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
-retirada que guardaste.
+En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la retirada que
+guardaste.
 
 Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para volver a cargar los informes y recuentos de caja afectados.
 

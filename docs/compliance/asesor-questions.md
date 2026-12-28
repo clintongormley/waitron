@@ -1643,7 +1643,8 @@ its invoice is issued. On the server:
   the day it is confirmed. If the day close then issues its bill's invoice, which the daily report
   counts on the day the bill was opened, it counts on the day the card was asked for. 2026-12-28: the
   daily report counts such an invoice on the day the bill was opened only until that day's report is
-  written, and after that on the day it is issued.)
+  written, and after that on the day it is issued. Money an old box hands back after an emergency
+  switch counts on the day it comes back; the VAT return keeps the invoice's date.)
 
 What waits for this answer: printing the invoice before anyone pays, and correcting it if the table
 then splits (design §10).

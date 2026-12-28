@@ -1471,14 +1471,22 @@ the old day's sales, money or bills closed.
 - The adjustments report still goes by the day the bill was opened.
 - **What an old box hands back counts on the day it comes back** (the watcher, 28 December, 12:54). A sale, payment, tip,
   refund, cancelling or closed bill has its arrival saved in `returned_rows`. The VAT return and the accountant's
-  workbook still go by the invoice's own date: a 30.00 receipt of 31 December that comes back on 2 January is in the last
-  quarter's VAT return and in January's Sales & takings. The arrival day's cash then includes money that went into a
+  workbook's invoices still go by the invoice's own date (the workbook's Tips sheet follows the daily report): a 30.00
+  receipt of 31 December that comes back on 2 January is in the last quarter's VAT return and in January's Sales &
+  takings. A tip is shared among the people who worked the day it was left. The arrival day's cash then includes money that went into a
   drawer or the bank on the old day. The page, the download and the box's own email say how much came from the old box
   (words: owner, 28 December, 14:07).
 - Not built: Waitron Cloud's daily email has the right totals but not the sentence about the old box. Adding it needs a
   change in Cloud, which refuses facts it does not know.
 - Not cured: 10.00 the old box took towards a bill it never finished does not come back, so no report shows it.
-- Best sellers can still change on a finished day when a bill is reopened again on a later day
+- Not cured, where each waiter keeps their own tips: a tip an old box hands back shows as **Not shared out**, because the
+  returned sale names no bill here (run, 28 December; the same before A2458).
+- Not cured: with three boxes, a 30.00 bill of the first that reaches the third through a second one that never held it
+  counts 30.00 in sales and money received there, but not in **Bills closed** (run, 28 December).
+- Not cured: when this box's clock ran fast, wrote a day's report and is then put back before that day's end, what an old
+  box returns before that end counts on the written day (30.00, run, 28 December).
+- Best sellers can still change on a finished day when a bill is reopened again on a later day, or when an old box hands
+  back its own correction of a bill this box corrected too (one 1.00 croquette fewer, the money the same; run, 28 December)
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
 - A bill the day close closed at 0.00 with money left over stays in its own day's count of closed bills when staff give
   that money back later (tried on 28 December: cash, card, only part of it, and a bill reopened the next day and closed

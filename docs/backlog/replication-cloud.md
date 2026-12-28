@@ -510,8 +510,9 @@ the reports and its paper; no later correction is worked out from them. What sta
 - Where the bill itself is not on this box, the correction keeps no lines: the daily VAT counts it,
   Top sellers and category sales still count the dish taken off. So does one whose lines were left out
   of a large return, or that an older box sent, and Overpaid then shows only part of what is owed.
-- The new box counts everything the old box returns on the day it comes back (A2458, in
-  [fiscal.md](fiscal.md#decisions-and-deliberate-limits)); the old box counts it on its own days. A part payment
+- The new box counts what the old box returns on the day it comes back, except a refund still under way, which counts
+  when this box hears its answer (A2458, in [fiscal.md](fiscal.md#decisions-and-deliberate-limits)); the old box counts
+  it on its own days. A part payment
   taken before the copy stays on the earlier day even though the sale counts later.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).

@@ -227,7 +227,7 @@ async function insertRow(tx: Transaction, table: string, row: ReturnRow) {
     )})`);
 }
 
-/** Inserts a row the daily report counts on the day it arrives. */
+/** Inserts a row, and in `returned_rows` when it arrived. */
 async function insertReturned(tx: Transaction, now: Date, table: string, row: ReturnRow) {
   await insertRow(tx, table, row);
   await tx.insert(returnedRows).values({ rowId: String(row.id), returnedAt: now.toISOString() });

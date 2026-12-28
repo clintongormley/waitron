@@ -1,5 +1,7 @@
 # A2562 · After an emergency switch, count the old box’s day-close receipt in issue-day VAT
 
+> 2026-12-28: replaced by A2458. A returned receipt now counts in the daily report on the day it comes back.
+
 ## Reuse search
 
 - `git diff main d9ccc1cded -- packages/reporting/src/business-day.ts docs/backlog/replication-cloud.md` — **Reuse #7619.** It adds returned corrections to `saleInTradingWindow` and records Lane L’s 30.00 filed, 0.00 shown. The receipt still misses the direct order join.

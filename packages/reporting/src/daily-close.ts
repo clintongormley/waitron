@@ -13,8 +13,8 @@ import type { DailyClose, DailyCloseInput, DepartmentTakings } from "./types.js"
  * corrections are dated. Voids and cash-up use their event days, except for the payments
  * `cashMovements` names. Department closed-bill totals use the settlement day (for a bill open again,
  * the one it had before), but never a day before the one a day-close receipt counts on; a zero-total
- * day-close receipt with no completed refund after issuance uses the day it counts on. Aggregates
- * scope by box when a list is given.
+ * day-close receipt with no completed refund after issuance uses the day it counts on. What an old box
+ * handed back uses the day it arrived. Aggregates scope by box when a list is given.
  */
 export async function computeDailyClose(
   tx: Transaction,

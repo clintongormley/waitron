@@ -1,6 +1,5 @@
 # Vendas
 
-As cifras de Vendas dun día pasado poden cambiar se se rexistra un movemento con data dese día.
 No **Historial de peches de caixón**, cada peche rematado conserva o reconto e a retirada que gardaches.
 
 Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez para volver cargar os informes e os recontos de caixón afectados.
