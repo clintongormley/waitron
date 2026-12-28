@@ -84,7 +84,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       "wt-segmented-control[name=purpose]",
     )!;
     await purpose.updateComplete;
-    expect(purpose.error).not.toBe("");
+    expect([purpose.invalid, purpose.error]).toEqual([true, ""]);
     await expectNoA11yViolations(host);
 
     await chooseOption(purpose, "deposit");

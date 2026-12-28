@@ -12,6 +12,7 @@ import {
   submitOnEnter,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { cashFrom } from "@waitron/ui/src/bill-money/cash-from.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import {
@@ -72,6 +73,8 @@ type Purpose = BookingPaymentInput["purpose"];
 interface PaymentDraft {
   /** Empty until the person chooses; there is no default. */
   purpose: Purpose | "";
+  method: "" | "cash" | "outside_waitron";
+  note: string;
   drawer: string;
   amount: string;
   receivedOn: string;
@@ -153,6 +156,11 @@ export class BookingPaymentDialog extends LitElement {
       .no-way {
         margin: 0 0 var(--wt-space-4);
       }
+      .place {
+        display: grid;
+        gap: var(--wt-space-2);
+        max-inline-size: var(--wt-field-max-width);
+      }
       .drawer-loading {
         min-block-size: var(--wt-field-height);
       }
@@ -204,6 +212,8 @@ export class BookingPaymentDialog extends LitElement {
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
 
   @state() private purpose: Purpose | "" = "";
+  @state() private method: PaymentDraft["method"] = "";
+  @state() private note = "";
   @state() private drawer = "";
   @state() private unavailable = false;
   @state() private amount = "";
@@ -260,8 +270,7 @@ export class BookingPaymentDialog extends LitElement {
       const ways = await this.api.readPaymentDelivery(this.booking!.id);
       if (read !== this.#reads) return;
       this.ways = ways;
-      if (this.drawer && this.drawer !== "none" && !ways.drawers.some((d) => d.id === this.drawer))
-        this.#lostDrawer();
+      if (this.drawer && !ways.drawers.some((d) => d.id === this.drawer)) this.#lostDrawer();
     } catch (error) {
       if (read === this.#reads) this.readError = { error };
     } finally {
@@ -320,18 +329,20 @@ export class BookingPaymentDialog extends LitElement {
 
   #lostDrawer() {
     this.drawer = "";
-    this.unavailable = true;
+    this.unavailable = this.method === "cash";
     this.#scope?.changed();
   }
 
   get #place() {
-    if (!this.unavailable && this.ways?.drawers.length === 0) return "outside_waitron";
-    return this.drawer === "none" ? "outside_waitron" : this.drawer;
+    if (this.ways?.drawers.length === 0) return "outside_waitron";
+    return this.method === "cash" ? this.drawer : this.method;
   }
 
   #value(): PaymentDraft {
     return {
       purpose: this.purpose,
+      method: this.method,
+      note: this.note,
       drawer: this.drawer,
       amount: this.amount,
       receivedOn: this.receivedOn,
@@ -341,6 +352,8 @@ export class BookingPaymentDialog extends LitElement {
 
   #restore(value: PaymentDraft): void {
     this.purpose = value.purpose;
+    this.method = value.method;
+    this.note = value.note;
     this.drawer = value.drawer;
     this.amount = value.amount;
     this.receivedOn = value.receivedOn;
@@ -398,6 +411,8 @@ export class BookingPaymentDialog extends LitElement {
       this.#baseline = undefined;
       this.unavailable = false;
       this.#restore({
+        method: "",
+        note: "",
         drawer: "",
         purpose: "",
         amount: "",
@@ -440,6 +455,8 @@ export class BookingPaymentDialog extends LitElement {
         snapshot: (value) => ({ ...value }),
         equal: (a, b) =>
           a.purpose === b.purpose &&
+          a.method === b.method &&
+          a.note === b.note &&
           a.drawer === b.drawer &&
           a.kind === b.kind &&
           a.receivedOn === b.receivedOn &&
@@ -487,9 +504,9 @@ export class BookingPaymentDialog extends LitElement {
 
   #ownErrors(): Partial<Record<OwnField, string>> {
     const errors: Partial<Record<OwnField, string>> = {};
-    if (this.amount.trim() === "") errors.amount = t("payment.amount_required");
+    if (this.amount.trim() === "") errors.amount = "";
     else if (wireAmount(this.amount) === undefined) errors.amount = t("payment.amount_invalid");
-    if (this.receivedOn === "") errors.receivedOn = t("payment.received_on_required");
+    if (this.receivedOn === "") errors.receivedOn = "";
     return errors;
   }
 
@@ -612,6 +629,8 @@ export class BookingPaymentDialog extends LitElement {
           body: {
             amount: wireAmount(this.amount)!,
             place: this.#place,
+            ...(this.#place === "outside_waitron" &&
+              this.note.trim() && { note: this.note.trim() }),
             receivedOn: this.receivedOn,
             invoice,
             delivery: wireDelivery(send),
@@ -742,23 +761,92 @@ export class BookingPaymentDialog extends LitElement {
     }`;
   }
 
+  #renderPlace({ drawers }: PaymentDeliveryWays, missing: boolean) {
+    const locale = currentLocale();
+    const words = billMoneyWords(locale);
+    const busy = this.busy || this.reading;
+    const label = words["payment.money_to"];
+    const outside = words["tender.outside_waitron"];
+    return html`<div class="field place">
+      ${
+        drawers.length
+          ? html`<wt-segmented-control
+              name="place"
+              fill
+              required
+              label=${label}
+              .options=${[
+                { value: "cash", label: words["tender.cash"] },
+                { value: "outside_waitron", label: outside },
+              ]}
+              .value=${this.method}
+              .disabled=${busy}
+              .invalid=${missing && !this.method}
+              @wt-change=${(e: CustomEvent<{ value: PaymentDraft["method"] }>) => {
+                e.stopPropagation();
+                this.method = e.detail.value;
+                if (this.method === "cash" && drawers.length === 1) this.drawer = drawers[0]!.id;
+                this.unavailable = false;
+                this.#scope?.changed();
+              }}
+            ></wt-segmented-control>`
+          : html`<div>
+              <div class="refund-place">${label}</div>
+              <strong>${outside}</strong>
+            </div>`
+      }
+      ${
+        this.#place === "outside_waitron"
+          ? html`<wt-input
+              name="note"
+              label=${t("payment.note")}
+              maxlength="200"
+              .value=${this.note}
+              .disabled=${busy}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => {
+                e.stopPropagation();
+                this.note = e.detail.value;
+                this.#scope?.changed();
+              }}
+            ></wt-input>`
+          : this.method === "cash"
+            ? cashFrom({
+                locale,
+                drawers,
+                drawerLabel: words["payment.cash_to"],
+                value: this.drawer,
+                busy,
+                attempted: missing,
+                unavailable: this.unavailable,
+                choose: (id) => {
+                  this.drawer = id;
+                  this.unavailable = false;
+                  this.#scope?.changed();
+                },
+              })
+            : nothing
+      }
+    </div>`;
+  }
+
   override render() {
     const opening = this.#opening;
     const save = saveActionState(this.#scope);
     const own = this.#ownErrors();
     const shown = { ...this.#feedback.validation(own), ...this.#refusalErrors() };
     const ownValid = Object.keys(own).length === 0;
-    const purposeError =
-      this.#feedback.attempted && this.purpose === "" ? t("payment.purpose_required") : "";
+    const purposeMissing = this.#feedback.attempted && this.purpose === "";
     const failed = this.#drawnForm()?.failed === true;
     const fieldKeys = new Set<string>(Object.keys(shown));
     const form = this.#invalidFormFields();
     // How the document goes sits just above the buttons, so alone it needs no line there.
     const missingPlace = !this.#place && (this.#feedback.attempted || this.unavailable);
-    const others =
-      Number(missingPlace) + fieldKeys.size + form.company + (purposeError === "" ? 0 : 1);
+    const others = Number(missingPlace) + fieldKeys.size + form.company + Number(purposeMissing);
     const message = [
       this.#requestMessage(),
+      this.unavailable && !this.ways?.drawers.length
+        ? billMoneyWords(currentLocale())["give_back.drawer_unavailable"]
+        : "",
       this.kind === "full" && others > 0
         ? formatInvalidFieldsMessage(others + form.send, currentLocale())
         : "",
@@ -795,7 +883,7 @@ export class BookingPaymentDialog extends LitElement {
               { value: "advance", label: t("payment.purpose_advance") },
             ]}
             .value=${this.purpose}
-            .error=${purposeError}
+            .invalid=${purposeMissing}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#choosePurpose(e, opening)}
           ></wt-segmented-control>
           <wt-price-input
@@ -806,28 +894,14 @@ export class BookingPaymentDialog extends LitElement {
             label=${t("payment.amount")}
             required
             .value=${this.amount}
+            .invalid=${shown.amount === ""}
             .error=${shown.amount ?? ""}
             @focusout=${() => this.#feedback.leaveNumber("amount")}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("amount", e, opening)}
           ></wt-price-input>
           ${
             this.ways
-              ? html`<div class="field">
-                  ${cashFrom({
-                    locale,
-                    receiving: true,
-                    drawers: this.ways.drawers,
-                    value: this.drawer,
-                    busy: this.busy || this.reading,
-                    attempted: missingPlace,
-                    unavailable: this.unavailable,
-                    choose: (id) => {
-                      this.drawer = id;
-                      this.unavailable = false;
-                      this.#scope?.changed();
-                    },
-                  })}
-                </div>`
+              ? this.#renderPlace(this.ways, missingPlace)
               : this.readError
                 ? nothing
                 : html`<div class="field drawer-loading">
@@ -841,6 +915,7 @@ export class BookingPaymentDialog extends LitElement {
             label=${t("payment.received_on")}
             required
             .value=${this.receivedOn}
+            .invalid=${shown.receivedOn === ""}
             .error=${shown.receivedOn ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("receivedOn", e, opening)}
           ></wt-input>
@@ -872,7 +947,7 @@ export class BookingPaymentDialog extends LitElement {
                 this.reading ||
                 !ownValid ||
                 missingPlace ||
-                purposeError !== "" ||
+                purposeMissing ||
                 failed
               }
               @click=${(e: Event) => this.#confirm(e, opening)}
