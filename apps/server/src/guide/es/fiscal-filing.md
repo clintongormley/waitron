@@ -86,6 +86,7 @@ vuelve a enviar la misma factura, con el mismo número, la misma fecha y los mis
 se cierra en ese momento. Si la AEAT vuelve a rechazar la factura, se abre un caso nuevo. Si el
 mensaje dice que un NIF «no está identificado en el censo», enviar de nuevo solo sirve cuando la
 AEAT ya tiene ese número; si el NIF del cliente es incorrecto, la AEAT vuelve a rechazar la factura.
+Usa **Cambiar cliente** en la caja.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

@@ -57,6 +57,16 @@ const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_diffe
 
 export const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
+/** What the authority holds of the invoice `saleId`; a change keeps one it holds nothing of. */
+export async function heldOf(
+  tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "backend">,
+  cfg: SaleOriginConfig,
+  saleId: SaleId,
+) {
+  return deps.backend.authorityHolds?.(tx, await correctionTargetFor(tx, saleId), cfg.nodeId);
+}
+
 interface CustomerFiler {
   personId: string;
   authz: AuthzInput | WaitingApproval;
@@ -74,7 +84,8 @@ interface CustomerAsk {
 /**
  * Files `ask.recipient` on the full invoice `ids.saleId`: the same customer's details as one R4 "S"
  * (`recordCustomerCorrection`), sent the way `ask.delivery` names, else the way the give-back form
- * would show (`readShownCorrectiveDelivery`); another customer, or any change to an invoice holding a
+ * would show (`readShownCorrectiveDelivery`); where {@link heldOf} is `nothing`, any customer's, and
+ * never by default by email; else another customer, or any change to an invoice holding a
  * correction by differences, by {@link moveToCustomer}.
  */
 export async function fileCustomer(
@@ -86,17 +97,24 @@ export async function fileCustomer(
   actor: CustomerFiler,
 ): Promise<CustomerChangeFiled> {
   const { address, ...counterparty } = ask.recipient;
+  const keeps = (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing";
   try {
-    await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);
+    const target = await correctionTargetFor(tx, ids.saleId);
+    await requireCustomerCorrectable(tx, target, keeps ? undefined : counterparty);
   } catch (error) {
     if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
     throw error;
   }
+  const chosen = keeps && ask.delivery?.byDefault === true ? undefined : ask.delivery;
   const delivery = await storedCorrectiveDelivery(
     tx,
     cfg,
     ids.contactId,
-    ask.delivery ?? (await readShownCorrectiveDelivery(tx, deps, cfg, ids.contactId)),
+    // With no till that way may be an email whatever `deps` say.
+    chosen ??
+      (keeps && !isDeviceConfig(cfg)
+        ? null
+        : await readShownCorrectiveDelivery(tx, keeps ? {} : deps, cfg, ids.contactId)),
   );
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,

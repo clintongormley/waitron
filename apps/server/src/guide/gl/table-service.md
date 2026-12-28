@@ -283,6 +283,8 @@ Waitron emite unha corrección da factura cos novos datos e mantén os importes.
 
 Se cambias o número de identificación fiscal, o tipo de documento ou o país emisor, o botón pasa
 a dicir **Emite a factura nova**. Waitron anula a factura, emite outra cos novos datos e ábrea.
+Se a AEAT rexeitou a factura, o botón segue a dicir **Emite a factura actualizada** e Waitron só
+emite a corrección da factura.
 Debaixo dos datos ves onde se vai enviar a corrección ou, se procede, a factura nova. Escolle
 **Cambia** para enviala a outro sitio.
 

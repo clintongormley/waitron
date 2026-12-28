@@ -74,7 +74,7 @@ one button, **Send again**. An administrator presses it, and the box files the s
 with the same number, date and amounts. The case closes at once. If AEAT refuses the invoice again,
 a new case opens. When the message says a tax number «no está identificado en el censo», sending
 again helps only once AEAT has that number; if the customer's number is wrong, AEAT refuses the
-invoice again.
+invoice again. Use **Change customer** on the till instead.
 
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.

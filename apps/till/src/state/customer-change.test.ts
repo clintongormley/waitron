@@ -103,6 +103,13 @@ describe("CustomerChange", () => {
     expect(change.body(acme).correctiveDelivery).toBeUndefined();
   });
 
+  it("keeps an invoice the box says no press moves, never sent by default to the old address", () => {
+    const change = new CustomerChange("sale-1", view({ ...emailed, neverMoves: true }));
+    expect(change.moves(other)).toBe(false);
+    expect(change.choice(other)).toBe(change.view.moveDelivery);
+    expect(change.body(other).correctiveDelivery).toBeUndefined();
+  });
+
   it("moves the invoice whenever it names no customer", () => {
     expect(new CustomerChange("sale-1", view({ customer: null })).moves(acme)).toBe(true);
   });

@@ -34,6 +34,7 @@ export class CustomerChange {
   /** Whether a press naming `typed` moves the invoice to a new one, as the box decides. */
   moves(typed: RecipientIdentifier | null): boolean {
     const latest = this.view.customer;
+    if (this.view.neverMoves === true) return false;
     return (
       this.view.alwaysMoves || typed === null || latest === null || !sameCustomer(latest, typed)
     );
@@ -41,18 +42,19 @@ export class CustomerChange {
 
   /** What the form offers for the document a press naming `typed` sends. */
   choice(typed: RecipientIdentifier | null): CorrectiveChoice {
-    return this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
+    return this.view.neverMoves || this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
   }
 
   /** The press's body. A move's kept default is sent as no way at all, so the box works out the
-   * new invoice's way itself and never takes the old customer's address for it. */
+   * new invoice's way itself and never takes the old customer's address; `neverMoves` too. */
   body(recipient: InvoiceRecipient): CustomerChangeRequest {
     const request = {
       submissionId: this.submissionId,
       recipient,
       ...(this.override !== null && { override: this.override }),
     };
-    if (!this.moves(recipient)) return withCorrective(request, this.view.delivery, this.chosen);
+    if (!this.view.neverMoves && !this.moves(recipient))
+      return withCorrective(request, this.view.delivery, this.chosen);
     const chosen = chosenDelivery(this.view.moveDelivery, this.chosen);
     return chosen === undefined ? request : { ...request, correctiveDelivery: chosen };
   }

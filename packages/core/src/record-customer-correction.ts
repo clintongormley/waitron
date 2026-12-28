@@ -41,7 +41,7 @@ export interface RecordCustomerCorrectionInput {
   seriesId: SeriesId;
   /** The full invoice whose customer's details are corrected, read as `correctionTargetFor` reads it. */
   correctsSaleId: SaleId;
-  /** The customer with corrected details; `sameCustomer` with the one the latest version names. */
+  /** The customer with corrected details; for another customer, see `sale.customer_different` below. */
   counterparty: Counterparty;
   /** The customer's postal address, which may be all that changes. */
   recipientAddress: string;
@@ -54,7 +54,7 @@ export interface RecordCustomerCorrectionInput {
 /**
  * Corrects the customer's details on a full invoice by restating its latest version: a
  * `full_corrective` sale changing nothing (total zero, no lines, no VAT split) that names the
- * customer as corrected and files the latest version's figures as both replaced and restated.
+ * customer as corrected and restates the latest version's figures.
  *
  * The invoice corrected is `correctionTargetFor`'s: a replaced invoice's replacement, as for every
  * other corrective. Refused before a number is allocated, in this order: a credit or a credit's
@@ -65,7 +65,8 @@ export interface RecordCustomerCorrectionInput {
  * naming nobody (`sale.correction_unsupported`); a corrective other than a replacement
  * (`sale.correction_not_admitted`, `not_simplified`); corrections that do not add up to the latest
  * version's figures (`sale.correction_history_unusable`); one standing at zero
- * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
+ * (`sale.correction_unsupported`); another customer (`sale.customer_different`), unless the
+ * authority holds nothing of the invoice; an invoice
  * holding a correction by differences (`sale.customer_fix_after_difference`); then the customer,
  * their address, details the latest version already names as the corrective would store them
  * (`sale.customer_unchanged`) and the business's registered address. A failed
@@ -131,10 +132,11 @@ export async function recordCustomerCorrection(
   requireFullInvoiceCorrection(target.counterpartyTaxId, targetId);
   refuseCorrectiveTarget(target);
 
+  const held = await backend.authorityHolds?.(tx, targetId, input.nodeId);
   const { latestId, figures, latest } = await requireCustomerCorrectable(
     tx,
     targetId,
-    input.counterparty,
+    held === "nothing" ? undefined : input.counterparty,
   );
 
   const counterparty = checkedCounterparty(backend, input.counterparty);

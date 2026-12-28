@@ -10,12 +10,14 @@ export interface CustomerChangeView {
   customer: InvoiceRecipient | null;
   latestNumber: string;
   offered: boolean;
-  /** With `offered`, money moving on the invoice now; without, the invoice's history. */
+  /** With `offered`, what stands in its way now; without, the invoice's history. */
   refusal?: { code: string };
   /** Whether a press keeping the customer's identifier moves the invoice too. */
   alwaysMoves: boolean;
+  /** Whether a press naming another customer keeps the invoice too, sent as `moveDelivery` says. */
+  neverMoves?: true;
   delivery: CorrectiveChoice;
-  /** What the form offers for the new invoice of a move. */
+  /** What the form offers for the new invoice of a move, or for an update under `neverMoves`. */
   moveDelivery: CorrectiveChoice;
 }
 

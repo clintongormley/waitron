@@ -262,7 +262,8 @@ Para cambiar el cliente de una factura completa, ábrela en **Cuentas** y elige
 **Cambiar cliente**. La pantalla se abre con los datos del cliente. Corrígelos y elige **Emitir
 factura actualizada**: Waitron emite una corrección de factura con estos datos y los importes no
 cambian. Con otro número fiscal, tipo de documento o país de expedición, el botón dice **Emitir factura nueva**: Waitron anula la factura,
-emite una factura nueva con estos datos y la abre. La línea bajo los datos
+emite una factura nueva con estos datos y la abre. Si la AEAT rechazó la factura, el botón sigue siendo
+**Emitir factura actualizada** y Waitron emite solo la corrección de factura. La línea bajo los datos
 dice adónde va la corrección de factura, o la factura nueva cuando se emite una; elige **Cambiar**
 para enviarla a otro sitio. Necesitas **Emitir tickets y facturas rectificativos**; si no lo tienes,
 elige a alguien que lo tenga y pídele que introduzca su PIN. Una factura aún sin cobrar sigue

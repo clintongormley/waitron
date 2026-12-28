@@ -220,6 +220,15 @@ export function filedInvoiceOf(db: Database, saleId: string, resent = false): Fi
   };
 }
 
+/** How many of AEAT's refusals of `filed` are open: their cases, and their alerts. */
+export const openRefusalsOf = (db: Database, filed: { id: string }[]) =>
+  db.all<{ cases: number; alerts: number }>(sql`
+    select count(*) filter (where case_cause is not null and case_resolved_at is null) as cases,
+      count(i.id) as alerts
+    from verifactu_records r join verifactu_submissions on registro_id = r.id
+    left join incidents i on i.acknowledged_at is null and i.params ->> '$.registroId' = r.id
+    where r.sale_id in ${filed.map(({ id }) => id)}`)[0];
+
 /** The customers named on sale `saleId`'s one record (`Destinatarios`). */
 export function filedRecipientsOf(db: Database, saleId: string): { name: string; taxId: string }[] {
   const [row] = db.all<{ customers: string | null }>(

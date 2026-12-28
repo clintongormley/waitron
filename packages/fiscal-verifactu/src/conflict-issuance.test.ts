@@ -132,13 +132,16 @@ describe("final fiscal builder conflict check", () => {
   it.each([
     ["stops sales when this box's identity issued it", "same"],
     ["does not stop sales after a restore", "restore"],
+    ["stops sales when this box numbered it after a restore", "new"],
     ["does not stop sales on the box that took over", "switch"],
   ])("another box's 57.00 held under the number of an invoice sent again %s", async (_, by) => {
     const now = steadyClock.now().instant;
-    const { recordId } = original.fiscal;
     const { nif } = (await suite.db.select().from(verifactuIdentities))[0]!;
     let box = venue;
-    if (by === "restore") await openNewIdentity();
+    if (by === "restore" || by === "new") await openNewIdentity();
+    if (by === "new")
+      original = await withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(venue)));
+    const { recordId } = original.fiscal;
     if (by === "switch") {
       box = await seedTaxpayerWithSif(suite.db, { nif });
       await recordTakeover(suite.db, venue.nodeId, box.nodeId);
@@ -154,10 +157,11 @@ describe("final fiscal builder conflict check", () => {
     await collideAtAeat(suite.db, aeat, issuer, recordId, { ImporteTotal: "57.00" });
     const resolveClient = async () => aeat.client();
     await drain({ db: suite.db, resolveClient, environment: "production", skipRetryMs: 1 }, now);
-    const [, resend] = await suite.db.select().from(verifactuSubmissions);
+    const resend = (await suite.db.select().from(verifactuSubmissions)).at(-1);
     expect(resend).toMatchObject({ estado: "rechazado", codigoError: "3000" });
     const sale = withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(box)));
-    if (by === "same") await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
+    if (by === "same" || by === "new")
+      await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
     else await expect(sale).resolves.toMatchObject({ fiscal: { state: "pending" } });
   });
 

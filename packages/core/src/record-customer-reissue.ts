@@ -14,14 +14,16 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { authorize, type AuthzInput } from "@waitron/identity";
+import { sameCustomer } from "@waitron/country-packs";
 import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { correctionTargetFor } from "./correction-target.js";
+import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
 import {
   checkedCounterparty,
   customerOfVersion,
   requireRecipientAddress,
   sameStoredCustomer,
+  storedCounterparty,
   storedCustomerOf,
 } from "./counterparty.js";
 import { recordApprovedCorrection } from "./record-correction.js";
@@ -175,7 +177,8 @@ export async function previewCustomerReissue(
  * Refused in this order: an unknown sale; a credit or a credit's replacement; whatever `approve`
  * refuses, asked for the invoice's correction target; a sale naming nobody
  * (`sale.correction_unsupported`); a corrective other than a replacement (`is_corrective`); a full
- * invoice that is a link's new invoice, its original's included (`already_moved`); a voided one;
+ * invoice that is a link's new invoice, its original's included, or that now names another customer
+ * than its original (`already_moved`; `unanswered` while the authority has still to answer); a voided one;
  * one with a give-back open; one with a card refund pending; one that took off an advance
  * naming a customer, or a receipt since made a full invoice (`advance_taken_off`); one issued as an
  * advance, taken off or not (`is_advance`);
@@ -211,7 +214,15 @@ async function admitCustomerReissue<Approval>(
     .select({ id: saleReissues.id })
     .from(saleReissues)
     .where(eq(saleReissues.invoiceSaleId, originalId));
-  if (moved !== undefined) throw refusal(saleId, "already_moved");
+  // `sale_reissues` holds a credit to the original's own customer.
+  const named = storedCounterparty(await customerOfVersion(tx, await latestVersionOf(tx, target)))!;
+  if (
+    moved !== undefined ||
+    !sameCustomer(named, storedCounterparty(await customerOfVersion(tx, originalId))!)
+  ) {
+    const unanswered = (await backend.authorityHolds?.(tx, target, nodeId)) === "unanswered";
+    throw refusal(saleId, unanswered ? "unanswered" : "already_moved");
+  }
 
   if (await anyVoided(tx, either)) throw refusal(saleId, "voided");
 
