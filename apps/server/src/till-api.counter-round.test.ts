@@ -33,6 +33,7 @@ import {
   provisionBillVenue,
   seedHandOverBeforePayment,
   send,
+  statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -774,7 +775,7 @@ async function sentCancellation(venue: BillVenue, id: string) {
   };
 }
 
-it("cancels each sent dish once and leaves the empty unpaid order without a receipt", async () => {
+it("cancels each sent dish once and closes the empty unpaid order without a receipt", async () => {
   const { venue, id, printerId } = await sentOrder();
   const { cancel } = await sentCancellation(venue, id);
   const jobs = () => venue.db.select().from(printJobs).where(eq(printJobs.printerId, printerId));
@@ -786,7 +787,11 @@ it("cancels each sent dish once and leaves the empty unpaid order without a rece
   expect((await orderLines(venue, id)).map((row) => row.name)).toEqual(["House salad"]);
   expect(await (await sentCancellation(venue, id)).cancel()).toMatchObject({ status: 200 });
   expect(await orderLines(venue, id)).toEqual([]);
-  expect(await readPlaced(venue, id)).toMatchObject({ status: 200 });
+  expect(await statusOf(venue, id)).toBe("abandoned");
+  expect(await readPlaced(venue, id)).toMatchObject({
+    status: 404,
+    json: { code: "working_order.not_found" },
+  });
   expect(await venue.db.select().from(sales)).toEqual([]);
 });
 
