@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { baseStyles } from "../base-styles.js";
 import "./wt-stepper.js";
 
@@ -9,8 +10,8 @@ import "./wt-stepper.js";
  * `wt-change` stops here. `--wt-count-row-inset` sets the space from its edges, the menu row's by
  * default. The page owns `value`: a step it does not take is undrawn. An `error` sets
  * `aria-invalid` on the host, where `focusFirstInvalid` looks. The stepper's group cannot carry
- * `aria-required`, so `required` is announced as its description, `requiredLabel`, until an
- * `error` takes that place. */
+ * `aria-required`, so `required` is announced as its description, `requiredLabel`, until a
+ * written error takes that place. */
 @customElement("wt-count-row")
 export class WtCountRow extends LitElement {
   static override shadowRootOptions = { ...LitElement.shadowRootOptions, delegatesFocus: true };
@@ -31,6 +32,13 @@ export class WtCountRow extends LitElement {
         color: var(--wt-color-text);
         font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
       }
+      :host([aria-invalid]) wt-stepper {
+        --wt-stepper-round-border: var(--wt-color-danger);
+      }
+      :host([aria-invalid]) wt-stepper::part(stepper) {
+        border-color: var(--wt-color-danger);
+      }
+      :host([aria-invalid]) [part="label"],
       .required,
       .error {
         color: var(--wt-color-danger);
@@ -85,6 +93,7 @@ export class WtCountRow extends LitElement {
   }
 
   override render() {
+    const message = this.error === EMPTY_REQUIRED ? "" : this.error;
     return html`<div class="row" part="row">
         <span part="label" aria-hidden="true"
           >${this.label}${
@@ -99,7 +108,7 @@ export class WtCountRow extends LitElement {
           .min=${this.min}
           .max=${this.max}
           .label=${this.label}
-          .description=${this.error || (this.required ? this.requiredLabel : "")}
+          .description=${message || (this.required ? this.requiredLabel : "")}
           .clearable=${this.clearable}
           .disabled=${this.disabled}
           .decreaseLabel=${this.decreaseLabel}
@@ -107,7 +116,7 @@ export class WtCountRow extends LitElement {
           @wt-change=${this.onChange}
         ></wt-stepper>
       </div>
-      ${this.error ? html`<p class="error" data-error>${this.error}</p>` : nothing}`;
+      ${message ? html`<p class="error" data-error>${message}</p>` : nothing}`;
   }
 }
 

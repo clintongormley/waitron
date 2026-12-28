@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -56,7 +57,7 @@ it("shows the seat count between 64 px buttons without opening a text field", as
   );
   expect(countStepper(row).renderRoot.querySelector("input")).toBeNull();
   const question = el.renderRoot.querySelector(".question")!;
-  expect(question.textContent?.trim()).toBe("How many seats?");
+  expect(question.textContent?.trim()).toBe("How many seats?*");
   expect(getComputedStyle(question).fontSize).toBe("16px");
 });
 
@@ -66,7 +67,7 @@ it("opens empty for a merge and sends the number stepped to", async () => {
   expect(el.renderRoot.querySelector("h2")!.textContent).toBe("Seats for 4+5");
   expect(countShown(field(el))).toBe("–");
   expect(field(el).getAttribute("name")).toBe("seats");
-  expect(field(el).required).toBe(false);
+  expect(field(el).required).toBe(true);
   expect(field(el).label).toBe("Seats");
   expect(action(el).textContent!.trim()).toBe("Join");
 
@@ -80,8 +81,8 @@ it("opened blank, − is off and Save sends nothing; + gives 1 and Save sends it
   const el = await mount({ seats: null, action: "save" });
   const seen = captured(el);
   expect(countShown(field(el))).toBe("–");
-  expect(field(el).required).toBe(false);
-  expect(el.renderRoot.querySelector(".question")?.textContent?.trim()).toBe("How many seats?");
+  expect(field(el).required).toBe(true);
+  expect(el.renderRoot.querySelector(".question")?.textContent?.trim()).toBe("How many seats?*");
   expect(countButton(field(el), -1).disabled).toBe(true);
 
   action(el).click();
@@ -151,7 +152,7 @@ for (const offered of [2.5]) {
   });
 }
 
-it("says there is no seat count when one is pressed without a count", async () => {
+it("marks a missing seat count without a sentence", async () => {
   const el = await mount({ seats: 6 });
   const seen = captured(el);
   await offer(el, null);
@@ -161,7 +162,11 @@ it("says there is no seat count when one is pressed without a count", async () =
   await el.updateComplete;
 
   expect(seen.confirmed).toEqual([]);
-  expect(field(el).error).toBe("No seat count");
+  expect(field(el).error).toBe(EMPTY_REQUIRED);
+  expect(field(el).shadowRoot!.querySelector("[data-error]")).toBeNull();
+  await expect
+    .poll(() => countStepper(field(el)).shadowRoot!.activeElement)
+    .toBe(countButton(field(el), 1));
   expect(action(el).disabled).toBe(true);
 });
 
@@ -222,7 +227,7 @@ it("speaks Spanish", async () => {
   expect(field(el).increaseLabel("Plazas")).toBe("Aumentar Plazas");
   await expect
     .element(page.getByRole("group", { name: "Plazas" }))
-    .not.toHaveAttribute("aria-description");
+    .toHaveAttribute("aria-description", t("form.required"));
   expect(action(el).textContent!.trim()).toBe("Unir");
   expect(el.shadowRoot!.querySelector("[data-seats-cancel]")!.textContent!.trim()).toBe("Cancelar");
   await offer(el, 0);
@@ -230,7 +235,7 @@ it("speaks Spanish", async () => {
   await el.updateComplete;
   expect(field(el).error).toBe(t("floor.seats_invalid"));
   await offer(el, null);
-  expect(field(el).error).toBe(t("floor.seats_missing"));
+  expect(field(el).error).toBe(EMPTY_REQUIRED);
 });
 
 it("names Save in Spanish", async () => {

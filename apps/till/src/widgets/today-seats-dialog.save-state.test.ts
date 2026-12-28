@@ -46,10 +46,20 @@ function confirmations(el: TillTodaySeatsDialog) {
   return sent;
 }
 
-it("Join waits for a number", async () => {
+it("Join marks a missing count on the first press and waits for a number", async () => {
   for (const seats of [null, 0]) {
     const el = await mount({ seats, action: "join" });
-    expect(await actionState(el)).toEqual(quiet);
+    const sent = confirmations(el);
+    expect(await actionState(el)).toEqual(ready);
+    actionButton(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(seatsRow(el).getAttribute("aria-invalid")).toBe("true");
+    expect(await actionState(el)).toEqual({
+      variant: "primary",
+      disabled: true,
+      innerDisabled: true,
+    });
     expect(countShown(seatsRow(el))).toBe("–");
     await type(el, 6);
     expect(await actionState(el)).toEqual(ready);

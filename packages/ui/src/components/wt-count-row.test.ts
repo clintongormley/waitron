@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mountInShadowRoot } from "../test-helpers.js";
@@ -163,6 +164,24 @@ describe("blank, clearable, error, required and disabled", () => {
   it("is not clearable unless asked", async () => {
     const { el } = await countRow();
     expect(stepper(el).clearable).toBe(false);
+  });
+
+  it("marks a missing count without displaying or announcing the marker", async () => {
+    const { el } = await countRow('label="Seats" required variant="round"');
+    el.value = null;
+    el.error = EMPTY_REQUIRED;
+    await el.updateComplete;
+    await stepper(el).updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    expect(el.getAttribute("aria-invalid")).toBe("true");
+    const danger = getComputedStyle(el.shadowRoot!.querySelector("[data-required]")!).color;
+    expect(getComputedStyle(part(el, "label")).color).toBe(danger);
+    const plus = stepper(el).shadowRoot!.querySelector('[data-step="1"]')!;
+    expect(getComputedStyle(plus).borderTopColor).toBe(danger);
+    expect(part(stepper(el), "stepper").getAttribute("aria-description")).toBe("Required");
+    el.error = "";
+    await el.updateComplete;
+    expect(getComputedStyle(plus).borderTopColor).not.toBe(danger);
   });
 
   it("draws an error under the row, marks the host invalid, reads it on the group, and clears it", async () => {

@@ -6,6 +6,7 @@ import {
   formMessage,
   formMessageStyles,
   baseStyles,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   fieldFeedbackStyles,
   groupError,
@@ -199,7 +200,7 @@ export class TillSplitJoinedDialog extends LitElement {
 
   #seatsError(): string {
     if (!this.attempted || !this.seatStep || seatsFrom(this.seats) !== null) return "";
-    return this.seats.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
+    return this.seats.trim() === "" ? EMPTY_REQUIRED : t("floor.seats_invalid");
   }
 
   /** A refusal naming a field not shown goes to the foot, so it is never silent. */
@@ -368,7 +369,9 @@ export class TillSplitJoinedDialog extends LitElement {
         void this.#cancel(event.detail.reason);
       }}
     >
-      <h2 tabindex="-1" slot="heading">${heading}</h2>
+      <h2 tabindex="-1" slot="heading" ?data-invalid=${this.seatStep && !!seatsMessage}>
+        ${heading}${this.seatStep ? html`<span class="required" aria-hidden="true">*</span>` : nothing}
+      </h2>
       <div class="fields">
         ${
           this.seatStep

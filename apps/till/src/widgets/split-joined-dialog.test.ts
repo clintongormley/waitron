@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -108,7 +109,8 @@ const footError = (el: TillSplitJoinedDialog) =>
   el.renderRoot
     .querySelector("wt-foot-button-bar > .form-message[slot=message]")
     ?.textContent?.trim() ?? "";
-const heading = (el: TillSplitJoinedDialog) => el.renderRoot.querySelector("h2")!.textContent;
+const heading = (el: TillSplitJoinedDialog) =>
+  el.renderRoot.querySelector("h2")!.textContent.trim();
 const choiceLabels = (el: TillSplitJoinedDialog) =>
   splitChoices(el).map((input) => input.labels![0]!.textContent!.trim().replace(/\s+/g, " "));
 const text = (el: TillSplitJoinedDialog) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
@@ -254,18 +256,18 @@ it("suggests Long table's seats only while two or more tables would stay", async
   await press(el);
   const seats = seatsField(el)!;
   expect(seats).not.toBeNull();
-  expect(seats.required).toBe(false);
+  expect(seats.required).toBe(true);
   expect(seats.value).toBe(8);
   expect(seats.renderRoot.querySelector("[part=label]")!.getBoundingClientRect().height).toBe(0);
   expect([seats.min, seats.max]).toEqual([1, 999]);
-  expect(heading(el)).toBe("How many seats at Counter 3 and Counter 4?");
+  expect(heading(el)).toBe("How many seats at Counter 3 and Counter 4?*");
   await page.getByRole("button", { name: "Back" }).click();
   await choose(el, ["c5", "c4"]);
   await press(el);
   expect(seatsField(el)).toBeNull();
 });
 
-it("explains a Split with no seats beside Seats", async () => {
+it("marks a Split with no seats", async () => {
   const el = await mount();
   const seen = captured(el);
   await choose(el, ["c5"]);
@@ -273,7 +275,7 @@ it("explains a Split with no seats beside Seats", async () => {
   await blankSeats(el);
   await press(el);
   expect(seen.confirmed).toEqual([]);
-  expect(seatsField(el)!.error).toBe("No seat count");
+  expect(seatsField(el)!.error).toBe(EMPTY_REQUIRED);
   expect(splitChoiceError(el)).toBe("");
   expect(footError(el)).toBe("");
   expect(action(el).disabled).toBe(true);
@@ -426,7 +428,7 @@ it("shows Spanish choices, guest destinations and the seats refusal", async () =
   await press(el);
   await blankSeats(el);
   await press(el);
-  expect(seatsField(el)!.error).toBe(t("floor.seats_missing"));
+  expect(seatsField(el)!.error).toBe(EMPTY_REQUIRED);
 });
 
 describe("on a group", () => {
@@ -481,11 +483,11 @@ describe("on a group", () => {
     await choose(el, ["c5"]);
     await press(el);
     const seats = seatsField(el)!;
-    expect(seats.required).toBe(false);
-    expect(heading(el)).toBe("How many seats at Bar, Counter 3, and Counter 4?");
+    expect(seats.required).toBe(true);
+    expect(heading(el)).toBe("How many seats at Bar, Counter 3, and Counter 4?*");
     await blankSeats(el);
     await press(el);
-    expect(seats.error).toBe("No seat count");
+    expect(seats.error).toBe(EMPTY_REQUIRED);
     await setSeats(el, 10);
     await press(el);
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: 10 }]);
@@ -636,10 +638,8 @@ it.each([
     await stepCountTo(seatsField(el)!, null);
     expect(countShown(seatsField(el)!)).toBe("–");
     expect(seen.confirmed).toEqual([]);
-    expect(seatsField(el)!.error).toBe("No seat count");
-    expect(seatsField(el)!.shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
-      "No seat count",
-    );
+    expect(seatsField(el)!.error).toBe(EMPTY_REQUIRED);
+    expect(seatsField(el)!.shadowRoot!.querySelector("[data-error]")).toBeNull();
   } else {
     expect(seen.confirmed).toEqual([{ partIds: ["c5"], seats: Number(want) }]);
   }
@@ -654,7 +654,7 @@ describe("tables named by digits alone", () => {
     expect(choiceLabels(el)).toEqual(["3 · 2 seats", "4 · 6 seats", "5 · 4 seats"]);
     await choose(el, ["t5"]);
     await press(el);
-    expect(heading(el)).toBe("How many seats at 3 and 4?");
+    expect(heading(el)).toBe("How many seats at 3 and 4?*");
   });
 
   it("lists three tables left by their own names alone", async () => {
@@ -664,7 +664,7 @@ describe("tables named by digits alone", () => {
     });
     await choose(el, ["t4"]);
     await press(el);
-    expect(heading(el)).toBe("How many seats at 3, 5, and B1?");
+    expect(heading(el)).toBe("How many seats at 3, 5, and B1?*");
   });
 
   it("names both tables of an empty pair, and a joined name of digits alone, by their own names alone", async () => {
