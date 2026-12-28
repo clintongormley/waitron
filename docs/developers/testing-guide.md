@@ -1502,7 +1502,8 @@ The same job runs `apps/server/src/s3-rehearsal-scenarios.e2e.test.ts`, the Amaz
 scenarios against versitygw alone, and the rehearsal's send gate and interrupt suites,
 `apps/server/src/aws-send-gate.e2e.test.ts` and `apps/server/src/aws-rehearsal-interrupt.e2e.test.ts`,
 also against versitygw alone, and the spare's store suite, `apps/server/src/spare-store.test.ts`,
-whose case that starts the real versitygw does the same; each skips and fails the same way. The
+whose case that starts the real versitygw does the same, and so does the practice spare's takeover,
+`apps/server/src/spare-practice-mark.e2e.test.ts`; each skips and fails the same way. The
 two-box joining test, `apps/server/src/spare-join.e2e.test.ts`, needs both binaries, like the
 stream loop test.
 
@@ -4653,7 +4654,8 @@ SKIPPED locally and FAIL in CI.** Install both with
 `node scripts/setup-litestream.mjs && node scripts/setup-s3-test-server.mjs`. The S3 rehearsal
 scenarios, send gate and interrupt suites (`apps/server/src/s3-rehearsal-scenarios.e2e.test.ts`,
 `aws-send-gate.e2e.test.ts`, `aws-rehearsal-interrupt.e2e.test.ts`) and the spare's store suite
-(`apps/server/src/spare-store.test.ts`) need versitygw alone and skip
+(`apps/server/src/spare-store.test.ts`) and the practice spare's takeover
+(`apps/server/src/spare-practice-mark.e2e.test.ts`) need versitygw alone and skip
 and fail the same way; the two-box joining test (`apps/server/src/spare-join.e2e.test.ts`) needs
 both. Guard: `scripts/ci-workflow.test.mjs`, weaker than its name — it reads
 `ci.yml` as TEXT, so install commands left only in a YAML comment, or in a step an `if:` switches

@@ -1531,6 +1531,7 @@ const STREAM_TEST_FILES = [
   "src/pay-for-items-full-disk.e2e.test.ts",
   "src/spare-store.test.ts",
   "src/spare-join.e2e.test.ts",
+  "src/spare-practice-mark.e2e.test.ts",
 ];
 const STREAM_BINARY_INSTALLERS = [
   "node scripts/setup-litestream.mjs",

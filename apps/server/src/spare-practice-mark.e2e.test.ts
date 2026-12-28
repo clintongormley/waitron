@@ -10,7 +10,15 @@ import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { deviceProfiles, devices, nodes, stampDeployment, withTransaction } from "@waitron/db";
+import {
+  deviceProfiles,
+  devices,
+  nodes,
+  printJobs,
+  sales,
+  stampDeployment,
+  withTransaction,
+} from "@waitron/db";
 import { readNodeMode } from "@waitron/node-db";
 import { cardReaders } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
@@ -20,6 +28,7 @@ import { loadBoxEnv } from "./box-env.js";
 import { parseEnvFile } from "./env-file.js";
 import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
 import { PAIR_COPY_READY_FILE } from "./spare-copy.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
 import { resolveVersitygw } from "./testing/s3-test-server.js";
 import { waitUntil } from "./testing/scenario-stages.js";
 import { JoinPairs } from "./testing/spare-join-pair.js";
@@ -51,7 +60,10 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 }));
 
 const REQUIRED = process.env.CI === "true" || process.env.WAITRON_REQUIRE_TEST_TOOLS === "1";
+const INSTALL = "node scripts/setup-s3-test-server.mjs";
 const versitygw = await resolveVersitygw(process.env);
+if (!versitygw.ok && !REQUIRED)
+  console.warn(`practice spare test SKIPPED: ${versitygw.reason}. Install with: ${INSTALL}`);
 
 const MARK = "DOCUMENTO DE PRUEBA";
 const VENUE: VenueRequest = {
@@ -88,12 +100,12 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
     vi.unstubAllGlobals();
   });
 
-  /** Rings up one sale on `box` and answers the receipt its till shows, as JSON. */
+  /** Rings up one sale on `box` and answers the receipt its till shows, as JSON, and the printed one. */
   async function receiptOfASaleOn(
     box: TestBox,
     till: Awaited<ReturnType<typeof seedCounterTill>>,
     how: object = { method: "cash", tendered: "5.00" },
-  ): Promise<string> {
+  ): Promise<{ shown: string; printed: string }> {
     const url = `https://127.0.0.1:${box.port}`;
     const via = await pairs.viaNow(box.dirs);
     const headers = {
@@ -119,7 +131,25 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
     const read = await fetch(`${url}/api/sales/${orderId}?receiptPreview=1`, { ...via, headers });
     const answer = (await read.json()) as { receiptPreview: unknown[] };
     expect(read.status, JSON.stringify(answer)).toBe(200);
-    return JSON.stringify(answer.receiptPreview);
+    const print = await fetch(`${url}/api/sales/${orderId}/receipt`, {
+      ...via,
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+    expect(print.status, await print.text()).toBe(200);
+    const jobs = await readOutside(box.dirs.venue, ({ venue }) =>
+      venue
+        .select({ payload: printJobs.payload })
+        .from(printJobs)
+        .innerJoin(sales, eq(sales.id, printJobs.saleId))
+        .where(eq(sales.workingOrderId, orderId)),
+    );
+    expect(jobs).toHaveLength(1);
+    return {
+      shown: JSON.stringify(answer.receiptPreview),
+      printed: decodeTicket(jobs[0]!.payload),
+    };
   }
 
   /** Connects a SumUp account to the main box and gives its till one of that account's readers. */
@@ -145,7 +175,11 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
           .update(deviceProfiles)
           .set({
             cardReaders: { ids: [reader!.id], defaultId: reader!.id },
-            capabilities: [...(profile!.capabilities as string[]), "integrated-card-payment"],
+            capabilities: [
+              ...(profile!.capabilities as string[]),
+              "integrated-card-payment",
+              "print-receipt",
+            ],
           })
           .where(eq(deviceProfiles.id, profile!.id));
       });
@@ -205,8 +239,8 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
     "it marks receipts as practice and charges the pretend reader, as the main box does",
     async (ctx) => {
       if (!versitygw.ok) {
-        if (REQUIRED) throw new Error(versitygw.reason);
-        return ctx.skip(versitygw.reason);
+        if (REQUIRED) throw new Error(`${versitygw.reason}. CI installs it with: ${INSTALL}`);
+        return ctx.skip(`${versitygw.reason} — install with: ${INSTALL}`);
       }
       const pair = await pairs.start(
         mode,
@@ -232,9 +266,13 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       });
       await boundedStart(boxM.start(), "M's start in practice");
       const onMain = await receiptOfASaleOn(boxM, till);
-      expect(onMain).toContain("Coffee");
-      expect(onMain).toContain(MARK);
-      expect(await receiptOfASaleOn(boxM, till, ON_READER)).toContain(MARK);
+      expect(onMain.shown).toContain("Coffee");
+      expect(onMain.shown).toContain(MARK);
+      expect(onMain.printed).toContain("Coffee");
+      expect(onMain.printed).toContain(MARK);
+      const onMainCard = await receiptOfASaleOn(boxM, till, ON_READER);
+      expect(onMainCard.shown).toContain(MARK);
+      expect(onMainCard.printed).toContain(MARK);
 
       const joined = await pair.adopt();
       expect(joined.status, JSON.stringify(joined.body)).toBe(200);
@@ -276,9 +314,13 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       ).toMatchObject({ mode: "primary", singletonRole: "primary" });
 
       const onSpare = await receiptOfASaleOn(boxS, till);
-      expect(onSpare).toContain("Coffee");
-      expect(onSpare).toContain(MARK);
-      expect(await receiptOfASaleOn(boxS, till, ON_READER)).toContain(MARK);
+      expect(onSpare.shown).toContain("Coffee");
+      expect(onSpare.shown).toContain(MARK);
+      expect(onSpare.printed).toContain("Coffee");
+      expect(onSpare.printed).toContain(MARK);
+      const onSpareCard = await receiptOfASaleOn(boxS, till, ON_READER);
+      expect(onSpareCard.shown).toContain(MARK);
+      expect(onSpareCard.printed).toContain(MARK);
       expect(sumup.checkouts()).toEqual([]);
     },
     TIMEOUT_MS,
