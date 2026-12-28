@@ -5,12 +5,12 @@ import { dirname, join } from "node:path";
 import { sql, type SQL } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { openVenueDatabase, withTransaction } from "@waitron/db";
+import { openVenueDatabase, readVenueClock, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { findPaymentByBillPayment, recordRefund } from "@waitron/payments";
-import { computeVatReturn } from "@waitron/reporting";
+import { computeTopSellers, computeVatReturn } from "@waitron/reporting";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
@@ -38,6 +38,7 @@ import {
 } from "./testing/later-sale-date-fixture.js";
 import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { createTable } from "./testing/live-table.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
   printBill,
@@ -100,6 +101,13 @@ async function report(venue: BillVenue, businessDay: string) {
   vi.setSystemTime(now);
   return { page, text, vat };
 }
+
+const portions = (venue: BillVenue, day: string) =>
+  withTransaction(venue.db, async (tx) => {
+    const range = { fromBusinessDay: day, toBusinessDay: day, limit: 9 };
+    const sold = await computeTopSellers(tx, { ...(await readVenueClock(tx)), ...range });
+    return Object.fromEntries(sold.map(({ name, quantity }) => [name, Number(quantity)]));
+  });
 
 async function start(seat: typeof seatedWith = seatedWith) {
   vi.setSystemTime(new Date(EVENING));
@@ -725,26 +733,36 @@ it.each([
 );
 
 it.each([
-  ["at 05:01", NEXT_0501!, ["40.00", "-10.00", "0.00"]],
-  ["at noon, after the report", NOON_AFTER, ["40.00", "0.00", "-10.00"]],
-])("a bill reopened on 1 January that the box closes on 2 January %s", async (_n, at, sales) => {
-  const { venue, bill, app } = await start();
-  await takeCashContribution(venue, bill, "40.00");
-  const opened = await reopenInPlace(venue, bill, { app, approver: approver(venue) });
-  expect(opened.status, JSON.stringify(opened.json)).toBe(200);
-  expect((await cancelItemHttp(venue.db, app, venue.cookie, bill, 2)).status).toBe(200);
-  const { paymentId } = await unanswered(venue, bill, 100);
-  const before = await report(venue, NEXT);
-  if (at === NOON_AFTER) await lookAt(venue, NEXT_0601!);
-  await setProviderRow(venue, paymentId, NEVER_CHARGED);
-  await boxConfirms(venue, at, 0);
-  await lookAt(venue, at);
-  expect(venue.db.all(sql`select closed_how as how from bill_reopenings`)).toEqual([
-    { how: "day_close" },
-  ]);
-  expect((await threeDays(venue)).map((d) => d.split(" / ")[0])).toEqual(sales);
-  if (at === NOON_AFTER) expect(await report(venue, NEXT)).toEqual(before);
-});
+  ["at 05:01", NEXT_0501!, ["40.00", "-10.00", "0.00"], "cancelled"],
+  ["at noon, after the report", NOON_AFTER, ["40.00", "0.00", "-10.00"], "cancelled"],
+  ["at noon, a dish given free", NOON_AFTER, ["40.00", "0.00", "-10.00"], "free"],
+])(
+  "a bill reopened on 1 January that the box closes on 2 January %s",
+  async (_n, at, sales, how) => {
+    const { venue, bill, app } = await start();
+    await takeCashContribution(venue, bill, "40.00");
+    const opened = await reopenInPlace(venue, bill, { app, approver: approver(venue) });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+    const change =
+      how === "free"
+        ? await settledBillSteps(() => venue).discountDish(bill, "Croquettes", "10.00", app)
+        : await cancelItemHttp(venue.db, app, venue.cookie, bill, 2);
+    expect(change.status, JSON.stringify(change.json)).toBe(200);
+    const { paymentId } = await unanswered(venue, bill, 100);
+    const before = await report(venue, NEXT);
+    if (at === NOON_AFTER) await lookAt(venue, NEXT_0601!);
+    await setProviderRow(venue, paymentId, NEVER_CHARGED);
+    await boxConfirms(venue, at, 0);
+    await lookAt(venue, at);
+    expect(venue.db.all(sql`select closed_how as how from bill_reopenings`)).toEqual([
+      { how: "day_close" },
+    ]);
+    expect((await threeDays(venue)).map((d) => d.split(" / ")[0])).toEqual(sales);
+    if (at !== NOON_AFTER) return;
+    expect(await report(venue, NEXT)).toEqual(before);
+    expect(await portions(venue, DAY_AFTER)).toEqual({ Croquettes: how === "free" ? 0 : -1 });
+  },
+);
 
 it("money taken before the receipt keeps its department", async () => {
   const { venue, bill, app } = await start();
@@ -830,6 +848,8 @@ it.each([
       "-10.00",
       "0.00",
     ]);
+    expect(await portions(venue, DAY)).toEqual({ Octopus: 1, Croquettes: 1 });
+    expect(await portions(venue, NEXT)).toEqual({ Croquettes: -1 });
   },
 );
 
