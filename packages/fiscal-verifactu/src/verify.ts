@@ -3,7 +3,7 @@ import type { Transaction } from "@waitron/db";
 import type { NodeId } from "@waitron/shared";
 import type { IntegrityIssue, IntegrityReport } from "@waitron/fiscal";
 import { computeHuella, verifyHuella } from "@waitron/verifactu";
-import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "./registro-row.js";
+import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 
 /**
  * Orden HAC/1177/2024 art. 7.i: before generating record n, verify that record n−1 is itself
@@ -49,11 +49,16 @@ export async function verifyChain(tx: Transaction, nodeId: NodeId): Promise<Inte
     limit 2
   `);
 
-  // Neither check uses the VAT breakdown. Decoding damaged JSON here would roll back the sale.
-  const previous =
-    rows[0] === undefined
-      ? undefined
-      : decodeRegistroRow<RegistroRow>({ ...rows[0], desglose: null });
+  // Neither check uses JSON. Decoding a damaged field here would roll back the sale.
+  const skipJson = {
+    desglose: null,
+    destinatarios: null,
+    facturas_rectificadas: null,
+    facturas_sustituidas: null,
+    importe_rectificacion: null,
+    sistema_informatico: null,
+  };
+  const previous = rows[0] && decodeRegistroRow({ ...rows[0], ...skipJson });
   // n is itself the first record of the chain: no predecessor, neither check applies. Normal, not
   // a failure.
   if (previous === undefined) return { ok: true, checked: 0, issues: [] };
@@ -78,10 +83,7 @@ export async function verifyChain(tx: Transaction, nodeId: NodeId): Promise<Inte
     return { ok: issues.length === 0, checked: 1, issues };
   }
 
-  const beforePrevious =
-    rows[1] === undefined
-      ? undefined
-      : decodeRegistroRow<RegistroRow>({ ...rows[1], desglose: null });
+  const beforePrevious = rows[1] && decodeRegistroRow({ ...rows[1], ...skipJson });
   if (beforePrevious === undefined) {
     // n−1 points at a predecessor that is not there. `params` is empty rather than carrying
     // undefined values — there is no pair to compare, so there is nothing to name as expected or

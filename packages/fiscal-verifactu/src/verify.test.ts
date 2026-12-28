@@ -290,11 +290,22 @@ describe("verifyChain — never blocks the sale", () => {
   });
 });
 
-describe("an unreadable VAT breakdown", () => {
+describe.each([
+  "desglose",
+  "facturasRectificadas",
+  "facturasSustituidas",
+  "importeRectificacion",
+  "destinatarios",
+  "sistemaInformatico",
+] as const)("unreadable JSON in %s", (field) => {
   async function insertDamagedRecord(changedTotal = false) {
     const saleId = await seedSale(suite.db, node, 1);
     const { input, origin, entorno } = altaFor(node, saleId, 1, 1);
-    const record = buildAltaRecord({ ...input, Encadenamiento: { PrimerRegistro: "S" } });
+    const record = buildAltaRecord({
+      ...input,
+      TipoFactura: field === "facturasSustituidas" ? "F3" : input.TipoFactura,
+      Encadenamiento: { PrimerRegistro: "S" },
+    });
     const row = toRegistroRow(record, {
       origin,
       entorno,
@@ -306,7 +317,7 @@ describe("an unreadable VAT breakdown", () => {
     });
     await suite.db.insert(verifactuRecords).values({
       ...row,
-      desglose: sql`'{'`,
+      [field]: sql`'{'`,
       ...(changedTotal ? { importeTotal: "999.99" } : {}),
     });
   }
@@ -332,12 +343,12 @@ describe("an unreadable VAT breakdown", () => {
       sale_id: string;
       huella: string;
       anterior_huella: string | null;
-      desglose: string;
+      damaged: string;
     }>(
-      sql`select sale_id, huella, anterior_huella, desglose from verifactu_records order by secuencia`,
+      sql`select sale_id, huella, anterior_huella, ${sql.identifier(verifactuRecords[field].name)} as damaged from verifactu_records order by secuencia`,
     );
     expect(records).toHaveLength(distance + 1);
-    expect(records[0]?.desglose).toBe("{");
+    expect(records[0]?.damaged).toBe("{");
     expect(records[distance]).toMatchObject({
       sale_id: saleId,
       anterior_huella: records[distance - 1]!.huella,
