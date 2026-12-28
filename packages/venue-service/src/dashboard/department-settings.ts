@@ -1,4 +1,4 @@
-import { tablePayments } from "./department-table-service.js";
+import { counterZones, tablePayments } from "./department-service-zones.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
 import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
@@ -50,8 +50,6 @@ import type {
   VenueServiceView,
 } from "./client.js";
 import { t } from "./strings.js";
-import "@waitron/ui/src/components/wt-disclosure.js";
-import { repeat } from "lit/directives/repeat.js";
 export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: ReceiptEditorPanel) => editor != null;
@@ -857,51 +855,6 @@ export class DepartmentSettings extends LitElement {
     });
     return !!this.current(id, generation) && outcome === "proceeded";
   }
-  private counterZones(draft: DepartmentDraft) {
-    const counters = this.baseline!.zones.filter((row) => row.orderStart === "counter");
-    if (counters.length < 2) return nothing;
-    return html`<section aria-label=${t("venue.by_zone")}>
-      <h2>${t("venue.by_zone")}</h2>
-      ${repeat(
-        counters,
-        (saved) => saved.id,
-        (saved) => {
-          const index = this.baseline!.zones.indexOf(saved);
-          const row = draft.zones[index]!;
-          const error =
-            this.zoneError?.index === index && this.zoneErrorTab === "service"
-              ? this.zoneError
-              : undefined;
-          const fields = zone.counterSummary(row, draft);
-          return html`<wt-disclosure
-            card
-            heading=${saved.name}
-            .summary=${fields.length ? "" : t("venue.same_as_department")}
-            .summaryFields=${fields}
-            ?has-error=${!!error}
-          >
-            <dashboard-service-settings-fields
-              .only=${"counter"}
-              .value=${row}
-              .follows=${draft}
-              .errors=${error ? { [error.field]: error.message } : {}}
-              ?disabled=${this.pending || row.orderStart !== "counter"}
-              @service-settings-change=${(event: CustomEvent<{ value: ServiceSettingsValue }>) => {
-                event.stopPropagation();
-                const { paidWhen, collectionNumber } = event.detail.value;
-                this.changed(
-                  "zones",
-                  draft.zones.map((item) =>
-                    item === row ? { ...row, paidWhen, collectionNumber } : item,
-                  ),
-                );
-              }}
-            ></dashboard-service-settings-fields>
-          </wt-disclosure>`;
-        },
-      )}
-    </section>`;
-  }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
     if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
@@ -1124,7 +1077,7 @@ export class DepartmentSettings extends LitElement {
           <section aria-label=${t("venue.department_tab.service")}>
             ${counter ? serviceFields : nothing}
           </section>
-          ${this.counterZones(draft)}
+          ${counterZones(this.baseline!.zones, draft, this.zoneErrorTab === "service" ? this.zoneError : undefined, this.pending, (rows) => this.changed("zones", rows))}
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>
