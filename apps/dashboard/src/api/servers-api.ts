@@ -231,7 +231,14 @@ export interface BoxHealth {
     goLive?: true;
   };
   spare?: SpareFollowView | null;
-  upgradeBackup?: { version: string; lastAt?: string };
+  upgradeBackup?: {
+    version: string;
+    start: string;
+    end: string;
+    lastAt?: string;
+    installing?: boolean;
+    permission?: { name: string | null; at: string; reason: string };
+  };
   lastOfferedUpgrade?: {
     attemptId: string;
     finishedAt: string;

@@ -41,12 +41,20 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
     }
   }
 
+  const obstacle = row.obstacle ? html`<p class="detail">${row.obstacle}</p>` : nothing;
   return html`<p class="line">${headline ?? wholeTimes(row.line)}</p>
+    ${row.allowed ? nothing : obstacle}
     ${
       row.details.length === 0
         ? nothing
         : html`<p class="detail">${wholeTimes(row.details.join(" · "))}</p>`
     }
     ${paragraphs}
+    ${
+      row.allowed
+        ? html`<p class="line">${row.allowed}</p>
+            ${obstacle}`
+        : nothing
+    }
     ${row.backupFacts ? html`<p class="detail">${wholeTimes(row.backupFacts)}</p>` : nothing}`;
 }

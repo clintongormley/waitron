@@ -99,6 +99,8 @@ export const catalanBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Ja hi ha un desament en curs.",
   "box_status.upgrade_settings.read_only":
     "En aquest servidor, la configuració de les actualitzacions és de només lectura.",
+  "box_status.upgrade.allowed": "Actualització a la versió {version} permesa sense una còpia nova",
+  "box_status.upgrade.by": "Permesa per {name}, {time}",
   "box_status.upgrade.version": "Versió {version}",
   "box_status.upgrade.last": "Última còpia fora d’aquest servidor · {time}",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",

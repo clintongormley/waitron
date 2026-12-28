@@ -699,9 +699,33 @@ describe("dashboard-box-status-screen", () => {
     expect(row?.hasAttribute("data-state")).toBe(false);
   });
 
+  it("shows permission and the obstacle above the hours without an alert dot", async () => {
+    const { el } = await mount(
+      stubApi(
+        {},
+        health({
+          upgradeBackup: {
+            version: "1.5.0",
+            start: "02:00",
+            end: "04:00",
+            permission: { name: "Sam", at: "2026-10-21T03:45:00.000Z", reason: "space" },
+          },
+        }),
+      ),
+    );
+    const offered = q(el, "[data-test=row-upgrade]");
+    expect(offered).not.toBeNull();
+    expect(offered!.querySelector(".dot")).toBeNull();
+    expect([...offered!.querySelectorAll(".line, .detail")].map(text)).toEqual([
+      "Upgrade to 1.5.0 allowed without a new backup",
+      "There was not enough free space on the disk.",
+      expect.stringMatching(/^02:00–04:00 · Allowed by Sam, /),
+    ]);
+  });
+
   it.each(["backup", "busy"])("offers Backups only for a backup delay (%s)", async (reason) => {
     const settings = { version: 1, revision: 1, automatic: true, start: "02:00", end: "04:00" };
-    const previous = health({ upgradeBackup: { version: "1.5.0" } });
+    const previous = health({ upgradeBackup: { start: "02:00", end: "04:00", version: "1.5.0" } });
     const pending = deferred<BoxHealth>();
     const getBoxHealth = vi.fn().mockResolvedValueOnce(previous).mockReturnValue(pending.promise);
     const api = stubApi(

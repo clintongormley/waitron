@@ -97,6 +97,9 @@ export const basqueBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Beste aldaketa bat gordetzen ari da.",
   "box_status.upgrade_settings.read_only":
     "Zerbitzari honetan eguneratzeen ezarpenak irakurri besterik ezin da egin.",
+  "box_status.upgrade.allowed":
+    "Baimena eman da {version} bertsiora eguneratzeko segurtasun-kopia berririk gabe",
+  "box_status.upgrade.by": "{name} erabiltzaileak baimenduta, {time}",
   "box_status.upgrade.version": "{version} bertsioa",
   "box_status.upgrade.last": "Zerbitzari honetatik kanpoko azken kopia · {time}",
   "box_status.upgrade.upgraded": "{fromVersion} bertsiotik {toVersion} bertsiora eguneratu da",

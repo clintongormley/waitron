@@ -196,7 +196,12 @@ describe("the upgrade alerts", () => {
               toVersion: "1.2.2",
               status: "upgraded",
             },
-            upgradeBackup: { version: "1.5.0", ...(lastAt === undefined ? {} : { lastAt }) },
+            upgradeBackup: {
+              start: "02:00",
+              end: "04:00",
+              version: "1.5.0",
+              ...(lastAt === undefined ? {} : { lastAt }),
+            },
           }),
           [waiting],
         ).rows,
@@ -211,6 +216,48 @@ describe("the upgrade alerts", () => {
       backupFacts: "Version 1.5.0 · Last backup outside this box · Today\u00a019:44",
     });
     expect(upgrade().backupFacts).toBe("Version 1.5.0");
+  });
+
+  it("keeps permission before the first result and below a previous result and warning", () => {
+    const upgradeBackup = {
+      version: "1.5.0",
+      start: "02:00",
+      end: "04:00",
+      permission: { name: null, at: UPLOADED, reason: "backup" },
+    } as const;
+    const allowed = "Upgrade to 1.5.0 allowed without a new backup";
+    const first = row(boxStatusRows(quietHealth({ upgradeBackup }), []).rows, "upgrade");
+    expect(first.line).toBe(allowed);
+    expect(first.details).toEqual(["02:00–04:00 · Today\u00a019:44"]);
+    const waiting = alert("upgrade.waiting", "box", { params: { reason: "busy" } });
+    const later = row(
+      boxStatusRows(
+        quietHealth({
+          upgradeBackup: {
+            ...upgradeBackup,
+            permission: { ...upgradeBackup.permission, reason: "busy" },
+          },
+          lastOfferedUpgrade: {
+            attemptId: "attempt",
+            finishedAt: LAST_SALE,
+            fromVersion: "1.2.1",
+            toVersion: "1.2.2",
+            status: "upgraded",
+          },
+        }),
+        [waiting],
+      ).rows,
+      "upgrade",
+    );
+    expect(later).toMatchObject({
+      state: "attention",
+      line: "Upgraded from 1.2.1 to 1.2.2",
+      details: ["Today\u00a019:43"],
+      alerts: [waiting],
+      allowed,
+      backupFacts: first.details[0],
+    });
+    expect(later.obstacle).toBeUndefined();
   });
 
   it("shows a backup warning without a date before the first finished upgrade", () => {
