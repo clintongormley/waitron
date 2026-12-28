@@ -180,6 +180,31 @@ const idsOf = ({ rows }: Page) => rows.map(({ transactionId }) => transactionId)
 
 describe("payment rows", () => {
   const filter = { type: "payments", preset: "any" };
+  it("finds the table without the word list and keeps refunded card hits under Payments", async () => {
+    const { orderId, saleId } = await receipt({ label: "Terrace 4" });
+    await inTx(venue, async (tx) => {
+      await tx
+        .insert(payments)
+        .values({
+          workingOrderId: orderId,
+          saleId,
+          source: "device",
+          deviceId: venue.deviceId,
+          provider: "fake",
+          paymentRef: randomUUID(),
+          amount: 1210,
+          state: "captured",
+          cardLast4: "4242",
+        });
+    });
+    const refund = await refundOf(saleId, OLD);
+    expect
+      .soft(await ask(venue.app, { ...filter, q: "Terrace 4", status: "received" }))
+      .toMatchObject({ total: 1 });
+    const { search } = await tillWithList();
+    expect(idsOf(await search("4242", filter))).toContain("refund:" + refund);
+  });
+
   it("finds each original charge on a split receipt even after a refund", async () => {
     const { saleId } = await receipt({ label: "Terrace 4", orderNumber: 198 }, {}, [700, 510]);
     const refund = await refundOf(saleId, "2026-10-15T12:15:00.000Z");
@@ -229,7 +254,7 @@ describe("payment rows", () => {
           kind: "contribution" as const,
           method: "card" as const,
           requestedBy: venue.operatorId,
-          applied: 700 + i,
+          applied: state === "failed" ? 1750 : 700 + i,
           tip: 50,
           state,
           createdAt: OLD,
@@ -243,6 +268,11 @@ describe("payment rows", () => {
       transactionStaff: expect.arrayContaining([expect.objectContaining({ id: venue.operatorId })]),
     });
     const { search } = await tillWithList();
+    expect((await search("14:00", { type: "all", ...OLD_DAY })).rows).toContainEqual(
+      expect.objectContaining({
+        payment: expect.objectContaining({ state: "failed", amount: "18.00" }),
+      }),
+    );
     for (const state of states)
       expect(await search("", { ...filter, status: state })).toMatchObject({
         total: 1,
@@ -310,6 +340,7 @@ describe("payment rows", () => {
     for (const page of [
       await search("", { ...filter, status: "outside" }),
       await search("0091", filter),
+      await search("0091", { type: "all", preset: "any" }),
     ])
       expect(page).toMatchObject({
         total: 1,
@@ -789,6 +820,21 @@ describe("with more than a thousand matches", () => {
     expect(page.total).toBe(21);
     expect(page.rows.at(0)).toMatchObject({ payment: { saleId: made[50] } });
     expect(page.rows.at(-1)).toMatchObject({ payment: { saleId: made[70] } });
+  });
+
+  it("limits Payments after filtering, with an exact number ahead of newer charges", async () => {
+    const made = await terrace(1003, OLD, true);
+    const { search } = await tillWithList();
+    const filter = { type: "payments", preset: "any" };
+    expect(await search("", filter)).toMatchObject({ total: 1000, more: true });
+    expect(await search("", { ...filter, status: "received" })).toMatchObject({
+      total: 1000,
+      more: true,
+    });
+    expect((await search("1187", filter)).rows[0]).toMatchObject({
+      payment: { saleId: made.at(-1) },
+    });
+    expect((await search("", { ...filter, status: "failed" })).total).toBe(0);
   });
 
   it("limits Paid after zone filtering and puts an exact order before a thousand newer settlements", async () => {

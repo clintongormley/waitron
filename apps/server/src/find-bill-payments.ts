@@ -5,12 +5,13 @@ import { tableNames } from "./receipt-order.js";
 import { deductedBySql } from "./closed-bill-money.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import {
+  MOST_FOUND,
   amountSearchCents,
   idSet,
   saleScopeInZones,
   type FoundSales,
 } from "./find-bill-transactions.js";
-import type { BillRow, TenderMethod, TransactionsQuery } from "./find-bill-types.js";
+import type { DateWindow, BillRow, TenderMethod, TransactionsQuery } from "./find-bill-types.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 
 type Charge = CardTiming &
@@ -27,7 +28,6 @@ type Charge = CardTiming &
     last4: string | null;
     staffId: string | null;
     name: string | null;
-    outside: number;
     place: string | null;
     orderNumber: number | null;
   };
@@ -37,6 +37,7 @@ export async function paymentRows(
   query: TransactionsQuery,
   inZones: OrderZoneCondition | undefined,
   bills: Map<string, BillRow>,
+  dates: DateWindow,
   near: ((at: string) => boolean) | undefined,
   found?: FoundSales,
   visits?: string[],
@@ -44,7 +45,7 @@ export async function paymentRows(
   const amount = amountSearchCents(query.q)?.cents;
   const digits = /^\d{4}$/.test(query.q);
   const direct = sql`c.amount = ${amount ?? null} or pay.card_last4 = ${digits ? query.q : null}`;
-  if (query.type === "all" && !near && amount === undefined) return [];
+  if (query.type === "all" && !near && !digits && amount === undefined) return [];
   const match =
     !query.q || near
       ? sql`1`
@@ -52,7 +53,12 @@ export async function paymentRows(
         ? direct
         : sql`(${direct}
     or c.workingOrderId in ${idSet(visits ?? [])}
-    or c.saleId in ${found?.unlessAmount ?? found?.all ?? idSet([])})`;
+    or c.saleId in ${found?.unlessAmount ?? found?.all ?? idSet([])}
+    ${!found ? sql`or waitron_search_rank(${query.q},wo.label,p.name,${tableNames},cast(wo.order_number as text),s.counterparty_legal_name,cast(s.invoice_number as text)) is not null` : sql.empty()})`;
+  const at = sql`coalesce(pay.provider_checkout_started_at,
+    case when pay.settled_at is not null and pay.resolution_outcome is not null then pay.created_at else pay.settled_at end,c.at)`;
+  const limit = query.type === "payments" && !dates && !near;
+  const exact = new Set(found?.exact);
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
   const { rows } = await tx.execute<Charge>(sql`with charges as (
     select b.id,b.working_order_id as workingOrderId, coalesce(t.sale_id,a.advance_sale_id,s.id) as saleId,
@@ -73,7 +79,7 @@ export async function paymentRows(
     coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,
     cast(c.amount as text) as amount,cast(c.tip as text) as tip,
     cast(s.total + ${deductedBySql(sql`s.id`)} as text) as total,
-    pay.card_last4 as last4,pay.provider is 'manual' and c.state='received' as outside,
+    pay.card_last4 as last4,
     pay.provider_checkout_started_at as providerCheckoutStartedAt,pay.resolution_outcome as resolutionOutcome,
     pay.created_at as createdAt,pay.settled_at as settledAt
   from charges c left join sales s on s.id=c.saleId
@@ -82,17 +88,15 @@ export async function paymentRows(
   left join persons u on u.id=c.staffId
   left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
     (c.link is null and pay.bill_payment_id is null and pay.sale_id=c.saleId and pay.state in ('captured','refunded','partially_refunded')))
-  where (${match}) and ${inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`}`);
-  const exact = new Set(found?.exact);
+  where (${match}) and ${inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`}
+    ${dates ? sql`and ${at} >= ${dates.startAt} and ${at} < ${dates.endAt}` : sql.empty()}
+    ${query.staffId ? sql`and c.staffId=${query.staffId}` : sql.empty()}
+    ${query.status === "outside" ? sql`and pay.provider='manual' and c.state='received'` : query.status ? sql`and c.state=${query.status}` : sql.empty()}
+    ${limit ? sql`order by ${exact.size ? sql`c.saleId in ${idSet([...exact])} desc,` : sql.empty()} ${at} desc,c.id desc limit ${MOST_FOUND + 1}` : sql.empty()}`);
   const independent = new Set(visits);
   return rows.flatMap((row) => {
     const issuedAt = cardSaleMoment(row) ?? row.at;
-    if (
-      (near && !near(issuedAt)) ||
-      (query.staffId && query.staffId !== row.staffId) ||
-      (query.status === "outside" ? !row.outside : query.status && query.status !== row.state)
-    )
-      return [];
+    if (near && !near(issuedAt)) return [];
     const { id, workingOrderId, saleId, state, method, last4, name, staffId } = row;
     const bill = workingOrderId ? bills.get(workingOrderId) : undefined;
     const total = bill?.total ?? (row.total === null ? null : rawCentsToDecimal(row.total));

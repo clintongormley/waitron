@@ -204,7 +204,9 @@ export function paymentRow(
       : p.method === "booking_advance"
         ? t("bill_pay.method_booking")
         : label(p.method);
+  const discarded = !p.bill && !p.saleId;
   const description = [
+    discarded ? label("cancelled") : null,
     p.state === "received" ? null : t(PAYMENT_STATES[p.state]),
     way,
     Number(p.tip) > 0 ? t("bill_pay.tip") + " " + money(p.tip) : null,
@@ -231,7 +233,7 @@ export function paymentRow(
   };
   return documentRow(
     { ...row, type: mixed ? "payment" : "sale", invoiceNumber: null },
-    { timeZone, disabled, open, part },
+    { timeZone, disabled: disabled || discarded, open, part },
     place,
     money(p.amount),
     description,

@@ -533,6 +533,11 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
       bill: billRow(),
     },
   };
+  const discarded = {
+    ...failed,
+    transactionId: "payment:discarded",
+    payment: { ...failed.payment, id: "discarded", bill: undefined, saleId: null },
+  };
   const { el } = await mount(
     findBillApi(async (url) =>
       json(
@@ -540,7 +545,9 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
           ? billOptions
           : {
               ...listPage(
-                url.searchParams.get("type") === "open" ? [transactionRow()] : [part, failed],
+                url.searchParams.get("type") === "open"
+                  ? [transactionRow()]
+                  : [part, failed, discarded],
               ),
               dates: resolvedDates,
             },
@@ -559,6 +566,8 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   expect(words(charge().querySelector("[data-amount]"))).toBe("€31.20");
   expect(words(charge().querySelector("[data-way]"))).toBe("Card ··4242 · Tip €4.20 · Sam");
   expect(words(charge().querySelector("[data-number]"))).toBe("of €62.40");
+  expect(row(el, discarded.transactionId).disabled).toBe(true);
+  expect(words(row(el, discarded.transactionId))).toContain("Cancelled");
   const attempt = row(el, failed.transactionId);
   expect(words(attempt)).toContain("No. 198");
   expect(words(attempt)).toContain("Failed");

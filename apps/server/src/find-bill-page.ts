@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { paymentRows } from "./find-bill-payments.js";
 import { timeSearch } from "./find-bill-time.js";
 import { groupBy } from "./group-by.js";
@@ -15,6 +16,8 @@ import { resolveFindBillDates } from "./find-bill-dates.js";
 import { openCandidates } from "./find-bill-bills.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import {
+  MOST_FOUND,
+  idSet,
   amountSearchCents,
   readMixedTransactions,
   type FoundSales,
@@ -36,6 +39,7 @@ export async function readOpenPage(
   canConfirm: boolean,
   hits?: CustomerSearchHits,
   found?: FoundSales,
+  chargeMatches = found,
 ) {
   const bills = await openCandidates(tx, inZones, now, canAnswer, canConfirm);
   const pricing = new Map<string | null, PricingRouting>();
@@ -86,12 +90,19 @@ export async function readOpenPage(
   const visits = new Set(
     query.type === "all" ? (hits?.withoutCard ?? hits?.withoutAmount) : hits?.withoutAmount,
   );
+  const window =
+    query.dates.preset === "unchosen" && (near || found)
+      ? null
+      : resolveFindBillDates(clock, query.dates, now);
   const payments =
     query.type === "payments" || query.type === "all"
-      ? await paymentRows(tx, query, inZones, byBill, near, found, [...visits])
+      ? await paymentRows(tx, query, inZones, byBill, window, near, chargeMatches, [...visits])
       : [];
+  const limited = query.type === "payments" && !window && payments.length > MOST_FOUND;
+  if (limited) payments.splice(MOST_FOUND);
   const parts = payments.filter(({ payment }) => {
-    if (query.type !== "all" || payment.amount !== payment.total) return true;
+    if (query.type !== "all" || payment.state !== "received" || payment.amount !== payment.total)
+      return true;
     if (payment.workingOrderId && !near) visits.add(payment.workingOrderId);
     return false;
   });
@@ -194,7 +205,16 @@ export async function readOpenPage(
     (row) => !near || near(row.issuedAt),
   );
   if (query.type === "all" || query.type === "bills" || (chargesOnly && !query.status)) {
-    return readMixedTransactions(
+    if (query.type === "all" && found && chargeMatches && chargeMatches !== found && parts.length) {
+      const whole = payments.flatMap(({ payment: p }) =>
+        p.saleId && p.amount === p.total ? [p.saleId] : [],
+      );
+      found = {
+        ...found,
+        cardSales: sql`(select value from ${chargeMatches.unlessAmount ?? chargeMatches.all} union select value from ${idSet(whole)})`,
+      };
+    }
+    const result = await readMixedTransactions(
       tx,
       chargesOnly ? { ...query, type: "refund" } : query,
       inZones,
@@ -202,6 +222,7 @@ export async function readOpenPage(
       now,
       candidates,
     );
+    return limited ? { ...result, more: true as const } : result;
   }
   const dates =
     query.dates.preset !== "unchosen" ? resolveFindBillDates(clock, query.dates, now) : null;
@@ -218,6 +239,7 @@ export async function readOpenPage(
   return {
     rows: rows.slice(start, start + 50),
     total: rows.length,
+    ...(limited ? { more: true as const } : {}),
     page: query.page,
     pageSize: 50,
     dates,

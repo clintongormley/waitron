@@ -351,6 +351,7 @@ export interface FoundSales {
   /** Given when the whole text typed is an amount: those found by something else too. Of the rest
    * of `all`, only the rows of that amount are listed. */
   readonly unlessAmount?: SQL;
+  readonly cardSales?: SQL;
   /** The ids of those of an order or invoice number typed in full, which the cut to the newest
    * never drops. */
   readonly exact: readonly string[];
@@ -359,7 +360,7 @@ export interface FoundSales {
   readonly rank: SQL;
 }
 
-const MOST_FOUND = 1_000;
+export const MOST_FOUND = 1_000;
 /** A little over `MOST_FOUND`, so that one read is usually enough to see that there are more. */
 const FOUND_BATCH = 1_100;
 
@@ -378,9 +379,11 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
 
 /** False of a row `r` that only belongs to the same visit as what the amount typed found. */
 const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
-  found?.unlessAmount === undefined
-    ? sql`1`
-    : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
+  found?.cardSales
+    ? sql`(r.kind='refund' or r.sale_id in ${found.cardSales} or ${amountMatch} is not null)`
+    : found?.unlessAmount === undefined
+      ? sql`1`
+      : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
 
 /** The newest `MOST_FOUND` rows of what was found.
  * What is not listed, such as a row of a hidden zone, is left out before the cut, so it neither
