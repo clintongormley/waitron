@@ -57,6 +57,7 @@ async function department() {
     const inside = await createServiceZone(tx, {
       name: fresh("Inside"),
       departmentId: dept.id,
+      orderStart: "table",
     });
     const standard = await addSet(tx, dept.id, "Standard");
     const dinner = await addSet(tx, dept.id, "Dinner");
@@ -164,7 +165,11 @@ describe("the floor plan sets port", () => {
     expect(dinner.tables.find((t) => t.id === ids.a)!.keptSize).toEqual({ width: 8, height: 8 });
 
     const bar = await inTx(v, (tx) =>
-      createServiceZone(tx, { name: fresh("Bar"), departmentId: d.departmentId }),
+      createServiceZone(tx, {
+        name: fresh("Bar"),
+        departmentId: d.departmentId,
+        orderStart: "table",
+      }),
     );
     await save(d.dinner, bar.id, { revision: 0, tables: [] });
 
@@ -192,7 +197,11 @@ describe("the floor plan sets port", () => {
         zoneIds.push(
           (
             await inTx(v, (tx) =>
-              createServiceZone(tx, { name: fresh("Room"), departmentId: d.departmentId }),
+              createServiceZone(tx, {
+                name: fresh("Room"),
+                departmentId: d.departmentId,
+                orderStart: "table",
+              }),
             )
           ).id,
         );
@@ -283,7 +292,11 @@ describe("the floor plan sets port", () => {
       addFloorPlanSet(tx, { departmentId: d.departmentId, name: "Empty" }),
     );
     const other = await inTx(v, (tx) =>
-      createServiceZone(tx, { name: fresh("Bar"), departmentId: d.departmentId }),
+      createServiceZone(tx, {
+        name: fresh("Bar"),
+        departmentId: d.departmentId,
+        orderStart: "table",
+      }),
     );
 
     const read = await inTx(v, (tx) =>
@@ -358,7 +371,11 @@ describe("the floor plan sets port", () => {
       addFloorPlanSet(tx, { departmentId: d.departmentId, name: "Empty" }),
     );
     const other = await inTx(v, (tx) =>
-      createServiceZone(tx, { name: fresh("Bar"), departmentId: d.departmentId }),
+      createServiceZone(tx, {
+        name: fresh("Bar"),
+        departmentId: d.departmentId,
+        orderStart: "table",
+      }),
     );
 
     const read = await inTx(v, (tx) =>
@@ -382,14 +399,24 @@ describe("the floor plan sets port", () => {
     ]);
   });
 
-  it("names the zones whose today's record shows a set", async () => {
+  it("lists zones showing today's set by name even when saved positions disagree", async () => {
     const d = await department();
-    await save(d.dinner, d.zoneId, { revision: 0, tables: [entry("a", fresh("1"))] });
-    await inTx(v, (tx) =>
-      resetZone(tx, NONE, d.zoneId, NOW, { setId: d.dinner, occurrence: null }),
-    );
-
-    expect(await inTx(v, (tx) => sets().zonesShowing(tx, d.dinner))).toEqual([d.zoneId]);
+    const patio = await inTx(v, async (tx) => {
+      const zone = await createServiceZone(tx, {
+        name: fresh("Patio"),
+        departmentId: d.departmentId,
+        orderStart: "table",
+      });
+      await tx.update(floorZones).set({ displayOrder: -1 }).where(eq(floorZones.id, zone.id));
+      return zone;
+    });
+    for (const zoneId of [d.zoneId, patio.id]) {
+      await save(d.dinner, zoneId, { revision: 0, tables: [entry("a", fresh("1"))] });
+      await inTx(v, (tx) =>
+        resetZone(tx, NONE, zoneId, NOW, { setId: d.dinner, occurrence: null }),
+      );
+    }
+    expect(await inTx(v, (tx) => sets().zonesShowing(tx, d.dinner))).toEqual([d.zoneId, patio.id]);
     expect(await inTx(v, (tx) => sets().zonesShowing(tx, d.standard))).toEqual([]);
   });
 

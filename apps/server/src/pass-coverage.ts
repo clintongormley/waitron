@@ -29,7 +29,7 @@ export interface PassCoverageGap {
 
 /** Each active waiting station in each active zone (or in no zone, when the venue has no active
  *  zone), and each station and zone where a live dish waits for the pass, that no pass device
- *  covers, by zone order (no zone last), then station name and id. A pass device is active, passes
+ *  covers, by zone name (no zone last), then station name and id. A pass device is active, passes
  *  the Fire's profile check (`passReleaseRefusal`) and has an available pass screen, and a till or
  *  handheld's profile also has the Pass button on (`show-expo`), without which the till never opens
  *  the pass though its Fire would answer; it covers a station and zone its screen sees, where its
@@ -56,7 +56,7 @@ export async function readPassCoverage(tx: Transaction): Promise<PassCoverageGap
   const allZones = await tx
     .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
     .from(floorZones)
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   const zones = allZones.filter((zone) => zone.active);
 
   const candidates = (

@@ -225,7 +225,7 @@ async function zonesShowing(tx: Transaction, setId: string): Promise<string[]> {
     .select({ zoneId: floorZones.id })
     .from(floorZones)
     .where(eq(floorZones.todaySetId, setId))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   return rows.map((row) => row.zoneId);
 }
 

@@ -94,13 +94,13 @@ const waiting = (venue: Venue, ...stations: (keyof typeof STATION_NAMES)[]) =>
     ),
   );
 
-/** The venue's active zones in display order, read rather than assumed. */
+/** The venue's active zones by name. */
 async function zonesInOrder(): Promise<{ id: string; name: string }[]> {
   return db
     .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
 }
 
 /** The expected gaps for `pairs`, in D102's order: by zone, then station name. */
@@ -342,7 +342,7 @@ describe("A773 station policy: pass coverage", () => {
     );
   });
 
-  it("orders gaps by zone display order, then station name", async () => {
+  it("orders gaps by zone name, then station name", async () => {
     const venue = await setupSplitExtrasVenue();
     await waiting(venue, "grill", "fryer");
     const T = venue.party.zoneId;
@@ -356,7 +356,6 @@ describe("A773 station policy: pass coverage", () => {
       .from(floorZones)
       .where(eq(floorZones.active, true));
     const nameOf = (id: string) => names.find((zone) => zone.id === id)!.name;
-    // Name order alone would put the counter zone first.
     expect(nameOf(C) < nameOf(T)).toBe(true);
     const gap = (station: "grill" | "fryer", zoneId: string) => ({
       stationId: venue.stations[station],
@@ -365,10 +364,10 @@ describe("A773 station policy: pass coverage", () => {
       zoneName: nameOf(zoneId),
     });
     expect(await coverage()).toEqual([
-      gap("fryer", T),
-      gap("grill", T),
       gap("fryer", C),
       gap("grill", C),
+      gap("fryer", T),
+      gap("grill", T),
     ]);
   });
 
@@ -403,11 +402,11 @@ describe("A773 station policy: pass coverage", () => {
       zoneName,
     });
     expect(await coverage()).toEqual([
-      gap("grill", T, "Test tables"),
       gap("bar", C, "Test counter"),
       gap("fryer", C, "Test counter"),
       gap("kitchen", C, "Test counter"),
       gap("grill", C, "Test counter"),
+      gap("grill", T, "Test tables"),
       gap("grill", null, null),
     ]);
   });

@@ -2135,7 +2135,7 @@ describe("/management-api/stations (KDS-1 config)", () => {
       .select({ id: floorZones.id, name: floorZones.name })
       .from(floorZones)
       .where(eq(floorZones.active, true))
-      .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+      .orderBy(asc(floorZones.name), asc(floorZones.id));
     expect(zones.length).toBeGreaterThan(1);
     const res = await req("/stations/pass-coverage", { method: "GET" }, managerCookie);
     expect(res.status).toBe(200);
