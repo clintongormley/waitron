@@ -924,7 +924,7 @@ export class FiscalFilingScreen extends LitElement {
         const dialog = this.#dialog();
         const focused = await focusFirstInvalid(dialog);
         if (focused && !replaces)
-          dialog.querySelector("wt-textarea")?.scrollIntoView({ block: "nearest" });
+          dialog.querySelector("wt-textarea")?.scrollIntoView({ block: "center" });
       });
       return;
     }

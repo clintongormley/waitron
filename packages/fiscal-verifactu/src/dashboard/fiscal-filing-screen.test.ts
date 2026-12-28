@@ -1277,11 +1277,18 @@ describe("putting a case right", () => {
     expect(root.querySelector("[data-error]")).toBeNull();
     expect(root.querySelector("textarea")!.getAttribute("aria-invalid")).toBe("true");
     await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("textarea")));
-    await vi.waitFor(() =>
+    await vi.waitFor(() => {
       expect(field(details).getBoundingClientRect().bottom).toBeLessThanOrEqual(
         details.querySelector("wt-form-actions")!.getBoundingClientRect().top,
-      ),
-    );
+      );
+      const fieldBox = root.querySelector(".field")!;
+      const style = getComputedStyle(fieldBox);
+      const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      expect(ring).toBeGreaterThan(0);
+      expect(fieldBox.getBoundingClientRect().bottom + ring).toBeLessThanOrEqual(
+        details.shadowRoot!.querySelector("[part=body]")!.getBoundingClientRect().bottom,
+      );
+    });
     expect(
       (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");
