@@ -318,6 +318,12 @@ describe("closing a booking that holds a waiting payment", () => {
     );
     await press(el, "Refund €60.00…");
     expect(dialog.querySelector("wt-input")!.value).toBe("Transfer 12");
+    await press(el, "Back");
+    await press(el, "Back");
+    await click(el, "cancel-bk-acme");
+    await press(el, "Refund €60.00…");
+    const reopened = [...openDialog(el)!.querySelectorAll("wt-choice-tile")];
+    expect(reopened.map((row) => row.selected)).toEqual([false, false]);
     expect(api.cancelBooking).not.toHaveBeenCalled();
   });
 

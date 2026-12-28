@@ -149,7 +149,7 @@ export class TillBillRefundDialog extends LitElement {
           gap: var(--wt-space-2);
           margin-block-end: var(--wt-space-1);
         }
-        wt-dialog .body[data-compact] [data-cash-field] {
+        wt-dialog .body[data-compact] [data-fields] {
           gap: var(--wt-space-1);
         }
         wt-dialog .body[data-compact] wt-choice-tile {
