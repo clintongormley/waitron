@@ -788,6 +788,12 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
         },
       });
     expect(written()).toEqual(before);
+    await seedFullInvoiceCorrection(venue, brandSaleId(invoiceSaleId), "1.10", {
+      sessionId: await adminSessionOf(venue),
+    });
+    const path = `/api/transactions/${invoiceSaleId}/customer-change`;
+    const shown = (await send(later, adminCookie, "GET", path)).json as { refusal: unknown };
+    expect(shown.refusal).toEqual({ code: "sale.reissue_not_admitted", reason: "already_moved" });
   });
 
   it("answers a resend as the first and files nothing more; another body under its id is refused", async () => {

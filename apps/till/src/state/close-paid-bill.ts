@@ -422,6 +422,7 @@ export class PaidBillClose {
     billId: string,
     change: (signal: AbortSignal) => Promise<void>,
     rereads: boolean,
+    words: (cause: unknown) => CounterError = refusalOf,
   ): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
@@ -429,7 +430,7 @@ export class PaidBillClose {
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
     const failed = async (cause: unknown) => {
       if (view.session === this.till.operatorSession()) {
-        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+        if (this.till.shows(billId)) this.till.say(words(cause));
         if (rereads) await this.till.refused(billId, cause);
       }
     };

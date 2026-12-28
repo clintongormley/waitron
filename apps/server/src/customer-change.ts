@@ -71,7 +71,7 @@ export interface CustomerChangeView {
   offered: boolean;
   /** A reason the write would refuse the invoice: with `offered`, an unanswered copied bill or
    * another {@link standingRefusal}; without, the invoice's history. */
-  refusal?: { code: string };
+  refusal?: { code: string; reason?: string };
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
   alwaysMoves: boolean;
@@ -215,11 +215,12 @@ export async function readCustomerChange(
   const refusal = offered
     ? await standingRefusal(tx, deps, cfg, ids, workingOrderIds, waits)
     : checked.refusal;
+  const { reason } = (refusal?.params ?? {}) as { reason?: string };
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
     offered,
-    ...(refusal !== null && { refusal: { code: refusal.code } }),
+    ...(refusal !== null && { refusal: { code: refusal.code, ...(reason && { reason }) } }),
     alwaysMoves: checked.moves,
     ...(!checked.moves &&
       (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing" && { neverMoves: true as const }),
