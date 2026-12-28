@@ -3241,7 +3241,6 @@ export const en = {
   "about.title_version": "About Waitron · {version}",
   "custom_item.title": "Custom item",
   "custom_item.name": "Name",
-  "custom_item.name_required": "Enter a name",
   "custom_item.name_too_long": "Use 60 characters or fewer",
   "custom_item.name_invalid": "Remove the tabs and line breaks from the name",
   "custom_item.price": "Price",
@@ -3249,7 +3248,6 @@ export const en = {
   "custom_item.send_to": "Send to",
   "custom_item.nowhere": "Nowhere",
   "custom_item.rate": "Takeaway VAT",
-  "custom_item.rate_required": "Choose the takeaway VAT",
   "custom_item.no_takeaway_rates":
     "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order.",
   "custom_item.order_sending": "The item was not added because the order is being sent.",
@@ -6448,7 +6446,6 @@ export const es: Record<StringKey, string> = {
   "about.title_version": "Acerca de Waitron · {version}",
   "custom_item.title": "Artículo libre",
   "custom_item.name": "Nombre",
-  "custom_item.name_required": "Escribe un nombre",
   "custom_item.name_too_long": "Usa 60 caracteres como máximo",
   "custom_item.name_invalid": "Quita los tabuladores y saltos de línea del nombre",
   "custom_item.price": "Precio",
@@ -6456,7 +6453,6 @@ export const es: Record<StringKey, string> = {
   "custom_item.send_to": "Enviar a",
   "custom_item.nowhere": "A ningún sitio",
   "custom_item.rate": "IVA para llevar",
-  "custom_item.rate_required": "Elige el IVA para llevar",
   "custom_item.no_takeaway_rates":
     "La zona fiscal de este local no tiene un tipo de IVA para llevar, así que este artículo no se puede añadir a un pedido para llevar.",
   "custom_item.order_sending": "No se añadió el artículo porque el pedido se está enviando.",

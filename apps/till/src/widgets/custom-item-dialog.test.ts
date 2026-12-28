@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtCombobox, WtInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtButton, type WtCombobox, type WtInput } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./custom-item-dialog.js";
@@ -144,8 +144,8 @@ describe("till-custom-item-dialog Add", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(nameField(el).error).toBe("");
-    expect(priceField(el).error).toBe(t("custom_item.price_invalid"));
-    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(priceField(el).error).toBe(EMPTY_REQUIRED);
+    expect(rateField(el)!.error).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(true);
     await pressPad(el, "0");
@@ -158,7 +158,7 @@ describe("till-custom-item-dialog Add", () => {
     expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(false);
     await typeName(el, "   ");
-    expect(nameField(el).error).toBe(t("custom_item.name_required"));
+    expect(nameField(el).error).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("");
     expect(addButton(el).disabled).toBe(true);
     expect(added).toEqual([]);
@@ -170,7 +170,7 @@ describe("till-custom-item-dialog Add", () => {
     addButton(el).click();
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(nameField(el));
     expect(added).toEqual([]);
-    expect(nameField(el).error).toBe(t("custom_item.name_required"));
+    expect(nameField(el).error).toBe(EMPTY_REQUIRED);
     expect(priceField(el).error).toBe("");
   });
 
@@ -353,7 +353,7 @@ describe("till-custom-item-dialog errors", () => {
     await pressPad(el, "5");
     addButton(el).click();
     await typeName(el, "");
-    expect(nameField(el).error).toBe(t("custom_item.name_required"));
+    expect(nameField(el).error).toBe(EMPTY_REQUIRED);
     expect(addButton(el).disabled).toBe(true);
   });
 });
@@ -418,7 +418,7 @@ describe("till-custom-item-dialog keyboard", () => {
     addButton(el).click();
     await el.updateComplete;
     expect(added).toEqual([]);
-    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(rateField(el)!.error).toBe(EMPTY_REQUIRED);
   });
 
   it("keeps a request refusal visible when a refreshed rate leaves the field invalid", async () => {
@@ -437,7 +437,7 @@ describe("till-custom-item-dialog keyboard", () => {
 
     el.rates = ["0.00", "10.00"];
     await el.updateComplete;
-    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(rateField(el)!.error).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe(refusal);
   });
 
@@ -447,7 +447,7 @@ describe("till-custom-item-dialog keyboard", () => {
     await el.updateComplete;
     expect(added).toEqual([]);
     expect(priceField(el).value).toBe("12");
-    expect(rateField(el)!.error).toBe(t("custom_item.rate_required"));
+    expect(rateField(el)!.error).toBe(EMPTY_REQUIRED);
   });
 
   it("Enter on the pad does nothing while Add is disabled", async () => {

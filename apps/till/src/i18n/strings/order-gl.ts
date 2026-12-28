@@ -77,7 +77,6 @@ export const galicianOrderEntry = {
   "custom_item.approvers_failed": "Non se puido consultar quen pode autorizar isto.",
   "custom_item.name": "Nome",
   "custom_item.name_invalid": "O nome non pode conter tabulacións nin saltos de liña",
-  "custom_item.name_required": "Introduce un nome",
   "custom_item.name_too_long": "O nome non pode superar os 60 caracteres",
   "custom_item.no_takeaway_rates":
     "A zona fiscal do local non ten un tipo de IVE para levar. O artigo non se pode engadir a un pedido para levar.",
@@ -86,7 +85,6 @@ export const galicianOrderEntry = {
   "custom_item.price": "Prezo",
   "custom_item.price_invalid": "O prezo debe ser maior que 0 e ter como máximo dous decimais.",
   "custom_item.rate": "IVE para levar",
-  "custom_item.rate_required": "Escolle o IVE para levar",
   "custom_item.rates_none": "A zona fiscal do local non ten un tipo de IVE para levar.",
   "custom_item.rates_prompt":
     "Este pedido é para levar. Escolle o IVE de cada artigo fóra da carta.",

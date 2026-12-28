@@ -90,7 +90,6 @@ export const catalanOrderEntry = {
   "custom_item.approvers_failed": "No s’ha pogut llegir qui pot autoritzar l’acció.",
   "custom_item.name": "Nom",
   "custom_item.name_invalid": "El nom no pot contenir tabulacions ni salts de línia",
-  "custom_item.name_required": "Introdueix un nom",
   "custom_item.name_too_long": "El nom no pot superar els 60 caràcters",
   "custom_item.no_takeaway_rates":
     "No hi ha cap tipus d’IVA per emportar a la zona fiscal del local. L’article no es pot afegir a una comanda per emportar.",
@@ -99,7 +98,6 @@ export const catalanOrderEntry = {
   "custom_item.price": "Preu",
   "custom_item.price_invalid": "El preu ha de ser superior a 0 i tenir dos decimals com a màxim.",
   "custom_item.rate": "IVA per emportar",
-  "custom_item.rate_required": "Tria l’IVA per emportar",
   "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per emportar.",
   "custom_item.rates_prompt":
     "La comanda és per emportar. Tria l’IVA de cada article fora de carta.",
@@ -729,11 +727,9 @@ export const valencianOrderEntry = {
     "La comanda inclou un article fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
   "custom_item.approval_prompt":
     "El teu perfil no pot afegir articles fora de carta. Cal el PIN d’una persona que puga afegir-ne.",
-  "custom_item.name_required": "Introduïx un nom",
   "custom_item.no_takeaway_rates":
     "No hi ha cap tipus d’IVA per a emportar en la zona fiscal del local. L’article no es pot afegir a una comanda per a emportar.",
   "custom_item.rate": "IVA per a emportar",
-  "custom_item.rate_required": "Tria l’IVA per a emportar",
   "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per a emportar.",
   "custom_item.rates_prompt":
     "La comanda és per a emportar. Tria l’IVA de cada article fora de carta.",

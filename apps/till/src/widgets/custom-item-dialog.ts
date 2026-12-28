@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   saveActionState,
@@ -179,17 +180,18 @@ export class TillCustomItemDialog extends LitElement {
     if (CONTROL.test(name)) return t("custom_item.name_invalid");
     const collapsed = collapse(name);
     if ([...collapsed].length > NAME_LIMIT) return t("custom_item.name_too_long");
-    return collapsed === "" ? t("custom_item.name_required") : "";
+    return collapsed === "" ? EMPTY_REQUIRED : "";
   }
 
   #priceError(): string {
+    if (this.draft.price === "") return EMPTY_REQUIRED;
     return PRICE.test(priceText(this.draft.price)) && priceGiven(this.draft.price)
       ? ""
       : t("custom_item.price_invalid");
   }
 
   #rateError(): string {
-    return this.takeaway && this.#rateValue() === "" ? t("custom_item.rate_required") : "";
+    return this.takeaway && this.#rateValue() === "" ? EMPTY_REQUIRED : "";
   }
 
   #change(patch: Partial<Draft>): void {

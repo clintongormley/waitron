@@ -72,7 +72,6 @@ export const basqueOrderEntry = {
   "custom_item.approvers_failed": "Ezin izan da kargatu hau baimen dezaketen pertsonen zerrenda.",
   "custom_item.name": "Izena",
   "custom_item.name_invalid": "Kendu tabuladoreak eta lerro-jauziak izenetik",
-  "custom_item.name_required": "Idatzi izen bat",
   "custom_item.name_too_long": "Erabili gehienez 60 karaktere",
   "custom_item.no_takeaway_rates":
     "Lokal honen zerga-eremuan ez dago eramateko BEZ-tasarik aukeran. Horregatik ezin da elementu hau eramateko eskaera batean gehitu.",
@@ -82,7 +81,6 @@ export const basqueOrderEntry = {
   "custom_item.price_invalid":
     "Prezioak 0 baino handiagoa izan behar du eta gehienez bi hamartar izan ditzake.",
   "custom_item.rate": "Eramateko BEZa",
-  "custom_item.rate_required": "Aukeratu eramateko BEZa",
   "custom_item.rates_none": "Lokal honen zerga-eremuan ez dago eramateko BEZ-tasarik aukeran.",
   "custom_item.rates_prompt":
     "Eskaera hau eramateko da. Aukeratu kartan ez dagoen elementu bakoitzaren BEZa.",

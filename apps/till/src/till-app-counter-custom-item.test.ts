@@ -4,7 +4,7 @@ import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { endSlideOf, frames } from "@waitron/ui/src/test-helpers.js";
-import type { WtCombobox } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtCombobox } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -339,7 +339,7 @@ describe("adding a custom item at the Counter", () => {
     const dialog = await openWindow(el, counter());
     await fillIn(el, dialog, { name: "", price: "12.50" });
     expect(dialog.shadowRoot!.querySelector("wt-combobox[name=takeawayRate]")).toMatchObject({
-      error: t("custom_item.rate_required"),
+      error: EMPTY_REQUIRED,
     });
     const before = panelOf(dialog);
     expect(before.window.left, "beside the menu").toBeGreaterThan(0);
