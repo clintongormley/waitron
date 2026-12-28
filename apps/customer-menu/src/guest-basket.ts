@@ -224,16 +224,17 @@ export class GuestBasket {
       this.#counts,
       this.#nextSet,
     ));
-    this.#recheck = (!this.#removed && paid) || true;
     if (this.storageKey && this.#counts.size)
       saveCollectionValue("collection-changed:" + this.storageKey, "1");
     this.#save();
+    this.#recheck = (!this.#removed && paid) || true;
     if (key) {
       sessionStorage.removeItem("collection-change:" + key);
       sessionStorage.removeItem("collection-order-key");
     }
   }
   #save(previousKey?: string) {
+    this.#recheck = !!this.#recheck;
     this.#lost = [];
     this.#check = undefined;
     saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
@@ -249,7 +250,6 @@ export class GuestBasket {
     this.#save();
     this.refresh(this.isEmpty());
   }
-
   get rejectedExtra() {
     return this.#rejected.size ? this.#check?.what : undefined;
   }

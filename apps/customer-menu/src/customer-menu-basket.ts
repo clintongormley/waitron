@@ -229,13 +229,15 @@ export function mergeCollection(
     let entry: SavedEntry;
     if (setMenuId) {
       const set = findSet(menu.members, setMenuId);
-      if (
-        !set ||
-        [...counts.values()].filter(
-          (item) => item instanceof SetSelection && item.menu.setMenuId === setMenuId,
-        ).length >= max
-      )
+      if (!set) continue;
+      const servings = [...counts.values()].filter(
+        (item) => item instanceof SetSelection && item.menu.setMenuId === setMenuId,
+      );
+      if (servings.length >= max) {
+        Object.assign(servings[0]!, { limited: max });
+        added++;
         continue;
+      }
       const choices = picks.map((pick) => ({
         menuItemId: pick.menuItemId,
         variantId: pick.variantId ?? null,

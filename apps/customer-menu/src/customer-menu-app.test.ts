@@ -3506,7 +3506,11 @@ it("merges returned collection dishes into the draft without replacing cuts or s
     },
     dish("ham", 0.2),
     dish("ham", 0.2),
-    { quantity: 1, setMenuId: "two", picks: [pick("peas"), pick("peas"), pick("cake")] },
+    ...Array.from({ length: 5 }, () => ({
+      quantity: 1,
+      setMenuId: "two",
+      picks: [pick("peas"), pick("peas"), pick("cake")],
+    })),
     {
       quantity: 1,
       setMenuId: null,
@@ -3521,7 +3525,8 @@ it("merges returned collection dishes into the draft without replacing cuts or s
     "Roast pepper × 4 Maximum 4 €26.00",
     "Ham 200 g €1.30",
     "Ham 200 g €1.30",
-    "Two courses × 1 Peas × 2, Cake × 1 €18.50",
+    "Two courses × 1 Peas × 2, Cake × 1 Maximum 4 €18.50",
+    ...Array<string>(3).fill("Two courses × 1 Peas × 2, Cake × 1 €18.50"),
     "Soup × 1 Hot €6.50",
   ]);
   expect(customer.shadowRoot!.textContent).toContain("Some dishes are no longer available.");
@@ -3541,18 +3546,13 @@ it("moves the unpaid change notice when choosing dinner instead of lunch", async
   await expect.element(notice).toBeVisible();
 });
 
-it.each(["direct", "lost reply", "reload", "busy", "closed", "republished", "pause"])(
+it.each(["direct", "lost", "reload", "busy", "closed", "republished", "pause", "full"])(
   "changes an emailed order on its evening menu, %s",
   async (scenario) => {
     let interrupted = false;
     const { main, order } = collectionCancellation();
-
-    onTestFinished(() => {
-      sessionStorage.removeItem(JSON.stringify(["guest-basket", "/_order/collect", "evening"]));
-      sessionStorage.removeItem(
-        "collection-changed:" + JSON.stringify(["guest-basket", "/_order/collect", "evening"]),
-      );
-    });
+    const draft = JSON.stringify(["guest-basket", "/_order/collect", "evening"]);
+    onTestFinished(() => sessionStorage.removeItem(draft));
     const original = vi.mocked(window.fetch).getMockImplementation()!;
     const requests: string[] = [];
     const wantedAt = "2026-12-24T11:30:00.000Z";
@@ -3565,25 +3565,25 @@ it.each(["direct", "lost reply", "reload", "busy", "closed", "republished", "pau
         lines: [dish("roast", 2)],
       },
     });
+    let checked: string | undefined;
+    const pause = scenario === "pause" || scenario === "full";
     let reads = 0;
     let closed = scenario === "closed";
     document.dispatchEvent(new Event("visibilitychange"));
     vi.mocked(window.fetch).mockImplementation(async (url, init) => {
-      if (url === "/_order/api/live/collect")
+      if (url === "/_order/api/live/collect") {
+        const off = closed || (pause && requests.length && ++reads === 2);
+        const lost = replaced || (scenario === "full" && reads > 2);
         return Response.json({
           timeZone: "Europe/Madrid",
           menuVersionId: replaced ? menuVersionId : "lunch",
-          ordering: {
-            state:
-              closed || (scenario === "pause" && requests.length && ++reads === 2)
-                ? "closed"
-                : "open",
-          },
+          ordering: { state: off ? "closed" : "open" },
           soldOut: { products: [], optionLabels: [] },
           menus: [{ menuVersionId, names: { en: "Dinner" } }],
-          now: { readyAt: order.at, menuVersionId },
-          times: replaced ? [] : [{ at: wantedAt, menuVersionId }],
+          now: off ? null : { readyAt: order.at, menuVersionId },
+          times: off || lost ? [] : [{ at: wantedAt, menuVersionId }],
         });
+      }
       if (url === "/_order/api/menu/evening/en" && scenario === "reload" && !interrupted) {
         interrupted = true;
         mountCustomerMenu(document);
@@ -3611,6 +3611,7 @@ it.each(["direct", "lost reply", "reload", "busy", "closed", "republished", "pau
         });
       if (url === "/_order/api/check") {
         const { collection, expectedTotal } = JSON.parse(String(init?.body));
+        checked = expectedTotal;
         if (collection?.at === wantedAt && collection.language === "en")
           return Response.json({
             lines: [{ key: "0", price: "15.00" }],
@@ -3622,20 +3623,22 @@ it.each(["direct", "lost reply", "reload", "busy", "closed", "republished", "pau
         order.state = "cancelled";
         if (closed) order.refunded = order.paid;
         if (scenario === "busy" && requests.length === 2) return Response.json({}, { status: 429 });
-        if (["lost reply", "busy", "closed"].includes(scenario) && requests.length === 1)
+        if (["lost", "busy", "closed"].includes(scenario) && requests.length === 1)
           throw new TypeError("Lost reply");
         return Response.json({ ...order, basket: undefined });
       }
       return original(url, init);
     });
-    await page.getByRole("button", { name: "Change order", exact: true }).click({ timeout: 1500 });
+    const click = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: true }).click();
+    await click("Change order");
     const question = main.querySelector(".cancel-question")!;
     expect(document.activeElement).toBe(question);
     expect(
       document.getElementById(question.getAttribute("aria-describedby")!)?.textContent,
     ).toContain("refund €23.00 to your card");
-    await page.getByRole("button", { name: "Yes, change order" }).click();
-    if (scenario === "pause") {
+    await click("Yes, change order");
+    if (pause) {
       await expect.poll(() => main.querySelector("customer-menu-page")?.orderState).toBe("closed");
       document.dispatchEvent(new Event("visibilitychange"));
     }
@@ -3644,21 +3647,25 @@ it.each(["direct", "lost reply", "reload", "busy", "closed", "republished", "pau
         .element(page.getByText("Order cancelled", { exact: true }).first(), { timeout: 1500 })
         .toBeVisible();
       if (closed) {
-        await page.getByRole("button", { name: "Back to menu" }).click();
+        await click("Back to menu");
         closed = false;
-        await page
-          .getByRole("button", { name: "Your order", exact: true })
-          .click({ timeout: 1000 });
+        await click("Your order");
       } else document.dispatchEvent(new Event("visibilitychange"));
     }
     const customer = () => main.querySelector("customer-menu-page")!;
     await expect
       .poll(() => customer().shadowRoot?.querySelector(".order-line")?.textContent)
       .toMatch(/Roast pepper.*×\s+2/s);
-    if (replaced) {
+    if (replaced || scenario === "full") {
       expect(customer().shadowRoot?.textContent).toContain(
         "That collection time is no longer available.",
       );
+      await click("Change Roast pepper");
+      await click("Increase Roast pepper");
+      await click("Save €22.50");
+      await click(/Choose another time/);
+      await click(/^Now/);
+      await expect.poll(() => checked).toBe("22.50");
       return;
     }
     expect(customer().collectionAt).toBe(wantedAt);

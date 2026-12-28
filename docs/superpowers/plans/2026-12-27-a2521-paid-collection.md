@@ -17,6 +17,8 @@
 
 ## One PR
 
+**28 December, after review.** Check for closure before cancelling. The check includes full times, so it need not wait for a place to be freed. When matching portions exceed the limit, keep as many as fit and show the maximum (watcher, 04:09).
+
 **28 December, 03:29.** The watcher replaced step 2 and its retry test below. Include the saved dishes on the eligible order page. Before asking the box to cancel, save them in the tab with the Change request ID and amount paid. The cancellation returns the order alone. Retry with the same ID after a lost reply. Keep the dishes through a busy answer or closure. Check one refund, the warning when prices change, missing choices, the notice across menus and clearing the whole unchanged basket after payment even with a sold-out dish. The revised estimates below exclude moved lines.
 
 1. Offer Change only for a saved basket while cancellation is allowed, ordering is open, the full payment is refundable and staff have cancelled no dish. Exclude Now. Show the amount paid and read the terms aloud with the question via `aria-describedby`. Recheck eligibility in the cancel transaction, rolling back if ordering is closed or paused after freeing the place. Leave Cancel unchanged, including for orders placed before baskets were saved.

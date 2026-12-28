@@ -191,7 +191,7 @@ export function watchAvailability(
     const slot =
       collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
     const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
-    const restoring = collecting && !page.collection && !!saved;
+    const restoring = collecting && !!saved && (!page.collection || Array.isArray(refusal));
     const edition = lost
       ? (restoring &&
           live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
