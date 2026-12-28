@@ -391,7 +391,7 @@ function unpaidAnswers(
   return { asksStarted, ...known, answers };
 }
 
-type DishAnswer = Pick<CancelAnswer, "words" | "amount" | "reason"> & {
+type DishAnswer = Pick<CancelAnswer, "words" | "reason"> & {
   outcome: "remove_charge" | "keep_charge";
   preparationStarted: boolean | null;
 };
@@ -400,19 +400,15 @@ export function dishAnswers(
   asksStarted: boolean,
   started: boolean,
   answered: boolean | null,
-  loses?: Decimal,
 ): DishAnswer[] {
-  const lost = loses === undefined ? {} : { amount: loses };
   const startedCharge: DishAnswer = {
     words: "cancel.started_charge",
-    amount: decimal("0.00"),
     reason: "optional",
     outcome: "keep_charge",
     preparationStarted: true,
   };
   const startedNoCharge: DishAnswer = {
     words: "cancel.started_no_charge",
-    ...lost,
     reason: "required",
     outcome: "remove_charge",
     preparationStarted: true,
@@ -420,7 +416,6 @@ export function dishAnswers(
   if (started && !asksStarted) return [startedCharge, startedNoCharge];
   const remove: DishAnswer = {
     words: asksStarted ? "table.sent_not_started" : "cancel.off_bill",
-    ...lost,
     reason: "none",
     outcome: "remove_charge",
     preparationStarted: asksStarted ? false : answered,

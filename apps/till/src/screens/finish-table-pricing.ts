@@ -26,12 +26,12 @@ export function finishWaitsOn(bill: PartyBill): boolean {
 
 export function menuPricing({ composition, partyRevision, dishes, menuBills }: FinishingTable) {
   if (!menuBills?.length) return undefined;
-  return async (order: string[]) => {
-    const prices: Record<string, string | null> = {};
+  return async (ids: string[]) => {
     const expectedRefunds: { billId: string; overpaid: string }[] = [];
     for (const billId of menuBills) {
       const rows = dishes.filter((dish) => dish.billId === billId);
-      const selected = order.flatMap((id) => rows.filter((row) => row.lineId === id));
+      const selected = rows.filter((row) => ids.includes(row.lineId));
+      if (!selected.length) continue;
       const quote = await composition.api.previewFinish(composition.partyId, {
         expectedPartyRevision: partyRevision,
         expectedEdits: composition.expectedEdits,
@@ -39,10 +39,9 @@ export function menuPricing({ composition, partyRevision, dishes, menuBills }: F
         expectedBillRevision: rows[0]!.billRevision,
         selected: selected.map(({ lineId, quantity }) => ({ lineId, quantity })),
       });
-      Object.assign(prices, quote.prices);
-      if (selected.length) expectedRefunds.push({ billId, overpaid: quote.overpaid });
+      expectedRefunds.push({ billId, overpaid: quote.overpaid });
     }
-    return { prices, expectedRefunds };
+    return { expectedRefunds };
   };
 }
 

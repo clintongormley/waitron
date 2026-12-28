@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import type { FailedReadView } from "../state/first-read.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNoticeStyles } from "./first-read-notice.js";
@@ -482,15 +482,4 @@ declare global {
   interface HTMLElementTagNameMap {
     "till-cancel-sheet": TillCancelSheet;
   }
-}
-
-export function answerAmount(
-  value: CancelAnswer["amount"],
-  outcome: CancelAnswer["choice"]["outcome"],
-): string {
-  if (value === undefined || outcome === "refund") return "";
-  return formatMoney(
-    outcome === "remove_charge" ? negateDecimal(decimal(value)) : value,
-    currentLocale(),
-  );
 }

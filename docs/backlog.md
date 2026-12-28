@@ -156,15 +156,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   At the Counter, an order list asked for before a save and arriving after it can briefly show the older amount
   on Pay, or the closing buttons, on a part-paid order (small).
   [Plan](superpowers/plans/2026-12-24-n-a2369-close-button.md)
-- **A2361. Finish table still greys out dishes that staff can take off together** (fiscal,
-  the owner lands it). The box prices the whole choice, but the till still shows amounts per dish.
-  With 75% off a €14 menu, taking off either Soup or Hake alone leaves money owing, so the till
-  blocks both. Together they would give €3.50 back. Let staff choose in either order and see one
-  amount per bill. When taking everything off leaves money owing, let them keep a held dish charged.
-  Reopen then Cancel still needs a check on printed unpaid bills. In the review, cancelling Soup
-  and Sirloin left €22 unpaid on the printed €14 bill, against €7 on the paid one.
-  Cover the €22, €6.75 and €14 bills and the guide example in the
-  [till plan](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
+- **A2361. Check Reopen then Cancel on printed, unpaid bills** (fiscal, the owner lands it).
+  In the review, cancelling Soup and Sirloin left €22 unpaid on the printed €14 bill, against
+  €7 on the paid one. [Example](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011

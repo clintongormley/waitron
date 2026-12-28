@@ -544,7 +544,7 @@ export class FloorApi extends InvoiceDeliveryApi {
       expectedBillRevision: number;
       selected: { lineId: string; quantity: string }[];
     },
-  ): Promise<{ prices: Record<string, string | null>; overpaid: string }> {
+  ): Promise<{ overpaid: string }> {
     return this.#request(`/api/parties/${partyId}/finish/preview`, "POST", request);
   }
   finishTable(
