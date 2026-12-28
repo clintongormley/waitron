@@ -7,6 +7,7 @@ export const initialOwnerStrings = {
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
     settingsUnusable: "This box's settings are damaged or missing, and could not be restored.",
     reportSent: "A report has been sent to Waitron.",
+    settingsSecure: "Restoring them needs a secure connection.",
     settingsFault: "This box's settings are damaged or missing.",
     settingsUntil: "This box cannot be used until they are restored.",
     settingsNothingLost: "No sales, menu or invoices are lost by restoring the settings.",
@@ -114,6 +115,7 @@ export const initialOwnerStrings = {
     settingsUnusable:
       "Los ajustes de este servidor están dañados o faltan, y no se han podido restaurar.",
     reportSent: "Se ha enviado un informe a Waitron.",
+    settingsSecure: "Para restaurarlos se necesita una conexión segura.",
     settingsFault: "Los ajustes de este servidor están dañados o faltan.",
     settingsUntil: "Este servidor no se puede usar hasta que se restauren.",
     settingsNothingLost:
@@ -231,6 +233,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   settingsUnusable:
     "La configuració d’aquest servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
+  settingsSecure: "Per restaurar-la cal una connexió segura.",
   settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
   settingsUntil: "Aquest servidor no es pot fer servir fins que es restauri la configuració.",
   settingsNothingLost:
@@ -342,6 +345,7 @@ export const initialOwnerValencia = {
   settingsUnusable:
     "La configuració d’este servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
+  settingsSecure: "Per a restaurar-la cal una connexió segura.",
   settingsFault: "La configuració d’este servidor està malmesa o falta.",
   settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
   settingsUntilChoice:
@@ -419,6 +423,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
   settingsUnusable: "Falta a configuración deste servidor ou está danada e non se puido restaurar.",
   reportSent: "Enviouse un informe a Waitron.",
+  settingsSecure: "Para restaurala cómpre unha conexión segura.",
   settingsFault: "Falta a configuración deste servidor ou está danada.",
   settingsUntil: "Este servidor non se pode usar ata que se restaure a configuración.",
   settingsNothingLost:
@@ -542,6 +547,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   settingsUnusable:
     "Zerbitzari honen ezarpenak hondatuta daude edo falta dira, eta ezin izan dira leheneratu.",
   reportSent: "Txosten bat bidali da Waitronera.",
+  settingsSecure: "Leheneratzeko konexio segurua behar da.",
   settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
   settingsUntil: "Ezin da zerbitzari hau erabili ezarpenak leheneratu arte.",
   settingsNothingLost:

@@ -121,7 +121,7 @@ export class RestoreSettings {
         <wt-spinner></wt-spinner> ${this.slow ? words.settingsSlow : ""}
       </p>`;
     if (host.page.protocol !== "https:")
-      return html`<p>${words.secureSetup}</p>
+      return html`<p>${words.settingsSecure}</p>
         <a data-test="secure-connection" href="/setup/connection">${words.secureConnection}</a>`;
     return html`<h2 class="confirm-heading">${alternative ?? words.settingsRestoreHeading}</h2>
       <p>${words.settingsNothingLost}</p>

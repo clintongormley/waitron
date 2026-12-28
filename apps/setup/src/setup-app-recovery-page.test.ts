@@ -573,7 +573,13 @@ import { typeMasterKey } from "./widgets/test-helpers.js";
 const refusal = (code: string, status: number) =>
   Promise.resolve(Response.json({ error: { code } }, { status }));
 
-async function damaged(copy = true, protocol = "https:", spare = false, reportSent = false) {
+async function damaged(
+  copy = true,
+  protocol = "https:",
+  spare = false,
+  reportSent = false,
+  unsentRecords = 1,
+) {
   const state = { copy, spare, reportSent };
   const health = { waiting: false, recovery: false };
   const replies: Promise<Response>[] = [];
@@ -590,7 +596,7 @@ async function damaged(copy = true, protocol = "https:", spare = false, reportSe
           resolution: true,
           mayHaveSales: true,
           salesReadable: true,
-          unsentRecords: 1,
+          unsentRecords,
           settings: state,
         });
       if (path.endsWith("/settings")) return replies.shift();
@@ -615,6 +621,7 @@ it.each([true, false])("shows the report line only for an accepted report (%s)",
 
 it("offers the secure connection instead of a key field on HTTP", async () => {
   const { el } = await damaged(true, "http:");
+  expect(shown(el)).toContain("Restoring them needs a secure connection.");
   expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
   expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
 });
@@ -752,6 +759,9 @@ it.each([true, false])(
     expect(headings()).toEqual(["Switch to the spare box"]);
     expect(shown(el)).toContain("This box cannot be used.");
     expect(shown(el)).toContain("1 invoice record");
+    expect(shown(el)).toContain(
+      "This box has no confirmation from the tax agency for 1 invoice record. After the switch, the spare box sends it if it already has a copy. If not, the record is only on this box and is not sent.",
+    );
     expect([...root.querySelectorAll("ol li")].map((li) => li.textContent)).toEqual([
       "Shut down this box.",
       expect.stringContaining("Scan the QR code on the spare box"),
@@ -774,3 +784,10 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     for (const step of words.steps) expect(english.steps).not.toContain(step);
   },
 );
+
+it("explains which records the spare can send when settings cannot be restored", async () => {
+  const { el } = await damaged(false, "https:", true, false, 1250);
+  expect(shown(el)).toContain(
+    "This box has no confirmation from the tax agency for 1,250 invoice records. After the switch, the spare box sends those it already has a copy of. Any others are only on this box and are not sent.",
+  );
+});

@@ -203,11 +203,16 @@ export class SetupRecovery {
       : this.phase === "failed" || (this.phase === "changed" && !sales)
         ? t("shell.provision.failed")
         : "";
+    const spare = status.settings?.spare ? settingsSpare(currentLocale()) : undefined;
+    const countWords = this.successor === undefined && spare ? spare : words;
     const count =
       sales && unsent && unsent > 0
         ? unsent === 1
-          ? words.unsentOne
-          : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))
+          ? countWords.unsentOne
+          : countWords.unsentMany.replace(
+              "{count}",
+              formatDecimalNumber(unsent, currentLocale(), 0),
+            )
         : undefined;
     if (sales && !offline && !full && !waiting) {
       if (this.successor !== undefined)
@@ -229,7 +234,6 @@ export class SetupRecovery {
         </section>`;
       const settings = status.settings;
       const canRepair = settings?.copy && !this.repair.unusable;
-      const spare = settings?.spare ? settingsSpare(currentLocale()) : undefined;
       const steps = spare
         ? html`<h2 class="confirm-heading">${spare.title}</h2>
             <ol class="spare-steps">
