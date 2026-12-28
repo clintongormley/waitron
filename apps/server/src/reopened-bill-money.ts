@@ -155,8 +155,8 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   const total = closed.kept + closed.owed;
   if (useClose) return total;
 
-  // A change of price alone leaves the same dishes. Compare with the last price
-  // represented by lines here, before corrections that arrived without them.
+  // A change of price alone leaves the same dishes. Compare with the price before the
+  // corrections that came back.
   if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
 }
 

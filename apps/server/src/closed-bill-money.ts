@@ -247,6 +247,13 @@ function giveBacksSql(sale: SQL, each: SQL): SQL {
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 
+/** Whether the correction `c` closed a reopened bill, here or on a box whose records came back, where
+ * `back` is its joined `returned_sale_bills` row. Joined, not asked for in a subquery: Find a bill
+ * repeats this until SQLite refuses the query as nested too deep. */
+const closedReopening = (c: SQL, back: SQL) =>
+  sql`(${back}.sale_id is not null
+    or exists (select 1 from bill_reopenings br where br.corrective_sale_id = ${c}.id))`;
+
 /** What each of the settled bill `bill`'s advances holds, in cents, over what the bill's sale `sale`
  * and the corrections its reopenings filed take off for it, added up; a deduction reversed outside a
  * reopening still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than
@@ -258,8 +265,9 @@ export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
           case when ap.method = 'booking_advance' then ap.applied else av.total end)
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
+          left join returned_sale_bills db on db.sale_id = dc.id
           where dl.deducts_sale_id = av.id and (dc.id = ${sale} or (${correctivesOf(sql`dc`, sale)}
-            and exists(select 1 from bill_reopenings dr where dr.corrective_sale_id = dc.id)))), 0)))
+            and ${closedReopening(sql`dc`, sql`db`)}))), 0)))
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
         join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
 }
@@ -282,9 +290,10 @@ export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>
  * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
   return sql`(select os.total + coalesce((select sum(oc.total +
-      case when exists(select 1 from bill_reopenings brc where brc.corrective_sale_id = oc.id)
+      case when ${closedReopening(sql`oc`, sql`ob`)}
         then 0 else ${deductedBySql(sql`oc.id`)} end)
-      from sales oc where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
+      from sales oc left join returned_sale_bills ob on ob.sale_id = oc.id
+      where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)}
     from sales os where os.id = ${sale})`;
 }
 

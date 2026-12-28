@@ -5,10 +5,18 @@ import { decimal, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { TrustedClock } from "@waitron/fiscal";
-import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  captureError,
+  returnedSaleBills,
+  saleLines,
+  saleReissues,
+  sales,
+  withTransaction,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedDevice, seedNode, seedPerson } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedNode, seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
@@ -18,6 +26,7 @@ import {
   earlierCorrectionTotalsOf,
   earlierCorrectionsOf,
   latestVersionOf,
+  rowsAddedByCorrections,
   versionNamedBySql,
 } from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
@@ -467,6 +476,7 @@ describe("latestVersionOf", () => {
     const target = await sale({ total: "9.00" });
     const own = await restatement(target, target, "9.00", "0.00");
     const byDifferences = await sale({ total: "-6.00", correctsSaleId: target });
+    const charge = seed.nodeId;
     seed = { ...seed, nodeId: old };
     const back = await restatement(target, target, "5.00");
     const backByDifferences = await sale({ total: "-5.00", correctsSaleId: target });
@@ -474,6 +484,20 @@ describe("latestVersionOf", () => {
     const named = (id: SaleId) =>
       suite.db.all(sql`select ${versionNamedBySql(sql`${id}`, sql`${target}`)} as id`);
     expect([byDifferences, backByDifferences].flatMap(named)).toEqual([{ id: own }, { id: back }]);
+
+    const alone = await sale({ total: "9.00" });
+    const saleId = await restatement(alone, alone, "6.00");
+    const { id: workingOrderId } = await seedWorkingOrder(suite.db, { status: "placed" });
+    await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
+    const beer = { name: "Beer", descriptions: { en: "Beer" }, quantity: 1000, vatRate: 1000 };
+    const line = { ...beer, saleId, lineNo: 1, unitPrice: 300, lineTotal: 300, lineGross: 300 };
+    await suite.db.insert(saleLines).values(line);
+    seed = { ...seed, nodeId: charge };
+    const late = await sale({ total: "-1.00", correctsSaleId: alone });
+    const said = sql`select ${versionNamedBySql(sql`${late}`, sql`${alone}`)} as id`;
+    expect(suite.db.all(said)).toEqual([{ id: alone }]);
+    const added = withTransaction(suite.db, (tx) => rowsAddedByCorrections(tx, [saleId]));
+    expect(await added).toEqual([]);
   });
 
   // The database refuses a cycle of restatements, so only a query answering no row reaches this.

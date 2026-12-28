@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { correctivesOf, type Transaction } from "@waitron/db";
+import { cameBackSql, correctivesOf, type Transaction } from "@waitron/db";
 import type { SaleId } from "@waitron/shared";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
 
@@ -7,8 +7,8 @@ import { billFingerprints } from "./copied-bill-fingerprint.js";
 export const UNCHANGED = { lines: [], split: [], identities: [], changed: false };
 
 /**
- * Another box's corrections of the invoice's money come back without their lines, so what they
- * changed on the bill cannot be read. `some`: it has such corrections; no answer is held for a copy
+ * What another box's corrections of the invoice's money changed is not read from their lines: a
+ * give-back's has none. `some`: it has such corrections; no answer is held for a copy
  * of the reopened `billId`, so, as a close refuses a bill still waiting for one, no emergency switch
  * or restore left it open for staff (a planned handover asks nothing); and since it was reopened
  * nobody added, took off or moved a dish, even back to the same total, and it holds no discount
@@ -67,7 +67,7 @@ export async function readReturnedCorrections(
       from sales c left join handover_activations a on a.source_node_id = c.node_id
         and a.rowid = (select max(rowid) from handover_activations)
       where ${correctivesOf(sql`c`, sql`${invoiceId}`)} and c.vat_breakdown <> '[]'
-        and not exists (select 1 from sale_lines l where l.sale_id = c.id)`,
+        and ${cameBackSql(sql`c`)}`,
   )!;
   const same = closes > 0 && copied === (await billFingerprints(tx, [billId])).get(billId);
   return {

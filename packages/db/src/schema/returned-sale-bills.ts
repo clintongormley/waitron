@@ -3,7 +3,8 @@ import { id, table } from "./columns.js";
 import { workingOrders } from "./orders.js";
 import { sales } from "./sales.js";
 
-/** The bill held here that a sale the old box handed back was sold on. */
+/** The bill held here that a sale the old box handed back was sold on, or that a correction it handed
+ * back closed. */
 export const returnedSaleBills = table(
   "returned_sale_bills",
   {

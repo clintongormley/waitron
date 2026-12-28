@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   insertInChunks,
   billPayments,
+  billReopenings,
   parties,
   departments,
   diningTables,
@@ -3606,4 +3607,43 @@ it("keeps issued lines together across omissions, invalid returns and retries", 
   await deliver(JSON.stringify([extra, { ...main, line_total: 99 }]));
   expect(warnings).toHaveLength(8);
   expect(receiver.db.all(read)).toEqual([extra, main]);
+});
+
+it("returns the lines of the correction that closed a reopened bill, with its bill, and of no other", async () => {
+  const node = await seedNode(suite.db, "Source");
+  await copyBase();
+  const bill = { status: "settled" as const, settledAt: receiveAt.toISOString() };
+  const { id: workingOrderId } = await seedWorkingOrder(suite.db, { nodeId: node.nodeId, ...bill });
+  await seedWorkingOrder(receiver.db, { id: workingOrderId, nodeId: node.nodeId, ...bill });
+  const dish = { name: "Lunch", descriptions: { en: "Lunch" }, unitPrice: 100, vatRate: 1000 };
+  const sell = async (invoice: number, corrects: Partial<Parameters<typeof seedSale>[3]>) => {
+    const id = await seedSale(suite.db, node, invoice, corrects);
+    const quantity = invoice === 1 ? 1000 : -1000;
+    await suite.db
+      .insert(saleLines)
+      .values({ ...dish, saleId: id, lineNo: 1, quantity, lineTotal: quantity / 10 });
+    await appendOriginal(node, "Source", invoice, id);
+    return id;
+  };
+  const receipt = await sell(1, { workingOrderId });
+  const correction = { correctsSaleId: receipt, correctionReason: "article_80" as const };
+  const at = receiveAt.toISOString();
+  await suite.db.insert(billReopenings).values({
+    ...{ workingOrderId, reopenedVersionId: receipt, reopenedAt: at, reopenedByClose: true },
+    ...{ statusBefore: "settled", settledAtBefore: at },
+  });
+  const closing = await sell(2, correction);
+  await suite.db
+    .update(billReopenings)
+    .set({ closedAt: at, closedHow: "day_close", correctiveSaleId: closing });
+  await sell(3, correction); // A give-back's, which goes without its lines.
+
+  const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, node.nodeId));
+  expect(await receive(batch)).toEqual({ complete: true });
+
+  const withLines = [receipt, closing].sort();
+  expect(batch.sales.flatMap(({ id, lines }) => (lines ? [id] : [])).sort()).toEqual(withLines);
+  const kept = receiver.db.all<{ id: string }>(sql`select sale_id as id from sale_lines`);
+  expect(kept.map(({ id }) => id).sort()).toEqual(withLines);
+  expect((await returnedLinks()).map(({ saleId }) => saleId).sort()).toEqual(withLines);
 });

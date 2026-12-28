@@ -9,6 +9,7 @@ import {
 } from "@waitron/core";
 import {
   billReopenings,
+  cameBackSql,
   correctivesOf,
   ownCorrectivesOf,
   saleLines,
@@ -427,6 +428,8 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
       givenBack: givenBackSql(sql`${sales}`),
+      // Its lines are of dishes as another box held them, which this bill need not match.
+      cameBack: cameBackSql(sql`${sales}`),
     })
     .from(sales)
     .where(correctivesOf(sql`${sales}`, sql`${replacedId ?? invoiceId}`));
@@ -434,7 +437,10 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
   let figures = corrections
     .filter(({ id }) => !givenBack.has(id))
     .reduce((sum, correction) => restate(sum, storedFigures(correction)), storedFigures(invoice!));
-  const saleIds = [invoiceId, ...corrections.map(({ id }) => id)];
+  const saleIds = [
+    invoiceId,
+    ...corrections.filter(({ cameBack }) => !cameBack).map(({ id }) => id),
+  ];
   const rows = await tx
     .select({ line: saleLines, split: sales.vatBreakdown })
     .from(saleLines)

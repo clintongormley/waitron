@@ -32,7 +32,11 @@ export async function provisionOldBox(db: Database): Promise<AdvanceVenue> {
 }
 
 /** The box that takes over from `from`, on a last copy made now; `from` can go on alone. */
-export async function takeOverOnCopy(from: AdvanceVenue, series = "N"): Promise<AdvanceVenue> {
+export async function takeOverOnCopy(
+  from: AdvanceVenue,
+  series = "N",
+  scenario: "controlled" | "emergency" = "emergency",
+): Promise<AdvanceVenue> {
   const folder = await mkdtemp(join(tmpdir(), "taken-over-"));
   onTestFinished(() => rm(folder, { recursive: true }));
   from.venue.db.run(sql`vacuum into ${join(folder, "venue.db")}`);
@@ -42,9 +46,10 @@ export async function takeOverOnCopy(from: AdvanceVenue, series = "N"): Promise<
   const activatedAt = new Date().toISOString();
   await recordSuccessor(
     { ...from.venue, db, cfg },
-    { series, standard: true, scenario: "emergency", activatedAt },
+    { series, standard: true, scenario, activatedAt },
   );
-  await withTransaction(db, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  if (scenario === "emergency")
+    await withTransaction(db, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
   const environment = "preproduction";
   const { clock, appWith } = from.venue;
   const backend = new VerifactuBackend({

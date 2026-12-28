@@ -2239,7 +2239,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, billId)).toBe("open 20.00 25.00 -5.00 5.00");
       ok(await printReopened(spare, billId));
       expect(corrections(spare)).toEqual(["old -3.00"]);
-      expect(await money(spare, billId)).toBe("settled 22.00 25.00 -3.00 3.00");
+      expect(await money(spare, billId)).toBe("settled 20.00 23.00 -3.00 5.00");
     });
 
     it("waits with a deposit's money given back here once the old box had taken a dish off", async () => {
