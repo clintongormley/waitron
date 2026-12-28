@@ -25,6 +25,7 @@ vi.mock("./clock-service-reading.js", async (importOriginal) => ({
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const PROTECTION = "verifactu_records_append_only_update";
 const DROP_PROTECTION = `drop trigger ${PROTECTION};`;
+const CHANGE_TOTAL = "update verifactu_records set importe_total = '99.99' where secuencia = 2;";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -93,9 +94,7 @@ it("stores no alert for an unchanged backup", async () => {
 });
 
 it("stores both alerts, each after its log line, when an earlier attempt had already repaired the copy", async () => {
-  const recovery = await recoveryOf(
-    `${DROP_PROTECTION} update verifactu_records set importe_total = '99.99' where secuencia = 2;`,
-  );
+  const recovery = await recoveryOf(`${DROP_PROTECTION} ${CHANGE_TOTAL}`);
   const died = recovery.dieAt((_level, event) => {
     if (event === "restore.migrated") throw new Error("died after the repair");
   });
@@ -135,7 +134,7 @@ it("finishes the recovery when the invoice check throws", async () => {
 
 it("still checks the invoices when the protection's alert cannot be stored", async () => {
   const recovery = await recoveryOf(
-    `${DROP_PROTECTION} update verifactu_records set importe_total = '99.99' where secuencia = 2;
+    `${DROP_PROTECTION} ${CHANGE_TOTAL}
      create trigger refuse_alert before insert on incidents when new.code like 'append_only.%'
      begin select raise(abort, 'refused'); end;`,
   );

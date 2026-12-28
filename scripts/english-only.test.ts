@@ -580,6 +580,7 @@ describe("kept files", () => {
       "apps/server/src/restore-fiscal-receipt.test.ts",
       "apps/server/src/restore-paper-export.test.ts",
       "apps/server/src/restore.test.ts",
+      "apps/server/src/restored-record-warnings.test.ts",
       "apps/server/src/restricted-page.test.ts",
       "apps/server/src/retired-fiscal-operation-entry.test.ts",
       "apps/server/src/return-records.real.test.ts",
