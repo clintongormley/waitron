@@ -414,9 +414,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Service periods, opening hours and departments
 
-- **A2523. Manage each department on one page.** Put its zones, service settings, periods,
-  floor plans and online ordering on tabs. Let guests choose a collection department
-  on the front page. [Plan](superpowers/plans/2026-12-27-d-a2523-department-page.md)
+- **A2523. Manage each department on one page.** Give each zone its own Table or Counter
+  service. Put zones, service settings and online ordering on the department’s tabs.
+  Let guests choose which department to collect from and keep that choice through payment.
+  [Plan](superpowers/plans/2026-12-27-d-a2523-department-page.md)
 
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
   closures kept in Waitron update the venue's Google listings, so Google Maps never shows a closed
