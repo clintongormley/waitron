@@ -146,7 +146,6 @@ export class GuestBasket {
   }
 
   focusSend = () => this.refresh(false, "focusSend");
-
   restoreParty = (body: string, refusal?: string) => this.#party.restore(body, refusal);
 
   resumeRefusal(response: Response) {
