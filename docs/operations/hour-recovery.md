@@ -111,7 +111,10 @@ If the page offers **Recover from backup** and **Set up again**, choose **Recove
 and have the backup’s master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
 instead. If setup stopped before the restaurant could trade, choose **Start again**.
 
-Confirm only if any replacement box is switched off for good. The box sets its old files aside and
+If another box is running Waitron and you see **Add this box as a spare**, choose it. After
+the restart, enter the main box’s address to join it. To continue with recovery or a fresh
+setup on this box, choose **Set up this box as the main Waitron server**. Confirm that choice
+or **Start again** only if any replacement box is switched off for good. The box sets its old files aside and
 restarts. After **Start again**, choose **Join or recover a restaurant**. After **Recover from backup**, the page
 opens that choice of recovery sources for you. Choose your copy and follow
 [Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).

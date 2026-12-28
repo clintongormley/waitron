@@ -2,7 +2,8 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { formMessageStyles, tickGroup } from "@waitron/ui";
-import { format, localTime, t } from "../i18n/t.js";
+import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
+import { currentLocale, format, localTime, t } from "../i18n/t.js";
 import { redLine } from "./red-line.js";
 
 /** The error line when the question is shown and not yet answered, in the wizard's language. */
@@ -263,4 +264,38 @@ export class OldBoxPrompt {
     this.#appeared = false;
     focusOldBoxQuestion(root);
   }
+}
+
+export function mainOrSpare(
+  successor: string | null,
+  sending: boolean,
+  error: string,
+  choose: (answer: "spare" | "main") => void,
+  back: () => void,
+) {
+  const words = initialOwnerWords(currentLocale());
+  return html`
+    <h1 data-test="successor-heading" tabindex="-1">
+      ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
+    </h1>
+    <p>${words.onlyOne}</p>
+    <p>${words.eitherOr}</p>
+    <div class="recovery-choices" ?inert=${sending}>
+      <wt-choice-row
+        data-test="spare"
+        heading=${words.addSpare}
+        @click=${() => choose("spare")}
+      ></wt-choice-row>
+      <wt-choice-row
+        data-test="main"
+        heading=${words.beMain}
+        @click=${() => choose("main")}
+      ></wt-choice-row>
+    </div>
+    <wt-form-actions .error=${error}>
+      <wt-button slot="cancel" variant="ghost" data-test="back" ?disabled=${sending} @click=${back}
+        >${t("connect.back")}</wt-button
+      >
+    </wt-form-actions>
+  `;
 }

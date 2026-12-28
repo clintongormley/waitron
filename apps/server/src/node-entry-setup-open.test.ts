@@ -1,3 +1,6 @@
+import { TEST_MIGRATIONS } from "@waitron/fiscal-verifactu/test/migrations.js";
+import { applyMigrationSet } from "@waitron/db/testing/venue-db.js";
+import { listCredentials } from "@waitron/credentials";
 import { acceptedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
@@ -8,6 +11,7 @@ import * as copies from "./venue-private-copy.js";
 import { secureSetupPost } from "../test/hour-first-fiscal.js";
 import { startAgainAttempt } from "@waitron/provisioning/testing/start-again-attempt";
 import {
+  hasOperationalVenue,
   START_AGAIN_MARKER_FILE,
   START_AGAIN_SET_ASIDE_DIR,
   setAsideDestinations,
@@ -100,6 +104,15 @@ it("keeps a damaged sales file and its log together on confirmed Move", async ()
   const saved = join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db");
   expect(await readFile(saved, "utf8")).toBe("x");
   expect(await readFile(saved + "-wal")).toEqual(log);
+  const fresh = await openVenueDatabase(f.roots.venueDir);
+  try {
+    for (const set of TEST_MIGRATIONS)
+      await applyMigrationSet(set.database === "node" ? fresh.node : fresh.venue, set);
+    expect(await hasOperationalVenue(fresh.venue)).toBe(false);
+    expect(await listCredentials(fresh.venue)).toEqual([]);
+  } finally {
+    await fresh.close();
+  }
 });
 
 it.each(["ENOSPC", "EIO"])("journal copy failure %s leaves Move unavailable", async (code) => {

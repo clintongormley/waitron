@@ -73,7 +73,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "role.back": "Atzera",
   "connect.heading": "Egin bat Waitron zerbitzari nagusiarekin",
   "connect.intro":
-    "Waitron zerbitzari honek ordezko gisa bat egingo du zerbitzari nagusiarekin. Lokalaren datuen kopia eguneratua gordeko du, zerbitzari nagusiak huts egiten badu edo aurrez prestatutako eskualdatzea aukeratzen baduzu haren lekua hartzeko.",
+    "Zerbitzari hau nagusiarekin elkartuko da ordezko gisa. Jatetxeko datuen kopia eguneratua gordeko du eta nagusiaren lekua har dezake hark huts egiten badu.",
   "connect.primary_url.label": "Waitron zerbitzari nagusiaren helbidea",
   "connect.primary_url.error": "Idatzi Waitron zerbitzari nagusiaren helbidea.",
   "connect.primary_url.refused":

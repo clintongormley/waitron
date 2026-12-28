@@ -55,7 +55,7 @@ antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell períod
 
 Si la pàgina oferix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que puga obrir esta pàgina pot iniciar el trasllat sense contrasenya. Si et demana confirmació, confirma només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que puga obrir esta pàgina pot iniciar el trasllat sense contrasenya. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina de connexió després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
 

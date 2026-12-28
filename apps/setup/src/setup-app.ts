@@ -1147,6 +1147,7 @@ export class SetupApp extends LitElement {
       } else if (status.interruptedAdopt !== undefined) {
         this.#offerReset(status.interruptedAdopt.contactUrl);
       } else if (destination) {
+        this.#recoveryJoin = destination === "connect";
         this.screen = destination;
       } else if (
         !this.#resumeCloudSignIn() &&
@@ -1260,6 +1261,7 @@ export class SetupApp extends LitElement {
 
   #joinAbort = new AbortController();
 
+  #recoveryJoin = false;
   #connectBackScreen: "mode" | "role" = "role";
 
   override willUpdate(changed: PropertyValues): void {
@@ -1275,6 +1277,7 @@ export class SetupApp extends LitElement {
     if (this.screen !== "connection") this.#joinAbort.abort();
     const from = changed.get("screen") as Screen | undefined;
     if (from !== this.screen) diag.record("info", "nav", { screen: this.screen });
+    if (this.screen !== "connect") this.#recoveryJoin = false;
     if (this.screen === "connect" && (from === "mode" || from === "role"))
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
@@ -2973,8 +2976,9 @@ export class SetupApp extends LitElement {
     }
     const snapshot = this.firstInspection;
     const session = this.#firstSession;
+    const focus = this.#focusAfterUpdate.bind(this);
     if (sales !== undefined && snapshot && session)
-      return this.#recovery.render(this, this.api, snapshot, sales, session, (screen, box) => {
+      return this.#recovery.render(this, snapshot, sales, session, focus, (screen, box) => {
         if (screen === "retry" || screen === "changed") {
           this.#recovery = new SetupRecovery(screen === "retry" ? "failed" : "changed");
           void this.#reconnectFirstSetup();
@@ -2988,6 +2992,7 @@ export class SetupApp extends LitElement {
           };
         void this.#firstSession?.dispose();
         this.#firstSession = this.firstInspection = undefined;
+        this.#recoveryJoin = screen === "connect";
         this.#recovery = new SetupRecovery();
         this.screen = screen;
       });
@@ -3263,6 +3268,7 @@ export class SetupApp extends LitElement {
       case "connect":
         return html`<setup-connect-screen
           data-test="screen-connect"
+          .focusTitle=${this.#recoveryJoin}
           .backScreen=${this.#connectBackScreen}
           .api=${this.#joinApi}
           .handle=${this.#joinValue(JOIN_HANDLE_KEY)}

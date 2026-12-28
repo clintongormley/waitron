@@ -82,8 +82,8 @@ box restarts. If Waitron cannot open the restaurant’s data, choose **Recover f
 before you choose. Keep the state and venue folders intact if the outcome is uncertain.
 
 Anyone who can reach the stopped page over a secure connection can start recovery without a
-password. The box asks about a replacement before moving the old files aside. Confirm only if
-any replacement is switched off for good. If you see **Set up secure connection**, follow the
+password. The box asks about a replacement before moving the old files aside. If another box is running Waitron, choose **Add this box as a spare**.
+Confirm a restart as the main box only if any replacement is switched off for good. If you see **Set up secure connection**, follow the
 [connection repair procedure](../../apps/server/README.md#repairing-the-secure-connection).
 
 A732's proposed fresh-workspace action and recovery desk were withdrawn by the owner on

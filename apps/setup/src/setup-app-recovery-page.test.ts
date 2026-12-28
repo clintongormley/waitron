@@ -30,7 +30,7 @@ it.each([
   expect(takeRecoveryDestination({ claimed: false })).toBe("role");
 });
 
-it.each(["role", "mode"])(
+it.each(["role", "mode", "connect"])(
   "a reload after recovery opens %s once on an unclaimed box",
   async (screen) => {
     sessionStorage.setItem(destination, screen);
@@ -103,6 +103,7 @@ async function stopped(
   unsentRecords?: number,
   salesReadable?: boolean,
   refreshedSales = mayHaveSales,
+  successorNodeId: string | null = null,
 ) {
   let changed = false;
   let restarted = false;
@@ -149,10 +150,7 @@ async function stopped(
           changed = refusal === "setup.attempt_conflict";
           const code = refusal;
           refusal = undefined;
-          return Response.json(
-            { error: { code, params: { successorNodeId: null } } },
-            { status: 409 },
-          );
+          return Response.json({ error: { code, params: { successorNodeId } } }, { status: 409 });
         }
         restarted = true;
         return Response.json({ restarting: true });
@@ -216,22 +214,74 @@ it.each([false, true])(
   },
 );
 
-it("requires the replacement tick before setting up again", async () => {
-  const { el, host, requests } = await stopped(true, "restore.successor_unconfirmed");
-  await click(el, "start-again");
-  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(shown(el)).toContain("This box may hold invoices that no other box has.");
-  await click(el, "start-again");
-  expect(requests.filter(({ path }) => path.endsWith("/recover"))).toHaveLength(1);
-  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("input[type=checkbox]"));
-  expect(q(el, "recover-backup")!.hasAttribute("disabled")).toBe(true);
-  await expectNoA11yViolations(host);
-  el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
-  await click(el, "start-again");
-  await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
-  expect(requests.filter(({ path }) => path.endsWith("/recover")).map(({ body }) => body)).toEqual(
-    [false, true].map((confirmed) => expect.objectContaining({ confirmed, mayHaveSales: true })),
+it.each([
+  ["recover-backup", "main", "role"],
+  ["start-again", "main", "mode"],
+  ["recover-backup", "spare", "connect"],
+  ["start-again", "spare", "connect"],
+] as const)("after %s, %s sends one confirmation and opens %s", async (start, answer, screen) => {
+  const id = start === "start-again" ? "5f3a9c12abcd" : null;
+  const { el, host, requests } = await stopped(
+    true,
+    "restore.successor_unconfirmed",
+    undefined,
+    undefined,
+    false,
+    true,
+    id,
   );
+  await click(el, start);
+  const title = q(el, "successor-heading");
+  expect(title?.textContent?.trim()).toBe(
+    id ? "Box 5F3A 9C12 was set up to replace this one" : "Is this the main box or a spare?",
+  );
+  expect(el.shadowRoot!.activeElement).toBe(title);
+  expect(shown(el)).toContain("Only one Waitron box should be allowed to take sales at a time.");
+  expect(shown(el)).toContain(
+    "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
+  );
+  expect(shown(el)).not.toContain("Only if there is no backup");
+  expect(shown(el)).not.toContain("Sales made after the last backup");
+  expect(el.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
+  expect([...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) => row.heading)).toEqual([
+    "Add this box as a spare",
+    "Set up this box as the main Waitron server",
+  ]);
+  await expectNoA11yViolations(host);
+  await click(el, answer);
+  await expect.poll(() => q(el, "screen-" + screen)).not.toBeNull();
+  expect(requests.filter(({ path }) => path.endsWith("/recover")).map(({ body }) => body)).toEqual(
+    [false, true].map((confirmed) => ({
+      confirmed,
+      mayHaveSales: true,
+      inspectionId: "a".repeat(64),
+      revision: 1,
+      ownerGeneration: 1,
+    })),
+  );
+  if (screen === "connect") {
+    const root = q(el, "screen-connect")!.shadowRoot!;
+    expect(root.activeElement).toBe(root.querySelector("h1"));
+    root.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+  }
+});
+
+it("refocuses Spare after failure and keeps the confirmation through a full disk", async () => {
+  const { el, requests } = await stopped(true, "restore.successor_unconfirmed");
+  await click(el, "recover-backup");
+  const send = vi
+    .spyOn(el.api, "recoverFirstSetup")
+    .mockRejectedValueOnce(new Error())
+    .mockRejectedValueOnce({ code: "storage.disk_full" });
+  await click(el, "spare");
+  expect(shown(el)).toContain("Request unsuccessful, please try again.");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "spare"));
+  await click(el, "spare");
+  await click(el, "retry-recovery");
+  await expect.poll(() => q(el, "screen-connect")).not.toBeNull();
+  expect(send.mock.calls.map((args) => args[2])).toEqual([true, true, true]);
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(2);
 });
 
 it("explains a full disk and lets the person try again", async () => {
@@ -301,6 +351,8 @@ it("offers a fresh choice if a lost request never reached the box", async () => 
   using clock = vi.spyOn(performance, "now");
   await click(el, "start-again");
   await expect.poll(() => shown(el)).toContain("restarting");
+  expect(shown(el)).toContain("The box is restarting");
+  expect(shown(el)).toContain("This page will continue when the box is ready.");
   clock.mockReturnValue(now + 65000);
   await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();
   expect(shown(el)).toContain("Request unsuccessful, please try again.");
@@ -337,12 +389,22 @@ it.each([false, true])(
 it.each([
   [1, "1 invoice record on this box has"],
   [1250, "1,250 invoice records on this box have"],
-] as const)("shows %i unsent records through confirmation", async (count, phrase) => {
-  const { el } = await stopped(true, "restore.successor_unconfirmed", undefined, count, true);
+] as const)("shows %i unsent records on entry and Back only", async (count, phrase) => {
+  const { el, requests } = await stopped(
+    true,
+    "restore.successor_unconfirmed",
+    undefined,
+    count,
+    true,
+  );
   expect(shown(el)).toContain(phrase);
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(shown(el)).not.toContain(phrase);
+  await click(el, "back");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
   expect(shown(el)).toContain(phrase);
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
 });
 
 it.each([
@@ -395,21 +457,6 @@ it.each(["recover-backup", "start-again"])(
     expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
   },
 );
-
-it("keeps backup recovery available after the replacement check", async () => {
-  const { el, requests } = await stopped(true, "restore.successor_unconfirmed");
-  await click(el, "recover-backup");
-  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-choice-row")).toBeNull();
-  expect(shown(el)).not.toContain("Only if there is no backup");
-  expect(shown(el)).not.toContain("Sales made after the last backup");
-  el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
-  await click(el, "recover-backup");
-  await expect.poll(() => q(el, "screen-role")).not.toBeNull();
-  expect(requests.filter((r) => r.path.endsWith("/recover")).map((r) => r.body)).toEqual(
-    [false, true].map((confirmed) => expect.objectContaining({ confirmed, mayHaveSales: true })),
-  );
-});
 
 it.each([true, false])(
   "reports a refusal if a new inspection leaves the same choices (sales %s)",
