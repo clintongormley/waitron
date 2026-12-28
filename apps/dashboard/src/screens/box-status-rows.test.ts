@@ -183,8 +183,28 @@ describe("the upgrade alerts", () => {
     });
   });
 
-  it("count under other alerts without that row", () => {
-    const { rows, other } = boxStatusRows(quietHealth(), alerts);
+  it("shows a backup warning without a date before the first finished upgrade", () => {
+    const waiting = alert("upgrade.waiting", "box", { params: { reason: "backup" } });
+    const { rows, other } = boxStatusRows(quietHealth(), [waiting]);
+    expect(row(rows, "upgrade")).toMatchObject({
+      state: "attention",
+      line: alertMessage(waiting.code, waiting.params),
+      details: [],
+      alerts: [waiting],
+    });
+    expect(other).toBe(0);
+  });
+
+  it("leads with the failure even before a finished upgrade", () => {
+    const { rows } = boxStatusRows(quietHealth(), [...alerts].reverse());
+    expect(row(rows, "upgrade").line).toMatch(/^Waitron could not be upgraded to 1\.3\.0\./);
+  });
+
+  it("counts alerts with no row under other alerts", () => {
+    const { rows, other } = boxStatusRows(quietHealth(), [
+      alert("start.unplanned_stop", "box"),
+      alert("email.not_sending", "box"),
+    ]);
     expect(row(rows, "disk")).toMatchObject({ state: "ok", alerts: [] });
     expect(other).toBe(2);
   });

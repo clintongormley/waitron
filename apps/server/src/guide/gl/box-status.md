@@ -103,7 +103,9 @@ Cando todo vai ben, ves o seguinte.
   Se ves **Disco sen bloquear**, quen roube o disco poderá ler todo o que hai nel.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
-ofrecida ou volveu á anterior. Se recibes un correo sobre unha actualización que se desfixo,
+ofrecida ou volveu á anterior.
+Antes da primeira actualización, esta fila só aparece mentres hai un aviso sobre unha.
+Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor** e consulta esta fila.
 
 Se falla un envío, **Axencia Tributaria** indica cantos rexistros agardan e se o servidor

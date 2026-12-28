@@ -110,7 +110,9 @@ Quan tot va bé, veuràs estes dades.
   Si veus **Disc sense bloquejar**, qui robe el disc podrà llegir tot el que hi ha.
 
 Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
-instal·lat la versió oferta o ha tornat a l’anterior. Si reps un correu que t’avisa que s’ha
+instal·lat la versió oferta o ha tornat a l’anterior.
+Abans de la primera actualització, aquesta fila només apareix mentre hi ha un avís sobre una actualització.
+Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova esta fila.
 
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna

@@ -109,7 +109,9 @@ Cuando no pasa nada, cada fila dice:
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
-instaló la versión ofrecida o volvió a la anterior. Si recibes un correo sobre una actualización revertida,
+instaló la versión ofrecida o volvió a la anterior.
+Antes de la primera actualización, esta fila solo aparece mientras hay un aviso sobre una.
+Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si

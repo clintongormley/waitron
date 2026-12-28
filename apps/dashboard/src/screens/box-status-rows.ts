@@ -184,7 +184,9 @@ export function boxStatusRows(
   const parts = PART_ORDER.filter(
     (id) =>
       (id !== "readers" || health.readers !== null) &&
-      (id !== "upgrade" || health.lastOfferedUpgrade !== undefined) &&
+      (id !== "upgrade" ||
+        health.lastOfferedUpgrade !== undefined ||
+        alerts.some((alert) => partOfAlert(alert, health.stream.state) === "upgrade")) &&
       (id !== "spare" || health.spare != null) &&
       (id !== "bucket" || health.spare == null || health.stream.toSpare !== true),
   );
@@ -291,8 +293,10 @@ function lineOf(
         : "box_status.clock.waiting_host_silent_jumped";
     return `${line} ${t(silent)}`;
   }
-  // The row's date is the last result's, so a waiting version is told below it.
-  const first = alerts.find((alert) => alert.code !== "upgrade.waiting");
+  // Keep the dated result above a waiting alert when both are present.
+  const first =
+    alerts.find((alert) => alert.code !== "upgrade.waiting") ??
+    (health.lastOfferedUpgrade === undefined ? alerts[0] : undefined);
   if (notices.length === 0 && first !== undefined)
     return alertMessage(first.code, first.params, currentLocale());
   return (id === "bucket" ? bucketFailure : undefined) ?? factLine(id, health, notices);
@@ -419,7 +423,9 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
     case "disk":
       return diskDetails(health.disk);
     case "upgrade":
-      return [boxStatusRecentTime(health.lastOfferedUpgrade!.finishedAt)];
+      return health.lastOfferedUpgrade === undefined
+        ? []
+        : [boxStatusRecentTime(health.lastOfferedUpgrade.finishedAt)];
     default:
       return [];
   }

@@ -98,7 +98,9 @@ When nothing is wrong, each row says:
   If you see **Disk not locked**, anyone who steals the disk can read everything on it.
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
-the offered version or went back to the previous one. If you receive an email about an upgrade
+the offered version or went back to the previous one.
+Before the first upgrade, this row shows only while there is a warning about one.
+If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
