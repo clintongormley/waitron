@@ -200,7 +200,7 @@ export const startEn = {
   "successor.problem": "Confirm that the replacement box is switched off for good.",
   "old_box.heading": "The old box may still be working",
   "old_box.problem": "Confirm that the old box is switched off for good.",
-  "old_box.wrote_at": "The old box wrote to its backup location at {time}.",
+  "old_box.wrote_at": "The box that made this backup was still running on {time}.",
   "old_box.unchecked":
     "The box could not check whether the old box still writes to its backup location.",
   "old_box.consequence": "If two boxes sell, it cannot be undone.",
@@ -423,8 +423,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "successor.problem": "Confirma que el servidor de sustitución está apagado para siempre.",
   "old_box.heading": "Puede que el servidor anterior siga funcionando",
   "old_box.problem": "Confirma que el servidor anterior está apagado para siempre.",
-  "old_box.wrote_at":
-    "El servidor anterior escribió en su ubicación de la copia de seguridad el {time}.",
+  "old_box.wrote_at": "El servidor que hizo esta copia seguía en marcha el {time}.",
   "old_box.unchecked":
     "El servidor no ha podido comprobar si el anterior sigue escribiendo en su ubicación de la copia de seguridad.",
   "old_box.consequence": "Si venden dos servidores, no se puede deshacer.",
@@ -654,8 +653,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "successor.problem": "Confirma que el servidor de substitució està apagat definitivament.",
   "old_box.heading": "Pot ser que el servidor anterior encara funcioni",
   "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
-  "old_box.wrote_at":
-    "El servidor anterior va escriure a la seva ubicació de la còpia de seguretat el {time}.",
+  "old_box.wrote_at": "El servidor que va fer aquesta còpia encara funcionava el {time}.",
   "old_box.unchecked":
     "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seva ubicació de la còpia de seguretat.",
   "old_box.consequence": "Si venen dos servidors, no es pot desfer.",
@@ -693,8 +691,7 @@ export const startValencia = {
   "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
   "old_box.heading": "Pot ser que el servidor anterior encara funcione",
-  "old_box.wrote_at":
-    "El servidor anterior va escriure a la seua ubicació de la còpia de seguretat el {time}.",
+  "old_box.wrote_at": "El servidor que va fer esta còpia encara funcionava el {time}.",
   "old_box.unchecked":
     "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seua ubicació de la còpia de seguretat.",
   "connect.heading": "Unix-te al servidor principal",

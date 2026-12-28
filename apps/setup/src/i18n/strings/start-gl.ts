@@ -203,8 +203,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "successor.problem": "Confirma que o servidor de substitución está apagado permanentemente.",
   "old_box.heading": "É posible que o servidor anterior siga funcionando",
   "old_box.problem": "Confirma que o servidor anterior está apagado permanentemente.",
-  "old_box.wrote_at":
-    "O servidor anterior escribiu na súa localización das copias de seguridade o {time}.",
+  "old_box.wrote_at": "O servidor que fixo esta copia seguía en marcha o {time}.",
   "old_box.unchecked":
     "O servidor non puido comprobar se o anterior segue escribindo na súa localización das copias de seguridade.",
   "old_box.consequence": "Se os dous servidores rexistran vendas, non se pode desfacer.",

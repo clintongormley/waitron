@@ -639,10 +639,13 @@ describe("the backup location's page before", () => {
 
 describe("the old-box question on the page before", () => {
   it.each([
-    [LIVE, `The old box wrote to its backup location at ${localTime(LAST_WRITE, "absolute")}.`],
+    [
+      LIVE,
+      `The box that made this backup was still running on ${localTime(LAST_WRITE, "absolute")}.`,
+    ],
     [
       { code: "restore.stream_source_live", params: { lastChangeAt: "not a time" } },
-      "The old box wrote to its backup location at not a time.",
+      "The box that made this backup was still running on not a time.",
     ],
     [UNCHECKED, "The box could not check whether the old box still writes to its backup location."],
     [

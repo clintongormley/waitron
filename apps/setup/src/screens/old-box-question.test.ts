@@ -80,7 +80,7 @@ it("draws nothing when the box asked nothing", () => {
 it.each([
   [
     { liveSince: "2026-12-12T19:14:00.000Z", liveUnknown: false },
-    `The old box wrote to its backup location at ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
+    `The box that made this backup was still running on ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
   ],
   [
     { liveSince: undefined, liveUnknown: true },
@@ -107,7 +107,7 @@ it.each([
 it.each([
   [
     { liveSince: "2026-12-12T19:14:00.000Z", liveUnknown: false },
-    `The old box wrote to its backup location at ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
+    `The box that made this backup was still running on ${localTime("2026-12-12T19:14:00.000Z", "absolute")}.`,
   ],
   [
     { liveSince: undefined, liveUnknown: true },
@@ -174,7 +174,7 @@ it("names the time in the page's date format, without the ISO time", () => {
   const liveSince = new Date(2026, 11, 12, 20, 14).toISOString();
   const { text: sentence, time } = drawn({ liveSince, liveUnknown: false });
   expect(sentence).toBe(
-    `The old box wrote to its backup location at ${localTime(liveSince, "absolute")}.`,
+    `The box that made this backup was still running on ${localTime(liveSince, "absolute")}.`,
   );
   expect(sentence).not.toMatch(/T\d/);
   expect(sentence).toContain("12 Dec 2026 20:14");
@@ -184,7 +184,7 @@ it("names the time in the page's date format, without the ISO time", () => {
 
 it("keeps a time it cannot read as the box sent it", () => {
   const { text: sentence, time } = drawn({ liveSince: "not a time", liveUnknown: false });
-  expect(sentence).toBe("The old box wrote to its backup location at not a time.");
+  expect(sentence).toBe("The box that made this backup was still running on not a time.");
   expect(time).toBeNull();
 });
 
@@ -240,7 +240,7 @@ it("asks about the old server in Spanish", () => {
     "Puede que el servidor anterior siga funcionando",
   );
   expect(drawn({ liveSince, liveUnknown: false }).text).toBe(
-    `El servidor anterior escribió en su ubicación de la copia de seguridad el ${localTime(liveSince, "absolute")}.`,
+    `El servidor que hizo esta copia seguía en marcha el ${localTime(liveSince, "absolute")}.`,
   );
   expect(drawn({ liveSince: undefined, liveUnknown: true }).text).toBe(
     "El servidor no ha podido comprobar si el anterior sigue escribiendo en su ubicación de la copia de seguridad.",
@@ -263,16 +263,16 @@ it("writes the time the old server wrote in the wizard's language", () => {
 });
 
 it.each([
-  ["ca-ES", "seva", "Pot ser que el servidor anterior encara funcioni"],
-  ["ca-ES-valencia", "seua", "Pot ser que el servidor anterior encara funcione"],
-])("introduces the date with a complete sentence in %s", (locale, its, heading) => {
+  ["ca-ES", "seva", "aquesta", "Pot ser que el servidor anterior encara funcioni"],
+  ["ca-ES-valencia", "seua", "esta", "Pot ser que el servidor anterior encara funcione"],
+])("introduces the date with a complete sentence in %s", (locale, its, thisCopy, heading) => {
   const iso = "2026-12-01T10:00:00.000Z";
   setLocale(locale);
   const host = mount({ liveSince: iso, liveUnknown: false });
   expect(text(host.querySelector("[data-test=old-box-heading]")!)).toBe(heading);
   const { text: sentence, time } = drawn({ liveSince: iso, liveUnknown: false });
   expect(sentence).toBe(
-    `El servidor anterior va escriure a la ${its} ubicació de la còpia de seguretat el ${localTime(iso, "absolute")}.`,
+    `El servidor que va fer ${thisCopy} còpia encara funcionava el ${localTime(iso, "absolute")}.`,
   );
   expect(time!.dateTime).toBe(iso);
   expect(time!.textContent).toBe(localTime(iso, "absolute"));
