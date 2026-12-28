@@ -158,7 +158,6 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
   },
   drawer_entries: {
     in: ["id", "person_id", "kind", "recorded_at", "amount"],
-    // Bill payments and refunds already carry these payment and refund actors.
     out: [
       "printer_id",
       "node_id",

@@ -73,7 +73,6 @@ export type TenderRefundAcknowledgment = RefundAcknowledgmentParent & {
   printQueued: boolean;
   issuer: NonNullable<TillSaleResult["issuer"]>;
   customerName: string | null;
-  /** Null for a booking's payment: the box does not know how the guest paid it. */
   method: TenderMethod | null;
   last4: string | null;
 };
