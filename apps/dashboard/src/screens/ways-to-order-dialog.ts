@@ -2,7 +2,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { CloudApi } from "../api/cloud-api.js";
+import { CloudApi, type CustomerMenuCloudStatus } from "../api/cloud-api.js";
 import { OnlineSharing, onlineSharingStyles } from "../widgets/online-sharing.js";
 import {
   customerOrderPath,
@@ -10,7 +10,11 @@ import {
   foldForSearch,
   isCustomerMenuAddress,
 } from "@waitron/shared";
-import { onlineAddressInput, onlineLinkConfirmation } from "../widgets/online-address-input.js";
+import {
+  onlineAddressStyles,
+  onlineAddressInput,
+  onlineLinkConfirmation,
+} from "../widgets/online-address-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DashboardRequest, CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
@@ -32,6 +36,14 @@ import "@waitron/ui/src/components/wt-number-stepper.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
+const unavailableMessage = {
+  disconnected: "cloud.access_disconnected",
+  remote_off: "cloud.outside_unavailable",
+  waiting: "table_codes.no_address",
+  plan_required: "collection.plan_required",
+  unavailable: "customer_menu.not_public",
+} as const;
+
 const numbers = ["preparationMinutes", "intervalMinutes", "limit"] as const;
 type Draft = Record<(typeof numbers)[number], string> & {
   enabled: boolean;
@@ -45,6 +57,7 @@ export class CollectionDialog extends LitElement {
   static override styles = [
     baseStyles,
     onlineSharingStyles,
+    onlineAddressStyles,
     dashboardReadNoticeStyles,
     css`
       .fields,
@@ -69,12 +82,14 @@ export class CollectionDialog extends LitElement {
   @property({ attribute: false }) provider?: CollectionProvider;
   @property({ attribute: false }) request?: DashboardRequest;
   readonly #sharing = new OnlineSharing(this);
+  @state() private unavailable?: Exclude<CustomerMenuCloudStatus["status"], "ready">;
   @state() private orderPrefix?: string | null;
   #stop?: () => void;
   @state() private failure?: { error: unknown };
   #latest?: CollectionView;
   @state() private linkFailure?: { error: unknown };
   async #readLink() {
+    this.unavailable = undefined;
     this.orderPrefix = undefined;
     this.linkFailure = undefined;
     const request = this.request;
@@ -86,6 +101,7 @@ export class CollectionDialog extends LitElement {
         api.getContentLanguages(),
       ]);
       if (request !== this.request) return;
+      if (cloud.status !== "ready") this.unavailable = cloud.status;
       this.orderPrefix =
         cloud.status === "ready"
           ? cloud.origin + customerOrderPath(languages.defaultLanguage) + "/"
@@ -380,13 +396,12 @@ export class CollectionDialog extends LitElement {
             : nothing
         }
         ${d.enabled && this.linkFailure ? dashboardReadNotice(this.linkFailure.error, () => this.#readLink()) : nothing}
-        ${d.enabled && this.orderPrefix ? html`<span>${this.orderPrefix}</span>` : nothing}
-        ${d.enabled ? onlineAddressInput("address", d.address, false, this.saving, this.taken ? t("collection.address_taken") : invalid.address ? codeMessage("customer_menu.address_invalid") : "", (address) => this.#edit({ address })) : nothing}
+        ${d.enabled ? onlineAddressInput("address", d.address, false, this.saving, this.taken ? t("collection.address_taken") : invalid.address ? codeMessage("customer_menu.address_invalid") : "", (address) => this.#edit({ address }), this.orderPrefix?.replace(/^https?:\/\//, "")) : nothing}
         ${
-          d.enabled && this.orderPrefix === null
+          d.enabled && this.unavailable
             ? html`<div class="online-availability">
                 <wt-icon name="info" size="sm"></wt-icon>
-                <p>${t("customer_menu.not_public")}</p>
+                <p>${t(unavailableMessage[this.unavailable])}</p>
               </div>`
             : nothing
         }

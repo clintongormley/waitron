@@ -1,5 +1,9 @@
 import { OnlineSharing, onlineSharingStyles } from "./online-sharing.js";
-import { onlineAddressInput, onlineLinkConfirmation } from "./online-address-input.js";
+import {
+  onlineAddressStyles,
+  onlineAddressInput,
+  onlineLinkConfirmation,
+} from "./online-address-input.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
@@ -91,33 +95,7 @@ export const menuOnlineStyles = css`
   .online-card wt-switch::part(label) {
     margin-inline-start: calc(-1 * var(--wt-space-1));
   }
-  .online-address {
-    display: grid;
-    align-items: start;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--wt-space-2);
-  }
-  .online-address[data-host] {
-    grid-template-columns: minmax(0, max-content) minmax(calc(2 * var(--wt-tap-min)), 1fr);
-  }
-  .online-address p {
-    display: flex;
-    align-items: center;
-    min-block-size: var(--wt-field-height);
-    padding-block: calc(var(--wt-space-3) + var(--wt-font-size-sm)) var(--wt-space-2);
-    font-size: var(--wt-text-control-font-size);
-    color: var(--wt-color-text-muted);
-    overflow-wrap: anywhere;
-  }
-  @media (pointer: fine) {
-    .online-address p {
-      font-size: var(--wt-field-text-font-size-fine);
-    }
-  }
-  .online-address wt-input {
-    grid-column: 2;
-    min-inline-size: 0;
-  }
+  ${onlineAddressStyles}
   .online-divider {
     margin: var(--wt-space-1) calc(-1 * var(--wt-space-4));
     border: 0;
@@ -657,10 +635,7 @@ export class MenuOnlineSave implements ReactiveController {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
                   this.#edit({ enabled: event.detail.checked })}
               ></wt-switch>
-              <div class="online-address" ?data-host=${host !== undefined}>
-                ${host ? html`<p>${host}${customerMenuPath(defaultLanguage, "")}</p>` : nothing}
-                ${onlineAddressInput("customer-menu-address", draft.address ?? "", draft.enabled, saving, this.#addressError(), (value) => this.#edit({ address: value || null }))}
-              </div>
+              ${onlineAddressInput("customer-menu-address", draft.address ?? "", draft.enabled, saving, this.#addressError(), (value) => this.#edit({ address: value || null }), host ? host + customerMenuPath(defaultLanguage, "") : undefined)}
               <hr class="online-divider" />
               ${this.#refusal && !unpublished && codeOf(this.#refusal) === "customer_menu.not_published" ? preview : nothing}
               ${url ? this.#sharing.controls(url, menuName, draft.address !== this.#saved?.address, true) : availability}

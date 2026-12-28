@@ -687,6 +687,7 @@ it("shares only the saved collection link in the venue language without Embed", 
   const link = "https://cafe.example/pedir/deli";
   await expect.poll(() => root.querySelector("a")?.href).toBe(link);
   await expect.poll(() => root.querySelector("img")?.alt).toContain(link);
+  expect(root.querySelector(".online-address p")?.textContent).toBe("cafe.example/pedir/");
   expect(root.querySelector("wt-disclosure")).toBeNull();
   expect(root.textContent).toContain(t("customer_menu.copy_link"));
   await userEvent.fill(
@@ -698,6 +699,22 @@ it("shares only the saved collection link in the venue language without Embed", 
   expect(request).toHaveBeenCalledWith("/api/content-languages", "GET", undefined, {
     passive: true,
   });
+});
+
+it.each([
+  ["disconnected", "Not connected to Waitron Cloud"],
+  ["remote_off", "Remote access is off."],
+  ["waiting", "The public address is not ready."],
+  ["plan_required", "Online collection needs a Cloud plan with remote access."],
+])("explains why the collection link is unavailable for %s", async (reason, message) => {
+  const { el, host } = await mountDialog({
+    request: vi.fn().mockResolvedValue({ status: reason }),
+  });
+  el.show({ ...view, doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" } }, host);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector(".online-availability p")?.textContent).toBeTruthy();
+  expect(root.textContent).toContain(message);
+  expect(root.querySelector("a, img")).toBeNull();
 });
 
 it("explains an unavailable page and saves without a live-link warning", async () => {

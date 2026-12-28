@@ -1,7 +1,37 @@
 import "@waitron/ui/src/components/wt-modal.js";
-import { html } from "lit";
+import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import { t } from "../i18n/t.js";
+
+export const onlineAddressStyles = css`
+  .online-address {
+    display: grid;
+    align-items: start;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-2);
+  }
+  .online-address[data-host] {
+    grid-template-columns: minmax(0, max-content) minmax(calc(2 * var(--wt-tap-min)), 1fr);
+  }
+  .online-address p {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--wt-field-height);
+    padding-block: calc(var(--wt-space-3) + var(--wt-font-size-sm)) var(--wt-space-2);
+    font-size: var(--wt-text-control-font-size);
+    color: var(--wt-color-text-muted);
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: fine) {
+    .online-address p {
+      font-size: var(--wt-field-text-font-size-fine);
+    }
+  }
+  .online-address wt-input {
+    grid-column: 2;
+    min-inline-size: 0;
+  }
+`;
 
 export function onlineAddressInput(
   name: string,
@@ -10,21 +40,25 @@ export function onlineAddressInput(
   saving: boolean,
   error: string,
   edit: (value: string) => void,
+  prefix?: string,
 ) {
-  return html`<wt-input
-    name=${name}
-    label=${t("customer_menu.address")}
-    placeholder=${t("customer_menu.address_example")}
-    autocorrect="off"
-    spellcheck="false"
-    autocapitalize="none"
-    autocomplete="off"
-    .value=${value}
-    .required=${required}
-    .disabled=${saving}
-    .error=${error}
-    @wt-change=${(event: CustomEvent<{ value: string }>) => edit(event.detail.value)}
-  ></wt-input>`;
+  return html`<div class="online-address" ?data-host=${!!prefix}>
+    ${prefix ? html`<p>${prefix}</p>` : nothing}
+    <wt-input
+      name=${name}
+      label=${t("customer_menu.address")}
+      placeholder=${t("customer_menu.address_example")}
+      autocorrect="off"
+      spellcheck="false"
+      autocapitalize="none"
+      autocomplete="off"
+      .value=${value}
+      .required=${required}
+      .disabled=${saving}
+      .error=${error}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => edit(event.detail.value)}
+    ></wt-input>
+  </div>`;
 }
 
 export function onlineLinkConfirmation(

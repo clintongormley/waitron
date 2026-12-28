@@ -159,6 +159,7 @@ export const basqueSignInAndShell = {
   "collection.intervalMinutes": "Bilketa-orduen arteko tartea",
   "collection.limit": "Gehieneko eskaera kopurua bilketa-ordu bakoitzeko",
   "collection.address_taken": "Beste sail batek erabiltzen du helbide hau.",
+  "collection.plan_required": "Lineako bilketak urruneko sarbidea duen hodeiko plana behar du.",
   "collection.counter_failed": "Ezin izan da mostradorea gorde.",
   "collection.minutes_error": "Idatzi 1 eta 1440 arteko zenbaki oso bat.",
   "nav.group.menu": "Produktuak eta kartak",
