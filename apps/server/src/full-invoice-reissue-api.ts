@@ -42,7 +42,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     {
       ...STATUS,
       "sale.not_found": 404,
-      "sale.reissue_not_admitted": 409,
       "fiscal.credit_not_admitted": 409,
       "invoice.recipient_invalid": 400,
       "fiscal.taxpayer_domicile_missing": 409,

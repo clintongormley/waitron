@@ -14,6 +14,7 @@ import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -94,7 +95,7 @@ async function wait(
       askedBy: box.venue.operatorId,
       approvedBy: box.venue.adminId,
       delivery,
-      files: "new",
+      files: customer === HARBOUR_FIXED ? "corrected" : "new",
     }),
   );
 }
@@ -441,8 +442,8 @@ describe("where a reopened bill's documents go when it closes with a customer wa
   };
 
   /** Sends €9.50 back on a bill cut by it, or lets the day close; where its documents went. */
-  async function closing(bill: Bill, close: Close): Promise<string[]> {
-    const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  async function closing(bill: Bill, close: Close, canEmail = true): Promise<string[]> {
+    const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(canEmail) });
     const receipt = { email: EMAIL, print: PRINT }[close as string];
     const before = lastSaleRowid(venue());
     if (close !== "day close") {
@@ -478,7 +479,7 @@ describe("where a reopened bill's documents go when it closes with a customer wa
     ["receipt to full", "day close", false, ["department", "department", "department"]],
     ["customer A to B", "day close", false, ["department", "department", "department"]],
     ["A's name fixed", "day close", false, ["department", "department"]],
-    ["customer A to B", "day close", true, ["department", "listed", "department"]],
+    ["customer A to B", "day close", true, ["department", "department", "department"]],
   ])("%s, %s (the first document emailed: %s): %j", async (change, close, known, went) => {
     expect(await closing(await cut(change, known, null), close)).toEqual(went);
   });
@@ -559,9 +560,36 @@ describe("where a reopened bill's documents go when it closes with a customer wa
       const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
       const before = lastSaleRowid(venue());
       await okd(pressClose({ db: venue().db, app }, venue().cookie, tabId, { receipt }));
-      expect((await wentSince(before)).at(-1)).toBe(went);
+      expect(await wentSince(before)).toEqual(
+        change === "receipt to full" ? ["till", went] : [went],
+      );
     }
   });
+
+  it.each<[string, Close, boolean, string[]]>([
+    ["typed at the press", "email", false, ["till", "till", "listed"]],
+    ["saved at the change", "no choice", true, ["till", "till", "listed"]],
+    ["saved at the change", "day close", true, ["department", "department", "department"]],
+  ])(
+    "queues no email of a receipt's new invoice once email is off: address %s, %s",
+    async (_, close, saved, went) => {
+      const change = "receipt to full";
+      const bill = await cut(change, false, saved ? byEmail(change, TYPED) : null);
+      expect(await closing(bill, close, false)).toEqual(went);
+      if (close === "day close") return;
+      const saleId = lastSaleId();
+      expect(
+        venue().db.all(sql`select medium, recipient, failure_code as code
+          from invoice_deliveries where sale_id = ${saleId}`),
+      ).toEqual([{ ...EMAIL, code: "transport_failed" }]);
+      expect(await undeliveredSaleIds(venue())).toContain(saleId);
+      expect(await inTx(venue(), (tx) => readClosingCorrection(tx, bill.tabId))).toEqual({
+        saleId,
+        fullInvoice: true,
+        way: "listed",
+      });
+    },
+  );
 
   it.each(Object.keys(CHANGES) as Change[])(
     "answers the press with the customer's document, and how it went: %s",

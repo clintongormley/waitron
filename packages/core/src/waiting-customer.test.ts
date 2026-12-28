@@ -17,7 +17,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import {
-  readWaitingCustomers,
   recordCorrection,
   recordCustomerCorrection,
   recordCustomerReissue,
@@ -302,26 +301,4 @@ it("gives recordCorrection no way to file on a waiting customer's approval", asy
     "session.not_open",
     { sessionId: undefined },
   ]);
-});
-
-it("reads each bill's waiting customer as stored, leaving out bills with none", async () => {
-  const [first, second, third] = [await invoicedBill(), await invoicedBill(), await invoicedBill()];
-  const emailed: WaitingCustomer = {
-    ...waitingFor(first.saleId, ANA),
-    delivery: { by: "customer_change", way: { medium: "email", recipient: "ana@example.com" } },
-    files: "corrected",
-  };
-  const receipt: WaitingCustomer = { ...waitingFor(second.saleId, BOB), approvedBy: null };
-  await store(first.billId, emailed);
-  await store(second.billId, receipt);
-  const read = (billIds: string[]) =>
-    withTransaction(suite.db, (tx) => readWaitingCustomers(tx, billIds));
-
-  expect(await read([first.billId, second.billId, third.billId])).toEqual(
-    new Map([
-      [first.billId, emailed],
-      [second.billId, receipt],
-    ]),
-  );
-  expect(await read([])).toEqual(new Map());
 });

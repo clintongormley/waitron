@@ -237,6 +237,10 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     const correctives = correctivesOf(bill.saleId);
     expect(correctives).toHaveLength(1);
     expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: "anna@example.test" }]);
+    venue().db.run(sql`update invoice_deliveries set status = 'failed',
+      failure_code = 'transport_failed', reported_at = created_at
+      where sale_id = ${correctives[0]!.id}`);
+    expect(receiptIn(await refundExtra(bill, PRINT, { submissionId }))).toEqual(receiptIn(again));
   });
 
   it("files and emails one correction for a refund spread over two payments, at the last", async () => {

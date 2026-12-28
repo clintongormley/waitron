@@ -255,8 +255,8 @@ export async function recordCorrection(
 
 type CorrectionAuthz = RecordCorrectionInput["authz"] | { approvedBy: string };
 
-/** {@link recordCorrection}, which can also file on the approval of a person its caller has already
- * authorized in this transaction (`approvedBy`). Kept inside this package. */
+/** {@link recordCorrection}, which can also file on an approval its caller has already checked in
+ * this transaction (`approvedBy`). Not exported from this package's index. */
 export async function recordApprovedCorrection(
   tx: Transaction,
   backend: FiscalBackend,

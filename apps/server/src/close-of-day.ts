@@ -245,9 +245,9 @@ export async function issueBillAtClose(
 
 /**
  * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
- * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}), then marks it left
- * unpaid if it owes ({@link leaveOwing}). Its table is left as it was. An online order wanted on a
- * later day is left alone. Refuses what {@link readyForDayClose} does.
+ * changed, then any waiting customer's documents ({@link closeAndDeliverReopenedBill}), then marks it
+ * left unpaid if it owes ({@link leaveOwing}). Its table is left as it was. An online order wanted on
+ * a later day is left alone. Refuses what {@link readyForDayClose} does.
  */
 async function closeReopenedAtClose(
   tx: Transaction,

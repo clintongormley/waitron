@@ -87,7 +87,7 @@ import {
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
-import { fileWaitingCustomer, movesInvoice } from "./waiting-customer-filing.js";
+import { fileWaitingCustomer } from "./waiting-customer-filing.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -100,7 +100,7 @@ export interface SourceClosing {
   /** False once money has moved, and at Finish table: a discount that no longer holds is written as
    * it stands (`crystalliseBillDiscounts`) instead of refused. */
   asked?: boolean;
-  /** Closes without sending what the close files, for a close about to be undone. */
+  /** Closes without sending its correction, for a close about to be undone. */
   unsent?: true;
 }
 
@@ -240,14 +240,14 @@ export async function closeSettledReopenedBill(
 
 /**
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
- * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill, or with no
- * choice to the recipient {@link readCloseDelivery} names, when this box can email it now and
- * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
- * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
- * it prints, else lists it as not delivered and logs that. With no till, the email names whoever
- * reopened the bill, else {@link openedOrPaidBy}, and what is not emailed goes by
- * {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never undoes the close, nor
- * the payment or refund it is part of.
+ * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill (unless
+ * a new invoice waits), or with no choice to the recipient {@link readCloseDelivery} names, when
+ * this box can email it now and `personId` is known. When it is not emailed so, a `split` close
+ * whose `personId` is known sends it by {@link deliverSplitCorrection}; any other prints it where
+ * {@link correctiveReceiptPrints} says it prints, else lists it as not delivered and logs that.
+ * With no till, the email names whoever reopened the bill, else {@link openedOrPaidBy}, and what is
+ * not emailed goes by {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never
+ * undoes the close, nor the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -269,10 +269,9 @@ export async function closeAndDeliverReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed, waiting) => {
-      // An address typed while another customer waits is theirs, so the dishes' correction goes as it
-      // would with none typed.
-      const theirs =
-        chosen?.email != null && waiting !== undefined && (await movesInvoice(tx, waiting));
+      // An address typed while a new invoice waits is for that invoice, so the dishes' correction goes
+      // as it would with none typed.
+      const theirs = chosen?.email != null && waiting?.files === "new";
       if (changed && (personId !== null || !isDeviceConfig(cfg)))
         emailTo = await withRecoverableWrite(
           tx,
