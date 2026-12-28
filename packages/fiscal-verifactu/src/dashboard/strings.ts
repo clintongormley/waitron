@@ -261,7 +261,6 @@ const en = {
   "fiscal_filing.put_right.description_control":
     "Remove the invisible character AEAT does not accept; it may have come with pasted text.",
   "fiscal_filing.put_right.send": "Send the correction",
-  "fiscal_filing.put_right.sending": "Sending…",
   "fiscal_filing.put_right.stop": "Stop",
   "fiscal_filing.put_right.sign_in": "Sign in as an administrator to fix this",
   "fiscal_filing.put_right.resend.confirm":
@@ -695,7 +694,6 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_control":
     "Quita el carácter invisible que la AEAT no acepta; puede haber venido con un texto pegado.",
   "fiscal_filing.put_right.send": "Enviar la subsanación",
-  "fiscal_filing.put_right.sending": "Enviando…",
   "fiscal_filing.put_right.stop": "Parar",
   "fiscal_filing.put_right.sign_in": "Inicia sesión como administrador para corregirlo",
   "fiscal_filing.put_right.resend.confirm":

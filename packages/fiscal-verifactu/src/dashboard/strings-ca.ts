@@ -263,7 +263,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_control":
     "La descripció conté un caràcter invisible que l’AEAT no accepta. Pot provenir d’un text enganxat.",
   "fiscal_filing.put_right.send": "Envia l’esmena",
-  "fiscal_filing.put_right.sending": "S’està enviant…",
   "fiscal_filing.put_right.stop": "Atura",
   "fiscal_filing.put_right.sign_in": "Inicia la sessió com a administrador per corregir-ho",
   "fiscal_filing.put_right.resend.confirm":

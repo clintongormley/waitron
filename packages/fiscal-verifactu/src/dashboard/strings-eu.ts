@@ -260,7 +260,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_control":
     "Deskribapenak AEATk onartzen ez duen karaktere ikusezin bat du. Baliteke itsatsitako testuarekin batera sartu izana.",
   "fiscal_filing.put_right.send": "Bidali zuzenketa",
-  "fiscal_filing.put_right.sending": "Bidaltzen…",
   "fiscal_filing.put_right.stop": "Gelditu",
   "fiscal_filing.put_right.sign_in": "Hasi saioa administratzaile gisa hau zuzentzeko",
   "fiscal_filing.put_right.resend.confirm":

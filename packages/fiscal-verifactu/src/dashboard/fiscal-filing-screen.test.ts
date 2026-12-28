@@ -1296,18 +1296,20 @@ describe("putting a case right", () => {
 
   it("sends a refused correction again in one press, unchanged", async () => {
     const refused = refusedCase(1153, "Valor incorrecto", "R5");
-    const request = server({ ...refused, correction: true });
+    const answer = Promise.withResolvers<unknown>();
+    const request = server({ ...refused, correction: true }, () => answer.promise);
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
-    expect(flat(details.querySelector("[data-test=aeat-message]"))).toBe(
-      "AEAT said: Valor incorrecto",
-    );
-    expect(details.querySelector("wt-textarea, wt-input")).toBeNull();
+    expect(details.querySelector("[data-test=aeat-message], wt-textarea, wt-input")).toBeNull();
     expect(action(details).disabled).toBe(false);
     expect(action(details).getAttribute("variant")).toBe("primary");
     action(details).click();
     action(details).click();
+    await screen.updateComplete;
+    expect(action(details)).toMatchObject({ loading: true, disabled: false });
+    expect(flat(action(details))).toBe("Send again");
+    answer.resolve({});
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     expect(remedyCalls(request)).toHaveLength(1);
     expect(remedyCalls(request)[0]![2]).toEqual({
@@ -1826,11 +1828,11 @@ describe("putting a case right", () => {
     await type(screen, reopened, "Second description");
     action(reopened).click();
     await vi.waitFor(() => expect(remedyCalls(request)).toHaveLength(2));
-    expect(action(reopened).disabled).toBe(true);
+    expect(action(reopened)).toHaveProperty("loading", true);
     refuseFirst(refusal("clock.unconfirmed"));
     await new Promise((resolve) => requestAnimationFrame(resolve));
     await screen.updateComplete;
-    expect(action(reopened).disabled).toBe(true);
+    expect(action(reopened)).toHaveProperty("loading", true);
     const actions = reopened.querySelector("wt-form-actions") as HTMLElement & { error: string };
     expect(actions.error).toBe("");
     finishSecond({});
@@ -1864,7 +1866,7 @@ describe("putting a case right", () => {
     await screen.updateComplete;
     expect(reopened).toHaveProperty("open", true);
     expect(field(reopened).value).toBe("Second description");
-    expect(action(reopened).disabled).toBe(true);
+    expect(action(reopened)).toHaveProperty("loading", true);
     expect(screen.shadowRoot!.querySelector("[data-test=case-changed]")).toBeNull();
     finishSecond({});
     await vi.waitFor(() => expect(reopened).toHaveProperty("open", false));

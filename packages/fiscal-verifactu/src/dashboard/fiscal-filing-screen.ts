@@ -74,7 +74,7 @@ import { calendarDay, minute, storedDate } from "./dates.js";
 import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
 import { filingProgress, recordState } from "./filing-progress.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
-import { aeatMessage, resendSection } from "./resend-section.js";
+import { resendSection } from "./resend-section.js";
 import { t } from "./strings.js";
 
 const CARRIED_CASE = "fiscal-filing.case";
@@ -1058,13 +1058,20 @@ export class FiscalFilingScreen extends LitElement {
       </p>`;
     if (fix.kind === "resend") return resendSection(found);
     if (fix.kind !== "record-correction") return this.#replacement(found, problem);
+    const said = aeatWords(found.submission?.mensajeError ?? found.evidence.mensaje);
     const error = this.#descriptionError();
     return html`<section class="put-right" aria-labelledby="fiscal-filing-put-right">
       <h3 id="fiscal-filing-put-right" data-test="put-right-heading">
         ${t("fiscal_filing.put_right.heading")}
       </h3>
       <p>${t("fiscal_filing.put_right.intro")}</p>
-      ${aeatMessage(found)}
+      ${
+        said === null
+          ? nothing
+          : html`<p data-test="aeat-message">
+              <span class="muted">${t("fiscal_filing.put_right.aeat")}:</span> ${said}
+            </p>`
+      }
       <wt-textarea
         name="operationDescription"
         label=${t("fiscal_filing.put_right.description")}
@@ -1114,18 +1121,17 @@ export class FiscalFilingScreen extends LitElement {
           : html`<wt-button
               data-test="put-right"
               variant=${variant}
-              ?disabled=${action.unchanged || this.sending || blocked}
+              ?disabled=${action.unchanged || blocked}
+              ?loading=${this.sending}
               @click=${() => void this.#send(found)}
               >${t(
-                this.sending
-                  ? "fiscal_filing.put_right.sending"
-                  : replaces
-                    ? this.#full(found)
-                      ? "fiscal_filing.put_right.replace.send_full"
-                      : "fiscal_filing.put_right.replace.send"
-                    : this.#resends()
-                      ? "fiscal_filing.put_right.resend.send"
-                      : "fiscal_filing.put_right.send",
+                replaces
+                  ? this.#full(found)
+                    ? "fiscal_filing.put_right.replace.send_full"
+                    : "fiscal_filing.put_right.replace.send"
+                  : this.#resends()
+                    ? "fiscal_filing.put_right.resend.send"
+                    : "fiscal_filing.put_right.send",
               )}</wt-button
             >`
       }

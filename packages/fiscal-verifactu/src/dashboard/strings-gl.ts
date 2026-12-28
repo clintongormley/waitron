@@ -260,7 +260,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.description_control":
     "A descrición contén un carácter invisible que a AEAT non admite. Pode proceder dun texto pegado.",
   "fiscal_filing.put_right.send": "Envía a corrección",
-  "fiscal_filing.put_right.sending": "Enviando…",
   "fiscal_filing.put_right.stop": "Detén",
   "fiscal_filing.put_right.sign_in": "Inicia sesión como administrador para corrixilo",
   "fiscal_filing.put_right.resend.confirm":
