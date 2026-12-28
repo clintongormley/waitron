@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -219,13 +220,19 @@ it("sends only what changed, the date with a new time, and offers this device's 
   ]);
 });
 
-it("holds Save while the date is missing, says so at the field, and sends a new date with its time", async () => {
+it("marks a missing date on Save and sends a corrected date with its time", async () => {
   const { el, box } = await opened();
   await changing(el);
   send(field(el, "wt-input", "bookingDate"), "wt-change", { value: "" });
   await el.updateComplete;
+  const date = field(el, "wt-input", "bookingDate");
+  expect(date.error).toBe("");
+  expect(button(el, "save").disabled).toBe(false);
+  await press(el, "save");
+  expect(box.writes).toEqual([]);
   expect(button(el, "save").disabled).toBe(true);
-  expect(field(el, "wt-input", "bookingDate").error).toBe("Enter a date");
+  expect(date.error).toBe(EMPTY_REQUIRED);
+  await vi.waitFor(() => expect(date.matches(":focus-within")).toBe(true));
   send(field(el, "wt-input", "bookingDate"), "wt-change", { value: "2027-01-16" });
   await press(el, "save");
   await vi.waitFor(() => expect(box.writes).toHaveLength(1));

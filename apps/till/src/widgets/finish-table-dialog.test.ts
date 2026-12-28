@@ -9,7 +9,7 @@ import { es } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
 import { formMessageOf, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
-import type { WtFormActions } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtFormActions } from "@waitron/ui";
 import "./finish-table-dialog.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
@@ -519,7 +519,7 @@ it("requires Other's note, marks a synthetic invalid submission, and sends the t
   const note = root(el).querySelector("wt-input")!;
   expect(note.required).toBe(true);
   expect(note.placeholder).toBe(t("adjust.note_placeholder"));
-  expect(note.error).not.toBe("");
+  expect(note.error).toBe(EMPTY_REQUIRED);
   expect(root(el).querySelector("wt-form-actions")!.error).toBe("");
   expect(calls).toEqual([]);
   await note.updateComplete;

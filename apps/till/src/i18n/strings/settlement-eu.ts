@@ -409,8 +409,6 @@ export const basqueSettlement = {
   "found_booking.has_paid": "Erreserba honetan {amount} ordaindu dira.",
   "found_booking.closed": "Ezin da jada erreserba hau aldatu.",
   "found_booking.load_failed": "Ezin izan da erreserba kargatu.",
-  "found_booking.date_required": "Idatzi data",
-  "found_booking.time_required": "Idatzi ordua",
   "profile.title": "Gailu honen profila",
   "profile.label": "Gailuaren profila",
   "profile.switch": "Aldatu",

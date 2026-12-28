@@ -18,7 +18,13 @@ import {
   orderSheetPlacement,
   type OrderSheetInsets,
 } from "../screens/table-action-panel-placement.js";
-import { FormFeedback, baseStyles, MediaQueryController, type WtDialog } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  FormFeedback,
+  baseStyles,
+  MediaQueryController,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -338,7 +344,7 @@ export class TillLateSendDialog extends LitElement {
     const error = !check.askName
       ? ""
       : !name
-        ? t("counter_check.required")
+        ? EMPTY_REQUIRED
         : name.length > PARTY_NAME_MAX
           ? t("table.name_too_long")
           : "";

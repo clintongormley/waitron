@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
@@ -589,7 +590,7 @@ describe("Counter check", () => {
     expect(confirm.disabled).toBe(false);
     await userEvent.click(confirm);
     expect(seen.agreed).toBe(0);
-    expect(field.error).toBe("Enter a name for collection");
+    expect(field.error).toBe(EMPTY_REQUIRED);
     expect(root.activeElement).toBe(field);
     expect(confirm.disabled).toBe(true);
     await userEvent.fill(page.getByRole("textbox"), "Jo");
@@ -631,7 +632,7 @@ describe("Counter check", () => {
     expect(root.querySelector("wt-input")?.error).toBe(t("table.name_too_long"));
     await userEvent.fill(page.getByRole("textbox"), " ".repeat(3));
     expect(confirm.disabled).toBe(true);
-    expect(root.querySelector("wt-input")?.error).toBe("Enter a name for collection");
+    expect(root.querySelector("wt-input")?.error).toBe(EMPTY_REQUIRED);
     await userEvent.fill(page.getByRole("textbox"), "  Jo  ");
     await userEvent.click(confirm);
     expect(seen.agreed).toBe(1);

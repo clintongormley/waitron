@@ -10,6 +10,8 @@ import {
   detailListStyles,
   detailRow,
   draftScopeFor,
+  EMPTY_REQUIRED,
+  FormFeedback,
   MediaQueryController,
   saveActionState,
 } from "@waitron/ui";
@@ -146,6 +148,7 @@ export class TillFoundBookingDialog extends LitElement {
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
   @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
+  readonly #feedback = new FormFeedback(this);
   #changed = false;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -208,6 +211,7 @@ export class TillFoundBookingDialog extends LitElement {
         tables.unshift({ value: tableId, label: tableName ?? "" });
       this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];
       this.tableError = undefined;
+      this.#feedback.reset();
       this.draft = draftOf(booking);
       const { coordinator, scope } = draftScopeFor<Draft>(this, {
         id: this,
@@ -303,19 +307,14 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #fields(draft: Draft) {
-    const input = (
-      name: "bookingDate" | "bookingTime",
-      type: "date" | "time",
-      label: string,
-      missing: string,
-    ) =>
+    const input = (name: "bookingDate" | "bookingTime", type: "date" | "time", label: string) =>
       html`<wt-input
         name=${name}
         type=${type}
         required
         .label=${label}
         .value=${draft[name]}
-        .error=${draft[name] === "" ? missing : ""}
+        .error=${this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           this.#edit({ [name]: event.detail.value })}
@@ -333,8 +332,8 @@ export class TillFoundBookingDialog extends LitElement {
         @wt-count-change=${(event: CustomEvent<{ value: number | null }>) =>
           this.#edit({ partySize: event.detail.value ?? draft.partySize })}
       ></wt-count-row>
-      ${input("bookingDate", "date", t("found_booking.date"), t("found_booking.date_required"))}
-      ${input("bookingTime", "time", t("found_booking.time"), t("found_booking.time_required"))}
+      ${input("bookingDate", "date", t("found_booking.date"))}
+      ${input("bookingTime", "time", t("found_booking.time"))}
       <wt-combobox
         name="tableId"
         search="auto"
@@ -377,9 +376,14 @@ export class TillFoundBookingDialog extends LitElement {
       <wt-button
         data-booking-save
         variant=${variant}
-        ?disabled=${this.busy || unchanged || missing}
+        ?disabled=${this.busy || unchanged || (this.#feedback.attempted && missing)}
         ${ignoreEarlyPress()}
         @click=${() => {
+          this.#feedback.press();
+          if (missing) {
+            void this.#feedback.focus(this.renderRoot);
+            return;
+          }
           const change = changeOf(booking, draft);
           void this.#send(t("found_booking.change"), (override) =>
             this.api.changeBooking(booking.id, change, override),

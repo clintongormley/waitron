@@ -120,8 +120,6 @@ export const galicianFindBill = {
   "found_booking.has_paid": "Esta reserva ten {amount} pagados.",
   "found_booking.closed": "Xa non se pode cambiar esta reserva.",
   "found_booking.load_failed": "Non se puido cargar a reserva.",
-  "found_booking.date_required": "Falta a data",
-  "found_booking.time_required": "Falta a hora",
   "find_page.card_digits": "Tarxeta ··{last4}",
   "find_page.joined_cash": "efectivo",
   "find_page.joined_card": "tarxeta",

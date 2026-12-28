@@ -11,7 +11,6 @@ export const catalanKitchen = {
   "counter_check.one": "Envia 1 plat",
   "counter_check.many": "Envia {n} plats",
   "counter_check.name": "Nom per recollir",
-  "counter_check.required": "Introdueix un nom per recollir",
   "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict":
     "Algú altre té plats sense enviar en aquesta comanda aparcada.",
@@ -273,7 +272,6 @@ export const galicianKitchen = {
   "counter_check.name": "Nome para recoller",
   "counter_check.one": "Envía 1 prato",
   "counter_check.remove": "Retira estes {n}",
-  "counter_check.required": "Introduce un nome para recoller",
   "counter_check.slip": "Imprímese un número para o cliente.",
   "make_now.dismiss": "Listo",
   "make_now.title": "Prepara agora",
@@ -494,7 +492,6 @@ export const basqueKitchen = {
   "counter_check.name": "Eskaera jasotzeko izena",
   "counter_check.one": "Bidali plater bat",
   "counter_check.remove": "Kendu {n} hauek",
-  "counter_check.required": "Idatzi eskaera jasotzeko izena",
   "counter_check.slip": "Bezeroarentzako zenbakia inprimatuko da.",
   "make_now.dismiss": "Eginda",
   "make_now.title": "Prestatu orain",
