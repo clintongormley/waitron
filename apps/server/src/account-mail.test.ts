@@ -217,7 +217,11 @@ describe("account mail owner", () => {
         displayName: "Recipient",
         locale: "en-GB",
         timeZone: "Europe/Madrid",
-        code: expect.stringMatching(/^\d{6}$/),
+        code: expect.stringMatching(
+          purpose === "password_reset"
+            ? /^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/
+            : /^\d{6}$/,
+        ),
         expiresAt:
           purpose === "invitation" ? "2026-11-10T12:00:00.000Z" : "2026-11-09T12:10:00.000Z",
       });
@@ -336,9 +340,9 @@ describe("account mail owner", () => {
       enabled: true,
       expiresAt: new Date(time.getTime() + 3600000).toISOString(),
     });
-    vi.mocked(randomInt)
-      .mockImplementationOnce(() => 123456)
-      .mockImplementationOnce(() => 654321);
+    for (const index of [0, 30])
+      for (let i = 0; i < 12; i++) vi.mocked(randomInt).mockImplementationOnce(() => index);
+
     const ids: string[] = [];
     const codes: Array<string | undefined> = [];
     deps.sendCloudEmail = async (_g, id, payload) => {
@@ -358,7 +362,7 @@ describe("account mail owner", () => {
     await runMailPass(deps);
     expect(ids).toHaveLength(2);
     expect(ids[0]).not.toBe(ids[1]);
-    expect(codes).toEqual(["123456", "654321"]);
+    expect(codes).toEqual(["2222-2222-2222", "ZZZZ-ZZZZ-ZZZZ"]);
     expect(suite.db.get(sql`select status from outgoing_mail`)).toMatchObject({ status: "sent" });
     if (side === "outside") {
       time = new Date(time.getTime() + 60000);
@@ -366,7 +370,12 @@ describe("account mail owner", () => {
       await runMailPass(deps);
       expect(codes).toHaveLength(2);
       expect(
-        await checkTemporaryPassword(suite.db, { email, code: "654321", keyRing, now: time }),
+        await checkTemporaryPassword(suite.db, {
+          email,
+          code: "ZZZZ-ZZZZ-ZZZZ",
+          keyRing,
+          now: time,
+        }),
       ).toBe("password_reset");
     }
     expect(connections).toEqual([]);
@@ -457,8 +466,8 @@ describe("account mail owner", () => {
     time = new Date("2026-11-09T12:05:00.000Z");
     await runMailPass(deps);
     expect(connections).toEqual(["smtp://mail.test"]);
-    const code = /^Temporary password: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
-    expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+    const code = /^Temporary password: (\S+)$/m.exec(messages[0]!)?.[1];
+    expect(code).toEqual(expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/));
     expect(messages[0]).not.toContain("/account?");
     expect(
       await withTransaction(suite.db, (tx) =>

@@ -451,7 +451,9 @@ describe("management account actions", () => {
       ).rejects.toMatchObject({ code: "account_action.rate_limited" });
       await expect(
         run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset", keyRing, now })),
-      ).resolves.toMatchObject({ code: expect.stringMatching(/^\d{6}$/) });
+      ).resolves.toMatchObject({
+        code: expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/),
+      });
     });
   });
 
@@ -464,8 +466,14 @@ describe("management account actions", () => {
       const action = await run((tx) =>
         issueAccountAction(tx, { personId, purpose: "password_reset", keyRing, now: issuedAt }),
       );
-      expect(action.code).toEqual(expect.stringMatching(/^\d{6}$/));
+      expect(action.code).toEqual(
+        expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/),
+      );
       return action;
+    }
+
+    function wrong(code: string) {
+      return code === "AAAA-BBBB-CCCC" ? "DDDD-EEEE-FFFF" : "AAAA-BBBB-CCCC";
     }
 
     function redeem(email: string, code: string, attemptedAt = now) {
@@ -484,17 +492,19 @@ describe("management account actions", () => {
       const email = "code-owner@x.com";
       const personId = await seedManager(suite.db, { email });
       await seedManager(suite.db, { email: "code-other@x.com" });
-      vi.mocked(randomInt)
-        .mockImplementationOnce(() => 123456)
-        .mockImplementationOnce(() => 987);
+      for (let i = 0; i < 24; i++) vi.mocked(randomInt).mockImplementationOnce(() => i);
       const older = await issue(personId);
       const newest = await issue(personId, later(1));
-      expect(newest.code).toBe("000987");
+      expect(newest.code).toBe("EFGH-JKMN-PQRS");
+      const typed = newest.code.toLowerCase().replaceAll("-", "");
+      expect(
+        await checkTemporaryPassword(suite.db, { email, code: typed, keyRing, now: later(1) }),
+      ).toBe("password_reset");
       expect(await redeem("code-other@x.com", newest.code!, later(1))).toBeNull();
       for (let attempt = 0; attempt < 4; attempt++) {
         expect(await redeem(email, older.code!, later(1))).toBeNull();
       }
-      expect(await redeem(` ${email.toUpperCase()} `, newest.code!, later(1))).toEqual({
+      expect(await redeem(` ${email.toUpperCase()} `, typed, later(1))).toEqual({
         personId,
         session: null,
       });
@@ -519,15 +529,14 @@ describe("management account actions", () => {
     it("clears a future attempt count and refuses a future code after a clock correction", async () => {
       const email = "code-clock-correction@x.com";
       const personId = await seedManager(suite.db, { email });
-      vi.mocked(randomInt).mockImplementationOnce(() => 123456);
       const action = await issue(personId);
       for (let attempt = 0; attempt < 5; attempt++) {
-        expect(await redeem(email, "654321")).toBeNull();
+        expect(await redeem(email, wrong(action.code))).toBeNull();
       }
       await expect(redeem(email, action.code!)).rejects.toMatchObject({
         code: "account_action.rate_limited",
       });
-      expect(await redeem("code-other-clock@x.com", "654321")).toBeNull();
+      expect(await redeem("code-other-clock@x.com", wrong(action.code))).toBeNull();
       const corrected = new Date(now.getTime() - 1_000);
       await expect(
         run((tx) => assertPasswordResetAttemptAvailable(tx, email, corrected)),
@@ -544,20 +553,16 @@ describe("management account actions", () => {
     it("expires after ten minutes and carries the attempt limit through another send", async () => {
       const email = "code-limit@x.com";
       const personId = await seedManager(suite.db, { email });
-      vi.mocked(randomInt)
-        .mockImplementationOnce(() => 123456)
-        .mockImplementationOnce(() => 567890)
-        .mockImplementationOnce(() => 246810);
       const first = await issue(personId);
       expect(first.codeExpiresAt).toBe(later(10).toISOString());
-      expect(await redeem(email, "654321")).toBeNull();
+      expect(await redeem(email, wrong(first.code))).toBeNull();
       expect(await redeem(email, first.code!, later(10))).toBeNull();
       const next = await issue(personId, later(29));
       expect(next.codeExpiresAt).toBe(later(39).toISOString());
       for (let attempt = 0; attempt < 2; attempt++) {
-        expect(await redeem(email, "654321", later(29))).toBeNull();
+        expect(await redeem(email, wrong(next.code), later(29))).toBeNull();
       }
-      expect(await redeem(email, "654321", later(30))).toBeNull();
+      expect(await redeem(email, wrong(next.code), later(30))).toBeNull();
       await expect(redeem(email, next.code!, later(30))).rejects.toMatchObject({
         code: "account_action.rate_limited",
       });

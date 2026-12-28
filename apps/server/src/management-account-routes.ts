@@ -9,6 +9,7 @@ import {
   listActiveStaff,
   checkManagerPassword,
   checkTemporaryPassword,
+  isResetPassword,
   loginManager,
   loginOutsideManager,
   shouldOfferPasskey,
@@ -97,43 +98,32 @@ export function mountManagementAccountRoutes(
       const onRefusal = (cause: string) => {
         reason = cause;
       };
-      if (/^[0-9]{6}$/.test(password)) {
-        if (remote) {
-          const changeRequired = await outside.check(
-            () =>
-              checkTemporaryPassword(deps.db, {
-                email,
-                code: password,
-                keyRing: credentialKeyRing,
-                totp,
-                recoveryCode,
-                issueCookie: (value, expires) =>
-                  setCookie(c, resetCookie, value, {
-                    expires,
-                    secure: true,
-                    httpOnly: true,
-                    path: "/",
-                    sameSite: "Strict",
-                  }),
-                onRefusal,
-              }),
-            requestSocket(c),
-          );
-          if (!changeRequired) return refuseOutside(c, reason);
-          return c.json({ changeRequired });
-        }
-        const changeRequired = await checkTemporaryPassword(deps.db, {
-          email,
-          code: password,
-          keyRing: credentialKeyRing,
-        });
-        if (changeRequired === null)
-          throw new AppError("password.invalid", {}, { reason: "temporary_password_invalid" });
-        return c.json({ changeRequired });
-      }
       const finishAttempt = remote ? undefined : passwordThrottle.begin(email);
       const signIn = async () => {
         const checked = await checkManagerPassword(deps.db, { email }, password);
+        if (!checked.matches && (isResetPassword(password) || /^[0-9]{6}$/.test(password))) {
+          const changeRequired = await checkTemporaryPassword(
+            deps.db,
+            {
+              email,
+              code: password,
+              keyRing: credentialKeyRing,
+              totp,
+              recoveryCode,
+              issueCookie: (value, expires) =>
+                setCookie(c, resetCookie, value, {
+                  expires,
+                  secure: true,
+                  httpOnly: true,
+                  path: "/",
+                  sameSite: "Strict",
+                }),
+              onRefusal,
+            },
+            checked,
+          );
+          return { changeRequired };
+        }
         return withTransaction(deps.db, async (tx) => {
           const input = {
             email,
@@ -168,6 +158,13 @@ export function mountManagementAccountRoutes(
         throw error;
       }
       if (!session) return refuseOutside(c, reason);
+      if ("changeRequired" in session) {
+        // Reset attempts have their own count and must not clear ordinary password failures.
+        finishAttempt?.("error");
+        if (session.changeRequired) return c.json(session);
+        if (remote) return refuseOutside(c, reason);
+        throw new AppError("password.invalid", {}, { reason });
+      }
       finishAttempt?.("success");
       setManagementCookie(c, session.token, secureCookie(c));
       return c.json({ personId: session.personId, offerPasskey: session.offerPasskey });

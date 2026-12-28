@@ -690,7 +690,9 @@ describe("startup zone admission", () => {
       await vi.waitFor(() => expect(smtp.messages).toHaveLength(1), { timeout: 10_000 });
       const message = smtp.messages[0]!.replaceAll(/=\r?\n/g, "");
       expect(message).toContain("UTC");
-      expect(message).toMatch(/(?:Temporary password|Contrase=C3=B1a temporal): [0-9]{6}\b/);
+      expect(message).toMatch(
+        /(?:Temporary password|Contrase=C3=B1a temporal): [2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}\b/,
+      );
       expect(message).not.toContain("/account");
       expect(message).not.toContain("Invalid/Zone");
       noDuties();

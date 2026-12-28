@@ -682,8 +682,8 @@ describe("Management API staff + session routes", () => {
     await app.flushMail();
     expect(sent).toHaveLength(1);
     const code = sent[0]!.code;
-    expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
-    const checked = await submitPassword(app, STAFF_EMAIL, code!);
+    expect(code).toEqual(expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/));
+    const checked = await submitPassword(app, STAFF_EMAIL, code!.toLowerCase().replaceAll("-", ""));
     expect(checked.status).toBe(200);
     expect(await checked.json()).toEqual({ changeRequired: "password_reset" });
     expect(checked.headers.get("set-cookie")).toBeNull();
@@ -768,7 +768,7 @@ describe("Management API staff + session routes", () => {
     expect(sent[1]).toMatchObject({
       purpose: "password_reset",
       email,
-      code: expect.stringMatching(/^\d{6}$/),
+      code: expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/),
     });
     const saved = await complete({
       purpose: "password_reset",
@@ -792,7 +792,7 @@ describe("Management API staff + session routes", () => {
     expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
     await app.flushMail();
     const code = sent[0]!.code!;
-    const wrong = code === "654321" ? "012345" : "654321";
+    const wrong = code === "AAAA-BBBB-CCCC" ? "DDDD-EEEE-FFFF" : "AAAA-BBBB-CCCC";
     for (let attempt = 0; attempt < 5; attempt++) {
       const response = await submitPassword(app, STAFF_EMAIL, wrong);
       expect(response.status).toBe(401);
@@ -808,6 +808,13 @@ describe("Management API staff + session routes", () => {
       error: { code: "account_action.rate_limited", params: {} },
     });
     await login(app, STAFF_EMAIL);
+    for (const password of ["K7MQ-4XPD-9RTW", "12345678"]) {
+      await suite.db
+        .update(persons)
+        .set({ passwordHash: fixturePasswordHash(password) })
+        .where(eq(persons.email, STAFF_EMAIL));
+      await login(app, STAFF_EMAIL, password);
+    }
   });
 
   it("refuses six digits the same way when no temporary password has been sent", async () => {
@@ -3707,7 +3714,9 @@ it("sends a password-reset code for a request on the remote staff site", async (
   await local.settle();
   await local.flushMail();
   expect(sent).toHaveLength(1);
-  expect(sent[0]!.code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+  expect(sent[0]!.code).toEqual(
+    expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/),
+  );
   expect(sent[0]!.actionUrl).toBe("https://staff.example.test");
 });
 

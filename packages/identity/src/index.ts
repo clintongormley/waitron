@@ -155,6 +155,7 @@ export {
   completePinRecoveryByCode,
   checkPinRecoveryCode,
   checkTemporaryPassword,
+  isResetPassword,
   assertRecoveryAttemptAvailable,
   assertPasswordResetAttemptAvailable,
   issueAccountAction,

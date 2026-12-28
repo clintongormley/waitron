@@ -51,7 +51,26 @@ function latestLiveExpiry(nowIso: string, purpose: AccountActionPurpose): string
   return new Date(Date.parse(nowIso) + ACCOUNT_ACTION_TTL_MS[purpose]).toISOString();
 }
 
+function temporaryPassword(): string {
+  const alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  const group = () =>
+    Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join("");
+  return [group(), group(), group()].join("-");
+}
+
+export function isResetPassword(value: string): boolean {
+  return /^[2-9A-HJKMNP-Z]{4}-?[2-9A-HJKMNP-Z]{4}-?[2-9A-HJKMNP-Z]{4}$/i.test(value);
+}
+
+function recoveryInput(code: string, purpose?: RecoveryPurpose): boolean {
+  return (
+    (purpose !== "password_reset" && /^[0-9]{6}$/.test(code)) ||
+    ((purpose === undefined || purpose === "password_reset") && isResetPassword(code))
+  );
+}
+
 function hashCode(key: Buffer, email: string, purpose: string, code: string): string {
+  if (purpose === "password_reset") code = code.replaceAll("-", "").toUpperCase();
   return createHmac("sha256", key)
     .update(`${normalizeEmail(email)}\0${purpose}\0${code}`, "utf8")
     .digest("hex");
@@ -142,7 +161,10 @@ export async function issueAccountAction(
       ),
     );
 
-  const code = String(randomInt(1_000_000)).padStart(6, "0");
+  const code =
+    input.purpose === "password_reset"
+      ? temporaryPassword()
+      : String(randomInt(1_000_000)).padStart(6, "0");
   const expiresAt = latestLiveExpiry(nowIso, input.purpose);
   const codeExpiresAt =
     input.purpose === "invitation"
@@ -403,7 +425,7 @@ async function findRecoveryCode(
   includeRetryAfter = false,
 ) {
   const email = normalizeEmail(input.email);
-  if (!isValidEmail(email) || !/^[0-9]{6}$/.test(input.code)) return null;
+  if (!isValidEmail(email) || !recoveryInput(input.code, purpose)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
   const attemptPurpose = purpose ?? "password_reset";
   const emailDigest = recoveryEmailDigest(email, attemptPurpose);
@@ -500,7 +522,10 @@ async function completeCredentialActionByCode(
 ): Promise<AccountActionCompletion | null> {
   const outside = dashboardAddress() !== null;
   if (outside && (input.purpose === "invitation" || !preparedHash)) return null;
-  if (!outside && (!isValidEmail(normalizeEmail(input.email)) || !/^[0-9]{6}$/.test(input.code)))
+  if (
+    !outside &&
+    (!isValidEmail(normalizeEmail(input.email)) || !recoveryInput(input.code, input.purpose))
+  )
     return null;
   assertPasswordLength(input.password);
   if (input.purpose === "invitation") assertPinLength(input.pin ?? "");
@@ -569,8 +594,9 @@ export function completePasswordResetByCode(
 export async function checkTemporaryPassword(
   db: Database,
   input: ResetInput,
+  checked?: Awaited<ReturnType<typeof checkManagerPassword>>,
 ): Promise<CredentialActionPurpose | null> {
-  await checkManagerPassword(db, { email: input.email }, input.code);
+  if (!checked) await checkManagerPassword(db, { email: input.email }, input.code);
   try {
     const proof = await withTransaction(db, (tx) =>
       dashboardAddress() === null
