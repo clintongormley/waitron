@@ -17,6 +17,7 @@ async function mount(state: string, theme: "light" | "dark") {
   await page.viewport(state === "phone" ? 390 : 1200, 900);
   const wrapper = await mountThemed("<div></div>", theme);
   const screen = document.createElement("dashboard-floor-plans-screen") as FloorPlansScreen;
+  screen.departmentId = state === "no-table-service" ? "deli" : "restaurant";
   screen.api = new VenueServiceApi((async () => {
     if (state === "loading") return new Promise<never>(() => {});
     if (state === "load-failed") throw new Error("offline");
