@@ -196,8 +196,7 @@ export function prepareChange(key: string, result: ChangedOrder) {
   rememberOrder(key, result.number);
   const { wantedAt, menuVersionId } = result.basket;
   saveCollectionValue("collection-time", wantedAt + "|" + menuVersionId);
-  sessionStorage.removeItem("collection-order-key");
-  sessionStorage.removeItem("collection-change:" + key);
+  saveCollectionValue("collection-order-key", key);
 }
 
 export function orderActions({

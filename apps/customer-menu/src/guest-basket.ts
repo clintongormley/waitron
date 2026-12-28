@@ -223,6 +223,11 @@ export class GuestBasket {
     if (this.storageKey && this.#counts.size)
       saveCollectionValue("collection-changed:" + this.storageKey, "1");
     this.#save();
+    const key = collectionValue("collection-order-key");
+    if (key) {
+      sessionStorage.removeItem("collection-change:" + key);
+      sessionStorage.removeItem("collection-order-key");
+    }
   }
   #save(previousKey?: string) {
     this.#lost = [];

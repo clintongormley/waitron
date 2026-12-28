@@ -3478,9 +3478,10 @@ it("merges returned collection dishes into the draft without replacing cuts or s
   expect(customer.shadowRoot!.textContent).toContain("Some dishes are no longer available.");
 });
 
-it.each([false, true])(
-  "changes an emailed order on its evening menu, lost reply %s",
-  async (lost) => {
+it.each(["direct", "lost reply", "reload"])(
+  "changes an emailed order on its evening menu, %s",
+  async (scenario) => {
+    let interrupted = false;
     const { main, order } = collectionCancellation();
     Object.assign(order, { canChange: true });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -3505,6 +3506,11 @@ it.each([false, true])(
           now: { readyAt: order.at, menuVersionId: "lunch" },
           times: [{ at: wantedAt, menuVersionId }],
         });
+      if (url === "/_order/api/menu/evening/en" && scenario === "reload" && !interrupted) {
+        interrupted = true;
+        mountCustomerMenu(document);
+        throw new TypeError("Interrupted");
+      }
       if (url === "/_order/api/menu/evening/en")
         return Response.json({
           menu: {
@@ -3530,7 +3536,7 @@ it.each([false, true])(
       if (url === "/_order/api/cancel") {
         requests.push(String(init?.body));
         order.state = "cancelled";
-        if (lost && requests.length === 1) throw new TypeError("Lost reply");
+        if (scenario === "lost reply" && requests.length === 1) throw new TypeError("Lost reply");
         return Response.json({
           order,
           basket: {
@@ -3561,7 +3567,7 @@ it.each([false, true])(
       .toMatch(/Roast pepper.*×\s+2/s);
     expect(customer().collectionAt).toBe(wantedAt);
     expect(JSON.parse(requests[0]!)).toEqual({ submissionId: expect.any(String), change: true });
-    expect(requests).toEqual(lost ? [requests[0], requests[0]] : [requests[0]]);
+    expect(requests).toEqual(scenario !== "direct" ? [requests[0], requests[0]] : [requests[0]]);
     expect(main.textContent).toContain("Your order 24");
     expect(customer().shadowRoot?.textContent).toContain("Nothing is ordered until you pay.");
     await expect

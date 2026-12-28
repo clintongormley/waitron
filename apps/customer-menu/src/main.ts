@@ -221,7 +221,7 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const currentOrder = collectionValue("collection-order-key");
+      const currentOrder = Array.isArray(refusal) ? null : collectionValue("collection-order-key");
       const key = pending ? null : (previousOrder ?? currentOrder);
       const loading = () =>
         watchFirstRead((stage) => {
