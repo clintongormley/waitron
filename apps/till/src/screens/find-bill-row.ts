@@ -1,5 +1,6 @@
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
-import { css, html, nothing } from "lit";
+import { dotParts, dotPartStyles } from "@waitron/ui/src/dot-parts.js";
+import { css, html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
   foldForSearch,
@@ -203,15 +204,20 @@ export function paymentRow(
       ? fill(label("card_digits"), { last4: p.last4 })
       : label(p.method);
   const unavailable = !p.bill && !p.saleId;
-  const description = [
-    p.abandoned ? label("cancelled") : null,
-    p.state === "received" ? null : t(PAYMENT_STATES[p.state]),
+  const at = new Date(row.issuedAt);
+  const description = dotParts([
+    ...(p.state === "received"
+      ? []
+      : [
+          html`<span data-payment-state=${p.state}
+            >${p.state === "pending" ? html`<wt-icon name="clock" aria-hidden="true"></wt-icon> ` : nothing}${t(PAYMENT_STATES[p.state])}</span
+          >`,
+        ]),
+    ...(p.abandoned ? [label("cancelled")] : []),
     way,
-    Number(p.tip) > 0 ? t("bill_pay.tip") + " " + money(p.tip) : null,
-    p.name,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    ...(Number(p.tip) > 0 ? [t("bill_pay.tip") + " " + money(p.tip)] : []),
+    ...(p.name ? [p.name] : []),
+  ]);
   const part =
     p.total && Number(p.amount) < Number(p.total)
       ? fill(label("of_total"), { total: money(p.total) })
@@ -224,14 +230,14 @@ export function paymentRow(
       );
     emit("find-payment-open", {
       payment: p,
-      found: [place, clockTime(new Date(row.issuedAt), timeZone), p.name]
+      found: [place, earlierDay(at, timeZone) ?? clockTime(at, timeZone), p.name]
         .filter(Boolean)
         .join(" · "),
     });
   };
   return documentRow(
     { ...row, type: mixed ? "payment" : "sale", invoiceNumber: null },
-    { timeZone, disabled: disabled || unavailable, open, part },
+    { timeZone, disabled: disabled || unavailable, unavailable, open, part },
     place,
     money(p.amount),
     description,
@@ -249,10 +255,11 @@ export function documentRow(
     open: () => void;
     reason?: string;
     part?: string | null;
+    unavailable?: boolean;
   },
   where: string,
   shown: unknown,
-  description: string,
+  description: string | TemplateResult[],
   iconName: string | null,
 ) {
   const icon = iconName
@@ -263,6 +270,7 @@ export function documentRow(
     class="sale"
     title=${options.reason ?? nothing}
     data-transaction=${row.transactionId}
+    ?data-unavailable=${options.unavailable}
     ?disabled=${options.disabled}
     @click=${options.open}
   >
@@ -341,6 +349,20 @@ export const findBillRowStyles = css`
     cursor: pointer;
   }
   ${floorZoneMarkStyles}
+  ${dotPartStyles}
+  [data-unavailable] {
+    opacity: var(--wt-opacity-disabled);
+  }
+  .sale:has([data-payment-state]) .amount {
+    font-weight: normal;
+    color: var(--wt-color-text-muted);
+  }
+  [data-payment-state] {
+    color: var(--wt-color-danger);
+  }
+  [data-payment-state="pending"] {
+    color: var(--wt-color-warning);
+  }
   [data-bill] .detail {
     white-space: nowrap;
     overflow: hidden;

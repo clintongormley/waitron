@@ -8,6 +8,7 @@ import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.j
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  tokenColour,
   cleanupWidgets,
   loadPhoneFont,
   menuOpen,
@@ -504,6 +505,8 @@ it("starts with open bills without reading history and switches on typing and cl
 });
 
 it("shows the charged amount, tip and bill total, with a badge only among mixed results", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
   const part = {
     transactionId: "payment:charge",
     issuedAt: transactionRow().issuedAt,
@@ -533,6 +536,11 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
       bill: billRow(),
     },
   };
+  const waiting = {
+    ...failed,
+    transactionId: "waiting",
+    payment: { ...failed.payment, state: "pending" },
+  };
   const discarded = {
     ...failed,
     transactionId: "payment:discarded",
@@ -552,7 +560,7 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
               ...listPage(
                 url.searchParams.get("type") === "open"
                   ? [transactionRow()]
-                  : [part, failed, discarded, missing],
+                  : [part, failed, discarded, missing, waiting],
               ),
               dates: resolvedDates,
             },
@@ -578,6 +586,25 @@ it("shows the charged amount, tip and bill total, with a badge only among mixed 
   const attempt = row(el, failed.transactionId);
   expect(words(attempt)).toContain("No. 198");
   expect(words(attempt)).toContain("Failed");
+  expect.soft(Number(getComputedStyle(row(el, "missing")).opacity)).toBeLessThan(1);
+  expect.soft(getComputedStyle(attempt).opacity).toBe("1");
+  const amount = getComputedStyle(attempt.querySelector("[data-amount]")!);
+  expect.soft(amount.fontWeight).toBe("400");
+  expect.soft(amount.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
+  expect.soft(row(el, "waiting").querySelector('wt-icon[name="clock"]')).not.toBeNull();
+  for (const [button, tone] of [
+    [attempt, "danger"],
+    [row(el, "waiting"), "warning"],
+  ] as const) {
+    const state = button.querySelector("[data-payment-state]");
+    expect
+      .soft(state && getComputedStyle(state).color)
+      .toBe(tokenColour(el.shadowRoot!, `--wt-color-${tone}`));
+  }
+  const receipt = vi.fn();
+  el.addEventListener("find-payment-open", receipt);
+  await userEvent.click(charge());
+  expect.soft(receipt.mock.calls[0]![0].detail.found).toBe("Table 9 · Yesterday · Sam");
   const opened = vi.fn();
   el.addEventListener("find-bill-open", opened);
   await userEvent.click(attempt);
@@ -2311,6 +2338,23 @@ it("chooses Today over the any date that typed words brought", async () => {
   await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
 });
+it("counts one recent match in Spanish with a single digit hour", async () => {
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : { ...listPage([transactionRow()], 1), dates: null, more: true },
+      ),
+    ),
+    "es-ES",
+  );
+  await ready(el);
+  await type(el, "9:15");
+  await vi.waitFor(() =>
+    expect(resultCount(el)).toBe("1 resultado · últimos 1000 pagos y 1000 devoluciones"),
+  );
+});
 it("names the window for a time search within recent payments", async () => {
   const { el } = await mount(
     findBillApi(async (url) =>
@@ -2335,7 +2379,7 @@ it("names the window for a time search within recent payments", async () => {
 });
 it.each([
   ["en-GB", "1,000+ found"],
-  ["es-ES", "1000+ encontradas"],
+  ["es-ES", "1000+ resultados"],
   ["ca-ES", "1.000+ resultats"],
 ])("says in %s that more were found than the box counts", async (language, count) => {
   const { el } = await mount(anyDateWithWords(true), language);

@@ -1004,6 +1004,7 @@ describe("A737 Find a bill page", () => {
         expect(marked[0]!.querySelector("wt-menu-row")).toBe(
           root.querySelectorAll(".closed-history wt-menu-row")[1],
         );
+        expect(marked[0]!.getAttribute("aria-current")).toBe("true");
         expect(getComputedStyle(marked[0]!).outlineStyle).toBe("solid");
         await expect
           .poll(() => marked[0]!.getBoundingClientRect().bottom)

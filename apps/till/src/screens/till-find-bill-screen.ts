@@ -761,7 +761,7 @@ export class TillFindBillScreen extends LitElement {
     return (
       this.uncounted &&
       (this.kind === "any" || this.kind === "refund" || billQuery(this.kind).type === "payments") &&
-      /^\d{2}:\d{2}$/.test(this.search.trim())
+      /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(this.search.trim())
     );
   }
   #resultCount(found: number): string {
@@ -775,7 +775,7 @@ export class TillFindBillScreen extends LitElement {
               : "recent_payments",
         ),
         {
-          n: String(found),
+          found: countText(found, "find_page.found", "find_page.found_one"),
           limit: formatDecimalNumber(1000, currentLocale(), 0),
         },
       );

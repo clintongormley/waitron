@@ -504,12 +504,14 @@ describe("payment rows", () => {
 
 describe("with the list ready", () => {
   it("searches venue minutes either side of a colon time, separately from money and visit matches", async () => {
+    const breakfast = await sale({}, undefined, "2026-10-15T07:15:00.000Z");
     const first = await sale({}, undefined, "2026-10-15T19:05:00.000Z");
     const last = await sale({}, undefined, "2026-10-15T19:25:59.999Z");
     const other = await sale({ total: 2115 }, undefined, "2026-10-15T19:26:00.000Z");
     const refund = await refundOf(other, "2026-10-15T19:12:00.000Z");
     const previous = await sale({}, undefined, "2026-10-14T19:15:00.000Z");
     const { search } = await tillWithList();
+    expect(idsOf(await search("9:15", { type: "all", ...OLD_DAY }))).toEqual([`sale:${breakfast}`]);
     const today = [`sale:${last}`, `refund:${refund}`, `sale:${first}`];
     expect(idsOf(await search("21:15", { type: "all", ...OLD_DAY }))).toEqual(today);
     expect(idsOf(await search("21:15", { type: "all" }))).toEqual([...today, `sale:${previous}`]);

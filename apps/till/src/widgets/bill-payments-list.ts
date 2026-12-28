@@ -463,7 +463,9 @@ export function closedBillHistory(api: TillApi, id: string | undefined, paymentI
                 {
                   payment: (p, _number, summary) =>
                     p.id === paymentId
-                      ? html`<li data-found-payment ${ref(show)}>${summary}</li>`
+                      ? html`<li data-found-payment aria-current="true" ${ref(show)}>
+                          ${summary}
+                        </li>`
                       : html`<li>${summary}</li>`,
                   refund: (_p, _refund, summary) => html`<li>${summary}</li>`,
                 },
