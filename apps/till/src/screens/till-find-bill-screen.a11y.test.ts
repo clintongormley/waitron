@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { DROPDOWN_ICONS } from "@waitron/ui/src/components/wt-combobox.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   billOptions,
   billRow,
@@ -171,9 +171,6 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       await userEvent.fill(field.shadowRoot!.querySelector("input")!, "80.52");
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelectorAll("button[data-transaction] .hl")).toHaveLength(2),
-      );
-      expect(el.shadowRoot!.querySelector("[data-order-label]")!.textContent).toBe(
-        t("find_page.amount_match"),
       );
       await expectNoA11yViolations(host);
     },

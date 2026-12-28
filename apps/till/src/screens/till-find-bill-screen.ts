@@ -830,15 +830,6 @@ export class TillFindBillScreen extends LitElement {
       </div>
     </div>`;
   }
-  #orderLabel(): string {
-    if (this.rows[0] && "type" in this.rows[0] && this.rows[0].amountMatch === "amount")
-      return label("amount_match");
-    if (this.upcoming.length > 0) return label("past");
-    const newestFirst = this.rows.every(
-      (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
-    );
-    return label(newestFirst ? "newest_first" : "best_match");
-  }
   #list(timeZone: string) {
     const error = this.listError;
     const failure =
@@ -862,15 +853,14 @@ export class TillFindBillScreen extends LitElement {
             ${emptyReadMessage(this.kind === "open" && !this.staffId ? t("floor.no_open_bills") : label("none"))}
           </div>`;
     const disabled = this.busy || !this.active;
-    const heading = (text: string) => html`<p class="order" data-order-label>${text}</p>`;
-    const bills = this.rows.length > 0;
-    const coming = this.upcoming.length > 0;
-    return html`${bills ? heading(coming ? label("coming_up") : this.#orderLabel()) : nothing}
+    const heading = (text: string) => html`<p class="order">${text}</p>`;
+    const grouped = this.rows.length > 0 && this.upcoming.length > 0;
+    return html`${grouped ? heading(label("coming_up")) : nothing}
       <div class="retained-transactions">
         ${failure ?? nothing}
         <div
           data-transactions
-          ?data-other-days=${coming || this.rows.some((row) => showsAnotherDay(row, timeZone))}
+          ?data-other-days=${this.upcoming.length > 0 || this.rows.some((row) => showsAnotherDay(row, timeZone))}
         >
           ${repeat(
             this.upcoming,
@@ -882,7 +872,7 @@ export class TillFindBillScreen extends LitElement {
                 open: () => (this.booking = booking.id),
               }),
           )}
-          ${bills && coming ? heading(this.#orderLabel()) : nothing}
+          ${grouped ? heading(label("past")) : nothing}
           ${repeat(
             this.rows,
             (row) => row.transactionId,

@@ -527,7 +527,7 @@ it("names the editable Bills search and its clear action in Basque", async () =>
   expect(field.getAttribute("clear-label")).toBe(t("menu.clear_search", "eu-ES"));
 });
 
-it("opens on open bills, newest first, under a top bar and a search band", async () => {
+it("opens on open bills under a top bar and a search band", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   expect(requests(fetcher).map((url) => Object.fromEntries(url.searchParams))).toEqual([
@@ -548,7 +548,7 @@ it("opens on open bills, newest first, under a top bar and a search band", async
   expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
+  expect(headings(el)).toEqual([]);
 });
 it.each([
   ["yesterday", "Yesterday", "Paid yesterday"],
@@ -2001,10 +2001,9 @@ it("sets the amount alone on a lifted background when the row matched by its amo
   probe.remove();
 });
 it.each([
-  ["", [null], "Newest first"],
-  ["Ana", [null, "amount"], "Newest first"],
-  ["80.52", ["amount", null], "Matching the amount"],
-] as const)("with %j typed, heads the rows %s", async (search, matches, heading) => {
+  ["Ana", [null, "amount"]],
+  ["80.52", ["amount", null]],
+] as const)("shows matches for %j without a sort heading", async (search, matches) => {
   const { el, fetcher } = await mount(
     answering(
       matches.map((amountMatch, index) =>
@@ -2013,14 +2012,13 @@ it.each([
     ),
   );
   await ready(el);
-  if (search) {
-    await type(el, search);
-    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
-    await ready(el);
-  }
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe(heading);
+  await type(el, search);
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(shownIds(el)).toEqual(["sale-0", "sale-1"]);
+  expect(headings(el)).toEqual([]);
 });
-it("says Best match first when a number typed puts an older sale above a newer one", async () => {
+it("keeps an older number match first without a sort heading", async () => {
   const { el, fetcher } = await mount(
     answering([
       transactionRow({ transactionId: "yesterday", issuedAt: "2026-10-14T20:58:00.000Z" }),
@@ -2031,7 +2029,8 @@ it("says Best match first when a number typed puts an older sale above a newer o
   await type(el, "1187");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Best match first");
+  expect(shownIds(el)).toEqual(["yesterday", "today"]);
+  expect(headings(el)).toEqual([]);
 });
 const dateChip = (el: Screen) => words(daysMenu(el).querySelector('[slot="trigger"]'));
 const anyDateWithWords = (more?: true) =>
@@ -4798,12 +4797,12 @@ it("shows bookings with no bill found, with neither a heading nor the empty mess
   expect(topBar(el).subtitle).toBe("1 found");
 });
 
-it("keeps Matching the amount over the bills when bookings are found too", async () => {
+it("keeps amount matches under Past when bookings are found too", async () => {
   const { el } = await searched(() => ({
     rows: [transactionRow({ amountMatch: "amount" })],
     upcoming: [upcomingBooking()],
   }));
-  expect(headings(el)).toEqual(["Coming up", "Matching the amount"]);
+  expect(headings(el)).toEqual(["Coming up", "Past"]);
 });
 
 it("keeps the bookings on Show more, and drops them with the next search", async () => {
@@ -4817,7 +4816,8 @@ it("keeps the bookings on Show more, and drops them with the next search", async
   await vi.waitFor(() => expect(shown(el)).toHaveLength(2));
   expect(bookingRows(el)).toHaveLength(1);
   await type(el, "ruiz");
-  await vi.waitFor(() => expect(headings(el)).toEqual(["Newest first"]));
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(["sale-1"]));
+  expect(headings(el)).toEqual([]);
   expect(bookingRows(el)).toHaveLength(0);
 });
 
