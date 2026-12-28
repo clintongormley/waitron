@@ -79,7 +79,7 @@ describe("Change customer's refusals", () => {
     };
     const { screen, api } = await mount(changeView({ delivery: choice }));
     api.changeCustomer.mockRejectedValue(
-      refused("sale.reissue_not_admitted", { reason: "already_moved" }),
+      refused("sale.reissue_not_admitted", { reason: "is_advance" }),
     );
     await fill(screen, "taxId", OTHER_TAX_ID);
     await fill(screen, "legalName", "Other Catering SL");
@@ -88,7 +88,7 @@ describe("Change customer's refusals", () => {
     expect(changeLine(screen)).toContain("issues a new invoice to this customer");
     expect(way()).toContain("New invoice: printed on A4");
     await press(screen, api);
-    expect(invoiceMessage(screen)).toBe(t("customer_change.already_moved"));
+    expect(invoiceMessage(screen)).toBe(t("customer_change.is_advance"));
     expect(changeLine(screen)).toBe("");
     expect(way()).toBe("");
     await fill(screen, "taxId", ACME.taxId);
@@ -105,7 +105,7 @@ describe("Change customer's refusals", () => {
     };
     const { screen, api } = await mount(changeView({ delivery: choice }));
     api.changeCustomer.mockRejectedValue(
-      refused("sale.reissue_not_admitted", { reason: "already_moved" }),
+      refused("sale.reissue_not_admitted", { reason: "is_advance" }),
     );
     await fill(screen, "taxId", OTHER_TAX_ID);
     await fill(screen, "legalName", "Other Catering SL");
@@ -116,7 +116,7 @@ describe("Change customer's refusals", () => {
 
     await fill(screen, "legalName", "Third Catering SL");
 
-    expect(invoiceMessage(screen)).toBe(t("customer_change.already_moved"));
+    expect(invoiceMessage(screen)).toBe(t("customer_change.is_advance"));
     expect(changeLine(screen)).toBe("");
     expect(way()).toBe("");
   });

@@ -70,6 +70,7 @@ export class CustomerChange {
     const request = {
       submissionId: this.submissionId,
       recipient,
+      latestNumber: this.view.latestNumber,
       ...(this.view.reopened && { reopened: true as const }),
       ...(this.override !== null && { override: this.override }),
     };

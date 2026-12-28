@@ -14,8 +14,6 @@ import { definitelyRefused } from "./write-answer.js";
 const MOVE_REFUSALS: Record<string, () => string> = {
   advance_taken_off: () => t("customer_change.advance_taken_off"),
   is_advance: () => t("customer_change.is_advance"),
-  already_moved: () => t("customer_change.already_moved"),
-  unanswered: () => codeMessage("customer_change.unanswered"),
   correction_open: () => codeMessage("customer_change.give_back_open"),
   refund_pending: () => codeMessage("invoice_correction.refund_pending"),
 };

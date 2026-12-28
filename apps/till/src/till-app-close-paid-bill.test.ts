@@ -1612,9 +1612,8 @@ describe("the customer box of a reopened bill", () => {
   const CORRECTED_INVOICE = ["Print corrected invoice", "Email corrected invoice"];
   const RECEIPT = { fullInvoice: false };
   const NEW = { ...RECEIPT, files: "new" as const };
-  const movedBefore = { code: "sale.reissue_not_admitted", reason: "already_moved" };
-  const ALREADY_MOVED =
-    "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.";
+  const isAdvance = { code: "sale.reissue_not_admitted", reason: "is_advance" };
+  const IS_ADVANCE = "This invoice is an advance payment, so it cannot go to another customer.";
   const FAILED = "Request unsuccessful, please try again.";
   const gone = { code: "sale.reissue_not_admitted", reason: "already_reissued" };
 
@@ -1975,7 +1974,7 @@ describe("the customer box of a reopened bill", () => {
     ["the read is refused", {}, inFlight, codeMessage("order.payment_in_flight")],
     ["the box does not answer", {}, lostAnswer, "The box did not answer."],
     ["its history is unsound", { offered: false, refusal: unsound }, null, FAILED],
-    ["the invoice moved before", { offered: false, refusal: movedBefore }, null, ALREADY_MOVED],
+    ["the invoice is an advance", { offered: false, refusal: isAdvance }, null, IS_ADVANCE],
     ["another till closed it", { reopened: undefined }, null, "Someone else changed this bill."],
   ])("says why on the red line, opening nothing, when %s", async (_, view, error, said) => {
     const readCustomerChange = vi.fn(async () => {
@@ -2036,7 +2035,7 @@ describe("the customer box of a reopened bill", () => {
 
   it.each([
     [lostAnswer, "The box did not answer."],
-    [movedBefore, ALREADY_MOVED],
+    [isAdvance, IS_ADVANCE],
   ])("says in Pay why the customer could not be read", async (error, said) => {
     const { el, api } = await openPay({});
     api.getFindBill.mockRejectedValueOnce(error);

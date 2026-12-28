@@ -31,6 +31,8 @@ export interface CustomerChangeView {
 export interface CustomerChangeRequest {
   submissionId: string;
   recipient: InvoiceRecipient;
+  /** The read's `latestNumber`: the box refuses the change once the invoice has another. */
+  latestNumber: string;
   correctiveDelivery?: PressedCorrectiveDelivery;
   /** The read said the bill was reopened: the box refuses the change once it no longer is. */
   reopened?: true;
