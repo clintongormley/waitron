@@ -868,7 +868,7 @@ export const en = {
   "cloud.billing_business_change":
     "This restaurant’s plan in Waitron Cloud still belongs to another business.",
   "cloud.permission_denied": "This Waitron Cloud account has no active owner.",
-  "cloud.backup_settings_missing": "The backup settings are missing in Waitron Cloud.",
+  "cloud.backup_settings_missing": "Waitron Cloud cannot store this restaurant’s backups.",
   "cloud.try_again": "Try again",
   "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
   "cloud.replacement_request": "Request reconnection",
@@ -6436,7 +6436,7 @@ export const es: Record<StringKey, string> = {
     "El plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
   "cloud.permission_denied": "Esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
   "cloud.backup_settings_missing":
-    "Falta la configuración de las copias de seguridad en Waitron Cloud.",
+    "Waitron Cloud no puede guardar las copias de seguridad de este restaurante.",
   "cloud.try_again": "Reintentar",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",

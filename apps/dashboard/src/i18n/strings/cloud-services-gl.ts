@@ -8,7 +8,7 @@ export const galicianCloudServices = {
     "O plan deste restaurante en Waitron Cloud aínda pertence a outra empresa.",
   "cloud.permission_denied": "Esta conta de Waitron Cloud non ten ningún propietario activo.",
   "cloud.backup_settings_missing":
-    "Falta a configuración das copias de seguridade en Waitron Cloud.",
+    "Waitron Cloud non pode gardar as copias de seguridade deste restaurante.",
   "cloud.try_again": "Téntao de novo",
   "cloud.replacement_intro": "Volve conectar este servidor restaurado co seu restaurante en Cloud.",
   "cloud.replacement_request": "Solicita a reconexión",

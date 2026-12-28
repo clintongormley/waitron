@@ -7,7 +7,8 @@ export const basqueCloudServices = {
   "cloud.billing_business_change":
     "Jatetxe honen Waitron Cloudeko plana beste enpresa batena da oraindik.",
   "cloud.permission_denied": "Waitron Cloudeko kontu honek ez du jabe aktiborik.",
-  "cloud.backup_settings_missing": "Waitron Clouden babeskopien ezarpenak falta dira.",
+  "cloud.backup_settings_missing":
+    "Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak.",
   "cloud.try_again": "Saiatu berriro",
   "cloud.replacement_intro":
     "Konektatu berriro leheneratutako Waitron zerbitzari hau Clouden duen jatetxera.",

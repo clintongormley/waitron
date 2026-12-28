@@ -9,7 +9,7 @@ export const catalanCloudAndEmail = {
     "El pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.",
   "cloud.permission_denied": "Aquest compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
-    "Falta la configuració de les còpies de seguretat a Waitron Cloud.",
+    "Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.replacement_intro":
     "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
@@ -318,7 +318,7 @@ export const valencianCloudAndEmail = {
     "El pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.",
   "cloud.permission_denied": "Este compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
-    "Falta la configuració de les còpies de seguretat a Waitron Cloud.",
+    "Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",

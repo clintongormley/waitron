@@ -378,10 +378,15 @@ it.each(["billing_business_change", "permission_denied", "backup_settings_missin
     const f = await fixture();
     const accountUrl = "https://cloud.example.test/account";
     f.show({ automaticGoLive, accountUrl });
-    await expect.poll(() => f.find("#cloud-account")?.getAttribute("href")).toBe(accountUrl);
-    expect(f.el.shadowRoot?.textContent).toContain(t(`cloud.${automaticGoLive}`));
-    expect(f.find("#cloud-account")?.localName).toBe("wt-button");
-    expect(f.find("#cloud-account")?.getAttribute("target")).toBe("_blank");
+    await expect.poll(() => f.el.shadowRoot?.textContent).toContain(t(`cloud.${automaticGoLive}`));
+    const account = f.find("#cloud-account");
+    if (automaticGoLive === "backup_settings_missing") {
+      expect(account).toBeNull();
+    } else {
+      expect(account?.getAttribute("href")).toBe(accountUrl);
+      expect(account?.localName).toBe("wt-button");
+      expect(account?.getAttribute("target")).toBe("_blank");
+    }
     expect(f.el.shadowRoot?.textContent).toContain(t("cloud.sales_continue"));
     expect(f.find("#restart, #confirm")).toBeNull();
     f.answerService(async () => Response.json({ ...waiting, state: "complete" }));

@@ -102,13 +102,17 @@ export function automaticSwitch(
         restart
           ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
           : html`${button("retry-switch", t("cloud.try_again"), () => api.refreshCloudConnection())}
-              <wt-button
-                id="cloud-account"
-                variant="secondary"
-                href=${s.accountUrl!}
-                target="_blank"
-                >${t("suggestions.open_cloud")}</wt-button
-              >`
+            ${
+              reason === "backup_settings_missing"
+                ? nothing
+                : html`<wt-button
+                    id="cloud-account"
+                    variant="secondary"
+                    href=${s.accountUrl!}
+                    target="_blank"
+                    >${t("suggestions.open_cloud")}</wt-button
+                  >`
+            }`
       }
     </div>
   </div>`;
