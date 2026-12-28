@@ -228,6 +228,37 @@ files:
 - apps/server/src/guide/*/staff.md
 ```
 
+### 3b · Dashboard buttons and settings
+
+The watcher split this work from part 3 on 28 Dec 2026 at 15:28 and kept Hand over unchanged at 15:48. Check that Remove and Will not return send nothing when a confirmation is missing. Check the first press in printer setup and Wi-Fi, and distinguish cleared settings from malformed values. Name the Scheduled backup weekday group Days.
+
+```
+Land-check:
+product: 110-170
+tests: 220-330
+files:
+- docs/superpowers/plans/2026-12-28-a2565-empty-required.md
+- apps/dashboard/src/screens/backup-screen*.ts
+- apps/dashboard/src/screens/box-wifi-dialog*.ts
+- apps/dashboard/src/screens/business-day-start-editor*.ts
+- apps/dashboard/src/screens/email-settings-panel*.ts
+- apps/dashboard/src/screens/legal-name-dialog*.ts
+- apps/dashboard/src/screens/other-card-machines-panel*.ts
+- apps/dashboard/src/screens/printers-screen*.ts
+- apps/dashboard/src/screens/registered-address-dialog*.ts
+- apps/dashboard/src/screens/servers-screen*.ts
+- apps/dashboard/src/screens/upgrade-settings-dialog*.ts
+- apps/dashboard/src/screens/venue-details-panel*.ts
+- apps/dashboard/src/screens/venue-payments-panel*.ts
+- apps/dashboard/src/widgets/attendance-export-dialog*.ts
+- apps/dashboard/src/widgets/email-settings-form*.ts
+- apps/dashboard/src/widgets/printer-add-purpose*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/box-status*.ts
+- apps/dashboard/src/i18n/strings/card-readers*.ts
+- apps/dashboard/src/i18n/strings/venue-settings*.ts
+```
+
 ### 4 · Dashboard products, menus and purchases
 
 ```
