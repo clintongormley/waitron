@@ -177,15 +177,25 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(dialog.shadowRoot!.querySelector('[name="certificate-kind"]')).toBeNull();
   });
 
-  it("keeps Save quiet and disabled until a file is chosen", async () => {
-    const { dialog, install } = await open({});
+  it("marks the missing file on Save after typing only a passphrase", async () => {
+    const { dialog, install, request } = await open({});
     expect(save(dialog).disabled).toBe(true);
     expect(save(dialog).variant).toBe("secondary");
     expect(text(save(dialog))).toBe("Save");
     await type(dialog, "secret");
+    expect(save(dialog).disabled).toBe(false);
+    expect(save(dialog).variant).toBe("primary");
+    request.mockClear();
+    await press(dialog);
+    const file = fileField(dialog);
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(file));
+    expect(file.error).toBe(EMPTY_REQUIRED);
+    expect(file.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    expect(file.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(save(dialog).disabled).toBe(true);
-    expect(save(dialog).variant).toBe("secondary");
+    expect(request).not.toHaveBeenCalled();
     await choose(dialog, certificate());
+    expect(file.error).toBe("");
     expect(save(dialog).disabled).toBe(false);
     expect(save(dialog).variant).toBe("primary");
     expect(install).not.toHaveBeenCalled();
