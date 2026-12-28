@@ -757,7 +757,7 @@ Liquida cada compte per separat. El tiquet rectificatiu s’emet quan tanques el
 Si mantens tots els càrrecs, tria **Tanca la taula**.
 
 Si lleves l’últim plat, s’obri **Devolució** amb tot l’import pagat.
-Si no s’ha pagat res, la comanda buida es tanca de seguida.
+Després de la devolució, tria **Tanca la taula** quan se’n vagen els clients.
 
 ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a llevar un plat et cal **Cobra pagaments**.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.

@@ -1934,7 +1934,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
-  it("Giving the money back closes a cancelled-to-empty bill and its table, without an invoice", async () => {
+  it("Giving the money back closes a cancelled-to-empty bill but leaves the table seated, without an invoice", async () => {
     const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
     expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
@@ -1951,8 +1951,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
       json: { balance: { status: "settled", received: "0.00" } },
     });
     expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
-      { state: "closed" },
+      { state: "open" },
     ]);
+    expect(await finish()).toMatchObject({ status: 200 });
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
@@ -2092,7 +2093,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await paymentOf(paymentId)).toEqual({ applied: "0.00", tip: "5.00" });
     expect(await invoicesOf(billId)).toEqual([]);
     expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
-      { state: "closed" },
+      { state: "open" },
     ]);
   });
 

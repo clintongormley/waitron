@@ -5307,9 +5307,9 @@ export class TillApp extends TillStartup {
     );
   }
 
-  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<boolean> {
+  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const billId = this.activeTabId;
-    if (billId === undefined) return false;
+    if (billId === undefined) return;
     const visit = this.#orderVisit;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     this.overpaidBusy = true;
@@ -5332,7 +5332,6 @@ export class TillApp extends TillStartup {
     if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
     if (!this.#tableChecks.hasLeftOrder(billId, visit))
       await this.#tableReads.rereadAmounts(billId, visit, kept);
-    return kept?.status === "settled";
   }
 
   async #onCounterKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
@@ -6340,7 +6339,7 @@ export class TillApp extends TillStartup {
         @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
-        @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#finishTable.keepFromBill(event.detail)}
+        @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}

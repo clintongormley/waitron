@@ -15,8 +15,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import {
   billPayments,
-  guestTableOrders,
-  partyTables,
   deviceProfiles,
   devices,
   lineServiceCancellations,
@@ -924,80 +922,45 @@ describe("the public cancellation read and command", () => {
     expect(await frozen()).toEqual(before);
   });
 
-  it.each(["copy", "phone"])(
-    "leaves the table open for a waiting %s after the last unpaid sent dish",
-    async (waiting) => {
+  it.each(["groups", "finish"])(
+    "lets staff replace the wrong first dish or finish the seated table: %s",
+    async (action) => {
       const p = await fixture("fire");
       expect((await post(p, await bodyFor(p))).status).toBe(200);
       const last = { ...p, parent: p.water };
-      const submissionId = randomUUID();
-      if (waiting === "copy") {
-        await venue.db
-          .update(workingOrders)
-          .set({ beforeRestore: true })
-          .where(eq(workingOrders.id, p.billId));
-      } else {
-        const [seat] = await venue.db
-          .select()
-          .from(partyTables)
-          .where(eq(partyTables.partyId, p.partyId));
-        const tableId = seat!.tableId;
-        const phoneId = randomUUID();
-        const previous = { dishes: 1, cents: 300 };
-        const pending = {
-          visit: {
-            tableId,
-            phoneId,
-            partyId: p.partyId,
-            generation: 1,
-            openedAt: Date.now(),
-            joinCount: 1,
-            departureNumber: 0,
-          },
-          body: {},
-          partyId: p.partyId,
-          details: {
-            arrivedAt: new Date().toISOString(),
-            reasons: [],
-            previous,
-            guests: null,
-            allergies: null,
-            lines: [],
-          },
-        };
-        await venue.db
-          .insert(guestTableOrders)
-          .values({ tableId, phoneId, submissionId, ...previous, pending });
-      }
-      const answer = await post(last, await bodyFor(last, { quantity: "1" }));
+      const body = await bodyFor(last, { quantity: "1" });
+      const answer = await post(last, body);
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       const after = await frozen();
-      if (waiting === "copy")
-        expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("open");
-      else {
-        const [order] = await venue.db
-          .select()
-          .from(guestTableOrders)
-          .where(eq(guestTableOrders.submissionId, submissionId));
-        expect(order!.pending).not.toBeNull();
-      }
-      expect(after.parties.find((row) => row.id === p.partyId)?.state).toBe("open");
+      expect(after.sales.filter((sale) => sale.workingOrderId === p.billId)).toEqual([]);
+      expect(await post(last, body)).toEqual(answer);
+      const party = after.parties.find((row) => row.id === p.partyId)!;
+      const edit = await readBillEditState(venue.db, p.billId);
+      const result = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/parties/${p.partyId}/${action}`,
+        {
+          expectedPartyRevision: party.revision,
+          ...(action === "finish"
+            ? { expectedEdits: [edit] }
+            : {
+                expectedEdit: edit,
+                submissionId: randomUUID(),
+                groups: [
+                  { lines: [{ menuItemId: venue.item("Water"), quantity: "1" }], release: "fire" },
+                ],
+              }),
+        },
+      );
+      expect(result.status, JSON.stringify(result.json)).toBe(200);
+      expect(party.state).toBe("open");
+      if (action === "groups") expect(await rowsOf(venue, p.billId)).toHaveLength(1);
+      else
+        expect((await frozen()).parties.find((row) => row.id === p.partyId)?.state).toBe("closed");
     },
   );
-
-  it("closes the empty table without a sale when the last unpaid sent dish comes off", async () => {
-    const p = await fixture("fire");
-    expect((await post(p, await bodyFor(p))).status).toBe(200);
-    const last = { ...p, parent: p.water };
-    const body = await bodyFor(last, { quantity: "1" });
-    const answer = await post(last, body);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const after = await frozen();
-    expect(after.bills.find((bill) => bill.id === p.billId)?.status).toBe("abandoned");
-    expect(after.parties.find((party) => party.id === p.partyId)?.state).toBe("closed");
-    expect(after.sales.filter((sale) => sale.workingOrderId === p.billId)).toEqual([]);
-    expect(await post(last, body)).toEqual(answer);
-  });
 
   it("cancels an unpaid dish once and replays after its bill row has gone", async () => {
     const p = await fixture();

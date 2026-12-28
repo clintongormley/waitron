@@ -824,7 +824,7 @@ Liquida cada conta por separado. O tícket rectificativo emítese ao pechar a co
 Se mantés todos os cargos, escolle **Pecha a mesa**.
 
 Se retiras o último prato, ábrese **Devolución** con todo o importe pagado.
-Se non se pagou nada, o pedido baleiro péchase no momento.
+Despois da devolución, escolle **Pecha a mesa** cando marchen os clientes.
 
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para retirar un prato precisas **Cobra pagamentos**.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.

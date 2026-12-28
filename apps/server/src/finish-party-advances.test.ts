@@ -437,8 +437,8 @@ describe("Finish with a dish never served", () => {
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(bills.keptAndDeclared(billId)).toEqual({ kept, declared: kept });
     expect(await corrections(billId)).toEqual(filed);
-    if (unserved.length < DISHES.length)
-      expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    expect(tableOf(partyId)).toBe("open");
+    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
     expect(tableOf(partyId)).toBe("closed");
     expect(await bills.integrityIssues()).toEqual([]);
   });
@@ -879,8 +879,8 @@ describe("a refund of a booking's payment", () => {
       ]);
       expect(await drawers()).toBe(drawersBefore + 1);
       expect(fiscalRecordCount(venue())).toBe(filed);
-      if (dishes.some((dish: string) => dish !== dishes[0]))
-        expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+      expect(tableOf(partyId)).toBe("open");
+      expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
       expect(tableOf(partyId)).toBe("closed");
       expect(await bills.integrityIssues()).toEqual([]);
     },

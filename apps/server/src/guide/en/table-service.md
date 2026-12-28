@@ -747,8 +747,8 @@ If the guests paid too much, choose **Refund** or keep the difference as a tip w
 Settle each bill separately. The corrected receipt is issued when you close the bill.
 If you leave every charge on the bill, choose **Finish table**.
 
-If you remove the last dish, **Refund** opens for the whole amount paid. An empty order
-with nothing paid closes straight away.
+If you remove the last dish, **Refund** opens for the whole amount paid. After the refund,
+choose **Finish table** when the guests leave.
 
 ✕ (**Close**) leaves the table open. To take a dish off today's receipt,
 you need **Take payments**. For an earlier business day, you need **Issue corrective receipts and invoices**

@@ -777,7 +777,7 @@ Liquida cada cuenta por separado. El ticket corregido se emite al cerrar la cuen
 Si mantienes todos los cargos, elige **Cerrar mesa**.
 
 Si quitas el último plato, se abre **Devolución** con todo el importe pagado.
-Si no se ha pagado nada, el pedido vacío se cierra al momento.
+Después de la devolución, elige **Cerrar mesa** cuando se vayan los clientes.
 
 ✕ (**Cerrar**) deja la mesa abierta. Para quitar un plato del ticket de hoy, necesitas **Cobrar pagos**. Si el ticket es de un día de trabajo anterior, necesitas **Emitir tickets y facturas rectificativos** en su lugar. Si cocina ya ha empezado el plato, también necesitas **Aprobar descuentos**. Si te falta algún permiso, una persona que tenga todos los que te faltan introduce su PIN.
 

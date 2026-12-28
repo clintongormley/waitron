@@ -4,7 +4,7 @@ import {
   preparePaidGuestOrder,
   holdGuestCharge,
 } from "./guest-pay-first-settlement.js";
-import { finishEmptyTable, settleEmptyBill } from "./settle-empty-bill.js";
+import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
   requireTillSettlement,
@@ -465,7 +465,6 @@ async function issueOrSettleWhenFullyPaid(
 
   if (found.ready.emptyAt !== undefined) {
     await settleEmptyBill(tx, workingOrderId, found.ready.emptyAt, paid, deps.log);
-    await finishEmptyTable(tx, workingOrderId, operatorId);
     return { invoice: null, figures };
   }
 
@@ -658,11 +657,7 @@ export async function issueIfFullyPaid(
     | "refundCompletedAt"
   > = {},
 ): Promise<TillSaleResult | null> {
-  const result = await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options);
-  const settledAt = options.keptAt ?? options.refundCompletedAt;
-  if (result.closedReopened && settledAt !== undefined)
-    await finishEmptyTable(tx, workingOrderId, operatorId);
-  return result.invoice;
+  return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;
 }
 export async function issueHeldBill(
   tx: Transaction,

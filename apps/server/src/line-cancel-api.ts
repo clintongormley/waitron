@@ -33,7 +33,7 @@ import { invalid } from "./bill-allocation.js";
 import { billsHoldingMoney } from "./bill-payment-rows.js";
 import { hasStoredLines } from "./stored-order-lines.js";
 import { hasInvoice } from "./sent-order-open.js";
-import { abandonBill, finishEmptyTable } from "./settle-empty-bill.js";
+import { abandonBill } from "./settle-empty-bill.js";
 import { afterStaffChange } from "./after-staff-change.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -42,7 +42,8 @@ import { readLineCancellations } from "./line-service-state.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import type { Logger } from "./logger.js";
 import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
-import { partyRevision } from "./parties.js";
+import { partyFamily, partyRevision } from "./parties.js";
+import { readFamilyBills } from "./party-close.js";
 import {
   freeItemRefund,
   freeItemsLeft,
@@ -84,7 +85,7 @@ export async function admittedSession(
 export async function cancelCompletingBill<T>(
   tx: Transaction,
   deps: {
-    operatorId: string;
+    partyId: string | null;
     fiscal: Parameters<typeof afterStaffChange>[1];
     cfg: Parameters<typeof afterStaffChange>[2];
   },
@@ -101,8 +102,12 @@ export async function cancelCompletingBill<T>(
     ) {
       const edit = await readBillEditState(tx, billId);
       if (edit.draftId === null && edit.editorId === null) {
+        // Staff can replace the wrong first dish on the same bill without reseating the table.
+        if (deps.partyId !== null) {
+          const bills = await readFamilyBills(tx, await partyFamily(tx, deps.partyId));
+          if (!bills.some((b) => b.id !== billId && b.status === "open")) return null;
+        }
         await abandonBill(tx, billId);
-        await finishEmptyTable(tx, billId, deps.operatorId);
       }
     }
     return null;
@@ -418,7 +423,7 @@ export function mountLineCancelApi(
                 : undefined;
             return cancelCompletingBill(
               tx,
-              { fiscal, cfg, operatorId: session.personId },
+              { fiscal, cfg, partyId: counter ? null : id },
               (completeAdjustment) =>
                 cancelItem(
                   tx,

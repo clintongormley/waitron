@@ -513,7 +513,7 @@ describe("finishing paid food service", () => {
       const receipts = (jobs: typeof after.jobs) =>
         jobs.filter((job) => job.saleId !== null || job.printerId === printer.id);
       expect(receipts(after.jobs)).toEqual(receipts(before.jobs));
-      expect(after.party[0]?.state).toBe("closed");
+      expect(after.party[0]?.state).toBe("open");
       const deliveries = await venue.db.select().from(invoiceDeliveries);
       expect(deliveries.filter((row) => row.saleId === filed[0]!.id)).toHaveLength(1);
 
@@ -702,7 +702,7 @@ describe("finishing paid food service", () => {
     }
   });
 
-  it("finishes joined tables only when the last emptied bill settles", async () => {
+  it("keeps joined tables seated after the last emptied bill settles", async () => {
     await letTheTillPrintReceipts(venue);
     const p = await fixture();
     const other = await fixture();
@@ -724,7 +724,7 @@ describe("finishing paid food service", () => {
     );
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     expect((await snapshot(other)).bill[0]?.status).toBe("settled");
-    expect((await snapshot(p)).party[0]?.state).toBe("closed");
+    expect((await snapshot(p)).party[0]?.state).toBe("open");
   });
 
   it("cancels paid dishes from every merged party bill without reassigning filed money", async () => {
@@ -2084,7 +2084,7 @@ describe("Removing a charge at Finish reopens the paid bill", () => {
       if (shape === "grouped") expect(after.lines).toHaveLength(0);
       else expect(after.lines.map((line) => line.lineTotal)).toEqual([0, 0, 0]);
       expect(after.bill[0]).toMatchObject({ status: "settled" });
-      expect(after.party[0]?.state).toBe("closed");
+      expect(after.party[0]?.state).toBe("open");
     },
   );
 

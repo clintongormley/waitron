@@ -4316,7 +4316,7 @@ describe("till-app: a bill paid more than it comes to", () => {
   });
 
   it.each(["last bill", "unread orders", "another bill due", "free dish left"])(
-    "Keep as tip checks the table before finishing: %s",
+    "Keep as tip leaves the table seated: %s",
     async (scenario) => {
       let kept = false;
       const finishTable = vi.fn().mockResolvedValue(undefined);
@@ -4364,13 +4364,8 @@ describe("till-app: a bill paid more than it comes to", () => {
       order.shadowRoot!.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
       await flush(el, 8);
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
-      if (scenario !== "last bill") {
-        expect(order.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
-        expect(finishTable).not.toHaveBeenCalled();
-        return;
-      }
-      expect(finishTable).toHaveBeenCalledOnce();
-      expect(finishTable.mock.calls[0]![0]).toBe("v1");
+      expect(order.shadowRoot!.querySelector("[data-overpaid]")).toBeNull();
+      expect(finishTable).not.toHaveBeenCalled();
     },
   );
 

@@ -1,4 +1,3 @@
-import { hasRemainingDish } from "../state/sent-panel.js";
 import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
@@ -6,7 +5,6 @@ import { serveAtFinish } from "./serve-at-finish.js";
 import { dishRefund, finishWaitsOn, menuPricing } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
-import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
@@ -69,7 +67,7 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   requestLeave(proceed: () => void | Promise<void>): void;
   switchBill(billId: string): Promise<void>;
   refund(excess: string, options?: { finish?: true; most?: string }): Promise<true | void>;
-  keepTip(ask: KeepAsTipAsk): Promise<boolean>;
+  keepTip(ask: KeepAsTipAsk): Promise<void>;
   rereadParty(): Promise<boolean>;
   finishCurrent(composition: BillComposition): boolean;
   billComposition(billIds: string[]): BillComposition | null;
@@ -178,26 +176,6 @@ export class FinishTable {
     this.#finishOpening?.controller.abort();
     this.#finishOpening = undefined;
     this.host.finishingTable = null;
-  }
-
-  async keepFromBill(ask: KeepAsTipAsk): Promise<void> {
-    const asked = this.host.billComposition([]);
-    if (!(await this.host.keepTip(ask))) return;
-    const screen = this.host.renderRoot.querySelector("till-table-order-screen");
-    if (
-      screen &&
-      asked &&
-      this.host.finishCurrent(asked) &&
-      this.host.orderShowing() &&
-      this.host.readError() === undefined &&
-      this.host.partyBills.some(
-        (bill) => bill.workingOrderId === asked.billId && bill.status === "settled",
-      ) &&
-      paidTableFoot(screen, screen.draftStore ?? null) &&
-      screen.currentOrders &&
-      !hasRemainingDish(screen.currentOrders)
-    )
-      await this.onFinishTable();
   }
 
   async onFinishTable(): Promise<void> {
