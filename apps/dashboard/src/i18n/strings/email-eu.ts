@@ -79,6 +79,7 @@ export const basqueEmail = {
   "email.daily_report.hint": `Itxiera automatikoaren ondoren, mezuak eguneko guztizkoak eta «${basqueSignInAndShell["nav.sales"]}» ataleko txosten osorako esteka erakusten ditu.`,
   "email.daily_report.enabled": "Bidali eguneroko txostena posta elektronikoz",
   "email.daily_report.recipients": "Hartzaileak",
+  "email.daily_report.nobody": "Inork ezin du eguneroko txostena jaso.",
   "email.daily_report.stale": "Ezarpen hauek beste nonbait aldatu dira.",
   "email.settings.guide": "Posta konfiguratzeko laguntza",
   "email.settings.remove_help": "Zer gertatzen den posta-zerbitzaria kentzean",

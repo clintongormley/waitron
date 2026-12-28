@@ -81,6 +81,10 @@ it("lets a report manager opt in and pick a recipient before saving", async () =
   expect(save().disabled).toBe(true);
   toggle("[data-test=daily-report-enabled]");
   await form.updateComplete;
+  expect(save().disabled).toBe(false);
+  save().click();
+  await form.updateComplete;
+  expect(client.saveDailyReportSettings).not.toHaveBeenCalled();
   expect(save().disabled).toBe(true);
   toggle("[data-test=daily-report-recipient]");
   await form.updateComplete;

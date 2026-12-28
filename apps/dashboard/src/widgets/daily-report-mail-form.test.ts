@@ -268,3 +268,14 @@ it.each([
     });
   },
 );
+
+it("explains an empty recipient list before Save and prevents enabling delivery", async () => {
+  const el = await mount({
+    getDailyReportSettings: async () => view({ enabled: false, recipients: [], recipientIds: [] }),
+  });
+  await vi.waitFor(() => expect(save(el)).toBeTruthy());
+  await flip(el, q(el, "[data-test=daily-report-enabled]")!, true);
+  expect(el.shadowRoot!.textContent).toContain("Nobody can receive the daily report.");
+  expect(q(el, "legend")).toBeNull();
+  expect(save(el).disabled).toBe(true);
+});

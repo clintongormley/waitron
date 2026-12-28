@@ -134,6 +134,7 @@ export class DailyReportMailForm extends LitElement {
     if (!draft || this.saving || saveActionState(this.#scope).unchanged) return;
     this.attempted = true;
     if (draft.enabled && draft.recipientIds.length === 0) {
+      if (!this.recipients.length) return;
       await this.updateComplete;
       const group = this.renderRoot.querySelector("fieldset")!;
       const first = group.querySelector("wt-switch")?.shadowRoot?.querySelector("input");
@@ -160,6 +161,7 @@ export class DailyReportMailForm extends LitElement {
     const draft = this.draft;
     const save = saveActionState(this.#scope);
     const needsRecipient = this.attempted && draft?.enabled && draft.recipientIds.length === 0;
+    const nobody = draft?.enabled && !this.recipients.length;
     const message =
       this.error === "settings.out_of_date"
         ? t("email.daily_report.stale")
@@ -180,7 +182,7 @@ export class DailyReportMailForm extends LitElement {
                 @wt-change=${(event: CustomEvent<{ checked: boolean }>) => this.#edit({ enabled: event.detail.checked })}
               ></wt-switch>
               ${
-                draft.enabled
+                draft.enabled && !nobody
                   ? html`
                       <fieldset tabindex="-1" aria-invalid=${needsRecipient ? "true" : nothing}>
                         <legend>
@@ -210,11 +212,12 @@ export class DailyReportMailForm extends LitElement {
                     `
                   : nothing
               }
+              ${nobody ? html`<p>${t("email.daily_report.nobody")}</p>` : nothing}
               <wt-form-actions .error=${message}>
                 <wt-button
                   data-test="daily-report-save"
-                  variant=${needsRecipient ? "secondary" : save.variant}
-                  .disabled=${save.unchanged || this.saving || !!needsRecipient}
+                  variant=${nobody || needsRecipient ? "secondary" : save.variant}
+                  .disabled=${save.unchanged || this.saving || !!nobody || !!needsRecipient}
                   @click=${() => void this.#save()}
                   >${t("action.save")}</wt-button
                 >
