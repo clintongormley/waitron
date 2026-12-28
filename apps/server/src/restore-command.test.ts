@@ -1425,7 +1425,8 @@ describe("waitron-restore restore, the venue folder", () => {
       release.mockClear();
       await writeFile(join(stateDir, found), JSON.stringify(swap));
       expect(await run(), found).toBe(1);
-      expect(out.at(-1)).toBe("restore failed: go_live.swap_unfinished");
+      const words = "the change between Preparation and Live has not finished on this box";
+      expect(out.at(-1)).toBe(`restore failed: ${words}`);
       expect(restore).toHaveBeenCalledOnce();
       expect(release).toHaveBeenCalledOnce();
       await rm(join(stateDir, found));

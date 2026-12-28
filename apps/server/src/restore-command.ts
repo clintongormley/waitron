@@ -433,7 +433,8 @@ async function resolveRestoreTarget(
   const venueDir = venueDirOf(deps.env, stateDir);
   const setupRefusal = (error: unknown) =>
     deps.out(
-      error instanceof AppError && error.code === "restore.request_waiting"
+      error instanceof AppError &&
+        ["restore.request_waiting", "go_live.swap_unfinished"].includes(error.code)
         ? sharedRefusal(error)
         : error instanceof AppError
           ? `restore failed: ${error.code}`
@@ -557,6 +558,8 @@ function sharedRefusal(err: unknown): string {
     const id = err.params.successorNodeId;
     return `restore failed: another box may have taken over. Restoring this backup loses all later work. This restore requires confirmation that ${id ? `the replacement box ${id}` : "any replacement box"} is switched off for good (${CONFIRM_SUCCESSOR_GONE}) and a recovery operation (WAITRON_RECOVERY_OPERATION_FILE) authorised with the master key.`;
   }
+  if (err.code === "go_live.swap_unfinished")
+    return "restore failed: the change between Preparation and Live has not finished on this box";
   if (err.code === "restore.request_waiting")
     return "restore failed: restore.request_waiting — a restore saved from the setup page is still waiting and this command changed nothing; start the server to run that restore. If it cannot finish, use Retry a normal boot or choose Throw this restore away on the HTTPS recovery page, using an administrator password from the selected backup; after discarding it, run this command again";
   // The series check could not confirm the box's time (`clockRefusal` in fiscal-verifactu's `hour-clock.ts`, and `hour-selection.ts`'s own refusals).

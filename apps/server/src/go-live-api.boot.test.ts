@@ -407,8 +407,7 @@ it("sells nothing on live for what a till still holds from practice", LONG, asyn
   let before = "";
   await served(async () => {
     before = await opened();
-    // Its answer never reached the till.
-    expect(await send(before, ...kept[0]!)).toEqual(TAKEN);
+    expect(await send(before, ...kept[0]!)).toEqual(TAKEN); // The till never got the answer.
     await press("saved");
   });
   await live(async () => {
