@@ -251,6 +251,7 @@ export function renderBillRefunding(view: {
   const overpaid = open.live
     ? {
         payments: liveRefundPayments(open.live.balance),
+        onBill: open.live.balance.payments,
         destinations: offers?.length ? offers : undefined,
         excess: excess ?? "0.00",
       }

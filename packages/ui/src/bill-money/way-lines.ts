@@ -1,12 +1,13 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
+import { dotPartStyles } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 
 interface WayRow {
   id: string;
   name: string;
-  detail?: string;
+  detail?: TemplateResult | string;
   most?: string;
   field?: TemplateResult;
   reason?: string;
@@ -54,7 +55,7 @@ export function refundChoices<T extends RefundOffer>(
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
-    detail?: (offer: T) => string;
+    detail?: (offer: T) => TemplateResult | string;
     reason: (code: string) => string;
   },
 ) {
@@ -93,6 +94,7 @@ export function wayLines(
   const field = (row: WayRow) => row.field ?? (row.id === "cash" ? afterCash : nothing);
   if (rows.length === 1 && !rows[0]!.reason)
     return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>
+      ${rows[0]!.detail ? html`<p data-way-detail>${rows[0]!.detail}</p>` : nothing}
       ${field(rows[0]!)}`;
   return html`<fieldset
     class="choice"
@@ -125,6 +127,11 @@ export function wayLines(
 
 /** For rows whose detail says whose money it is. Put it after {@link wayLinesStyles}. */
 export const refundWayStyles = css`
+  ${dotPartStyles}
+  [data-way-detail] {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
+  }
   [data-how] wt-choice-tile::part(detail) {
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-md);

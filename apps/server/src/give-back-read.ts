@@ -124,6 +124,8 @@ export interface GiveBackView {
     pending: boolean;
     workingOrderId: string;
     held: Decimal;
+    /** A payment with its own receipt holds some of `overpaid`. */
+    inAdvances: boolean;
     overpaid: Decimal;
     destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
   };
@@ -525,6 +527,7 @@ async function closedOverpaidCents(
     billExtra: {
       workingOrderId: bill.id,
       held: centsToDecimal(decimalToCents(ownOverpaid(balance)) - overpaid),
+      inAdvances,
       overpaid: pending ? balance.overpaid : refundableOverpaid(balance),
       pending,
       destinations: balance.refundDestinations?.overpaid ?? [],

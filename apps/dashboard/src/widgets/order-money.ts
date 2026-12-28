@@ -213,7 +213,7 @@ export function cardFields(
     choose: (offer) => {
       if (offer !== selected) change({ ...value, paymentId: key(offer) });
     },
-    detail: ui.whoseMoney(offers, payments, locale, asked),
+    detail: ui.whoseMoney(payments, locale, asked),
     reason: codeMessage,
   });
   const { field } = ui.amountField({

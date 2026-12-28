@@ -321,6 +321,7 @@ export const galicianCorrections = {
   "give_back.uw_card_waiting":
     "Unha devolución anterior á tarxeta deste tícket segue pendente de resposta. Non se enviou nada.",
   "give_back.uw_cash_given": "Entrégalle {amount} en efectivo ao cliente.",
+  "give_back.cash_given": "Entrega {amount} en efectivo.",
   "give_back.uw_cash_check": "Comproba que o cliente recibiu {amount} en efectivo.",
   "give_back.uw_close": "Pecha",
   "give_back.uw_finish": "Remata",

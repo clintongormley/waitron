@@ -583,6 +583,7 @@ it("opens a closed bill at all it is overpaid, offering all of it", async () => 
   const giveBack = `/api/transactions/${await receipts.ownSale(bill)}/give-back`;
   const { billExtra } = (await send(app, cookie, "GET", giveBack)).json;
   expect(billExtra).toMatchObject({ held: "3.00", overpaid: "12.00" });
+  expect(billExtra).toMatchObject({ inAdvances: true });
   expect(await keep("12.00")).toMatchObject({ json: { code: "bill.below_advances" } });
   ok(await keep("8.00"));
   const opened = await onAdvance.balance(bill);

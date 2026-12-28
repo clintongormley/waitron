@@ -170,7 +170,7 @@ export function billExtraRow(
   const total = formatMoney(bill.overpaid, currentLocale());
   const extra = subtractDecimal(decimal(bill.overpaid), decimal(bill.held));
   const detail =
-    positive(bill.held) && positive(extra)
+    !bill.inAdvances && positive(bill.held) && positive(extra)
       ? fill(t("give_back.day_close"), {
           total,
           held: formatMoney(bill.held, currentLocale()),

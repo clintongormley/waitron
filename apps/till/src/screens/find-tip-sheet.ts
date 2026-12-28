@@ -13,6 +13,7 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   EMPTY_REQUIRED,
   formMessage,
+  payerAmounts,
   payoutParts,
   refundableOverpaid,
   refundFooter,
@@ -52,7 +53,7 @@ import type { LitElement } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import {
-  cashToHandOver,
+  cashForPayers,
   refundedHeading,
   refundedLines,
   refundResult,
@@ -86,6 +87,8 @@ type TipPayout = {
   right?: RefundRight;
   paymentId: string;
   amount: string;
+  /** Whose money it is, kept when one request covers several payments. */
+  from: ReturnType<typeof payoutParts<BillBalance["payments"][number]>>;
   cashInstead: boolean;
   manual: boolean;
   cash: boolean;
@@ -111,6 +114,7 @@ function payouts(
     right: refundNeed(payment, cash, !overpaid, outside),
     paymentId: payment.id,
     amount,
+    from: [{ payment, amount }],
     cashInstead: cash && payment.method === "card",
     manual: offer.method === "card" && payment.entry === "manual",
   }));
@@ -121,7 +125,7 @@ export class TipRefund {
   approval?: { people: StaffMember[]; error?: ApproverRefusal };
   terminal?: { confirmed: boolean; attempted: boolean };
   #parts: TipPayout[] = [];
-  #given: (GivenBack & { replayed: boolean })[] = [];
+  #given: (GivenBack & Pick<TipPayout, "from"> & { replayed: boolean })[] = [];
   readonly drawer: RefundDrawer;
   choice?: RefundDestination;
   choose(offer?: RefundDestination) {
@@ -159,9 +163,16 @@ export class TipRefund {
     const cash = (replayed: boolean) => {
       const parts = this.#given.filter((p) => p.way === "cash" && p.replayed === replayed);
       return parts.length
-        ? [cashToHandOver(sumOf(parts.map((part) => part.amount)), replayed)]
+        ? cashForPayers(
+            parts.flatMap(({ from }) => from),
+            replayed,
+          )
         : [];
     };
+    const outside = payerAmounts(
+      this.#given.flatMap(({ way, from }) => (way === "outside_waitron" ? from : [])),
+      currentLocale(),
+    );
     return {
       ...title,
       heading: waiting
@@ -177,7 +188,7 @@ export class TipRefund {
               amount: formatMoney(this.#parts[0]!.amount, currentLocale()),
             }),
           ]
-        : [],
+        : [outside ? html`<p>${outside}</p>` : nothing],
     };
   }
   constructor(
@@ -380,7 +391,13 @@ export class TipRefund {
     const source = this.#parts[0]?.cash ? this.drawer.request : {};
     const split = (source.drawer || this.#parts[0]?.outside) && this.choice?.shares;
     if (split)
-      this.#parts = [{ ...this.#parts[0]!, amount: sumOf(this.#parts.map((p) => p.amount)) }];
+      this.#parts = [
+        {
+          ...this.#parts[0]!,
+          amount: sumOf(this.#parts.map((p) => p.amount)),
+          from: this.#parts.flatMap((p) => p.from),
+        },
+      ];
     for (const { part, submission: keyed } of refundSubmissions(
       this.bill,
       this.#parts,
@@ -432,6 +449,7 @@ export class TipRefund {
         if (source.drawer) rememberRefundDrawer(source.drawer);
         this.#given.push({
           amount: part.amount,
+          from: part.from,
           way: part.cash
             ? "cash"
             : part.outside

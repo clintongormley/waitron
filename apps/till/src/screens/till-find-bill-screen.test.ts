@@ -4079,7 +4079,7 @@ it.each([
     "names two people's money and opens outside Waitron for a booking's payment",
     [booking, { ...booking, payer: "Berta" }],
     [offer("cash", "5.00", { shares: both }), offer("outside_waitron", "2.00", byCard)],
-    ["Cash 5 Paid by Acme SL · Berta", "*Outside Waitron 2 Paid by Berta"],
+    ["Cash 5 Acme SL €3.00 · Berta €2.00", "*Outside Waitron 2 Paid by Berta"],
   ],
   [
     "greys Cash for a card on a device with no drawer",
@@ -4101,10 +4101,10 @@ it.each([
     ["*Cash 5", "Outside Waitron 5"],
   ],
   [
-    "says nothing of money that is that customer's own",
+    "names the booking's customer when only that customer's money is left",
     [{}, booking],
     ["cash", "outside_waitron"].map((method) => offer(method, "5.00", byCard)),
-    ["Cash 5", "*Outside Waitron 5"],
+    ["Cash 5 Paid by Acme SL", "*Outside Waitron 5 Paid by Acme SL"],
     "Acme SL · Terrace 4",
   ],
 ])("the Refund method step %s", async (_, payments, destinations, expected, tableName?: string) => {
@@ -4160,6 +4160,62 @@ it.each([
   pastEarlyPress();
   refund().click();
   await vi.waitFor(() => expect(amountField(sheet())?.value).toBe("5.00"));
+});
+
+const toEach = [
+  { paymentId: "cash", amount: "3.00" },
+  { paymentId: "card", amount: "2.00" },
+];
+const eachNamed = "Guests €3.00 · Acme SL €2.00";
+it.each([
+  ["cash, a request for each", "cash", null, "", ["Give €5.00 in cash.", eachNamed]],
+  ["cash from a drawer, one request", "cash", [bar], "", ["Give €5.00 in cash.", eachNamed]],
+  [
+    "cash the box had already paid",
+    "cash",
+    [bar],
+    "",
+    ["Check that the customer has their €5.00 in cash.", eachNamed],
+  ],
+  ["one payer's part", "cash", [bar], "3", ["Give the customer €3.00 in cash."]],
+  ["outside Waitron", "outside_waitron", null, "", ["Acme SL €2.00 · Guests €3.00"]],
+] as const)("ends a refund on a bill two people paid: %s", async (how, method, from, key, said) => {
+  const shares = method === "cash" ? toEach : [...toEach].reverse();
+  const answer = () => json({ refund: { state: "completed" }, replayed: how.includes("already") });
+  const drawers = from && [...from];
+  const { sheet, refund } = await refundKeptTip(method, toEach, answer, true, drawers, "", {
+    payments: [{}, booking],
+    destinations: [
+      offer(method, "5.00", { shares }),
+      offer("card", "2.00", { paymentId: "card", available: false }),
+    ],
+  });
+  if (from) {
+    const drawer = () => sheet().querySelector("wt-combobox[name=drawer]");
+    await vi.waitFor(() => expect(drawer()).toBeTruthy());
+    drawer()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  }
+  if (key) {
+    const pad = sheet().querySelector("till-numeric-pad")!.shadowRoot!;
+    await userEvent.click(pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!);
+    await vi.waitFor(() => expect(amountField(sheet())!.value).toBe(key));
+  }
+  pastEarlyPress();
+  await userEvent.click(key ? sheet().querySelector("[data-refund-continue]")! : refund());
+  if (!key) {
+    const approval = () =>
+      (sheet().getRootNode() as ShadowRoot).querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(approval()).toBeTruthy());
+    approval()!.dispatchEvent(
+      new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+    );
+  }
+  await vi.waitFor(() => expect(sheet().querySelector("[data-completed]")).toBeTruthy());
+  const lines = [...sheet().querySelectorAll("[slot=breakdown] p")];
+  expect(lines.map(words)).toEqual(said);
+  expect(lines.map((line) => line.className)).toEqual(
+    said.map(() => (method === "cash" ? "now" : "")),
+  );
 });
 
 it("refunds the second of two cards when that is the one tapped", async () => {
