@@ -1,11 +1,11 @@
-import { mapLook, TAB_KINDS } from "../state/floor-look.js";
+import { latenessJob, mapLook, TAB_KINDS } from "../state/floor-look.js";
 import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row.js";
-import { readyToHandOver } from "../state/counter-ready.js";
+import { counterPreparationAlert, readyToHandOver } from "../state/counter-ready.js";
 import type { BillSnapshot } from "./find-bill-open.js";
 import { html, nothing } from "lit";
 import { addDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { OpenRow } from "../api/find-bill-types.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { documentRow, placeName, rowTime } from "./find-bill-row.js";
 
 const orderNumber = (number: number) =>
@@ -58,7 +58,8 @@ export function openRow(
   const place = b.tables.join(", ") || orderNumber(b.orderNumber);
   const guest = b.copiedCollection?.name ?? b.partyName ?? b.label;
   const members = b.partyId ? snapshot?.tables.filter((t) => t.party?.id === b.partyId) : undefined;
-  const look = members?.length ? mapLook(members, Date.now()) : null;
+  const now = Date.now();
+  const look = members?.length ? mapLook(members, now) : null;
   const job = look?.job;
   const order = !b.partyId ? snapshot?.orders.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
@@ -70,10 +71,19 @@ export function openRow(
       return html`<span data-mark=${look?.top && TAB_KINDS.has(look.top) ? look.top : nothing}
         >${[job.text, job.time].filter(Boolean).join(" ")}</span
       >`;
-    if (ready) return t("find_page.ready");
+    if (ready) {
+      const label = t("find_page.ready");
+      return order.readyAt ? label + " " + elapsedAgo(Date.parse(order.readyAt), now) : label;
+    }
     if (b.unsent) return html`<span data-mark="not-sent">${t("floor.job_not_sent")}</span>`;
     if (b.partyId) return t("floor.nothing_needed");
-    return t(b.orderStatus === "open" ? "find_page.held" : "counter.floor_preparing");
+    if (b.orderStatus === "open") return t("find_page.held");
+    const alert = counterPreparationAlert(order?.preparationTiming, now);
+    if (alert && order?.sentAt) {
+      const late = latenessJob(alert, Date.parse(order.sentAt), now);
+      return html`<span data-mark=${alert}>${late.text} ${late.time}</span>`;
+    }
+    return t("counter.floor_preparing");
   }
   function openBill() {
     const direct =

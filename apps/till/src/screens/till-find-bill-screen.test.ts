@@ -328,6 +328,7 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
           ...heldSummary,
           unplaced: true,
           sentAt: heldSummary.openedAt,
+          readyAt: new Date(Date.now() - 150_000).toISOString(),
           items: [{ name: "Coffee", quantity: "1" }],
         },
       ],
@@ -341,7 +342,7 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
     .soft(getComputedStyle(buttons[1]!.querySelector(".detail")!).textOverflow)
     .toBe("ellipsis");
   expect(words(buttons[1])).toContain("Coffee");
-  expect(words(buttons[1])).toContain(t("counter.floor_ready"));
+  expect(words(buttons[1])).toContain(t("counter.floor_ready") + " 2 min ago");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   buttons[1]!.click();
@@ -350,6 +351,27 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
     zoneId: "zone-1",
     ready: true,
   });
+});
+
+it("marks late and forgotten counter orders by time since sending", async () => {
+  const now = Date.now();
+  const orders = [now + 60_000, now - 60_000].map((forgottenAt, index) => ({
+    ...heldSummary,
+    id: String(index),
+    counts: { ...heldSummary.counts, waiting: 1 },
+    sentAt: new Date(now - 750_000).toISOString(),
+    preparationTiming: { overdueAt: now - 120_000, forgottenAt },
+  }));
+  const rows = orders.map(({ id }) =>
+    billRow({ workingOrderId: id, orderStatus: "placed", tables: [] }),
+  );
+  const { el } = await mount(findBillApi(async () => json(openPage(rows))));
+  Object.assign(el, { snapshot: { tables: [], orders } });
+  const [late, forgotten] = await ready(el);
+  expect.soft(late!.querySelector('[data-mark="overdue"]')?.textContent).toBe("Late 12 min");
+  expect
+    .soft(forgotten!.querySelector('[data-mark="forgotten"]')?.textContent)
+    .toBe("Forgotten 12 min");
 });
 
 it("labels single counter orders in Spanish", async () => {
