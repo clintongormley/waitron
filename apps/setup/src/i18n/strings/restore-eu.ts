@@ -161,5 +161,4 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.heading": "IFZ berria",
   "config_preview.new.copy": "Titular edo enpresa berri bat. Haren datuak sartuko dituzu.",
   "config_preview.back": "Atzera",
-  "fiscal_test.certificate_not_accepted": "AEATk ez du ziurtagiri hau onartu.",
 };

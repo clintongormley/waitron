@@ -155,5 +155,4 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.heading": "NIF novo",
   "config_preview.new.copy": "Un novo titular ou empresa. Introducirás os seus datos.",
   "config_preview.back": "Volve",
-  "fiscal_test.certificate_not_accepted": "A AEAT non aceptou este certificado.",
 };

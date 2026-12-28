@@ -24,7 +24,8 @@ import { loadConfig } from "../config.js";
 import { currentDiskKeyId, writeDiskRoot } from "../disk-root.js";
 import { createGoLiveKeep } from "../go-live-keep.js";
 import type { BuiltLive } from "../go-live-build.js";
-import { createGoLive, type GoLiveKeep } from "../go-live.js";
+import { readDetails } from "../go-live-refusals.js";
+import { createGoLive, type GoLiveDeps, type GoLiveKeep } from "../go-live.js";
 import type { EntryDeps } from "../node-entry-deps.js";
 import { runEntry } from "../node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "../recovery-state.js";
@@ -161,7 +162,7 @@ export async function goLive(
   };
   const nothing = async () => {};
   const keep = createGoLiveKeep({ stateDir, venueDir: join(stateDir, "venue") }, () => {});
-  const run = createGoLive({
+  const deps: GoLiveDeps = {
     ...{ practice, practiceNodeId: nodeId, environment: {}, build: "test", log: () => {} },
     baseEnv: env,
     ...{ ring: loadKeyRing(await boxEnv()), config: await config(), turns: createTurns() },
@@ -173,8 +174,10 @@ export async function goLive(
     writeDiskMasterKey: (...asked) =>
       host.writeDiskMasterKey(...asked).then(() => at("after the disk slot")),
     wait: async (ms) => (clock.advance(ms), at("during the wait")),
-  }).run(
-    { personId, sessionId: randomUUID(), venue, aeatCert: CERTIFICATE },
+  };
+  const before = await readDetails(deps);
+  const run = createGoLive(deps).run(
+    { before, personId, sessionId: randomUUID(), aeatCert: CERTIFICATE },
     { ...keep, save: async (built) => (at("after the check"), save(keep, built, practice)) },
   );
   const live = await run

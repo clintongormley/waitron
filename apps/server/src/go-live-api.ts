@@ -10,7 +10,7 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
-import type { GoLiveRequest } from "./go-live-build.js";
+import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
@@ -34,17 +34,21 @@ const run = createErrorBoundary(
   "go_live.failed",
 );
 
-/** A certificate or a mail server left out is the one practice has saved. */
-async function parseDetails(raw: unknown): Promise<Omit<GoLiveRequest, "personId" | "sessionId">> {
-  const { venue: typed, aeatCert, email } = asObject(raw, "body");
-  const venue = parseVenueDetails(typed);
+/** A certificate or a mail server left out are the ones practice has saved. */
+async function parseDetails(
+  raw: unknown,
+  look: ServerGoLive["look"],
+): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
+  const { aeatCert, email } = asObject(raw, "body");
+  const before = await look();
+  const venue = parseVenueDetails(before.venue);
   const { provisioningSecret } = checkVenueDetails(venue, "live");
   if (aeatCert !== undefined) {
     if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
     await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
   }
   if (email !== undefined) parseEmailSettings(asObject(email, "email"));
-  return { venue, aeatCert, email };
+  return { before, aeatCert, email };
 }
 
 export function mountGoLiveApi(
@@ -74,7 +78,7 @@ export function mountGoLiveApi(
       const noCode = { allowRecoveryCode: false };
       const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, noCode);
       // Room for the largest certificate, in base64.
-      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024));
+      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024), goLive.look);
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);

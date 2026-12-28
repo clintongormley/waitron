@@ -11,22 +11,24 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-file-input.js";
-import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   codeMessage,
   codeOf,
-  currentLocale,
   subscribeLocale,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
 import type { AeatCertificateClient, CertificateCardView, InstallAnswerView } from "./client.js";
-import { certificatePasswordVisibility, t, type AeatCertificateKey } from "./strings.js";
+import { t, type AeatCertificateKey } from "./strings.js";
 import { calendarDay } from "./dates.js";
 import { exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
-import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
+import {
+  CertificateFields,
+  type CertificateDraft,
+  type CertificateField,
+  type CertificateRefusal,
+} from "./certificate-fields.js";
 
 import "./certificate-diagnosis.js";
 import type { DiagnosisCandidate } from "./certificate-diagnosis-state.js";
@@ -39,11 +41,8 @@ const VAULT_MAY_HAVE_CHANGED = new Set([
   "server.internal",
 ]);
 
-type Draft = { file: File | null; passphrase: string };
-type Field = "file" | "passphrase";
-type Refusal = { field?: Field; message: string };
-
-const same = (a: Draft, b: Draft) => a.file === b.file && a.passphrase === b.passphrase;
+const same = (a: CertificateDraft, b: CertificateDraft) =>
+  a.file === b.file && a.passphrase === b.passphrase;
 
 const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   unavailable: "aeat_certificate.refused.unavailable",
@@ -65,22 +64,13 @@ const REFUSAL_KEYS: Record<string, AeatCertificateKey> = {
   check_failed: "aeat_certificate.refused.check_failed",
 };
 
-function refusalOf(answer: InstallAnswerView): Refusal {
+function refusalOf(answer: InstallAnswerView): CertificateRefusal {
   const details = { ...answer.details };
   if (typeof details.date === "string") details.date = calendarDay(details.date);
   const key = Object.hasOwn(REFUSAL_KEYS, answer.reason)
     ? REFUSAL_KEYS[answer.reason]!
     : "aeat_certificate.refused.check_failed";
   return { field: answer.field, message: t(key, details) };
-}
-
-async function base64Of(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  for (let at = 0; at < bytes.length; at += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  }
-  return btoa(binary);
 }
 
 /**
@@ -113,45 +103,41 @@ export class AeatCertificateDialog extends LitElement {
   #diagnosisCandidate: DiagnosisCandidate | null = null;
   #sourceGeneration = 0;
   #unsubscribeAccount?: () => void;
-  @state() private draft: Draft = { file: null, passphrase: "" };
+  readonly #fields = new CertificateFields();
   private readonly feedback = new FormFeedback(this);
   @state() private busy = false;
-  @state() private refusal?: Refusal;
-  #scope?: DraftScope<Draft>;
+  @state() private refusal?: CertificateRefusal;
+  #scope?: DraftScope<CertificateDraft>;
   #leave?: LeaveCoordinator;
   #unsubscribeLocale?: () => void;
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.#unsubscribeLocale = subscribeLocale(() => this.requestUpdate());
-    this.draft = { file: null, passphrase: "" };
+    this.#fields.clear();
     const { scope, coordinator } = draftScopeFor(this, {
       id: this,
-      current: () => ({ ...this.draft }),
+      current: () => ({ ...this.#fields.draft }),
       snapshot: (value) => ({ ...value }),
       equal: same,
       restore: (value) => {
-        this.draft = { ...value };
+        this.#fields.draft = { ...value };
+        this.requestUpdate();
       },
     });
     this.#scope = scope;
     this.#leave = coordinator;
-    scope.commit({ ...this.draft });
+    scope.commit({ ...this.#fields.draft });
     let generation = this.permissionContinuation?.snapshot().accountGeneration;
     this.#unsubscribeAccount = this.permissionContinuation?.subscribe((snapshot) => {
       if (snapshot.accountGeneration === generation) return;
       generation = snapshot.accountGeneration;
       this.#sourceGeneration++;
       this.#diagnosisCandidate = null;
-      this.draft = { file: null, passphrase: "" };
-      this.shadowRoot
-        ?.querySelector<HTMLElementTagNameMap["wt-input"]>(
-          'wt-input[name="certificate-passphrase"]',
-        )
-        ?.maskPassword();
+      this.#fields.clear();
       this.refusal = undefined;
       this.feedback.reset();
-      this.#scope?.commit({ ...this.draft });
+      this.#scope?.commit({ ...this.#fields.draft });
       this.requestUpdate();
     });
   }
@@ -161,73 +147,56 @@ export class AeatCertificateDialog extends LitElement {
     this.#unsubscribeLocale?.();
     this.#unsubscribeAccount?.();
     this.#diagnosisCandidate = null;
-    this.draft = { file: null, passphrase: "" };
+    this.#fields.clear();
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
     super.disconnectedCallback();
   }
 
-  #check(field: Field): string {
-    if (field === "file") {
-      return this.draft.file !== null && this.draft.file.size > CERTIFICATE_MAX_BYTES
-        ? t("aeat_certificate.refused.too_large")
-        : "";
-    }
-    return this.draft.passphrase === "" ? t("aeat_certificate.dialog.passphrase_required") : "";
-  }
-
-  #fieldError(field: Field): string {
-    const own = this.feedback.attempted ? this.#check(field) : "";
-    return own || (this.refusal?.field === field ? this.refusal.message : "");
-  }
-
-  get #failsOwnChecks(): boolean {
-    return this.#check("file") !== "" || this.#check("passphrase") !== "";
-  }
-
   #bottom(): string {
     return this.refusal?.field === undefined ? (this.refusal?.message ?? "") : "";
   }
 
-  #change(next: Partial<Draft>, field?: Field): void {
-    if (field !== undefined && this.refusal?.field === field) this.refusal = undefined;
+  #changed(field: CertificateField): void {
+    if (this.refusal?.field === field) this.refusal = undefined;
     this.#sourceGeneration++;
-    this.draft = { ...this.draft, ...next };
-    if (this.diagnosing)
-      this.#diagnosisCandidate = this.draft.file
-        ? { ...this.draft, file: this.draft.file, sourceGeneration: this.#sourceGeneration }
-        : null;
+    if (this.diagnosing) this.#diagnosisCandidate = this.#candidate();
     this.#scope?.changed();
+    this.requestUpdate();
+  }
+
+  #candidate(): DiagnosisCandidate | null {
+    const { file, passphrase } = this.#fields.draft;
+    return file ? { file, passphrase, sourceGeneration: this.#sourceGeneration } : null;
   }
 
   async #save(): Promise<void> {
     if (
       this.busy ||
       this.diagnosing ||
-      this.draft.file === null ||
+      this.#fields.draft.file === null ||
       saveActionState(this.#scope).unchanged
     )
       return;
     this.feedback.press();
     this.refusal = undefined;
-    if (this.#failsOwnChecks) {
+    if (this.#fields.failsOwnChecks) {
       void this.feedback.focus(this.shadowRoot!);
       return;
     }
     const generation = this.#sourceGeneration;
-    const submitted = { ...this.draft };
+    const submitted = { ...this.#fields.draft };
     this.busy = true;
     let answer: InstallAnswerView;
     try {
-      const pfxBase64 = await base64Of(submitted.file!);
+      const certificate = await this.#fields.value();
       if (!this.isConnected || generation !== this.#sourceGeneration) {
         this.busy = false;
         return;
       }
       answer = await this.client.install({
-        pfxBase64,
-        passphrase: submitted.passphrase,
+        ...certificate!,
         expectedRevision: this.revision,
       });
     } catch (error) {
@@ -268,31 +237,9 @@ export class AeatCertificateDialog extends LitElement {
     return this.isConnected && outcome === "proceeded";
   };
 
-  #passphrase(): TemplateResult {
-    const error = this.#fieldError("passphrase");
-    return html`<wt-input
-      name="certificate-passphrase"
-      label=${t("aeat_certificate.dialog.passphrase_label")}
-      type="password"
-      .passwordVisibility=${certificatePasswordVisibility()}
-      autocomplete="off"
-      required
-      .value=${this.draft.passphrase}
-      .error=${error}
-      ?invalid=${error !== ""}
-      ?disabled=${this.busy || this.diagnosing}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        this.#change({ passphrase: event.detail.value }, "passphrase");
-      }}
-    >
-    </wt-input>`;
-  }
-
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
-    const noFile = this.draft.file === null;
-    const fileError = this.#fieldError("file");
+    const noFile = this.#fields.draft.file === null;
     return html`<wt-dialog
       open
       heading=${t("aeat_certificate.dialog.title")}
@@ -305,28 +252,13 @@ export class AeatCertificateDialog extends LitElement {
     >
       <div class="form">
         <p data-test="certificate-intro">${t("aeat_certificate.dialog.intro")}</p>
-        <wt-file-input
-          name="certificate-file"
-          .locale=${currentLocale()}
-          accept=".pfx,.p12"
-          label=${t("aeat_certificate.dialog.file_label")}
-          required
-          .files=${this.draft.file === null ? [] : [this.draft.file]}
-          .copy=${{
-            drop: t("aeat_certificate.dialog.file_drop"),
-            choose: t("aeat_certificate.dialog.file_choose"),
-            replace: t("aeat_certificate.dialog.file_replace"),
-            previewAlt: t("aeat_certificate.dialog.file_preview"),
-          }}
-          .error=${fileError}
-          ?invalid=${fileError !== ""}
-          ?disabled=${this.busy || this.diagnosing}
-          @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-            event.stopPropagation();
-            this.#change({ file: event.detail.files[0] ?? null }, "file");
-          }}
-        ></wt-file-input>
-        ${this.#passphrase()} ${exportGuidesView()}
+        ${this.#fields.render({
+          busy: this.busy || this.diagnosing,
+          pressed: this.feedback.attempted,
+          refusal: this.refusal,
+          changed: (field) => this.#changed(field),
+        })}
+        ${exportGuidesView()}
         ${
           this.refusal
             ? html`<wt-button
@@ -334,13 +266,7 @@ export class AeatCertificateDialog extends LitElement {
                 variant="secondary"
                 ?disabled=${this.busy || this.diagnosing}
                 @click=${() => {
-                  this.#diagnosisCandidate = this.draft.file
-                    ? {
-                        ...this.draft,
-                        file: this.draft.file,
-                        sourceGeneration: this.#sourceGeneration,
-                      }
-                    : null;
+                  this.#diagnosisCandidate = this.#candidate();
                   this.diagnosing = true;
                 }}
                 >${t("aeat_certificate.diagnosis.title")}</wt-button
@@ -365,7 +291,7 @@ export class AeatCertificateDialog extends LitElement {
             action.unchanged ||
             this.busy ||
             this.diagnosing ||
-            (this.feedback.attempted && this.#failsOwnChecks)
+            (this.feedback.attempted && this.#fields.failsOwnChecks)
           }
           @click=${() => void this.#save()}
           >${t(

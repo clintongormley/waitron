@@ -155,8 +155,6 @@ export const restoreEn = {
   "config_preview.new.heading": "New tax ID",
   "config_preview.new.copy": "A new owner or company. You'll enter its details.",
   "config_preview.back": "Back",
-
-  "fiscal_test.certificate_not_accepted": "AEAT did not accept this certificate.",
 } as const;
 
 export const restoreEs: Record<keyof typeof restoreEn, string> = {
@@ -319,8 +317,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.heading": "NIF nuevo",
   "config_preview.new.copy": "Un nuevo titular o empresa. Introducirás sus datos.",
   "config_preview.back": "Volver",
-
-  "fiscal_test.certificate_not_accepted": "La AEAT no ha aceptado este certificado.",
 };
 
 export const restoreCa: Record<keyof typeof restoreEn, string> = {
@@ -484,8 +480,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "config_preview.new.heading": "NIF nou",
   "config_preview.new.copy": "Un titular o una empresa nous. N’introduiràs les dades.",
   "config_preview.back": "Enrere",
-
-  "fiscal_test.certificate_not_accepted": "L’AEAT no ha acceptat el certificat.",
 };
 
 export const restoreValencia = {

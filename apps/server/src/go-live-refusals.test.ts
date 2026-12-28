@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { writePairLinkTx } from "@waitron/credentials";
 import {
   billPayments,
@@ -304,6 +304,24 @@ it.each<[string, string, () => Promise<unknown>]>([
   const before = await readDetails(deps);
   await change();
   expect(await outcome(assertDetailsUnchanged(deps, before))).toBe(expected);
+});
+
+it("a new start of the business day saved between two reads of practice never faults the request", async () => {
+  await preparationBox();
+  const before = await readDetails(deps);
+  const read = suite.db.withReadTransaction;
+  const change = { effectiveBusinessDay: "2099-01-01", dayCutover: "05:00:00" };
+  const reads = vi.spyOn(suite.db, "withReadTransaction").mockImplementationOnce(async (body) => {
+    const found = await read(body);
+    await suite.db.insert(dayCutoverChanges).values(change);
+    return found;
+  });
+  onTestFinished(() => reads.mockRestore());
+  expect(await readDetails(deps)).toEqual(before);
+  await expect(readDetails(deps)).rejects.toMatchObject({
+    code: "go_live.refused",
+    params: { reason: "business_day_waiting" },
+  });
 });
 
 /** The reader check's own routes on practice's database, with a provider the test answers for. */

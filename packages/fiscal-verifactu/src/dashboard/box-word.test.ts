@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { AGENCY_TEST_STRINGS } from "./agency-test.js";
 import { CONFLICT_RECOVERY_STRINGS } from "./conflict-recovery-strings.js";
 import { EXPORT_GUIDE_STRINGS } from "./export-guides.js";
 import { AEAT_CERTIFICATE_CODE_MESSAGES, AEAT_CERTIFICATE_STRINGS } from "./strings.js";
@@ -20,6 +21,10 @@ function texts(locale: "en" | "es"): [string, string][] {
       key,
       words[locale],
     ]),
+    ...Object.entries(AGENCY_TEST_STRINGS).map(([key, words]): [string, string] => [
+      `agency_test.${key}`,
+      words[locale],
+    ]),
   ];
 }
 
@@ -36,6 +41,7 @@ it("reads every table", () => {
       "conflict_recovery.title",
       "fiscal.certificate_changed",
       "cert_help.aria_label",
+      "agency_test.refused",
     ]),
   );
 });

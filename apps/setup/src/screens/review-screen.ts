@@ -7,6 +7,8 @@ import {
   joinRegisteredAddress,
   resolveInstalledStarterLanguages,
 } from "@waitron/country-packs";
+import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
+import type { SetupContribution } from "@waitron/module/src/setup-contract.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
@@ -21,13 +23,9 @@ import { formatAbsoluteTime } from "@waitron/shared";
 import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 const aeatReasons: Record<string, StringKey> = {
-  "4104": "review.aeat_unknown_id",
-  "4107": "review.aeat_unknown_id",
-  "1109": "review.aeat_unknown_id",
   "4109": "review.aeat_id_format",
   "4116": "review.aeat_id_format",
   "4115": "review.aeat_incorrect_id",
-  "4112": "review.aeat_certificate",
 };
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
@@ -161,6 +159,7 @@ export class SetupReviewScreen extends LitElement {
 
   @property() backScreen: "venue" | "email" = "venue";
   @property({ attribute: false }) fiscalResult?: FiscalReadinessResult;
+  @property({ attribute: false }) contributions: readonly SetupContribution[] = SETUP_MODULES;
   @property({ type: Boolean }) certificateTaxId = false;
   @property() errorMessage?: string;
   @property() errorReportExample?: string;
@@ -202,7 +201,7 @@ export class SetupReviewScreen extends LitElement {
     </section>`;
   }
 
-  #correction(explanation: StringKey, taxId: string, edit: "cert" | "venue"): TemplateResult {
+  #correction(withName: boolean, taxId: string, edit: "cert" | "venue"): TemplateResult {
     const legalName = this.draft.venue?.legalName ?? "";
     const row = (field: "taxId" | "legalName", value: string) => {
       const target = field === "taxId" ? edit : "venue";
@@ -220,7 +219,7 @@ export class SetupReviewScreen extends LitElement {
       );
     };
     return html`<dl slot="corrections" class="corrections">
-      ${row("taxId", taxId)}${explanation === "review.aeat_unknown_id" ? row("legalName", legalName) : nothing}
+      ${row("taxId", taxId)}${withName ? row("legalName", legalName) : nothing}
     </dl>`;
   }
 
@@ -232,17 +231,30 @@ export class SetupReviewScreen extends LitElement {
     const reasons = result.rejections ?? [];
     const certificate = "fiscal.certificate_not_accepted";
     const taxId = this.draft.venue?.taxId;
-    const code = reasons[0]?.code;
-    const explanation = code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
-    const edit = code === "4112" || this.certificateTaxId ? "cert" : "venue";
-    const refusedCert = reasons.some(({ code }) => code === certificate);
+    const code = reasons.some(({ code }) => code === certificate)
+      ? certificate
+      : (reasons[0]?.code ?? null);
+    const explanation =
+      taxId && code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
+    const answer = explanation
+      ? undefined
+      : this.contributions
+          .find((module) => module.testRefusal)
+          ?.testRefusal?.({
+            locale: currentLocale(),
+            code,
+            taxId: taxId ?? "",
+            legalName: this.draft.venue?.legalName ?? "",
+          });
+    const corrects = answer?.corrects;
+    const edit = corrects === "certificate" || this.certificateTaxId ? "cert" : "venue";
     const rows =
-      !refusedCert && explanation && taxId ? this.#correction(explanation, taxId, edit) : undefined;
-    const reason = refusedCert
-      ? t("fiscal_test.certificate_not_accepted")
-      : explanation && taxId
-        ? format(explanation, { taxId, legalName: this.draft.venue?.legalName ?? "" })
-        : t("review.aeat_refused");
+      taxId && (explanation || corrects)
+        ? this.#correction(corrects === "name", taxId, edit)
+        : undefined;
+    const reason = explanation
+      ? format(explanation, { taxId: taxId! })
+      : (answer?.text ?? t("shell.provision.failed"));
     const details = reasons.filter(
       ({ code, message }) => code !== certificate && (code || message),
     );

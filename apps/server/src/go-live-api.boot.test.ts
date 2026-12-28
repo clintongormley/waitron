@@ -1,7 +1,7 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
-import { chmod, readFile, readdir, rm } from "node:fs/promises";
+import { chmod, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { join } from "node:path";
@@ -11,13 +11,16 @@ import type { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   dashboardSessions,
+  dayCutoverChanges,
   openVenueDatabase,
   persons,
+  taxpayer,
   withFoldedPersonChanges,
   withTransaction,
   type Database,
 } from "@waitron/db";
 import { resolveManagementSession, startManagementSession } from "@waitron/identity";
+import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { readGoLiveSwap } from "@waitron/provisioning";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -41,17 +44,35 @@ vi.mock("@waitron/composition", async (original) =>
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
-/** What a test puts in place of the wait for a name and of the save. `confirming` is the
- * first answer to a page that says it has the pack. */
+/** What a test puts in place of the wait for a name and of the save, and what it holds each question
+ * about the time service with. `confirming` is the first answer to a page that says it has the
+ * pack. `looks` counts the reads of practice's details for a press. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
+  timeAsked: undefined as (() => Promise<void>) | undefined,
   keep: undefined as GoLiveKeep | undefined,
   packWaitMs: undefined as number | undefined,
   confirming: undefined as ServerResponse | undefined,
+  looks: 0,
 }));
+vi.mock("./go-live-refusals.js", async (original) => {
+  const real = await original<typeof import("./go-live-refusals.js")>();
+  const readDetails: typeof real.readDetails = (deps) => {
+    held.looks += 1;
+    return real.readDetails(deps);
+  };
+  return { ...real, readDetails };
+});
 vi.mock("./go-live.js", async (original) => {
   const { createGoLive: real } = await original<typeof import("./go-live.js")>();
-  return { createGoLive: ((deps) => real({ ...deps, wait: held.wait })) satisfies typeof real };
+  const createGoLive: typeof real = (deps) => {
+    const timeServiceSynchronised = async () => {
+      await held.timeAsked?.();
+      return deps.timeServiceSynchronised();
+    };
+    return real({ ...deps, wait: held.wait, timeServiceSynchronised });
+  };
+  return { createGoLive };
 });
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
@@ -73,7 +94,7 @@ const EMAIL = {
   ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
   ...{ user: "till", password: "mail-SECRET-word", from: "owner@example.test" },
 };
-const DETAILS = { venue, aeatCert: CERTIFICATE, email: EMAIL };
+const DETAILS = { aeatCert: CERTIFICATE, email: EMAIL };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
@@ -101,7 +122,8 @@ let [personId, owner, byCode, waiter, old] = ["", "", "", "", ""];
 const restarts: { note: boolean; answered: boolean }[] = [];
 const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
 beforeEach(async () => {
-  Object.assign(held, { keep: undefined, packWaitMs: undefined, confirming: undefined });
+  const unset = { timeAsked: undefined, keep: undefined, packWaitMs: undefined };
+  Object.assign(held, { ...unset, confirming: undefined });
   held.wait = async (ms) => clock.advance(ms);
   restarts.length = 0;
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
@@ -162,12 +184,21 @@ it("makes the live restaurant after one press, and answers the press first", LON
     expect(await read(owner)).toEqual(IDLE);
     const both = await Promise.all([1, 2].map(() => box.answer(PATH, pressed(owner))));
     expect(both.sort((a, b) => a.status - b.status)).toEqual([
-      { status: 202, body: { status: "running", shutdown: { phase: "idle" } } },
+      { status: 202, body: { status: "running", step: "checking", shutdown: { phase: "idle" } } },
       running,
     ]);
     expect(await taken()).toBe(404);
-    release();
-    expect(await ended("saved")).toEqual({ status: "saved", shutdown: { phase: "ready" } });
+    const { looks } = held;
+    const again = await box.answer(PATH, pressed(owner));
+    const looked = held.looks - looks;
+    release(); // Before the checks: the server cannot close while a run is held.
+    expect(again).toEqual(running);
+    expect(looks).toBeGreaterThan(0);
+    expect(looked).toBe(0);
+    expect(await ended("saved")).toEqual({
+      status: "saved",
+      shutdown: { phase: "ready", goLive: true },
+    });
     expect(await taken()).toBe(503);
   });
   const swap = await readGoLiveSwap(box.stateDir);
@@ -188,42 +219,154 @@ it("makes the live restaurant after one press, and answers the press first", LON
   expect((await started("venue")).lines).toEqual([]);
 });
 
-it("refuses who may not press and wrong details, and practice sells on", LONG, async () => {
-  await served(async (app) => {
-    const { postalCode, ...without } = venue;
-    const invalid = "setup.request_invalid";
-    const people: [string, object][] = [
-      ["", refused(401, "management_session.required")],
-      [waiter, refused(403, "authorization.not_permitted", { permission: "system.manage" })],
-      [byCode, refused(403, "management_session.proof_required")],
-      [old, refused(403, "management_session.proof_required")],
-    ];
-    for (const [cookie, answer] of people)
-      expect(await box.answer(PATH, pressed(cookie))).toEqual(answer);
-    const wrong: [object, string, string][] = [
-      [{ venue: without }, invalid, "postalCode"],
-      [{ venue: { ...venue, postalCode: `0${postalCode.slice(1)}` } }, invalid, "province"],
-      [{ venue: { ...venue, taxpayerDomicile: "Mayor 1" } }, invalid, "taxpayerDomicile"],
-      [{ email: { ...EMAIL, port: 0 } }, "email.settings_invalid", "port"],
-    ];
-    for (const [details, code, field] of wrong)
-      expect(await box.answer(PATH, pressed(owner, { ...DETAILS, ...details }))).toEqual(
-        refused(400, code, { field }),
-      );
-    const wrongCertificate = { ...DETAILS, aeatCert: { pfxBase64: "bm8=", passphrase: "no" } };
-    expect((await box.answer(PATH, pressed(owner, wrongCertificate))).status).toBe(400);
-    expect((await read(waiter)).status).toBe(403);
-    const page = refused(403, "node.operation_page_required");
-    const elsewhere = { cookie: owner, "Sec-Fetch-Site": "cross-site" };
-    expect(await box.answer(PATH, { headers: elsewhere })).toEqual(page);
-    for (const asked of [pressed(owner), { headers: { cookie: owner } }]) {
-      const plain = await app.request(`http://box.test${PATH}`, asked);
-      expect({ status: plain.status, body: await plain.json() }).toEqual(page);
+it("says how far a run is, and how long it still waits when asked", LONG, async () => {
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { opened, open };
+  };
+  const [waited, compared, saves] = [gate(), gate(), gate()];
+  let asked = 0;
+  held.wait = async (ms) => {
+    asked = ms;
+    await waited.opened;
+    held.timeAsked = () => compared.opened;
+  };
+  const failure = new AppError("box_host.busy", {});
+  held.keep = {
+    save: () => saves.opened.then(() => Promise.reject(failure)),
+    clear: async () => {},
+  };
+  const running = (step: object, shutdown: object = { phase: "idle" }) => ({
+    ...{ status: 200, body: { status: "running", ...step, shutdown } },
+  });
+  await served(async () => {
+    try {
+      expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(30_000), 30_000);
+      const waiting = (remainingMs: number) => running({ step: "waiting", remainingMs });
+      expect(await read(owner)).toEqual(waiting(asked));
+      clock.advance(30_000);
+      expect(await read(owner)).toEqual(waiting(asked - 30_000));
+      clock.advance(asked);
+      expect(await read(owner)).toEqual(waiting(0));
+      waited.open();
+      await vi.waitFor(() => expect(held.timeAsked).toBeDefined());
+      expect(await read(owner)).toEqual(running({ step: "checking" }));
+      compared.open();
+      const saving = running({ step: "saving" }, { phase: "checking", goLive: true });
+      await vi.waitFor(async () => expect(await read(owner)).toEqual(saving), 30_000);
+    } finally {
+      waited.open();
+      compared.open();
+      saves.open();
     }
-    expect(await read(owner)).toEqual(IDLE);
-    expect(await taken()).toBe(404);
+    await ended("failed");
+    const again = { ...running({ step: "checking" }), status: 202 };
+    expect(await box.answer(PATH, pressed(owner))).toEqual(again);
   });
 });
+
+it(
+  "refuses who may not press, a wrong mail server and a wrong certificate, and practice sells on",
+  LONG,
+  async () => {
+    await served(async (app) => {
+      const people: [string, object][] = [
+        ["", refused(401, "management_session.required")],
+        [waiter, refused(403, "authorization.not_permitted", { permission: "system.manage" })],
+        [byCode, refused(403, "management_session.proof_required")],
+        [old, refused(403, "management_session.proof_required")],
+      ];
+      for (const [cookie, answer] of people)
+        expect(await box.answer(PATH, pressed(cookie))).toEqual(answer);
+      const wrongEmail = { ...DETAILS, email: { ...EMAIL, port: 0 } };
+      expect(await box.answer(PATH, pressed(owner, wrongEmail))).toEqual(
+        refused(400, "email.settings_invalid", { field: "port" }),
+      );
+      const wrongCertificate = { ...DETAILS, aeatCert: { pfxBase64: "bm8=", passphrase: "no" } };
+      expect((await box.answer(PATH, pressed(owner, wrongCertificate))).status).toBe(400);
+      expect((await read(waiter)).status).toBe(403);
+      const page = refused(403, "node.operation_page_required");
+      const elsewhere = { cookie: owner, "Sec-Fetch-Site": "cross-site" };
+      expect(await box.answer(PATH, { headers: elsewhere })).toEqual(page);
+      for (const asked of [pressed(owner), { headers: { cookie: owner } }]) {
+        const plain = await app.request(`http://box.test${PATH}`, asked);
+        expect({ status: plain.status, body: await plain.json() }).toEqual(page);
+      }
+      expect(await read(owner)).toEqual(IDLE);
+      expect(await taken()).toBe(404);
+    });
+  },
+);
+
+it("refuses another taxpayer's certificate in the answer to the press", LONG, async () => {
+  const { pfx, passphrase } = makeAuthority().issue({ organizationIdentifier: "VATES-B12345674" });
+  const others = { pfxBase64: pfx.toString("base64"), passphrase };
+  await served(async () => {
+    expect(await box.answer(PATH, pressed(owner, { aeatCert: others }))).toEqual(
+      refused(400, "setup.certificate_refused", {
+        ...{ field: "pfxBase64", reason: "other_taxpayer" },
+        ...{ certificateTaxId: "B12345674", taxId: venue.taxId },
+      }),
+    );
+    expect(await read(owner)).toEqual(IDLE);
+  });
+});
+
+it("refuses the press while a new start of the day waits", LONG, async () => {
+  const practice = await box.openBox();
+  const change = { effectiveBusinessDay: "2099-01-01", dayCutover: "05:00:00" };
+  await practice.venue.insert(dayCutoverChanges).values(change);
+  await practice.close();
+  await served(async () => {
+    const waiting = refused(409, "go_live.refused", { reason: "business_day_waiting" });
+    expect(await box.answer(PATH, pressed(owner, {}))).toEqual(waiting);
+    expect(await read(owner)).toEqual(IDLE);
+  });
+});
+
+it("refuses the press on a Demo box for being one, whatever its details lack", LONG, async () => {
+  const practice = await box.openBox();
+  await practice.venue.update(taxpayer).set({ taxpayerDomicile: null });
+  await practice.close();
+  const file = join(box.stateDir, "trading.env");
+  const settings = await readFile(file, "utf8");
+  expect(settings).toMatch(/^WAITRON_ONBOARDING_INTENT=.*prepare/m);
+  await writeFile(file, settings.replace(/^(WAITRON_ONBOARDING_INTENT=.*)prepare/m, "$1demo"));
+  await served(async () => {
+    const notPreparation = refused(409, "go_live.refused", { reason: "not_preparation" });
+    expect(await box.answer(PATH, pressed(owner))).toEqual(notPreparation);
+    expect(await read(owner)).toEqual(IDLE);
+  });
+});
+
+it(
+  "makes live with practice's details as they are at the press, whatever the press sends",
+  LONG,
+  async () => {
+    const domicile = "Calle Menor 2, 28013 Madrid, Madrid";
+    await served(async () => {
+      const change = { taxpayerDomicile: domicile, expected: venue.taxpayerDomicile };
+      const headers = { cookie: owner, ...JSON_TYPE };
+      const put = { method: "PUT", headers, body: JSON.stringify(change) };
+      const path = "/management-api/venue-details/registered-address";
+      expect(await box.ask(path, put)).toBe(200);
+      const other = { legalName: "Roble SL", taxId: "B12345674" };
+      const details = { shown: other, venue: { ...venue, ...other }, aeatCert: CERTIFICATE };
+      expect((await box.answer(PATH, pressed(owner, details))).status).toBe(202);
+      await ended("saved");
+    });
+    const { venue: db, close } = await openVenueDatabase(join(box.stateDir, "go-live/live/venue"));
+    expect(rowsIn(db, "taxpayer")).toMatchObject([
+      { tax_id: venue.taxId, legal_name: venue.legalName, taxpayer_domicile: domicile },
+    ]);
+    const codes = rowsIn(db, "invoice_series").map(({ code }) => String(code));
+    // Practice's own invoice name after the dash would make a second dash.
+    expect(codes.map((code) => code.replace(/-[^-]+$/, "")).sort()).toEqual(["A", "FF", "FR", "R"]);
+    await close();
+  },
+);
 
 it("gives what a run was refused for, and may be pressed again", LONG, async () => {
   const fixed = { ...box.env, WAITRON_NODE_ID: box.nodeId };
@@ -245,7 +388,7 @@ it("gives a failed save's state to the page, and its cause to the log only", LON
     expect(await press("failed")).toEqual(failed({ phase: "idle" }, refusal("box_host.busy")));
     held.keep!.save = () => Promise.reject(cause("EACCES"));
     held.keep!.clear = () => Promise.reject(cause("EROFS"));
-    const paused = { phase: "paused", errorCode: "unknown" };
+    const paused = { phase: "paused", errorCode: "unknown", goLive: true };
     expect(await press("failed")).toEqual(failed(paused, refusal("server.internal")));
   });
   const line = (event: string) => written.split("\n").filter((each) => each.includes(event));

@@ -228,6 +228,7 @@ export interface BoxHealth {
     downloadOnly?: true;
     paired?: true;
     directBucket?: true;
+    goLive?: true;
   };
   spare?: SpareFollowView | null;
   lastOfferedUpgrade?: {

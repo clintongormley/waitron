@@ -1,18 +1,19 @@
 import "./errors.js";
 import type { ServerResponse } from "node:http";
 import { codeOf } from "@waitron/server-kit";
-import { AppError, isAppError } from "@waitron/shared";
+import { AppError, isAppError, steadyNow } from "@waitron/shared";
 import type { AdminShutdown } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
-import type { BuiltLive, GoLiveRequest } from "./go-live-build.js";
+import type { BuiltLive } from "./go-live-build.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import { removePackNote } from "./go-live-pack-note.js";
+import { assertPreparation, readDetails } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
-import { createGoLive, type GoLiveDeps } from "./go-live.js";
+import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
 
-export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown"> & {
+export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait"> & {
   /** Undefined on a box with no Cloud address. */
   cloud: Pick<CloudConnection, "status"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
@@ -33,7 +34,13 @@ const NO_CLOUD: GoLiveDeps["cloud"] = {
 /** Go live as this server runs it: started by a request, which does not wait for it. */
 export function createServerGoLive(deps: ServerGoLiveDeps) {
   const { config, shutdown, log, packWaitMs = 30_000 } = deps;
-  const goLive = createGoLive({ ...deps, cloud: deps.cloud ?? NO_CLOUD });
+  const steady = deps.testClock?.monotonic ?? steadyNow;
+  let waitEnds: number | undefined;
+  const goLive = createGoLive({
+    ...{ ...deps, cloud: deps.cloud ?? NO_CLOUD },
+    onWait: (remainingMs) =>
+      (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
+  });
   const keep = createGoLiveKeep(config, log);
   let run: Run = { status: "idle" };
   let restarting = false;
@@ -44,15 +51,31 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     restarting = true;
     deps.restart();
   };
+  const refuseWhileRunning = () => {
+    if (restarting) throw new AppError("box.shutdown_in_progress", {});
+    if (run.status === "running" || run.status === "saved") refuseGoLive("running");
+  };
+  /** Where a run is. `saving` starts when practice begins to stop, and covers the last checks too. */
+  const progress = () => {
+    if (shutdown.status().goLive) return { step: "saving" };
+    if (waitEnds === undefined) return { step: "checking" };
+    return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
+  };
   const savedPack = (sessionId: string) => {
     if (run.status !== "saved" || run.sessionId !== sessionId || run.pack === undefined)
       refuseGoLive("no_pack");
     return run.pack;
   };
   return {
-    start(request: GoLiveRequest): void {
-      if (restarting) throw new AppError("box.shutdown_in_progress", {});
-      if (run.status === "running" || run.status === "saved") refuseGoLive("running");
+    /** Practice as the press finds it: the run's first look. */
+    async look() {
+      refuseWhileRunning();
+      assertPreparation(config);
+      return readDetails(deps);
+    },
+    start(request: GoLiveRun): void {
+      // Two presses at once can both have looked.
+      refuseWhileRunning();
       run = { status: "running" };
       void goLive.run(request, keep).then(
         ({ pack }) => {
@@ -78,6 +101,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
      * leaves it so. */
     view: () => ({
       status: run.status,
+      ...(run.status === "running" ? progress() : {}),
       ...(run.status === "failed" ? { error: run.error } : {}),
       shutdown: shutdown.status(),
     }),

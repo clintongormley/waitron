@@ -4,7 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { nodes, persons, saveVenueFields, venueCredentials, withTransaction } from "@waitron/db";
+import {
+  dayCutoverChanges,
+  nodes,
+  openVenueDatabase,
+  persons,
+  readVenue,
+  saveVenueFields,
+  venueCredentials,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -17,8 +27,9 @@ import type { BackupRuntimeStatus, BackupSupervisor } from "./backup-supervisor.
 import { createTurns } from "./backup-turns.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import type { ServerConfig } from "./config.js";
-import type { BuiltLive, GoLiveRequest } from "./go-live-build.js";
-import { createGoLive } from "./go-live.js";
+import type { BuiltLive } from "./go-live-build.js";
+import { readDetails } from "./go-live-refusals.js";
+import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { createJobRunner } from "./job-runner.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { fullPractice, ring, SESSIONS } from "./testing/full-practice.js";
@@ -26,7 +37,6 @@ import { agency, CERTIFICATE } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
-import { practiceRequest } from "./testing/practice-export.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
@@ -106,7 +116,7 @@ async function practiceBox() {
   const openAtSlot: boolean[] = [];
   const nothing = async () => {};
   const at = { wait: nothing, look: nothing, making: nothing, save: nothing, clear: nothing };
-  const goLive = createGoLive({
+  const deps: GoLiveDeps = {
     ...{ practice: { venue: source.db, node: source.node }, practiceNodeId: nodeId, ring, config },
     ...{ environment: {}, baseEnv: {}, build: "test", turns, log },
     release: { bundled: true, version: "1.2.3" },
@@ -129,11 +139,11 @@ async function practiceBox() {
       clock.advance(ms);
       await at.wait();
     },
-  });
-  const { admin, ...venue } = practiceRequest();
-  void admin;
-  const request: GoLiveRequest = {
-    ...{ personId: administrator, sessionId: SESSIONS.ann, venue },
+  };
+  const goLive = createGoLive(deps);
+  const request: GoLiveRun = {
+    ...{ personId: administrator, sessionId: SESSIONS.ann },
+    before: await readDetails(deps),
     ...{ aeatCert: CERTIFICATE, email: EMAIL },
   };
   const saved: BuiltLive[] = [];
@@ -194,6 +204,11 @@ const openPayment = async () =>
   });
 const correctAddress = () =>
   withTransaction(source.db, (tx) => saveVenueFields(tx, { addressLine1: "Calle Menor 2" }, null));
+const dayStartsAt = (dayCutover: string) =>
+  withTransaction(source.db, async (tx) => {
+    const [first] = await tx.delete(dayCutoverChanges).returning();
+    await tx.insert(dayCutoverChanges).values({ ...first!, dayCutover });
+  });
 const duringWait = (change: () => Promise<unknown>) => (box: Box) => {
   box.at.wait = async () => void (await change());
 };
@@ -203,7 +218,7 @@ const steps: [string, string, boolean, (box: Box) => void][] = [
     "the claim",
     "fiscal.regime_not_implemented",
     false,
-    ({ request }) => (request.venue.fiscalTerritory = "nowhere"),
+    ({ request }) => (request.before.venue.fiscalTerritory = "nowhere"),
   ],
   [
     "the certificate",
@@ -226,8 +241,20 @@ const steps: [string, string, boolean, (box: Box) => void][] = [
     "setup.import_hours",
     true,
     (box) => {
-      box.request.venue.dayCutover = "03:00";
-      box.at.wait = () => nightHours(source.db, "2035-12-31");
+      // Live takes practice's start of day, so only a change after the second look can differ.
+      box.request.before.venue.dayCutover = "03:00:00";
+      box.at.wait = () => dayStartsAt("03:00:00");
+      box.at.look = async () => {
+        const read = source.db.withReadTransaction;
+        const reads = vi.spyOn(source.db, "withReadTransaction");
+        onTestFinished(() => reads.mockRestore());
+        reads.mockImplementationOnce(async (body) => {
+          const looked = await read(body);
+          await dayStartsAt("06:00:00");
+          await nightHours(source.db, "2035-12-31");
+          return looked;
+        });
+      };
     },
   ],
   ["the check of live", "go_live.check_failed", true, () => (agency.saves = false)],
@@ -329,13 +356,37 @@ it("closing during the wait ends the run, and waits until its folder is gone", a
   expect(await gone).toBe(true);
 });
 
-it("another tax ID goes through", async () => {
+it("a change to practice after the press, before the run begins, is refused", async () => {
   const box = await practiceBox();
-  box.request.venue.taxId = "89890001K";
+  await correctAddress();
+  expect(await box.ending()).toBe("details_changed");
+  expect(box.saved).toEqual([]);
+});
+
+const OTHER = { taxId: "89890001K", legalName: "Another SL", name: "Another" };
+const namesIn = async (db: Database) => ({
+  taxpayer: rowsIn(db, "taxpayer").map(({ tax_id, legal_name }) => [tax_id, legal_name]),
+  name: (await db.withReadTransaction(readVenue)).name,
+});
+
+it("live has practice's name and tax ID, whatever others are passed beside them", async () => {
+  const box = await practiceBox();
+  Object.assign(box.request, { venue: { ...box.request.before.venue, ...OTHER } });
   const live = await box.run();
   expect(box.saved).toEqual([live]);
   expect(box.cleared).toEqual([]);
-  expect(existsSync(join(live.folder, "venue", VENUE_FILE))).toBe(true);
+  const made = await openVenueDatabase(join(live.folder, "venue"));
+  const saved = await namesIn(made.venue).finally(() => made.close());
+  expect(saved).toEqual({ taxpayer: [["B12345674", "Practice name"]], name: "Casa Delgado" });
+  expect(saved).toEqual(await namesIn(source.db));
+});
+
+it("another tax ID passed as practice's own makes no live restaurant", async () => {
+  const box = await practiceBox();
+  Object.assign(box.request.before.venue, OTHER);
+  expect(await box.ending()).toBe("details_changed");
+  expect(box.saved).toEqual([]);
+  expect(existsSync(box.folder)).toBe(false);
 });
 
 it("a second run while one is running is refused, and the first finishes", async () => {
