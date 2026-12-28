@@ -141,6 +141,10 @@ export async function cancelItem(
     fallbackLocale: string;
     menuRegroup?: MenuRegroup;
     reopeningApprover?: string | null;
+    reopen?: (
+      billId: string,
+      selected: { id: string; quantity: number }[],
+    ) => Promise<string | null>;
     completeAdjustment?: (billId: string) => Promise<TillSaleResult | null | void>;
   } = { fallbackLocale: cfg.locale },
 ): Promise<CancelItemAnswer> {
@@ -308,6 +312,13 @@ export async function cancelItem(
           : await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
+        const reopening = bill!.status === "settled" && policy.reopen !== undefined;
+        const reopeningApprover = reopening
+          ? await policy.reopen!(
+              bill!.id,
+              taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
+            )
+          : policy.reopeningApprover;
         if (
           !started &&
           ask.atFinish !== true &&
@@ -415,7 +426,7 @@ export async function cancelItem(
           );
         }
         const reasonId = ask.reasonId;
-        await whileOpen(() =>
+        await whileOpen(async () =>
           applyAdjustment(
             tx,
             cfg,
@@ -423,7 +434,9 @@ export async function cancelItem(
               admission: ask.admission,
               orderId: bill!.id,
               expectedEdit,
-              expectedRevision: ask.expectedBillRevision,
+              expectedRevision: reopening
+                ? await readOrderRevision(tx, bill!.id)
+                : ask.expectedBillRevision,
               lineId,
               ...(members === null ? {} : { lineIds: members }),
               action: "cancel",
@@ -436,8 +449,9 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
+              unservedOnly: reopening,
               menuRegroup: policy.menuRegroup,
-              reopeningApprover: policy.reopeningApprover,
+              reopeningApprover,
               paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { atFinish: true as const }),
             },

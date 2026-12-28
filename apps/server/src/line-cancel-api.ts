@@ -1,3 +1,5 @@
+import { reopenForCancellation } from "./cancel-items.js";
+import { readFinishMoney } from "./finish-party-service.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
@@ -421,6 +423,7 @@ export function mountLineCancelApi(
                     attempts,
                   )
                 : undefined;
+            const approver = withCheckUnder(ask.approver, checked, attempts);
             return cancelCompletingBill(
               tx,
               { fiscal, cfg, partyId: counter ? null : id },
@@ -433,14 +436,31 @@ export function mountLineCancelApi(
                   {
                     ...ask,
                     admission: deps.admission,
-                    approver: withCheckUnder(ask.approver, checked, attempts),
+                    approver,
                     refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
                   },
                   session.personId,
                   deps.attendance === undefined
                     ? undefined
                     : { recorder: deps.attendance, clock: deps.clock },
-                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+                  {
+                    fallbackLocale: requestLocale(c, deps),
+                    reopen: (billId, selected) =>
+                      reopenForCancellation(
+                        tx,
+                        cfg,
+                        { fiscal, sessionId: session.sessionId },
+                        billId,
+                        session.personId,
+                        { expectedBillRevision: ask.expectedBillRevision, approver },
+                        selected,
+                      ),
+                    completeAdjustment: async (billId) => {
+                      if (ask.expectedContext.billStatus === "settled")
+                        await readFinishMoney(tx, billId);
+                      return completeAdjustment(billId);
+                    },
+                  },
                 ),
             );
           },

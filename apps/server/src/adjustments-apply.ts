@@ -138,6 +138,7 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
+  unservedOnly?: boolean;
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
@@ -350,7 +351,8 @@ function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; 
 export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
-  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode">,
+  ask: AdjustmentAsk &
+    Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode" | "unservedOnly">,
   fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
@@ -451,7 +453,10 @@ export async function planAdjustment(
         removed = partial ? covered : null;
       } else {
         const members = row.membersOf.get(target.id)!;
-        const taken = await takenPortions(tx, orderId, target, members, covered);
+        const eligible = ask.unservedOnly
+          ? members.filter((one) => one.servedQuantity === 0)
+          : members;
+        const taken = await takenPortions(tx, orderId, target, eligible, covered);
         portions = members.filter((one) => taken.has(one.id));
       }
       const left = familyAt(family, target.quantity - covered);

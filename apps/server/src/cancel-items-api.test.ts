@@ -43,7 +43,7 @@ import {
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cashPayment, fiscalRecordCount, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { cancelItemsRequest } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemsRequest } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
@@ -378,20 +378,27 @@ describe("cancelling several sent dishes of one bill", () => {
     return { bill, a, b, pizza };
   }
 
-  it("removes the unserved burger even when the last portion was served", async () => {
-    const { bill, a, b, pizza } = await paidBurgers(2);
-    const request = await ask(bill.billId, [[a!, b!], pizza!], {
-      reasonId: venue.reasonId.houseVoid,
-      approver: manager(),
-    });
-    const answer = await post(request);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect((await dishesOf(bill.billId)).map((row) => [row.id, row.lineTotal])).toEqual([
-      [a, 0],
-      [b, 1200],
-      [pizza, 0],
-    ]);
-  });
+  it.each(["single", "selected"])(
+    "removes the unserved burger even when the last portion was served (%s)",
+    async (route) => {
+      const { bill, a, b, pizza } = await paidBurgers(2);
+      const options = { reasonId: venue.reasonId.houseVoid, approver: manager() };
+      const answer =
+        route === "single"
+          ? await cancelItemHttp(venue.db, venue.app, venue.cookie.staff, bill.billId, 1, "1", {
+              ...options,
+              outcome: "remove_charge",
+              lineIds: [a!, b!],
+            })
+          : await post(await ask(bill.billId, [[a!, b!], pizza!], options));
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect((await dishesOf(bill.billId)).map((row) => [row.id, row.lineTotal])).toEqual([
+        [a, 0],
+        [b, 1200],
+        [pizza, route === "single" ? 900 : 0],
+      ]);
+    },
+  );
 
   it("keeps the paid charges and cancels only the remaining portions once", async () => {
     const { bill, a, b, pizza } = await paidBurgers(1);

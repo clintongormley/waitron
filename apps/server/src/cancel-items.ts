@@ -214,31 +214,15 @@ export async function cancelItems(
       if (reopening) {
         await requireOrderBillEditor(tx, billId, { operatorId, expectedEdit: ask.expectedEdit });
         const selected = dishes.flatMap(portions).filter(({ quantity }) => quantity > 0);
-        await checkFreeItemPairing(
+        reopeningApprover = await reopenForCancellation(
           tx,
-          selected.map(({ id, quantity }) => ({
-            billId,
-            lineId: id,
-            quantity: thousandthsToDecimal(quantity),
-          })),
-          new Set(selected.map(({ id }) => id)),
-        );
-        const { authorizedBy } = await reopenBill(
-          tx,
-          policy.fiscal,
           cfg,
+          policy,
           billId,
-          ask.expectedBillRevision,
-          {
-            personId: operatorId,
-            sessionId: policy.sessionId,
-            sameDay: "payment.take",
-            attempts: ask.approver?.attempts,
-          },
-          ask.approver,
+          operatorId,
+          ask,
+          selected,
         );
-        reopeningApprover = authorizedBy;
-        if (await pricedByFinishPreview(tx, billId)) await holdReceiptDiscountsAgain(tx, billId);
         revision = await partyRevision(tx, partyId);
       }
       const shares =
@@ -302,4 +286,41 @@ export async function cancelItems(
     cfg.madeHereSink,
     (inner, id) => requireReopenedBillParty(inner, id, billId),
   );
+}
+
+export async function reopenForCancellation(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  policy: { fiscal: TillSaleDeps; sessionId: string },
+  billId: string,
+  operatorId: string,
+  ask: Pick<CancelItemsCommand, "expectedBillRevision" | "approver">,
+  selected: { id: string; quantity: number }[],
+) {
+  await checkFreeItemPairing(
+    tx,
+    selected.map(({ id, quantity }) => ({
+      billId,
+      lineId: id,
+      quantity: thousandthsToDecimal(quantity),
+    })),
+    new Set(selected.map(({ id }) => id)),
+  );
+  const { authorizedBy } = await reopenBill(
+    tx,
+    policy.fiscal,
+    cfg,
+    billId,
+    ask.expectedBillRevision,
+    {
+      personId: operatorId,
+      sessionId: policy.sessionId,
+      sameDay: "payment.take",
+      attempts: ask.approver?.attempts,
+    },
+    ask.approver,
+  );
+
+  if (await pricedByFinishPreview(tx, billId)) await holdReceiptDiscountsAgain(tx, billId);
+  return authorizedBy;
 }

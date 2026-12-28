@@ -400,6 +400,23 @@ describe("the public cancellation read and command", () => {
     await payCash(p.billId, "26.00");
     return p;
   }
+  it("reopens a paid bill once for one portion without changing the sale or returning money", async () => {
+    const p = await paidFixture();
+    const body = await bodyFor(p, { quantity: "1" });
+    const before = await frozen();
+    const answer = await post(p, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const after = await frozen();
+    expect(after.bills.find((bill) => bill.id === p.billId)?.status).toBe("open");
+    expect(after.adjustments.filter((row) => row.workingOrderId === p.billId)).toMatchObject([
+      { action: "cancel", lineId: p.parent.id, quantity: 1000, reduction: 1200, chargeKept: false },
+    ]);
+    for (const key of ["sales", "saleLines", "tenders", "payments"] as const)
+      expect(after[key]).toEqual(before[key]);
+    expect((await post(p, body)).json).toEqual(answer.json);
+    expect(await frozen()).toEqual(after);
+  });
+
   async function cancelRows(p: Fixture) {
     return (await venue.db.select().from(adjustments).where(eq(adjustments.lineId, p.parent.id)))
       .filter((row) => row.action === "cancel")
