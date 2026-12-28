@@ -7,17 +7,12 @@ import {
   grossOf,
   sumDecimals,
   toScale,
-  type BillSetMenuState,
-  type PendingDiscountView,
 } from "@waitron/shared";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { portionLineFacts } from "./portion-groups.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { CancellationContext } from "../api/line-cancel-types.js";
 import type { AdjustmentAction } from "../api/payments-api.js";
-import type { PartyBill } from "../api/floor-api.js";
-import type { CancelAmounts, CancelPrice } from "./cancel-answers.js";
-import { sentMenuDishes } from "./set-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { WorkingOrderStore } from "./working-order.js";
 
@@ -183,58 +178,6 @@ export function extraKitchenMarks(
       (row) => row.firedAt !== null || row.holdPaperQueued === true,
     ),
   };
-}
-
-/** What the bill holds for a dish or a row of portions (`dishes`), each with its extras. */
-export function cancelPrice(dishes: readonly TabLine[], lines: readonly TabLine[]): CancelPrice {
-  return {
-    totals: Object.fromEntries(
-      dishes.map((dish) => [dish.id, lineAdjustTarget(dish, lines, "").total]),
-    ),
-    quantity: dishes.length > 1 ? String(dishes.length) : dishes[0]!.quantity,
-  };
-}
-
-/** What the Cancel sheet's answers work their amounts out from, for `dishes` on `bill`. */
-function cancelAmounts(
-  dishes: readonly TabLine[],
-  lines: readonly TabLine[],
-  bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },
-): CancelAmounts {
-  return {
-    price: cancelPrice(dishes, lines),
-    discounts: bill.discounts,
-    setMenuDishes: sentMenuDishes(bill.setMenus),
-  };
-}
-
-/** The Cancel sheet's amounts for the dishes `ids` among `lines` on `bill`; none while `lines` lack
- * one of them. */
-export function listedCancelAmounts(
-  lines: readonly TabLine[],
-  ids: readonly string[],
-  bill: { discounts: readonly PendingDiscountView[]; setMenus?: PartyBill["setMenus"] },
-): CancelAmounts | undefined {
-  const dishes = ids.map((id) => lines.find((line) => line.id === id));
-  if (!dishes.every((dish) => dish !== undefined)) return undefined;
-  return cancelAmounts(dishes, lines, bill);
-}
-
-/** The Counter's Cancel sheet amounts for the dishes `ids`, from the listing the basket adjusts
- * (`adjustableListing`) and the order's discounts and set menus (`order`), only where the listing
- * and the discounts were both read at `revision`, the one the cancellation's read names. */
-export function counterCancelAmounts(
-  listing: StoredLines | null,
-  ids: readonly string[],
-  order: {
-    read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined;
-    setMenus: BillSetMenuState | undefined;
-  },
-  revision: number,
-): CancelAmounts | undefined {
-  const { read, setMenus } = order;
-  if (listing?.revision !== revision || read?.revision !== revision) return undefined;
-  return listedCancelAmounts(listing.lines, ids, { discounts: read.discounts, setMenus });
 }
 
 /**

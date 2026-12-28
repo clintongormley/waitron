@@ -10,7 +10,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
-import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
+import type { CancelItemChoice } from "./cancel-answers.js";
 import type { DishUnit } from "../widgets/dish-format.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { ListedDiscount } from "./cancel-below-paid.js";
@@ -49,7 +49,6 @@ export interface CancellingItem {
   lineIds?: string[];
   /** Staff already said, on the table screen, that the kitchen has started the dish. */
   preparationStarted?: true;
-  amounts?: CancelAmounts;
   name: string;
   wholeLine: boolean;
   unit?: DishUnit;

@@ -3017,11 +3017,11 @@ describe("till-app: comping a stored counter order", () => {
     const amountOf = (sheet: TillCancelSheet, words: string) =>
       sheet.shadowRoot!.querySelector(`[data-answer="${words}"]`)!.getAttribute("amount");
 
-    it("is headed for the dish, with no Back, and shows what the bill loses from the Counter's lines", async () => {
+    it("is headed for the dish, with no Back, and omits the price", async () => {
       const { sheet, step } = await opened();
       expect(step.heading).toBe("Cancel Croquettes");
       expect(step.shadowRoot!.querySelector(".back")).toBeNull();
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
     });
 
     it("offers the full measure on the Counter's Cancel sheet", async () => {
@@ -3364,10 +3364,10 @@ describe("till-app: comping a stored counter order", () => {
       const { sheet } = await opened({
         retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), discounts: [discount] }),
       });
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
     });
 
-    it("after a refusal for a changed dish, reads the order again and shows the amount it has now", async () => {
+    it("after a refusal for a changed dish, reads the order again and still omits the price", async () => {
       const changed = listing(5);
       changed.lines = changed.lines.map((line) =>
         line.id === "l-1" ? { ...line, unitPriceGross: "5.00" } : line,
@@ -3385,7 +3385,7 @@ describe("till-app: comping a stored counter order", () => {
           .mockResolvedValue(heldOrder(5)),
         getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(changed),
       });
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
       emit(sheet, "cancel-item-choice", {
         lineId: "l-1",
         quantity: "1",
@@ -3400,7 +3400,7 @@ describe("till-app: comping a stored counter order", () => {
       await cancelSheet(el)!.updateComplete;
       expect(getCancellation).toHaveBeenCalledTimes(2);
       expect(cancelSheet(el)!.consent!.billRevision).toBe(5);
-      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("−\u2060€5.00");
+      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBeNull();
     });
 
     it("shows no amount when the cancellation was read at a later revision than the Counter's lines and discounts", async () => {
@@ -3410,10 +3410,10 @@ describe("till-app: comping a stored counter order", () => {
           .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 }),
       });
       expect(sheet.consent!.billRevision).toBe(5);
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
     });
 
-    it("shows the amount when the lines, the discounts and the cancellation were all read at one revision", async () => {
+    it("omits the amount when the lines, the discounts and the cancellation were all read at one revision", async () => {
       const { sheet } = await opened({
         retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(5)),
         getTabLines: vi.fn().mockResolvedValue(listing(5)),
@@ -3421,7 +3421,7 @@ describe("till-app: comping a stored counter order", () => {
           .fn()
           .mockResolvedValue({ ...counterCancellationRead(5), billRevision: 5 }),
       });
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("−\u2060€6.00");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
     });
 
     it("shows no amount for a dish in a set menu", async () => {
@@ -3456,7 +3456,7 @@ describe("till-app: comping a stored counter order", () => {
         retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), setMenus }),
       });
       expect(sheet.consent).not.toBeNull();
-      expect(amountOf(sheet, "cancel.started_no_charge")).toBe("");
+      expect(amountOf(sheet, "cancel.started_no_charge")).toBeNull();
     });
 
     /** Opens the sheet on Croquettes, then has the box refuse the cancel with `refusal` and answer
@@ -3574,7 +3574,7 @@ describe("till-app: comping a stored counter order", () => {
       );
       await expect.poll(() => cancelSheet(el)?.consent?.billRevision).toBe(6);
       await cancelSheet(el)!.updateComplete;
-      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBe("");
+      expect(amountOf(cancelSheet(el)!, "cancel.started_no_charge")).toBeNull();
     });
 
     it("closes, saying the dish changed, when the dish read again has nothing left to cancel", async () => {
@@ -5344,7 +5344,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
     ]);
   });
 
-  it("opens the Cancel sheet over every portion in the Counter row, priced from them", async () => {
+  it("opens the Cancel sheet over every portion in the Counter row", async () => {
     const getCancellation = vi.fn().mockResolvedValue({
       billId: "wo-9",
       billRevision: 4,
@@ -5359,11 +5359,7 @@ describe("A1208 actions on a retrieved row of identical portions", () => {
       expect.objectContaining({ lineIds: ["b-1", "b-2", "b-3"] }),
     );
     const sheet = el.shadowRoot!.querySelector<TillCancelSheet>("till-cancel-sheet")!;
-    expect(sheet).not.toBeNull();
-    expect(sheet.amounts?.price).toEqual({
-      totals: { "b-1": "2.50", "b-2": "2.50", "b-3": "2.50" },
-      quantity: "3",
-    });
+    expect(sheet.lineIds).toEqual(["b-1", "b-2", "b-3"]);
   });
 
   describe("a refusal of the Counter row's lines", () => {

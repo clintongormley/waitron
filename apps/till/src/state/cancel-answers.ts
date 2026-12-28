@@ -2,16 +2,12 @@ import {
   cancelRefundShare,
   compareDecimal,
   decimal,
-  divideDecimal,
-  multiplyDecimal,
   rowCancelRefund,
   subtractDecimal,
   sumDecimals,
   type Decimal,
-  type PendingDiscountView,
 } from "@waitron/shared";
 import type { CancellationRead } from "../api/line-cancel-types.js";
-import { discountedLineIds, inSetMenu } from "./recall-offer.js";
 import { trimQuantity, wholePortions } from "../widgets/dish-format.js";
 
 export type CancelOutcome = "keep_charge" | "remove_charge" | "refund";
@@ -271,35 +267,17 @@ export function cancelQuantityValid(
   );
 }
 
-/** What the bill holds for the dish, from the lines the till shows. */
-export interface CancelPrice {
-  /** Each line's total on the bill, extras included, by line id: a row's portions, or the one
-   * line. */
-  totals: Readonly<Record<string, string>>;
-  /** The quantity a single line's total is for. */
-  quantity: string;
-}
-
 export interface CancelAnswerFacts extends CancelFacts {
   /** Staff already said, on the till, that the kitchen has started the dish. */
   preparationStarted: boolean;
-  price: CancelPrice | undefined;
-  /** The bill's held discounts. */
-  discounts: readonly Pick<PendingDiscountView, "lines" | "target">[];
-  setMenuDishes: ReadonlyMap<string, unknown>;
 }
-
-/** What a cancel's amounts are worked out from; without it the answers show none. */
-export type CancelAmounts = Pick<CancelAnswerFacts, "discounts" | "setMenuDishes"> & {
-  price: CancelPrice;
-};
 
 export type CancelReasonNeed = "required" | "optional" | "none";
 
 export interface CancelAnswer {
   /** The answer's words key. */
   words: string;
-  /** What the bill loses, or the refund gives back; absent where the till cannot know it. */
+  /** The amount on the paid Cancel and refund action. */
   amount?: Decimal;
   reason: CancelReasonNeed;
   /** The free items that come back with a refund. */
@@ -370,7 +348,6 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     asksStarted,
     cancelStarted(facts, { preparationStarted: answered }),
     answered,
-    billLoses(facts, quantity, remaining),
   );
 }
 
@@ -379,10 +356,6 @@ export function selectedAnswers(rows: CancelAnswerFacts[]): CancelAnswers {
   const started = rows.some((row) => row.consent!.context.stage === "started");
   const fired = rows.map((row) => row.consent!.context.components.some((c) => c.firedAt !== null));
   const any = fired.some(Boolean);
-  const reductions = rows.map((row) => {
-    const left = cancelRemaining(row);
-    return billLoses(row, trimQuantity(left), left);
-  });
   const result = unpaidAnswers(
     (outcome, preparationStarted) => ({
       lineId: first.lineId,
@@ -395,7 +368,6 @@ export function selectedAnswers(rows: CancelAnswerFacts[]): CancelAnswers {
     any && !started,
     started,
     null,
-    reductions.every((n) => n !== undefined) ? sumDecimals(reductions) : undefined,
   );
   if (!fired.every(Boolean))
     result.answers = result.answers.filter((a) => a.choice.outcome !== "keep_charge");
@@ -408,11 +380,11 @@ function unpaidAnswers(
   asksStarted: boolean,
   started: boolean,
   answered: boolean | null,
-  loses: Decimal | undefined,
 ): CancelAnswers {
-  const answers = dishAnswers(asksStarted, started, answered, loses).map(
-    ({ outcome, preparationStarted, ...answer }) => ({
-      ...answer,
+  const answers = dishAnswers(asksStarted, started, answered).map(
+    ({ outcome, preparationStarted, words, reason }) => ({
+      words,
+      reason,
       choice: choice(outcome, preparationStarted),
     }),
   );
@@ -454,50 +426,4 @@ export function dishAnswers(
     preparationStarted: asksStarted ? false : answered,
   };
   return asksStarted ? [remove, startedCharge, startedNoCharge] : [remove];
-}
-
-/**
- * What the bill loses when `quantity` of the dish comes off it: a row gives up its last portions
- * still left (`line-cancel.ts`'s `taken`); a single line its total, or its share when that is whole
- * cents. None where a discount, a set menu or rounding would make the box's sum differ.
- */
-function billLoses(
-  facts: CancelAnswerFacts,
-  quantity: string,
-  remaining: string,
-): Decimal | undefined {
-  const price = facts.price;
-  if (price === undefined || !cancelQuantityValid(facts, { quantity }, remaining)) return undefined;
-  const ids = facts.lineIds ?? [facts.lineId];
-  const discounted = discountedLineIds(facts.discounts);
-  if (
-    ids.some((id) => discounted.has(id)) ||
-    inSetMenu(
-      ids.map((id) => ({ id })),
-      facts.setMenuDishes,
-    ) ||
-    facts.discounts.some(({ target }) => target.kind === "bill")
-  )
-    return undefined;
-  const totalOf = (id: string) => price.totals[id];
-  if (facts.lineIds !== undefined) {
-    const settled = facts.consent!.context.billStatus === "settled";
-    const open = new Set(
-      cancelDishes(facts)
-        .filter((row) => compareDecimal(remainingOf(row, settled), decimal("0")) > 0)
-        .map((row) => row.lineId),
-    );
-    const left = facts.lineIds.filter((id) => open.has(id));
-    const taken = left.slice(left.length - Number(quantity)).map(totalOf);
-    if (taken.some((total) => total === undefined)) return undefined;
-    return sumDecimals(taken.map((total) => decimal(total!)));
-  }
-  const total = totalOf(facts.lineId);
-  if (total === undefined) return undefined;
-  if (compareDecimal(decimal(quantity), decimal(price.quantity)) === 0) return decimal(total);
-  const product = multiplyDecimal(decimal(total), decimal(quantity));
-  const share = divideDecimal(product, decimal(price.quantity), 2);
-  return compareDecimal(multiplyDecimal(share, decimal(price.quantity)), product) === 0
-    ? share
-    : undefined;
 }

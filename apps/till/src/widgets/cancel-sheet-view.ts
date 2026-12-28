@@ -93,7 +93,6 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .belowPaid=${view.belowPaid}
     .counter=${counter}
     .preparationStarted=${open.preparationStarted === true}
-    .amounts=${open.amounts}
     .approval=${open.approval ?? null}
     @cancel-item-choice=${choose}
     @cancel-item-reasons=${reasons}

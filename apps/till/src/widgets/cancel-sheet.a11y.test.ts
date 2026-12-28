@@ -68,11 +68,6 @@ describe.each(["light", "dark"] as const)("Cancel sheet accessibility (%s)", (th
         reasons,
         backLabel: "Solomillo con patatas y salsa de pimienta",
         consent: consent("open", "not_started"),
-        amounts: {
-          price: { totals: { dish: "30.00" }, quantity: "3.000" },
-          discounts: [],
-          setMenuDishes: new Map(),
-        },
         ...over,
       },
       theme,

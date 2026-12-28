@@ -150,7 +150,6 @@ describe.each(["en", "es"] as const)("table menu with sent dishes in %s", (local
           [
             {
               lineId: "stored-dish",
-              amountsKnown: true,
             },
             true,
             true,

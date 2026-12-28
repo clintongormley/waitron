@@ -174,32 +174,16 @@ it("draws a chevron on each answer that steps to Why?, and on none that finishes
   ]);
 });
 
-it("lines up every answer's amount, a chevron's room kept on the answer without one", async () => {
-  const { el } = await mount({
-    consent: consent(),
-    amounts: {
-      price: { totals: { dish: "3.20" }, quantity: "1" },
-      discounts: [],
-      setMenuDishes: new Map(),
-    },
-  });
-  await settle(el);
-  const rights = [...root(el).querySelectorAll("wt-answer-row")].map(
-    (row) => row.shadowRoot!.querySelector('[part~="amount"]')!.getBoundingClientRect().right,
-  );
-  expect(rights).toHaveLength(3);
-  for (const right of rights) expect(right).toBeCloseTo(rights[1]!, 0);
-});
-
-it("the amounts stand alone under the three kitchen answers", async () => {
+it("shows all three kitchen answers without prices", async () => {
   const { el } = await mount();
-  const row = root(el).querySelector(answer("cancel.started_charge"))!;
   expect(
     [...root(el).querySelectorAll("[data-answer]")].map((answer) =>
       answer.getAttribute("description"),
     ),
   ).toEqual(["", "", ""]);
-  expect(row.getAttribute("amount")).toBe("€0.00");
+  expect(
+    [...root(el).querySelectorAll("[data-answer]")].map((row) => row.hasAttribute("amount")),
+  ).toEqual([false, false, false]);
 });
 
 it("Started, don't charge asks why, and a reason sends its id", async () => {

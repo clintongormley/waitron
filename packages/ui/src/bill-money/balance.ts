@@ -78,9 +78,9 @@ export function reservedOf(
     : reserved;
 }
 
-export function billTotalPair(label: string, value: string, locale: string): TemplateResult {
+export function billTotalPair(label: string, value: string | null, locale: string): TemplateResult {
   return html`<dt>${label}</dt>
-    <dd>${formatMoney(decimal(value), locale)}</dd>`;
+    <dd>${value === null ? "—" : formatMoney(decimal(value), locale)}</dd>`;
 }
 function hasTipHistory(balance: BillMoneyBalance) {
   return Boolean(

@@ -21,7 +21,6 @@ import {
   cancelQuantityValue,
   cancelRemaining,
   consentKey,
-  type CancelAmounts,
   type CancelAnswer,
   type CancelAnswerFacts,
   type CancelItemChoice,
@@ -56,12 +55,6 @@ type Tapped =
   | { kind: "answer"; index: number }
   | { kind: "reason"; reasonId: string | null }
   | { kind: "few-words" };
-
-const NO_AMOUNTS: Pick<CancelAnswerFacts, "price" | "discounts" | "setMenuDishes"> = {
-  price: undefined,
-  discounts: [],
-  setMenuDishes: new Map(),
-};
 
 /** Every property `willUpdate`'s key reads: the key is rebuilt only when one of them changed. */
 const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"] as const;
@@ -120,7 +113,6 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) counter = false;
   /** Staff already said, on the till, that the kitchen has started the dish. */
   @property({ type: Boolean }) preparationStarted = false;
-  @property({ attribute: false }) amounts: CancelAmounts | undefined = undefined;
   /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
   @property({ attribute: false }) approval: ApprovalAsked | null = null;
   /** What Back is named for, on the answers; no Back there without it. */
@@ -164,7 +156,6 @@ export class TillCancelSheet extends LitElement {
       consent: this.consent,
       refundAvailable: this.refundAvailable,
       preparationStarted: this.preparationStarted,
-      ...(this.amounts ?? NO_AMOUNTS),
     };
   }
   #answers() {
@@ -376,7 +367,6 @@ export class TillCancelSheet extends LitElement {
                       )
                     : ""
                 }
-                amount=${answerAmount(answer.amount, answer.choice.outcome)}
                 ?chevron=${answer.reason !== "none"}
                 ?busy=${tapped?.kind === "answer" && tapped.index === index}
                 @click=${() => this.#pickAnswer(answer, index)}

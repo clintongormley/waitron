@@ -3,12 +3,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { refusedOnBill } from "../i18n/t.js";
 import type { BillComposition } from "../state/bill-windows.js";
-import {
-  cancelLeft,
-  selectedAnswers,
-  type CancelAmounts,
-  type CancelAnswers,
-} from "../state/cancel-answers.js";
+import { cancelLeft, selectedAnswers, type CancelAnswers } from "../state/cancel-answers.js";
 import { overBooking } from "../state/refusal-errors.js";
 import type { SentRow } from "../state/sent-sections.js";
 import type { Picks } from "../state/portion-selection.js";
@@ -50,7 +45,6 @@ export async function readSelected(
   selection: CancelSelection,
   bill: BillComposition,
   signal: AbortSignal,
-  amounts: (ids: string[]) => CancelAmounts | undefined,
 ) {
   const reads = await Promise.all(
     selection.rows.map(async (row) => {
@@ -79,11 +73,6 @@ export async function readSelected(
     wholeLine: true,
     refundAvailable: false,
     preparationStarted: false,
-    ...(amounts(row.lineIds ?? [row.lineId]) ?? {
-      price: undefined,
-      discounts: [],
-      setMenuDishes: new Map(),
-    }),
   }));
   const selected: SelectedCancel = {
     count: selection.count,
