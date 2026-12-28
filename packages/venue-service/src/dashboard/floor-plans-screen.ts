@@ -14,7 +14,6 @@ import {
   rowActionTail,
   rowLinkChevron,
   baseStyles,
-  pageTitleStyles,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -91,7 +90,6 @@ export class FloorPlansScreen extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     floorPlanGridStyles,
-    pageTitleStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     phoneRowLayoutStyles,

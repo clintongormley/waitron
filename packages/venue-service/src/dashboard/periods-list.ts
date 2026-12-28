@@ -21,7 +21,6 @@ import {
   baseStyles,
   leaveCoordinatorFor,
   navigationGuardFor,
-  pageTitleStyles,
   UrlStateController,
   type DataTableColumn,
 } from "@waitron/ui";
@@ -77,7 +76,6 @@ type Deletion = {
 export class PeriodsList extends LitElement {
   static override styles = [
     baseStyles,
-    pageTitleStyles,
     parentLinkStyles,
     ListRefusalActions.styles,
     firstReadNoticeStyles,

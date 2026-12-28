@@ -242,11 +242,10 @@ it("leaving a dirty zone row waits for the draft decision before navigation", as
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });
 it.each(["department", "zone"] as const)(
-  "a dirty %s editor closes without writing when its live identity disappears",
+  "a dirty %s field closes without writing when its department disappears",
   async (kind) => {
     const { shell, settings } = await mount();
     const request = vi.spyOn(shell.api, "saveDepartmentSettings");
-    const zoneWrite = vi.spyOn(shell.api, "saveZoneSettings");
     const selector = "department-page";
     const form =
       kind === "department"
@@ -269,7 +268,6 @@ it.each(["department", "zone"] as const)(
     expect(field.isConnected).toBe(false);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(request).not.toHaveBeenCalled();
-    expect(zoneWrite).not.toHaveBeenCalled();
     const clean = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(clean);
     expect(clean.defaultPrevented).toBe(false);

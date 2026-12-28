@@ -394,10 +394,6 @@ export class VenueServiceApi {
     );
   }
 
-  saveZoneSettings(zoneId: string, input: ZoneEditInput): Promise<void> {
-    return this.request(`/management-api/venue-service/zones/${zoneId}/settings`, "PUT", input);
-  }
-
   saveZoneServiceSettings(zoneId: string, input: ZoneServiceSettingsInput): Promise<void> {
     return this.request(
       `/management-api/venue-service/zones/${zoneId}/service-settings`,

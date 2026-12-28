@@ -92,8 +92,7 @@ export const periodsListStyles = css`
   wt-data-table::part(running-name) {
     font-weight: var(--wt-font-weight-bold);
   }
-  wt-data-table::part(running-cell),
-  wt-data-table::part(tree-row) {
+  wt-data-table::part(running-cell) {
     position: relative;
   }
   wt-data-table::part(now)::before {
