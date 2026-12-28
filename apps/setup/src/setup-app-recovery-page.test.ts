@@ -608,14 +608,6 @@ async function damaged(copy = true, protocol = "https:", spare = false) {
   };
 }
 
-it("shows the count and recovery choices without asking for a key when there is no copy", async () => {
-  const { el } = await damaged(false);
-  expect(shown(el)).toContain("settings are damaged or missing.");
-  expect(shown(el)).toContain("1 invoice record");
-  expect(q(el, "recover-backup")).toBeTruthy();
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-});
-
 it("offers the secure connection instead of a key field on HTTP", async () => {
   const { el } = await damaged(true, "http:");
   expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
@@ -717,6 +709,9 @@ it("refreshes the choices when the copy disappears after inspection", async () =
   await click(el, "restore-settings");
   await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
   expect(q(el, "restore-settings")).toBeNull();
+  expect(shown(el)).toContain("settings are damaged or missing.");
+  expect(shown(el)).toContain("1 invoice record");
+  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
 });
 
 it.each([true, false])(
