@@ -62,7 +62,7 @@ Un administrador sense contrasenya no pot usar esta opció de recuperació.
 
 ## Registra el pagament d’una reserva {#booking-payment-record}
 
-Quan una empresa paga la reserva per transferència abans del dia reservat, registra el pagament
+Quan una empresa paga la reserva abans del dia reservat, registra el pagament
 a la reserva. Waitron emet el tiquet o la factura completa per a l’empresa al moment i
 l’imprimix o l’envia per correu, segons el que tries.
 El dia de la reserva, el personal descompta el pagament del compte de la taula per no tornar-lo
@@ -71,10 +71,12 @@ Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte
 
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentres la reserva estiga **Reservada**.
-Introduïx l’**Import** i, a **Data de cobrament**, la data en què va arribar la transferència.
+Introduïx l’**Import** i, a **Data de cobrament**, la data en què vas rebre els diners.
 No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la reserva, o
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
 en tries un.
+
+A **Mètode de pagament**, tria **Efectiu** i el calaix on vas guardar l’efectiu. Waitron l’obri si has rebut el pagament hui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia. Pots afegir la referència de la transferència a **Nota**. Els diners cobrats amb un datàfon independent es registren com a **Fora de Waitron**.
 
 Tria **Imprimix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introduïx
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
@@ -94,7 +96,7 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirme l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja no
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import, el mètode de pagament i la data i, quan ja no
 està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat des d’un calaix o fora de Waitron, o s’ha fet servir en
 un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats en efectiu** o
 **8,00 € retornats fora de Waitron**. Si tens accés a
@@ -122,11 +124,9 @@ quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.
 
-Per a tots dos retorns també necessites **Fes devolucions en efectiu**. A **D’on ixen els diners**,
-tria el calaix d’on traus l’efectiu. Comprova la selecció abans de confirmar. Waitron recorda
-l’últim calaix utilitzat en este navegador. Si has retornat els diners per un altre mitjà,
-tria **Fora de Waitron** per a registrar-ho sense obrir cap calaix. Si no hi ha calaixos,
-només veuràs **Fora de Waitron**.
+Per a tots dos retorns també necessites **Fes devolucions en efectiu**. Comprova el mètode abans de confirmar.
+Tria **Efectiu** i el calaix d’on traus els diners. Si ja els has retornat per un altre mitjà,
+tria **Fora de Waitron**. Pots afegir una referència a **Nota**.
 
 El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
 l’original no es va enviar per correu, s’imprimixen a la impressora de tiquets del local (un tiquet)

@@ -58,6 +58,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
+      place: "outside_waitron" as const,
       usedOn: null,
     };
     el.api = {

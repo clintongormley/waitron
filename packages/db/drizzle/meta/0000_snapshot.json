@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c3b99539-fb2d-48f2-9f51-64d3447a472f",
+  "id": "4707eff8-cea7-4960-a73e-3f66919eb187",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8052,6 +8052,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "advance_sale_id": {
+          "name": "advance_sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "bill_payment_id": {
           "name": "bill_payment_id",
           "type": "text",
@@ -8097,6 +8104,13 @@
           ],
           "isUnique": true
         },
+        "drawer_entries_advance_sale_key": {
+          "name": "drawer_entries_advance_sale_key",
+          "columns": [
+            "advance_sale_id"
+          ],
+          "isUnique": true
+        },
         "drawer_entries_bill_payment_key": {
           "name": "drawer_entries_bill_payment_key",
           "columns": [
@@ -8113,6 +8127,19 @@
         }
       },
       "foreignKeys": {
+        "drawer_entries_advance_sale_id_advance_places_advance_sale_id_fk": {
+          "name": "drawer_entries_advance_sale_id_advance_places_advance_sale_id_fk",
+          "tableFrom": "drawer_entries",
+          "tableTo": "advance_places",
+          "columnsFrom": [
+            "advance_sale_id"
+          ],
+          "columnsTo": [
+            "advance_sale_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "drawer_entries_waiter_float_id_waiter_floats_id_fk": {
           "name": "drawer_entries_waiter_float_id_waiter_floats_id_fk",
           "tableFrom": "drawer_entries",
@@ -8227,7 +8254,7 @@
         },
         "drawer_entries_target_ck": {
           "name": "drawer_entries_target_ck",
-          "value": "\n      (\"drawer_entries\".\"bill_payment_id\" is not null) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n      and (\"drawer_entries\".\"waiter_float_id\" is null or \"drawer_entries\".\"kind\" in ('cash_in', 'cash_out'))\n    "
+          "value": "\n      (\"drawer_entries\".\"advance_sale_id\" is null or \"drawer_entries\".\"kind\" = 'cash_payment')\n      and ((\"drawer_entries\".\"bill_payment_id\" is not null) + (\"drawer_entries\".\"advance_sale_id\" is not null)) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n      and (\"drawer_entries\".\"waiter_float_id\" is null or \"drawer_entries\".\"kind\" in ('cash_in', 'cash_out'))\n    "
         },
         "drawer_entries_amount_ck": {
           "name": "drawer_entries_amount_ck",
@@ -8531,7 +8558,7 @@
         },
         "drawer_opens_target_ck": {
           "name": "drawer_opens_target_ck",
-          "value": "(\n        \"drawer_opens\".\"tender_refund_id\" is null and (\n          (\"drawer_opens\".\"reason\" = 'calibration' and \"drawer_opens\".\"printer_id\" is not null and \"drawer_opens\".\"device_id\" is null and \"drawer_opens\".\"sale_id\" is null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_payment' and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" in ('cash_sale', 'manual') and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'card_slip' and \"drawer_opens\".\"device_id\" is not null and (\"drawer_opens\".\"sale_id\" is null) <> (\"drawer_opens\".\"bill_payment_id\" is null))\n        )\n      ) or (\n        \"drawer_opens\".\"reason\" = 'tender_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"sale_id\" is not null\n        and \"drawer_opens\".\"tender_refund_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null\n      )"
+          "value": "(\n        \"drawer_opens\".\"tender_refund_id\" is null and (\n          (\"drawer_opens\".\"reason\" = 'calibration' and \"drawer_opens\".\"printer_id\" is not null and \"drawer_opens\".\"device_id\" is null and \"drawer_opens\".\"sale_id\" is null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_payment' and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" in ('cash_sale', 'manual') and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'cash_sale' and \"drawer_opens\".\"printer_id\" is not null and \"drawer_opens\".\"sale_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'card_slip' and \"drawer_opens\".\"device_id\" is not null and (\"drawer_opens\".\"sale_id\" is null) <> (\"drawer_opens\".\"bill_payment_id\" is null))\n        )\n      ) or (\n        \"drawer_opens\".\"reason\" = 'tender_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"sale_id\" is not null\n        and \"drawer_opens\".\"tender_refund_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null\n      )"
         }
       }
     },
@@ -10551,6 +10578,64 @@
           "value": "(\"advance_outcomes\".\"corrective_sale_id\" is null) = (\"advance_outcomes\".\"outcome\" = 'vat_given_back')"
         }
       }
+    },
+    "advance_places": {
+      "name": "advance_places",
+      "columns": {
+        "advance_sale_id": {
+          "name": "advance_sale_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "printer_id": {
+          "name": "printer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "advance_places_advance_sale_id_sales_id_fk": {
+          "name": "advance_places_advance_sale_id_sales_id_fk",
+          "tableFrom": "advance_places",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "advance_sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "advance_places_printer_id_printers_id_fk": {
+          "name": "advance_places_printer_id_printers_id_fk",
+          "tableFrom": "advance_places",
+          "tableTo": "printers",
+          "columnsFrom": [
+            "printer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
     },
     "bill_reopenings": {
       "name": "bill_reopenings",
@@ -13403,6 +13488,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "reason": {
           "name": "reason",

@@ -131,7 +131,7 @@ it("shows a booking's facts and payments, with no link and no line for a missing
     "Notes Birthday",
   ]);
   expect(words(el.shadowRoot!.querySelector('[part="booking-payment-line"]'))).toBe(
-    "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026",
+    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
   cleanupWidgets();
@@ -178,7 +178,14 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
     payments: [
       waitingDeposit({ ...over, usedOn: { table: "Terrace 3" } }),
       waitingDeposit({ ...over, outcome: { kind: "kept", on: "2026-12-14" } }),
-      waitingDeposit({ ...over, outcome: { kind: "given_back", on: "2026-12-14" } }),
+      waitingDeposit({
+        ...over,
+        outcome: {
+          kind: "given_back",
+          on: "2026-12-14",
+          place: { name: "Bar", opening: "done" as const },
+        },
+      }),
     ],
   });
   expect(button(el, "cancel").unavailable).toBe(false);

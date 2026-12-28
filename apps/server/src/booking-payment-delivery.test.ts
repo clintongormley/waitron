@@ -68,6 +68,7 @@ async function record(
       bookingId: randomUUID(),
       tableId: null,
       amount: decimal("40.00"),
+      place: "outside_waitron",
       receivedOn: venueToday(),
       bookingDate: venueToday(),
       partySize: 4,

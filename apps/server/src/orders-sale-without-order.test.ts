@@ -109,6 +109,29 @@ const retry = (id: string, deliveryId: string, cookie = admin) =>
 const pdf = (id: string, cookie = admin) =>
   send(orders, cookie, "POST", path(id, "/invoice-pdf"), {});
 
+it("keeps the booking note on its payment in Orders before and after settlement", async () => {
+  const note = "Bank transfer 28 Dec";
+  const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+    invoice: "ticket",
+    amount: "40.00",
+    quantity: "2",
+    note,
+  });
+  const { app, cookie } = venue();
+  const taken = await send(app, cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
+    submissionId: randomUUID(),
+    advanceSaleId,
+  });
+  expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+  const booking = { method: "booking_advance", note };
+  expect.soft((await detail(billId)).json.payments).toMatchObject([booking]);
+  const paid = await cashPayment(venue(), cookie, billId, "30.00");
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  const money = await send(orders, admin, "GET", path(billId, "/money"));
+  expect(money.json.payments).toMatchObject([booking, { method: "cash" }]);
+  expect(money.json.payments).not.toContainEqual(expect.objectContaining({ method: "cash", note }));
+});
+
 const bookingPayment = async (invoice: "ticket" | "full") =>
   (await bookedParty(at, "Set dinner", { invoice, amount: "40.00" })).advanceSaleId;
 

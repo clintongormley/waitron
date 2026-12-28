@@ -266,6 +266,7 @@ describe("BookingApi — a booking's payments", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ saleId: "sale-1" }, true, 201));
     const body = {
       amount: "1000.00",
+      place: "outside_waitron",
       receivedOn: "2026-12-05",
       invoice: { kind: "ticket" as const },
       purpose: "deposit" as const,

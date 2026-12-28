@@ -783,7 +783,9 @@ no-drawer cases in `apps/till/src/till-app-sale-documents.test.ts`, `till-app-ha
 button. Weaker than the rule: each holds only the routes it names, so a new route that queues a `drawer` job
 without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by nothing.
 
-Two dashboard actions can open a drawer without a device. For a cash refund,
+On the Dashboard, recording a booking payment received today in a named drawer queues an
+opening without a device. Earlier payments and Outside Waitron queue none
+(`apps/server/src/booking-drawer.ts`). For a cash refund,
 `readRefundDrawers` in `apps/server/src/drawer-close-reminders.ts` lists drawers assigned to
 tills whose profiles allow opening them. Recording the refund against one of those drawers
 queues one opening even when several payments cover the refund. **Not from a drawer** leaves

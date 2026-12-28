@@ -123,6 +123,7 @@ export const waitingDeposit = (patch: Partial<FoundBookingPayment> = {}): FoundB
   waiting: true,
   left: "40.00",
   outcome: null,
+  place: "outside_waitron" as const,
   usedOn: null,
   ...patch,
 });

@@ -41,6 +41,8 @@ export interface IssueBookingAdvanceRequest {
   bookingId: string;
   tableId: string | null;
   amount: Decimal;
+  place: string;
+  note?: string;
   /** The venue day the money arrived, `YYYY-MM-DD`. */
   receivedOn: string;
   bookingDate: string;
@@ -55,6 +57,10 @@ export interface IssueBookingAdvanceRequest {
 export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "none";
 
 export interface DescribedAdvance {
+  note?: string;
+  place:
+    | "outside_waitron"
+    | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
   documentSaleId: string;
   /** The current document's number: a ticket made a full invoice reads as that invoice. */
@@ -67,12 +73,16 @@ export interface DescribedAdvance {
   /** What its correctives leave, while it is waiting. */
   left: Decimal | null;
   /** What a No-show, Cancel or Refund… recorded for it, on the venue day its corrective was issued. */
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        note?: string;
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
@@ -99,6 +109,7 @@ export interface CreditBookingAdvancesRequest {
   outcome: "kept" | "given_back";
   /** Drawer printer id or outside_waitron for a return. */
   place?: string;
+  note?: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;
@@ -109,6 +120,7 @@ export interface GiveBackBookingAdvanceRequest {
   saleId: string;
   payment: ConfirmedAdvance;
   place: string;
+  note?: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;

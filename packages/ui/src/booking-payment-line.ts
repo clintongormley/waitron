@@ -9,23 +9,38 @@ import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-pa
 
 /** What a booking's payment line reads of the payment. */
 export interface BookingPaymentFacts {
+  note?: string;
+  place:
+    | "outside_waitron"
+    | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   kind: "ticket" | "full";
   purpose: "deposit" | "advance";
   invoiceNumber: string;
   total: string;
   issuedOn: string;
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        note?: string;
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
   usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
 }
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
 export const paymentLineStyles = css`
+  [part="booking-payment-note"],
+  wt-data-table::part(booking-payment-note) {
+    overflow-wrap: anywhere;
+    text-wrap: wrap;
+  }
+  [part="booking-payment-note"],
+  wt-data-table::part(booking-payment-note),
   [part="booking-payment-line"] {
     display: block;
     color: var(--wt-color-text-muted);
@@ -103,6 +118,7 @@ export function paymentLine(
   href?: string,
 ): TemplateResult {
   const said = words(locale);
+  const printer = typeof payment.place === "object" ? payment.place.name : "";
   const parts: Record<string, string | TemplateResult> = {
     purpose: said[`payment.purpose_${payment.purpose}`],
     kind: said[payment.kind === "full" ? "payment.full_invoice" : "payment.receipt"],
@@ -110,13 +126,20 @@ export function paymentLine(
       ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
       : payment.invoiceNumber,
     amount: formatMoney(payment.total, locale),
+    place:
+      payment.place === "outside_waitron"
+        ? said["payment.place_outside"]
+        : billMoneyWords(locale)
+            ["give_back.drawer"].replace(/^./, (c) => c.toLocaleLowerCase(locale))
+            .replace("{printer}", () => printer),
     date: formatAbsoluteDate(payment.issuedOn, locale),
   };
   const pieces = said["payment.line"].split(/(\{\w+\})/);
   return html`${pieces.map((piece) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
     if (name === undefined) return piece;
-    if (name === "purpose") return parts[name];
+    if (name === "purpose" || (name === "place" && payment.place !== "outside_waitron"))
+      return parts[name];
     return html`<span part="booking-payment-word">${parts[name]}</span>`;
   })}`;
 }
@@ -146,11 +169,7 @@ export function paymentState(
   const date = formatAbsoluteDate(outcome.on, locale);
   const place = outcome.place;
   const pattern =
-    place === "outside_waitron"
-      ? said["payment.state_outside"]
-      : place
-        ? said["payment.state_drawer"]
-        : said["payment.state_given_back"];
+    place === "outside_waitron" ? said["payment.state_outside"] : said["payment.state_drawer"];
   const [before, after] = pattern.split("{date}");
   const printer = typeof place === "object" ? place.name : "";
   return html`${before!.replace("{printer}", () => printer)}<span part="booking-payment-word"
@@ -159,16 +178,29 @@ export function paymentState(
 }
 
 export function waitingForDrawer(payment: BookingPaymentFacts) {
-  const place = payment.outcome?.place;
-  return typeof place === "object" && place.opening === "waiting";
+  return [payment.place, payment.outcome?.place].some(
+    (place) => typeof place === "object" && place.opening === "waiting",
+  );
 }
 
-export function drawerWarning(payment: BookingPaymentFacts, locale: string) {
-  const place = payment.outcome?.place;
+export function drawerWarning(
+  place: NonNullable<BookingPaymentFacts["outcome"]>["place"],
+  locale: string,
+) {
   return typeof place === "object" && place.opening === "failed"
     ? html`<span part="booking-drawer-failed"
         >${billMoneyWords(locale)["bill_pay.drawer_failed"]}</span
       >`
+    : nothing;
+}
+
+export function paymentNoteText(note: string | undefined, locale: string) {
+  return note ? `${words(locale)["payment.note"]}: ${note}` : "";
+}
+
+export function paymentNote(note: string | undefined, locale: string) {
+  return note
+    ? html`<span part="booking-payment-note">${paymentNoteText(note, locale)}</span>`
     : nothing;
 }
 
@@ -177,11 +209,12 @@ export function paymentLines<T extends BookingPaymentFacts>(
   payments: readonly T[],
   locale: string,
   href?: (payment: T) => string | undefined,
+  showNotes = false,
 ): TemplateResult[] {
   return payments.map((payment) => {
     const state = paymentState(payment, locale);
     return html`<span part="booking-payment-line"
         >${paymentLine(payment, locale, href?.(payment))}</span
-      >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${drawerWarning(payment, locale)}`;
+      >${showNotes ? paymentNote(payment.note, locale) : nothing}${drawerWarning(payment.place, locale)}${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${showNotes && payment.outcome?.kind === "given_back" ? paymentNote(payment.outcome.note, locale) : nothing}${drawerWarning(payment.outcome?.place, locale)}`;
   });
 }

@@ -59,7 +59,7 @@ Un administrador sin contraseña no puede usar esa acción de recuperación.
 
 ## Registrar el pago de una reserva {#booking-payment-record}
 
-Cuando una empresa paga su reserva antes del día, por transferencia, registra el pago en la
+Cuando una empresa paga su reserva antes del día, registra el pago en la
 reserva. Waitron emite en ese momento el ticket o la factura completa a la empresa y lo imprime o lo
 envía por correo, según elijas. La noche de la reserva el personal descuenta el pago de la cuenta de
 la mesa en lugar de volver a cobrarlo
@@ -68,9 +68,11 @@ reservas**, que los encargados tienen por defecto.
 
 En **Reservas**, busca la reserva y elige **Registrar un pago…** (en el menú de la fila en el
 móvil). Puedes registrar un pago mientras la reserva tenga el estado **Reservada**. Introduce el **Importe** y, en **Recibido el**, el día
-en que llegó la transferencia, que no puede ser posterior a hoy. Elige **Señal** para el dinero
+en que recibiste el dinero, que no puede ser posterior a hoy. Elige **Señal** para el dinero
 que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
 ninguno está elegido hasta que eliges uno.
+
+En **Método de pago**, elige **Efectivo** y el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia. Puedes añadir la referencia de la transferencia en **Nota**. El dinero cobrado con un datáfono independiente se registra como **Fuera de Waitron**.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida
@@ -91,7 +93,7 @@ tenía cuando registraste el pago. Se rechaza un ticket por encima del
 límite de factura simplificada, y no se registra nada mientras el servidor espera a que se confirme
 su hora.
 
-La reserva muestra cada pago con su tipo, su número de factura, su importe y su fecha y, cuando ya
+La reserva muestra cada pago con su tipo, su número de factura, su importe, su método de pago y su fecha y, cuando ya
 no está pendiente, qué pasó con él: se queda en el restaurante, se devolvió desde un cajón o fuera de Waitron, o se usó en
 una cuenta, con la parte devuelta desde allí, por ejemplo **8,00 € devueltos en efectivo** o
 **8,00 € devueltos fuera de Waitron**. Si tienes acceso a
@@ -118,10 +120,9 @@ el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €
 cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
-Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. En **De dónde sale el dinero**,
-elige el cajón del que sacas el efectivo. Comprueba la elección antes de confirmar. Waitron recuerda
-el último cajón usado en este navegador. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
-para registrarlo sin abrir un cajón. Si no hay cajones, solo verás **Fuera de Waitron**.
+Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. Comprueba el método antes de confirmar.
+Elige **Efectivo** y el cajón del que sacas el dinero. Si ya lo devolviste por otro medio,
+elige **Fuera de Waitron**. Puedes añadir una referencia en **Nota**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)

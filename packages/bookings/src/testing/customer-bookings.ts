@@ -10,8 +10,13 @@ const DEPOSIT: DashboardBookingPayment = {
   waiting: false,
   left: null,
   purpose: "deposit",
-  outcome: { kind: "given_back", on: "2026-11-19" },
+  outcome: {
+    kind: "given_back",
+    on: "2026-11-19",
+    place: { name: "Bar", opening: "done" as const },
+  },
   correctiveGoes: null,
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 /** A booking to come. */

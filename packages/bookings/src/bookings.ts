@@ -201,6 +201,8 @@ export async function readListedBooking(
 
 export interface RecordBookingAdvanceInput {
   amount: Decimal;
+  place: string;
+  note?: string;
   receivedOn: string;
   invoice: IssueBookingAdvanceRequest["invoice"];
   /** Absent or null: no way was chosen. */
@@ -235,6 +237,8 @@ function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): strin
       JSON.stringify([
         id,
         input.amount,
+        input.place,
+        input.note ?? null,
         input.receivedOn,
         invoice.kind,
         recipient,
@@ -294,6 +298,8 @@ export async function recordBookingAdvance(
     bookingId: id,
     tableId: booking.tableId,
     amount: input.amount,
+    place: input.place,
+    note: input.note,
     receivedOn: input.receivedOn,
     bookingDate: booking.bookingDate,
     partySize: booking.partySize,
@@ -428,6 +434,7 @@ export interface BookingCloser {
   /** Keep or give back the payments `payments` names. */
   deposit?: "keep" | "give_back";
   place?: string;
+  note?: string;
 }
 
 /** A payment a close credited, its corrective's invoice number, and whether an email of that
@@ -455,7 +462,7 @@ async function closeWithPayments(
   const credited = await by.core.creditBookingAdvances(tx, {
     saleIds: links.map((link) => link.saleId),
     payments: by.payments,
-    ...(by.place === undefined ? {} : { place: by.place }),
+    ...(by.place === undefined ? {} : { place: by.place, note: by.note }),
     outcome,
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
@@ -506,6 +513,7 @@ export async function refundBookingPayment(
     core: Pick<BookingAdvanceServices, "giveBackBookingAdvance">;
     payment: ConfirmedAdvance;
     place: string;
+    note?: string;
     /** The session whose person the corrective's `sale.rectify` check reads. */
     managementSessionId: string;
     personId: string;
@@ -518,6 +526,7 @@ export async function refundBookingPayment(
     saleId,
     payment: by.payment,
     place: by.place,
+    note: by.note,
     authz: { managementSessionId: by.managementSessionId },
     personId: by.personId,
   });

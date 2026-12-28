@@ -61,6 +61,7 @@ export function paymentHistory<P extends DisplayPayment>(
   host?: {
     onlineStatus?: (payment: P) => string;
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
+    paymentNote?: (payment: P) => string;
     refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
     refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
@@ -110,9 +111,14 @@ export function paymentHistory<P extends DisplayPayment>(
           : payment.method,
       payment.state === "received" ? label : label + " · " + money(paymentTotal(payment)),
       payment.state === "received" ? money(paymentTotal(payment)) : "",
-      payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
-        ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
-        : "",
+      [
+        payment.state === "received" && compareDecimal(originalTip, decimal("0")) > 0
+          ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
+          : "",
+        host?.paymentNote?.(payment),
+      ]
+        .filter(Boolean)
+        .join("\n"),
       payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
         ? undefined
         : payment.state,
@@ -201,6 +207,7 @@ export const billHistoryStyles = css`
   }
   [data-history]::part(label) {
     white-space: pre-line;
+    overflow-wrap: anywhere;
   }
   [data-history]::part(trailing) {
     white-space: nowrap;

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import {
+  advancePlaces,
+  printers,
   billAdvances,
   billKeptTips,
   billPayments,
@@ -69,6 +71,50 @@ async function saleWithTenders(
 }
 
 describe("computeCashUp", () => {
+  it("reports booking cash and Outside Waitron separately from unrelated Other tenders on settlement day", async () => {
+    const [bar] = await suite.db
+      .insert(printers)
+      .values({
+        name: "Bar",
+        transport: "network_tcp",
+        host: "bar.test",
+        hasCashDrawer: true,
+      })
+      .returning();
+    for (const [invoiceNumber, printerId, amount] of [
+      [1, bar!.id, "50.00"],
+      [2, null, "20.00"],
+    ] as const) {
+      const advanceSaleId = await seedSale(suite.db, venue, {
+        invoiceNumber,
+        issuedAt: settledNoon,
+        total: amount,
+        lines: [{ vatRate: "0.00", lineTotal: amount }],
+      });
+      await seedTender(
+        suite.db,
+        { saleId: advanceSaleId },
+        { method: "other", amount, settledAt: settledNoon },
+      );
+      await suite.db.insert(advancePlaces).values({ advanceSaleId, printerId });
+    }
+    await saleWithTenders(3, [{ method: "other", amount: "100.00", settledAt: settledNoon }]);
+    expect(await run()).toMatchObject({
+      tenderTotal: "170.00",
+      byOrigin: [
+        {
+          cashTakings: "50.00",
+          byMethod: [
+            { method: "cash", amount: "50.00" },
+            { method: "other", amount: "100.00" },
+            { method: "outside_waitron", amount: "20.00" },
+          ],
+        },
+      ],
+    });
+    expect((await run({ businessDay: "2026-08-03" })).tenderTotal).toBe("0.00");
+  });
+
   it("counts each payment for a full invoice on the day money moved", async () => {
     const [fullSeries] = await suite.db
       .insert(invoiceSeries)

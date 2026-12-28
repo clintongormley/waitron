@@ -340,6 +340,10 @@ export interface MenuPeriodUsageProvider {
 
 /** A payment a booking received before its day, as its current document reads. */
 export interface DashboardBookingPayment {
+  note?: string;
+  place:
+    | "outside_waitron"
+    | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
   documentSaleId: string;
   invoiceNumber: string;
@@ -353,12 +357,16 @@ export interface DashboardBookingPayment {
   left: string | null;
   purpose: "deposit" | "advance";
   /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
-  outcome: {
-    kind: "kept" | "given_back";
-    on: string;
-    place?:
-      "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
-  } | null;
+  outcome:
+    | { kind: "kept"; on: string; place?: never }
+    | {
+        kind: "given_back";
+        note?: string;
+        on: string;
+        place:
+          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+      }
+    | null;
   /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
    * named venue printer, or go neither way (`none`); null when it is not waiting. */
   correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;

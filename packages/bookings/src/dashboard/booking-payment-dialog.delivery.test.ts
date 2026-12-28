@@ -135,11 +135,108 @@ async function open(
 }
 
 describe("Record a payment: how the receipt goes", () => {
+  it("requires a place even with one drawer and clears a lost drawer before retry", async () => {
+    const { el, sent } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR] }))
+        .mockResolvedValue(paymentWays()),
+    );
+    const place = find(el, "wt-segmented-control", "[name=place]")!;
+    expect(place?.label).toBe("Payment method");
+    expect(place.options.map((o) => o.label)).toEqual(["Cash", "Outside Waitron"]);
+    await press(el, record(el));
+    expect(sent).toHaveLength(0);
+    expect(place.invalid).toBe(true);
+    expect(place.error).toBe("");
+    expect(el.shadowRoot!.activeElement).toBe(place);
+    expect(record(el).disabled).toBe(true);
+    await chooseOption(place, "cash");
+    await settle(el);
+    const drawer = find(el, "wt-combobox", "[name=drawer]")!;
+    expect(drawer.label).toBe("Cash to");
+    expect(drawer.options.map((o) => o.label)).toEqual(["Bar drawer"]);
+    expect(drawer.value).toBe("bar");
+    await press(el, record(el));
+    expect(sent[0]?.place).toBe("bar");
+    el.refusal = { code: "drawer.assignment_changed" };
+    await settle(el);
+    expect(find(el, "wt-combobox", "[name=drawer]")).toBeNull();
+    expect(find(el, "wt-segmented-control", "[name=place]")).toBeNull();
+    expect(await foot(el)).toBe("That drawer is unavailable.");
+    await change(el, "note", "  Transfer 34  ");
+    await press(el, record(el));
+    expect(sent[1]).toEqual({ ...sent[0], place: "outside_waitron", note: "Transfer 34" });
+  });
+
+  it("keeps both answers while switching and only sends the chosen one", async () => {
+    const { el, sent } = await open(paymentWays({ drawers: [BAR, TERRACE] }));
+    const place = find(el, "wt-segmented-control", "[name=place]")!;
+    expect(place).not.toBeNull();
+    await change(el, "place", "cash");
+    await press(el, record(el));
+    expect(find(el, "wt-combobox", "[name=drawer]")?.invalid).toBe(true);
+    expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("drawer");
+    await change(el, "drawer", "terrace");
+    await change(el, "place", "outside_waitron");
+    const note = () => find(el, "wt-input", "[name=note]");
+    expect(note()?.shadowRoot!.querySelector("input")!.maxLength).toBe(200);
+    await change(el, "note", "Transfer 34");
+    await change(el, "place", "cash");
+    expect(note()).toBeNull();
+    await press(el, record(el));
+    expect(sent[0]?.place).toBe("terrace");
+    expect(sent[0]).not.toHaveProperty("note");
+    await change(el, "place", "outside_waitron");
+    expect(note()?.value).toBe("Transfer 34");
+    await change(el, "note", "   ");
+    await press(el, record(el));
+    expect(sent[1]).toEqual({ ...sent[0], place: "outside_waitron" });
+  });
+
+  it("clears a drawer that disappeared while reloading receipt printers", async () => {
+    const { el } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR] }))
+        .mockResolvedValue(paymentWays({ drawers: [TERRACE] })),
+    );
+    await change(el, "place", "cash");
+    await change(el, "drawer", "bar");
+    await press(el, record(el));
+    el.refusal = { code: "invoice_delivery.printer_invalid" };
+    await settle(el);
+    expect(find(el, "wt-combobox", "[name=drawer]")?.error).toBe("That drawer is unavailable.");
+  });
+
+  it("does not offer a refused drawer when reloading the list fails", async () => {
+    const { el } = await open(
+      vi
+        .fn()
+        .mockResolvedValueOnce(paymentWays({ drawers: [BAR, TERRACE] }))
+        .mockRejectedValue({ code: "server.internal" }),
+    );
+    await change(el, "place", "cash");
+    await change(el, "drawer", "bar");
+    await press(el, record(el));
+    el.refusal = { code: "drawer.assignment_changed" };
+    await settle(el);
+    expect(failedRead(el)).not.toBeNull();
+    expect(find(el, "wt-combobox", "[name=drawer]")!.options.map((o) => o.value)).toEqual([
+      "terrace",
+    ]);
+  });
+
   it("offers the receipt printers with their paper, starting on the venue's own", async () => {
     const { el, sent, readPaymentDelivery } = await open(
       paymentWays({ receipt: { printers: [BAR, TERRACE], startsOn: "terrace" } }),
     );
     expect(readPaymentDelivery).toHaveBeenCalledExactlyOnceWith("bk-ana");
+    const label = el.shadowRoot!.querySelector(".refund-place")!;
+    const muted = document.createElement("span");
+    muted.style.color = "var(--wt-color-text-muted)";
+    label.after(muted);
+    expect(getComputedStyle(label).color).toBe(getComputedStyle(muted).color);
     expect(printer(el)!.label).toBe("Receipt printer");
     expect(printer(el)!.options).toEqual([
       { value: "bar", label: "Bar", trailing: "80 mm" },
@@ -148,6 +245,7 @@ describe("Record a payment: how the receipt goes", () => {
     expect(printer(el)!.value).toBe("terrace");
     await press(el, record(el));
     expect(sent).toHaveLength(1);
+    expect(sent[0]?.place).toBe("outside_waitron");
     expect(sent[0]).toMatchObject({
       invoice: { kind: "ticket" },
       delivery: { medium: "print", printerId: "terrace" },
@@ -201,7 +299,7 @@ describe("Record a payment: how the receipt goes", () => {
     await change(el, "amount", "40.00");
     await press(el, record(el));
     expect(sent).toEqual([]);
-    expect(find(el, "wt-segmented-control", "[name=purpose]")!.error).not.toBe("");
+    expect(find(el, "wt-segmented-control", "[name=purpose]")!.invalid).toBe(true);
     expect(printer(el)!.error).toBe("No printer is selected.");
     await vi.waitFor(() =>
       expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("purpose"),
@@ -279,11 +377,17 @@ describe("Record a payment: how the receipt goes", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
     const { el } = await open(() => new Promise(() => {}));
+    const gap = () =>
+      find(el, "wt-input", "[name=received-on]")!.getBoundingClientRect().top -
+      find(el, "wt-price-input")!.getBoundingClientRect().bottom;
+    const before = gap();
     await vi.advanceTimersByTimeAsync(5_000);
     vi.useRealTimers();
     await settle(el);
     const notice = el.shadowRoot!.querySelector(".first-read-notice[data-stage=waiting]")!;
-    const shape = el.shadowRoot!.querySelector("wt-placeholder")!;
+    expect(el.shadowRoot!.querySelectorAll("wt-placeholder")).toHaveLength(2);
+    expect(gap()).toBeCloseTo(before, 0);
+    const shape = el.shadowRoot!.querySelector("[data-test=delivery-loading] wt-placeholder")!;
     expect(
       Math.round(notice.getBoundingClientRect().top - shape.getBoundingClientRect().bottom),
     ).toBe(8);
@@ -301,7 +405,7 @@ describe("Record a payment: how the receipt goes", () => {
     )!;
     expect((failedRead(el) as HTMLElement).offsetWidth).toBe(amount.offsetWidth);
     expect(failedRead(el)!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
-      "The printers could not be loaded.",
+      "The drawers and printers could not be loaded.",
     );
     expect(record(el).disabled).toBe(true);
     failedRead(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
@@ -799,6 +903,17 @@ describe("Record a payment: what the box refuses", () => {
     await press(el, record(el));
     await expect.poll(() => el.open).toBe(false);
     expect(box.payments.size).toBe(1);
+  });
+
+  it("focuses the emptied drawer list after a refused mouse submission", async () => {
+    const { el, box, recordBookingPayment } = await openOnScreen({ ...TWO, drawers: [BAR] });
+    await change(el, "place", "cash");
+    await change(el, "drawer", "bar");
+    box.ways = { ...TWO, drawers: [TERRACE] };
+    recordBookingPayment.mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 });
+    await userEvent.click(record(el));
+    await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe("drawer");
+    expect(find(el, "wt-combobox", "[name=drawer]")!.error).toBe("That drawer is unavailable.");
   });
 
   it("puts the focus in the emptied list when the refusal leaves it nowhere", async () => {

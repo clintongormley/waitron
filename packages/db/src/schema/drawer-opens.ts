@@ -63,6 +63,7 @@ export const drawerOpens = table(
           or (${t.reason} = 'bill_payment' and ${t.deviceId} is not null and ${t.billPaymentId} is not null and ${t.saleId} is null)
           or (${t.reason} = 'bill_refund' and (${t.deviceId} is not null or ${t.printerId} is not null) and ${t.billPaymentId} is not null and ${t.saleId} is null)
           or (${t.reason} in ('cash_sale', 'manual') and ${t.deviceId} is not null and ${t.billPaymentId} is null)
+          or (${t.reason} = 'cash_sale' and ${t.printerId} is not null and ${t.saleId} is not null and ${t.billPaymentId} is null)
           or (${t.reason} = 'card_slip' and ${t.deviceId} is not null and (${t.saleId} is null) <> (${t.billPaymentId} is null))
         )
       ) or (

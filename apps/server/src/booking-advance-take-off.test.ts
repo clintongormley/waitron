@@ -46,6 +46,7 @@ import {
   type GroupDinner,
 } from "./testing/booked-party.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import "./errors.js";
 
 // Worked examples E2, E3 and E5: Acme SL's €1,000.00 booking payment for 40 guests, taken off the
@@ -502,27 +503,37 @@ describe("Take off a booking's payment", () => {
     expect(written()).toEqual(before);
   });
 
-  it("the day's cash count is the same before and after Take off", async () => {
-    const { billId, advanceSaleId } = await bookedParty("Set dinner");
-    const count = () =>
-      withTransaction(venue.db, async (tx) => {
-        const clock = await readVenueClock(tx);
-        return (
-          await computeDailyClose(tx, {
-            cutoverChanges: clock.cutoverChanges,
-            nodeIds: [venue.cfg.nodeId],
-            businessDay: businessDayAt(clock, new Date()),
-            timeZone: clock.timeZone,
-            dayCutover: clock.dayCutover,
-          })
-        ).cash;
-      });
-    const before = await count();
+  it.each(["drawer", "outside_waitron"])(
+    "Take off leaves %s takings and drawer entries unchanged",
+    async (source) => {
+      const [drawer] = await inTx(venue, readRefundDrawers);
+      const place = source === "drawer" ? drawer!.id : source;
+      const { billId, advanceSaleId } = await bookedPartyAt(at, "Set dinner", { place });
+      const entries = await venue.db.$count(drawerEntries);
+      expect(
+        await venue.db.$count(drawerEntries, eq(drawerEntries.advanceSaleId, advanceSaleId)),
+      ).toBe(source === "drawer" ? 1 : 0);
+      const count = () =>
+        withTransaction(venue.db, async (tx) => {
+          const clock = await readVenueClock(tx);
+          return (
+            await computeDailyClose(tx, {
+              cutoverChanges: clock.cutoverChanges,
+              nodeIds: [venue.cfg.nodeId],
+              businessDay: businessDayAt(clock, new Date()),
+              timeZone: clock.timeZone,
+              dayCutover: clock.dayCutover,
+            })
+          ).cash;
+        });
+      const before = await count();
 
-    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+      expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
 
-    expect(await count()).toEqual(before);
-  });
+      expect(await count()).toEqual(before);
+      expect(await venue.db.$count(drawerEntries)).toBe(entries);
+    },
+  );
 
   it("on a till that takes cash but no card, Refund of it is refused bill.refund_of_advance and writes nothing", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner");

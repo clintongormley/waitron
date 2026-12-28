@@ -917,6 +917,7 @@ it("shows a booking's payment given back partly outside Waitron and partly in ca
       {
         ...detail.payments[0]!,
         method: "booking_advance",
+        note: "Transfer 34",
         applied: "10.00",
         refunds: [
           { ...back, method: "outside_waitron", applied: "8.00" },
@@ -937,6 +938,7 @@ it("shows a booking's payment given back partly outside Waitron and partly in ca
   const line = [...el.shadowRoot!.querySelectorAll("li")].find((item) =>
     item.textContent!.includes("Booking payment"),
   )!;
+  expect(line.textContent).toContain("Note: Transfer 34");
   expect(
     [...line.querySelectorAll("div")].map((row) => row.textContent!.trim().split(/\s*·/)[0]),
   ).toEqual(["Refunded outside Waitron €8.00", "Refunded in cash €2.00"]);
@@ -1552,6 +1554,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
               },
             ],
           },
+          { ...card, id: "booking", method: "booking_advance", entry: null, note: "Transfer 34" },
           { ...card, id: "failed", state: "declined", receivedAt: null },
         ],
       };
@@ -1570,6 +1573,10 @@ it("starts a paid bill with its balance and one payment history and clears both 
   );
   expect(root.querySelector(".payments h3")?.textContent).toBe("Payments");
   expect(root.querySelector("wt-menu-row")?.label).toContain("0007");
+  const booking = [...root.querySelectorAll("wt-menu-row")].find(
+    (row) => row.label === "Booking payment",
+  );
+  expect(booking?.shadowRoot?.textContent).toContain("Note: Transfer 34");
   expect
     .soft(
       [...root.querySelectorAll("wt-menu-row")].some((row) =>

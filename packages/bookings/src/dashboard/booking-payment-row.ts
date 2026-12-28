@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import {
   drawerWarning,
   paymentLine,
+  paymentNote,
   paymentLines as sharedPaymentLines,
   paymentState,
 } from "@waitron/ui/src/booking-payment-line.js";
@@ -30,14 +31,13 @@ const hrefFrom = (invoicePreviewHref?: InvoicePreviewHref) => (payment: BookingP
 
 /** The booking's payments, as {@link sharedPaymentLines} draws them. */
 export const paymentLines = (b: Booking, invoicePreviewHref?: InvoicePreviewHref) =>
-  sharedPaymentLines(b.payments, currentLocale(), hrefFrom(invoicePreviewHref));
+  sharedPaymentLines(b.payments, currentLocale(), hrefFrom(invoicePreviewHref), true);
 
 function paymentStateLine(payment: BookingPayment): TemplateResult | typeof nothing {
   const state = paymentState(payment, currentLocale());
   return state === null
     ? nothing
-    : html`<span class="payment-line" data-test="payment-state">${state}</span
-        >${drawerWarning(payment, currentLocale())}`;
+    : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }
 
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
@@ -72,7 +72,7 @@ export function paymentPanel(
           <span class="payment-text">
             <span class="payment-line" data-test="payment-line"
               >${paymentLine(payment, currentLocale(), hrefFrom(invoicePreviewHref)(payment))}</span
-            >${paymentStateLine(payment)}
+            >${paymentNote(payment.note, currentLocale())}${drawerWarning(payment.place, currentLocale())}${paymentStateLine(payment)}${payment.outcome?.kind === "given_back" ? paymentNote(payment.outcome.note, currentLocale()) : nothing}${drawerWarning(payment.outcome?.place, currentLocale())}
           </span>
           <span class="payment-actions">
             ${

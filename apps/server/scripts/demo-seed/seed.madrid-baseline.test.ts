@@ -508,6 +508,7 @@ const ADDED_TABLES = [
   "booking_advances",
   "password_reset_attempts",
   "advance_outcomes",
+  "advance_places",
   "bill_kept_tips",
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
@@ -1101,6 +1102,8 @@ for (const locale of ["en", "es"] as const) {
         dflt_value: "0",
         pk: 0,
       });
+      const note = { name: "note", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 };
+      refundRows.columns.splice(tipIndex + 2, 0, note);
       refundRows.columns.push({
         name: "drawer_opened_at",
         type: "TEXT",

@@ -11,7 +11,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import { BOOKINGS_STRINGS } from "./strings.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -28,6 +28,7 @@ const S4: BookingPayment = {
   purpose: "deposit",
   outcome: null,
   correctiveGoes: "none",
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 
@@ -64,7 +65,11 @@ const REFUNDED_S4: BookingPayment = {
   ...S4,
   waiting: false,
   left: null,
-  outcome: { kind: "given_back", on: "2026-12-14" },
+  outcome: {
+    kind: "given_back",
+    on: "2026-12-14",
+    place: { name: "Bar", opening: "done" as const },
+  },
 };
 
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
@@ -198,6 +203,39 @@ describe("Refund… on a booking's payment", () => {
 });
 
 describe("the refund dialog", () => {
+  const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  it.each([
+    [S4.place, "outside_waitron", "terrace"],
+    [bar, "cash", "bar"],
+  ] as const)(
+    "starts on the selected payment's place %j despite another payment and a remembered drawer",
+    async (place, method, drawer) => {
+      localStorage.setItem("waitron-dashboard-document-printer:drawer", "terrace");
+      const el = await mount(
+        stubApi([{ ...ANA, payments: [F3, { ...S4, place }] }], {
+          readPaymentDelivery: async () =>
+            paymentWays({ drawers: [bar, { id: "terrace", name: "Terrace" }] }),
+        }),
+      );
+      await openRefund(el);
+      const dialog = openDialog(el)!;
+      const selected = [...dialog.querySelectorAll("wt-choice-tile")].find((row) => row.selected);
+      expect(selected?.getAttribute("data-way")).toBe(method);
+      expect(selected?.matches(":focus-within")).toBe(true);
+      const group = dialog.querySelector("fieldset")!;
+      expect(
+        group.getBoundingClientRect().top -
+          dialog.querySelector("p")!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(16, 0);
+      expect(group.querySelectorAll("wt-choice-tile")).toHaveLength(2);
+      if (method === "outside_waitron") {
+        dialog.querySelector<HTMLElement>("[data-way=cash]")!.click();
+        await flush(el);
+      }
+      expect(dialog.querySelector("wt-combobox")!.value).toBe(drawer);
+    },
+  );
+
   it("names the deposit, says what to refund to whom, the outside source, and has Back at the left and one teal confirmation at the right", async () => {
     const el = await mount(stubApi([{ ...ANA, payments: [{ ...S4, correctiveGoes: "email" }] }]));
     await openRefund(el);
@@ -208,7 +246,7 @@ describe("the refund dialog", () => {
     expect(text(el)).not.toContain("The corrected receipt will be emailed to the customer.");
     expect(text(el)).not.toContain("Find a bill");
     expect(text(el)).toContain("Outside Waitron");
-    expect(dialog.querySelector("strong")?.textContent).toBe("Outside Waitron");
+    expect(dialog.querySelector("p[data-way]")?.textContent).toBe("Outside Waitron");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     const [back, cash] = buttons(el);
     expect(back!.getAttribute("slot")).toBe("cancel");
@@ -245,17 +283,18 @@ describe("the refund dialog", () => {
     ]);
   });
 
-  it("Cash refund sends what is left and the document number, then the row reads 'Refunded in cash'", async () => {
+  it("Cash refund sends what is left and the document number, then the row reads 'Refunded from Bar drawer'", async () => {
     const api = stubApi([ANA], {
-      readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
+      readPaymentDelivery: async () => paymentWays({ drawers: [bar] }),
     });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ANA])
       .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4] }]);
     const el = await mount(api);
     await openRefund(el);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Bar drawer" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Transfer");
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
+    expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe("bar");
     await press(el, "Refund €40.00");
     expect(api.refundBookingPayment).toHaveBeenCalledExactlyOnceWith("bk-ana", "sale-s4", {
       amount: "40.00",
@@ -265,7 +304,7 @@ describe("the refund dialog", () => {
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector('[data-test="payment-state"]')?.textContent).toBe(
-        "Refunded in cash · 14 Dec 2026",
+        "Refunded from Bar drawer · 14 Dec 2026",
       ),
     );
     expect(rowButtons(el, "sale-s4")).toEqual(["Email"]);
@@ -315,12 +354,17 @@ describe("a refund refused", () => {
       .fn()
       .mockRejectedValueOnce(new Error())
       .mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] });
-    const el = await mount(stubApi([ANA], { readPaymentDelivery }));
+    localStorage.setItem("waitron-dashboard-document-printer:drawer", "bar");
+    const place = { id: "gone", name: "Old", opening: "done" as const };
+    const el = await mount(
+      stubApi([{ ...ANA, payments: [{ ...S4, place }] }], { readPaymentDelivery }),
+    );
     await openRefund(el);
     await page.getByRole("button", { name: "Try again" }).click();
     await press(el, "Refund €40.00");
     const field = openDialog(el)!.querySelector("wt-combobox")!;
-    expect(field.error).toBe("Choose where the money comes from.");
+    expect(field.error).toBe("");
+    expect(field.invalid).toBe(true);
     expect(field.matches(":focus-within")).toBe(true);
     expect(buttons(el).at(-1)!.disabled).toBe(true);
     await page.getByRole("combobox").click();
@@ -340,17 +384,11 @@ describe("a refund refused", () => {
     });
     const el = await mount(api);
     await openRefund(el);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Terrace drawer" }).click();
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
     await press(el, "Refund €40.00");
-    const field = openDialog(el)!.querySelector("wt-combobox")!;
-    expect(field.value).toBe("");
-    expect(field.error).toBe("That drawer is unavailable.");
-    expect(buttons(el).at(-1)!.disabled).toBe(true);
-    expect(field.matches(":focus-within")).toBe(true);
-    expect(field.options.map((option) => option.value)).toEqual(["none"]);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Outside Waitron" }).click();
+    expect(openDialog(el)!.querySelector("wt-combobox")).toBeNull();
+    expect(await refusalLine(el)).toBe("That drawer is unavailable.");
+    expect(openDialog(el)!.querySelector("wt-input")!.matches(":focus-within")).toBe(true);
     await press(el, "Record €40.00 refunded");
     expect(api.refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "40.00",
@@ -472,7 +510,8 @@ describe("a refund refused", () => {
     };
     const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
-    await press(el, "Record €40.00 refunded");
+    await page.getByRole("textbox", { name: "Note" }).fill("  Transfer 23  ");
+    await userEvent.keyboard("{Enter}");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     expect(signIn).not.toHaveBeenCalled();
@@ -485,6 +524,7 @@ describe("a refund refused", () => {
       amount: "40.00",
       invoiceNumber: "S/4",
       place: "outside_waitron",
+      note: "Transfer 23",
     });
     await flush(el);
     expect(openDialog(el)).toBeNull();

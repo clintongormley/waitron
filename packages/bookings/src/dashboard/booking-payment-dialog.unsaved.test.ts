@@ -206,3 +206,23 @@ it("refuses a close asked for in the moment the payment starts recording", async
   expect(dialog.open).toBe(true);
   expect(modal.open).toBe(true);
 });
+
+it("asks before Escape discards the Cash choice alone", async () => {
+  const { dialog } = await openDialog(paymentWays({ drawers: [{ id: "bar", name: "Bar" }] }));
+  const method = dialog.shadowRoot!.querySelector("[name=place]");
+  expect(method).not.toBeNull();
+  method!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "cash" } }));
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(async () => (await question()).open).toBe(true);
+});
+
+it("asks before Escape discards an Outside Waitron note alone", async () => {
+  const { dialog } = await openDialog();
+  const note = dialog.shadowRoot!.querySelector("[name=note]");
+  expect(note).not.toBeNull();
+  note!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Transfer" } }));
+  await dialog.updateComplete;
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(async () => (await question()).open).toBe(true);
+});

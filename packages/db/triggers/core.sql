@@ -558,6 +558,7 @@ BEGIN
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount
     AND new.reason IS old.reason
+    AND new.note IS old.note
     AND new.authorized_by IS old.authorized_by
     AND new.requested_by IS old.requested_by
     AND new.source IS old.source

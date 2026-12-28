@@ -153,13 +153,17 @@ describe("Record a payment", () => {
     const gap = actions.getBoundingClientRect().top - swapLink(el).getBoundingClientRect().bottom;
     expect(gap).toBeLessThan(120);
     const receiptHeight = dialog().getBoundingClientRect().height;
-    expect(receiptHeight).toBeLessThan(620);
+    const note = q(el, "[name=note]")!;
+    const bounds = note.getBoundingClientRect();
+    expect(bounds.top - note.previousElementSibling!.getBoundingClientRect().bottom).toBe(8);
+    expect(receiptHeight - bounds.height - 8).toBeLessThan(620);
+    const body = q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
+    expect(body.scrollHeight).toBe(body.clientHeight);
 
     await choose(el, "full");
     const box = dialog().getBoundingClientRect();
     expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
     expect(box.height).toBeGreaterThan(receiptHeight);
-    const body = q(el, "wt-modal")!.shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
     expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
   });
 
@@ -174,10 +178,9 @@ describe("Record a payment", () => {
     await confirm(el);
     expect(sent).toEqual([]);
     await purpose.updateComplete;
-    expect(purpose.error).toBe("Choose the kind of payment.");
-    expect(purpose.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
-      "Choose the kind of payment.",
-    );
+    expect(purpose.invalid).toBe(true);
+    expect(purpose.error).toBe("");
+    expect(purpose.shadowRoot!.querySelector("[data-error]")).toBeNull();
     const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
     expect(record.disabled).toBe(true);
     expect(record.variant).toBe("primary");
@@ -287,7 +290,7 @@ describe("Record a payment", () => {
 
     await typeAmount(el, "");
     await confirm(el);
-    expect(amount.error).toBe("Enter the amount received.");
+    expect([amount.invalid, amount.error]).toEqual([true, ""]);
     expect([record.variant, record.disabled]).toEqual(["primary", true]);
     expect(sent).toEqual([]);
   });
@@ -447,7 +450,7 @@ describe("Record a payment: its own fields and keys", () => {
     await setReceivedOn(el, "");
     await confirm(el);
     expect(sent).toEqual([]);
-    expect(receivedOn(el).error).toBe("Enter the day the money arrived.");
+    expect([receivedOn(el).invalid, receivedOn(el).error]).toEqual([true, ""]);
     const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
     expect([record.variant, record.disabled]).toEqual(["primary", true]);
   });

@@ -35,6 +35,7 @@ const F3 = {
   purpose: "deposit" as const,
   outcome: null,
   correctiveGoes: "none" as const,
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 
@@ -52,6 +53,7 @@ function esLine(
     .replace("{kind}", es[kind])
     .replace("{number}", number)
     .replace("{amount}", amount)
+    .replace("{place}", es["payment.place_outside"])
     .replace("{date}", "7 dic 2026");
 }
 
@@ -104,7 +106,7 @@ const paymentDialog = (el: BookingsScreen) =>
 
 describe("a booking's payments", () => {
   it.each([
-    ["en", "Deposit: Full invoice F/3 · €1,000.00 · 7 Dec 2026"],
+    ["en", "Deposit: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026"],
     ["es", esLine("payment.purpose_deposit", "payment.full_invoice", "F/3", "1000,00 €")],
   ])("lists each payment on its booking (%s)", async (language, expected) => {
     setLocale(language);
@@ -140,7 +142,11 @@ describe("a booking's payments", () => {
     invoiceNumber: "S/7",
     total: "150.00",
     purpose: "advance" as const,
-    outcome: { kind: "given_back" as const, on: "2026-12-14" },
+    outcome: {
+      kind: "given_back" as const,
+      on: "2026-12-14",
+      place: { name: "Bar", opening: "done" as const },
+    },
   };
   const ON_TABLE = {
     ...F3,
@@ -184,6 +190,26 @@ describe("a booking's payments", () => {
       ),
     );
 
+  it("shows a failed opening even before the deposit has been used or refunded", async () => {
+    const payment = { ...S118, place: { id: "p", name: "Bar", opening: "failed" as const } };
+    const el = await mount(stubApi([{ ...ACME, payments: [payment] }]));
+    expect(wideRows(el)).toEqual([
+      ["Deposit: Receipt S/118 · €1,000.00 · Bar drawer · 7 Dec 2026"],
+    ]);
+    expect(el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.textContent).toContain(
+      "Drawer didn’t open",
+    );
+  });
+
+  it("keeps a failed payment opening above a successful refund on a wide row", async () => {
+    const payment = { ...CASH, place: { id: "side", name: "Side", opening: "failed" as const } };
+    const el = await mount(stubApi([{ ...ACME, payments: [payment] }]));
+    expect(
+      el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.nextElementSibling
+        ?.textContent,
+    ).toContain("Refunded from Bar drawer");
+  });
+
   it("checks a waiting drawer until it expires without a job event", async () => {
     const liveData = new LiveData();
     const api = stubApi([], { liveData });
@@ -217,10 +243,14 @@ describe("a booking's payments", () => {
       {
         ...CASH,
         saleId: "outside",
-        outcome: { ...CASH.outcome, place: "outside_waitron" as const },
+        note: "Transfer 34",
+        outcome: { ...CASH.outcome, note: "Return 35", place: "outside_waitron" as const },
       },
     ];
     const el = await mount(stubApi([{ ...ACME, payments }]));
+    expect([...el.shadowRoot!.querySelectorAll(".payment")].at(-1)!.textContent).toMatch(
+      /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
+    );
     expect(wideRows(el).map((row) => row[1])).toEqual([
       "Refunded from Bar drawer · 14 Dec 2026",
       "Refunded from Terrace drawer · 14 Dec 2026",
@@ -237,11 +267,20 @@ describe("a booking's payments", () => {
     [
       "en",
       [
-        ["Deposit: Receipt S/2 · €1,000.00 · 7 Dec 2026", "Kept by the restaurant"],
-        ["Advance payment: Receipt S/7 · €150.00 · 7 Dec 2026", "Refunded in cash · 14 Dec 2026"],
-        ["Advance payment: Full invoice F/3 · €1,000.00 · 7 Dec 2026", "Used on Terrace 3's bill"],
-        ["Deposit: Receipt S/9 · €1,000.00 · 7 Dec 2026", "Used on a bill"],
-        ["Deposit: Receipt S/118 · €1,000.00 · 7 Dec 2026"],
+        [
+          "Deposit: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
+          "Kept by the restaurant",
+        ],
+        [
+          "Advance payment: Receipt S/7 · €150.00 · outside Waitron · 7 Dec 2026",
+          "Refunded from Bar drawer · 14 Dec 2026",
+        ],
+        [
+          "Advance payment: Full invoice F/3 · €1,000.00 · outside Waitron · 7 Dec 2026",
+          "Used on Terrace 3's bill",
+        ],
+        ["Deposit: Receipt S/9 · €1,000.00 · outside Waitron · 7 Dec 2026", "Used on a bill"],
+        ["Deposit: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026"],
       ],
     ],
     [
@@ -253,7 +292,7 @@ describe("a booking's payments", () => {
         ],
         [
           esLine("payment.purpose_advance", "payment.receipt", "S/7", "150,00 €"),
-          es["payment.state_given_back"].replace("{date}", "14 dic 2026"),
+          es["payment.state_drawer"].replace("{printer}", "Bar").replace("{date}", "14 dic 2026"),
         ],
         [
           esLine("payment.purpose_advance", "payment.full_invoice", "F/3", "1000,00 €"),
@@ -311,9 +350,9 @@ describe("a booking's payments", () => {
       (line) => line.textContent!.replace(/\s+/g, " ").trim(),
     );
     expect(lines).toEqual([
-      "Deposit: Receipt S/2 · €1,000.00 · 7 Dec 2026",
+      "Deposit: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
       "Kept by the restaurant",
-      "Deposit: Receipt S/118 · €1,000.00 · 7 Dec 2026",
+      "Deposit: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026",
     ]);
   });
 

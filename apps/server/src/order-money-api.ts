@@ -2,7 +2,7 @@ import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
 import { and, eq, or } from "drizzle-orm";
-import { refundDrawers } from "./refund-drawers.js";
+import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
 import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
@@ -62,6 +62,12 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
           const now = new Date();
           const bill = await readBillBalance(tx, id, { dashboard: true, showTimeZone: true, now });
+          const bookings = bill.payments.flatMap((payment) =>
+            payment.method === "booking_advance" && payment.saleId ? [payment.saleId] : [],
+          );
+          const places = bookings.length
+            ? await advancePlacesOf(tx, bookings, now.getTime())
+            : undefined;
           const byRefund = await refundDrawers(
             tx,
             bill.payments.flatMap((payment) => payment.refunds.map((refund) => refund.id)),
@@ -71,6 +77,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
             ...bill,
             payments: bill.payments.map((payment) => ({
               ...payment,
+              note: payment.saleId && places?.get(payment.saleId)?.note,
               refunds: payment.refunds.map((refund) => ({
                 ...refund,
                 drawer: byRefund?.get(refund.id),

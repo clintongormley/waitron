@@ -102,7 +102,11 @@ async function deposit(
   invoice: "ticket" | "full" = "ticket",
 ) {
   const booking = { bookingId, tableId, day: venueToday() };
-  const saleId = await issueBookingPayment({ venue }, booking, { invoice, amount: "5.00" });
+  const saleId = await issueBookingPayment({ venue }, booking, {
+    invoice,
+    amount: "5.00",
+    note: "Transfer 34",
+  });
   await emailTo(saleId, recipient);
 }
 
@@ -210,7 +214,7 @@ describe("what the file holds", () => {
     );
     const { name, phone } = MARCY;
     const booked = { name, phone, date: venueToday(), time: "21:00:00", partySize: 4 };
-    const payments = [{ total: "5.00", purpose: "deposit" }];
+    const payments = [{ total: "5.00", purpose: "deposit", note: "Transfer 34" }];
     const booking = { ...booked, status: "booked", staffNotes: "Nut allergy", payments };
     const nothingElse = { orders: [], onlinePayments: [], receipts: [] };
     expect(customer).toMatchObject({ bookings: [booking], ...nothingElse });

@@ -186,7 +186,6 @@ export function actionsPersonalData(
                 .where(or(eq(drawerOpens.personId, person), eq(drawerOpens.authorizedBy, person)))
                 .orderBy(asc(drawerOpens.openedAt), asc(drawerOpens.id)),
             );
-            // Payment and refund entries duplicate actors already covered by the bill and refund reads.
             const entries = await db.withWriteLock(() =>
               db
                 .select({

@@ -1,14 +1,15 @@
-const line = "{purpose}: {kind} {number} · {amount} · {date}";
+const line = "{purpose}: {kind} {number} · {amount} · {place} · {date}";
 
 const en = {
+  "payment.note": "Note",
   "booking.also": "Also booked:",
   "payment.receipt": "Receipt",
   "payment.full_invoice": "Full invoice",
   "payment.line": line,
+  "payment.place_outside": "outside Waitron",
   "payment.purpose_deposit": "Deposit",
   "payment.purpose_advance": "Advance payment",
   "payment.state_kept": "Kept by the restaurant",
-  "payment.state_given_back": "Refunded in cash · {date}",
   "payment.state_drawer": "Refunded from {printer} drawer · {date}",
   "payment.state_outside": "Refunded outside Waitron · {date}",
   "payment.state_on_table_bill": "Used on {table}'s bill",
@@ -20,14 +21,15 @@ const en = {
 export type BookingPaymentWords = typeof en;
 
 const es: BookingPaymentWords = {
+  "payment.note": "Nota",
   "booking.also": "Otras reservas:",
   "payment.receipt": "Ticket",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
+  "payment.place_outside": "fuera de Waitron",
   "payment.purpose_deposit": "Señal",
   "payment.purpose_advance": "Pago a cuenta",
   "payment.state_kept": "Se queda en el restaurante",
-  "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_drawer": "Devolución desde el cajón de {printer} · {date}",
   "payment.state_outside": "Devolución fuera de Waitron · {date}",
   "payment.state_on_table_bill": "Se usó en la cuenta de {table}",
@@ -37,14 +39,15 @@ const es: BookingPaymentWords = {
 };
 
 const ca: BookingPaymentWords = {
+  "payment.note": "Nota",
   "booking.also": "Altres reserves:",
   "payment.receipt": "Tiquet",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
+  "payment.place_outside": "fora de Waitron",
   "payment.purpose_deposit": "Senyal",
   "payment.purpose_advance": "Pagament a compte",
   "payment.state_kept": "Es queda al restaurant",
-  "payment.state_given_back": "Devolució en efectiu · {date}",
   "payment.state_drawer": "Devolució des del calaix de {printer} · {date}",
   "payment.state_outside": "Devolució fora de Waitron · {date}",
   "payment.state_on_table_bill": "Es va fer servir al compte de {table}",
@@ -54,14 +57,15 @@ const ca: BookingPaymentWords = {
 };
 
 const gl: BookingPaymentWords = {
+  "payment.note": "Nota",
   "booking.also": "Outras reservas:",
   "payment.receipt": "Tícket",
   "payment.full_invoice": "Factura completa",
   "payment.line": line,
+  "payment.place_outside": "fóra de Waitron",
   "payment.purpose_deposit": "Sinal",
   "payment.purpose_advance": "Pagamento a conta",
   "payment.state_kept": "Queda no restaurante",
-  "payment.state_given_back": "Devolución en efectivo · {date}",
   "payment.state_drawer": "Devolución desde o caixón de {printer} · {date}",
   "payment.state_outside": "Devolución fóra de Waitron · {date}",
   "payment.state_on_table_bill": "Usouse na conta de {table}",
@@ -71,14 +75,15 @@ const gl: BookingPaymentWords = {
 };
 
 const eu: BookingPaymentWords = {
+  "payment.note": "Oharra",
   "booking.also": "Beste erreserbak:",
   "payment.receipt": "Tiketa",
   "payment.full_invoice": "Faktura osoa",
   "payment.line": line,
+  "payment.place_outside": "Waitronetik kanpo",
   "payment.purpose_deposit": "Bermea",
   "payment.purpose_advance": "Aurrerakina",
   "payment.state_kept": "Jatetxeak mantendu du",
-  "payment.state_given_back": "Eskudirutan itzulita · {date}",
   "payment.state_drawer": "{printer} tiraderatik itzulita · {date}",
   "payment.state_outside": "Waitronetik kanpo itzulita · {date}",
   "payment.state_on_table_bill": "Mahai honen kontuan erabilita: {table}",

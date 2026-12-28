@@ -21,6 +21,7 @@ export interface OrderMoney extends BillMoneyBalance {
   timeZone?: string;
   drawers?: { id: string; name: string }[];
   payments: readonly (HistoryPayment & {
+    note?: string;
     refundNeeds?: { inCash: string };
     id: string;
     entry: "manual" | "reader" | null;
@@ -236,6 +237,7 @@ export interface OrderDetailDto {
   } | null;
   tenders: { method: string; amount: string; tip: string; refunds?: OrderRefundDto[] }[];
   payments: {
+    note?: string;
     method: string;
     state: string;
     applied: string;

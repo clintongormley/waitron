@@ -4661,6 +4661,7 @@ describe("dashboard-app", () => {
                   left: "1000.00",
                   outcome: null,
                   correctiveGoes: "none",
+                  place: "outside_waitron" as const,
                   usedOn: null,
                 },
               ],

@@ -1154,6 +1154,27 @@ describe("No-show and Cancel through the bookings routes", () => {
     expect(await statusOf(party.bookingId)).toBe("seated");
   });
 
+  it("keeps the cancellation note on both Outside Waitron refunds", async () => {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { invoice: "ticket", amount: "20.00" },
+    );
+    const ids = [party.advanceSaleId, second];
+    const answer = await bookingRoutes()(`/management-api/bookings/${party.bookingId}/cancel`, {
+      payments: await shownFor(ids),
+      deposit: "give_back",
+      place: "outside_waitron",
+      note: "SumUp TX123",
+    });
+    expect(answer.status).toBe(200);
+    expect(await inTx(venue(), (tx) => services().describeAdvances(tx, ids))).toMatchObject([
+      { outcome: { note: "SumUp TX123" } },
+      { outcome: { note: "SumUp TX123" } },
+    ]);
+  });
+
   it("cancelling two deposits deducts both from the chosen drawer and opens it once", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     const second = await issueBookingPayment(

@@ -16,6 +16,8 @@ import {
   saleReissues,
   standingDocumentId,
   tenders,
+  advancePlaces,
+  billAdvances,
   billPayments,
   refunds as refundRows,
   parties,
@@ -132,6 +134,7 @@ interface OrderRefund {
 }
 
 export interface OrderBillPayment {
+  note?: string;
   method: string;
   state: string;
   applied: Decimal;
@@ -742,6 +745,7 @@ async function readBillPayments(
   const payments = await tx
     .select({
       id: billPayments.id,
+      note: advancePlaces.note,
       method: billPayments.method,
       state: billPayments.state,
       applied: billPayments.applied,
@@ -750,6 +754,8 @@ async function readBillPayments(
       createdAt: billPayments.createdAt,
     })
     .from(billPayments)
+    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .leftJoin(advancePlaces, eq(advancePlaces.advanceSaleId, billAdvances.advanceSaleId))
     .where(eq(billPayments.workingOrderId, billId))
     .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
   const refunds = await refundsOfPayments(
@@ -757,6 +763,7 @@ async function readBillPayments(
     payments.map((payment) => payment.id),
   );
   return payments.map((payment) => ({
+    ...(payment.note && { note: payment.note }),
     method: payment.method,
     state: payment.state,
     applied: centsToDecimal(receivedBeforeTip(payment)),

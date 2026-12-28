@@ -491,9 +491,12 @@ describe("Refund… through the bookings route", () => {
 
     const res = await post(
       `/management-api/bookings/${party.bookingId}/payments/${party.advanceSaleId}/give-back`,
-      { amount, invoiceNumber, place: "outside_waitron" },
+      { amount, invoiceNumber, place: "outside_waitron", note: "SumUp TX123" },
     );
 
+    expect(
+      await inTx(venue(), (tx) => services().describeAdvances(tx, [party.advanceSaleId])),
+    ).toMatchObject([{ outcome: { note: "SumUp TX123" } }]);
     const [filed] = await outcomesOf(party.advanceSaleId);
     const corrective = await correctiveOf(filed!.correctiveSaleId!);
     expect(res).toEqual({

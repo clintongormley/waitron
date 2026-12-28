@@ -58,7 +58,7 @@ An administrator without a password cannot use that recovery action.
 
 ## Record a booking's payment {#booking-payment-record}
 
-When a company pays for its booking before the day, by bank transfer, record the payment against
+When a company pays for its booking before the day, record the payment against
 the booking. Waitron issues the company its receipt or full invoice straight away and prints or
 emails it, as you choose. On the night staff take the payment off the table's bill instead of
 charging it again ([Take off a booking's payment](table-service.md#booking-payment)).
@@ -67,9 +67,11 @@ You need **Manage bookings**, which managers have by default.
 In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
 You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
-on**, the day the transfer arrived, which cannot be after today. Choose **Deposit** for money that
+on**, the day you received the money, which cannot be after today. Choose **Deposit** for money that
 holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
 you pick one.
+
+In **Payment method**, choose **Cash** and the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged. You can add a transfer reference in **Note**. Money taken on a separate card machine is **Outside Waitron**.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set
@@ -88,7 +90,7 @@ If the booking later moves, the line keeps the date it had when you recorded the
 above the simplified-invoice limit is refused, and nothing is recorded
 while the box waits for its time to be confirmed.
 
-The booking lists each payment with its kind, invoice number, amount and date and, once it is no
+The booking lists each payment with its kind, invoice number, amount, payment method and date and, once it is no
 longer waiting, what became of it: kept by the restaurant, refunded from a drawer or outside Waitron, or used on a bill, with
 any part refunded from there, for example **€8.00 refunded in cash** or **€8.00 refunded
 outside Waitron**. If you have access to **Invoices**,
@@ -114,10 +116,9 @@ booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialo
 how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
 
-For either refund you also need **Give cash refunds**. Under **Where the money comes from**,
-choose the drawer you take the cash from. Check the choice before you confirm. Waitron remembers
-the last drawer used in this browser. If you returned the money another way, choose **Outside
-Waitron** to record it without opening a drawer. With no drawers, you see only **Outside Waitron**.
+For either refund you also need **Give cash refunds**. Check the selected method before you confirm.
+Choose **Cash** and the drawer you take the money from. If you already returned the money another way,
+choose **Outside Waitron**. You can add a reference in **Note**.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)

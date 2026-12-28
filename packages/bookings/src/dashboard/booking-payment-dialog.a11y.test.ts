@@ -34,6 +34,7 @@ const ACME: Booking = {
       purpose: "deposit" as const,
       outcome: null,
       correctiveGoes: "none" as const,
+      place: "outside_waitron" as const,
       usedOn: null,
     },
   ],
@@ -83,7 +84,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       "wt-segmented-control[name=purpose]",
     )!;
     await purpose.updateComplete;
-    expect(purpose.error).not.toBe("");
+    expect([purpose.invalid, purpose.error]).toEqual([true, ""]);
     await expectNoA11yViolations(host);
 
     await chooseOption(purpose, "deposit");
@@ -111,7 +112,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     const readPaymentDelivery = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue({ receipt: none, invoice: none, emailAvailable: false });
+      .mockResolvedValue({ drawers: [], receipt: none, invoice: none, emailAvailable: false });
     el.api = { readPaymentDelivery } as unknown as BookingApi;
     el.booking = ACME;
     el.open = true;

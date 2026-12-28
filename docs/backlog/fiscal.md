@@ -226,10 +226,14 @@ beside the receipt.
 
 Built (piece 4, [plan](../superpowers/plans/2026-12-05-adviser-advances-piece4.md)): an advance
 paid before the day, such as a company's €1,000 for its staff dinner. A `booking.manage` holder
-records the transfer against a booked booking in the dashboard (`POST
+records the payment against a booked booking on the Dashboard (`POST
 /management-api/bookings/:id/payments`); Waitron issues the company a ticket or full invoice at
 once, from the `dashboard` origin, with the day the money arrived as its operation date, and links
-it in `booking_advances`. On the night staff take it off the bill in Pay (`POST
+it in `booking_advances`. Choose the drawer that received the cash or Outside Waitron.
+For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
+For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
+recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
+On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
 moves no money). A take-off is final, but until that bill is paid, or once it is reopened, part of
 the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and

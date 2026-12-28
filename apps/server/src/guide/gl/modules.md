@@ -66,7 +66,7 @@ Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
 
-Se unha empresa paga a reserva por transferencia antes do día reservado, rexistra o pagamento
+Se unha empresa paga a reserva antes do día reservado, rexistra o pagamento
 na reserva. Waitron emite decontado o tícket ou a factura completa da empresa e imprímeo ou
 envíao por correo, segundo escollas. O día da reserva, o persoal desconta
 o pagamento da conta da mesa para non cobralo outra vez
@@ -75,9 +75,11 @@ Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 
 En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
 Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
-en **Data de cobramento**, o día en que chegou a transferencia, que non pode ser posterior a hoxe.
+en **Data de cobramento**, o día en que recibiches os cartos, que non pode ser posterior a hoxe.
 Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
 do custo da comida. Ningún dos dous vén marcado.
+
+En **Método de pagamento**, escolle **Efectivo** e o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia. Podes engadir a referencia da transferencia en **Nota**. Os cartos cobrados cun datáfono independente rexístranse como **Fóra de Waitron**.
 
 Escolle **Imprime o tícket** e unha **Impresora de tíckets**, ou **Envía por correo** e introduce
 o enderezo. A lista ábrese coa impresora do propio local se hai unha escollida
@@ -97,7 +99,7 @@ da operación. Se cambias a reserva de día, a liña conserva a data que tiña a
 o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
 Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
-Na reserva ves o tipo, o número de factura, o importe e a data de cada pagamento. Cando deixa de
+Na reserva ves o tipo, o número de factura, o importe, o método de pagamento e a data de cada pagamento. Cando deixa de
 estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
 descontaron dunha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
 **8,00 € devoltos fóra de Waitron**. Se tes acceso
@@ -125,10 +127,9 @@ Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 
-Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. En **De onde saen os cartos**,
-escolle o caixón do que sacas o efectivo. Comproba a elección antes de confirmar. Waitron lembra
-o último caixón usado neste navegador. Se devolviches os cartos por outro medio, escolle **Fóra de Waitron**
-para rexistralo sen abrir ningún caixón. Se non hai caixóns, só verás **Fóra de Waitron**.
+Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. Comproba o método antes de confirmar.
+Escolle **Efectivo** e o caixón do que sacas os cartos. Se xa os devolviches por outro medio,
+escolle **Fóra de Waitron**. Podes engadir unha referencia en **Nota**.
 
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura

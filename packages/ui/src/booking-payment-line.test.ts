@@ -1,6 +1,11 @@
 import { render } from "lit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { alsoBooked, paymentLines, type BookingPaymentFacts } from "./booking-payment-line.js";
+import {
+  waitingForDrawer,
+  alsoBooked,
+  paymentLines,
+  type BookingPaymentFacts,
+} from "./booking-payment-line.js";
 import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
 const deposit: BookingPaymentFacts = {
@@ -10,6 +15,7 @@ const deposit: BookingPaymentFacts = {
   total: "40.00",
   issuedOn: "2026-12-07",
   outcome: null,
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 const drawn = document.createElement("div");
@@ -25,9 +31,28 @@ const lines = (
   );
 };
 
+it("keeps payment and refund notes out of the till booking unless explicitly requested", () => {
+  const payment: BookingPaymentFacts = {
+    ...deposit,
+    note: "Transfer 34",
+    outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron", note: "Return 35" },
+  };
+  render(paymentLines([payment], "en-GB"), drawn);
+  expect(drawn.textContent).not.toMatch(/Transfer 34|Return 35/);
+  render(paymentLines([payment], "en-GB", undefined, true), drawn);
+  expect(drawn.textContent).toMatch(
+    /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
+  );
+});
+
 it("words a booking's payment, with no link", () => {
-  expect(lines(deposit, "en-GB")).toEqual(["Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"]);
+  expect(lines(deposit, "en-GB")).toEqual([
+    "Deposit: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",
+  ]);
   expect(drawn.querySelector("a")).toBeNull();
+  expect(
+    [...drawn.querySelectorAll('[part="booking-payment-word"]')].map((e) => e.textContent),
+  ).toContain("outside Waitron");
 });
 
 it.each([
@@ -53,7 +78,16 @@ it("links the document's number where its page is given", () => {
 
 it.each<[Partial<BookingPaymentFacts>, string]>([
   [{ outcome: { kind: "kept", on: "2026-12-14" } }, "Kept by the restaurant"],
-  [{ outcome: { kind: "given_back", on: "2026-12-14" } }, "Refunded in cash · 14 Dec 2026"],
+  [
+    {
+      outcome: {
+        kind: "given_back",
+        on: "2026-12-14",
+        place: { name: "Bar", opening: "done" as const },
+      },
+    },
+    "Refunded from Bar drawer · 14 Dec 2026",
+  ],
   [{ usedOn: { table: "Terrace 3" } }, "Used on Terrace 3's bill"],
   [{ usedOn: { table: null } }, "Used on a bill"],
   [
@@ -70,7 +104,7 @@ it.each<[Partial<BookingPaymentFacts>, string]>([
   ],
 ])("says what became of the payment: %o", (patch, state) => {
   expect(lines({ ...deposit, ...patch, kind: "full", purpose: "advance" }, "en-GB")).toEqual([
-    "Advance payment: Full invoice S/4 · €40.00 · 7 Dec 2026",
+    "Advance payment: Full invoice S/4 · €40.00 · outside Waitron · 7 Dec 2026",
     state,
   ]);
 });
@@ -115,7 +149,51 @@ it("retries a failed table read and clears the old party when the table changes"
 });
 
 it("keeps the refund date together", () => {
-  lines({ ...deposit, outcome: { kind: "given_back", on: "2026-12-14" } }, "en-GB");
+  lines(
+    {
+      ...deposit,
+      outcome: {
+        kind: "given_back",
+        on: "2026-12-14",
+        place: { name: "Bar", opening: "done" as const },
+      },
+    },
+    "en-GB",
+  );
   const refund = drawn.querySelectorAll('[part="booking-payment-line"]')[1]!;
   expect(refund.querySelector('[part="booking-payment-word"]')?.textContent).toBe("14 Dec 2026");
+});
+
+it.each(["waiting", "unknown", "done", "failed"] as const)(
+  "tracks a %s payment drawer separately from the refund",
+  (opening) => {
+    const payment: BookingPaymentFacts = {
+      ...deposit,
+      place: { id: "p", name: "Bar", opening },
+      outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron" },
+    };
+    expect(waitingForDrawer(payment)).toBe(opening === "waiting");
+    expect(lines(payment, "en-GB")).toEqual([
+      "Deposit: Receipt S/4 · €40.00 · Bar drawer · 7 Dec 2026",
+      "Refunded outside Waitron · 14 Dec 2026",
+    ]);
+    if (opening === "failed")
+      expect(
+        drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
+      ).toContain("Bar drawer");
+    expect(drawn.textContent!.includes("Drawer didn’t open")).toBe(opening === "failed");
+  },
+);
+
+it("puts a failed refund opening below the refund", () => {
+  lines(
+    {
+      ...deposit,
+      outcome: { kind: "given_back", on: "2026-12-14", place: { name: "Side", opening: "failed" } },
+    },
+    "en-GB",
+  );
+  expect(
+    drawn.querySelector('[part="booking-drawer-failed"]')?.previousElementSibling?.textContent,
+  ).toContain("Refunded from Side drawer");
 });

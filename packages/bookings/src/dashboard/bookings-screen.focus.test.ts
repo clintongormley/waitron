@@ -19,6 +19,7 @@ const S4: BookingPayment = {
   purpose: "deposit",
   outcome: null,
   correctiveGoes: "none",
+  place: "outside_waitron" as const,
   usedOn: null,
 };
 
@@ -44,7 +45,11 @@ const REFUNDED: BookingPayment = {
   ...S4,
   waiting: false,
   left: null,
-  outcome: { kind: "given_back", on: "2026-12-14" },
+  outcome: {
+    kind: "given_back",
+    on: "2026-12-14",
+    place: { name: "Bar", opening: "done" as const },
+  },
 };
 const KEPT: BookingPayment = { ...REFUNDED, outcome: { kind: "kept", on: "2026-12-14" } };
 

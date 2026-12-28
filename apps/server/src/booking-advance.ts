@@ -1,8 +1,11 @@
 import "./errors.js";
-import { refundDrawers } from "./refund-drawers.js";
+import { recordBookingCash } from "./booking-drawer.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
+import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
 import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
+  advancePlaces,
   billAdvances,
   diningTables,
   orderTableLabels,
@@ -103,9 +106,17 @@ export async function issueBookingAdvance(
   const reading = clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   deps.backend.assertRecordableAt(reading);
-  if (req.receivedOn > localCalendarDate(reading.instant, reading.offsetMinutes)) {
+  const today = localCalendarDate(reading.instant, reading.offsetMinutes);
+  if (req.receivedOn > today) {
     throw new AppError("management.request_invalid", { field: "receivedOn" });
   }
+
+  const printerId = req.place === "outside_waitron" ? null : req.place;
+  if (
+    printerId !== null &&
+    !(await readRefundDrawers(tx)).some((drawer) => drawer.id === printerId)
+  )
+    throw new AppError("drawer.assignment_changed", {});
 
   const language = await saleLanguageFor(tx, undefined, {
     log: deps.log,
@@ -162,6 +173,20 @@ export async function issueBookingAdvance(
       ],
     },
   });
+  await tx
+    .insert(advancePlaces)
+    .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
+  if (printerId !== null)
+    await recordBookingCash(tx, {
+      printerId,
+      saleId,
+      nodeId: cfg.nodeId,
+      personId: req.operatorId,
+      amount: req.amount,
+      receivedOn: req.receivedOn,
+      today,
+      recordedAt: reading.instant.toISOString(),
+    });
   if (req.delivery?.medium === "email")
     await sendFiledInvoice(
       tx,
@@ -181,9 +206,7 @@ export async function issueBookingAdvance(
   return { saleId };
 }
 
-/** What a No-show, Cancel or Refund… recorded for each of `saleIds` that has one, dated by the venue day
- * its corrective was issued. A refund corrected on the payment's own receipt after a bill took it
- * off records one too; `describeAdvances` leaves that out. */
+// A refund after a bill took the payment off has no refundId here. It appears on the bill line.
 async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   const rows = await tx
     .select({
@@ -191,6 +214,7 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
       kind: advanceOutcomes.outcome,
       refundId: advanceOutcomes.refundId,
       method: refunds.method,
+      note: refunds.note,
       issuedAt: sales.issuedAt,
       offset: sales.issuedOffsetMinutes,
     })
@@ -210,16 +234,15 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
   );
   const outcomes = new Map<string, DescribedAdvance["outcome"]>();
   for (const row of rows) {
-    const drawer = drawers?.get(row.refundId);
-    outcomes.set(row.saleId, {
-      kind: row.kind as "kept" | "given_back",
-      on: localCalendarDate(new Date(row.issuedAt), row.offset),
-      ...(drawer
-        ? { place: drawer }
-        : row.method === "outside_waitron"
-          ? { place: "outside_waitron" }
-          : {}),
-    });
+    const on = localCalendarDate(new Date(row.issuedAt), row.offset);
+    if (row.kind === "kept") outcomes.set(row.saleId, { kind: "kept", on });
+    else if (row.refundId)
+      outcomes.set(row.saleId, {
+        kind: "given_back",
+        on,
+        ...(row.note && { note: row.note }),
+        place: row.method === "outside_waitron" ? "outside_waitron" : drawers!.get(row.refundId)!,
+      });
   }
   return outcomes;
 }
@@ -280,6 +303,7 @@ export async function describeAdvances(
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
   const waiting = await advancesLeftWaiting(tx, saleIds);
+  const places = await advancePlacesOf(tx, saleIds, Date.now());
   const outcomes = await outcomesOf(tx, saleIds);
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
@@ -296,6 +320,7 @@ export async function describeAdvances(
     const used = billTables.has(saleId);
     described.push({
       saleId,
+      ...places.get(saleId)!,
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),
