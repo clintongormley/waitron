@@ -57,6 +57,7 @@ import { sentHow } from "./testing/receipt-printing-till.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
+import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { tillWithout } from "./testing/till-without.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { priceForIssuance } from "./working-order-invoice.js";
@@ -821,7 +822,7 @@ describe("a refund of a booking's payment", () => {
     async ({ route, source, cash, filed }) => {
       const afterClose = route === "Order then day close";
       if (afterClose) {
-        vi.setSystemTime(Date.now() - 2 * 86_400_000);
+        vi.setSystemTime(new Date(Date.now() - 2 * 86_400_000).setUTCHours(12, 0, 0, 0));
         onTestFinished(() => void vi.useRealTimers());
       }
       const dishes = ["Burger", "Side"];
@@ -864,12 +865,20 @@ describe("a refund of a booking's payment", () => {
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 2250 });
       expect(fiscalRecordCount(v)).toBe(before);
       if (afterClose) {
+        const meal = venueToday();
         const day = dayCloseReopenedSteps(() => advanceVenue);
         const close = await day.nextDayClose();
         vi.useRealTimers();
+        const printer = await useDepartmentPrinters(v);
         expect(await newDayCloseJob(v, close).pass()).toBeNull();
         expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 1650 });
         expect(await corrections(billId)).toEqual(filed);
+        const [correction] = await bills.correctivesAgainst(sale);
+        expect(filedInvoiceOf(v.db, correction!.id)).toMatchObject({
+          issuedOn: spanishDay(addDay(meal, 1)),
+          operationDate: spanishDay(meal),
+        });
+        expect(sentHow(v, correction!.id).prints).toEqual([printer.printsOn]);
       }
       const tip = route === "Order then tip";
       const submissionId = randomUUID();
