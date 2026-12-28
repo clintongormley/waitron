@@ -132,8 +132,7 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar, hall],
         deviceId: "hall-phone",
-        settingsHref:
-          "/venue-operations/department/restaurant/view/tables" + back + "%2Fzone%2Fterrace",
+        settingsHref: "/venue-operations/department/restaurant/view/tables",
         floorPlanHref: "/floor-plan/set/standard/zone/terrace" + back,
       },
       {
@@ -145,9 +144,8 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         hours: [],
         devices: [],
         deviceId: null,
-        settingsHref:
-          "/venue-operations/department/deli/view/tables" + back + "%2Fzone%2Fdeli-room",
-        floorPlanHref: "/floor-plans",
+        settingsHref: "/venue-operations/department/deli/view/tables",
+        floorPlanHref: "/venue-operations/department/deli/view/floor-plans",
       },
       {
         id: "room",
@@ -161,8 +159,7 @@ it("joins each zone with its tables, today's hours and default floor plan", asyn
         ],
         devices: [bar],
         deviceId: null,
-        settingsHref:
-          "/venue-operations/department/restaurant/view/tables" + back + "%2Fzone%2Froom",
+        settingsHref: "/venue-operations/department/restaurant/view/tables",
         floorPlanHref: "/floor-plan/set/standard/zone/room" + back,
       },
     ],
