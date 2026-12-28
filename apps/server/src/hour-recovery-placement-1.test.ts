@@ -24,11 +24,11 @@ import {
   managedHttp,
   interactiveHost,
 } from "../test/hour-recovery-host.js";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 vi.mock("@waitron/verifactu", async (actual) => {
   const real = await actual<typeof import("@waitron/verifactu")>();
   return { ...real, createClient: vi.fn(real.createClient) };
@@ -966,14 +966,9 @@ describe("selected-hour admission before archive placement", () => {
         "hour-clock-time-service.js": internet,
         "hour-release.js": release,
       };
-      // Under `apps/server` so that the bundle's `sharp` import resolves.
-      const cache = resolve("node_modules/.cache");
-      await mkdir(cache, { recursive: true });
-      const built = await mkdtemp(join(cache, "hour-recovery-"));
-      onTestFinished(() => rm(built, { recursive: true, force: true }));
-      const migrationsRoot = join(built, "drizzle");
+      const migrationsRoot = join(root, "drizzle");
       await copyMigrationsRoot(migrationsRoot);
-      const bundled = join(built, "restore-request.mjs");
+      const bundled = join(root, "restore-request.mjs");
       await build({
         entryPoints: [resolve("src/restore-request.ts")],
         outfile: bundled,

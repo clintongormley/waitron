@@ -2278,6 +2278,13 @@ Run it together with `fiscal-certificate-diagnosis-runner.test.ts` and
 `fiscal-certificate-diagnosis-bundle.test.ts`. The runner suite still launches the source fixture through `tsx`; this change does not
 qualify AEAT or alter the production runner.
 
+**28 December 2026 (A2574):** loading counts against a child's whole time limit too. Two recovery
+cases, in `hour-recovery-placement-1.test.ts` and `hour-recovery-placement-3.test.ts`, started a
+child that loaded about 1,500 source files through `tsx`, which took 3.5 to 5.8 s on a Mac.
+Eight such children at once, at background priority with empty `tsx` caches, took 100 s to load; bundled, 11 s. The cases failed landings at the child's 45 s limit;
+those landings' output no longer exists, so this cause is likely, not proven. Both now start a
+bundle: `useBuiltServer`, or esbuild's `build` with a plugin where modules must be swapped.
+
 ## A deadline test must separate timer ordering from filesystem speed
 
 A test that gives a real file copy a short deadline also measures the machine running it.
