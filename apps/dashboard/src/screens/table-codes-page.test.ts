@@ -8,7 +8,7 @@ import type {
   TableCodesZone,
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
-import { UrlStateController } from "@waitron/ui";
+import { EMPTY_REQUIRED, UrlStateController } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
@@ -522,7 +522,6 @@ type OpenedPage = Awaited<ReturnType<typeof openPage>>;
 const MENU_ONLY = "Codes on these tables only open the menu.";
 const ON = "on";
 const ANY_TILL = "Any till, alert after 90 seconds";
-const CHOOSE_DEVICE = "Choose where orders are accepted.";
 const barTill = { id: "bar-till", name: "Bar till", profile: "Counter" };
 const handheld = { id: "handheld", name: "Handheld 1", profile: "Waiter" };
 const both = [barTill, handheld];
@@ -808,7 +807,7 @@ it("asks for a device before saving On", async () => {
   await expect.poll(accepts).toBe("");
   expect(devices()!.error).toBe("");
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
   expect(devices()!.matches(":focus-within")).toBe(true);
   expect(refusal()).toBeUndefined();
   expect(button("Save").disabled).toBe(true);
@@ -852,7 +851,7 @@ it("marks the list when the box refuses the device", async () => {
   await choose(ON);
   await expect.poll(accepts).toBe("Bar till");
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
   expect(save).toHaveBeenCalledOnce();
   expect(accepts()).toBe("");
   expect(devices()!.matches(":focus-within")).toBe(true);
@@ -865,7 +864,7 @@ it("asks again when the chosen device is no longer offered", async () => {
   await expect.poll(devices).toBeTruthy();
   await send(view([terrace("off", { devices: [handheld] })]));
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -877,7 +876,7 @@ it("asks for a device after live updates turn the zone on and give it a till", a
   expect(accepts()).toBe("");
   await send(view([terrace(ON, onBar)]));
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(CHOOSE_DEVICE);
+  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
   expect(save).not.toHaveBeenCalled();
 });
 

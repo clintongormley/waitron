@@ -12,7 +12,6 @@ export const catalanTableCodes = {
   "table_codes.first_orders": "Primeres comandes",
   "table_codes.first_orders_on": "Les primeres comandes s’accepten a",
   "table_codes.any_till": "Qualsevol caixa, avís als 90\u00a0s",
-  "table_codes.choose_device": "Tria on s’accepten les comandes.",
   "table_codes.on": "Sí",
   "table_codes.needs_cloud": "Falta Cloud",
   "table_codes.no_tables": "Sense taules",

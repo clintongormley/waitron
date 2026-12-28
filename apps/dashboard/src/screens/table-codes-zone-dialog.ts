@@ -11,6 +11,7 @@ import {
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type LeaveReason,
@@ -291,7 +292,7 @@ export class TableCodesZoneDialog extends LitElement {
         { value: ANY_TILL, label: t("table_codes.any_till"), fixed: true },
       ]}
       .value=${device === null ? ANY_TILL : (device ?? "")}
-      .error=${missing ? t("table_codes.choose_device") : ""}
+      .error=${missing ? EMPTY_REQUIRED : ""}
       ?disabled=${this.busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         const { value } = event.detail;
