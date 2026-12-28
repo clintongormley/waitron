@@ -25,6 +25,7 @@ const CHECK_ICON = icon(
 const DEVICE_ICON = icon(
   "M8 1a7 7 0 1 1 0 14A7 7 0 1 1 8 1Z M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11Z M8 2.5v11a5.5 5.5 0 0 1 0-11Z",
 );
+const ARROW_ICON = icon("M5.47 4.03 6.53 2.97 11.56 8 6.53 13.03 5.47 11.97 9.44 8Z");
 const CHEVRON_ICON = icon("M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z");
 
 /** The card and header of setup's own pages (`apps/setup/src/setup-app.ts`), for this page alone. */
@@ -104,6 +105,15 @@ cursor: pointer;
 :root[data-theme="dark"] .theme-menu summary, [data-theme-choice="dark"] { --icon: ${DARK_ICON}; }
 .menu > div .icon { inline-size: 14px; block-size: 14px; color: var(--wt-color-text-muted); }
 .icon.chevron { inline-size: 12px; block-size: 12px; --icon: ${CHEVRON_ICON}; }
+.rows { margin-block-start: var(--wt-space-5); }
+.row { display: flex; align-items: center; gap: var(--wt-space-3); min-height: var(--wt-tap-min); padding: var(--wt-space-3) var(--wt-space-4); border: 1px solid var(--wt-color-border); border-bottom-width: 0; background: var(--wt-color-surface); color: var(--wt-color-text); text-decoration: none; }
+.row:first-child { border-start-start-radius: var(--wt-radius-lg); border-start-end-radius: var(--wt-radius-lg); }
+.row:last-child { border-bottom-width: 1px; border-end-start-radius: var(--wt-radius-lg); border-end-end-radius: var(--wt-radius-lg); }
+.row:hover { background: var(--wt-color-surface-lifted); }
+.row:focus-visible { position: relative; outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+.row > span:first-child { flex: 1; display: grid; gap: var(--wt-space-1); min-width: 0; }
+.row small { color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
+.row .icon { color: var(--wt-color-text-muted); --icon: ${ARROW_ICON}; }
 .code { display: none; }
 .line { max-width: 65ch; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
@@ -176,10 +186,23 @@ mark();
 })();</script>`;
 
 export const REPORT_QUERY = "report";
-const address = (locale: SupportedLocale, links?: URLSearchParams, query = {}) => {
+export const address = (locale: SupportedLocale, links?: URLSearchParams, query = {}) => {
   const asked = { [BOX_LANGUAGE]: locale, ...Object.fromEntries(links ?? []), ...query };
   return escapeHtml(`/?${new URLSearchParams(asked)}`);
 };
+
+/** A choice below Try again; `query` opens its own page. */
+export type ChoiceRow = { query: string; name: string; detail: string };
+export const choiceRows = (locale: SupportedLocale, rows: readonly ChoiceRow[]) =>
+  rows.length === 0
+    ? ""
+    : `<div class="rows">${rows
+        .map(
+          ({ query, name, detail }) =>
+            `<a class="row" href="${address(locale, undefined, { [query]: "" })}"><span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small></span><span class="icon"></span></a>`,
+        )
+        .join("")}</div>\n`;
+
 /** The language is in each form's address, so that its answer keeps it without scripts. */
 const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
   messageBody(message).replace(

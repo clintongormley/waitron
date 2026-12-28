@@ -212,6 +212,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
       knownSecrets: NO_SECRETS,
       logDir: stateDir,
       onRetry: vi.fn(),
+      restore: { roots: { stateDir, venueDir: stateDir }, onFinished: vi.fn() },
     });
     const local = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
     expect((await recovery.request("/box-screen")).status).toBe(404);
@@ -237,6 +238,12 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     expect(await (await report!).text()).toBe(await (await home!).text());
     const poll = await page.waitForResponse("**/box-screen*");
     expect(poll.status()).toBe(204);
+    const form = { method: "POST", body: new URLSearchParams({ choice: "keep" }) };
+    const answer = await recovery.request("/recovery-api/restore/discard", form, local);
+    const answered = await browser.newPage();
+    await answered.setContent(await answer.text());
+    expect(await answered.getByRole("heading", { level: 1 }).count()).toBe(1);
+    expect(await answered.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
     expect(await poll.headerValue("X-Waitron-Recovery")).toBe("1");
     await retry.waitFor();
     next = waiting;

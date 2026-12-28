@@ -28,7 +28,9 @@ import { mountManagementApi } from "./management-api.js";
 import { mountMeApi } from "./me-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { FRESH, afterFailure } from "./recovery-state.js";
-import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
+import { recoveryApp } from "./recovery-surface.js";
+import { reportAndPage, reportAndPageOf, waitingRecovery } from "./testing/start-failure-report.js";
 import { mountTillApi } from "./till-api.js";
 import { inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { plannedZone, withRevision } from "./testing/floor-today-venue.js";
@@ -86,7 +88,14 @@ async function rig(): Promise<Rig> {
     log,
     stdout,
     logDir,
-    page: () => reportAndPageOf(state, logDir),
+    page: async () => {
+      const restore = await waitingRecovery(await tempDir("recovery-page-waiting-"));
+      const onRetry = async () => {};
+      const app = recoveryApp({ state, logDir, knownSecrets: NO_SECRETS, onRetry, restore });
+      const read = await reportAndPage(app);
+      expect(read.both).toContain('action="/recovery-api/restore/discard?');
+      return read;
+    },
     file: async () => readFile(join(logDir, "waitron.log"), "utf8"),
   };
 }

@@ -22,6 +22,7 @@ import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import { mountRestoreDiscard } from "./recovery-restore.js";
@@ -123,24 +124,30 @@ it("offers the discard form for unreadable state in both languages, with a safe 
   const f = await fixture("unreadable");
   for (const locale of ["en-GB", "es-ES"] as const) {
     const { move: action, stop } = RESTORE_DISCARD_WORDS[locale];
-    const body = await (await f.request("/", undefined, locale)).text();
+    const first = await (await f.request("/", undefined, locale)).text();
+    expect(first).toContain(`&amp;discard="><span><strong>${action}</strong>`);
+    expect(first).not.toContain('name="password"');
+    const body = await (await f.request("/?discard", undefined, locale)).text();
+    expect(body).toContain(`<h1>${action}</h1>`);
     expect(body).toContain(`>${action}</button>`);
-    expect(body).toContain(`formnovalidate>${stop}</button>`);
+    expect(body).toContain(`formnovalidate autofocus>${stop}</button>`);
     expect(body).toContain('name="password"');
     expect(body).toContain(`action="/recovery-api/restore/discard?box-language=${locale}"`);
-    expect(await (await f.request("/", undefined, locale, false)).text()).not.toContain(
-      'name="password"',
-    );
+    const plain = await (await f.request("/?discard", undefined, locale, false)).text();
+    expect(plain).not.toMatch(/name="password"|class="row"/);
   }
 });
 it.each([
-  ["staged", "before"],
-  ["placing", "after"],
+  ["staged", "before", "dataKept"],
+  ["placing", "after", "dataLost"],
 ] as const)(
   "never calls the box a till on the Spanish %s discard page and answer",
-  async (phase, key) => {
+  async (phase, key, row) => {
     const f = await fixture(phase);
-    const page = await (await f.request("/", undefined, "es-ES")).text();
+    expect(await (await f.request("/", undefined, "es-ES")).text()).toContain(
+      START_FAILURE_FRAME_WORDS["es-ES"][row],
+    );
+    const page = await (await f.request("/?discard", undefined, "es-ES")).text();
     expect(page).toContain(RESTORE_DISCARD_WORDS["es-ES"][key]);
     expect(page).not.toMatch(/\bcaja\b/i);
     const answer = await (
@@ -253,7 +260,7 @@ it.each(["placing", "first-start", "unreadable"] as const)(
     for (const name of ["node.db", "venue.db.incoming", "venue.db-wal", "node.db-shm"])
       await writeFile(join(f.venueDir, name), "partial");
     await mkdir(join(f.venueDir, ".venue.db-litestream"));
-    const page = await (await f.request("/")).text();
+    const page = await (await f.request("/?discard")).text();
     expect(page).toContain("previous database");
     const answer = await f.discard();
     expect(answer.status).toBe(200);
@@ -397,7 +404,7 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
       viewport: { width: 390, height: 844 },
       colorScheme: "light",
     });
-    await page.setContent(await (await f.request("/")).text());
+    await page.setContent(await (await f.request("/?discard")).text());
     await page.evaluate(() =>
       document.addEventListener("submit", (event) => {
         event.preventDefault();
@@ -413,7 +420,7 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
           .evaluate((node) => getComputedStyle(node.parentElement!).gap),
       )
       .toBe("12px");
-    const discard = page.getByRole("button", { name: "Throw this restore away" });
+    const discard = page.getByRole("button", { name: "Discard this recovery" });
     const stop = page.getByRole("button", { name: "Stop" });
     expect
       .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))

@@ -66,7 +66,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
 };
 
 const restoreCa = {
-  move: "Descarta aquesta restauració",
+  move: "Descarta aquesta recuperació",
   stop: "Atura",
   before:
     "La restauració encara no ha començat a copiar dades. Si la descartes, es conserva la base de dades que ja hi ha al servidor.",
@@ -84,14 +84,14 @@ export const RESTORE_DISCARD_WORDS = {
   "ca-ES-valencia": {
     ...restoreCa,
     stop: "Para",
-    move: "Descarta esta restauració",
+    move: "Descarta esta recuperació",
     after:
       "Si descartes esta restauració, s’elimina la base de dades de destinació, inclosa qualsevol base de dades anterior que s’haja tornat a col·locar després d’un intent fallit. No es recuperen les dades anteriors. Pots tornar a restaurar o configurar el servidor.",
     unavailable: "Ara no es pot descartar esta restauració.",
     notFinished: "No s’ha pogut descartar del tot la restauració. El servidor continua parat.",
   },
   "en-GB": {
-    move: "Throw this restore away",
+    move: "Discard this recovery",
     stop: "Stop",
     before:
       "This restore has not begun copying. Throwing it away keeps the database already on this box.",
@@ -104,7 +104,7 @@ export const RESTORE_DISCARD_WORDS = {
     stopped: "Nothing changed. This restore is still waiting.",
   },
   "eu-ES": {
-    move: "Baztertu leheneratze hau",
+    move: "Baztertu berreskuratze hau",
     stop: "Gelditu",
     before:
       "Oraindik ez da kopiatzen hasi. Leheneratze hau baztertuz gero, Waitron zerbitzari honetan dagoen datu-basea mantenduko da.",
@@ -118,7 +118,7 @@ export const RESTORE_DISCARD_WORDS = {
     stopped: "Ez da ezer aldatu. Leheneratze hau egiteke dago oraindik.",
   },
   "gl-ES": {
-    move: "Descarta esta restauración",
+    move: "Descarta esta recuperación",
     stop: "Detén",
     before:
       "Esta restauración aínda non comezou a copiar. Se a descartas, consérvase a base de datos que xa está neste servidor.",
@@ -132,7 +132,7 @@ export const RESTORE_DISCARD_WORDS = {
     stopped: "Non se cambiou nada. Esta restauración segue pendente.",
   },
   "es-ES": {
-    move: "Descartar esta restauración",
+    move: "Descartar esta recuperación",
     stop: "Parar",
     before:
       "La copia de esta restauración aún no ha comenzado. Descartarla conserva la base de datos que ya está en este servidor.",

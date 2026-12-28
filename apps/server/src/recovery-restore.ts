@@ -28,11 +28,12 @@ import {
 } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
+  choiceClosed,
   mountAdministratorChoice,
   renderEnvironmentSection,
   type AdministratorView,
+  type ChoiceDrawn,
 } from "./recovery-administrator.js";
-import { escapeHtml } from "./html-page.js";
 import { finishedPage } from "./start-failure-page.js";
 import "./errors.js";
 
@@ -41,26 +42,33 @@ export interface RestoreRecoveryDeps {
   onFinished: () => Promise<void>;
 }
 
-export async function renderRestoreDiscard(
-  deps: RestoreRecoveryDeps,
-  view: AdministratorView,
+/** Whether a waiting recovery can be discarded, before or after it began to copy. */
+export type DiscardOffer = "before" | "after" | undefined;
+export async function discardOffered(
+  { roots }: RestoreRecoveryDeps,
   log?: Logger,
-): Promise<string> {
+): Promise<DiscardOffer> {
+  if ((await restoreAdminVerifiers(roots.stateDir, log)) === null) return undefined;
+  return (await readRestoreFlowPhase(roots.stateDir)) === "staged" ? "before" : "after";
+}
+
+export async function renderRestoreDiscard(
+  view: AdministratorView,
+  offered: () => Promise<DiscardOffer>,
+): Promise<ChoiceDrawn> {
   const text = RESTORE_DISCARD_WORDS[view.locale];
-  if (view.stopped) return `<p>${escapeHtml(text.stopped)}</p>`;
-  if (
-    view.message?.kind !== "moved" &&
-    (await restoreAdminVerifiers(deps.roots.stateDir, log)) === null
-  )
-    return "";
-  const phase = await readRestoreFlowPhase(deps.roots.stateDir);
-  return renderEnvironmentSection({
+  const moved = view.message?.kind === "moved";
+  const offer = view.stopped || moved ? undefined : await offered();
+  if (!moved && !(view.secure && offer)) return choiceClosed(view, text);
+  const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/restore/discard",
     variant: "danger",
     completed: text.done,
-    text: { ...text, detail: phase === "staged" ? text.before : text.after },
+    text: { ...text, detail: text[offer ?? "after"] },
+    focusStop: true,
   });
+  return { form };
 }
 
 async function discard(deps: RestoreRecoveryDeps): Promise<void> {

@@ -3393,7 +3393,7 @@ it.each(["recovery", "disk-full", "refused"] as const)(
       await runEntry(d);
       const socket = new TLSSocket(new Socket());
       try {
-        const page = await app!.request("https://box.test/", {}, { incoming: { socket } });
+        const page = await app!.request("https://box.test/?discard", {}, { incoming: { socket } });
         expect(await page.text()).toContain('action="/recovery-api/restore/discard?');
         const answer = await app!.request(
           "https://box.test/recovery-api/restore/discard",

@@ -1,32 +1,34 @@
 import { leaveWhenDone } from "./waiting-page.js";
 import { requestProvenFromBox } from "./request-from-box.js";
-import { mountRecoveryReset } from "./recovery-reset.js";
+import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
 import {
+  bookingsOffered,
   mountBookingsRecovery,
   renderBookingsRecovery,
   type FailedStartDeps,
 } from "./recovery-bookings.js";
-import { renderEnvironmentSection } from "./recovery-administrator.js";
+import { renderEnvironmentSection, type ChoiceDrawn } from "./recovery-administrator.js";
+import { GO_BACK_QUERY, goBackOffered, mountGoBack, renderGoBack } from "./recovery-go-live.js";
 import {
-  GO_BACK_QUERY,
-  mountGoBack,
-  renderGoBack,
-  renderGoBackOpener,
-  wayBackOnce,
-  type WayBack,
-} from "./recovery-go-live.js";
-import {
+  discardOffered,
   mountRestoreDiscard,
   renderRestoreDiscard,
+  type DiscardOffer,
   type RestoreRecoveryDeps,
 } from "./recovery-restore.js";
 import { Hono } from "hono";
 import type { SupportedLocale } from "@waitron/shared";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
+  ENVIRONMENT_RECOVERY_WORDS,
+  GO_BACK_WORDS,
+  RESTORE_DISCARD_WORDS,
+} from "./i18n/recovery-actions.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import {
+  BOOT_INCOMPLETE,
   GENERIC_WORDS,
   HOLDER_STALLED,
   OPERATOR_WORDS,
@@ -39,6 +41,7 @@ import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
 import {
   REPORT_QUERY,
+  choiceRows,
   renderBoxFormAnswer,
   renderStartFailurePage,
   reportMessage,
@@ -61,24 +64,7 @@ import {
 
 export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 
-const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-form">';
-/** Puts HTML right above and right below the retry form of a page that has one. */
-function aroundRetryForm(body: string, { above = "", below = "" }): string {
-  const start = body.indexOf(RETRY_FORM);
-  if (start === -1) return body;
-  const end = body.indexOf("</form>", start) + "</form>".length;
-  return `${body.slice(0, start)}${above}${body.slice(start, end)}${below}${body.slice(end)}`;
-}
-const RECOVERY_STYLE = `
-.reset-offer { display: block; margin-block-start: var(--wt-space-5); }
-.reset-offer p { margin: 0 0 var(--wt-space-2); }
-.reset-offer wt-input {
-margin-block-start: var(--wt-space-4);
-max-width: var(--wt-form-max-width);
-}
-.reset-offer wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
-.reset-offer wt-form-actions { margin-top: var(--wt-space-4); }
-`;
+const HIDE_REPORT = "<style>.report { display: none; }</style>";
 
 export interface RecoveryDeps {
   state: RecoveryState;
@@ -123,6 +109,12 @@ function operatorText(state: RecoveryState): OperatorWords {
   return entries[lastErrorCode] ?? GENERIC_WORDS;
 }
 
+/** Whether the page names no cause, so that a start without bookings may help. */
+const causeUnknown = (state: RecoveryState) =>
+  operatorText(state) === GENERIC_WORDS ||
+  state.lastErrorCode === BOOT_INCOMPLETE ||
+  state.lastErrorCode === "sif.allocation_invalid";
+
 async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: SupportedLocale) {
   const lines = [operatorText(state)[locale].title];
   if (await deps.reports?.acceptedFor(state.lastErrorCode))
@@ -130,28 +122,35 @@ async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: Supp
   return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
 }
 
+interface PageParts {
+  state?: RecoveryState;
+  section?: string;
+  /** Stands right over Try again. */
+  above?: string;
+  rows?: string;
+  /** A finished choice's line, in place of everything below the title. */
+  answer?: string;
+  secondaryRetry?: boolean;
+}
+
 async function renderPage(
   deps: RecoveryDeps,
   locale: SupportedLocale,
-  state: RecoveryState = deps.state,
-  section = "",
-  answer?: string,
-  secondaryRetry = false,
+  parts: PageParts = {},
 ): Promise<BoxMessage> {
+  const { state = deps.state, section = "", above = "", rows = "" } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
   const text = operatorText(state)[locale];
-  // An `answer` (a finished choice, or the open Go back form) replaces that form and the text above it.
   const body =
-    answer ??
+    parts.answer ??
     `${await causeLines(deps, state, locale)}<p>${escapeHtml(text.action)}</p>
-${section}${RETRY_FORM}
-<button${secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
+${section}${above}<form method="post" action="/recovery-api/retry" class="box-form">
+<button${parts.secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
 </form>
-`;
+${rows}`;
   return {
     title: state.refused === true ? page.stoppedHeading : page.heading,
     body,
-    style: RECOVERY_STYLE,
   };
 }
 
@@ -163,13 +162,16 @@ ${section}${RETRY_FORM}
 export function startAgainDraw(
   deps: RecoveryDeps,
   isKept: () => boolean,
-): (view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] }) => Promise<BoxMessage> {
+): (
+  view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] },
+  around?: PageParts,
+) => Promise<BoxMessage> {
   const { startAgain } = deps;
   // A recorded Move has changed the files the survey listed, so its form must not come back.
   let moveUnfinished = false;
   let moved: StartAgainView["message"];
-  return async (view) => {
-    if (startAgain === undefined) return renderPage(deps, view.locale);
+  return async (view, around = {}) => {
+    if (startAgain === undefined) return renderPage(deps, view.locale, around);
     if (view.code === "setup.start_again_move_unfinished") moveUnfinished = true;
     if (view.message?.kind === "moved") moved = view.message;
     if (moved !== undefined) view = { ...view, message: moved };
@@ -180,7 +182,7 @@ export function startAgainDraw(
         : null;
     if (settled !== null) {
       const state: RecoveryState = { ...deps.state, lastErrorCode: settled };
-      return renderPage(deps, view.locale, state);
+      return renderPage(deps, view.locale, { ...around, state });
     }
     const section = renderStartAgainSection({
       survey: startAgain.survey,
@@ -189,9 +191,8 @@ export function startAgainDraw(
       ...(view.message === undefined ? {} : { message: view.message }),
       ...(view.chosen === undefined ? {} : { chosen: view.chosen }),
     });
-    if (view.message?.kind === "moved")
-      return renderPage(deps, view.locale, deps.state, "", section);
-    return renderPage(deps, view.locale, deps.state, section, undefined, view.secure);
+    if (view.message?.kind === "moved") return renderPage(deps, view.locale, { answer: section });
+    return renderPage(deps, view.locale, { ...around, section, secondaryRetry: view.secure });
   };
 }
 
@@ -224,7 +225,8 @@ export function recoveryApp(deps: RecoveryDeps) {
       clearTimeout(timer);
     };
   };
-  app.use(async ({ req: { method, path } }, next) => {
+  app.use(async (c, next) => {
+    const { method, path } = c.req;
     const form = method === "POST" && path.startsWith("/recovery-api/");
     if (!form && !(method === "GET" && ["/", "/recovery-api/report"].includes(path))) return next();
     clearTimeout(timer);
@@ -235,6 +237,11 @@ export function recoveryApp(deps: RecoveryDeps) {
       active--;
       arm();
     }
+    // The box's own browser cannot save a file.
+    if (c.res.headers.get("Content-Type")?.startsWith("text/html") && requestProvenFromBox(c)) {
+      const page = (await c.res.text()).replace("</head>", `${HIDE_REPORT}</head>`);
+      c.res = new Response(page, c.res);
+    }
   });
   const { startAgain } = deps;
   // Kept in-process only: the next start reads the recorded Keep from disk and refuses with it.
@@ -242,95 +249,117 @@ export function recoveryApp(deps: RecoveryDeps) {
   const startAgainPage = startAgainDraw(deps, () => kept);
   let environmentAnswer: EnvironmentView | undefined;
   let environmentUnfinished = false;
-  const drawEnvironment = async (view: EnvironmentView) => {
+  const drawEnvironment = async (view: EnvironmentView, around: PageParts = {}) => {
+    const { locale } = view;
     if (view.unfinished) environmentUnfinished = true;
-    if (environmentUnfinished)
-      return renderPage(deps, view.locale, {
-        ...deps.state,
-        lastErrorCode: "setup.environment_move_unfinished",
-      });
-    const section = renderEnvironmentSection(view);
+    if (environmentUnfinished) {
+      const lastErrorCode = "setup.environment_move_unfinished";
+      return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
+    }
     if (view.message?.kind === "moved") environmentAnswer = view;
-    if (view.stopped)
-      return renderPage(
-        deps,
-        view.locale,
-        deps.state,
-        `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[view.locale].stopped)}</p>`,
-      );
-    const answer =
-      environmentAnswer && renderEnvironmentSection({ ...environmentAnswer, locale: view.locale });
-    return renderPage(deps, view.locale, deps.state, section, answer);
+    if (environmentAnswer)
+      return renderPage(deps, locale, {
+        answer: renderEnvironmentSection({ ...environmentAnswer, locale }),
+      });
+    const section = view.stopped
+      ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].stopped)}</p>`
+      : renderEnvironmentSection(view);
+    return renderPage(deps, locale, { ...around, section });
   };
-  const drawRestore = async (view: EnvironmentView) => {
-    if (view.message?.kind === "notFinished") enabled = false;
-    const section = await renderRestoreDiscard(deps.restore!, view, deps.log);
-    if (section === "")
-      return (deps.environment === undefined ? startAgainPage : drawEnvironment)(view);
-    return renderPage(
-      deps,
-      view.locale,
-      deps.state,
-      view.message?.kind === "moved" ? "" : section,
-      view.message?.kind === "moved" ? section : undefined,
-    );
-  };
-  const drawBase =
-    deps.restore !== undefined
-      ? drawRestore
-      : deps.environment === undefined
-        ? startAgainPage
-        : drawEnvironment;
 
   const failedStart = deps.state.refused ? undefined : deps.failedStart;
-  type View = EnvironmentView & { wayBack: WayBack };
-  /** The page as first opened, without what an answered form says. */
-  const unanswered = ({ locale, secure, wayBack }: View): View => ({ locale, secure, wayBack });
-  const drawBookings = async (view: View) => {
-    if (view.message?.kind !== "moved") return addBookings(await drawBase(unanswered(view)), view);
-    const section = await renderBookingsRecovery(failedStart!, view);
-    return renderPage(deps, view.locale, deps.state, "", section);
+  const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
+  /** What this box allows now, each looked up at the first call only. Make new ones for each request. */
+  const offersFor = (secure: boolean) => {
+    const once = <T>(ask: () => Promise<T>) => {
+      let asked: Promise<T> | undefined;
+      return () => (asked ??= ask());
+    };
+    const start = secure ? failedStart : undefined;
+    return {
+      bookings: once(async () => start !== undefined && bookingsOffered(start).catch(() => false)),
+      goBack: once(async () => start !== undefined && goBackOffered(start.roots)),
+      reset: once(async () => (start === undefined ? undefined : reset?.())),
+      discard: once(
+        async (): Promise<DiscardOffer> => deps.restore && discardOffered(deps.restore, deps.log),
+      ),
+    };
   };
-  const addBookings = async (base: BoxMessage, view: View) => {
-    if (!failedStart) return base;
-    const above = await renderBookingsRecovery(failedStart, view);
-    const below = await renderGoBackOpener(view.locale, view.wayBack);
-    return { ...base, body: aroundRetryForm(base.body, { above, below }) };
-  };
-  const draw = async (view: View) => addBookings(await drawBase(view), view);
-  const drawGoBack = async (view: View) => {
-    const drawn = await renderGoBack(
-      failedStart!,
-      view,
-      await causeLines(deps, deps.state, view.locale),
-    );
-    if ("line" in drawn) {
-      const base = await draw(unanswered(view));
-      return { ...base, body: aroundRetryForm(base.body, { above: drawn.line }) };
+  type View = EnvironmentView & { offers: ReturnType<typeof offersFor> };
+  const rowsFor = async ({ locale, secure, offers }: View) => {
+    const words = START_FAILURE_FRAME_WORDS[locale];
+    const rows = [];
+    if (causeUnknown(deps.state) && (await offers.bookings()))
+      rows.push({ query: "bookings", name: words.withoutBookings, detail: words.bookingsKept });
+    if (await offers.goBack()) {
+      const { move: name, detail } = GO_BACK_WORDS[locale];
+      rows.push({ query: GO_BACK_QUERY, name, detail });
     }
-    return renderPage(deps, view.locale, deps.state, "", drawn.lead);
+    if (await offers.reset())
+      rows.push({ query: "reset", name: resetName(locale), detail: words.dataLost });
+    const discard = secure && (await offers.discard());
+    if (discard)
+      rows.push({
+        query: "discard",
+        name: RESTORE_DISCARD_WORDS[locale].move,
+        detail: discard === "before" ? words.dataKept : words.dataLost,
+      });
+    return choiceRows(locale, rows);
   };
-  const withBookings =
-    (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: View) =>
-      addBookings(await render(view), unanswered(view));
-  const wayBackFor = (secure: boolean): WayBack =>
-    failedStart === undefined ? async () => false : wayBackOnce(failedStart.roots, secure);
+  /** The first page as first opened, with `above` over Try again. */
+  const drawFirst = async ({ locale, secure, offers }: View, above = "") => {
+    const view = { locale, secure, offers };
+    const around = { above, rows: await rowsFor(view) };
+    if (await offers.discard()) return renderPage(deps, locale, around);
+    return (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+  };
+  const choicePage =
+    (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
+    async (view: View): Promise<BoxMessage> => {
+      const drawn = await render(view);
+      if ("above" in drawn) return drawFirst(view, drawn.above);
+      return { title: name(view.locale), body: drawn.form, style: drawn.style ?? "" };
+    };
+  const drawBookings = choicePage(
+    (locale) => START_FAILURE_FRAME_WORDS[locale].withoutBookings,
+    (view) => renderBookingsRecovery(view, view.offers.bookings),
+  );
+  const drawGoBack = choicePage(
+    (locale) => GO_BACK_WORDS[locale].move,
+    (view) => renderGoBack(failedStart!, view, view.offers.goBack),
+  );
+  const drawReset = choicePage(resetName, async ({ locale, offers }) => {
+    const entry = await offers.reset();
+    return entry ? renderRecoveryReset(locale, entry) : { above: "" };
+  });
+  const drawDiscard = choicePage(
+    (locale) => RESTORE_DISCARD_WORDS[locale].move,
+    (view) => {
+      if (view.message?.kind === "notFinished") enabled = false;
+      return renderRestoreDiscard(view, view.offers.discard);
+    },
+  );
   const formAnswer =
     <Asked extends Pick<StartAgainView, "locale" | "secure" | "message">>(
-      render: (view: Asked & { wayBack: WayBack }) => Promise<BoxMessage>,
+      render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
     (view: Asked) => {
-      const wayBack = wayBackFor(view.secure);
+      const offers = offersFor(view.secure);
       return renderBoxFormAnswer(
         view.locale,
-        (locale) => render({ ...view, locale, wayBack }),
+        (locale) => render({ ...view, locale, offers }),
         view.message?.kind === "moved",
       );
     };
-  const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
+  const pages: Record<string, (view: View) => Promise<BoxMessage>> = {};
   if (failedStart) {
+    Object.assign(pages, { bookings: drawBookings, [GO_BACK_QUERY]: drawGoBack, reset: drawReset });
     mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
     mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
+  }
+  if (deps.restore) {
+    pages.discard = drawDiscard;
+    mountRestoreDiscard(app, deps.restore, formAnswer(drawDiscard), deps.log);
   }
 
   app.get("/box-screen", (c) => {
@@ -346,29 +375,16 @@ export function recoveryApp(deps: RecoveryDeps) {
     c.header("Vary", "Accept-Language");
     const secure = isSecure(c);
     const onBox = requestProvenFromBox(c);
-    const goingBack = failedStart !== undefined && c.req.query(GO_BACK_QUERY) !== undefined;
-    const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
-    // The box's own browser cannot save a file.
+    const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);
+    const links = new URLSearchParams(asked === undefined ? {} : { [asked]: "" });
     if (!onBox && c.req.query(REPORT_QUERY) !== undefined) {
       const report = reportMessage(locale, links);
       links.set(REPORT_QUERY, "");
       return c.html(renderStartFailurePage(locale, report, links));
     }
-    const page = await (goingBack ? drawGoBack : draw)({
-      locale,
-      secure,
-      wayBack: wayBackFor(secure),
-    });
-    const entry = secure && (await reset?.());
-    if (entry) {
-      const offer = `<setup-recovery-reset class="reset-offer" lang="${locale}"></setup-recovery-reset>
-<script type="module" src="/recovery-ui/${entry}"></script>`;
-      page.body = aroundRetryForm(page.body, { below: offer });
-    }
-    if (onBox) {
-      page.body += leaveWhenDone("/box-screen", true);
-      page.style += ".report { display: none; }";
-    }
+    const draw = asked === undefined ? drawFirst : pages[asked]!;
+    const page = await draw({ locale, secure, offers: offersFor(secure) });
+    if (onBox) page.body += leaveWhenDone("/box-screen", true);
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
@@ -381,12 +397,9 @@ export function recoveryApp(deps: RecoveryDeps) {
     mountEnvironmentChoice(
       app,
       deps.environment,
-      formAnswer(withBookings(drawEnvironment)),
+      formAnswer(async (view) => drawEnvironment(view, { rows: await rowsFor(view) })),
       deps.log,
     );
-
-  if (deps.restore !== undefined)
-    mountRestoreDiscard(app, deps.restore, formAnswer(withBookings(drawRestore)), deps.log);
 
   app.get("/recovery-api/report", async (c) =>
     c.text(await renderStartFailureReport(deps), 200, {

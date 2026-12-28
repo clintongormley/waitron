@@ -18,7 +18,7 @@ import {
   plantedSpellings,
   writeSecretLog,
 } from "./testing/planted-secrets.js";
-import { reportAndPage } from "./testing/start-failure-report.js";
+import { reportAndPage, waitingRecovery } from "./testing/start-failure-report.js";
 
 const state = afterFailure(FRESH, "unknown", new Date());
 const NO_LOG = "(no log yet)";
@@ -32,8 +32,10 @@ async function page(
   knownSecrets: RecoveryDeps["knownSecrets"],
   acceptLanguage = "en-GB",
 ): Promise<{ status: number; body: string; both: string }> {
-  const app = recoveryApp({ state, logDir, onRetry: vi.fn(), knownSecrets });
+  const restore = await waitingRecovery(await tempDir("wt-secrets-recovery-"));
+  const app = recoveryApp({ state, logDir, onRetry: vi.fn(), knownSecrets, restore });
   const { page, report, both } = await reportAndPage(app, acceptLanguage);
+  expect(both).toContain('action="/recovery-api/restore/discard?');
   return { status: page.status, body: report, both };
 }
 

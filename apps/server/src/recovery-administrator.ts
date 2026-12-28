@@ -39,6 +39,20 @@ export type AdministratorView = {
   unfinished?: boolean;
 };
 
+/** A choice's own page: its form, or its line once done. `above` stands over the first page's
+ * Try again when that page takes its place. */
+export type ChoiceDrawn = { form: string; style?: string } | { above: string };
+export function choiceClosed(
+  { locale, message, stopped }: AdministratorView,
+  text: { stopped: string; notFinished: string; unavailable: string },
+): ChoiceDrawn {
+  if (stopped) return { above: `<p>${escapeHtml(text.stopped)}</p>\n` };
+  if (message === undefined) return { above: "" };
+  if (message.kind === "notFinished") return { above: formLine(text.notFinished) };
+  const insecure = message.kind === "insecure";
+  return { above: formLine(insecure ? bottomText(message, locale) : text.unavailable) };
+}
+
 export function mountAdministratorChoice(
   app: Hono,
   deps: AdministratorChoiceDeps,

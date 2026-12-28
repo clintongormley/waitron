@@ -73,6 +73,7 @@ async function fixture(
   await suite.node.archiveTo(join(venueDir, "node.db"));
   await writeFile(join(stateDir, "trading.env"), `WAITRON_NODE_ID=${NODE_ID}\n`);
   await writeRecoveryState(stateDir, state);
+  await writeFile(join(stateDir, "waitron.log"), '{"event":"a line of the log"}\n');
   const restart = vi.fn();
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
@@ -86,12 +87,12 @@ async function fixture(
     body?: string,
     secure = true,
     locale = "en-GB",
-    path = "/recovery-api/bookings/off",
+    path = body === undefined ? "/?bookings" : "/recovery-api/bookings/off",
   ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
       const answer = await app.request(
-        `https://box.test${body === undefined ? "/" : path}`,
+        `https://box.test${path}`,
         {
           headers: { Origin: "https://box.test", "Accept-Language": locale },
           ...(body === undefined ? {} : { method: "POST", body: new URLSearchParams(body) }),
@@ -106,20 +107,25 @@ async function fixture(
   };
   return { stateDir, venueDir, request, restart, state };
 }
-it("offers effective-On recovery alongside the environment form, in both languages, with Stop", async () => {
+it("opens Start without bookings from its row, in both languages, with Stop", async () => {
   const f = await fixture();
-  for (const [locale, action] of [
-    ["en-GB", "Switch Bookings off and start again"],
-    ["es-ES", BOOKINGS_RECOVERY_WORDS["es-ES"].move],
-  ]) {
+  for (const [locale, name, action] of [
+    ["en-GB", "Start without bookings", "Switch Bookings off and start again"],
+    ["es-ES", "Arrancar sin reservas", BOOKINGS_RECOVERY_WORDS["es-ES"].move],
+  ] as const) {
+    const first = await (await f.request(undefined, true, locale, "/")).text();
+    const row = `href="/?box-language=${locale}&amp;bookings="><span><strong>${name}</strong>`;
+    expect(first.indexOf(row)).toBeGreaterThan(first.indexOf('action="/recovery-api/retry"'));
+    expect(first).not.toContain('action="/recovery-api/bookings/off"');
+    expect.soft(first).toContain('class="danger" type="submit" name="choice" value="move"');
+    expect(first).toContain('action="/recovery-api/environment/start-again"');
     const body = await (await f.request(undefined, true, locale)).text();
+    expect(body).toContain(`<h1>${name}</h1>`);
     expect(body).toContain(action);
-    expect.soft(body).toContain('class="danger" type="submit" name="choice" value="move"');
+    expect(body).not.toMatch(/a line of the log|server\.internal/);
     expect(body).toContain('action="/recovery-api/bookings/off"');
-    expect(body.indexOf('action="/recovery-api/bookings/off"')).toBeLessThan(
-      body.indexOf('action="/recovery-api/retry"'),
-    );
-    expect(body).toContain('action="/recovery-api/environment/start-again"');
+    expect(body).not.toContain('action="/recovery-api/retry"');
+    expect(body).not.toContain('action="/recovery-api/environment/start-again"');
     const ids = [...body.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     expect(new Set(ids).size).toBe(ids.length);
     expect(body).toContain('value="keep" formnovalidate');
@@ -131,7 +137,7 @@ it("offers effective-On recovery alongside the environment form, in both languag
   const refused = await f.request("choice=move&password=wrong");
   expect(refused.status).toBe(403);
   const refusedPage = await refused.text();
-  expect(refusedPage).toContain('action="/recovery-api/environment/start-again"');
+  expect(refusedPage).toContain("<h1>Start without bookings</h1>");
   expect(refusedPage).toContain('id="bookings-password-error"');
   expect(refusedPage).toMatch(/id="bookings-password"[^>]*autofocus/);
   expect(refusedPage).toContain('value="keep" formnovalidate');
@@ -143,18 +149,34 @@ it("offers effective-On recovery alongside the environment form, in both languag
     "/recovery-api/environment/start-again",
   );
   expect(environmentRefused.status).toBe(409);
-  expect(await environmentRefused.text()).toContain('action="/recovery-api/bookings/off"');
+  expect(await environmentRefused.text()).toContain('bookings="');
+  const stopped = await (await f.request("choice=keep")).text();
+  expect(stopped).toContain("<h1>Waitron did not start</h1>");
+  expect(stopped).toContain('bookings="');
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
-it("leaves out the administrator sign-in instruction over HTTP", async () => {
+it("draws no row, and no page behind one, over HTTP", async () => {
   const f = await fixture();
-  const body = await (await f.request(undefined, false)).text();
-  expect(body).toContain("Saved bookings stay on this box.");
-  expect(body).not.toContain("Use an active administrator");
   expect(await (await f.request(undefined, true)).text()).toContain("Use an active administrator");
+  const body = await (await f.request(undefined, false)).text();
+  expect(body).toContain("<h1>Waitron did not start</h1>");
+  expect(body).not.toContain('class="row"');
   expect(body).not.toContain('id="bookings-password"');
 });
 
+it.each([
+  [null, true],
+  ["server.boot_incomplete", true],
+  ["sif.allocation_invalid", true],
+  ["provisioning.schema_mismatch", false],
+  ["sif.producer_changed", false],
+  ["append_only.triggers_changed", false],
+])("after %s, draws the row: %s, and its page opens", async (lastErrorCode, drawn) => {
+  const f = await fixture({}, { ...FRESH, failures: 3, level: "recovery", lastErrorCode });
+  const first = await (await f.request(undefined, true, "en-GB", "/")).text();
+  expect(first.includes("<strong>Start without bookings</strong>")).toBe(drawn);
+  expect(await (await f.request()).text()).toContain('action="/recovery-api/bookings/off');
+});
 it.each([false, true])(
   "does not offer or run recovery with Bookings off=%s or a stopped server",
   async (off) => {

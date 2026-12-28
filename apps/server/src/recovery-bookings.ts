@@ -22,16 +22,16 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
-import { formLine } from "./guide-pages.js";
 import { finishedPage } from "./start-failure-page.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
+  choiceClosed,
   mountAdministratorChoice,
   renderEnvironmentSection,
   type AdministratorView,
+  type ChoiceDrawn,
 } from "./recovery-administrator.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -45,7 +45,7 @@ export function canChangeFailedStart(state: RecoveryState): boolean {
     state.level === "recovery" && !state.refused && state.lastErrorCode !== "storage.disk_full"
   );
 }
-async function eligible(deps: FailedStartDeps): Promise<boolean> {
+export async function bookingsOffered(deps: FailedStartDeps): Promise<boolean> {
   const state = await readRecoveryState(deps.roots.stateDir);
   if (!canChangeFailedStart(state)) return false;
   const nodeId = readVariable(
@@ -68,16 +68,13 @@ async function eligible(deps: FailedStartDeps): Promise<boolean> {
   );
 }
 export async function renderBookingsRecovery(
-  deps: FailedStartDeps,
   view: AdministratorView,
-): Promise<string> {
+  offered: () => Promise<boolean>,
+): Promise<ChoiceDrawn> {
   const text = BOOKINGS_RECOVERY_WORDS[view.locale];
-  if (view.stopped) return `<p>${escapeHtml(text.stopped)}</p>`;
-  if (view.message?.kind !== "moved" && !(await eligible(deps).catch(() => false))) {
-    if (view.message === undefined) return "";
-    return formLine(view.message.kind === "notFinished" ? text.notFinished : text.unavailable);
-  }
-  return renderEnvironmentSection({
+  if (view.stopped || (view.message?.kind !== "moved" && !(await offered())))
+    return choiceClosed(view, text);
+  const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/bookings/off",
     passwordId: "bookings-password",
@@ -86,6 +83,7 @@ export async function renderBookingsRecovery(
     variant: "secondary",
     completed: text.done,
   });
+  return { form };
 }
 export function mountBookingsRecovery(
   app: Hono,
@@ -105,7 +103,8 @@ export function mountBookingsRecovery(
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {
-          if (!(await eligible(deps).catch(() => false))) throw new AppError("setup.not_ready", {});
+          if (!(await bookingsOffered(deps).catch(() => false)))
+            throw new AppError("setup.not_ready", {});
           await authorize(await readRestoreAdminVerifiers(join(deps.roots.venueDir, VENUE_FILE)));
           const opened = await openVenueDatabase(deps.roots.venueDir);
           try {

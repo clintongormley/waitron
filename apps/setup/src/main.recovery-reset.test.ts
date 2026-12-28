@@ -7,7 +7,6 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
   const host = document.createElement("setup-recovery-reset");
   host.lang = "en-GB";
   const main = document.body.appendChild(document.createElement("main"));
-  main.innerHTML = "<p>Failed</p><form><button>Retry</button></form>";
   main.append(host);
   const listeners = new AbortController();
   const add = window.addEventListener.bind(window);
@@ -22,7 +21,6 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
   try {
     await import("./main.js");
     const reset = page.getByRole("button", { name: RESET_BOX.en["servers.self_reset"] });
-    await reset.click();
     await page.getByRole("textbox").fill(RESET_BOX.en["servers.self_reset_word"]);
     await reset.click();
     await expect
@@ -43,7 +41,6 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
       RESET_BOX.en["servers.self_reset_wait"],
     );
     expect(host.querySelector("a")).toBeNull();
-    expect(main.querySelector(":scope > p, form")).toBeNull();
     // The visibility assertion can advance the clock after the first setup poll.
     await vi.advanceTimersByTimeAsync(59_999 - (performance.now() - started));
     expect(post.mock.calls.flat()).not.toContain("/recovery-api/status");
