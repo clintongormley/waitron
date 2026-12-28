@@ -721,6 +721,51 @@ describe("runOnce (fan-out)", () => {
     expect(outcomes.failed.has("cloud")).toBe(true);
   });
 
+  it.each([true, false])(
+    "waits for the live copy at startup for at most an hour (opens %s)",
+    async (opens) => {
+      const local = new FakeBackend("local");
+      const base = deps([local]);
+      let elapsed = 0;
+      let live: boolean | undefined;
+      const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+      const schedule = createBackupSchedule({
+        ...base,
+        steadyNow: () => elapsed,
+        schedule: { kind: "interval", ms: 3600000 },
+        jitterSeed: BACKUP_NODE_ID,
+        readClock: async () => cloudClock,
+        cloud: {
+          liveCopy: () => live,
+          readClock: async () => cloudClock,
+          target: {
+            id: "cloud",
+            store,
+            roomNeeded: async () => 0,
+            readCaptureState: async () => ({
+              storedAt: base.now().getTime() - 86400000,
+              pending: false,
+              weeklyVenueId: "venue",
+            }),
+          },
+        },
+      });
+      const pass = () => schedule.pass(new Date(base.now().getTime() + elapsed), base.signal);
+      await pass();
+      expect(local.objects.size).toBe(0);
+      elapsed = opens ? 1000 : 3599999;
+      if (opens) live = true;
+      else {
+        await pass();
+        expect(local.objects.size).toBe(0);
+        elapsed++;
+      }
+      await pass();
+      expect(local.objects.size).toBe(1);
+      expect(store).toHaveBeenCalledTimes(opens ? 0 : 1);
+    },
+  );
+
   it("keeps local delivery independent of weekly Cloud on restart and settings save", async () => {
     const local = new FakeBackend("local");
     const store = vi.fn(async () => ({ stored: true, errorCode: null }));
@@ -735,7 +780,7 @@ describe("runOnce (fan-out)", () => {
       weeklyVenueId: "venue",
       pendingAt: undefined as number | undefined,
     };
-    const readCaptureState = vi.fn(async () => saved);
+    const readCaptureState = vi.fn(async (): Promise<typeof saved | null> => saved);
     const reconcile = vi.fn(async () => {
       saved.pending = false;
       return { stored: true, errorCode: null };
@@ -767,21 +812,41 @@ describe("runOnce (fan-out)", () => {
       restart(backends, resume).pass(base.now(), base.signal);
     await pass([]);
     expect(archive).not.toHaveBeenCalled();
+    readCaptureState.mockResolvedValueOnce(null);
+    await pass([], false);
+    expect(archive).not.toHaveBeenCalled();
     saved.pending = true;
     saved.pendingAt = base.now().getTime() - 3_600_000;
     await pass([]);
     await pass([], false);
     expect(reconcile).not.toHaveBeenCalled();
     saved.pendingAt -= 2 * 3_600_000;
-    reconcile.mockRejectedValueOnce(Error("offline"));
+    reconcile.mockImplementationOnce(async () => {
+      saved.pendingAt = base.now().getTime();
+      throw Error("offline");
+    });
     await pass([]);
     await pass([], false);
     expect(reconcile).toHaveBeenCalledOnce();
     base.now = () => new Date("2026-09-06T00:00:00Z");
     reconcile.mockClear();
+    outcomes.failed.set("cloud", { at: base.now().toISOString() });
     await pass([]);
     expect(reconcile).toHaveBeenCalledOnce();
     expect(archive).not.toHaveBeenCalled();
+    saved.pending = true;
+    reconcile.mockClear();
+    const waiting = new FakeBackend("local");
+    let delivered = 0;
+    reconcile.mockImplementationOnce(async () => {
+      delivered = waiting.objects.size;
+      saved.pending = false;
+      return { stored: true, errorCode: null };
+    });
+    await pass([waiting]);
+    expect(reconcile).toHaveBeenCalledOnce();
+    expect(delivered).toBe(1);
+    archive.mockClear();
     readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
     await pass([], false);
     expect(outcomes.failed.has("cloud")).toBe(true);
@@ -792,6 +857,7 @@ describe("runOnce (fan-out)", () => {
     expect(independent.objects.size).toBe(1);
     await pass([local], false);
     expect(local.objects.size).toBe(1);
+    expect(outcomes.failed.has("cloud")).toBe(false);
     expect(store).not.toHaveBeenCalled();
     await restart([]).start("manual", base.signal);
     expect(store).toHaveBeenCalledTimes(1);

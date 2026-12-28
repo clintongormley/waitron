@@ -181,7 +181,7 @@ export interface BackupSupervisorDeps {
   openVenue?: (directory: string) => Promise<VenueDatabase>;
   onScheduled?: (at: number | null, cloud: boolean) => void;
   cloudTarget?: CloudArchiveTarget;
-  liveCopy?: () => boolean;
+  liveCopy?: () => boolean | undefined;
   readCloudStatus?: () => Promise<CloudConnectionStatus>;
   /** DI for tests; defaults to `buildBackupBackend`. */
   buildBackend?: (dest: BackupDestination) => StorageBackend;
@@ -831,23 +831,21 @@ export class BackupSupervisor {
     const saved = await this.#deps.cloudTarget?.readCaptureState?.();
     const schedule = this.#config?.schedule ?? this.#unopened?.schedule;
     if (saved?.storedAt == null) return;
-    if (!saved.weeklyVenueId || !schedule) return { storedAt: saved.storedAt };
-    const lost = saved.replacementDueAt !== undefined;
-    const good = lost ? saved.confirmedAt : saved.storedAt;
-    return {
-      storedAt: saved.storedAt,
-      lost,
-      lastGood: good === undefined ? undefined : new Date(good).toISOString(),
-      due:
-        saved.replacementDueAt ??
-        weeklyCloudDueMs(
-          schedule,
-          await this.#deps.readClock(),
-          new Date(saved.storedAt),
-          saved.weeklyVenueId,
-          this.#deps.jitterSeed,
-        ),
-    };
+    const { storedAt, weeklyVenueId, replacementDueAt, confirmedAt } = saved;
+    if (!weeklyVenueId || !schedule) return { storedAt };
+    const lost = replacementDueAt !== undefined;
+    const good = lost ? confirmedAt : storedAt;
+    const due =
+      replacementDueAt ??
+      weeklyCloudDueMs(
+        schedule,
+        await this.#deps.readClock(),
+        new Date(storedAt),
+        weeklyVenueId,
+        this.#deps.jitterSeed,
+      );
+    const lastGood = good === undefined ? undefined : new Date(good).toISOString();
+    return { storedAt, lost, lastGood, due };
   }
 
   async #readCloudDestination(staleAfterMs: number, now: Date): Promise<DestinationStatus> {
@@ -872,30 +870,22 @@ export class BackupSupervisor {
         return unreadDestination("cloud", "cloud.unavailable");
       }
       const timing = await this.cloudTiming();
-      if (timing?.due !== undefined) {
-        const last = timing.lastGood ?? null;
-        return {
-          ...unreadDestination("cloud", null),
-          lastBackupAt: last,
-          lastBackupStartedAt: last,
-          ageSeconds: last
-            ? Math.max(0, Math.floor((now.getTime() - Date.parse(last)) / 1000))
-            : null,
-          stale:
-            now.getTime() - timing.due > 86_400_000 ||
-            timing.storedAt - now.getTime() > staleAfterMs,
-        };
-      }
-      const storedAt = timing?.storedAt;
-      if (storedAt == null) return unreadDestination("cloud", null);
+      if (!timing) return unreadDestination("cloud", null);
+      const { storedAt } = timing;
+      const last =
+        timing.due === undefined ? new Date(storedAt).toISOString() : (timing.lastGood ?? null);
       const ageMs = now.getTime() - storedAt;
+      const late =
+        timing.due === undefined ? ageMs > staleAfterMs : now.getTime() - timing.due > 86400000;
       return {
         id: "cloud",
-        lastBackupAt: new Date(storedAt).toISOString(),
+        lastBackupAt: last,
         // The cloud records the capture's `capturedAt`, the run's start, as its stored time.
-        lastBackupStartedAt: new Date(storedAt).toISOString(),
-        ageSeconds: Math.max(0, Math.floor(ageMs / 1000)),
-        stale: ageMs > staleAfterMs || ageMs < -staleAfterMs,
+        lastBackupStartedAt: last,
+        ageSeconds: last
+          ? Math.max(0, Math.floor((now.getTime() - Date.parse(last)) / 1000))
+          : null,
+        stale: late || ageMs < -staleAfterMs,
         readErrorCode: null,
       };
     } catch (error) {

@@ -52,12 +52,13 @@ interface CloudArchiveInput {
   signal: AbortSignal;
 }
 
-type CloudArchiveOutcome = { stored: boolean; errorCode: string | null };
+export type CloudArchiveOutcome = { stored: boolean; errorCode: string | null };
 
 export interface CloudArchiveTarget {
   readonly id: "cloud";
   checkWeekly?(clock: ScheduleClock, signal: AbortSignal): Promise<boolean>;
-  readCaptureState?(): Promise<
+  readCaptureState?(signal?: AbortSignal): Promise<
+    | null
     | {
         storedAt: number | null;
         pending: boolean;
@@ -80,7 +81,7 @@ interface CloudArchiveDeps {
   stateDir: string;
   connection:
     | (Pick<CloudConnection, "status" | "reserveCapture" | "publishCapture"> &
-        Partial<Pick<CloudConnection, "checkCapture">>)
+        Partial<Pick<CloudConnection, "checkCapture" | "refresh">>)
     | undefined;
   sourceNodeId: string;
   isPrimary(): boolean;
@@ -246,10 +247,15 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         running = false;
       }
     },
-    async readCaptureState() {
-      const status = await deps.connection?.status();
+    async readCaptureState(signal) {
+      let status = await deps.connection?.status();
+      const offline = status?.installation?.weekly && status.installation.state === "unavailable";
+      if (offline && signal) {
+        status = await deps.connection?.refresh?.(signal).catch(() => undefined);
+        if (!cloudArchiveAvailable(status)) return null;
+      }
       const registration = status?.registration;
-      if (!registration || !cloudArchiveAvailable(status)) return;
+      if (!registration || (!offline && !cloudArchiveAvailable(status))) return;
       const saved = await readState(dir);
       if (
         saved?.installationId !== registration.installationId ||
@@ -422,7 +428,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
           previous.attemptedAt = now().getTime();
           await save();
         }
-        let reconciled = false;
+        const success = { stored: true, errorCode: null };
         if (previous?.metadata) {
           const metadata = previous.metadata;
           allowed();
@@ -436,17 +442,17 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
             else if (previous.uploaded) throw error;
             else {
               await deliver(previous);
-              reconciled = true;
+              if (!input) return success;
             }
           }
           if (published) {
             await complete(previous, metadata);
-            reconciled = true;
+            if (!input) return success;
           }
         } else if (previous && pendingExpired(previous, now().getTime())) {
           await clearPending();
         }
-        if (!input) return reconciled ? { stored: true, errorCode: null } : undefined;
+        if (!input) return;
         if (input.plaintextBytes < 1 || input.plaintextBytes > MAX_CLOUD_EXPANDED_BYTES)
           unavailable();
         let pending = state.pending;
@@ -456,7 +462,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
           await save();
         }
         await deliver(pending);
-        return { stored: true, errorCode: null };
+        return success;
       } catch (error) {
         return { stored: false, errorCode: codeOf(error) };
       } finally {

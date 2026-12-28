@@ -633,9 +633,27 @@ it("uses the registered venue for a weekly file after restart", async () => {
   const f = await fixture();
   await createCloudArchiveTarget(f.deps).store(f.input());
   f.status.installation!.weekly = true;
-  expect(await createCloudArchiveTarget(f.deps).readCaptureState?.()).toMatchObject({
+  f.status.installation!.state = "unavailable";
+  const refresh = vi.fn(async () => f.status);
+  const target = createCloudArchiveTarget({
+    ...f.deps,
+    connection: { ...f.deps.connection, refresh },
+  });
+  expect(await target.readCaptureState?.()).toMatchObject({
+    storedAt: f.input().at.getTime(),
     weeklyVenueId: f.status.registration!.venueId,
   });
+  expect(refresh).not.toHaveBeenCalled();
+  const signal = new AbortController().signal;
+  expect(await target.readCaptureState?.(signal)).toBeNull();
+  refresh.mockImplementationOnce(async () => {
+    f.status.installation!.state = "active";
+    return f.status;
+  });
+  expect(await target.readCaptureState?.(signal)).toMatchObject({
+    weeklyVenueId: f.status.registration!.venueId,
+  });
+  expect(refresh).toHaveBeenCalledTimes(2);
 });
 
 it("reconciles weekly publication across restart and requests fresh bytes only after expiry", async () => {

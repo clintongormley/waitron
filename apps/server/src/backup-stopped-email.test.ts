@@ -446,6 +446,17 @@ describe("when a backup has stopped", () => {
     expect(subjects()).toEqual([STOPPED]);
   });
 
+  it("keeps the first day quiet after a holiday with a late weekly file", async () => {
+    ids = ["cloud"];
+    weekly = { due: now.getTime() + 7 * DAY, lastGood: now.toISOString(), lost: false };
+    await run({ cloud: "ok" });
+    await off(12 * DAY);
+    await on(DAY - 1);
+    expect(await rows()).toEqual([]);
+    await on(60000);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
   it("waits until weekly Cloud is over 48 hours late without a recorded failure", async () => {
     ids = ["cloud"];
     weekly = { due: now.getTime() + 7 * DAY, lastGood: now.toISOString(), lost: false };
