@@ -36,7 +36,7 @@ A copia do servidor de substitución deixa fóra as vendas que fixo este servido
 
 Se a páxina ofrece **Recupera unha copia de seguridade** e **Configurar de novo**, escolle **Recupera unha copia de seguridade** e ten á man a chave mestra da copia. Podes perder as vendas posteriores á copia. Se non tes copia, escolle **Configurar de novo** para introducir os datos desde cero.
 
-Ambas as opcións apartan os ficheiros anteriores no servidor. Calquera persoa que poida abrir esta páxina pode iniciar o traslado sen contrasinal. Se hai outro servidor con Waitron en marcha, escolle **Engadir este servidor como reserva** para abrir a páxina de conexión tras o reinicio. Escolle **Configurar este como servidor Waitron principal** só se o servidor de substitución, de habelo, está apagado definitivamente.
+Ambas as opcións apartan os ficheiros anteriores no servidor. Calquera persoa que poida abrir esta páxina pode iniciar o traslado sen contrasinal. Se hai outro servidor con Waitron en marcha, escolle **Engadir este servidor como reserva** para abrir a páxina de incorporación tras o reinicio. Escolle **Configurar este como servidor Waitron principal** só se o servidor de substitución, de habelo, está apagado definitivamente.
 
 Volve cargar a pestana que usaches para a configuración. Se ves **Detén a configuración**, escolle **Cancela** para que a outra persoa poida continuar. Se a detés, remata a súa configuración e o servidor reiníciase. Escolle **Volve conectar** cando arranque.
 
