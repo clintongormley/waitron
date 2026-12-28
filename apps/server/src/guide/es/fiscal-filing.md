@@ -64,6 +64,14 @@ enviar, aquella cuyo correo o impresión falló y la que espera en una impresora
 imprimir una sustitución o enviarla por correo desde una caja, ábrela en **Buscar cuenta**, donde la de
 una factura completa también puede ir a la impresora de oficina.
 
+Para cualquier otro rechazo, el caso muestra el mensaje de la AEAT y un solo botón, **Enviar de
+nuevo**. Lo pulsa un administrador y el servidor vuelve a enviar la misma factura, con el mismo
+número, la misma fecha y los mismos importes. El caso se cierra en ese momento. Si la AEAT vuelve a
+rechazar la factura, se abre un caso nuevo. Si el mensaje dice que un NIF «no está identificado en
+el censo», enviar de nuevo solo sirve cuando la AEAT ya tiene ese número; si el NIF del cliente es
+incorrecto, la AEAT vuelve a rechazar la factura. Los duplicados y las anulaciones no tienen este
+botón.
+
 Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso no pide ningún día:
 **Enviar el rectificativo** o, si corrige una factura completa, **Enviar la factura rectificativa**
 emite de nuevo la rectificación, con fecha de hoy.

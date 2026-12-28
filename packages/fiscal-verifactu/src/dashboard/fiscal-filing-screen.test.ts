@@ -1294,7 +1294,50 @@ describe("putting a case right", () => {
     expect(remedyCalls(request)).toHaveLength(0);
   });
 
-  it.each([["another field", 1100, "Valor o tipo incorrecto del campo: NumSerieFactura", "F2"]])(
+  it("sends a refused correction again in one press, unchanged", async () => {
+    const refused = refusedCase(1153, "Valor incorrecto", "R5");
+    const request = server({ ...refused, correction: true });
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
+    expect(flat(details.querySelector("[data-test=aeat-message]"))).toBe(
+      "AEAT said: Valor incorrecto",
+    );
+    expect(details.querySelector("wt-textarea, wt-input")).toBeNull();
+    expect(action(details).disabled).toBe(false);
+    expect(action(details).getAttribute("variant")).toBe("primary");
+    action(details).click();
+    action(details).click();
+    await vi.waitFor(() => expect(details).toHaveProperty("open", false));
+    expect(remedyCalls(request)).toHaveLength(1);
+    expect(remedyCalls(request)[0]![2]).toEqual({
+      kind: "record-correction",
+      registroId: "rec-1",
+      actionKey: expect.stringMatching(/.+/),
+      reason: "AEAT refused the record with code 1153; Waitron sends it again unchanged.",
+      facts: { description: "Venta en establecimiento" },
+    });
+  });
+
+  it("says what will be sent, in English and Spanish", async () => {
+    const request = server(refusedCase(1243, ""));
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    const { numSerieFactura: number, fechaExpedicionFactura } = refusedCase(1243, "").record;
+    expect(flat(details.querySelector("[data-test=resend]"))).toBe(
+      `Waitron will send ${number} of ${calendar(fechaExpedicionFactura)} to AEAT again, with the same number, date and amounts.`,
+    );
+    expect(flat(action(details))).toBe("Send again");
+
+    setLocale("es");
+    const spanish = await openDetails((await mount(request)).screen);
+    expect(flat(spanish.querySelector("[data-test=resend]"))).toBe(
+      `Waitron volverá a enviar ${number} del ${calendar(fechaExpedicionFactura)} a la AEAT, con el mismo número, la misma fecha y los mismos importes.`,
+    );
+    expect(flat(action(spanish))).toBe("Enviar de nuevo");
+  });
+
+  it.each([["a duplicate", 3000, "Registro de facturación duplicado.", "F2"]])(
     "cannot put right a refusal for %s",
     async (_name, code, message, tipoFactura) => {
       const { screen } = await mount(
@@ -1376,11 +1419,12 @@ describe("putting a case right", () => {
   });
 
   it("names the receipt a refused full invoice was made from, where Waitron cannot put it right, in English and Spanish", async () => {
-    const refused = refusedCase(1105, "La factura ya existe");
+    const refused = refusedCase(1112, "Fecha superior a la actual");
     const request = server({
       ...refused,
       record: { ...refused.record, tipoFactura: "F1", numSerieFactura: "FF/12" },
       madeFromReceipt: "FS/123",
+      everyFilingRefused: false,
     });
     const words = () =>
       t("fiscal_filing.put_right.none.reissued", { invoice: "FF/12", receipt: "FS/123" });
@@ -1401,8 +1445,8 @@ describe("putting a case right", () => {
   });
 
   it("keeps the usual words for a refused full invoice made from no receipt", async () => {
-    const refused = refusedCase(1105, "La factura ya existe");
-    const request = server({ ...refused, record: { ...refused.record, tipoFactura: "F1" } });
+    const refused = refusedCase(1112, "Fecha superior a la actual", "F1");
+    const request = server({ ...refused, everyFilingRefused: false });
     const details = await openDetails((await mount(request)).screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
       t("fiscal_filing.put_right.none.not-yet"),

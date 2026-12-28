@@ -55,6 +55,13 @@ be sent, whose email or print failed, or that is waiting on a switched-off print
 replacement or send it by email from a till, open it in **Find a bill**, where a full invoice's can also
 go to the office printer.
 
+For any other refusal, the case shows AEAT's message and one button, **Send again**. An
+administrator presses it, and the box files the same invoice again, with the same number, date and
+amounts. The case closes at once. If AEAT refuses the invoice again, a new case opens. When the
+message says a tax number «no está identificado en el censo», sending again helps only once AEAT
+has that number; if the customer's number is wrong, AEAT refuses the invoice again. Duplicates
+and cancellations have no such button.
+
 When AEAT refused a correction for a future date, the case asks for no day:
 **Send the replacement** issues the correction again, dated today.
 

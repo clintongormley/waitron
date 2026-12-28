@@ -4,6 +4,8 @@ import type { FilingCaseView } from "./filing-overview-types.js";
 
 export type PutRight =
   | { kind: "record-correction" }
+  /** The same invoice filed again, unchanged. */
+  | { kind: "resend" }
   | { kind: "replacement-invoice" }
   | { kind: "repeat-correction" }
   | {
@@ -80,7 +82,8 @@ export function putRightFor(
     if (message.toLowerCase().includes("descripcionoperacion"))
       return { kind: "record-correction" };
   }
-  return none;
+  // AEAT already holds a record under a duplicate's number.
+  return code === 3000 ? none : { kind: "resend" };
 }
 
 /* `@waitron/verifactu`'s `validate` refuses these in `DescripcionOperacion` (`DESCRIPCION_LENGTH`,

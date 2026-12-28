@@ -1,7 +1,7 @@
 import "./errors.js";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { markIncidentHandled, recordCorrection, type RecordCorrectionInput } from "@waitron/core";
-import { incidents, readLiveSeriesIdTx, sales, type Transaction } from "@waitron/db";
+import { eq, sql } from "drizzle-orm";
+import { recordCorrection, type RecordCorrectionInput } from "@waitron/core";
+import { readLiveSeriesIdTx, sales, type Transaction } from "@waitron/db";
 import type { RefusedCorrectionInput, ReissuedCorrection } from "@waitron/fiscal";
 import { AppError, jobOrigin, saleId, seriesId, type NodeId } from "@waitron/shared";
 import type { VerifactuBackend } from "./backend.js";
@@ -15,6 +15,7 @@ import { originalVersion } from "./receipt-and-invoice-held.js";
 import { applyCorrectiveInvoice, type InvoiceRemedy } from "./record-remedy-corrective.js";
 import type { Entorno } from "./registro-row.js";
 import { openSifId } from "./registro-sif.js";
+import { handleRefusalAlert } from "./refusal-alert.js";
 import { refuseReopenedBillOf, reopenedBillOf } from "./reopened-bill-refusal.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -105,22 +106,6 @@ export async function refusedCorrectionsDue(
   return (await dueCorrections(tx, nodeId, upToPosition)).map(({ id }) => id);
 }
 
-/** Marks handled the open alert that says AEAT refused the record `recordId`. */
-async function handleRefusalAlert(tx: Transaction, recordId: string, handledAt: Date) {
-  const alerts = await tx
-    .select({ id: incidents.id })
-    .from(incidents)
-    .where(
-      and(
-        eq(incidents.source, jobOrigin("fiscal_filing").source),
-        eq(incidents.code, "fiscal.registro_rechazado"),
-        isNull(incidents.acknowledgedAt),
-        sql`${incidents.params} ->> '$.registroId' = ${recordId}`,
-      ),
-    );
-  for (const { id } of alerts) await markIncidentHandled(tx, { id, personId: null, handledAt });
-}
-
 export async function reissueRefusedCorrection(
   tx: Transaction,
   backend: VerifactuBackend,
@@ -141,7 +126,7 @@ export async function reissueRefusedCorrection(
     remedy: {
       ...repeatRemedy(backend, generation.nodeId, { asFirstAuthorised: true }),
       afterIssue: async (_tx, { saleId, personId, target }) => {
-        await handleRefusalAlert(tx, recordId, generation.clock.now().instant);
+        await handleRefusalAlert(tx, recordId, null, generation.clock.now().instant);
         issued = { saleId, replacedSaleId: target.saleId, personId };
       },
     },

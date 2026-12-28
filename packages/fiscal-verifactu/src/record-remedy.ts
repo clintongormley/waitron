@@ -9,6 +9,7 @@ import { appendToChain, type PendingRegistro } from "./chain.js";
 import { caseEventByActionKey, findFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { FISCAL_REMEDY } from "./permissions.js";
 import type { Entorno } from "./registro-row.js";
+import { handleRefusalAlert } from "./refusal-alert.js";
 import { queueSubmission } from "./queue-submission.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -226,6 +227,7 @@ export async function applyRecordCorrection(
     remedyRegistroId: appended.id,
     now: input.now,
   });
+  await handleRefusalAlert(tx, request.registroId, personId, input.now);
   return { registroId: appended.id, actionKey: event.actionKey };
 }
 

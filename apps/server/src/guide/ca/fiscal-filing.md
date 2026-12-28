@@ -62,6 +62,13 @@ el correu o la impressió o si espera que s’engegui una impressora apagada. Pe
 enviar-lo per correu electrònic des d’una caixa, obre’l a **Cerca un compte**. Si és una
 factura completa, també la pots enviar a la impressora d’oficina.
 
+Per a qualsevol altre rebuig, el cas mostra el missatge de l’AEAT i un sol botó, **Torna a enviar**.
+Quan un administrador el prem, el servidor torna a enviar la mateixa factura, amb el mateix número,
+la mateixa data i els mateixos imports. El cas es tanca de seguida. Si l’AEAT torna a rebutjar la
+factura, s’obre un cas nou. Si el missatge diu que un NIF «no está identificado en el censo», tornar
+a enviar només serveix quan l’AEAT ja té aquest número. Si el NIF del client és incorrecte, l’AEAT
+torna a rebutjar la factura. Els duplicats i les anul·lacions no tenen aquest botó.
+
 Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas no demana cap dia.
 **Envia el tiquet rectificatiu** o, si corregeix una factura completa, **Envia la factura rectificativa**
 torna a emetre la rectificació, amb data d’avui.

@@ -263,6 +263,9 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.sending": "Bidaltzen…",
   "fiscal_filing.put_right.stop": "Gelditu",
   "fiscal_filing.put_right.sign_in": "Hasi saioa administratzaile gisa hau zuzentzeko",
+  "fiscal_filing.put_right.resend.confirm":
+    "Waitronek berriro bidaliko dio AEATri {number} ({date}), zenbaki, data eta zenbateko berberekin.",
+  "fiscal_filing.put_right.resend.send": "Bidali berriro",
   "fiscal_filing.put_right.replace.heading": "Zuzendu",
   "fiscal_filing.put_right.replace.intro":
     "AEATk faktura sinplifikatu hau baztertu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko tiket zuzentzaile bat jaulkiko du.",

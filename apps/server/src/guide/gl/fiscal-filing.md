@@ -63,6 +63,13 @@ ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Pa
 electrónico desde un punto de venda, ábrea en **Busca unha conta**. Se é dunha factura
 completa, tamén podes enviala á impresora de oficina.
 
+Para calquera outro rexeitamento, o caso amosa a mensaxe da AEAT e un só botón, **Envía de novo**.
+Cando un administrador o preme, o servidor volve enviar a mesma factura, co mesmo número, a mesma
+data e os mesmos importes. O caso péchase nese momento. Se a AEAT volve rexeitar a factura, ábrese
+un caso novo. Se a mensaxe di que un NIF «no está identificado en el censo», enviar de novo só serve
+cando a AEAT xa ten ese número. Se o NIF do cliente é incorrecto, a AEAT volve rexeitar a factura.
+Os duplicados e as anulacións non teñen este botón.
+
 Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pide ningún día:
 **Envía a substitución** volve emitir a rectificación, con data de hoxe.
 

@@ -124,23 +124,24 @@ export async function refusedByAeat(
   `);
 }
 
-/** The one record of `saleId`, refused by AEAT as dated in the future (`1112`) with its case
+/** The one record of `saleId`, refused by AEAT with `code` (by default `1112`, a future date) with its case
  * opened at `now`: its id and issue day, for suites outside this package that may not name its
  * Spanish columns. */
 export async function refusedWithCaseOpen(
   tx: Transaction,
   saleId: string,
   now: Date,
+  code = 1112,
 ): Promise<{ recordId: string; issuedOn: string }> {
   const [record] = await tx
     .select({ recordId: verifactuRecords.id, issuedOn: verifactuRecords.fechaExpedicionFactura })
     .from(verifactuRecords)
     .where(eq(verifactuRecords.saleId, saleId));
-  await refusedByAeat(tx, saleId);
+  await refusedByAeat(tx, saleId, String(code));
   await openFilingCase(tx, {
     registroId: record!.recordId,
     cause: "fiscal.registro_rechazado",
-    evidence: { codigo: 1112, mensaje: null, csv: null },
+    evidence: { codigo: code, mensaje: null, csv: null },
     now,
   });
   return record!;
@@ -153,8 +154,9 @@ export async function refusedCaseOf(
   saleId: string,
   now: Date,
   nodeId: string,
+  code?: number,
 ): Promise<FilingCaseView> {
-  const { recordId } = await refusedWithCaseOpen(tx, saleId, now);
+  const { recordId } = await refusedWithCaseOpen(tx, saleId, now, code);
   const overview = await readFilingOverview(tx, { nodeId, limit: null });
   return overview.cases.find((each) => each.registroId === recordId)!;
 }

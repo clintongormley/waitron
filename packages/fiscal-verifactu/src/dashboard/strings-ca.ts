@@ -266,6 +266,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.sending": "S’està enviant…",
   "fiscal_filing.put_right.stop": "Atura",
   "fiscal_filing.put_right.sign_in": "Inicia la sessió com a administrador per corregir-ho",
+  "fiscal_filing.put_right.resend.confirm":
+    "Waitron tornarà a enviar {number} del {date} a l’AEAT, amb el mateix número, la mateixa data i els mateixos imports.",
+  "fiscal_filing.put_right.resend.send": "Torna a enviar",
   "fiscal_filing.put_right.replace.heading": "Corregeix",
   "fiscal_filing.put_right.replace.intro":
     "L’AEAT ha rebutjat aquesta factura simplificada perquè tenia una data futura. Quan indiquis el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",

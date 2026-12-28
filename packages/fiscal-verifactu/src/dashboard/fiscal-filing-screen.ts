@@ -74,6 +74,7 @@ import { calendarDay, minute, storedDate } from "./dates.js";
 import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
 import { filingProgress, recordState } from "./filing-progress.js";
 import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
+import { aeatMessage, resendSection } from "./resend-section.js";
 import { t } from "./strings.js";
 
 const CARRIED_CASE = "fiscal-filing.case";
@@ -718,7 +719,7 @@ export class FiscalFilingScreen extends LitElement {
       fullInvoiceReplacement: this.fullInvoiceReplacement,
     }));
     if (kind === "none") return;
-    const describes = kind === "record-correction";
+    const describes = kind === "record-correction" || kind === "resend";
     // The day is never prefilled: a refused future date is wrong by definition, and a prefill
     // could put the sale in the wrong VAT period with one click.
     if (describes) this.description = row.record.descripcionOperacion ?? "";
@@ -771,6 +772,15 @@ export class FiscalFilingScreen extends LitElement {
 
   #repeats(): boolean {
     return this.#fix?.kind === "repeat-correction";
+  }
+
+  #resends(): boolean {
+    return this.#fix?.kind === "resend";
+  }
+
+  /** The fixes that ask for nothing, so their button works as soon as the case opens. */
+  #asksNothing(): boolean {
+    return this.#repeats() || this.#resends();
   }
 
   /** Whether the refused paper is a full invoice, or a correction of one. */
@@ -901,7 +911,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   async #send(found: FilingCaseView): Promise<void> {
-    if (this.sending || (!this.#repeats() && saveActionState(this.#scope).unchanged)) return;
+    if (this.sending || (!this.#asksNothing() && saveActionState(this.#scope).unchanged)) return;
     const replaces = this.#replaces();
     this.attempted = true;
     const invalid = replaces
@@ -937,7 +947,7 @@ export class FiscalFilingScreen extends LitElement {
               kind: "record-correction",
               registroId: found.registroId,
               actionKey,
-              reason: `AEAT refused the record with code ${found.evidence.codigo}; its operation description is corrected.`,
+              reason: `AEAT refused the record with code ${found.evidence.codigo}; ${this.#resends() ? "Waitron sends it again unchanged" : "its operation description is corrected"}.`,
               facts: { description: sent },
             },
       );
@@ -1046,21 +1056,15 @@ export class FiscalFilingScreen extends LitElement {
               })
         }
       </p>`;
+    if (fix.kind === "resend") return resendSection(found);
     if (fix.kind !== "record-correction") return this.#replacement(found, problem);
-    const said = aeatWords(found.submission?.mensajeError ?? found.evidence.mensaje);
     const error = this.#descriptionError();
     return html`<section class="put-right" aria-labelledby="fiscal-filing-put-right">
       <h3 id="fiscal-filing-put-right" data-test="put-right-heading">
         ${t("fiscal_filing.put_right.heading")}
       </h3>
       <p>${t("fiscal_filing.put_right.intro")}</p>
-      ${
-        said === null
-          ? nothing
-          : html`<p data-test="aeat-message">
-              <span class="muted">${t("fiscal_filing.put_right.aeat")}:</span> ${said}
-            </p>`
-      }
+      ${aeatMessage(found)}
       <wt-textarea
         name="operationDescription"
         label=${t("fiscal_filing.put_right.description")}
@@ -1079,7 +1083,7 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #putRightActions(found: FilingCaseView, problem: string): TemplateResult {
-    const action = saveActionState(this.#scope, { savableAtOpen: this.#repeats() });
+    const action = saveActionState(this.#scope, { savableAtOpen: this.#asksNothing() });
     const stop = () => void this.#dialog().requestClose("cancel");
     const replaces = this.#replaces();
     const blocked = replaces ? this.#replacementBlocked(problem) : this.#descriptionError() !== "";
@@ -1119,7 +1123,9 @@ export class FiscalFilingScreen extends LitElement {
                     ? this.#full(found)
                       ? "fiscal_filing.put_right.replace.send_full"
                       : "fiscal_filing.put_right.replace.send"
-                    : "fiscal_filing.put_right.send",
+                    : this.#resends()
+                      ? "fiscal_filing.put_right.resend.send"
+                      : "fiscal_filing.put_right.send",
               )}</wt-button
             >`
       }

@@ -4,7 +4,8 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { StatementSync } from "node:sqlite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { withTransaction, writeNodeMembership } from "@waitron/db";
+import { recordIncident } from "@waitron/core";
+import { incidents, withTransaction, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import {
@@ -15,7 +16,7 @@ import {
   startManagementSession,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -925,8 +926,9 @@ it.each(["R1", "F3"] as const)(
   },
 );
 
-/** A refused replacement corrective (R5 "S") with an operation date, and its open case. */
-async function refusedReplacementCase() {
+/** A refused replacement corrective (R5 "S") with an operation date, or as `fields` say, and its
+ * open case. */
+async function refusedReplacementCase(fields: Partial<AltaInput> = {}) {
   const saleId = await seedSale(suite.db, node, 2);
   const filingCase = await withTransaction(suite.db, async (tx) => {
     const pending = altaFor(node, saleId, 2, 2, "preproduction");
@@ -945,6 +947,7 @@ async function refusedReplacementCase() {
         ],
         ImporteRectificacion: { BaseRectificada: "0.00", CuotaRectificada: "0.00" },
         FechaOperacion: new Date("2026-07-17T22:00:00Z"),
+        ...fields,
       },
     });
     await tx
@@ -1001,6 +1004,64 @@ it("refuses to turn a replacement into a version corrected by differences", asyn
     },
   });
   expect((await snapshot()).records).toEqual(before.records);
+});
+
+it("sends a refused -42.00 correction again with the same number and amounts", async () => {
+  const amounts = {
+    BaseImponibleOimporteNoSujeto: "-38.18",
+    CuotaRepercutida: "-3.82",
+    TipoImpositivo: "10.00",
+  };
+  const { registroId } = await refusedReplacementCase({
+    TipoRectificativa: "I",
+    ImporteRectificacion: undefined,
+    FechaOperacion: undefined,
+    Desglose: [{ ClaveRegimen: "01", CalificacionOperacion: "S1", ...amounts }],
+    CuotaTotal: "-3.82",
+    ImporteTotal: "-42.00",
+  });
+  const before = await snapshot();
+  const original = before.records[1]!;
+  instant = new Date("2026-07-22T10:00:00Z");
+  const facts = { description: original.descripcionOperacion };
+  const res = await send({ ...body, caseRegistroId: registroId, registroId, facts });
+  expect(res.status, await res.clone().text()).toBe(200);
+  const after = await snapshot();
+  expect(after.records.slice(0, 2)).toEqual(before.records);
+  const { numSerieFactura, fechaExpedicionFactura, desglose, facturasRectificadas } = original;
+  expect(after.records[2]).toMatchObject({
+    ...{ numSerieFactura, fechaExpedicionFactura, desglose, facturasRectificadas },
+    descripcionOperacion: facts.description,
+    importeTotal: "-42.00",
+    subsanacion: "S",
+    rechazoPrevio: "X",
+    anteriorHuella: original.huella,
+  });
+});
+
+it("marks that record's refusal alert handled, and no other's", async () => {
+  const refused = body.registroId as string;
+  const sales = { [refused]: undefined, other: await seedSale(suite.db, node, 2) };
+  await withTransaction(suite.db, async (tx) => {
+    for (const [registroId, saleId] of Object.entries(sales))
+      await recordIncident(tx, {
+        origin: jobOrigin("fiscal_filing"),
+        saleId,
+        severity: "error",
+        detectedAt: NOW,
+        error: new AppError("fiscal.registro_rechazado", { registroId, codigo: 1161, mensaje: "" }),
+      });
+  });
+  expect((await send()).status).toBe(200);
+  const alerts = await suite.db.select().from(incidents).orderBy(incidents.saleId);
+  expect(alerts).toMatchObject([
+    {
+      params: { registroId: refused },
+      acknowledgedAt: NOW.toISOString(),
+      acknowledgedBy: personId,
+    },
+    { params: { registroId: "other" }, acknowledgedAt: null, acknowledgedBy: null },
+  ]);
 });
 
 it("a refused record of the box this one took over from can be remedied here", async () => {

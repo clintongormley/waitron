@@ -8,12 +8,14 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { VerifactuBackend } from "@waitron/fiscal-verifactu/src/backend.js";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
+import { putRightFor } from "@waitron/fiscal-verifactu/src/put-right.js";
 import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
 import { repeatRemedy } from "@waitron/fiscal-verifactu/src/refused-correction.js";
 import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import { chainHeads } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
+import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
@@ -129,7 +131,7 @@ function standIn() {
   const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
   const client = aeat.client();
   const filed = (saleId: string) => {
-    const record = records.filedInvoiceOf(venue.db, saleId);
+    const record = records.filedInvoiceOf(venue.db, saleId, true);
     return { ...record, key: `${record.issuerTaxId}|${record.number}|${record.issuedOn}` };
   };
   return {
@@ -162,7 +164,13 @@ function standIn() {
 
 /** Presses Send for the refused `saleId`, signed in to the dashboard as `cookie`, on a box that can
  * send email when `emails`. */
-async function askToSend(saleId: string, kind: string, emails: boolean, cookie: string) {
+async function askToSend(
+  saleId: string,
+  kind: string,
+  emails: boolean,
+  cookie: string,
+  facts?: { description: string },
+) {
   const app = new Hono();
   const invoiceEmailAvailable = () => Promise.resolve(emails);
   mountRecordRemedies(
@@ -190,7 +198,7 @@ async function askToSend(saleId: string, kind: string, emails: boolean, cookie: 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const path = "/management-api/fiscal-records/remedy";
   return send(app, cookie, "POST", path, {
-    ...remedyRequestBody({ kind, ...ids, reason: "AEAT refused it for a future date" }),
+    ...remedyRequestBody({ kind, ...ids, reason: "AEAT refused it for a future date", facts }),
     ...(kind === "replacement-invoice" && { operationDate: today }),
   });
 }
@@ -807,3 +815,32 @@ it.each(["that stepped down", "no longer the main box", "unchanged (control)"])(
     expect(repeatOf(first)).toEqual(expect.any(String));
   },
 );
+
+it("a -42.00 correction refused 1153 counts once sent again", async () => {
+  const openCases = () =>
+    count(sql`verifactu_submissions where case_cause is not null and case_resolved_at is null`);
+  await standIn().file();
+  const before = openCases();
+  const aeat = standIn();
+  const party = await seatedWith(venue, "Red wine bottle", "House salad");
+  await fixture.printed(venue, party);
+  await fixture.payInCash(venue, party.tabId, "42.00");
+  const id = brandSaleId(await gb.saleOf(venue, party.tabId));
+  await back("42.00")({ ...party, id, full: false });
+  const first = newestCorrection();
+  const refused = await inTx(venue, (tx) =>
+    refusedCaseOf(tx, first, new Date(), venue.cfg.nodeId, 1153),
+  );
+  await aeat.file();
+  expect(await aeat.holds()).toBe("42.00");
+  expect(openCases()).toBe(before + 1);
+
+  expect(putRightFor(refused)).toEqual({ kind: "resend" });
+  const { description } = records.filedInvoicesOf(venue.db, first, new Date())[0]!;
+  const kind = "record-correction";
+  const answer = await askToSend(first, kind, false, venue.adminDashboard, { description });
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  await aeat.file();
+  expect(await aeat.holds()).toBe("0.00");
+  expect(openCases()).toBe(before);
+});

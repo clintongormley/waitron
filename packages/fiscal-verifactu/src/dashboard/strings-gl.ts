@@ -263,6 +263,9 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.sending": "Enviando…",
   "fiscal_filing.put_right.stop": "Detén",
   "fiscal_filing.put_right.sign_in": "Inicia sesión como administrador para corrixilo",
+  "fiscal_filing.put_right.resend.confirm":
+    "Waitron volverá enviar {number} do {date} á AEAT, co mesmo número, a mesma data e os mesmos importes.",
+  "fiscal_filing.put_right.resend.send": "Envía de novo",
   "fiscal_filing.put_right.replace.heading": "Corrixe",
   "fiscal_filing.put_right.replace.intro":
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",

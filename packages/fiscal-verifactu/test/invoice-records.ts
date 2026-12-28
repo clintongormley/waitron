@@ -172,11 +172,15 @@ export interface FiledInvoiceRecord {
   operationDate?: string;
 }
 
-/** The sale's filed invoice record; throws unless the sale has exactly one record, an invoice. */
-export function filedInvoiceOf(db: Database, saleId: string): FiledInvoiceRecord {
-  const rows = db.all<RegistroRow>(sql`select * from verifactu_records where sale_id = ${saleId}`);
-  if (rows.length !== 1) throw new Error(`sale ${saleId} has ${rows.length} records`);
-  const record = fromRegistroRow(decodeRegistroRow(rows[0]!));
+/** The sale's filed invoice record; throws unless the sale has exactly one record, an invoice. With
+ * `resent`, a sale may have several, and the last one filed answers. */
+export function filedInvoiceOf(db: Database, saleId: string, resent = false): FiledInvoiceRecord {
+  const rows = db.all<RegistroRow>(
+    sql`select * from verifactu_records where sale_id = ${saleId} order by secuencia`,
+  );
+  if (rows.length !== 1 && !(resent && rows.length > 1))
+    throw new Error(`sale ${saleId} has ${rows.length} records`);
+  const record = fromRegistroRow(decodeRegistroRow(rows.at(-1)!));
   if (!("TipoFactura" in record)) throw new Error(`sale ${saleId} has a cancellation record`);
   const amount = record.ImporteRectificacion;
   return {
