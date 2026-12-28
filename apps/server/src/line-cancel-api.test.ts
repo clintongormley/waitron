@@ -1,3 +1,4 @@
+import { settleCancelledCash } from "./testing/cancel-line.js";
 import {
   expectClosedByButton,
   expectStillOpen,
@@ -401,7 +402,7 @@ describe("the public cancellation read and command", () => {
     await payCash(p.billId, "26.00");
     return p;
   }
-  it("reopens a paid bill once for one portion without changing the sale or returning money", async () => {
+  it("reopens a paid bill once for one portion and corrects once at refund", async () => {
     const p = await paidFixture();
     const body = await bodyFor(p, { quantity: "1" });
     const before = await frozen();
@@ -416,6 +417,7 @@ describe("the public cancellation read and command", () => {
       expect(after[key]).toEqual(before[key]);
     expect((await post(p, body)).json).toEqual(answer.json);
     expect(await frozen()).toEqual(after);
+    expect(await settleCancelledCash(venue, p.billId, "12.00")).toEqual([{ total: -1200 }]);
   });
 
   it("checks the manager PIN before locking yesterday's paid bill for one unstarted dish", async () => {

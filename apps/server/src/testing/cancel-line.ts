@@ -10,7 +10,13 @@ import {
   createAdjustmentReason,
   type AdjustmentReasonInput,
 } from "@waitron/adjustments";
-import { withTransaction, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  sales,
+  withTransaction,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { persons, registerModulePermissions } from "@waitron/identity";
 import { thousandthsToDecimal } from "@waitron/shared";
@@ -20,7 +26,8 @@ import { partyRevision } from "../parties.js";
 import type { OrderAttendance } from "../working-order-context.js";
 import { applyAdjustment } from "../adjustments-apply.js";
 import type { TradingContext } from "../trading-context.js";
-import { send, type BillVenue } from "./bill-venue.js";
+import type { AdjustmentVenue } from "./adjustment-venue.js";
+import { refundAsManager, statusOf, send, type BillVenue } from "./bill-venue.js";
 
 // At import, before any test writes a role: a built-in role row keeps the permissions registered
 // when it was written (`ensureBuiltInRoles`), so registering later leaves the supervisor without
@@ -366,4 +373,27 @@ export async function refundableCancel(
     if (linked === undefined) throw new Error(`cancel of line ${lineNo} named no refund link`);
     return linked;
   });
+}
+
+export async function settleCancelledCash(venue: AdjustmentVenue, billId: string, amount: string) {
+  const payments = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, billId));
+  expect(payments).toHaveLength(1);
+  const [receipt] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, billId));
+  const result = await refundAsManager(
+    { app: venue.app, cookie: venue.cookie.manager, adminId: venue.managerId },
+    billId,
+    payments[0]!.id,
+    amount,
+    { overpaid: true, withoutPin: true },
+  );
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect(result.json).toMatchObject({ refund: { state: "completed" } });
+  expect(await statusOf(venue, billId)).toBe("settled");
+  return venue.db
+    .select({ total: sales.total })
+    .from(sales)
+    .where(eq(sales.correctsSaleId, receipt!.id));
 }

@@ -43,7 +43,7 @@ import {
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cashPayment, fiscalRecordCount, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { cancelItemHttp, cancelItemsRequest } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelItemsRequest, settleCancelledCash } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
@@ -359,7 +359,7 @@ describe("cancelling several sent dishes of one bill", () => {
     });
   });
 
-  it("reopens a paid bill once for two removals without filing or paying out", async () => {
+  it("reopens a paid bill once for two removals and corrects once at refund", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     await start(...bill.ids);
     expect((await cashPayment(venue, venue.cookie.staff, bill.billId, "23.00")).status).toBe(200);
@@ -391,6 +391,7 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.payments).toEqual(before.payments);
     expect(after.refunds).toEqual(before.refunds);
     expect(after.records).toEqual(before.records);
+    expect(await settleCancelledCash(venue, bill.billId, "21.00")).toEqual([{ total: -2100 }]);
   });
 
   async function paidBurgers(served: number) {
