@@ -630,9 +630,6 @@ export class TillFinishTableDialog extends LitElement {
       });
     };
     const balances = this.#balances();
-    const total = sumDecimals(
-      balances.flatMap(({ amount, debt }) => (amount && !debt ? [amount] : [])),
-    );
     const onField = this.refusalField === "reason" || this.refusalField === "note";
     const serverField = onField && !this.refusalCleared ? this.refusalField : null;
     const invalidReason = this.attempted && this.#reason() === undefined;
@@ -643,16 +640,14 @@ export class TillFinishTableDialog extends LitElement {
     const finishTitle = this.table
       ? fill(t("table.finish_title"), { table: this.table })
       : t("table.finish");
-    const action =
-      ((this.preview && !this.quote) ||
-        this.draft.choices.some((choice) => choice.preparationStarted === null)) &&
-      this.dishes.some((dish) => this.#canRefund(dish))
-        ? fill(t("cancel_item.refund"), { amount: "" }).trim()
-        : compareDecimal(decimal(total), decimal("0")) > 0
-          ? t("cancel_item.refund").replace("{amount}", () =>
-              formatMoney(decimal(total), currentLocale()),
-            )
-          : t("table.cancel_line");
+    const count = dishCountThousandths(this.dishes);
+    const cancel = fill(t(count === 1000 ? "cancel.one" : "cancel.many"), {
+      n: quantityText(thousandthsToDecimal(count)),
+    });
+    const finish = this.draft.choices.every(
+      (choice) => choice.preparationStarted !== null && !this.#refunding(choice),
+    );
+    const action = finish ? t("table.finish") : cancel;
     const refusal = serverField === null && !this.refusalCleared ? this.refusal : "";
     const message = this.priceRefusal ?? refusal;
     const locked = this.#busy() || this.confirmationLocked;
@@ -759,7 +754,7 @@ export class TillFinishTableDialog extends LitElement {
           ${footLine(message)}
           <wt-button
             data-confirm
-            variant=${disabled && !cancelling ? "secondary" : "danger"}
+            variant=${disabled && !cancelling ? "secondary" : finish ? "primary" : "danger"}
             .disabled=${disabled}
             .loading=${cancelling}
             @click=${() => void this.#confirm()}
@@ -769,7 +764,14 @@ export class TillFinishTableDialog extends LitElement {
       </div>
     `;
     const showTitle = !this.approval && this.picking !== "reason";
-    const what = `${finishTitle} · ${action}`;
+    const reduction = balances.some(({ amount, debt }) => amount === undefined || debt)
+      ? undefined
+      : negateDecimal(sumDecimals(balances.map(({ amount }) => amount!)));
+    const what = [
+      finishTitle,
+      cancel,
+      ...(reduction === undefined ? [] : [formatMoney(reduction, currentLocale())]),
+    ].join(" · ");
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
