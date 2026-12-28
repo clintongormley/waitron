@@ -2640,6 +2640,15 @@ describe("a chosen version that does not open", () => {
     expect(budget).toBeLessThanOrEqual(300_000);
   });
 
+  it("reports the service time limit while the venue window is still open", async () => {
+    const box = await night();
+    expect(await box.apply("--elapsed=1900")).toEqual({
+      status: "deferred",
+      reason: "upgrade-service-time-limit",
+    });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
+
   it("cuts the backup wait short and checks the venue clock again before stopping", async () => {
     const box = await night();
     vi.setSystemTime(new Date("2026-11-21T04:25:00Z"));
@@ -2918,6 +2927,24 @@ describe("a chosen version that does not open", () => {
     expect(box.count("sales")).toBe(2);
     expect(await box.result()).toBe("upgraded");
     expect(await box.attempts()).toEqual([]);
+  });
+
+  it("keeps serving if Cloud goes silent during the backup", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.docker.held = null;
+      return "current";
+    };
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "release-check-unavailable" });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
+
+  it("defers when the stopped app cannot report its backup settings", async () => {
+    const box = await night();
+    box.docker.app.running = false;
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+    expect(await box.waiting()).toMatchObject({ reason: "backup" });
+    expect(box.docker.app.starts).toBe(0);
   });
 
   it("without Cloud's answer stops nothing by itself and installs for a person", async () => {

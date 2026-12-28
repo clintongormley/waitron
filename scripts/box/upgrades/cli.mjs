@@ -185,7 +185,10 @@ async function recordWaiting(boxDirectory, installed, version, failure, confirme
     const failedAt =
       failure === "backup"
         ? new Date().toISOString()
-        : known && last.reason === "backup" && !confirmed && ["busy", "other"].includes(reason)
+        : known &&
+            last.reason === "backup" &&
+            !confirmed &&
+            ["busy", "cloud", "other"].includes(reason)
           ? last.failedAt
           : undefined;
     await writeFileDurable(path, {
@@ -410,10 +413,12 @@ export async function recheckOfferedUpgrade(
   try {
     const window = await checkUpgradeWindow(boxDirectory, run, true);
     if (serviceDeadline !== undefined) {
-      const remaining =
-        Math.min(serviceDeadline - performance.now(), window.endMs - Date.now()) - 30 * 60_000;
-      if (remaining < 1) throw new Error(tooLate);
-      budget = Math.floor(remaining);
+      const reserve = 30 * 60_000;
+      const service = serviceDeadline - performance.now() - reserve;
+      if (service < 1) throw new Error("upgrade-service-time-limit");
+      const venue = window.endMs - Date.now() - reserve;
+      if (venue < 1) throw new Error(tooLate);
+      budget = Math.floor(Math.min(service, venue));
     }
   } catch (error) {
     throw new OfferedUpgradeDeferred(error.message);

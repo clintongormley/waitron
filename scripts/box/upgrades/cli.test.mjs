@@ -451,6 +451,15 @@ it("a release we paused removes the record", async () => {
 const silent = () => cloudReply(null, "Cloud release check unavailable: cloud.unavailable\n");
 const installedCheck = "Installed release check unavailable: ";
 
+it("keeps the backup warning when Cloud does not answer the next night", async () => {
+  const check = await quietNight(null, silent);
+  const failed = waits("backup", { failedAt: firstNight });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  expect(await check("1.2.3")).toEqual(deferred("release-check-unavailable"));
+  expect(await check.waiting()).toEqual(failed);
+});
+
 it("a night without Cloud's answer defers and keeps the first night and the reason", async () => {
   const check = await quietNight(null, silent);
   for (let night = 0; night < 14; night++) {
