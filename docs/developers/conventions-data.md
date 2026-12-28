@@ -5911,7 +5911,8 @@ is [future work](../backlog/service-periods.md#split-an-orders-recorded-service-
 
 The department editor saves the department’s name, trading name, service settings and transfers
 together with changes to zone names, service and overrides. The receipt editor saves receipt
-details and whether to print the trading name. Real-row preservation checks are in
+details and whether to print the trading name. Moving a zone keeps its service and overrides.
+Real-row preservation checks are in
 `packages/venue-service/src/routes.test.ts`; order-flow checks are in
 `packages/venue-service/src/operations.test.ts` and
 `apps/server/src/till-api.service-periods.test.ts`. The old department and zone style columns

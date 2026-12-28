@@ -219,6 +219,7 @@ Land-check:
 product: 0-200
 tests: 0-700
 files:
+- packages/db/src/english-only.ts
 - packages/venue-service/src/dashboard/*department*
 - packages/venue-service/src/dashboard/client*
 - packages/venue-service/src/dashboard/floor-plans-screen*

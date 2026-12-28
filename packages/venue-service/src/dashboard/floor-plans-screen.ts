@@ -116,7 +116,6 @@ export class FloorPlansScreen extends LitElement {
       .lead {
         max-inline-size: 72ch;
         margin: 0;
-        color: var(--wt-color-text-muted);
       }
       .lead a,
       .empty > a,
@@ -352,10 +351,8 @@ export class FloorPlansScreen extends LitElement {
       (model) => {
         this.stopFirstRead?.();
         const first = !this.model;
-        this.model = {
-          ...model,
-          departments: model.departments.filter((d) => d.id === this.departmentId),
-        };
+        const departments = model.departments.filter((d) => d.id === this.departmentId);
+        this.model = { ...model, departments };
         if (first) this.restoreRename();
         if (this.deleting && !this.liveSet(model, this.deleting)) this.deleting = undefined;
         if (this.confirmingDefault) {

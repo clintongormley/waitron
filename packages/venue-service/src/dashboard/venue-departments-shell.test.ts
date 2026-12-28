@@ -1,3 +1,4 @@
+import { selectDepartmentTab } from "../testing/department-edit-fixture.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { applyTokens, NavigationGuard, navigationGuardFor } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -232,6 +233,17 @@ async function openLinkedDepartment() {
   await expect.poll(() => linkedPage(shell)?.departmentId).toBe("d1");
   return shell;
 }
+
+it("returns to the opening page after changing a linked department’s tab", async () => {
+  const shell = await openLinkedDepartment();
+  const editor = linkedPage(shell)!;
+  await editor.updateComplete;
+  const form = editor.shadowRoot!.querySelector("department-settings")!;
+  await selectDepartmentTab(form, "details");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  emit(editor, "closed", { departmentId: "d1" });
+  await expect.poll(() => location.pathname).toBe(openerPath);
+});
 
 it.each([
   ["Save returns to the page that opened the department, once however often it is sent", "saved"],

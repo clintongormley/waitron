@@ -22,7 +22,7 @@ import {
 } from "@waitron/ui";
 import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./client.js";
 import { t } from "./strings.js";
-import { closeLinkedPainter } from "./opening-hours-paths.js";
+import { closeLinkedPainter, painterOrigin } from "./opening-hours-paths.js";
 import "./departments-list.js";
 import "./department-page.js";
 import {
@@ -542,7 +542,7 @@ export class VenueDepartmentsShell extends LitElement {
         zone: null,
         period: event.detail.tab === "periods" ? (form.periods?.openPeriod ?? null) : null,
       },
-      event.detail.replace,
+      event.detail.replace || !!painterOrigin(new URL(location.href)),
     );
     const tab = tabOf(this.view);
     if (this.isConnected && tab && form.tab !== tab) form.tab = tab;
@@ -632,9 +632,7 @@ export class VenueDepartmentsShell extends LitElement {
       (origin?.row
         ? row?.querySelector<HTMLElement>(".row-activate")
         : menu?.shadowRoot?.querySelector<HTMLButtonElement>("button")) ??
-      list?.shadowRoot?.querySelector<HTMLElement>(
-        departmentId ? "[data-test^=add-zone-]" : "[data-test=add-department]",
-      )
+      list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]")
     )?.focus();
   }
   #editorSaved(event: CustomEvent<EditorTarget>) {
