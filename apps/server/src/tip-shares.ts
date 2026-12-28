@@ -227,7 +227,7 @@ export async function readDailyTips(
           choice?.method !== "own" || !tipServiceWeights(choice.personIds, credits, bill).size;
         const poolReturns = refunds.filter(pooled);
         if (poolReturns.length && choice && day) {
-          // A shared day was rounded once. Reverse the cumulative amount from that same pool.
+          // One pool per day left; each arrival was rounded once, so a cent per arrival can stay wrong.
           const key = JSON.stringify([day, departmentId]);
           let prior = returned.get(key);
           if (prior === undefined) {

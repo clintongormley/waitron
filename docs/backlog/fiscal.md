@@ -1479,8 +1479,12 @@ the old day's sales, money or bills closed.
 - Not built: Waitron Cloud's daily email has the right totals but not the sentence about the old box. Adding it needs a
   change in Cloud, which refuses facts it does not know.
 - Not cured: 10.00 the old box took towards a bill it never finished does not come back, so no report shows it.
-- Not cured, where each waiter keeps their own tips: a tip an old box hands back shows as **Not shared out**, because the
-  returned sale names no bill here (run, 28 December; the same before A2458).
+- Not cured, where each waiter keeps their own tips: a tip an old box hands back is shared among those who served here the
+  day it was left, or shows as **Not shared out** when nobody did, because the returned sale names no bill here (run,
+  28 December; by reading, the same before A2458).
+- Not cured, on days whose tips are shared: when a day's own tip and a returned one are both given back, a cent for each
+  arrival can stay with the wrong person. In the workbook's Tips sheet a returned tip has 0.00 hours beside it, though the
+  amount is right (both run, 28 December).
 - Not cured: with three boxes, a 30.00 bill of the first that reaches the third through a second one that never held it
   counts 30.00 in sales and money received there, but not in **Bills closed** (run, 28 December).
 - Not cured: when this box's clock ran fast, wrote a day's report and is then put back before that day's end, what an old
