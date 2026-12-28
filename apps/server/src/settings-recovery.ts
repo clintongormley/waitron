@@ -1,4 +1,4 @@
-import { lstat, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { join, relative } from "node:path";
@@ -31,7 +31,7 @@ import { loadBoxEnv } from "./box-env.js";
 import { readImmutableNodeDb } from "./emergency-copy-check.js";
 import { publishNodeDb } from "./emergency-copy-placement.js";
 import { errnoOf } from "./errno.js";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { box } from "@waitron/node-db";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { damageOf, readSetupDatabase } from "./first-setup-database-holdings.js";
@@ -87,11 +87,16 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
   const env = await loadBoxEnv(base, stateDir);
   const id = readVariable(env, "WAITRON_NODE_ID");
   if (!id) return;
-  const identity = (db: Database) =>
-    db
+  const identity = async (db: Database) => {
+    if (
+      db.all<{ integrity_check: string }>(sql`pragma integrity_check`)[0]?.integrity_check !== "ok"
+    )
+      return [];
+    return db
       .select({ id: box.nodeId })
       .from(box)
       .where(and(eq(box.nodeId, id), isNotNull(box.signingKeyCiphertext)));
+  };
   try {
     const [key] = await readRecoveryDatabase(roots, identity, NODE_FILE).catch(
       async (error: unknown) => {
@@ -160,17 +165,15 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
         );
         const dump = entries.find((entry) => entry.name === "node.dump");
         if (!dump) throw new AppError("backup.artifact_invalid", { reason: "node.dump" });
-        const dir = await mkdtemp(join(venueDir, ".settings-"));
-        try {
+        await withBackupReadScratch(stateDir, "settings-", async (dir) => {
           const staged = join(dir, NODE_FILE);
           await writeFile(staged, dump.bytes, { mode: 0o600, flag: "wx" });
-          const ring = loadKeyRing(env);
           const key = await readImmutableNodeDb(staged, (node) =>
-            readNodeIdentityKey(node, ring, id),
+            readNodeIdentityKey(node, loadKeyRing(env), id),
           ).catch((error: unknown) => {
             if (
               damageOf(error) ||
-              (error instanceof AppError && error.code === "credentials.missing")
+              (error instanceof AppError && error.code.startsWith("credentials."))
             )
               throw new AppError("backup.artifact_invalid", { reason: "node.dump" });
             throw error;
@@ -179,9 +182,7 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
             throw new AppError("backup.artifact_invalid", { reason: "node.identity_mismatch" });
           await keepSettings(roots);
           await publishNodeDb(staged, venueDir);
-        } finally {
-          await rm(dir, { recursive: true, force: true });
-        }
+        });
       },
     };
   });

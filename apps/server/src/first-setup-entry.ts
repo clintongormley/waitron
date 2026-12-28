@@ -289,7 +289,11 @@ async function resolveLegacyFirstSetupEntry(
     if (pair && !pair.publicationComplete) return;
     return settingsRecovery(roots, environment);
   };
-  const lost = await settings().catch(() => undefined);
+  const lost = await settings().catch((error: unknown) => {
+    log("warn", "settings.inspection_failed", {
+      code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
+    });
+  });
   if (lost) {
     void spare?.reports?.keepSending("credentials.missing");
     return {

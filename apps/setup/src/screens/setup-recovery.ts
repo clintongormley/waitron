@@ -1,7 +1,7 @@
 import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
-import { unreadableSetupReply } from "../first-setup-reply-words.js";
+import { recoveryStatus, unreadableSetupReply } from "../first-setup-reply-words.js";
 
 type Destination = "role" | "mode" | "connect";
 const recoveryDestination = "waitron-setup-after-recovery";
@@ -40,9 +40,7 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   const deadline = performance.now() + 60_000;
   let stopped = false;
   while (current() && performance.now() < deadline) {
-    const first = await api
-      .firstSetupStatus(undefined, AbortSignal.timeout(3000))
-      .catch(() => undefined);
+    const first = await recoveryStatus(api);
     if (unclaimed(first)) return current();
     stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));

@@ -5,6 +5,8 @@ import type { IncomingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
+import * as placement from "./emergency-copy-placement.js";
+import { emptyScratch } from "./scratch.js";
 import * as entry from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
@@ -1173,6 +1175,43 @@ describe("settings recovery", () => {
     },
   );
 
+  it("logs an unreadable settings path", async () => {
+    const { roots, env, file } = await soloSettings();
+    await rm(file);
+    await mkdir(file);
+    const log = vi.fn();
+    await resolveFirstSetupEntry(roots, env, undefined, log);
+    const detail = { code: "setup.not_ready" };
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", detail);
+  });
+
+  it("offers repair for damage outside the signing key", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    await rm(file);
+    await solo.node.archiveTo(file);
+    const db = new DatabaseSync(file);
+    const query = "select rootpage from sqlite_schema where name='__drizzle_migrations_node'";
+    const row = db.prepare(query).get()!;
+    db.close();
+    const bytes = await readFile(file);
+    bytes[(Number(row.rootpage) - 1) * bytes.readUInt16BE(16)] = 0;
+    await writeFile(file, bytes);
+    expect((await settingsRecovery(roots, env))?.status.copy).toBe(true);
+  });
+
+  it("leaves interrupted staging where the start removes it", async () => {
+    const { roots, env } = await soloSettings(true);
+    using publish = vi.spyOn(placement, "publishNodeDb");
+    publish.mockImplementation(async (file) => {
+      expect((await stat(file)).size).toBeGreaterThan(0);
+      await emptyScratch(roots.stateDir, vi.fn());
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      throw new Error("interrupted");
+    });
+    const attempt = await settingsRecovery(roots, env);
+    await expect(attempt!.restore(HELD_MASTER_KEY_TEXT)).rejects.toThrow("interrupted");
+  });
+
   it("starts normally with the signing key only in the write-ahead log", async () => {
     const { file, start } = await soloSettings();
     const signed = file + ".signed";
@@ -1218,10 +1257,11 @@ describe("settings recovery", () => {
     expect((await start()).kind).toBe("normal");
   });
 
-  it.each(["empty", "keyless", "mismatch"] as const)(
+  it.each(["empty", "keyless", "mismatch", "vault"] as const)(
     "rejects an unusable copy (%s) before moving the original",
     async (kind) => {
-      const { roots, env, file } = await soloSettings(kind);
+      const { roots, env, file } = await soloSettings(kind === "vault" ? true : kind);
+      if (kind === "vault") env.WAITRON_CREDENTIALS_KEY = "";
       const original = await readFile(file);
       const attempt = await settingsRecovery(roots, env);
       if (!attempt) throw new Error("Missing repair");

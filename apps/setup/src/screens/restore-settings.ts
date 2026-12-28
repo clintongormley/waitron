@@ -8,6 +8,7 @@ import {
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
+import { recoveryStatus, unreadableSetupReply } from "../first-setup-reply-words.js";
 import type { SetupApi, ApiError } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot } from "../api/first-setup-types.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
@@ -53,7 +54,9 @@ export class RestoreSettings {
         return root.querySelector<HTMLInputElement>("input[type=checkbox]")!.focus();
       this.sending = true;
       try {
-        await host.api.restoreSettings(inspection, this.key);
+        await host.api.restoreSettings(inspection, this.key).catch((error: unknown) => {
+          if (!unreadableSetupReply(error)) throw error;
+        });
       } catch (error) {
         this.sending = false;
         const refusal = error as ApiError;
@@ -90,6 +93,10 @@ export class RestoreSettings {
       while (host.isConnected) {
         if ((await host.api.getBoxHealth(AbortSignal.timeout(3000))) !== "waiting") {
           if (host.isConnected) host.page.assign("/");
+          return;
+        }
+        if (this.slow && (await recoveryStatus(host.api))?.resolution) {
+          if (host.isConnected) refresh();
           return;
         }
         if (!this.slow && performance.now() - start >= 60000) {

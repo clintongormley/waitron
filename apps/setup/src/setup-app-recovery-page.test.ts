@@ -681,27 +681,32 @@ it("offers the existing backup choices for an unusable copy after the right key"
   expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
 });
 
-it("keeps the key and tick on a full disk and checks again after the first minute of restart", async () => {
-  const { el, replies, health, page } = await damaged();
-  await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-  replies.push(
-    Promise.resolve(Response.json({ error: { code: "storage.disk_full" } }, { status: 507 })),
-  );
-  await click(el, "restore-settings");
-  await expect.poll(() => shown(el)).toContain("The box's disk is full.");
-  health.waiting = true;
-  replies.push(Promise.resolve(Response.json({ restarting: true })));
-  const now = performance.now();
-  using clock = vi.spyOn(performance, "now");
-  await click(el, "restore-settings");
-  await expect.poll(() => shown(el)).toContain("This page will continue");
-  clock.mockReturnValue(now + 65000);
-  await expect.poll(() => shown(el), { timeout: 4000 }).toContain("taking longer than usual");
-  expect(page.assign).not.toHaveBeenCalled();
-  health.waiting = false;
-  await expect.poll(() => page.assign.mock.calls, { timeout: 4000 }).toEqual([["/"]]);
-});
+it.each([true, false])(
+  "keeps inputs on disk full and follows a slow restart (lost reply %s)",
+  async (lost) => {
+    const { el, replies, health, page } = await damaged();
+    await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+    replies.push(
+      Promise.resolve(Response.json({ error: { code: "storage.disk_full" } }, { status: 507 })),
+    );
+    await click(el, "restore-settings");
+    await expect.poll(() => shown(el)).toContain("The box's disk is full.");
+    health.waiting = true;
+    const reply = lost ? new Response("", { status: 502 }) : Response.json({ restarting: true });
+    replies.push(Promise.resolve(reply));
+    const now = performance.now();
+    using clock = vi.spyOn(performance, "now");
+    await click(el, "restore-settings");
+    await expect.poll(() => shown(el)).toContain("This page will continue");
+    clock.mockReturnValue(now + 65000);
+    await expect.poll(() => shown(el), { timeout: 4000 }).toContain("taking longer than usual");
+    expect(page.assign).not.toHaveBeenCalled();
+    if (lost) return expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();
+    health.waiting = false;
+    await expect.poll(() => page.assign.mock.calls, { timeout: 4000 }).toEqual([["/"]]);
+  },
+);
 
 it("refreshes the choices when the copy disappears after inspection", async () => {
   const { el, replies, state } = await damaged();
