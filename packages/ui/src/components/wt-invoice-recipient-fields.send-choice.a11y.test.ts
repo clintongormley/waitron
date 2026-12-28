@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
@@ -20,7 +21,7 @@ async function mountWith(
   host.append(style);
   const el = document.createElement("wt-invoice-recipient-fields");
   Object.assign(el, {
-    labels: { ...englishRecipientLabels, printerRequired: "No printer is selected." },
+    labels: { ...englishRecipientLabels, printerRequired: true },
     locale: "en",
     printers: [{ value: "bar", label: "Bar", trailing: "80 mm" }],
     startPrinter: "",
@@ -44,7 +45,7 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
       el.checkSend();
       await el.updateComplete;
-      expect(el.querySelector("wt-combobox")!.error).toBe("No printer is selected.");
+      expect(el.querySelector("wt-combobox")!.error).toBe(EMPTY_REQUIRED);
       await expectNoA11yViolations(host);
     });
 
@@ -55,7 +56,7 @@ describe.each(["light", "dark"] as const)(
       expect(el.querySelector("wt-segmented-control")).toBeNull();
       expect(
         el.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]")!.error,
-      ).toBe(englishRecipientLabels.emailInvalid);
+      ).toBe(EMPTY_REQUIRED);
       await expectNoA11yViolations(host);
     });
   },

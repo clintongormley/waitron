@@ -444,13 +444,28 @@ describe("Record a payment: its own fields and keys", () => {
     expect(sent[0]!.body.receivedOn).toBe("2026-12-01");
   });
 
+  it("explains a partly entered payment date and sends nothing", async () => {
+    const { el, sent } = await open();
+    await typeAmount(el, "1000.00");
+    const root = receivedOn(el).shadowRoot!;
+    const input = root.querySelector("input")!;
+    await userEvent.clear(input);
+    await userEvent.type(input, "12");
+    await confirm(el);
+    expect(input.validity.badInput).toBe(true);
+    expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date.");
+    expect(sent).toEqual([]);
+  });
+
   it("asks for the day the money arrived when it is cleared, and sends nothing", async () => {
     const { el, sent } = await open();
     await typeAmount(el, "1000.00");
     await setReceivedOn(el, "");
     await confirm(el);
     expect(sent).toEqual([]);
-    expect([receivedOn(el).invalid, receivedOn(el).error]).toEqual([true, ""]);
+    const root = receivedOn(el).shadowRoot!;
+    expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    expect(root.querySelector("[data-error]")).toBeNull();
     const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
     expect([record.variant, record.disabled]).toEqual(["primary", true]);
   });

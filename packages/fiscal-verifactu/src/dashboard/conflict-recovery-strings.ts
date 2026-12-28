@@ -2,7 +2,6 @@ const catalan = {
   "conflict_recovery.title": "Recupera una identitat de facturació en conflicte",
   "conflict_recovery.inspect": "Comprova el conflicte",
   "conflict_recovery.stop": "Atura",
-  "conflict_recovery.key_required": "Falta la clau mestra actual del local.",
   "conflict_recovery.key_refused": "No s’ha acceptat la clau mestra.",
   "conflict_recovery.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "conflict_recovery.connection_refused":
@@ -14,8 +13,8 @@ const catalan = {
     "S’ha aturat l’emissió de factures perquè la identitat de facturació d’aquest servidor entra en conflicte amb una resposta d’enviament o una consulta a l’AEAT. Pot ser que una còpia del servidor, un servidor antic que encara emet factures o un altre programa de facturació facin servir la mateixa identitat.",
   "conflict_recovery.preserved":
     "El canvi conserva les comandes, els pagaments i l’historial. Els resultats dels enviaments i els casos existents no canvien. El canvi no recupera l’historial que falta ni atura cap altre servidor.",
-  "conflict_recovery.offline": "He desconnectat el servidor antic o la còpia *",
-  "conflict_recovery.parallel": "Ningú més no està recuperant aquesta identitat *",
+  "conflict_recovery.offline": "He desconnectat el servidor antic o la còpia",
+  "conflict_recovery.parallel": "Ningú més no està recuperant aquesta identitat",
   "conflict_recovery.confirm": "Cal confirmar totes dues condicions d’aïllament.",
   "conflict_recovery.compare": "Compara els rellotges",
   "conflict_recovery.switch": "Canvia la identitat",
@@ -45,7 +44,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recover from an invoice identity conflict",
     "conflict_recovery.inspect": "Check conflict",
     "conflict_recovery.stop": "Stop",
-    "conflict_recovery.key_required": "Enter the venue's current master key.",
     "conflict_recovery.key_refused": "The master key was not accepted.",
     "conflict_recovery.failed": "Request unsuccessful, please try again.",
     "conflict_recovery.connection_refused":
@@ -56,8 +54,8 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "New invoices are stopped because this box's invoice identity conflicts with a filing response or an AEAT lookup. A copied box, an old box still issuing invoices or another invoicing product may be using the same identity.",
     "conflict_recovery.preserved":
       "Switching keeps your orders, payments and history. Existing filing results and cases stay unchanged. Switching does not repair missing history or stop another box.",
-    "conflict_recovery.offline": "I have taken the old or copied box offline *",
-    "conflict_recovery.parallel": "Nobody else is recovering this identity *",
+    "conflict_recovery.offline": "I have taken the old or copied box offline",
+    "conflict_recovery.parallel": "Nobody else is recovering this identity",
     "conflict_recovery.confirm": "Both confirmations are required.",
     "conflict_recovery.compare": "Compare clocks",
     "conflict_recovery.switch": "Switch identity",
@@ -85,7 +83,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Konpondu fakturazio-identitatearen gatazka",
     "conflict_recovery.inspect": "Egiaztatu gatazka",
     "conflict_recovery.stop": "Gelditu",
-    "conflict_recovery.key_required": "Lokalaren uneko gako nagusia falta da.",
     "conflict_recovery.key_refused": "Ez da gako nagusia onartu.",
     "conflict_recovery.failed": "Eragiketak huts egin du, saiatu berriro.",
     "conflict_recovery.connection_refused":
@@ -98,8 +95,8 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "Faktura berrien jaulkipena eten da, Waitron zerbitzari honen fakturazio-identitatea ez datorrelako bat bidalketa baten erantzunarekin edo AEATri egindako kontsulta baten emaitzarekin. Baliteke zerbitzariaren kopia batek, oraindik fakturak jaulkitzen dituen aurreko Waitron zerbitzariak edo beste fakturazio-programa batek identitate bera erabiltzea.",
     "conflict_recovery.preserved":
       "Identitatea aldatzean, eskaerak, ordainketak eta historia gordetzen dira. Aurreko bidalketen emaitzak eta kasuak ez dira aldatzen. Aldaketak ez du falta den historia berreskuratzen, eta ez du beste Waitron zerbitzaririk geldiarazten.",
-    "conflict_recovery.offline": "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
-    "conflict_recovery.parallel": "Beste inor ez da identitate hau berreskuratzen ari *",
+    "conflict_recovery.offline": "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut",
+    "conflict_recovery.parallel": "Beste inor ez da identitate hau berreskuratzen ari",
     "conflict_recovery.confirm": "Bi baieztapenak behar dira.",
     "conflict_recovery.compare": "Alderatu erlojuak",
     "conflict_recovery.switch": "Aldatu identitatea",
@@ -137,7 +134,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "S’ha parat l’emissió de factures perquè la identitat de facturació d’este servidor entra en conflicte amb una resposta d’enviament o una consulta a l’AEAT. Pot ser que una còpia del servidor, un servidor antic que encara emet factures o un altre programa de facturació usen la mateixa identitat.",
     "conflict_recovery.preserved":
       "El canvi conserva les comandes, els pagaments i l’historial. Els resultats dels enviaments i els casos existents no canvien. El canvi no recupera l’historial que falta ni para cap altre servidor.",
-    "conflict_recovery.parallel": "Ningú més està recuperant esta identitat *",
+    "conflict_recovery.parallel": "Ningú més està recuperant esta identitat",
     "conflict_recovery.confirm": "Cal confirmar les dos condicions d’aïllament.",
     "conflict_recovery.confirm_why":
       "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dos hores siguen correctes i prem «Confirma l’hora».",
@@ -156,7 +153,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recupera a identidade de facturación en conflito",
     "conflict_recovery.inspect": "Comproba o conflito",
     "conflict_recovery.stop": "Detén",
-    "conflict_recovery.key_required": "Introduce a chave mestra actual do local.",
     "conflict_recovery.key_refused": "Non se aceptou a chave mestra.",
     "conflict_recovery.failed": "Non se puido completar a solicitude. Téntao de novo.",
     "conflict_recovery.connection_refused":
@@ -169,8 +165,8 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "Detívose a emisión de facturas porque a identidade de facturación deste servidor entra en conflito cunha resposta de envío ou cunha consulta á AEAT. É posible que unha copia do servidor, un servidor antigo que aínda emite facturas ou outro produto de facturación use a mesma identidade.",
     "conflict_recovery.preserved":
       "O cambio conserva os pedidos, os pagamentos e o historial. Os resultados dos envíos e os casos existentes non cambian. O cambio non recupera o historial que falta nin detén outro servidor.",
-    "conflict_recovery.offline": "Desconectei o servidor antigo ou a copia *",
-    "conflict_recovery.parallel": "Ninguén máis está a recuperar esta identidade *",
+    "conflict_recovery.offline": "Desconectei o servidor antigo ou a copia",
+    "conflict_recovery.parallel": "Ninguén máis está a recuperar esta identidade",
     "conflict_recovery.confirm": "Falta confirmar as dúas condicións de illamento.",
     "conflict_recovery.compare": "Compara os reloxos",
     "conflict_recovery.switch": "Cambia a identidade",
@@ -198,7 +194,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recuperar una identidad de facturación en conflicto",
     "conflict_recovery.inspect": "Consultar conflicto",
     "conflict_recovery.stop": "Detener",
-    "conflict_recovery.key_required": "Introduce la clave maestra actual del local.",
     "conflict_recovery.key_refused": "No se ha aceptado la clave maestra.",
     "conflict_recovery.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "conflict_recovery.connection_refused":
@@ -211,8 +206,8 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "No se pueden emitir facturas nuevas porque la identidad de facturación de este servidor entra en conflicto con una respuesta de envío o una consulta a Hacienda. Una copia, un servidor antiguo que sigue facturando u otro programa de facturación podrían estar usando la misma identidad.",
     "conflict_recovery.preserved":
       "El cambio conserva tus pedidos, pagos e historial. Los resultados de envío y las incidencias existentes no cambian. El cambio no repara el historial que falta ni detiene otro servidor.",
-    "conflict_recovery.offline": "He desconectado el servidor antiguo o copiado *",
-    "conflict_recovery.parallel": "Nadie más está recuperando esta identidad *",
+    "conflict_recovery.offline": "He desconectado el servidor antiguo o copiado",
+    "conflict_recovery.parallel": "Nadie más está recuperando esta identidad",
     "conflict_recovery.confirm": "Se necesitan ambas confirmaciones.",
     "conflict_recovery.compare": "Comparar relojes",
     "conflict_recovery.switch": "Cambiar identidad",

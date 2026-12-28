@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pressOnBox } from "../testing/phone-press.js";
 import { NavigationGuard } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -1912,6 +1913,25 @@ it("clears an earlier field refusal once a read succeeds", async () => {
   expect(table(el).errorMessage).toBe("");
 });
 
+it("explains a partly typed issue date but leaves a cleared one silent", async () => {
+  history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([invoice()]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  await chooseDate(el, "issued", "custom");
+  const root = field(el, "from").shadowRoot!;
+  const input = root.querySelector("input")!;
+  await userEvent.clear(input);
+  await el.updateComplete;
+  expect(root.querySelector("[data-error]")).toBeNull();
+  await userEvent.type(input, "12");
+  expect(input.validity.badInput).toBe(true);
+  expect(root.querySelector("[data-error]")?.textContent).toBe(
+    en["attendance_export.invalid_date"],
+  );
+  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
+});
+
 it.each(["from", "to"] as const)(
   "marks a cleared %s date as needed, and reads again once it is filled",
   async (name) => {
@@ -1927,7 +1947,7 @@ it.each(["from", "to"] as const)(
 
     change("");
     await el.updateComplete;
-    expect(field(el, name).error).toBe("Date missing");
+    expect(field(el, name).error).toBe(EMPTY_REQUIRED);
     expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
     expect(table(el).rows).toHaveLength(1);
 
@@ -2008,7 +2028,7 @@ it("reads nothing and leaves the address alone while an issue date is empty, whe
   expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
   expect(location.pathname).toBe("/invoices/from/2026-10-01/to/2026-10-31");
   expect(field(el, "from").value).toBe("");
-  expect(field(el, "from").error).toBe(en["tax_office.date_required"]);
+  expect(field(el, "from").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "q").value).toBe("Ruiz");
 
   changeField(el, "from", "2026-09-01");

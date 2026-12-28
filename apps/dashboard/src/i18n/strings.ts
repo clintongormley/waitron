@@ -774,7 +774,6 @@ export const en = {
   "tax_office.loading": "Loading invoices",
   "tax_office.load_failed": "Invoices could not be loaded.",
   "tax_office.more_failed": "More invoices could not be loaded.",
-  "tax_office.date_required": "Date missing",
   "tax_office.refused.date": "The date is invalid. The format is day, month and year.",
   "tax_office.refused.range": "The Issued range ends before it starts or exceeds 366 days.",
   "tax_office.refused.operation_range": "The operation end date is before the start date.",
@@ -5042,7 +5041,6 @@ export const en = {
   "vat_return.type_I": "I — Payment",
   "vat_return.type_N": "N — No activity or zero result",
   "vat_return.type_V": "V — Tax current account: refund",
-  "vat_return.type_required": "Choose a declaration type",
   "vat_return.year_refused": "The tax year is invalid",
   "vat_return.period_refused": "The period is neither a valid month nor a valid quarter",
   "vat_return.type_refused": "The declaration type is invalid",
@@ -6318,7 +6316,6 @@ export const es: Record<StringKey, string> = {
   "tax_office.loading": "Cargando facturas",
   "tax_office.load_failed": "No se pudieron cargar las facturas.",
   "tax_office.more_failed": "No se pudieron cargar más facturas.",
-  "tax_office.date_required": "Falta la fecha",
   "tax_office.refused.date": "La fecha no es válida. El formato es día, mes y año.",
   "tax_office.refused.range":
     "El periodo de emisión termina antes de empezar o supera los 366 días.",
@@ -10695,7 +10692,6 @@ export const es: Record<StringKey, string> = {
   "vat_return.type_I": "I — Ingreso",
   "vat_return.type_N": "N — Sin actividad o resultado cero",
   "vat_return.type_V": "V — Cuenta corriente tributaria: devolución",
-  "vat_return.type_required": "Elige un tipo de declaración",
   "vat_return.year_refused": "El ejercicio indicado no es válido",
   "vat_return.period_refused":
     "El periodo indicado no corresponde a ningún mes ni trimestre válido",

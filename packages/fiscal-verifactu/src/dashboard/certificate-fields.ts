@@ -2,6 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { CERTIFICATE_MAX_BYTES } from "../certificate-limits.js";
 import { certificatePasswordVisibility, t } from "./strings.js";
@@ -51,11 +52,12 @@ export class CertificateFields {
 
   #check(field: CertificateField): string {
     if (field === "file") {
-      return this.draft.file !== null && this.draft.file.size > CERTIFICATE_MAX_BYTES
+      if (this.draft.file === null) return EMPTY_REQUIRED;
+      return this.draft.file.size > CERTIFICATE_MAX_BYTES
         ? t("aeat_certificate.refused.too_large")
         : "";
     }
-    return this.draft.passphrase === "" ? t("aeat_certificate.dialog.passphrase_required") : "";
+    return this.draft.passphrase === "" ? EMPTY_REQUIRED : "";
   }
 
   #error(field: CertificateField, { pressed, refusal }: CertificateFieldsState): string {

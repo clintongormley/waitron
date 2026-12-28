@@ -11,6 +11,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   saveFile,
+  EMPTY_REQUIRED,
   baseStyles,
   formMessage,
   formMessageStyles,
@@ -799,7 +800,7 @@ export class FiscalFilingScreen extends LitElement {
 
   #descriptionError(): string {
     if (!this.attempted) return "";
-    if (this.description.trim() === "") return t("fiscal_filing.put_right.description_required");
+    if (this.description.trim() === "") return EMPTY_REQUIRED;
     const problem = descriptionProblem(this.description);
     if (problem === "too_long") return t("fiscal_filing.put_right.description_too_long");
     return problem === "control_character" ? t("fiscal_filing.put_right.description_control") : "";
@@ -919,7 +920,12 @@ export class FiscalFilingScreen extends LitElement {
     if (invalid) {
       // Drawn again even when already attempted: this device's day may have moved on since.
       this.requestUpdate();
-      void this.updateComplete.then(() => focusFirstInvalid(this.#dialog()));
+      void this.updateComplete.then(async () => {
+        const dialog = this.#dialog();
+        const focused = await focusFirstInvalid(dialog);
+        if (focused && !replaces)
+          dialog.querySelector("wt-textarea")?.scrollIntoView({ block: "center" });
+      });
       return;
     }
     this.sending = true;

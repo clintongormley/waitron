@@ -124,7 +124,6 @@ const en = {
   "aeat_certificate.dialog.file_replace": "Choose another file",
   "aeat_certificate.dialog.file_preview": "Certificate file",
   "aeat_certificate.dialog.passphrase_label": "Certificate passphrase",
-  "aeat_certificate.dialog.passphrase_required": "Enter the certificate passphrase.",
   "aeat_certificate.dialog.show_passphrase": "Show certificate passphrase",
   "aeat_certificate.dialog.hide_passphrase": "Hide certificate passphrase",
   "aeat_certificate.dialog.passphrase_shown": "Passphrase shown",
@@ -256,7 +255,6 @@ const en = {
     "AEAT refused this record's operation description. Write it again and send a correction record: the invoice keeps its number and amounts.",
   "fiscal_filing.put_right.aeat": "AEAT said",
   "fiscal_filing.put_right.description": "Operation description",
-  "fiscal_filing.put_right.description_required": "Write the operation description.",
   "fiscal_filing.put_right.description_too_long": "Keep the description to 500 characters.",
   "fiscal_filing.put_right.description_control":
     "Remove the invisible character AEAT does not accept; it may have come with pasted text.",
@@ -556,7 +554,6 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.file_replace": "Elegir otro archivo",
   "aeat_certificate.dialog.file_preview": "Archivo del certificado",
   "aeat_certificate.dialog.passphrase_label": "Contraseña del certificado",
-  "aeat_certificate.dialog.passphrase_required": "Introduce la contraseña del certificado.",
   "aeat_certificate.dialog.show_passphrase": "Mostrar la contraseña del certificado",
   "aeat_certificate.dialog.hide_passphrase": "Ocultar la contraseña del certificado",
   "aeat_certificate.dialog.passphrase_shown": "Contraseña visible",
@@ -688,7 +685,6 @@ const es: Record<AeatCertificateKey, string> = {
     "La AEAT rechazó la descripción de la operación de este registro. Escríbela de nuevo y envía un registro de subsanación: la factura conserva su número y sus importes.",
   "fiscal_filing.put_right.aeat": "La AEAT dijo",
   "fiscal_filing.put_right.description": "Descripción de la operación",
-  "fiscal_filing.put_right.description_required": "Escribe la descripción de la operación.",
   "fiscal_filing.put_right.description_too_long":
     "La descripción no puede pasar de 500 caracteres.",
   "fiscal_filing.put_right.description_control":

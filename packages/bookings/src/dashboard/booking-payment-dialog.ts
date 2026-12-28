@@ -2,6 +2,7 @@ import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   baseStyles,
   draftScopeFor,
@@ -105,7 +106,7 @@ const SEND_WORDS: Record<InvoiceKind, Record<InvoiceSendLabelKey, BookingsKey>> 
 function formLabels(kind: InvoiceKind): InvoiceRecipientFieldsLabels {
   return {
     ...invoiceRecipientLabels(t, (key) => t(SEND_WORDS[kind][key])),
-    printerRequired: t("payment.printer_required"),
+    printerRequired: true,
   };
 }
 
@@ -506,7 +507,7 @@ export class BookingPaymentDialog extends LitElement {
     const errors: Partial<Record<OwnField, string>> = {};
     if (this.amount.trim() === "") errors.amount = "";
     else if (wireAmount(this.amount) === undefined) errors.amount = t("payment.amount_invalid");
-    if (this.receivedOn === "") errors.receivedOn = "";
+    if (this.receivedOn === "") errors.receivedOn = EMPTY_REQUIRED;
     return errors;
   }
 
@@ -915,7 +916,7 @@ export class BookingPaymentDialog extends LitElement {
             label=${t("payment.received_on")}
             required
             .value=${this.receivedOn}
-            .invalid=${shown.receivedOn === ""}
+            .badInputMessage=${t("booking.date_required")}
             .error=${shown.receivedOn ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("receivedOn", e, opening)}
           ></wt-input>

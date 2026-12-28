@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { getCountryPack } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -561,7 +562,9 @@ describe("till-invoice-details-screen email delivery", () => {
       save(el);
       await el.updateComplete;
       expect(sent).toEqual([]);
-      expect(emailField(el)!.error).toBe(t("invoice.email_invalid"));
+      expect(emailField(el)!.error).toBe(
+        address === "" ? EMPTY_REQUIRED : t("invoice.email_invalid"),
+      );
       expect(invoiceMessage(el)).toBe(invalidFieldsMessage(1));
       await fill(el, "email", "ana@example.com");
       expect(emailField(el)!.error).toBe("");

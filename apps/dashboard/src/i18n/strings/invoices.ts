@@ -44,7 +44,6 @@ export const catalanInvoices = {
   "tax_office.loading": "Carregant les factures",
   "tax_office.load_failed": "No s’han pogut carregar les factures.",
   "tax_office.more_failed": "No s’han pogut carregar més factures.",
-  "tax_office.date_required": "Falta la data",
   "tax_office.refused.date": "La data no és vàlida. El format és dia, mes i any.",
   "tax_office.refused.range":
     "L’interval d’emissió no és vàlid. La data final és anterior a la inicial o l’interval supera els 366 dies.",

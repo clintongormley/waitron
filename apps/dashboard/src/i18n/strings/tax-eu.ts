@@ -45,7 +45,6 @@ export const basqueTax = {
   "tax_office.loading": "Fakturak kargatzen",
   "tax_office.load_failed": "Ezin izan dira fakturak kargatu.",
   "tax_office.more_failed": "Ezin izan dira faktura gehiago kargatu.",
-  "tax_office.date_required": "Data falta da",
   "tax_office.refused.range":
     "Jaulkipenaren amaiera-data hasiera-data baino lehenagokoa da edo tartea 366 egunetik gorakoa da.",
   "tax_office.refused.operation_range":
@@ -77,7 +76,6 @@ export const basqueTax = {
   "vat_return.type_I": "I — Ordainketa",
   "vat_return.type_N": "N — Jarduerarik gabe edo zero emaitza",
   "vat_return.type_V": "V — Itzulketa zerga-kontu korrontean",
-  "vat_return.type_required": "Aukeratu aitorpen mota bat",
   "vat_return.year_refused": "Adierazitako ekitaldia baliogabea da",
   "vat_return.period_refused":
     "Adierazitako aldia ez dator bat baliozko hilabete edo hiruhileko batekin",

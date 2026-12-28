@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   createLeaveCoordinator,
@@ -296,11 +297,11 @@ it("shows no send refusal when no send choice is offered", async () => {
 });
 
 it.each([
-  ["identifierCountryCode", { identifierType: "passport" }, labels.documentCountryRequired],
+  ["identifierCountryCode", { identifierType: "passport" }, EMPTY_REQUIRED],
   ["locality", { locality: "Madrid, Centro" }, labels.localityComma],
   ["province", { province: "Balears, Illes" }, labels.provinceComma],
   ["email", { delivery: "email", email: "ana" }, labels.emailInvalid],
-] as const)("check() marks %s with its own sentence", async (field, edits, sentence) => {
+] as const)("check() marks %s with the expected feedback", async (field, edits, sentence) => {
   const el = await mount({ emailOffered: true });
   for (const [name, text] of Object.entries(edits)) await edit(el, name, text);
   expect(el.check()).toBeUndefined();

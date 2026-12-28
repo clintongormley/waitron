@@ -27,20 +27,14 @@ export const englishRecipientLabels: InvoiceRecipientFieldsLabels = {
   sendPrint: "Print it",
   sendEmail: "Email it",
   printer: "Printer",
-  identifierRequired:
-    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
   taxIdInvalid: "Enter a valid Spanish tax ID.",
   documentNumberInvalid: "Enter the document number as written, using at most 20 characters.",
   documentTypeInvalid:
     "Choose a document type accepted for the issuing country. Spain accepts a passport.",
   documentCountryRequired: "Choose the country that issued the document.",
   countryRequired: "Choose the address country.",
-  nameRequired: "Enter the customer's complete legal name.",
-  streetAddressRequired: "Enter the customer's street and number.",
   postalCodeInvalid: "Enter a five-digit Spanish postcode.",
-  localityRequired: "Enter the customer's city.",
   localityComma: "Remove the comma from the city.",
-  provinceRequired: "Enter the customer's province.",
   provinceComma: "Remove the comma from the province.",
   emailInvalid: "Enter an email address such as name@example.com.",
 };

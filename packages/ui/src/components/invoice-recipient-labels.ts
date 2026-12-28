@@ -15,18 +15,13 @@ export type InvoiceRecipientLabelKey =
   | "invoice.postal_code"
   | "invoice.locality"
   | "invoice.province"
-  | "invoice.identifier_required"
   | "invoice.tax_id_invalid"
   | "invoice.document_number_invalid"
   | "invoice.document_type_invalid"
   | "invoice.document_country_required"
   | "invoice.country_required"
-  | "invoice.name_required"
-  | "invoice.street_address_required"
   | "invoice.postal_code_invalid"
-  | "invoice.locality_required"
   | "invoice.locality_comma"
-  | "invoice.province_required"
   | "invoice.province_comma";
 
 export type InvoiceSendLabelKey =
@@ -73,18 +68,13 @@ export function invoiceRecipientLabels(
     sendPrint: sendWord("invoice.send_print"),
     sendEmail: sendWord("invoice.send_email"),
     printer: sendWord("invoice.printer"),
-    identifierRequired: t("invoice.identifier_required"),
     taxIdInvalid: t("invoice.tax_id_invalid"),
     documentNumberInvalid: t("invoice.document_number_invalid"),
     documentTypeInvalid: t("invoice.document_type_invalid"),
     documentCountryRequired: t("invoice.document_country_required"),
     countryRequired: t("invoice.country_required"),
-    nameRequired: t("invoice.name_required"),
-    streetAddressRequired: t("invoice.street_address_required"),
     postalCodeInvalid: t("invoice.postal_code_invalid"),
-    localityRequired: t("invoice.locality_required"),
     localityComma: t("invoice.locality_comma"),
-    provinceRequired: t("invoice.province_required"),
     provinceComma: t("invoice.province_comma"),
     emailInvalid: sendWord("invoice.email_invalid"),
   };

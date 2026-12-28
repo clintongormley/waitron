@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -273,14 +274,14 @@ describe("Record a payment: how the receipt goes", () => {
     expect(sent).toHaveLength(1);
   });
 
-  it("refuses a press with no printer chosen: the sentence under the list, and a pale teal button", async () => {
+  it("marks a missing printer and disables the primary button", async () => {
     const { el, sent } = await open(NONE_CHOSEN);
     expect(printer(el)!.value).toBe("");
     expect(printer(el)!.error).toBe("");
     expect([record(el).variant, record(el).disabled]).toEqual(["primary", false]);
     await press(el, record(el));
     expect(sent).toEqual([]);
-    expect(printer(el)!.error).toBe("No printer is selected.");
+    expect(printer(el)!.error).toBe(EMPTY_REQUIRED);
     expect([record(el).variant, record(el).disabled]).toEqual(["primary", true]);
     expect(await foot(el)).toBeNull();
     await vi.waitFor(() =>
@@ -300,7 +301,7 @@ describe("Record a payment: how the receipt goes", () => {
     await press(el, record(el));
     expect(sent).toEqual([]);
     expect(find(el, "wt-segmented-control", "[name=purpose]")!.invalid).toBe(true);
-    expect(printer(el)!.error).toBe("No printer is selected.");
+    expect(printer(el)!.error).toBe(EMPTY_REQUIRED);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.activeElement?.getAttribute("name")).toBe("purpose"),
     );
@@ -313,7 +314,7 @@ describe("Record a payment: how the receipt goes", () => {
     expect(address(el)!.label).toBe("Email for the receipt");
     await press(el, record(el));
     expect(sent).toEqual([]);
-    expect(address(el)!.error).toBe("Enter an email address such as name@example.com.");
+    expect(address(el)!.error).toBe(EMPTY_REQUIRED);
     await change(el, "email", "ana@example.com");
     await press(el, record(el));
     expect(sent.map(({ delivery }) => delivery)).toEqual([
@@ -472,7 +473,7 @@ describe("Record a payment: a full invoice", () => {
     await fillCompany(el);
     await press(el, record(el));
     expect(sent).toEqual([]);
-    expect(printer(el)!.error).toBe("No printer is selected.");
+    expect(printer(el)!.error).toBe(EMPTY_REQUIRED);
     expect(await foot(el)).toBeNull();
     expect([record(el).variant, record(el).disabled]).toEqual(["primary", true]);
   });

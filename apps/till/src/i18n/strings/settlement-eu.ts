@@ -185,8 +185,6 @@ export const basqueSettlement = {
   "invoice.identifier_type": "Identifikatzaile mota",
   "invoice.identifier_country": "Herrialde jaulkitzailea",
   "invoice.document_number": "Agiriaren zenbakia",
-  "invoice.identifier_required":
-    "Faktura osoak identifikatzailea behar du. Idatzi Espainiako IFZ edo aukeratu agiri mota eta herrialde jaulkitzailea eta idatzi agiriaren zenbakia.",
   "invoice.document_number_invalid":
     "Idatzi agiriaren zenbakia ageri den bezala, gehienez 20 karaktererekin.",
   "invoice.document_type_invalid":
@@ -202,18 +200,14 @@ export const basqueSettlement = {
   "invoice.tax_id": "Bezeroaren IFZ, AIZ edo IFK",
   "invoice.tax_id_invalid": "Idatzi baliozko Espainiako IFZ bat.",
   "invoice.legal_name": "Bezeroaren legezko izena",
-  "invoice.name_required": "Idatzi bezeroaren legezko izen osoa.",
   "invoice.address_lookup.unavailable": "Ezin izan da helbide hori bete.",
   "invoice.address_lookup.other_country": "Helbide hori ez dago herrialde honetan: {country}.",
   "invoice.street_address": "Bezeroaren kalea eta zenbakia",
-  "invoice.street_address_required": "Idatzi bezeroaren kalea eta zenbakia.",
   "invoice.postal_code": "Bezeroaren posta-kodea",
   "invoice.postal_code_invalid": "Idatzi Espainiako bost zifrako posta-kode bat.",
   "invoice.locality": "Bezeroaren udalerria",
-  "invoice.locality_required": "Idatzi bezeroaren udalerria.",
   "invoice.locality_comma": "Kendu koma udalerriaren izenetik.",
   "invoice.province": "Bezeroaren probintzia",
-  "invoice.province_required": "Idatzi bezeroaren probintzia.",
   "invoice.province_comma": "Kendu koma probintziaren izenetik.",
   "invoice.country": "Bezeroaren herrialdea",
   "invoice.save_choice": "Erabili faktura osoa",

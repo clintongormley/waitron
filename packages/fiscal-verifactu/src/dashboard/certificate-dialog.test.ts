@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
   currentLocale,
   registerCodeMessages,
@@ -177,15 +177,25 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(dialog.shadowRoot!.querySelector('[name="certificate-kind"]')).toBeNull();
   });
 
-  it("keeps Save quiet and disabled until a file is chosen", async () => {
-    const { dialog, install } = await open({});
+  it("marks the missing file on Save after typing only a passphrase", async () => {
+    const { dialog, install, request } = await open({});
     expect(save(dialog).disabled).toBe(true);
     expect(save(dialog).variant).toBe("secondary");
     expect(text(save(dialog))).toBe("Save");
     await type(dialog, "secret");
+    expect(save(dialog).disabled).toBe(false);
+    expect(save(dialog).variant).toBe("primary");
+    request.mockClear();
+    await press(dialog);
+    const file = fileField(dialog);
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(file));
+    expect(file.error).toBe(EMPTY_REQUIRED);
+    expect(file.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    expect(file.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(save(dialog).disabled).toBe(true);
-    expect(save(dialog).variant).toBe("secondary");
+    expect(request).not.toHaveBeenCalled();
     await choose(dialog, certificate());
+    expect(file.error).toBe("");
     expect(save(dialog).disabled).toBe(false);
     expect(save(dialog).variant).toBe("primary");
     expect(install).not.toHaveBeenCalled();
@@ -195,7 +205,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     const { dialog, install } = await open({});
     await choose(dialog, certificate());
     await press(dialog);
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(true);
     expect(install).not.toHaveBeenCalled();
@@ -204,7 +215,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(false);
     await type(dialog, "");
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(actions(dialog).error).toBe("");
   });
 
@@ -702,7 +714,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     save(dialog).click();
     await choose(dialog, certificate());
     await press(dialog);
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     save(dialog).click();
     await dialog.updateComplete;
     expect(install).not.toHaveBeenCalled();

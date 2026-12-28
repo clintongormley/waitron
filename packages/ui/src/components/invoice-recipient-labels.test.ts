@@ -22,18 +22,13 @@ const recipientWords = {
   postalCode: "invoice.postal_code",
   locality: "invoice.locality",
   province: "invoice.province",
-  identifierRequired: "invoice.identifier_required",
   taxIdInvalid: "invoice.tax_id_invalid",
   documentNumberInvalid: "invoice.document_number_invalid",
   documentTypeInvalid: "invoice.document_type_invalid",
   documentCountryRequired: "invoice.document_country_required",
   countryRequired: "invoice.country_required",
-  nameRequired: "invoice.name_required",
-  streetAddressRequired: "invoice.street_address_required",
   postalCodeInvalid: "invoice.postal_code_invalid",
-  localityRequired: "invoice.locality_required",
   localityComma: "invoice.locality_comma",
-  provinceRequired: "invoice.province_required",
   provinceComma: "invoice.province_comma",
 };
 

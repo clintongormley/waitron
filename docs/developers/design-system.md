@@ -734,6 +734,8 @@ Use `wt-date-range-filter` for preset date ranges. Give each filter a heading th
 what its dates apply to. The chip opens an anchored menu on the dashboard and a sheet when
 you set `bottom-sheet` on the till. The screen owns the dates behind each preset, decides
 which bounds are required and applies the filter when it gets `wt-date-preset` or `wt-date-edit`.
+Set `badInputMessage` on each required date that uses `EMPTY_REQUIRED` so a partly typed
+date keeps its explanation.
 When a long preset crowds the other filters, set `chipText` for that preset. The sheet and
 accessible label keep the full wording. Leave it unset to show the selected range.
 
@@ -1368,9 +1370,10 @@ What each element sends, and what its code does not show at a glance:
   `sendOnly` leaves out the recipient, so the element draws only how a document is sent; then call
   `checkSend()` in place of `check()`, or `checkSend(false)` to mark the errors without moving the
   focus. `hideSendHeading` leaves out the heading over that choice. `floatPrinterList` opens the
-  printer list over what surrounds it, instead of making room below. `labels.printerRequired` makes
-  an empty Printer field an error with that sentence, and draws the email address without the bar
-  when no printer is offered. `chosenSend` reads the choice as it stands, unchecked.
+  printer list over what surrounds it, instead of making room below. Set `labels.printerRequired`
+  to `true` to require a printer for printing and show email alone when no printer is offered.
+  After a check, empty required fields turn red without a sentence. A malformed entry or a
+  refused printer keeps its message. `chosenSend` reads the choice as it stands, unchecked.
   `wt-invoice-recipient-change` — `{}`;
   `wt-invoice-recipient-edit` — `{ field }`, only for the refused field.
 - `wt-colour-chooser`: `value` is controlled: the host sets it from `wt-change`.

@@ -16,6 +16,7 @@ export interface DateRangeField {
   value: string;
   required?: boolean;
   error?: string;
+  badInputMessage?: string;
 }
 
 @customElement("wt-date-range-filter")
@@ -114,6 +115,7 @@ export class WtDateRangeFilter extends LitElement {
       ?required=${field.required}
       .value=${field.value}
       .error=${field.error ?? ""}
+      .badInputMessage=${field.badInputMessage ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         this.#emit("wt-date-edit", { field: field.name, value: event.detail.value });

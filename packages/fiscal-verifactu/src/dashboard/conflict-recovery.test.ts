@@ -1,7 +1,7 @@
 import { active, input, committed, prepared } from "../../test/conflict-browser-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
   createRequest,
   currentLocale,
@@ -170,7 +170,10 @@ it("keeps an incomplete key beside its field once the conflict is shown", async 
   await inspect(screen);
   await typeKey(screen, "88dp74baypvb");
   await settled(screen);
-  expect(keyField(screen).error).toBe("Enter the venue's current master key.");
+  expect(keyField(screen).error).toBe(EMPTY_REQUIRED);
+  expect(keyInput(screen).shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+    keyField(screen).copy!.notWhole,
+  );
   expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 
@@ -182,8 +185,11 @@ it("validates the key before any network work and allows a corrected key", async
   }));
   await click(screen, "inspect");
   expect(calls).toEqual([]);
-  expect(keyInput(screen).shadowRoot!.textContent).toContain(
-    "Enter the venue's current master key.",
+  expect(keyField(screen).error).toBe(EMPTY_REQUIRED);
+  expect(keyInput(screen).shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(nativeKey(screen).getAttribute("aria-invalid")).toBe("true");
+  await vi.waitFor(() =>
+    expect(keyInput(screen).shadowRoot!.activeElement).toBe(nativeKey(screen)),
   );
   await key(screen, "paper-secret");
   await click(screen, "inspect");
@@ -216,6 +222,22 @@ it("clears a refused master key and lets the operator authenticate again", async
     printedKey("replaced-key"),
     printedKey("current-key"),
   ]);
+});
+
+it("starts the confirmations unmarked after a refused key and a fresh inspection", async () => {
+  const { screen } = await mount(async (body) => {
+    if (body.command.kind === "prepare") throw { code: "promotion.break_glass_invalid" };
+    return { kind: "status", active: [active], event: { kind: "none" } };
+  });
+  await inspect(screen);
+  await compare(screen);
+  await vi.waitFor(() => expect(nativeKey(screen).value).toBe(""));
+  await inspect(screen);
+  expect(screen.shadowRoot!.querySelector("wt-switch[invalid]")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("[data-action=compare]")).toHaveProperty(
+    "disabled",
+    false,
+  );
 });
 
 it("the conflict page sends the decoded key", async () => {
@@ -446,10 +468,18 @@ it("requires both isolation answers, compares clocks and switches only on explic
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
   const switches = [...screen.shadowRoot!.querySelectorAll("wt-switch")];
-  const message = screen.shadowRoot!.querySelector(".error")!.textContent;
-  expect(switches.map((control) => control.description)).toEqual([message, message]);
+  expect(screen.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(switches.map((control) => control.description)).toEqual(["", ""]);
+  expect(switches.map((control) => control.invalid)).toEqual([true, true]);
+  for (const control of switches) {
+    expect(control.label).not.toContain("*");
+    const input = control.shadowRoot!.querySelector("input")!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-required")).toBe("true");
+  }
+  await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(switches[0]));
   await confirm(screen, "oldMachineOffline");
-  expect(switches.map((control) => control.description)).toEqual(["", message]);
+  expect(switches.map((control) => control.invalid)).toEqual([false, true]);
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
   await confirm(screen, "noParallelRecovery");
@@ -1124,9 +1154,8 @@ it("waits five seconds after a slow preview reply and cancels the next check on 
   await keyInput(screen).updateComplete;
   expect(screen.shadowRoot!.querySelector("[data-wait]")).toBeNull();
   expect(calls).toHaveLength(count);
-  expect(keyInput(screen).shadowRoot!.textContent).not.toContain(
-    "Enter the venue's current master key.",
-  );
+  expect(keyField(screen).error).toBe("");
+  expect(nativeKey(screen).getAttribute("aria-invalid")).not.toBe("true");
 });
 
 it.each(["status", "clock-challenge", "compare-clocks", "select", "preview-selection"])(
@@ -1298,7 +1327,8 @@ it("previews the Basque recovery key and clock comparison", async () => {
   const root = screen.shadowRoot!;
   expect.soft(root.textContent).toContain("aurreko Waitron zerbitzariak");
   expect(root.querySelector("[name=oldMachineOffline]")).toMatchObject({
-    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
+    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut",
+    required: true,
   });
   expect(root.querySelector("[data-action=stop]")?.textContent?.trim()).toBe("Gelditu");
   await compare(screen);

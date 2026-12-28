@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pressOnBox } from "../testing/phone-press.js";
 import { formMessageOf, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import type { WtButton, WtCombobox, WtFormActions } from "@waitron/ui";
@@ -156,7 +157,7 @@ describe("dashboard-vat-return-screen", () => {
     await press(el);
 
     expect(api.downloadVatReturnFile).not.toHaveBeenCalled();
-    expect(field(el, "declarationType").error).toBe(t("vat_return.type_required"));
+    expect(field(el, "declarationType").error).toBe(EMPTY_REQUIRED);
     expect(await bottom(el)).toBeNull();
     expect(button(el).disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "declarationType")));
@@ -348,7 +349,7 @@ describe("dashboard-vat-return-screen", () => {
       await pressCorrections(el);
 
       expect(api.downloadVatCorrections).toHaveBeenCalledOnce();
-      expect(field(el, "declarationType").error).toBe(t("vat_return.type_required"));
+      expect(field(el, "declarationType").error).toBe(EMPTY_REQUIRED);
       expect(await bottom(el)).toBeNull();
     });
 
@@ -386,7 +387,7 @@ describe("dashboard-vat-return-screen", () => {
       await pressCorrections(el);
 
       expect(await bottom(el)).toBe(codeMessage("authorization.not_permitted"));
-      expect(field(el, "declarationType").error).toBe(t("vat_return.type_required"));
+      expect(field(el, "declarationType").error).toBe(EMPTY_REQUIRED);
 
       await press(el);
 

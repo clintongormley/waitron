@@ -1,7 +1,8 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import { page } from "vitest/browser";
-import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
   ACME,
@@ -151,12 +152,12 @@ describe("Change customer screen", () => {
     const country = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=identifierCountryCode]",
     )!;
-    expect.soft(country.error).toBe(t("invoice.document_country_required"));
-    expect.soft(field(screen, "taxId").error).toBe(t("invoice.document_number_invalid"));
+    expect.soft(country.error).toBe(EMPTY_REQUIRED);
+    expect.soft(field(screen, "taxId").error).toBe(EMPTY_REQUIRED);
     expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(2));
 
     await fill(screen, "taxId", "X1");
-    expect(country.error).toBe(t("invoice.document_country_required"));
+    expect(country.error).toBe(EMPTY_REQUIRED);
     expect(invoiceMessage(screen)).toBe(invalidFieldsMessage(1));
   });
 
