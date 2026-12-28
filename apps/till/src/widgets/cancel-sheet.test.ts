@@ -5,7 +5,6 @@ import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { CancelItemChoice } from "../state/cancel-answers.js";
-import { es } from "../i18n/strings.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { sheetRefusal, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
@@ -263,13 +262,23 @@ it("a reason needing a note steps to a few words, which sends the trimmed note",
   );
   await settle(el);
   const button = root(el).querySelector("[data-few-words-confirm]")!;
-  expect(button.textContent!.trim()).toBe("Cancel 1 Croquetas");
+  expect(button.textContent!.trim()).toBe("Cancel dish");
   await tap(el, "[data-few-words-confirm]");
   expect(calls).toMatchObject([{ outcome: "remove_charge", reasonId: "other", note: "burnt" }]);
 });
 
+it("counts the chosen portions on the note confirmation", async () => {
+  const { el } = await mount();
+  await stepCount(el, 1);
+  await tap(el, answer("cancel.started_no_charge"));
+  await tap(el, '[data-reason="other"]');
+  expect(root(el).querySelector("[data-few-words-confirm]")!.textContent!.trim()).toBe(
+    "Cancel 2 dishes",
+  );
+});
+
 it.each(["en", "es"] as const)(
-  "names a measured dish with its unit on the reasons' Back and the few words' confirm (%s)",
+  "keeps the measure on Back and counts the dish once on confirmation (%s)",
   async (locale) => {
     setLocale(locale);
     const read = consent();
@@ -292,9 +301,7 @@ it.each(["en", "es"] as const)(
     );
     await tap(el, '[data-reason="other"]');
     expect(root(el).querySelector("[data-few-words-confirm]")!.textContent!.trim()).toBe(
-      locale === "en"
-        ? "Cancel 250 ml Juice"
-        : fill(es["cancel.confirm"], { n: "250 ml", dish: "Juice" }),
+      t("cancel.one"),
     );
   },
 );

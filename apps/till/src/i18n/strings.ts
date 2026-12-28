@@ -1359,7 +1359,6 @@ export const en = {
   "cancel.no_reason": "No reason",
   "cancel.few_words": "Add a few words",
   "cancel.answer_back": "{answer} · {n} {dish}",
-  "cancel.confirm": "Cancel {n} {dish}",
   // Integrated card terminal
   "card.collecting": "Tap or insert card…",
   "card.cancel": "Cancel",
@@ -4564,7 +4563,6 @@ export const es: Record<StringKey, string> = {
   "cancel.no_reason": "Sin motivo",
   "cancel.few_words": "Añade unas palabras",
   "cancel.answer_back": "{answer} · {n} {dish}",
-  "cancel.confirm": "Cancelar {n} {dish}",
   "card.collecting": "Acerca o inserta la tarjeta…",
   "card.cancel": "Cancelar",
   "card.capture_warning": "Se solicitaron {requested} al lector y cobró {actual}.",

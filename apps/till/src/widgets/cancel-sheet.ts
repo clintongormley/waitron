@@ -304,12 +304,9 @@ export class TillCancelSheet extends LitElement {
       .replace("{amount}", () => amount)
       .trim();
   }
-  #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
-    if (this.selected)
-      return key === "cancel.confirm"
-        ? this.#heading()
-        : [answer, this.selected.summary].join(" · ");
-    return fill(t(key), {
+  #named(answer: string): string {
+    if (this.selected) return [answer, this.selected.summary].join(" · ");
+    return fill(t("cancel.answer_back"), {
       answer,
       n: quantityText(cancelQuantityValue(this.quantity), this.unit),
       dish: this.name,
@@ -413,12 +410,16 @@ export class TillCancelSheet extends LitElement {
   #approvalWhat(): string {
     const sent = this.#sent;
     if (sent === undefined) return "";
-    const named = this.#named("cancel.answer_back", this.#answerLabel(sent.answer));
+    const named = this.#named(this.#answerLabel(sent.answer));
     return sent.reason === undefined ? named : `${named} · ${sent.reason.name}`;
+  }
+  #confirm() {
+    const count = this.selected?.count ?? (this.wholeLine ? 1 : Number(this.quantity));
+    return count === 1 ? t("cancel.one") : fill(t("cancel.many"), { n: String(count) });
   }
   #heading() {
     return this.selected && this.selected.count > 1
-      ? fill(t("cancel.many"), { n: String(this.selected.count) })
+      ? this.#confirm()
       : fill(t("cancel.heading"), { dish: this.name });
   }
   override render() {
@@ -439,10 +440,7 @@ export class TillCancelSheet extends LitElement {
     const backLabel =
       step.kind === "answers"
         ? this.backLabel
-        : this.#named(
-            "cancel.answer_back",
-            step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name,
-          );
+        : this.#named(step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name);
     const what = approval === null ? "" : this.#approvalWhat();
     return html`<wt-step-sheet
       open
@@ -493,7 +491,7 @@ export class TillCancelSheet extends LitElement {
                   confirm:
                     step.answer.choice.outcome === "refund"
                       ? this.#answerLabel(step.answer)
-                      : this.#named("cancel.confirm", ""),
+                      : this.#confirm(),
                   busy: tapped?.kind === "few-words",
                   error: this.shownRefusalField === "note" ? this.shownRefusal : "",
                   input: (note) => {
