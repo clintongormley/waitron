@@ -35,6 +35,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { customerMenuLink } from "../widgets/customer-menu-link.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
@@ -132,6 +133,16 @@ export class TableCodesPage extends LitElement {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
+      .choose-address {
+        margin: 0 0 var(--wt-space-4);
+      }
+      .choose-address a {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        min-height: var(--wt-tap-min);
+        color: var(--wt-color-primary-text);
+      }
       .to-print {
         display: flex;
         flex-wrap: wrap;
@@ -226,7 +237,10 @@ export class TableCodesPage extends LitElement {
     );
   }
 
+  #addressFocused = false;
+
   override willUpdate(changed: PropertyValues) {
+    this.#addressFocused = !!this.shadowRoot?.activeElement?.matches(".choose-address a");
     if (changed.has("provider")) {
       this.#restored = false;
       this.payment = undefined;
@@ -237,6 +251,8 @@ export class TableCodesPage extends LitElement {
   }
 
   override updated(changed: PropertyValues) {
+    if (this.#addressFocused && !this.renderRoot.querySelector(".choose-address"))
+      this.renderRoot.querySelector<HTMLElement>("h1")?.focus();
     const left = changed.get("zoneId") as string | null | undefined;
     if (left && !this.zoneId) this.#focusRow(left);
     if (!this.zoneId || !this.view) return;
@@ -454,9 +470,19 @@ export class TableCodesPage extends LitElement {
         back: () => void this.address?.write(clearedWay),
       })}
       <div class="heading">
-        <h1>${t("table_codes.title")}</h1>
+        <h1 tabindex="-1">${t("table_codes.title")}</h1>
         ${this.#paper()}
       </div>
+      ${
+        this.view?.address === "ready" &&
+        this.view.publicAddressUrl &&
+        this.view.zones.some(this.#isOn)
+          ? html`<p class="choose-address">
+              ${t("table_codes.choose_address")}
+              ${customerMenuLink(this.view.publicAddressUrl, false, t("table_codes.choose_address_link"))}
+            </p>`
+          : nothing
+      }
       ${this.retryCard && !this.readError ? html`<div class="read-failure">${dashboardReadNotice({ code: "connection.failed" }, this.#retry.start, undefined, this.#retry.out)}</div>` : nothing}
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${

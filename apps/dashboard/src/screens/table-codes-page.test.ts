@@ -11,7 +11,7 @@ import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { EMPTY_REQUIRED, UrlStateController } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { en, es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
@@ -948,5 +948,43 @@ it.each([
     await userEvent.click(button("Save"));
     await expect.poll(() => location.pathname).toBe(PAGE);
     expect(save.mock.calls.at(-1)).toEqual(["terrace", ON, handheld.id]);
+  },
+);
+
+const publicAddressUrl = "https://cloud.example/account/remote-access/venue#public-address";
+
+it("offers the public address only while Cloud offers a choice and codes can be printed", async () => {
+  const { root, send } = await openPage({ ...view([on]), publicAddressUrl });
+  const link = () => root.querySelector<HTMLAnchorElement>(".choose-address a");
+  expect(link()?.href).toBe(publicAddressUrl);
+  expect(link()?.target).toBe("_blank");
+  expect(link()?.relList.contains("noopener")).toBe(true);
+  expect(link()?.querySelector("wt-icon")?.getAttribute("name")).toBe("open-in-new");
+  link()!.focus();
+  expect(root.activeElement).toBe(link());
+  await send(view([on]));
+  expect(link()).toBeNull();
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+  await send({ ...view([off]), publicAddressUrl });
+  expect(link()).toBeNull();
+  await send({ ...view([on], "unknown"), publicAddressUrl });
+  expect(link()).toBeNull();
+  expect(root.textContent).toContain(en["table_codes.print"]);
+});
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const)(
+  "labels the address link and announces the new tab in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { root, text } = await openPage({ ...view([on]), publicAddressUrl }, { width: 390 });
+    const label = t("table_codes.choose_address_link");
+    if (locale !== "en-GB") {
+      expect(label).not.toBe(en["table_codes.choose_address_link"]);
+      expect(t("table_codes.choose_address")).not.toBe(en["table_codes.choose_address"]);
+    }
+    expect(text(".choose-address")).toBe(t("table_codes.choose_address") + " " + label);
+    expect(root.querySelector(".choose-address a")?.getAttribute("aria-label")).toBe(
+      fill("customer_menu.link_new_tab", { label }),
+    );
   },
 );

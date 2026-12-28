@@ -543,6 +543,18 @@ a restart cannot extend it. Expiry closes remote connections while local HTTPS
 continues. The local peer container grants no access to the rest of your LAN and
 has no SSH support feature.
 
+### Choose a short address before printing table codes
+
+On **Table QR codes**, the Dashboard offers the link when a zone can take orders and the
+address is ready. The box supplies it only when the remote configuration has
+`showAddressReminder: true` and `publicAddressUrl` matches
+`/account/remote-access/<venueId>#public-address` on the paired Cloud origin.
+
+When you return to the tab, the Dashboard reads the box’s saved answer again.
+If the box still has the old answer, the link can stay until the box receives
+the next Cloud update and the page reads it. Both normally check once a minute.
+The wait can be longer if Cloud cannot be reached.
+
 ### Pair a gateway with the customer menu
 
 Route the gateway to the serving box's WireGuard address on port `8443`. Use the staff

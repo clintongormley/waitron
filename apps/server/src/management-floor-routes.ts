@@ -214,10 +214,10 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     run(c, log, async () => {
       await withVenueAuth(deps, requireManagementSession(c), async () => {});
       c.header("Cache-Control", "no-store");
-      const status = (await tableMenu())?.status;
-      return c.json({
-        status: status === "ready" || status === "disconnected" ? status : "not_ready",
-      });
+      const menu = await tableMenu();
+      if (menu?.status === "ready")
+        return c.json({ status: "ready", publicAddressUrl: menu.publicAddressUrl });
+      return c.json({ status: menu?.status === "disconnected" ? "disconnected" : "not_ready" });
     }),
   );
 

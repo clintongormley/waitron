@@ -12,11 +12,11 @@ export function customerMenuPublicUrl(
     return cloud.origin + customerMenuPath(defaultLanguage, address);
 }
 
-export function customerMenuLink(url: string | undefined, pathOnly = false) {
+export function customerMenuLink(url: string | undefined, pathOnly = false, label?: string) {
   if (!url) return nothing;
-  const address = pathOnly ? new URL(url).pathname : url;
+  const address = label ?? (pathOnly ? new URL(url).pathname : url);
   return html`<a
-    class=${pathOnly ? nothing : "online-live-link"}
+    class=${pathOnly || label ? nothing : "online-live-link"}
     part="online-link"
     href=${url}
     target="_blank"

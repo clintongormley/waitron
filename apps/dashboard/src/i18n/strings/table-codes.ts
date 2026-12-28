@@ -2,6 +2,8 @@ import type { StringKey } from "../strings.js";
 
 export const catalanTableCodes = {
   "table_codes.title": "Codis QR de les taules",
+  "table_codes.choose_address": "Pots triar una adreça web curta abans d’imprimir.",
+  "table_codes.choose_address_link": "Tria-la a Waitron Cloud",
   "table_codes.guests": "Els clients poden demanar",
   "table_codes.off": "No",
   "table_codes.print": "Imprimeix els codis…",

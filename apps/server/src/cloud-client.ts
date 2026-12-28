@@ -780,7 +780,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         state,
         await statusOf(state),
         options.customerMenuTls?.(),
-        typeof purpose === "object" ? purpose.orderOrigin : undefined,
+        purpose,
       );
     },
     async status(): Promise<CloudConnectionStatus> {

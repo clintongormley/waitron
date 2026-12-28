@@ -258,6 +258,7 @@ export interface TableCodesZone {
 
 export interface TableCodesView {
   address: TableCodesAddress;
+  publicAddressUrl?: string;
   zones: readonly TableCodesZone[];
 }
 

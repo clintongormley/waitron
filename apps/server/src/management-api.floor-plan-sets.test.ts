@@ -400,6 +400,13 @@ it("reports table address readiness without sharing the hostname or requiring me
   expect(await (await read()).json()).toEqual({ status: "not_ready" });
   customerMenuStatus.mockResolvedValue({ status: "ready", origin: "https://garden.example" });
   expect(await (await read()).json()).toEqual({ status: "ready" });
+  const publicAddressUrl = "https://cloud.example/account/remote-access/garden#public-address";
+  customerMenuStatus.mockResolvedValueOnce({
+    status: "ready",
+    origin: "https://garden.example",
+    publicAddressUrl,
+  });
+  expect(await (await read()).json()).toEqual({ status: "ready", publicAddressUrl });
   isPrimary.mockReturnValueOnce(true).mockReturnValueOnce(false);
   expect(await (await read()).json()).toEqual({ status: "not_ready" });
   customerMenuStatus.mockClear();
