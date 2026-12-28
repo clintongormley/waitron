@@ -160,6 +160,37 @@ files:
 - apps/server/src/guide/*/sales.md
 ```
 
+### 2b · Remaining till forms
+
+The watcher split this work from part 2 on 28 December at 13:27 and added five windows at 14:40. Allow 100–180 product lines and 90–160 test lines for seats, allergies, weighed amounts, device zones and full-screen Pay, plus 60–110 product lines and 50–90 test lines for Add a few words, Name this order, Takeaway VAT, Close a station for today and Dishes with no station.
+
+Use the same first press, focus and correction checks as part 2. Use the list name for allergens, borders for missing kinds of gluten or nuts, and the visible instruction above the dishes in full-screen Pay. Choose dishes works until the first failed press. Keep required dish options unchanged.
+
+```
+Land-check:
+product: 160-290
+tests: 140-250
+files:
+- apps/till/src/widgets/reason-steps*.ts
+- apps/till/src/widgets/bill-name-dialog*.ts
+- apps/till/src/widgets/custom-item-rates-dialog*.ts
+- apps/till/src/widgets/station-today-dialog*.ts
+- apps/till/src/widgets/dead-ends-dialog*.ts
+- apps/till/src/widgets/today-seats-dialog*.ts
+- apps/till/src/widgets/split-joined-dialog*.ts
+- apps/till/src/widgets/party-allergy-dialog*.ts
+- apps/till/src/widgets/tender-pay-weighed-dish*.ts
+- apps/till/src/widgets/device-zones-dialog*.ts
+- apps/till/src/widgets/bill-pay-entry.ts
+- apps/till/src/widgets/bill-pay-dialog*.test.ts
+- apps/till/src/widgets/other-card-pay.ts
+- apps/till/src/widgets/items-pay.ts
+- apps/till/src/till-app-pay-for-items*.test.ts
+- packages/ui/src/components/wt-count-row*.ts
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+```
+
 ### 3 · Dashboard accounts, settings and equipment
 
 ```

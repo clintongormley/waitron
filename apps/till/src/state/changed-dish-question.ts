@@ -7,7 +7,7 @@ import {
   decimalToCents,
   staffPresentationName,
 } from "@waitron/shared";
-import { parseDecimalInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, parseDecimalInput } from "@waitron/ui";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -392,7 +392,9 @@ export class ChangedDishQuestion implements ReactiveController {
         value: draft.value,
         boxLimit: draft.limit !== null,
         error: invalid
-          ? fill(t("discount_check.new_amount_invalid"), { amount: money(most) })
+          ? draft.value.trim() === ""
+            ? EMPTY_REQUIRED
+            : fill(t("discount_check.new_amount_invalid"), { amount: money(most) })
           : null,
       };
     });

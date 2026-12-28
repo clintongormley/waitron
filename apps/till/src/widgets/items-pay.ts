@@ -236,7 +236,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     ${groupError(error === undefined ? undefined : "lines-error")}
   >
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
-      ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
+      ${t(review ? "bill_pay.items_review" : "bill_pay.items")}${review ? nothing : html`<span class="required" aria-hidden="true">*</span>`}
     </legend>
     ${
       bill === undefined || quote?.total === undefined

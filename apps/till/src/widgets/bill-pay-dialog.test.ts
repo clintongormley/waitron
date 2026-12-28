@@ -1465,6 +1465,7 @@ describe("till-bill-pay-dialog: paying for items", () => {
     const next = button(el, "[data-items-continue]");
     expect(text(next)).toContain("Pay for 2 dishes");
     await click(el, "[data-items-continue]");
+    expect(root(el).querySelector("[data-items-review] legend .required")).toBeNull();
     expect(
       [
         ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-dish-pick-row"]>(
@@ -2022,6 +2023,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
 
     const items = root(el).querySelector("[data-pay-lines]")!;
     expect(items.getAttribute("aria-invalid")).toBe("true");
+    expect(items.querySelector('legend .required[aria-hidden="true"]')?.textContent).toBe("*");
     expect(getComputedStyle(items.querySelector("legend")!).color).toBe(
       tokenColour(root(el), "--wt-color-danger"),
     );

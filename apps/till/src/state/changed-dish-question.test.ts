@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { setLocale } from "../i18n/t.js";
@@ -138,7 +139,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     for (const typed of ["", "0", "0.00", "2.01", "abc"]) {
       fire("changed-dish-amount", { discountId: "d-burger", value: typed });
       expect(question.view!.items[0]!.error, typed).toBe(
-        "Enter an amount above zero and no more than €2.00",
+        typed === "" ? EMPTY_REQUIRED : "Enter an amount above zero and no more than €2.00",
       );
       expect(question.view!.ready).toBe(false);
       fire("changed-dish-confirm");
