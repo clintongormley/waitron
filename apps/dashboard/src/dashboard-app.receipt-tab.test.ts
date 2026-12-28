@@ -147,6 +147,15 @@ async function showDepartmentTab(app: Parameters<typeof departmentForm>[0], key:
   await expect.poll(() => form.tab).toBe(key);
 }
 
+const barCounter = {
+  id: "bar-counter",
+  name: "Bar counter",
+  departmentId: "bar",
+  departmentName: "Bar",
+  serviceMode: "prepay",
+  active: true,
+} as const;
+
 it.each([1280, 390])(
   "lines up the department Save button with the fields on every tab at %ipx",
   async (width) => {
@@ -160,6 +169,7 @@ it.each([1280, 390])(
           { id: "cafe", name: "Cafe" },
         ],
         zones: [
+          barCounter,
           {
             id: "bar-tables",
             name: "Bar tables",
@@ -209,6 +219,7 @@ it("a receipt refusal naming a field that lands while Details shows returns to R
   const held = deferred<Response>();
   const { app, editor, department } = await mountReceiptTab({
     zones: [
+      barCounter,
       {
         id: "bar-tables",
         name: "Bar tables",
@@ -243,8 +254,8 @@ it("a receipt refusal naming a field that lands while Details shows returns to R
     await strip.updateComplete;
     expect(strip.items.map(({ key, marked }) => [key, marked])).toEqual([
       ["details", undefined],
-      ["service", undefined],
       ["tables", undefined],
+      ["service", undefined],
       ["periods", undefined],
       ["floor-plans", undefined],
       ["receipt", "needs fixing"],
