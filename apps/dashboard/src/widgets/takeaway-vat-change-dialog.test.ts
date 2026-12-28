@@ -117,7 +117,9 @@ it("gives a partial date typed in the real date field the words for a missing da
   await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
   expect(from().error).toBe(EMPTY_REQUIRED);
-  expect(from().shadowRoot!.querySelector("[data-error]")?.textContent).toContain("Choose a day.");
+  expect(from().shadowRoot!.querySelector("[data-error]")?.textContent).toContain(
+    "Enter a valid date.",
+  );
 });
 
 it("sends one save with the rate and the day, and sends nothing while its host is busy", async () => {

@@ -429,7 +429,12 @@ it.each([
     await expect.element(box).toHaveAccessibleDescription(unit);
     await type(el, "item-0-portion", "");
     await click(el, "save");
-    await expect.element(box).toHaveAttribute("aria-invalid", "true");
+    if (frame === 390) {
+      const label = el.shadowRoot!.querySelector('[data-test="item-0-portion-cell"] .card-label')!;
+      const star = label.querySelector("[data-required]")!;
+      expect(star).not.toBeNull();
+      expect(getComputedStyle(label).color).toBe(getComputedStyle(star).color);
+    }
     await expect.element(box).toHaveAccessibleDescription(unit);
     host.remove();
   }

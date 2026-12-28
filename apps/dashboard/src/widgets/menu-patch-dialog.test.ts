@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { productDeclarationValues } from "@waitron/menu/src/declaration-values.js";
 import { applyMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -599,7 +600,7 @@ it("shows a blank staff name's error under the field and stages nothing", async 
   expect(el.changes).toHaveLength(1);
   await type(el, "wt-input", "name", "  ");
   await press(el, "review");
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "wt-input", "name").value).toBe("  ");
   expect(el.changes).toEqual([]);
   expect(changedDot(el, "Soup")).toBeNull();
@@ -612,13 +613,16 @@ it("shows a blank section name's error under the field", async () => {
   await pick(el, "Drinks");
   await type(el, "wt-input", "internal-name", "");
   await press(el, "review");
-  expect(field(el, "wt-input", "internal-name").error).toBe("Enter an internal name.");
+  expect(field(el, "wt-input", "internal-name").error).toBe(EMPTY_REQUIRED);
   expect(el.changes).toEqual([]);
 });
 
 it("shows a price the patch refuses under the field", async () => {
   const el = await mount();
   await pick(el, "Soup");
+  await type(el, "wt-price-input", "price", "");
+  await press(el, "review");
+  expect(field(el, "wt-price-input", "price").error).toBe(EMPTY_REQUIRED);
   await type(el, "wt-price-input", "price", "3.555");
   await press(el, "review");
   expect(field(el, "wt-price-input", "price").error).toBe(
@@ -1225,7 +1229,7 @@ it("keeps staged changes and what is being typed when reloaded onto a newer live
   expect(changedDot(el, "Broth")).not.toBeNull();
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
   expect(field(el, "wt-input", "name").value).toBe("");
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
 });
 
 it("shows a newer live value in a field set back to the live one", async () => {
@@ -1447,7 +1451,7 @@ it("keeps Review disabled after its first press while any field shows an error, 
   expect(footerButton(el, "review")!.disabled).toBe(false);
   expect(bottomMessage(el)).toBe("");
   await type(el, "wt-input", "name", " ");
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
   expect(footerButton(el, "review")!.disabled).toBe(true);
 });
 
@@ -1464,7 +1468,7 @@ it("says nothing about a value's error until Review is pressed, then marks it an
   expect(footerButton(el, "review")!.textContent!.trim()).toBe("Review 1 change");
   await press(el, "review");
   expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "wt-input", "name").value).toBe("");
   expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "name"));
   expect(node(el, "Salad").querySelector('[data-test="needs-correcting"]')).not.toBeNull();
@@ -1502,7 +1506,7 @@ it("says nothing about errors again until Review is pressed once the dialog reop
   await pick(el, "Salad");
   await type(el, "wt-input", "name", "");
   await press(el, "review");
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
   modal(el).dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await el.updateComplete;
   el.open = true;
@@ -1833,7 +1837,7 @@ it("keeps a refused field's own text through a reload", async () => {
   await press(el, "reload");
   expect(droppedNote(el)).toBeNull();
   expect(field(el, "wt-input", "name").value).toBe("");
-  expect(field(el, "wt-input", "name").error).toBe("Enter a name.");
+  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
 });
 

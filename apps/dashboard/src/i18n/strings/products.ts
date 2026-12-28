@@ -294,7 +294,6 @@ export const catalanProducts = {
     "Si afegeixes un producte aquí, també s’afegeix a totes les cartes que inclouen aquesta carta.",
   "add_to_menus.load_error": "S’ha desat {name}, però no s’ha afegit a cap carta.",
   "add_to_menus.failed": "No s’ha pogut afegir {name} a {place}. {reason}",
-  "add_to_menus.none_chosen": "No has triat cap lloc.",
   "add_to_menus.confirm": "Afegeix a les cartes",
   "add_to_menus.skip": "Omet",
   "inherit.label": "Hereta",

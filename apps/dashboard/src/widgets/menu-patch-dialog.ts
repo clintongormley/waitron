@@ -784,8 +784,6 @@ export class MenuPatchDialog extends LitElement {
     this.requestUpdate();
   }
 
-  /** Stages `raw`, the field's text as the form holds it, or holds it with its own check's
-   * sentence. */
   #check(target: MenuPatchTarget, field: string, raw: unknown): void {
     const draft = this.#draft!;
     const value = TRANSLATED.has(field)
@@ -813,7 +811,7 @@ export class MenuPatchDialog extends LitElement {
       this.#typed.set(key, {
         target,
         value: raw,
-        error: refusalText(field, error),
+        error: refusalText(field, error, raw),
         language: TRANSLATED.has(field)
           ? (refusedLanguage(target, field, value as Record<string, string>) ??
             Object.keys(value as Record<string, string>)[0]!)

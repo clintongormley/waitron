@@ -1,10 +1,13 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import type { AppError } from "@waitron/shared";
 import { parseMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import type { MenuPatchTarget } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
-export function refusalText(field: string, error: unknown): string {
+export function refusalText(field: string, error: unknown, raw: unknown): string {
+  if (["name", "internalName", "price"].includes(field) && typeof raw === "string" && !raw.trim())
+    return EMPTY_REQUIRED;
   if (field === "name") return t("editor.name_required");
   if (field === "internalName") return t("sections.internal_name_required");
   if (field === "price") return t("editor.price_invalid");

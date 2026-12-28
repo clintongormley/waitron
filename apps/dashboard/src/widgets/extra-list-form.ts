@@ -1,7 +1,7 @@
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { fieldStyles } from "@waitron/ui-core/field-styles";
+import { fieldStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { sameValue } from "./product-editor-model.js";
 import {
@@ -204,6 +204,9 @@ export class ExtraListForm extends LitElement {
         inset-inline-end: var(--wt-space-1);
         inset-block-start: var(--wt-space-2);
         white-space: nowrap;
+      }
+      .card-label.invalid {
+        color: var(--wt-color-danger);
       }
       .card-label {
         display: none;
@@ -907,7 +910,10 @@ export class ExtraListForm extends LitElement {
       <td role="cell" data-test=${`item-${index}-portion-cell`}>
         ${
           this.#asksPortion(item)
-            ? html`<span class="card-label" aria-hidden="true">${t("extras.portion")}</span
+            ? html`<span
+                  class=${errors[`item-${index}-portion`] ? "card-label invalid" : "card-label"}
+                  aria-hidden="true"
+                  >${t("extras.portion")}${requiredMarker(true)}</span
                 ><wt-price-input
                   name=${`item-${index}-portion`}
                   decimal-locale=${currentLocale()}

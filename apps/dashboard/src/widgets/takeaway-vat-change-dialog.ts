@@ -382,7 +382,7 @@ export class TakeawayVatChangeDialog extends LitElement {
               <wt-input
                 name="takeawayVatFrom"
                 type="date"
-                .badInputMessage=${t("takeaway_vat_change.day_required")}
+                .badInputMessage=${t("attendance_export.invalid_date")}
                 required
                 label=${t("takeaway_vat_change.from")}
                 .value=${this.draft.from}

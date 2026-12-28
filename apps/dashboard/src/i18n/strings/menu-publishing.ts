@@ -24,8 +24,6 @@ export const catalanMenuPublishing = {
     "La carta de la previsualització es publicarà el dia i a l’hora que triïs, segons el rellotge del local ({zone}).",
   "menu_publications.date_label": "Data",
   "menu_publications.time_label": "Hora",
-  "menu_publications.date_required": "Tria una data.",
-  "menu_publications.time_required": "Tria una hora.",
   "menu_publications.schedule_action": "Programa",
   "menu_publications.late_refusal": "No s’ha pogut confirmar un canvi anterior de programació.",
   "menu_publications.time_skipped": "El rellotge del local no marca les {time} el dia {date}.",

@@ -78,7 +78,7 @@ const structures: MenuStructure[] = [
     nodes: [drinks],
   },
 ];
-const states = ["loading", "load-error", "choosing", "invalid", "busy", "failed"] as const;
+const states = ["loading", "load-error", "choosing", "unticked", "busy", "failed"] as const;
 
 describe.each(["light", "dark"] as const)("add to menus (%s)", (theme) => {
   it.each(states)("renders %s accessibly", async (state) => {
@@ -100,14 +100,14 @@ describe.each(["light", "dark"] as const)("add to menus (%s)", (theme) => {
       root.querySelector<HTMLInputElement>('input[value="s-drinks"]')!.click();
       await el.updateComplete;
     }
-    if (state === "invalid") {
+    if (state === "unticked") {
       const drinks = root.querySelector<HTMLInputElement>('input[value="s-drinks"]')!;
       drinks.click();
       await el.updateComplete;
       root.querySelector<HTMLElement>('[data-test="add-to-menus"]')!.click();
       drinks.click();
       await el.updateComplete;
-      expect(root.querySelector('[data-test="none-chosen"]')).not.toBeNull();
+      expect(root.querySelector('[data-test="none-chosen"]')).toBeNull();
     }
     if (state === "failed") {
       el.failures = [{ sectionId: "s-drinks", reason: "The server could not do that." }];

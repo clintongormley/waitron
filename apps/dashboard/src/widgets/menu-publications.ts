@@ -36,7 +36,8 @@ import type { ActivationTime } from "../api/menu-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   publicationBlockerCount,
@@ -836,7 +837,7 @@ export class MenuPublicationsPanel extends LitElement {
         class="field"
         name="date"
         type="date"
-        .badInputMessage=${t("menu_publications.date_required")}
+        .badInputMessage=${t("attendance_export.invalid_date")}
         required
         label=${t("menu_publications.date_label")}
         ?disabled=${this.scheduleBusy}
@@ -848,7 +849,7 @@ export class MenuPublicationsPanel extends LitElement {
         class="field"
         name="time"
         type="time"
-        .badInputMessage=${t("menu_publications.time_required")}
+        .badInputMessage=${hoursText(currentLocale(), "attendance.time_required")}
         required
         label=${t("menu_publications.time_label")}
         ?disabled=${this.scheduleBusy}

@@ -755,7 +755,9 @@ describe("scheduling a publication", () => {
     ] as const) {
       const input = field(el, name);
       expect(input.type).toBe(type);
-      expect(input.badInputMessage).toBe(name === "date" ? "Choose a date." : "Choose a time.");
+      expect(input.badInputMessage).toBe(
+        name === "date" ? "Enter a valid date." : "Enter a valid time.",
+      );
       expect(input.label).toBe(label);
       expect(input.required).toBe(true);
       expect(input.shadowRoot!.querySelector("label [data-required]")).not.toBeNull();

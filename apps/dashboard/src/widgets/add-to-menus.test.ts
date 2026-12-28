@@ -255,7 +255,7 @@ describe("dashboard-add-to-menus", () => {
     expect(event.bubbles && event.composed).toBe(true);
   });
 
-  it("explains, beside the places and above Add, that nothing is chosen once a sent choice is unticked", async () => {
+  it("stays quiet once a sent choice is unticked", async () => {
     const el = await mount();
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);
@@ -265,8 +265,7 @@ describe("dashboard-add-to-menus", () => {
     button(el, "add-to-menus")!.click();
     await el.updateComplete;
     expect(submit).toHaveBeenCalledOnce();
-    expect(button(el, "none-chosen")!.textContent!.trim()).toBe(t("add_to_menus.none_chosen"));
-    expect(getComputedStyle(button(el, "none-chosen")!).overflowWrap).toBe("anywhere");
+    expect(button(el, "none-chosen")).toBeNull();
     expect(await bottomOf(el)).toBe("");
     expect(root(el).querySelector("wt-form-error-summary")).toBeNull();
   });
@@ -283,14 +282,14 @@ describe("dashboard-add-to-menus", () => {
     expect(button(el, "add-to-menus")!.hasAttribute("disabled")).toBe(false);
   });
 
-  it("once a sent choice is unticked, marks every place and disables Add", async () => {
+  it("once a sent choice is unticked, leaves places unmarked and disables Add", async () => {
     const el = await mount();
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
     button(el, "add-to-menus")!.click();
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
     const first = boxes(el, "m-lunch")[0]!;
-    expect(first.getAttribute("aria-invalid")).toBe("true");
-    expect(boxes(el, "m-dinner")[0]!.getAttribute("aria-invalid")).toBe("true");
+    expect(first.getAttribute("aria-invalid")).not.toBe("true");
+    expect(boxes(el, "m-dinner")[0]!.getAttribute("aria-invalid")).not.toBe("true");
     expect(button(el, "add-to-menus")!.hasAttribute("disabled")).toBe(true);
   });
 
@@ -311,7 +310,7 @@ describe("dashboard-add-to-menus", () => {
     await tick(el, boxes(el, "m-lunch", "s-drinks")[0]!);
     button(el, "add-to-menus")!.click();
     await tick(el, boxes(el, "m-lunch", "s-drinks")[0]!);
-    expect(button(el, "none-chosen")).not.toBeNull();
+    expect(button(el, "none-chosen")).toBeNull();
 
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
     expect(button(el, "none-chosen")).toBeNull();
@@ -319,7 +318,7 @@ describe("dashboard-add-to-menus", () => {
     expect(button(el, "add-to-menus")!.hasAttribute("disabled")).toBe(false);
 
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
-    expect(button(el, "none-chosen")!.textContent!.trim()).toBe(t("add_to_menus.none_chosen"));
+    expect(button(el, "none-chosen")).toBeNull();
     expect(button(el, "add-to-menus")!.hasAttribute("disabled")).toBe(true);
   });
 
@@ -336,7 +335,7 @@ describe("dashboard-add-to-menus", () => {
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
     button(el, "add-to-menus")!.click();
     await tick(el, boxes(el, "m-lunch", "s-starters")[0]!);
-    expect(button(el, "none-chosen")).not.toBeNull();
+    expect(button(el, "none-chosen")).toBeNull();
     el.open = false;
     await el.updateComplete;
     el.open = true;

@@ -107,10 +107,11 @@ export class MenuRaisePrices {
         <wt-price-input
           label=${t("menus.increase")}
           name="increase"
+          required
           locale=${this.#percent ? nothing : currentLocale()}
           decimal-locale=${this.#percent ? currentLocale() : nothing}
           fixed-unit
-          .error=${this.#touched && !valid ? t("menus.invalid_increase") : ""}
+          .error=${this.#touched && this.#value.trim() && !valid ? t("menus.invalid_increase") : ""}
           @focusout=${() => {
             this.#touched = true;
             this.host.requestUpdate();

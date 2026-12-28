@@ -294,7 +294,6 @@ export const basqueProducts = {
     "Hemen produktu bat gehitzen baduzu, hau barne hartzen duten karta guztietan ere gehituko da.",
   "add_to_menus.load_error": "{name} gorde da, baina ez da ezein kartatan gehitu.",
   "add_to_menus.failed": "Ezin izan da {name} hemen gehitu: {place}. {reason}",
-  "add_to_menus.none_chosen": "Ez duzu lekurik aukeratu.",
   "add_to_menus.confirm": "Gehitu kartetara",
   "add_to_menus.skip": "Saltatu",
   "inherit.label": "Heredatu",

@@ -6432,6 +6432,10 @@ describe("the Structure tree", () => {
       const amount = await open();
       const field = amount.querySelector("wt-price-input")!;
       expect(field.shadowRoot!.querySelector("button.unit")).toBeNull();
+      field.dispatchEvent(new FocusEvent("focusout"));
+      await el.updateComplete;
+      expect(field.error).toBe("");
+      expect(field.required).toBe(true);
       await enter(amount, "0");
       field.dispatchEvent(new FocusEvent("focusout"));
       await el.updateComplete;
