@@ -434,7 +434,6 @@ export class SetupRestoreCheck extends LitElement {
   #answer(oldBoxGone: boolean): void {
     this.#edit({ oldBoxGone });
     this.checkRefusal = undefined;
-    if (this.refusal === stillRunning) this.feedback.dismiss("refusal");
     this.#focusAfterUpdate = "h1";
   }
 
@@ -602,7 +601,10 @@ export class SetupRestoreCheck extends LitElement {
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()
-        : !this.copyChanged && !this.successorRefused && this.feedback.shows("refusal")
+        : this.refusal !== stillRunning &&
+            !this.copyChanged &&
+            !this.successorRefused &&
+            this.feedback.shows("refusal")
           ? (this.errorMessage ?? null)
           : null,
       invalidFieldsMessage(invalid),

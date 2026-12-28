@@ -525,7 +525,7 @@ it("Back on the check page of a location the person entered returns to that loca
   expect(warning(app).open).toBe(false);
 });
 
-it.each(["file", "live", "expired"] as const)(
+it.each(["file", "live", "live recheck", "expired"] as const)(
   "keeps the storage list after a refused %s restore",
   async (kind) => {
     const { app, api } = await mountApp();
@@ -540,7 +540,7 @@ it.each(["file", "live", "expired"] as const)(
       takenAt: WRITTEN,
     };
     const file = { ...live, kind: "file" as const, key: "scheduled", size: 500 };
-    const selected = kind === "live" ? live : file;
+    const selected = kind === "file" || kind === "expired" ? file : live;
     api.findStorageBackups = vi.fn(async () => ({
       backups: [live, file],
       selected,
@@ -569,16 +569,23 @@ it.each(["file", "live", "expired"] as const)(
     await expect.poll(() => shown(app)).toBe("restore-bucket");
     let returned = await locationCheck(app, true);
     const previous = locationScreen(app);
-    (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce({
+    const newer = {
       ...LIVE_REFUSAL,
       params: { lastChangeAt: "2026-12-12T20:14:00.001Z" },
-    });
+    };
+    (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce(newer);
+    if (kind === "live recheck") {
+      api.previewBucketRestore.mockRejectedValueOnce(newer).mockRejectedValueOnce(newer);
+    }
     await userEvent.click(inside(returned, "restore")!);
     await expect.poll(() => locationScreen(app) !== previous).toBe(true);
+    const question = () =>
+      kind === "live recheck" ? locationScreen(app) : checkOn(locationScreen(app));
+    await expect.poll(() => inside(question(), "main")).not.toBeNull();
+    expect(await redLine(question()!)).toBe("The other box is still running.");
+    await userEvent.click(inside(question(), "main")!);
     await expect.poll(() => checkOn(locationScreen(app))).not.toBeNull();
     returned = checkOn(locationScreen(app))!;
-    await expect.poll(() => redLine(returned)).toBe("The other box is still running.");
-    await userEvent.click(inside(returned, "main")!);
     expect(await redLine(returned)).toBe(
       kind === "file" ? "The continuous copy is newer than this backup." : "",
     );
@@ -595,11 +602,18 @@ it.each(["file", "live", "expired"] as const)(
       returned = await locationCheck(app);
       expect(ticks(returned)).toEqual([true, true]);
       await userEvent.click(inside(returned, "back")!);
+    } else if (kind === "live recheck") {
+      expect(api.previewBucketRestore.mock.calls.slice(-3).map(([, gone]) => gone)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      await userEvent.click(inside(returned, "back")!);
     } else await backToSource(returned);
     const page = locationScreen(app)!;
     const rows = page.shadowRoot!.querySelector("setup-drive-backups")!.shadowRoot!;
     expect([...rows.querySelectorAll("input")].map((r) => r.checked)).toEqual([
-      kind === "live",
+      selected === live,
       kind === "file",
     ]);
     expect(keyShown(page)).toBe(KEY);
