@@ -320,6 +320,13 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
   const rebuild = vi.fn((args: RestoreGenerationArgs) => copyFixture(args));
   const source = { kind: "cloud" as const, pointId: cloud.sourceDigest, masterKey: MASTER_KEY };
   const until = Date.now() + 90 * 60000;
+  const grant = {
+    cloud,
+    bucket: BUCKET,
+    until,
+    requestId: "approved",
+    environment: "preproduction" as const,
+  };
   const service = createSetupRecoveryPreparation({
     stateDir: deps.stateDir,
     venueDir: await fresh("waitron-review-"),
@@ -329,18 +336,8 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     migrationsRoot: null,
     bucket: { ...deps, restoreGeneration: rebuild },
     cloudRecovery: {
-      async preview() {
-        throw new Error("snapshot");
-      },
-      async readLive(_digest, use) {
-        return use({
-          cloud,
-          bucket: BUCKET,
-          until,
-          requestId: "approved",
-          environment: "preproduction",
-        });
-      },
+      preview: () => Promise.reject(new Error("snapshot")),
+      readLive: (_digest, use) => use(grant),
     },
   });
   try {
@@ -379,10 +376,6 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     await expect(service.checkSource(source)).rejects.toMatchObject({
       code: "restore.stream_source_unchecked",
     });
-    const store = deps.openStore!(BUCKET);
-    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
-    vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
-    await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(prepare(false)).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
     await expect(prepare(true)).rejects.toMatchObject({ code: "module.operation_invalid" });
     expect(rebuild).toHaveBeenCalledTimes(1);
@@ -405,7 +398,12 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
       { code: "restore.copy_changed" },
     );
     await expect(stat(dirname(second))).rejects.toMatchObject({ code: "ENOENT" });
-    expect(rebuild).toHaveBeenCalledTimes(2);
+    await service.previewLive(source.pointId, MASTER_KEY);
+    const store = deps.openStore!(BUCKET);
+    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
+    vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
+    await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(rebuild).toHaveBeenCalledTimes(3);
   } finally {
     await service.clearStaged();
   }

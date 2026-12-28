@@ -609,23 +609,23 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       throw error;
     }
     const { reply, deadline } = approvedResult(info);
-    if (state.version === 2 && state.live) {
-      const selected = livePoint(reply.source, state.live.venueId);
-      if (selected.summary.id !== state.pointId || !isDeepStrictEqual(selected.live, state.live))
-        unavailable();
-      return view(state, "approved", selected.summary, deadline);
-    }
+    const stale = () =>
+      ({ ...view(state, "approved", undefined, deadline), selectionNotice: "stale" }) as const;
     if (
       state.version === 2 &&
-      state.live === null &&
+      state.live !== undefined &&
       record(reply.source) &&
       reply.source.kind === "continuous"
-    )
-      return { ...view(state, "approved", undefined, deadline), selectionNotice: "stale" } as const;
+    ) {
+      const selected = livePoint(reply.source, state.live?.venueId ?? "");
+      if (!state.live || selected.summary.id !== state.pointId) return stale();
+      if (!isDeepStrictEqual(selected.live, state.live)) unavailable();
+      return view(state, "approved", selected.summary, deadline);
+    }
     const p = point(reply.point);
     if (state.pointId && state.pointId !== p.id) {
       if (state.version === 1) return unavailable();
-      return { ...view(state, "approved", undefined, deadline), selectionNotice: "stale" } as const;
+      return stale();
     }
     const verification = checkedVerification(state, reply, p);
     state.pointId = p.id;
