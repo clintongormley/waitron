@@ -7,6 +7,7 @@ import {
   units,
   type Transaction,
 } from "@waitron/db";
+import { EACH_ABBREVIATION, EACH_NAME } from "./i18n/each-unit.js";
 import { readProductModifiers } from "./product-modifiers.js";
 import type { ProductUsingUnit } from "./unit-types.js";
 
@@ -36,8 +37,8 @@ export const EACH_UNIT: SellableUnit = {
   id: EACH_UNIT_ID,
   staffName: "Each",
   staffAbbreviation: "ea",
-  name: { en: "Each", es: "Unidad", ca: "Unitat", gl: "Unidade", eu: "Unitatea" },
-  abbreviation: { en: "ea", es: "ud", ca: "u", gl: "u", eu: "u" },
+  name: EACH_NAME,
+  abbreviation: EACH_ABBREVIATION,
   precision: 0,
   hardwareUnit: null,
 };
