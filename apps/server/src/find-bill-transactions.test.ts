@@ -378,6 +378,19 @@ describe("Find Transactions SQL paging", () => {
 
   const all = (filter: string) =>
     send(venue.app, venue.cookie, "GET", "/api/transactions?type=all&" + filter);
+  it("keeps open and paid bills together without completed refunds under Bills, Any status", async () => {
+    const saleId = await invoice();
+    await returned(saleId);
+    const held = await parked(venue, "Small beer");
+    expect(await all("preset=any")).toMatchObject({ json: { total: 3 } });
+    expect(
+      await send(venue.app, venue.cookie, "GET", "/api/transactions?type=bills&preset=any"),
+    ).toMatchObject({
+      status: 200,
+      json: { total: 2, rows: [{ bill: { workingOrderId: held } }, { saleId, type: "sale" }] },
+    });
+  });
+
   it("lists a bill paid after issue by the day and time the money arrived", async () => {
     const earlier = await invoice({ issuedAt: "2026-10-12T11:00:00.000Z" });
     const onDay = (day: string) => all(`preset=custom&from=${day}&to=${day}`);
@@ -714,6 +727,16 @@ describe("Find Transactions SQL paging", () => {
     expect(second).toMatchObject({ guestName: "Rosa Gil" });
     expect(third).not.toHaveProperty("guestName");
     for (const row of [first, second, third]) expect(row).not.toHaveProperty("tables");
+  });
+  it("shows newer full invoices before a closer name match", async () => {
+    const customer = { counterpartyTaxId: "B12345674" };
+    const older = await invoice(
+      { ...customer, counterpartyLegalName: "Rosa", issuedAt: "2026-10-10T12:00:00.000Z" },
+      false,
+    );
+    const newer = await invoice({ ...customer, counterpartyLegalName: "Cafe Rosa" }, false);
+    const page = await list({ type: "full-invoice", q: "rosa" });
+    expect(page.rows.map((row) => row.saleId)).toEqual([newer, older]);
   });
   it("lists newest first, breaking a tie by id", async () => {
     const older = await invoice({ issuedAt: "2026-10-14T12:00:00.000Z" });
@@ -1795,6 +1818,17 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
   const marked = async () =>
     new Set((await list()).rows.filter((r) => r.cancelled).map((r) => r.transactionId));
 
+  it("lists settled receipts and full invoices under Paid, excluding cancellations and unpaid invoices", async () => {
+    const receipt = await invoice();
+    const full = await invoice(customer);
+    await unpaid(customer);
+    const cancelled = await invoice();
+    await invoice({ correctsSaleId: cancelled, total: -1210 });
+    const paid = await list({ type: "paid" });
+    expect(paid.total).toBe(2);
+    expect(new Set(paid.rows.map((r) => r.saleId))).toEqual(new Set([receipt, full]));
+  });
+
   it("marks one cancelled unpaid, and not its cancellation, one corrected in part, one unpaid or a free one", async () => {
     const receipt = await unpaid();
     await invoice({ correctsSaleId: receipt, total: -1210 });
@@ -1807,6 +1841,9 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
     const owing = await unpaid(customer);
     const free = await invoice({ total: 0 });
     expect(await marked()).toEqual(new Set([`sale:${receipt}`, `sale:${full}`]));
+    const cancelled = await list({ type: "cancelled" });
+    expect(cancelled.total).toBe(2);
+    expect(new Set(cancelled.rows.map((r) => r.saleId))).toEqual(new Set([receipt, full]));
     const rows = (await list()).rows;
     for (const id of [part, owing, free]) {
       const row = rows.find((r) => r.saleId === id);

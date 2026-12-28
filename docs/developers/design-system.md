@@ -737,6 +737,11 @@ which bounds are required and applies the filter when it gets `wt-date-preset` o
 When a long preset crowds the other filters, set `chipText` for that preset. The sheet and
 accessible label keep the full wording. Leave it unset to show the selected range.
 
+On Bills, set `sliding` with `bottom-sheet`. Put filters before the date in the `before` slot
+and the rest in the default slot. Set `--wt-filter-inset` to the page padding so you can scroll
+to either edge. The From and To fields stay below the row. The row and the Merged station
+controls use [the same edge fades](../../packages/ui/src/edge-fade.ts).
+
 ### Full-screen panels and payment controls
 
 Use a full-screen `wt-dialog` for Pay, Cash and invoice details. Keep the order column’s

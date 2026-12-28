@@ -1,3 +1,4 @@
+import { billFilters, billQuery, type BillFilter } from "./find-bill-filters.js";
 import { repeat } from "lit/directives/repeat.js";
 import { liveRefresh } from "../state/live-gate.js";
 import { TILL_LIVE_TYPES } from "../api/live-connection.js";
@@ -10,10 +11,10 @@ import {
 } from "../widgets/refusal-box.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, TickingClock, visuallyHiddenStyles } from "@waitron/ui";
-import { formatDateRange, formatDecimalNumber } from "@waitron/shared";
+import { formatDecimalNumber } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
@@ -41,7 +42,6 @@ import type { StringKey } from "../i18n/strings.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { billRefundCompactStyles } from "../widgets/bill-refund-compact.js";
 import { DialogKeysFit } from "../widgets/compact-keys.js";
 import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
@@ -70,7 +70,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
-const kinds = ["any", "open", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
+
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -98,13 +98,16 @@ export class TillFindBillScreen extends LitElement {
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
+      .bill-kinds {
+        display: flex;
+        gap: var(--wt-space-2);
+      }
       :host {
         position: relative;
         display: block;
         block-size: 100%;
         min-width: 0;
         color: var(--wt-color-text);
-        --find-bill-edge: var(--wt-screen-edge, 0px);
       }
       wt-top-bar::part(bar) {
         ${floorTitleStyles}
@@ -118,27 +121,29 @@ export class TillFindBillScreen extends LitElement {
         position: absolute;
         bottom: var(--wt-space-2);
       }
-      /* The search band's and the rows' white runs to the drill's sides; their words keep
-         --find-bill-edge more inside it. Frame be puts a phone's words nearer the window. */
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        :host {
-          --find-bill-edge: 0px;
-        }
-      }
       .band {
+        --wt-filter-inset: var(--wt-space-3);
         display: grid;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--find-bill-edge));
+        padding: var(--wt-space-2) var(--wt-space-3);
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       .search {
         --wt-search-hint-font-size: var(--wt-font-size-md);
       }
+      [data-result-count] {
+        display: flex;
+        align-items: center;
+        min-height: var(--wt-tap-min);
+        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
       .order {
         margin: 0;
-        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge))
-          calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        padding: var(--wt-space-3) var(--wt-space-4) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
@@ -146,7 +151,7 @@ export class TillFindBillScreen extends LitElement {
       [data-test="options-loading"],
       [data-list-loading],
       .read-error {
-        margin: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
       .retained-transactions > .read-error {
         position: sticky;
@@ -185,7 +190,7 @@ export class TillFindBillScreen extends LitElement {
       }
       ${historyStyles}
       .more {
-        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge)) var(--wt-space-4);
+        padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-4);
       }
       .visually-hidden {
         ${visuallyHiddenStyles}
@@ -218,7 +223,7 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (this.kind !== "open" && this.kind !== "any") ||
+        (!this.#openOnly && this.kind !== "any" && this.kind !== "bills") ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||
@@ -253,11 +258,14 @@ export class TillFindBillScreen extends LitElement {
   @state() private dateTo = "";
   @state() private search = "";
   @state() private staffId?: string;
-  @state() private chosenKind?: (typeof kinds)[number];
-  get kind(): (typeof kinds)[number] {
+  @state() private chosenKind?: BillFilter;
+  get kind(): BillFilter {
     return (
       this.chosenKind ?? (this.#searching || this.dates.preset !== "unchosen" ? "any" : "open")
     );
+  }
+  get #openOnly(): boolean {
+    return billQuery(this.kind).type === "open";
   }
   #history?: FindBillOptions;
   @state() private rows: FoundRow[] = [];
@@ -451,7 +459,7 @@ export class TillFindBillScreen extends LitElement {
     const controller = (this.#optionsController = new AbortController());
     this.optionsError = undefined;
     try {
-      if (this.kind === "open") {
+      if (this.#openOnly) {
         const first = await this.#readPage(0, true, controller.signal);
         if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
         if (this.staffId && !first.transactionStaff!.some(({ id }) => id === this.staffId)) {
@@ -607,14 +615,14 @@ export class TillFindBillScreen extends LitElement {
   /** `anyDate` says what page 0 covered: the box can start or stop answering `unchosen` for every
    * date between two pages, and a later page must stay on page 0's range. */
   async #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
-    if (this.kind !== "open" && !this.#history) {
+    if (!this.#openOnly && !this.#history) {
       const options = await this.api.findBillOptions({ signal });
       signal.throwIfAborted();
       this.#history = options;
     }
     let dates = this.dates;
     if (dates.preset === "unchosen") {
-      if (!this.#searching) dates = { preset: "today" };
+      if (!this.#searching || this.kind === "overpaid") dates = { preset: "any" };
       else if (page > 0) dates = { preset: anyDate ? "any" : "today" };
     }
     return this.api.listTransactions(
@@ -623,7 +631,7 @@ export class TillFindBillScreen extends LitElement {
         page,
         dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
-        type: this.kind === "any" ? "all" : this.kind,
+        ...billQuery(this.kind),
       },
       { signal },
     );
@@ -631,10 +639,9 @@ export class TillFindBillScreen extends LitElement {
   #take(result: TransactionsPage, page: number, shown: FoundRow[]): void {
     if (page === 0) {
       const chosen = this.options?.transactionStaff.find((person) => person.id === this.staffId);
-      this.options =
-        this.kind === "open"
-          ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff ?? [] }
-          : this.#history;
+      this.options = this.#openOnly
+        ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff ?? [] }
+        : this.#history;
       if (
         chosen &&
         this.options &&
@@ -668,27 +675,27 @@ export class TillFindBillScreen extends LitElement {
     event.stopPropagation();
     if (event.detail.value === this.search) return;
     this.search = event.detail.value;
-    if (!this.#searching && this.chosenKind === "open") this.chosenKind = undefined;
-    if (!this.#searching && !this.chosenKind && this.dates.preset === "any")
-      this.dates = { preset: "unchosen" };
+    this.#restoreDefault();
     this.#schedule(true);
   }
+  #restoreDefault() {
+    if (this.#searching || (this.dates.preset !== "unchosen" && this.dates.preset !== "any"))
+      return;
+    if (this.chosenKind === "open") this.chosenKind = undefined;
+    if (!this.chosenKind) this.dates = { preset: "unchosen" };
+  }
   get #shownPreset(): (typeof presets)[number] {
-    if (this.kind === "open") return "any";
+    if (this.#openOnly && this.dates.preset === "unchosen") return "any";
     if (this.dates.preset !== "unchosen") return this.dates.preset;
-    return this.#searching && this.answeredAnyDate ? "any" : "today";
+    return !this.#searching || this.answeredAnyDate ? "any" : "today";
   }
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
-    if (preset === "any" && this.kind === "open") return;
-    if (this.chosenKind === "open") this.chosenKind = undefined;
-    if (preset === "any" && !this.chosenKind && !this.#searching) {
-      this.dates = { preset: "unchosen" };
-      this.#dateChanged();
-      return;
-    }
+    if (preset === "any" && this.kind === "open" && this.dates.preset === "unchosen") return;
+    if (this.chosenKind === "open" && this.dates.preset === "unchosen") this.chosenKind = undefined;
     this.dates =
       preset === "custom" ? { preset, from: this.dateFrom, to: this.dateTo } : { preset };
+    this.#restoreDefault();
     this.#dateChanged();
   }
   #setStaff(id: string): void {
@@ -697,12 +704,11 @@ export class TillFindBillScreen extends LitElement {
     this.staffId = staffId;
     this.#schedule();
   }
-  #setKind(kind: (typeof kinds)[number]): void {
+  #setKind(kind: BillFilter): void {
     const previous = this.kind;
-    this.chosenKind = kind === "open" && !this.#searching ? undefined : kind;
-    if (kind === "open") this.dates = { preset: "unchosen" };
+    this.chosenKind = kind;
+    this.#restoreDefault();
     if (kind === previous) return;
-    if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
   }
   #filterChips() {
@@ -710,30 +716,21 @@ export class TillFindBillScreen extends LitElement {
       { key: "any", label: label("any_staff") },
       ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
     ];
-    const kindLabel = (kind: string) =>
-      kind === "overpaid" ? t("bill_pay.overpaid") : label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
-    const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
     return html`${choiceChip({
-      name: "staff",
-      sheet: true,
-      label: fill(label("staff_chip"), { staff: staffText ?? "" }),
-      heading: label("staff"),
-      chosen: this.staffId ?? "any",
-      choices: staff,
-      choose: (id) => this.#setStaff(id),
-      chipText: staffText,
-    })}${choiceChip({
-      name: "kind",
-      sheet: true,
-      label: fill(label("kind_chip"), { kind: kindText }),
-      heading: label("kind"),
-      chosen: this.kind,
-      choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
-      choose: (kind) => this.#setKind(kind),
-      chipText: kindText,
-    })}`;
+        name: "staff",
+        sheet: true,
+        label: fill(label("staff_chip"), { staff: staffText ?? "" }),
+        heading: label("staff"),
+        chosen: this.staffId ?? "any",
+        choices: staff,
+        choose: (id) => this.#setStaff(id),
+        chipText: staffText,
+      })}
+      <div slot="before" class="bill-kinds">
+        ${billFilters(this.kind, this.#searching || this.#shownPreset !== "any", (kind) => this.#setKind(kind))}
+      </div>`;
   }
   get #dateErrorField(): "from" | "to" | undefined {
     if (this.dates.preset !== "custom") return undefined;
@@ -753,23 +750,11 @@ export class TillFindBillScreen extends LitElement {
   get #searching(): boolean {
     return this.search.trim() !== "";
   }
-  #subtitle(): string {
-    if ((this.#searching || this.kind === "overpaid") && this.found !== null) {
-      if (this.uncounted) {
-        const thousands = Math.floor(this.found / 1000) * 1000;
-        return fill(label("found"), {
-          n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
-        });
-      }
-      return countText(this.found, "find_page.found", "find_page.found_one");
-    }
-    if (this.dates.preset === "today" || this.dates.preset === "unchosen") return "";
-    const period =
-      this.kind === "corrective" ? "issued" : this.kind === "refund" ? "refunded" : "paid";
-    if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
-    if (this.#dateErrorField) return label("custom");
-    return fill(label(`${period}_custom`), {
-      range: formatDateRange(this.dateFrom, this.dateTo, currentLocale()),
+  #resultCount(found: number): string {
+    if (!this.uncounted) return countText(found, "find_page.found", "find_page.found_one");
+    const thousands = Math.floor(found / 1000) * 1000;
+    return fill(label("found"), {
+      n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
     });
   }
   #dateFilter() {
@@ -780,6 +765,7 @@ export class TillFindBillScreen extends LitElement {
         locale=${currentLocale()}
         chosen=${this.#shownPreset}
         .chipText=${this.#shownPreset === "any" ? label("any_date_chip") : undefined}
+        sliding
         bottom-sheet
         .choices=${presets.map((key) => ({ key, label: label(key) }))}
         .from=${{
@@ -811,7 +797,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #header() {
     return html`<div slot="header">
-      <wt-top-bar .heading=${t("floor.bills")} .subtitle=${this.#subtitle()}></wt-top-bar>
+      <wt-top-bar .heading=${t("floor.bills")}></wt-top-bar>
       <div class="band">
         <wt-input
           class="search"
@@ -829,15 +815,6 @@ export class TillFindBillScreen extends LitElement {
         ${this.#dateFilter()}
       </div>
     </div>`;
-  }
-  #orderLabel(): string {
-    if (this.rows[0] && "type" in this.rows[0] && this.rows[0].amountMatch === "amount")
-      return label("amount_match");
-    if (this.upcoming.length > 0) return label("past");
-    const newestFirst = this.rows.every(
-      (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
-    );
-    return label(newestFirst ? "newest_first" : "best_match");
   }
   #list(timeZone: string) {
     const error = this.listError;
@@ -859,18 +836,22 @@ export class TillFindBillScreen extends LitElement {
       return this.#dateErrorField
         ? nothing
         : html`<div data-list-empty>
-            ${emptyReadMessage(this.kind === "open" && !this.staffId ? t("floor.no_open_bills") : label("none"))}
+            ${emptyReadMessage(this.kind === "open" && !this.staffId && !this.#searching && this.dates.preset === "unchosen" ? t("floor.no_open_bills") : label("none"))}
           </div>`;
     const disabled = this.busy || !this.active;
-    const heading = (text: string) => html`<p class="order" data-order-label>${text}</p>`;
-    const bills = this.rows.length > 0;
-    const coming = this.upcoming.length > 0;
-    return html`${bills ? heading(coming ? label("coming_up") : this.#orderLabel()) : nothing}
+    const heading = (text: string) => html`<p class="order">${text}</p>`;
+    const grouped = this.rows.length > 0 && this.upcoming.length > 0;
+    return html`${
+        this.kind === "open" || !this.found
+          ? nothing
+          : html`<div data-result-count>${this.#resultCount(this.found)}</div>`
+      }
+      ${grouped ? heading(label("coming_up")) : nothing}
       <div class="retained-transactions">
         ${failure ?? nothing}
         <div
           data-transactions
-          ?data-other-days=${coming || this.rows.some((row) => showsAnotherDay(row, timeZone))}
+          ?data-other-days=${this.upcoming.length > 0 || this.rows.some((row) => showsAnotherDay(row, timeZone))}
         >
           ${repeat(
             this.upcoming,
@@ -882,7 +863,7 @@ export class TillFindBillScreen extends LitElement {
                 open: () => (this.booking = booking.id),
               }),
           )}
-          ${bills && coming ? heading(this.#orderLabel()) : nothing}
+          ${grouped ? heading(label("past")) : nothing}
           ${repeat(
             this.rows,
             (row) => row.transactionId,

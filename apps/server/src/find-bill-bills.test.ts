@@ -749,6 +749,21 @@ describe("Find Bills SQL paging", () => {
 
     const found = await list();
     expect(found.rows.map((r) => r.workingOrderId)).toEqual([paid]);
+    const deferred = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      "/api/transactions?type=deferred&preset=any",
+    );
+    expect(deferred.status).toBe(200);
+    expect(deferred.json).toMatchObject({ total: 1, rows: [{ workingOrderId: deferredBill }] });
+    const settled = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      "/api/transactions?type=paid&preset=any",
+    );
+    expect(settled.json).toMatchObject({ total: 1, rows: [{ workingOrderId: paid }] });
     const page = await openBills();
     expect(page.total).toBe(2);
     const bills = (page.rows as { bill: unknown }[]).map(({ bill }) => bill);

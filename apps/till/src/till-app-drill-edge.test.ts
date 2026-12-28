@@ -16,6 +16,7 @@ import {
   listPage,
   resolvedDates,
   transactionRow,
+  upcomingBooking,
 } from "../test/find-bill-fixtures.js";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { cleanupWidgets, mountWidget, tokenColour, type Theme } from "./widgets/test-helpers.js";
@@ -120,12 +121,12 @@ describe("a drill screen with its own top bar reaches the window's top and sides
     expect(innerWidth - paper.right).toBe(16);
   });
 
-  it("at 844 × 390, Find a bill's search stays 12px inside the page's padding", async () => {
+  it("at 844 × 390, Bills keeps the search 12px from both window edges", async () => {
     const el = await onFloor(844, 390);
     await openFindBill(el);
     const search = findBill(el).shadowRoot!.querySelector(".search")!.getBoundingClientRect();
-    expect(search.left).toBe(24 + 12);
-    expect(innerWidth - search.right).toBe(24 + 12);
+    expect(search.left).toBe(12);
+    expect(innerWidth - search.right).toBe(12);
   });
 
   it("at 780 × 390, over the floor's job list, the drill stays inside the window", async () => {
@@ -138,18 +139,23 @@ describe("a drill screen with its own top bar reaches the window's top and sides
   });
 });
 
-/** Two found sales, for Find a bill's rows. */
+/** A mixed search shows both group headings. */
 const withRows = {
   findBillOptions: vi.fn().mockResolvedValue(billOptions),
   listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
   listBills: vi.fn().mockResolvedValue(listPage([])),
-  listTransactions: vi.fn().mockResolvedValue({
-    ...listPage(
-      [transactionRow({ transactionId: "a" }), transactionRow({ transactionId: "b" })],
-      2,
-    ),
-    dates: resolvedDates,
-  }),
+  listTransactions: vi.fn(async ({ q }: { q: string }) =>
+    q
+      ? {
+          ...listPage(
+            [transactionRow({ transactionId: "a" }), transactionRow({ transactionId: "b" })],
+            2,
+          ),
+          dates: resolvedDates,
+          upcoming: [upcomingBooking()],
+        }
+      : { ...listPage([]), dates: null },
+  ),
 };
 
 /** `box`'s start and end, from the window's sides. */
@@ -179,14 +185,13 @@ describe("wider than a phone, Find a bill's rows and the receipt's action panel 
       const el = await onFloor(width, height, withRows, theme);
       await openFindBill(el);
       const root = findBill(el).shadowRoot!;
-      await vi.waitFor(() => expect(root.querySelectorAll(".sale")).toHaveLength(2));
+      emit(root.querySelector(".search")!, "wt-change", { value: "Marta" });
+      await vi.waitFor(() => expect(root.querySelectorAll(".sale")).toHaveLength(3));
       const order = root.querySelector(".order")!;
-      expect(sides(order).start + parseFloat(getComputedStyle(order).paddingInlineStart)).toBe(
-        24 + 16,
-      );
+      expect(sides(order).start + parseFloat(getComputedStyle(order).paddingInlineStart)).toBe(16);
       for (const row of root.querySelectorAll(".sale")) {
-        expect(sides(row.querySelector(".time")!).start).toBe(24 + 14);
-        expect(sides(row.querySelector(".amount")!).end).toBe(24 + 14);
+        expect(sides(row.querySelector(".time")!).start).toBe(14);
+        expect(sides(row.querySelector(".amount")!).end).toBe(14);
       }
       const surface = tokenColour(root, "--wt-color-surface");
       for (const row of root.querySelectorAll(".sale")) {

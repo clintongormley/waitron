@@ -65,7 +65,7 @@ export function parseBillsQuery(params: URLSearchParams): BillsQuery {
   };
 }
 export function parseTransactionsQuery(params: URLSearchParams): TransactionsQuery {
-  checkKeys(params, [...common, "preset", "from", "to", "type"]);
+  checkKeys(params, [...common, "preset", "from", "to", "type", "status"]);
   const preset =
     choice(params, "preset", [
       "today",
@@ -76,7 +76,7 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
       "custom",
       "any",
       "unchosen",
-    ]) ?? "today";
+    ]) ?? (params.get("type") === "open" ? "any" : "today");
   let dates: FindBillDates;
   if (preset === "custom") {
     const from = params.get("from");
@@ -103,12 +103,19 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "refund",
     "corrective",
     "overpaid",
+    "paid",
+    "cancelled",
+    "deferred",
     "open",
     "all",
+    "bills",
   ]);
+  const status = choice(params, "status", ["parked", "reopened", "to-pay", "preparing", "ready"]);
+  if (status !== undefined && type !== "open") invalid("status");
   return {
     ...base(params),
     dates,
+    ...(status === undefined ? {} : { status }),
     ...(type === undefined ? {} : { type }),
   };
 }

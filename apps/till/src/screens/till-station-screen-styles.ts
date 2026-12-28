@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from "lit";
-import { edgeFadeStyles } from "../widgets/edge-fade.js";
+import { edgeFadeStyles } from "@waitron/ui/src/edge-fade.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 
 export const tillStationScreenStyles = css`

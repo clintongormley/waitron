@@ -1,4 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { chipFade, edgeFadeStyles, markOverflow } from "../edge-fade.js";
 import { customElement, property } from "lit/decorators.js";
 import { formatAbsoluteDate, formatDateRange, isCalendarDate } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
@@ -20,6 +22,7 @@ export interface DateRangeField {
 export class WtDateRangeFilter extends LitElement {
   static override styles = [
     baseStyles,
+    edgeFadeStyles,
     actionChoiceStyles,
     choiceChipStyles,
     css`
@@ -44,6 +47,19 @@ export class WtDateRangeFilter extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
+      .edge-fade {
+        --fade-width: var(--wt-space-5);
+        --inset: var(--wt-filter-inset, var(--wt-space-1));
+        margin-inline: calc(-1 * var(--inset));
+        padding: var(--wt-space-1) var(--inset);
+        scroll-padding-inline: var(--fade-width);
+        overflow-x: auto;
+        scrollbar-width: none;
+      }
+      .edge-fade .chips {
+        width: max-content;
+        flex-wrap: nowrap;
+      }
       .chips > wt-combobox {
         flex: 1 1 100%;
         min-inline-size: 0;
@@ -63,6 +79,8 @@ export class WtDateRangeFilter extends LitElement {
     `,
   ];
 
+  readonly #fade = chipFade();
+  @property({ type: Boolean }) sliding = false;
   @property() heading = "";
   @property() locale = "en-GB";
   @property() chosen = "";
@@ -107,48 +125,67 @@ export class WtDateRangeFilter extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
+  #reveal(event: Event) {
+    const chip = event
+      .composedPath()
+      .find((node) => node instanceof HTMLElement && node.matches("wt-row-actions"));
+    if (chip instanceof HTMLElement)
+      requestAnimationFrame(() => chip.scrollIntoView({ inline: "nearest", block: "nearest" }));
+  }
+
   override render() {
     const range = this.#rangeLabel();
     const label = `${this.heading}: ${range}`;
-    return html`<div class="chips">
-        ${
-          this.presetField
-            ? html`<wt-combobox
-                label=${this.heading}
-                hide-label
-                preserve-order
-                search="never"
-                .value=${this.chosen}
-                .options=${this.choices.map(({ key, label }) => ({
-                  value: key,
-                  label: key === this.chosen ? range : label,
-                }))}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#emit("wt-date-preset", { key: event.detail.value });
-                }}
-              ></wt-combobox>`
-            : choiceChip({
-                name: "days",
-                label,
-                heading: this.heading,
-                chosen: this.chosen,
-                choices: this.choices,
-                choose: (key) => this.#emit("wt-date-preset", { key }),
-                chipText: this.chipText ?? range,
-                sheet: this.bottomSheet,
-              })
-        }
-        <slot></slot>
-      </div>
+    const chips = html` <slot name="before"></slot>
       ${
-        this.chosen === "custom" && this.from && this.to
-          ? html`<div class="date-fields">
-              <div class="dates">${this.#field(this.from)}${this.#field(this.to)}</div>
-              <slot name="error"></slot>
-            </div>`
-          : nothing
-      }`;
+        this.presetField
+          ? html`<wt-combobox
+              label=${this.heading}
+              hide-label
+              preserve-order
+              search="never"
+              .value=${this.chosen}
+              .options=${this.choices.map(({ key, label }) => ({
+                value: key,
+                label: key === this.chosen ? range : label,
+              }))}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                this.#emit("wt-date-preset", { key: event.detail.value });
+              }}
+            ></wt-combobox>`
+          : choiceChip({
+              name: "days",
+              label,
+              heading: this.heading,
+              chosen: this.chosen,
+              choices: this.choices,
+              choose: (key) => this.#emit("wt-date-preset", { key }),
+              chipText: this.chipText ?? range,
+              sheet: this.bottomSheet,
+            })
+      }
+      <slot></slot>`;
+    return html`${
+      this.sliding
+        ? html`<div
+            class="edge-fade"
+            @scroll=${(event: Event) => markOverflow(event.currentTarget as HTMLElement)}
+            @focusin=${this.#reveal}
+            @click=${this.#reveal}
+          >
+            <div class="chips" ${ref(this.#fade)}>${chips}</div>
+          </div>`
+        : html`<div class="chips">${chips}</div>`
+    }
+    ${
+      this.chosen === "custom" && this.from && this.to
+        ? html`<div class="date-fields">
+            <div class="dates">${this.#field(this.from)}${this.#field(this.to)}</div>
+            <slot name="error"></slot>
+          </div>`
+        : nothing
+    }`;
   }
 }
 

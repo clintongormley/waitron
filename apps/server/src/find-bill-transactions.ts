@@ -284,6 +284,9 @@ export function findTransactionsRelation(
 const issuedWithin = (startAt: string, endAt: string) =>
   sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
 
+// With no correction the sum is NULL, so a free receipt is not cancelled.
+const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
   if (dates !== null) {
@@ -303,6 +306,20 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
         'replacement', 'full-replacement', 'receipt-credit')`,
     );
+  else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
+  else if (query.type === "paid")
+    clauses.push(sql`r.type in ('sale','full-invoice')
+      and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
+      and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
+      and not exists(select 1 from sales s where s.id = r.sale_id and
+        (${cancelledSale} or exists(select 1 from bill_reopenings br
+          where br.working_order_id = s.working_order_id and br.closed_at is null)))`);
+  else if (query.type === "cancelled")
+    clauses.push(sql`r.type in ('sale','full-invoice') and exists(
+      select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+  else if (query.type === "deferred")
+    clauses.push(sql`r.kind = 'sale' and exists(
+      select 1 from deferred_closures dc where dc.sale_id = r.sale_id)`);
   else if (query.type !== undefined && query.type !== "overpaid")
     clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined)
@@ -364,39 +381,51 @@ const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
     ? sql`1`
     : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
 
-/** The newest `MOST_FOUND` rows of what was found, or undefined when there are no more than that.
+/** The newest `MOST_FOUND` rows of what was found.
  * What is not listed, such as a row of a hidden zone, is left out before the cut, so it neither
  * takes a place nor counts. */
 async function newestFound(
   tx: Transaction,
-  found: FoundSales,
+  found: FoundSales | undefined,
   amountMatch: SQL,
   byPayment: boolean,
   inZones?: OrderZoneCondition,
+  filter: SQL = sql`1`,
+  query?: TransactionsQuery,
 ) {
-  const { all, exact } = found;
+  const exact = found?.exact ?? [];
+  const paid = query?.type === "paid";
+  const staff = query?.staffId;
+  const candidates = paid
+    ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
+        where ${found ? sql`sale_id in ${found.all}` : sql`1`}
+        ${staff ? sql`and sale_id in (select id from sales where operator_id = ${staff})` : sql.empty()}`
+    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
+        where ${found ? sql`id in ${found.all}` : sql`1`}
+        ${staff ? sql`and s.operator_id = ${staff}` : sql.empty()}
+      union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
+        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed'
+          ${staff ? sql`and r.requested_by = ${staff}` : sql.empty()})
+        ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-      select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s where id in ${all}
-      union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
-        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
-        where sale_id in ${all}
+      ${candidates}
       order by at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
         saleIds: idSet(rows.map((row) => row.sale_id)),
-        refunds: sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: ["id", "sale_id", "refund_id", "amount_cents"],
-      })} select r.id from transactions r where ${listedFor(found, amountMatch)}`,
+        refunds: paid ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
+        columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
+      })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
     const listed = new Set(shown.map((row) => row.id));
     kept.push(...rows.filter((row) => listed.has(row.id)));
     if (rows.length < FOUND_BATCH) break;
   }
-  if (kept.length <= MOST_FOUND) return undefined;
   const newest = kept.slice(0, MOST_FOUND);
   return {
+    more: kept.length > MOST_FOUND,
     saleIds: idSet([...newest.map((row) => row.sale_id), ...exact]),
     kept: sql`(r.id in ${idSet(newest.map((row) => row.id))} or r.sale_id in ${idSet(exact)})`,
   };
@@ -483,10 +512,9 @@ async function tipHistory(tx: Transaction, ids: string[]) {
  * correction and stand at zero. */
 async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
   if (saleIds.length === 0) return new Set();
-  // With no correction the sum is NULL, so a free receipt is not cancelled.
   const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
     where s.id in ${idSet(saleIds)}
-      and s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`);
+      and ${cancelledSale}`);
   return new Set(rows.map((row) => row.id));
 }
 
@@ -517,8 +545,15 @@ export async function readMixedTransactions<
   now: Date,
   open: T[],
 ): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
-  const byPayment = query.type === "all";
-  if (byPayment) {
+  const byPayment =
+    query.type === "all" ||
+    query.type === "bills" ||
+    query.type === "paid" ||
+    query.type === "cancelled" ||
+    query.type === "deferred";
+  const newestFirst = query.type !== undefined;
+  const mixed = query.type === "all" || query.type === "bills";
+  if (query.type === "all") {
     query = { ...query };
     delete query.type;
   }
@@ -529,9 +564,22 @@ export async function readMixedTransactions<
   const overpaid = query.type === "overpaid";
   const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
   const newest =
-    found === undefined || dates !== null || query.type !== undefined || query.staffId !== undefined
-      ? undefined
-      : await newestFound(tx, found, amountMatch, byPayment, inZones);
+    (mixed || query.type === "paid") && dates === null && (found || !query.q)
+      ? await newestFound(
+          tx,
+          found,
+          amountMatch,
+          byPayment,
+          inZones,
+          filtered(query, dates, clock),
+          query,
+        )
+      : found === undefined ||
+          dates !== null ||
+          query.type !== undefined ||
+          query.staffId !== undefined
+        ? undefined
+        : await newestFound(tx, found, amountMatch, byPayment, inZones);
   const words =
     found !== undefined
       ? found.rank
@@ -584,7 +632,7 @@ export async function readMixedTransactions<
   )`
       : sql``;
   const exact =
-    !byPayment || !query.q
+    !newestFirst || !query.q
       ? sql`0`
       : found
         ? sql`r.sale_id in ${idSet(found.exact)}`
@@ -614,7 +662,7 @@ export async function readMixedTransactions<
       select r.id, r.kind, r.sale_id, r.issued_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
       from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
-      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${byPayment ? sql`1 - m.exact_number` : rank} as search_rank
+      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${newestFirst ? sql`1 - m.exact_number` : rank} as search_rank
       from matched m where ${rank} is not null
       and (m.kind <> 'sale' or not exists(select 1 from live where sale=m.sale_id))
       union all select key, 'live', i, at, null, rank from live)
@@ -687,7 +735,7 @@ export async function readMixedTransactions<
   return {
     rows: keys.map((key) => (key.kind === "live" ? open[key.saleId]! : projected[index++]!)),
     total: counted[0]!.total,
-    ...(newest === undefined ? {} : { more: true as const }),
+    ...(newest?.more ? { more: true as const } : {}),
     page: query.page,
     pageSize: 50,
     dates,

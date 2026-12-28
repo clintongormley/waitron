@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
 import { DROPDOWN_ICONS } from "@waitron/ui/src/components/wt-combobox.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import {
   billOptions,
   billRow,
@@ -23,7 +23,7 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "open bills and refunds, sales, the Days, Staff and Kind sheets, empty and error in %s",
+    "open bills and refunds, sales, the Days, Staff, Kind and Status sheets, empty and error in %s",
     async (language) => {
       setLocale(language);
       await page.viewport(390, 844);
@@ -102,7 +102,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
       await expectNoA11yViolations(host);
       expect(el.shadowRoot!.querySelector("[data-list-more]")).not.toBeNull();
-      for (const name of ["staff", "kind"]) await openAndCheck(name);
+      for (const name of ["staff", "kind", "status"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>
         expect(dateFilter().shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),
@@ -171,9 +171,6 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       await userEvent.fill(field.shadowRoot!.querySelector("input")!, "80.52");
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelectorAll("button[data-transaction] .hl")).toHaveLength(2),
-      );
-      expect(el.shadowRoot!.querySelector("[data-order-label]")!.textContent).toBe(
-        t("find_page.amount_match"),
       );
       await expectNoA11yViolations(host);
     },

@@ -330,14 +330,16 @@ If **Venue** loses the box connection, choose **Try again** to reload the affect
 
 Tap **Bills** in the bottom bar.
 
-**Open** shows bills from any day, newest first. Tap a table, a parked order, a counter order
+Tap **Open** and choose **Paid** to find settled bills, or **Ready to hand over** for counter orders.
+To see refunds, tap **Bills** beside the status and choose **Refunds**.
+
+By default, **Open** shows bills from any day, newest first. If you choose a date first, **Open** keeps it. Tap a table, a parked order, a counter order
 waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type
 in the search field at the top. You can look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
 last four digits of a card or an amount, such as 80.52. The name and phone on a booking work too.
 
-When you type, it looks at every date, and the button under the search reads **Any date**. To look at
-certain days only, choose them from that button, or choose **From / To** and enter both dates. Your
-choice stays when you type.
+Bills starts on **Any date**. To narrow the search, tap that button and choose a period, or choose
+**From / To** and enter both dates. Your dates stay selected when you type or switch to **Overpaid**.
 
 A number finds the order, receipt or invoice with exactly that number first. If you type two digits or
 more, it also finds longer numbers that start with them: 118 finds order 1187.
@@ -353,8 +355,8 @@ name and enters their PIN. If the payment went through and the receipt still nee
 go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
 check how much the guest still owes before taking payment.
 
-To find money paid over the bill total, tap the kind button and choose **Overpaid**.
-This searches all dates. Open the **Tip** row to see who kept it and when.
+To find money paid over the bill total, under **Bills**, tap the status button and choose **Overpaid**.
+Open the **Tip** row to see who kept it and when.
 Choose **Refund** to see where the money can go. To refund less, type a smaller amount in **Amount to refund**.
 When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.
 If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash or up to €2 to the card.

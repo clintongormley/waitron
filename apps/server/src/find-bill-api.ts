@@ -124,7 +124,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
         const now = deps.clock.now().instant;
         const page =
-          query.type === "open" || query.type === "all"
+          query.type === "open" || query.type === "all" || query.type === "bills"
             ? await readOpenPage(
                 tx,
                 deps.cfg,

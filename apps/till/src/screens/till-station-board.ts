@@ -2,7 +2,7 @@ import { dishChanged } from "./kitchen-undo.js";
 import { codeMessage } from "../i18n/codes.js";
 import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
 import { ref } from "lit/directives/ref.js";
-import { markOverflow } from "../widgets/edge-fade.js";
+import { chipFade, markOverflow } from "@waitron/ui/src/edge-fade.js";
 import { repeat } from "lit/directives/repeat.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -51,18 +51,6 @@ export interface StationBoardHost {
   relatedStations?: ReadonlyMap<string, StationColour | undefined>;
 }
 
-export function stationChipFade() {
-  let observer: ResizeObserver | undefined;
-  return (content?: Element) => {
-    observer?.disconnect();
-    if (!content) return;
-    const row = content.parentElement!;
-    observer = new ResizeObserver(() => markOverflow(row));
-    observer.observe(row);
-    observer.observe(content);
-  };
-}
-
 export type ChipError = string | { id: string; open: boolean; panel: TemplateResult };
 
 export function currentChipError(error: ChipError | undefined, stations: DeviceStation[]) {
@@ -75,7 +63,7 @@ export function currentChipError(error: ChipError | undefined, stations: DeviceS
 }
 
 interface DeviceBoardHost extends StationBoardHost {
-  chipFade: ReturnType<typeof stationChipFade>;
+  chipFade: ReturnType<typeof chipFade>;
   chipError?: ChipError;
   reportChipError?(notice?: ChipError): void;
   api: TillApi;

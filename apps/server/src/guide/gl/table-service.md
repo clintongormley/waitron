@@ -370,16 +370,19 @@ axustes afectados.
 
 Toca **Contas** na barra inferior.
 
-**Abertas** amosa primeiro as contas máis recentes, sen límite de data. Toca unha mesa,
+Toca **Abertas** e escolle **Pagadas** para buscar contas cobradas ou **Listas para entregar** para ver pedidos de mostrador.
+Para ver as devolucións, toca **Contas** a carón do estado e escolle **Devolucións**.
+
+Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
 tarxeta ou un importe, por exemplo 80,52. Tamén serven o nome e o teléfono dunha reserva.
 
-Cando escribes, búscase en todas as datas e no botón baixo o campo de busca aparece **Calquera data**. Para
-buscar só nuns días concretos, escólleos con ese botón ou escolle **Desde / Ata** e introduce as dúas datas.
-A túa escolla mantense cando escribes.
+Ao principio búscase en todas as datas. Para acoutar a busca, toca **Datas** e escolle un período
+ou escolle **Desde / Ata** e introduce as dúas datas. As datas mantéñense cando escribes ou escolles
+**Pago de máis**.
 
 Un número atopa primeiro o pedido, o tícket ou a factura con ese número exacto. Se escribes dous díxitos ou
 máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedido 1187.
@@ -396,7 +399,7 @@ o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **
 imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
 pagar ao cliente antes de cobrar.
 
-Para atopar os importes pagados de máis, toca o botón de tipo e escolle **Pago de máis**. A busca abrangue todas as datas. Abre a fila **Propina** para ver quen
+Para atopar os importes pagados de máis, en **Contas**, toca o botón de estado e escolle **Pago de máis**. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos. Para devolver menos, introduce un importe menor en **Importe que se devolve**.
 Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
 Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver ata 5 € en

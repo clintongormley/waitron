@@ -1,3 +1,4 @@
+import { printed, payInCash, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -21,6 +22,7 @@ import { endSessionsNotAdmitted } from "./device.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import {
   collect,
+  contribute,
   departed,
   parked,
   parkedBy,
@@ -66,11 +68,155 @@ type Options = {
 };
 
 describe("Find a bill list routes", () => {
+  it("narrows Open before counting and paging, including a reopened parked order in both states", async () => {
+    const original = await placedIssuedBill(venue, TORTE);
+    const reopened = await parked(venue, TORTE);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ reopenedFrom: original })
+        .where(eq(workingOrders.id, reopened)),
+    );
+    for (let n = 0; n < 50; n++) await parked(venue, "Small beer");
+    const open = "/api/transactions?type=open&status=";
+    expect.soft(await get(open + "parked&page=1")).toMatchObject({
+      status: 200,
+      json: { total: 51, rows: [{ bill: { state: "held" } }] },
+    });
+    expect(await get("/api/transactions?type=open&preset=yesterday")).toMatchObject({
+      status: 200,
+      json: { total: 0, rows: [] },
+    });
+    expect(await get(open + "parked&preset=yesterday")).toMatchObject({
+      status: 200,
+      json: { total: 0, rows: [] },
+    });
+    expect(await get(open + "reopened&preset=today")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: reopened } }] },
+    });
+  });
+
+  it("moves a paid table bill from Paid to Reopened while it is open for changes", async () => {
+    venue.db
+      .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where id = ${await profileId()}`);
+    const { tabId } = await printed(venue, await seatedWith(venue, TORTE));
+    await payInCash(venue, tabId, "18.00");
+    const paid = "/api/transactions?type=paid&preset=any";
+    expect(await get(paid)).toMatchObject({ status: 200, json: { total: 1 } });
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    expect.soft(await get(paid)).toMatchObject({ status: 200, json: { total: 0 } });
+    expect(await get("/api/transactions?type=open&status=to-pay")).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    expect(await get("/api/transactions?type=open&status=reopened")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: tabId } }] },
+    });
+  });
+
+  it("moves only sent counter orders from Preparing to Ready until handover", async () => {
+    await parked(venue, TORTE);
+    await seatedWith(venue, TORTE);
+    const id = await placedIssuedBill(venue, "Croquettes");
+    const list = (state: string) => get("/api/transactions?type=open&status=" + state);
+    const found = { status: 200, json: { total: 1, rows: [{ bill: { workingOrderId: id } }] } };
+    const empty = { status: 200, json: { total: 0, rows: [] } };
+    expect(await list("preparing")).toMatchObject(found);
+    expect(await list("ready")).toMatchObject(empty);
+    venue.db.run(sql`update ticket_items set state = 'ready' where working_order_line_id in
+      (select id from working_order_lines where working_order_id = ${id})`);
+    expect(await list("preparing")).toMatchObject(empty);
+    expect(await list("ready")).toMatchObject(found);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ collectedAt: new Date().toISOString() })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect(await list("ready")).toMatchObject(empty);
+    expect(await list("preparing")).toMatchObject(empty);
+  });
+
+  it("includes a sent counter dish on an open order even before placement", async () => {
+    const id = await parked(venue, TORTE);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ sentAt: new Date().toISOString() })
+        .where(eq(workingOrderLines.workingOrderId, id)),
+    );
+    expect.soft(await get("/api/transactions?type=open&status=parked")).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    expect(await get("/api/transactions?type=open&status=ready")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: id, orderStatus: "open" } }] },
+    });
+  });
+
+  it("To pay includes requests, part payments, departures and unpaid invoices only", async () => {
+    const left = await departed(venue, TORTE);
+    const table = await seatedWith(venue, TORTE);
+    const part = await parked(venue, TORTE);
+    await contribute(venue, part, "4.00");
+    expect((await get("/api/transactions?type=open&status=parked")).json).toMatchObject({
+      total: 1,
+      rows: [{ bill: { workingOrderId: part, state: "part-paid" } }],
+    });
+    const invoice = await placedIssuedBill(venue, TORTE);
+    const paid = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, paid, "18.00")).status).toBe(200);
+    await parked(venue, TORTE);
+    const url = "/api/transactions?type=open&status=to-pay";
+    expect(await get(url)).toMatchObject({ status: 200, json: { total: 3 } });
+    const request = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/parties/${table.partyId}/bill-request`,
+      {
+        requested: true,
+        expectedPartyRevision: table.revision,
+        submissionId: randomUUID(),
+      },
+    );
+    expect(request.status).toBe(200);
+    expect((await get(url)).json).toMatchObject({
+      total: 4,
+      rows: expect.arrayContaining(
+        [left.tabId, table.tabId, part, invoice].map((workingOrderId) =>
+          expect.objectContaining({ bill: expect.objectContaining({ workingOrderId }) }),
+        ),
+      ),
+    });
+  });
+
   it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {
     const { tabId } = await departed(venue, TORTE);
     const other = await parkedBy(venue, venue.adminId, "Small beer");
+    const reading = { ...venue.clock.now(), instant: new Date(Date.now() + 3 * 86_400_000) };
+    const later = venue.appAt({ ...venue.clock, now: () => reading });
     const date = "preset=custom&from=2027-01-03&to=2027-01-03";
-    const own = await get("/api/transactions?type=open&" + date + "&staffId=" + venue.operatorId);
+    expect(await get("/api/transactions?type=open&" + date)).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    expect(
+      await send(later, venue.cookie, "GET", "/api/transactions?type=open&preset=today"),
+    ).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    const own = await send(
+      later,
+      venue.cookie,
+      "GET",
+      "/api/transactions?type=open&staffId=" + venue.operatorId,
+    );
     expect(own.status).toBe(200);
     const debt = { workingOrderId: tabId, collectionStatus: "left_without_paying" };
     expect(own.json).toMatchObject({ total: 1, rows: [{ bill: debt }] });

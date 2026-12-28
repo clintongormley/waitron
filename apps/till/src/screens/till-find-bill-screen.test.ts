@@ -91,6 +91,8 @@ async function ready(el: Screen) {
 }
 const topBar = (el: Screen) =>
   el.shadowRoot!.querySelector<HTMLElement & { heading: string; subtitle: string }>("wt-top-bar")!;
+const resultCount = (el: Screen) =>
+  el.shadowRoot!.querySelector("[data-result-count]")?.textContent?.trim() ?? "";
 const searchField = (el: Screen) =>
   el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
 async function type(el: Screen, value: string) {
@@ -159,7 +161,8 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows Bills and its date choices in %s", a
   const todayRow = dates.querySelector('[data-choice="today"]')!;
   expect(rowLabel(todayRow)).toBe(today);
   await userEvent.click(todayRow);
-  await pick(el, "kind", "corrective");
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "corrective");
   expect(topBar(el).subtitle).toBe("");
 });
 
@@ -234,7 +237,9 @@ it.each([
   vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
   const { el } = await mount(answering([transactionRow({ issuedAt })]));
   await ready(el);
-  expect(words(row(el).querySelector("[data-time]"))).toBe(time);
+  expect(linesOf(row(el).querySelector("[data-time]")!)).toEqual(
+    time === "22:58" ? [time] : [time, "22:58"],
+  );
 });
 it("debounces typed search once, preserves its trailing space and shows only that answer", async () => {
   const source = findBillApi(async (url) =>
@@ -263,7 +268,8 @@ it("debounces typed search once, preserves its trailing space and shows only tha
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   expect(requests(fetcher)[1]!.searchParams.get("q")).toBe("0091 ");
   await vi.waitFor(() => expect(shown(el).map((b) => b.dataset.transaction)).toEqual(["sale-9"]));
-  expect(topBar(el).subtitle).toBe("1 found");
+  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("1 found");
 });
 it("counts a search only once its own answer arrives, never while it waits or after it fails", async () => {
   const waiting: { resolve: (response: Response) => void }[] = [];
@@ -276,16 +282,16 @@ it("counts a search only once its own answer arrives, never while it waits or af
   });
   const { el } = await mount(source);
   await ready(el);
-  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("");
   await type(el, "fish");
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("");
   await vi.waitFor(() => expect(waiting).toHaveLength(1));
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("");
   waiting[0]!.resolve(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
-  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("");
   await userEvent.click(
     el.shadowRoot!.querySelector<HTMLElement>("[data-list-error] [data-first-read-retry]")!,
   );
@@ -293,7 +299,7 @@ it("counts a search only once its own answer arrives, never while it waits or af
   waiting[1]!.resolve(
     json({ ...listPage([transactionRow({ transactionId: "sale-9" })], 2), dates: resolvedDates }),
   );
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("2 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("2 found"));
 });
 it("keeps Held grey and draws a hollow dashed ring for clearing", async () => {
   await pageAt(390, 844);
@@ -328,6 +334,7 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
           ...heldSummary,
           unplaced: true,
           sentAt: heldSummary.openedAt,
+          readyAt: new Date(Date.now() - 150_000).toISOString(),
           items: [{ name: "Coffee", quantity: "1" }],
         },
       ],
@@ -341,7 +348,7 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
     .soft(getComputedStyle(buttons[1]!.querySelector(".detail")!).textOverflow)
     .toBe("ellipsis");
   expect(words(buttons[1])).toContain("Coffee");
-  expect(words(buttons[1])).toContain(t("counter.floor_ready"));
+  expect(words(buttons[1])).toContain(t("counter.floor_ready") + " 2 min ago");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   buttons[1]!.click();
@@ -350,6 +357,29 @@ it("shows the floor job and the counter dishes, and opens a ready order for hand
     zoneId: "zone-1",
     ready: true,
   });
+});
+
+it("marks late and forgotten counter orders by time since sending", async () => {
+  const now = Date.now();
+  const orders = [now + 60_000, now - 60_000].map((forgottenAt, index) => ({
+    ...heldSummary,
+    id: String(index),
+    counts: { ...heldSummary.counts, waiting: 1 },
+    sentAt: new Date(now - 750_000).toISOString(),
+    preparationTiming: { overdueAt: now - 120_000, forgottenAt },
+  }));
+  const rows = orders.map(({ id }, index) =>
+    billRow({ workingOrderId: id, orderStatus: index === 0 ? "open" : "placed", tables: [] }),
+  );
+  const { el } = await mount(findBillApi(async () => json(openPage(rows))));
+  Object.assign(el, { snapshot: { tables: [], orders } });
+  const [late, forgotten] = await ready(el);
+  expect.soft(late!.querySelector('[data-mark="overdue"]')?.textContent).toBe("Late 12 min");
+  expect
+    .soft(forgotten!.querySelector('[data-mark="forgotten"]')?.textContent)
+    .toBe("Forgotten 12 min");
+  for (const order of [late, forgotten])
+    expect.soft(getComputedStyle(order!.querySelector("[data-mark]")!).fontWeight).toBe("600");
 });
 
 it("labels single counter orders in Spanish", async () => {
@@ -461,12 +491,63 @@ it("starts with open bills without reading history and switches on typing and cl
   await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
 });
 
+it("keeps Ready while searching and drops its status when leaving Bills", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  expect(words(sheetOf(el, "kind")!.querySelector('[slot="trigger"]'))).toBe("Bills");
+  await pick(el, "status", "ready");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "open", status: "ready" });
+  expect(resultCount(el)).toBe("1 found");
+  await type(el, "T3");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "T3", type: "open", status: "ready" }));
+  await choose(el, "yesterday");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "open", status: "ready", preset: "yesterday" });
+  await pick(el, "kind", "any");
+  await ready(el);
+  expect(sheetOf(el, "status")).toBeNull();
+  expect(last().type).toBe("all");
+  expect(last().status).toBeUndefined();
+  await pick(el, "kind", "bills");
+  await ready(el);
+  expect(last().type).toBe("bills");
+  expect(words(sheetOf(el, "status")!.querySelector('[slot="trigger"]'))).toBe("Any status");
+  await pick(el, "status", "paid");
+  await type(el, "");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "", type: "paid" }));
+});
+
+it("choosing Open keeps Yesterday until Any date is selected", async () => {
+  const { el, fetcher } = await mount(answering([]));
+  const empty = () =>
+    vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-empty]")).not.toBeNull());
+  await empty();
+  await pick(el, "status", "paid");
+  await choose(el, "yesterday");
+  await empty();
+  await pick(el, "status", "open");
+  await empty();
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  expect(last()).toMatchObject({ type: "open", preset: "yesterday" });
+  expect(dateChip(el)).toBe("Yesterday");
+  expect.soft(words(el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results");
+  await choose(el, "any");
+  await empty();
+  expect(last()).toMatchObject({ type: "open", preset: "any" });
+  await type(el, "1187");
+  await vi.waitFor(() => expect(last().q).toBe("1187"));
+  expect(last().type).toBe("all");
+});
+
 it("narrows typed words to Open until a date is chosen", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
   await type(el, "T3");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
-  await pick(el, "kind", "open");
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "open");
   await ready(el);
   const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
   expect(last()).toMatchObject({ q: "T3", type: "open" });
@@ -487,7 +568,7 @@ it("switches from Open on a date choice and keeps a chosen kind when clearing", 
   await pick(el, "kind", "refund");
   await ready(el);
   await type(el, "4242");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   await type(el, "");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(6));
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("refund");
@@ -503,11 +584,11 @@ it("names the editable Bills search and its clear action in Basque", async () =>
   expect(field.getAttribute("clear-label")).toBe(t("menu.clear_search", "eu-ES"));
 });
 
-it("opens on open bills, newest first, under a top bar and a search band", async () => {
+it("opens on open bills under a top bar and a search band", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   expect(requests(fetcher).map((url) => Object.fromEntries(url.searchParams))).toEqual([
-    { q: "", page: "0", preset: "today", type: "open" },
+    { q: "", page: "0", preset: "any", type: "open" },
   ]);
   expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   expect(el.shadowRoot!.querySelector("h1")).toBeNull();
@@ -524,14 +605,14 @@ it("opens on open bills, newest first, under a top bar and a search band", async
   expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
+  expect(headings(el)).toEqual([]);
 });
 it.each([
-  ["yesterday", "Yesterday", "Paid yesterday"],
-  ["business-day", "This business day", "Paid this business day"],
-  ["last-7-days", "Last 7 days", "Paid in the last 7 days"],
-  ["this-month", "This month", "Paid this month"],
-])("the Days sheet's %s reads the list again once", async (preset, chip, subtitle) => {
+  ["yesterday", "Yesterday"],
+  ["business-day", "This business day"],
+  ["last-7-days", "Last 7 days"],
+  ["this-month", "This month"],
+])("the Days sheet's %s reads the list again once", async (preset, chip) => {
   const { el, fetcher } = await mount();
   await ready(el);
   await choose(el, preset);
@@ -539,7 +620,12 @@ it.each([
   await ready(el);
   expect(requests(fetcher)[1]!.searchParams.get("preset")).toBe(preset);
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe(chip);
-  expect(topBar(el).subtitle).toBe(subtitle);
+  expect(topBar(el).subtitle).toBe("");
+  expect(resultCount(el)).toBe("51 found");
+  const count = el.shadowRoot!.querySelector("[data-result-count]")!.getBoundingClientRect();
+  expect(count.height).toBe(44);
+  expect(count.top).toBeGreaterThanOrEqual(dateFilter(el).getBoundingClientRect().bottom);
+  expect(count.bottom).toBeLessThanOrEqual(shown(el)[0]!.getBoundingClientRect().top);
   expect(menuOpen(daysMenu(el))).toBe(false);
   const rows = [...daysMenu(el).querySelectorAll<HTMLElement>("[data-choice]")];
   expect(rows.map((r) => r.dataset.choice)).toEqual([
@@ -728,6 +814,32 @@ async function checkTipReversal(
   await vi.waitFor(() => expect(sheet()).toBeNull());
 }
 
+it("starts history on Any date and keeps a chosen day when switching to Overpaid", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "kind", "refund");
+  await ready(el);
+  expect.soft(dateChip(el)).toBe("Any date");
+  expect.soft(presetsAsked(fetcher).at(-1)).toBe("any");
+  await choose(el, "yesterday");
+  await ready(el);
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "overpaid");
+  await ready(el);
+  expect(dateChip(el)).toBe("Yesterday");
+  expect(presetsAsked(fetcher).at(-1)).toBe("yesterday");
+});
+
+it("typing under Overpaid keeps Any date even without the word index", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "status", "overpaid");
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
+  expect(presetsAsked(fetcher).at(-1)).toBe("any");
+});
+
 it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
   const tip = transactionRow({
     transactionId: "tip:empty",
@@ -755,7 +867,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
     ),
   );
   await ready(el);
-  const menu = await openSheet(el, "kind");
+  const menu = await openSheet(el, "status");
   const option = menu.querySelector<HTMLElement>('[data-choice="overpaid"]');
   expect(option).not.toBeNull();
   expect(rowLabel(option!)).toBe("Overpaid");
@@ -774,10 +886,10 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
   expect(requests(fetcher)[3]!.searchParams.get("preset")).toBe("yesterday");
 });
 
-it("shows Issued for a custom period and leaves Today on the date button", async () => {
+it("shows the custom period and Today on the date button for corrections", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
-  await pick(el, "kind", "corrective");
+  await pick(el, "status", "corrective");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
   expect(topBar(el).subtitle).toBe("");
@@ -792,18 +904,16 @@ it("shows Issued for a custom period and leaves Today on the date button", async
       .dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
-  await vi.waitFor(() =>
-    expect(topBar(el).subtitle).toBe("Issued 25\u00a0– 26\u00a0Oct\u00a02026"),
-  );
+  await vi.waitFor(() => expect(dateChip(el)).toBe("25 – 26 Oct 2026"));
   await choose(el, "today");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
+  await vi.waitFor(() => expect(dateChip(el)).toBe("Today"));
   await pick(el, "kind", "any");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(""));
+  await vi.waitFor(() => expect(dateChip(el)).toBe("Today"));
 });
 it.each([
-  ["en-GB", "Refunded 25\u00a0– 26\u00a0Oct\u00a02026"],
-  ["es-ES", "Devueltas 25\u201326\u00a0oct\u00a02026"],
-] as const)("in %s, refunds show only a custom period under the title", async (language, range) => {
+  ["en-GB", "25 – 26 Oct 2026"],
+  ["es-ES", "25–26 oct 2026"],
+] as const)("in %s, refunds show the custom period on the date button", async (language, range) => {
   const { el, fetcher } = await mount();
   setLocale(language);
   await ready(el);
@@ -822,7 +932,7 @@ it.each([
       .dispatchEvent(
         new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
       );
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(range));
+  await vi.waitFor(() => expect(dateChip(el)).toBe(range));
 });
 it("a row opens on a click only while the screen is active and not busy", async () => {
   const { el } = await mount();
@@ -884,14 +994,14 @@ it("custom dates show one field error and never query until a valid range is cho
     to: "2026-10-26",
     page: "0",
   });
-  expect(topBar(el).subtitle).toBe("Paid 25\u00a0– 26\u00a0Oct\u00a02026");
+  expect(topBar(el).subtitle).toBe("");
   await dateFilter(el).updateComplete;
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25 – 26 Oct 2026");
 
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("Pagadas 25–26\u00a0oct\u00a02026");
+  expect(topBar(el).subtitle).toBe("");
   await dateFilter(el).updateComplete;
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("25–26 oct 2026");
 });
@@ -928,6 +1038,8 @@ it("an error keeps the search and Days chip and Retry reads the same days again"
 it.each([390, 1280])(
   "a tapped row at %i emits the exact transaction with its place, time and staff once",
   async (width) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
     const previous = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 844);
     try {
@@ -935,10 +1047,8 @@ it.each([390, 1280])(
       await ready(el);
       const opened: unknown[] = [];
       host.addEventListener("find-transaction-open", (e) => opened.push((e as CustomEvent).detail));
-      const time = row(el).querySelector("[data-time]")!.textContent;
-      const place = row(el).querySelector("[data-place]")!.textContent;
       await userEvent.click(row(el));
-      expect(opened).toEqual([{ row: transactionRow(), found: `${place} · ${time} · Alex` }]);
+      expect(opened).toEqual([{ row: transactionRow(), found: "T3 · Yesterday · Alex" }]);
     } finally {
       await page.viewport(previous.width, previous.height);
     }
@@ -1163,6 +1273,8 @@ it("draws each part of a card sale's row", async () => {
   expect(sale.querySelector("[data-amount] .hl")).toBeNull();
 });
 it("sets a row's time on its first line beside the place, shows its label as a status badge and draws a 16 px Days chevron, as the frame does", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-15T21:30:00Z"));
   const { el } = await mount(answering([transactionRow({ type: "full-invoice" })]));
   await ready(el);
   const sale = row(el);
@@ -1225,7 +1337,7 @@ it.each([
   [320, ["A-0CNNY/", "9007199254740993"], "2026-10-15T21:30:00.000Z"],
   [320, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
   [390, ["A-0CNNY/9007199254740993"], "2026-10-15T21:30:00.000Z"],
-  [390, ["A-0CNNY/", "9007199254740993"], "2026-10-17T21:30:00.000Z"],
+  [390, ["A-0CNNY/9007199254740993"], "2026-10-17T21:30:00.000Z"],
 ])(
   "at %i px in Spanish, a long receipt number breaks only after its series' slash, as %j, and never overlaps a row's place, amount, label or way paid, on a list from 15 October read at %s",
   async (width, numberLines, now) => {
@@ -1975,10 +2087,9 @@ it("sets the amount alone on a lifted background when the row matched by its amo
   probe.remove();
 });
 it.each([
-  ["", [null], "Newest first"],
-  ["Ana", [null, "amount"], "Newest first"],
-  ["80.52", ["amount", null], "Matching the amount"],
-] as const)("with %j typed, heads the rows %s", async (search, matches, heading) => {
+  ["Ana", [null, "amount"]],
+  ["80.52", ["amount", null]],
+] as const)("shows matches for %j without a sort heading", async (search, matches) => {
   const { el, fetcher } = await mount(
     answering(
       matches.map((amountMatch, index) =>
@@ -1987,14 +2098,13 @@ it.each([
     ),
   );
   await ready(el);
-  if (search) {
-    await type(el, search);
-    await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
-    await ready(el);
-  }
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe(heading);
+  await type(el, search);
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(shownIds(el)).toEqual(["sale-0", "sale-1"]);
+  expect(headings(el)).toEqual([]);
 });
-it("says Best match first when a number typed puts an older sale above a newer one", async () => {
+it("keeps an older number match first without a sort heading", async () => {
   const { el, fetcher } = await mount(
     answering([
       transactionRow({ transactionId: "yesterday", issuedAt: "2026-10-14T20:58:00.000Z" }),
@@ -2005,7 +2115,8 @@ it("says Best match first when a number typed puts an older sale above a newer o
   await type(el, "1187");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
-  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Best match first");
+  expect(shownIds(el)).toEqual(["yesterday", "today"]);
+  expect(headings(el)).toEqual([]);
 });
 const dateChip = (el: Screen) => words(daysMenu(el).querySelector('[slot="trigger"]'));
 const anyDateWithWords = (more?: true) =>
@@ -2028,23 +2139,23 @@ it("typing looks at any date, and clearing goes back to Open", async () => {
   await ready(el);
   expect(dateChip(el)).toBe("Any date");
   await type(el, "marta");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   const checked = daysMenu(el).querySelectorAll<HTMLElement>('[data-choice][aria-checked="true"]');
   expect([...checked].map((choice) => choice.dataset.choice)).toEqual(["any"]);
-  expect(topBar(el).subtitle).toBe("1 found");
+  expect(resultCount(el)).toBe("1 found");
   await type(el, "");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
   await ready(el);
   expect(dateChip(el)).toBe("Any date");
-  expect(topBar(el).subtitle).toBe("");
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]);
+  expect(resultCount(el)).toBe("");
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "any"]);
 });
 it("the chip says Today while the box answers for Today only", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]);
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen"]);
   expect(dateChip(el)).toBe("Today");
   await choose(el, "any");
   await ready(el);
@@ -2061,7 +2172,7 @@ it.each([
   await choose(el, preset);
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   expect(presetsAsked(fetcher).at(-1)).toBe(preset);
   expect(presetsAsked(fetcher)).not.toContain("unchosen");
   expect(dateChip(el)).toBe(chip);
@@ -2070,9 +2181,9 @@ it("chooses Today over the any date that typed words brought", async () => {
   const { el, fetcher } = await mount(anyDateWithWords());
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   await choose(el, "today");
-  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]));
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
 });
 it.each([
@@ -2083,7 +2194,7 @@ it.each([
   const { el } = await mount(anyDateWithWords(true), language);
   await ready(el);
   await type(el, "terrace");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe(count));
+  await vi.waitFor(() => expect(resultCount(el)).toBe(count));
 });
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "widens the date column only when another day is listed, in %s",
@@ -2114,17 +2225,22 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
       await ready(second.el);
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       for (const id of ["today", "yesterday", "year"]) {
-        expect(column(second.el, id)).toBe(88);
+        expect(column(second.el, id)).toBe(70);
         const time = row(second.el, id).querySelector("[data-time]")!;
         expect(brokenWords(time), id).toEqual([]);
-        // The Catalan month is written "de nov.", so only its year goes to a second line.
-        expect(linesOf(time), id).toHaveLength(id === "year" && language.startsWith("ca") ? 2 : 1);
-        for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(88);
+        const lines = linesOf(time);
+        expect(lines.at(-1), id).toBe(id === "year" ? "21:58" : "22:58");
+        expect(lines.length, id).toBe(id === "today" ? 1 : id === "year" ? 3 : 2);
+        for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(70);
       }
-      if (language.startsWith("ca"))
-        expect(row(second.el, "year").getBoundingClientRect().height).toBe(
-          row(second.el, "today").getBoundingClientRect().height,
-        );
+      const root = document.documentElement.style;
+      const previous = root.fontSize;
+      try {
+        root.fontSize = "130%";
+        expect(column(second.el, "yesterday")).toBeCloseTo(91, 1);
+      } finally {
+        root.fontSize = previous;
+      }
     } finally {
       document.fonts.delete(face);
       await resetPage();
@@ -2454,6 +2570,18 @@ async function leaveAndReturn(el: Screen, host: HTMLElement) {
   host.hidden = false;
   await el.updateComplete;
 }
+it("refreshes Bills at Any status while the list stays open", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "status", "any");
+  await ready(el);
+  const bills = () => requests(fetcher).filter((url) => url.searchParams.get("type") === "bills");
+  expect(bills()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(bills().length).toBeGreaterThan(1));
+});
+
 it("refreshes both pages of Open and keeps the visible row when a new order arrives", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let rows = fiftyOne;
@@ -2487,20 +2615,20 @@ it("keeps a search's count while Show more waits and after Show more fails", asy
   const source = fiftyOneSource(() => new Promise<Response>((resolve) => (release = resolve)));
   const { el } = await mount(source);
   await type(el, "fish");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("51 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("51 found"));
   await userEvent.click(
     await vi.waitFor(() => el.shadowRoot!.querySelector<HTMLElement>("[data-list-more]")!),
   );
   await vi.waitFor(() => expect(release).toBeTypeOf("function"));
   await el.updateComplete;
-  expect(topBar(el).subtitle).toBe("51 found");
+  expect(resultCount(el)).toBe("51 found");
   release(json({ error: { code: "server.internal" } }, 500));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-error]")).not.toBeNull());
   expect(words(el.shadowRoot!.querySelector("[data-list-error] [role='alert']"))).toBe(
     "More results could not be loaded.",
   );
   expect(shown(el)).toHaveLength(50);
-  expect(topBar(el).subtitle).toBe("51 found");
+  expect(resultCount(el)).toBe("51 found");
 });
 it("a return from a sale opened after Show more brings that sale back into view, focused", async () => {
   const { el, host } = await openLastOfFiftyOne(fiftyOneSource());
@@ -2528,7 +2656,7 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
   const { el, host, fetcher } = await mount(source);
   host.style.blockSize = "600px";
   await type(el, "fish");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("51 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("51 found"));
   await showMore(el, 51);
   await userEvent.click(row(el, "sale-51"));
   row(el, "sale-20").scrollIntoView({ block: "start" });
@@ -2536,7 +2664,7 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
   expect(scrolled).toBeGreaterThan(500);
   const kept = () => {
     expect(shown(el)).toHaveLength(51);
-    expect(topBar(el).subtitle).toBe("51 found");
+    expect(resultCount(el)).toBe("51 found");
     expect(scrollerOf(el).scrollTop).toBe(scrolled);
   };
   const before = requests(fetcher).length;
@@ -2552,7 +2680,7 @@ it("readAgain keeps the rows, count, search and place in the list until every pa
   }
   await vi.waitFor(() => expect(shown(el)).toHaveLength(52));
   expect(shown(el)[0]!.dataset.transaction).toBe("sale-new");
-  expect(topBar(el).subtitle).toBe("52 found");
+  expect(resultCount(el)).toBe("52 found");
   await el.updateComplete;
   expect(placed(el, "sale-51").inView).toBe(false);
   expect(
@@ -2590,7 +2718,7 @@ it.each([
       }),
     );
     await type(el, "fish");
-    await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+    await vi.waitFor(() => expect(resultCount(el)).toBe("6 found"));
     await showMore(el, 3);
     again = true;
 
@@ -2606,7 +2734,7 @@ it.each([
         "More results could not be loaded.",
       );
     expect(shown(el).map((button) => button.dataset.transaction)).toEqual(retained);
-    expect(topBar(el).subtitle).toBe(subtitle);
+    expect(resultCount(el)).toBe(subtitle);
   },
 );
 it("shows shared shapes while waiting for the search options", async () => {
@@ -2697,7 +2825,7 @@ function rangedPages(ready: boolean) {
 async function searchRanged(el: Screen, fetcher: ReturnType<typeof findBillApi>["fetcher"]) {
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]));
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen"]));
   await ready(el);
 }
 it.each([
@@ -2710,7 +2838,7 @@ it.each([
   box.ready = !searchReady;
   await showMore(el, 2);
   await showMore(el, 3);
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", range, range]);
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", range, range]);
   expect(shownIds(el)).toEqual([`${range}-0`, `${range}-1`, `${range}-2`]);
   expect(dateChip(el)).toBe(chip);
 });
@@ -2729,7 +2857,7 @@ it("readAgain while Show more is reading a page reads that page again too", asyn
   const { box, held, ...source } = heldPages();
   const { el, fetcher } = await mount(source);
   await type(el, "fish");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("6 found"));
   await showMore(el, 4);
   const before = requests(fetcher).length;
   box.hold = true;
@@ -2744,14 +2872,14 @@ it("readAgain while Show more is reading a page reads that page again too", asyn
   await vi.waitFor(() =>
     expect(shownIds(el)).toEqual(["sale-0", "sale-1", "sale-2", "sale-3", "sale-4", "sale-5"]),
   );
-  expect(topBar(el).subtitle).toBe("7 found");
+  expect(resultCount(el)).toBe("7 found");
   expect(pagesAsked(fetcher, before)).toEqual(["2", "0", "1", "2"]);
 });
 it("Show more pressed while readAgain is reading adds its page only once every refreshed page has answered", async () => {
   const { box, held, ...source } = heldPages();
   const { el, fetcher } = await mount(source);
   await type(el, "fish");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("6 found"));
   await showMore(el, 4);
   const before = requests(fetcher).length;
   box.fresh = true;
@@ -2771,7 +2899,7 @@ it("Show more pressed while readAgain is reading adds its page only once every r
   await vi.waitFor(() =>
     expect(shownIds(el)).toEqual(["sale-0", "sale-1", "sale-2", "sale-3", "sale-4", "sale-5"]),
   );
-  expect(topBar(el).subtitle).toBe("7 found");
+  expect(resultCount(el)).toBe("7 found");
   expect(pagesAsked(fetcher, before)).toEqual(["0", "1", "2"]);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-list-more]")!.hasAttribute("loading")).toBe(false),
@@ -2779,7 +2907,7 @@ it("Show more pressed while readAgain is reading adds its page only once every r
 });
 async function failRereadOnSecondPage(el: Screen, box: ReturnType<typeof heldPages>["box"]) {
   await type(el, "fish");
-  await vi.waitFor(() => expect(topBar(el).subtitle).toBe("6 found"));
+  await vi.waitFor(() => expect(resultCount(el)).toBe("6 found"));
   await showMore(el, 4);
   await showMore(el, 6);
   box.fail = 1;
@@ -2899,11 +3027,25 @@ it.each(["a new search", "a new API context"])(
 it.each([
   ["staff", "staffId", "staff-2", ["Any staff", "Former worker"], "Former worker"],
   [
-    "kind",
+    "status",
     "type",
     "corrective",
-    ["Any kind", "Open", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
-    "Correction or credit",
+    [
+      "Any status",
+      "Open",
+      "Parked",
+      "Preparing",
+      "Ready to hand over",
+      "To pay",
+      "Reopened",
+      "Paid",
+      "Deferred payment",
+      "Full invoices",
+      "Corrections and credits",
+      "Overpaid",
+      "Cancelled",
+    ],
+    "Corrections",
   ],
 ])(
   "the %s chip's choice reads the list again once with it",
@@ -2911,12 +3053,12 @@ it.each([
     const { el, fetcher } = await mount();
     await ready(el);
     expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(
-      labels[chip === "kind" ? 1 : 0],
+      labels[chip === "staff" ? 0 : 1],
     );
     const rows = [...(await openSheet(el, chip)).querySelectorAll("[data-choice]")];
     expect(rows.map(rowLabel)).toEqual(labels);
     expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(
-      labels.map((_, index) => String(index === (chip === "kind" ? 1 : 0))),
+      labels.map((_, index) => String(index === (chip === "staff" ? 0 : 1))),
     );
     await userEvent.click(rows.find((r) => r.getAttribute("data-choice") === choice)!);
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
@@ -2924,7 +3066,7 @@ it.each([
     expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toEqual({
       q: "",
       page: "0",
-      preset: "today",
+      preset: "any",
       type: "open",
       [param]: choice,
     });
@@ -2934,7 +3076,7 @@ it.each([
     expect(requests(fetcher)).toHaveLength(2);
     await pick(el, chip, "any");
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
-    expect(requests(fetcher)[2]!.searchParams.get(param)).toBe(chip === "kind" ? "all" : null);
+    expect(requests(fetcher)[2]!.searchParams.get(param)).toBe(chip === "staff" ? null : "bills");
   },
 );
 it.each([
@@ -3053,9 +3195,10 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   const chipText = (name: string) => words(sheetOf(el, name)!.querySelector('[slot="trigger"]'));
   expect(chipText("staff")).toBe("Personal");
   const open = t("find_page.open", "es-ES");
-  expect(chipText("kind")).toBe(open);
+  expect(chipText("status")).toBe(open);
+  expect(chipText("kind")).toBe(t("floor.bills"));
   expect(sheetOf(el, "staff")!.getAttribute("label")).toBe("Personal, elegir la persona");
-  const label = t("find_page.kind_chip", "es-ES").replace("{kind}", open);
+  const label = t("find_page.kind_chip", "es-ES").replace("{kind}", t("floor.bills"));
   expect(sheetOf(el, "kind")!.getAttribute("label")).toBe(label);
   for (const [name, first] of [
     ["staff", "Cualquier persona"],
@@ -3066,11 +3209,26 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuOpen(sheet)).toBe(false));
   }
-  await pick(el, "kind", "sale");
-  await vi.waitFor(() => expect(chipText("kind")).toBe("Venta"));
-  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Venta, elegir el tipo");
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(chipText("kind")).toBe("Tipo"));
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Tipo, elegir el tipo");
   await pick(el, "staff", "staff-2");
   await vi.waitFor(() => expect(chipText("staff")).toBe("Former worker"));
+});
+
+it("keeps the room title and search insets on wide Bills", async () => {
+  await pageAt(1280, 844);
+  try {
+    const { el, host } = await mount();
+    host.style.setProperty("--wt-screen-edge", "24px");
+    await ready(el);
+    const heading = topBar(el).shadowRoot!.querySelector("h2")!;
+    const left = el.getBoundingClientRect().left;
+    expect.soft(heading.getBoundingClientRect().left - left).toBe(20);
+    expect(searchField(el).getBoundingClientRect().left - left).toBe(12);
+  } finally {
+    await resetPage();
+  }
 });
 
 it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async () => {
@@ -3083,7 +3241,9 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     await ready(el);
     await el.updateComplete;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const chips = ["days", "staff", "kind"].map((name) => sheetOf(el, name)!);
+    await pick(el, "status", "full-invoice");
+    await pick(el, "staff", "staff-2");
+    const chips = ["days", "staff", "kind", "status"].map((name) => sheetOf(el, name)!);
     const padding = chips.map(
       (chip) =>
         getComputedStyle(chip.shadowRoot!.querySelector('[part="trigger"]')!).paddingInlineStart,
@@ -3091,6 +3251,23 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     expect(new Set(padding).size).toBe(1);
     expect(getComputedStyle(chips[0]!).fontFamily).toBe(PHONE_FONT);
     expect(new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size).toBe(1);
+    await vi.waitFor(() =>
+      expect(chips[1]!.getBoundingClientRect().right).toBeLessThanOrEqual(390),
+    );
+    expect(chips[2]!.getBoundingClientRect().left).toBeLessThan(0);
+    chips[2]!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.focus();
+    await vi.waitFor(() =>
+      expect(chips[2]!.getBoundingClientRect().left).toBeGreaterThanOrEqual(0),
+    );
+    await choose(el, "custom");
+    const fields = dateFilter(el).shadowRoot!.querySelectorAll("wt-input");
+    expect(fields).toHaveLength(2);
+    for (const field of fields) {
+      const box = field.getBoundingClientRect();
+      expect(box.top).toBeGreaterThan(chips[0]!.getBoundingClientRect().bottom);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(390);
+    }
   } finally {
     document.fonts.delete(face);
     await resetPage();
@@ -4739,7 +4916,7 @@ it("lists bookings to come above the bills, under Coming up and Past, and counts
     ["Sat 9 Jan", "Marta Ruiz", "Booking · 21:00 · 1 guest"],
   ]);
   expect(headings(el)).toEqual(["Coming up", "Past"]);
-  expect(topBar(el).subtitle).toBe("3 found");
+  expect(resultCount(el)).toBe("3 found");
   expect(bookingRows(el)[1]!.getBoundingClientRect().bottom).toBeLessThan(
     row(el).getBoundingClientRect().top,
   );
@@ -4772,15 +4949,15 @@ it("shows bookings with no bill found, with neither a heading nor the empty mess
   expect(bookingRows(el)).toHaveLength(1);
   expect(headings(el)).toEqual([]);
   expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
-  expect(topBar(el).subtitle).toBe("1 found");
+  expect(resultCount(el)).toBe("1 found");
 });
 
-it("keeps Matching the amount over the bills when bookings are found too", async () => {
+it("keeps amount matches under Past when bookings are found too", async () => {
   const { el } = await searched(() => ({
     rows: [transactionRow({ amountMatch: "amount" })],
     upcoming: [upcomingBooking()],
   }));
-  expect(headings(el)).toEqual(["Coming up", "Matching the amount"]);
+  expect(headings(el)).toEqual(["Coming up", "Past"]);
 });
 
 it("keeps the bookings on Show more, and drops them with the next search", async () => {
@@ -4794,7 +4971,8 @@ it("keeps the bookings on Show more, and drops them with the next search", async
   await vi.waitFor(() => expect(shown(el)).toHaveLength(2));
   expect(bookingRows(el)).toHaveLength(1);
   await type(el, "ruiz");
-  await vi.waitFor(() => expect(headings(el)).toEqual(["Newest first"]));
+  await vi.waitFor(() => expect(shownIds(el)).toEqual(["sale-1"]));
+  expect(headings(el)).toEqual([]);
   expect(bookingRows(el)).toHaveLength(0);
 });
 
@@ -4833,7 +5011,10 @@ it("shows a saved sale in Basque with its venue date and amount", async () => {
   const sale = row(el);
   expect(words(sale.querySelector("[data-way]"))).toContain(t("find_page.card", "eu-ES"));
   expect(words(sale.querySelector("[data-way]"))).not.toContain(t("find_page.card", "en-GB"));
-  expect(words(sale.querySelector("[data-time]"))).toBe(formatRelativeDay(1, "eu-ES"));
+  expect(linesOf(sale.querySelector("[data-time]")!)).toEqual([
+    formatRelativeDay(1, "eu-ES"),
+    "00:30",
+  ]);
   expect(words(sale.querySelector("[data-amount]"))).toBe("43,50 €");
 });
 
@@ -4878,11 +5059,11 @@ it("keeps the active staff filter visible when Open no longer lists that person"
     findBillApi(async (url) => json(url.pathname.endsWith("options") ? billOptions : open)),
   );
   await ready(el);
-  await pick(el, "kind", "sale");
+  await pick(el, "status", "paid");
   await ready(el);
   await pick(el, "staff", "staff-2");
   await ready(el);
-  await pick(el, "kind", "open");
+  await pick(el, "status", "open");
   await ready(el);
   expect(words(sheetOf(el, "staff")!.querySelector('[slot="trigger"]'))).toBe("Former worker");
 });

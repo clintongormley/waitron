@@ -479,7 +479,7 @@ describe("with the list ready", () => {
 describe("with more than a thousand matches", () => {
   /** `count` receipts at a table named Terrace 1187, the first the newest; the two newest are in a
    * zone the counter's device may not see. */
-  async function terrace(count: number) {
+  async function terrace(count: number, oldestSettledAt = OLD) {
     const [{ orderId, saleId }] = [await receipt({ label: "Terrace 1187", zoneId: venue.zoneId })];
     const made = await inTx(venue, async (tx) => {
       const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, orderId));
@@ -501,10 +501,9 @@ describe("with more than a thousand matches", () => {
           // Two at a time share their moment, so that a page must also keep to one order of ids.
           issuedAt: new Date(Date.parse(OLD) - (1 + Math.floor(i / 2)) * 60_000).toISOString(),
         });
-        await tx
-          .insert(tenders)
-          .values({ saleId: id, method: "cash", amount: 1210, settledAt: OLD });
-        await tx.insert(saleSettlements).values({ saleId: id, settledAt: OLD });
+        const settledAt = i === count - 2 ? oldestSettledAt : OLD;
+        await tx.insert(tenders).values({ saleId: id, method: "cash", amount: 1210, settledAt });
+        await tx.insert(saleSettlements).values({ saleId: id, settledAt });
         ids.push(id);
       }
       return ids;
@@ -517,6 +516,32 @@ describe("with more than a thousand matches", () => {
     for (let page = 0; page * 50 < total; page++) ids.push(...idsOf(await read(String(page))));
     return ids;
   };
+
+  it("limits Paid after zone filtering and puts an exact order before a thousand newer settlements", async () => {
+    const made = await terrace(1_003, "2026-10-15T11:59:00.000Z");
+    await onlyCounter(venue);
+    const { search } = await tillWithList();
+    for (const type of ["all", "bills"]) {
+      const first = await search("", { type, preset: "any" });
+      expect.soft(first, type).toMatchObject({ total: 1_000, more: true });
+      const exact = await search("1187", { type, preset: "any" });
+      expect(idsOf(exact)[0]).toBe(`sale:${made.at(-1)}`);
+      expect(exact).toMatchObject({ total: 1_001, more: true });
+    }
+    const paid = { type: "paid", preset: "any" };
+    for (const type of ["all", "bills", "paid"]) {
+      const quiet = await search("", { type, preset: "any", staffId: venue.supervisorId });
+      expect(quiet).toMatchObject({ total: 0, rows: [] });
+      expect(quiet).not.toHaveProperty("more");
+    }
+    const first = await search("", paid);
+    expect(first).toMatchObject({ total: 1_000, more: true });
+    const visible = made.slice(2, -1).sort().reverse();
+    expect(idsOf(first)).toEqual(visible.slice(0, 50).map((id) => `sale:${id}`));
+    const exact = await search("1187", paid);
+    expect(idsOf(exact)[0]).toBe(`sale:${made.at(-1)}`);
+    expect(exact).toMatchObject({ total: 1_001, more: true });
+  });
 
   it("keeps the newest thousand the device may see, says there are more, and never loses an exact number", async () => {
     const made = await terrace(1_003);

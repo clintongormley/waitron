@@ -6,6 +6,28 @@ import "./wt-date-range-filter.js";
 
 afterEach(cleanup);
 
+test("sliding filters fade the hidden end and bring the date into view on focus", async () => {
+  const el = (await mount(
+    `<wt-date-range-filter sliding bottom-sheet heading="Dates" chosen="any">
+      <span slot="before" style="width: 200px">Full invoices</span>
+    </wt-date-range-filter>`,
+  )) as HTMLElementTagNameMap["wt-date-range-filter"];
+  el.style.width = "180px";
+  el.choices = [{ key: "any", label: "Any date" }];
+  await el.updateComplete;
+  const strip = el.shadowRoot!.querySelector<HTMLElement>(".edge-fade")!;
+  await expect.poll(() => strip.dataset.overflow).toBe("end");
+  const chip = el.shadowRoot!.querySelector("wt-row-actions")!;
+  await chip.updateComplete;
+  chip.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.focus({ preventScroll: true });
+  await expect.poll(() => strip.dataset.overflow).toBe("start");
+  expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(
+    strip.getBoundingClientRect().right,
+  );
+  el.style.width = "600px";
+  await expect.poll(() => getComputedStyle(strip).maskImage).toBe("none");
+});
+
 test.each([false, true])(
   "a preset select and a native date edit each reach the caller once (sheet=%s)",
   async (sheet) => {
