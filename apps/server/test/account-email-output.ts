@@ -10,7 +10,7 @@ const link = { label: dashboard, url: dashboard };
 const englishEnd =
   " or enter these six digits on your till.\n\nIf you did not expect this email, you can ignore it.";
 
-function passwordMail(language: string, deadline: string, till = ".") {
+function passwordMail(language: string, deadline: string, till = "") {
   const es = language === "es-ES";
   return renderEmail(SERVER_THEME_DEFAULTS, {
     sender: "Waitron",
@@ -19,7 +19,7 @@ function passwordMail(language: string, deadline: string, till = ".") {
     deadline,
     highlight: { label: es ? "Contraseña temporal" : "Temporary password", value: "123456" },
     notice: [
-      es ? expected.passwordEntry : "Enter it in Password at ",
+      ...(till ? [es ? expected.passwordEntry : "Enter it in Password at "] : []),
       link,
       till,
       "\n\n",
@@ -46,7 +46,7 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Reset your Waitron password",
-      text: 'Hello Ann O\'Brien <&> "Lewis"\nTemporary password: 123456\nExpires: 8 Sep 2026 12:10 UTC\n\nEnter it in Password at https://dashboard.example.test.\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      text: 'Hello Ann O\'Brien <&> "Lewis"\nTemporary password: 123456\nExpires: 8 Sep 2026 12:10 UTC\n\nhttps://dashboard.example.test\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
       html: passwordMail("en-GB", "Expires: 8 Sep 2026 12:10 UTC"),
       from: "Waitron <hello@example.test>",
     },
@@ -91,7 +91,7 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Restablece tu contraseña de Waitron",
-      text: 'Hola, Ann O\'Brien <&> "Lewis"\nContraseña temporal: 123456\nCaduca: 8 sep 2026 12:10 UTC\n\nIntrodúcela en el campo Contraseña en https://dashboard.example.test.\n\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      text: 'Hola, Ann O\'Brien <&> "Lewis"\nContraseña temporal: 123456\nCaduca: 8 sep 2026 12:10 UTC\n\nhttps://dashboard.example.test\n\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
       html: passwordMail("es-ES", "Caduca: 8 sep 2026 12:10 UTC"),
       from: "Waitron <hello@example.test>",
     },
@@ -125,7 +125,7 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Reset your Waitron password",
-      text: 'Hello Ann O\'Brien <&> "Lewis"\nTemporary password: 123456\nExpires: 8 sep 2026 12:10 UTC\n\nEnter it in Password at https://dashboard.example.test.\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
+      text: 'Hello Ann O\'Brien <&> "Lewis"\nTemporary password: 123456\nExpires: 8 sep 2026 12:10 UTC\n\nhttps://dashboard.example.test\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
       html: passwordMail("ES", "Expires: 8 sep 2026 12:10 UTC"),
       from: "Waitron <hello@example.test>",
     },

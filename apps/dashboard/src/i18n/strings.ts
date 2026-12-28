@@ -2276,8 +2276,7 @@ export const en = {
     "This passkey is no longer registered with Waitron, so this browser has been asked to remove it.",
   "login.reset_by_email": "I’ve forgotten my password",
   "login.reset_by_email_hint": "Get a temporary password by email.",
-  "login.reset_sent":
-    "If there’s a Waitron account for {email}, we’ll send a temporary password. Enter it in the Password field.",
+  "login.reset_sent": "If there’s a Waitron account for {email}, we’ll send a temporary password.",
   "login.repeat_password": "Type it again",
   "login.save_password": "Save password",
   "login.resend_temporary_password": "Send a new temporary password",
@@ -7858,7 +7857,7 @@ export const es: Record<StringKey, string> = {
   "login.reset_by_email": "¿Has olvidado tu contraseña?",
   "login.reset_by_email_hint": "Recibe una contraseña temporal por correo.",
   "login.reset_sent":
-    "Si hay una cuenta de Waitron para {email}, recibirás una contraseña temporal. Introdúcela en el campo Contraseña.",
+    "Si hay una cuenta de Waitron para {email}, recibirás una contraseña temporal.",
   "login.repeat_password": "Repítela",
   "login.save_password": "Guardar contraseña",
   "login.resend_temporary_password": "Enviar otra contraseña temporal",

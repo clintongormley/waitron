@@ -1254,11 +1254,12 @@ describe("login-screen", () => {
   it("puts an email address holding a replacement pattern into the confirmation as written", async () => {
     const api = stubApi();
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    setLocale("en-GB");
     await openPassword(el, "b$&@x.com");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=reset-by-email]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")!.textContent!.trim()).toBe(
-      t("login.reset_sent").split("{email}").join("b$&@x.com"),
+      "If there’s a Waitron account for b$&@x.com, we’ll send a temporary password.",
     );
   });
 
@@ -4877,6 +4878,8 @@ it.each(["saved", "new"])(
     input(el, "repeat-password", "replacement");
     click(el, "save-reset-password");
     await flush(el);
+    click(el, "skip-passkey");
+    await flush(el);
     expect(loggedIn).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         detail: expect.objectContaining({
@@ -4888,7 +4891,7 @@ it.each(["saved", "new"])(
   },
 );
 
-it.each([true, false])("outside reset signs in on Save (offer %s)", async (offerPasskey) => {
+it.each([true, false])("outside reset repeats the offer (was %s)", async (offerPasskey) => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
     login: vi
@@ -4939,11 +4942,10 @@ it.each([true, false])("outside reset signs in on Save (offer %s)", async (offer
   await flush(el);
   expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith(credentials);
   expect(api.login).toHaveBeenCalledTimes(3);
-  expect(!!el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBe(offerPasskey);
-  if (offerPasskey) {
-    click(el, "skip-passkey");
-    await flush(el);
-  }
+  expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
+  expect(loggedIn).not.toHaveBeenCalled();
+  click(el, "skip-passkey");
+  await flush(el);
   expect(loggedIn).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       detail: {

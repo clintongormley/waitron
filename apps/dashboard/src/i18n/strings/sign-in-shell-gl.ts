@@ -79,7 +79,7 @@ export const galicianSignInAndShell = {
   "login.reset_by_email": "Esquecín o contrasinal",
   "login.reset_by_email_hint": "Recibe un contrasinal temporal por correo.",
   "login.reset_sent":
-    "Se hai unha conta de Waitron para {email}, enviarémosche un contrasinal temporal. Introdúceo no campo Contrasinal.",
+    "Se hai unha conta de Waitron para {email}, enviarémosche un contrasinal temporal.",
   "login.repeat_password": "Escríbeo de novo",
   "login.save_password": "Garda o contrasinal",
   "login.resend_temporary_password": "Envía outro contrasinal temporal",

@@ -79,7 +79,7 @@ export const basqueSignInAndShell = {
   "login.reset_by_email": "Pasahitza ahaztu dut",
   "login.reset_by_email_hint": "Jaso aldi baterako pasahitza posta elektronikoz.",
   "login.reset_sent":
-    "{email} helbideak Waitron kontu bat badu, aldi baterako pasahitza bidaliko dizugu. Idatzi Pasahitza eremuan.",
+    "{email} helbideak Waitron kontu bat badu, aldi baterako pasahitza bidaliko dizugu.",
   "login.repeat_password": "Idatzi berriro",
   "login.save_password": "Gorde pasahitza",
   "login.resend_temporary_password": "Bidali aldi baterako beste pasahitz bat",
