@@ -1296,8 +1296,9 @@ describe("putting a case right", () => {
 
   it("sends a refused correction again in one press, unchanged", async () => {
     const refused = refusedCase(1153, "Valor incorrecto", "R5");
-    const answer = Promise.withResolvers<unknown>();
-    const request = server({ ...refused, correction: true }, () => answer.promise);
+    let finish!: (value: unknown) => void;
+    const answer = new Promise((resolve) => (finish = resolve));
+    const request = server({ ...refused, correction: true }, () => answer);
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
@@ -1309,7 +1310,7 @@ describe("putting a case right", () => {
     await screen.updateComplete;
     expect(action(details)).toMatchObject({ loading: true, disabled: false });
     expect(flat(action(details))).toBe("Send again");
-    answer.resolve({});
+    finish({});
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     expect(remedyCalls(request)).toHaveLength(1);
     expect(remedyCalls(request)[0]![2]).toEqual({

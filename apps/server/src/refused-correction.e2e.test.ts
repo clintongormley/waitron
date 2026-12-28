@@ -126,14 +126,16 @@ const moveToAnotherCustomer: Change = async ({ id }) => {
 /** Later at every filing pass: a pass waits out the last one's reply. */
 let at = Date.now();
 
-/** A stand-in for AEAT, told which invoices to refuse as dated in the future. Reading a sale with
- * several filed records throws, unless `resent`. */
-function standIn(resent = false) {
+/** The sales a test sent again: only these may have several filed records. */
+const resent = new Set<string>();
+
+/** A stand-in for AEAT, told which invoices to refuse as dated in the future. */
+function standIn() {
   const aeat = createFakeAeat({ tiempoEsperaInicial: 1 });
   const client = aeat.client();
   const submit = vi.spyOn(client, "submit");
   const filed = (saleId: string) => {
-    const record = records.filedInvoiceOf(venue.db, saleId, resent);
+    const record = records.filedInvoiceOf(venue.db, saleId, resent.has(saleId));
     return { ...record, key: `${record.issuerTaxId}|${record.number}|${record.issuedOn}` };
   };
   return {
@@ -824,7 +826,7 @@ it("a -42.00 correction refused 1153 counts once sent again", async () => {
     count(sql`verifactu_submissions where case_cause is not null and case_resolved_at is null`);
   await standIn().file();
   const before = openCases();
-  const aeat = standIn(true);
+  const aeat = standIn();
   const party = await seatedWith(venue, "Red wine bottle", "House salad");
   await fixture.printed(venue, party);
   await fixture.payInCash(venue, party.tabId, "42.00");
@@ -843,12 +845,12 @@ it("a -42.00 correction refused 1153 counts once sent again", async () => {
   const kind = "record-correction";
   const answer = await askToSend(first, kind, false, venue.adminDashboard, { description });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  resent.add(first);
   aeat.submit.mockClear();
   await aeat.file();
   expect(aeat.submit).toHaveBeenCalledTimes(1);
-  expect(aeat.submit.mock.calls[0]![1]).toMatchObject([
-    { RegistroAlta: { ImporteTotal: "-42.00", Subsanacion: "S", RechazoPrevio: "X" } },
-  ]);
+  const [, sent] = aeat.submit.mock.calls[0]!;
+  expect(records.sentTotals(sent)).toEqual([{ total: "-42.00", again: true }]);
   expect(await aeat.holds()).toBe("0.00");
   expect(openCases()).toBe(before);
 });
