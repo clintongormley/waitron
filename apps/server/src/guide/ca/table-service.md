@@ -337,6 +337,7 @@ per veure només les **Devolucions** o consultar un pagament fallit o rebutjat.
 
 Busca l’import que surt a l’extracte del client, amb la propina inclosa. Si només saps l’hora,
 escriu 21:15 per veure els pagaments de 21:05 a 21:25. Toca un pagament per obrir el compte o el tiquet.
+Si una comanda cancel·lada no té compte ni tiquet, el pagament continua a la llista però no es pot obrir.
 
 Per defecte, **Oberts** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Oberts** la manté. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.

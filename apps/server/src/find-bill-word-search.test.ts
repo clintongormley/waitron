@@ -22,7 +22,7 @@ import { salesFound } from "./find-bill-word-search.js";
 import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { inTx, send, takeContribution } from "./testing/bill-venue.js";
+import { inTx, send, seatedWith, takeContribution } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import {
   CUSTOMER_SEARCH_VENUE,
@@ -62,6 +62,7 @@ async function sale(
   values: Sale = {},
   paid: readonly number[] = [values.total ?? 1210],
   settledAt = OLD,
+  tipAmount = 0,
 ) {
   const id = randomUUID();
   await inTx(venue, async (tx) => {
@@ -86,7 +87,7 @@ async function sale(
     });
     if (values.correctsSaleId != null) return;
     for (const amount of paid)
-      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt });
+      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt, tipAmount });
     await tx.insert(saleSettlements).values({ saleId: id, settledAt });
   });
   return id;
@@ -183,19 +184,17 @@ describe("payment rows", () => {
   it("finds the table without the word list and keeps refunded card hits under Payments", async () => {
     const { orderId, saleId } = await receipt({ label: "Terrace 4" });
     await inTx(venue, async (tx) => {
-      await tx
-        .insert(payments)
-        .values({
-          workingOrderId: orderId,
-          saleId,
-          source: "device",
-          deviceId: venue.deviceId,
-          provider: "fake",
-          paymentRef: randomUUID(),
-          amount: 1210,
-          state: "captured",
-          cardLast4: "4242",
-        });
+      await tx.insert(payments).values({
+        workingOrderId: orderId,
+        saleId,
+        source: "device",
+        deviceId: venue.deviceId,
+        provider: "fake",
+        paymentRef: randomUUID(),
+        amount: 1210,
+        state: "captured",
+        cardLast4: "4242",
+      });
     });
     const refund = await refundOf(saleId, OLD);
     expect
@@ -397,6 +396,26 @@ describe("payment rows", () => {
     });
     expect((await search("14:00", any)).total).toBe(10);
     expect((await search("", any)).total).toBe(4);
+  });
+
+  it("shows a tipped whole bill once by time and its payment by charged amount", async () => {
+    const id = await sale({}, [1310], OLD, 100);
+    const { search } = await tillWithList();
+    const any = { type: "all", preset: "any" };
+    expect(idsOf(await search("14:00", any))).toEqual(["sale:" + id]);
+    expect(await search("13.10", any)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { saleId: id, amount: "13.10", tip: "1.00" } }],
+    });
+  });
+
+  it("hides another zone's payment on a still-open table", async () => {
+    const { tabId } = await seatedWith(venue, TORTE);
+    await takeContribution(venue, tabId, "4.00");
+    const { search } = await tillWithList();
+    expect((await search("", filter)).total).toBe(1);
+    await onlyCounter(venue);
+    expect((await search("", filter)).total).toBe(0);
   });
 
   it("applies the device zone to a split payment found by amount", async () => {
@@ -831,10 +850,17 @@ describe("with more than a thousand matches", () => {
       total: 1000,
       more: true,
     });
+    for (const params of [filter, { ...filter, status: "received" }]) {
+      expect.soft(await search("1187", params)).toMatchObject({ total: 1001, more: true });
+    }
     expect((await search("1187", filter)).rows[0]).toMatchObject({
       payment: { saleId: made.at(-1) },
     });
     expect((await search("", { ...filter, status: "failed" })).total).toBe(0);
+    const refund = await refundOf(made[0]!, "2026-10-16T12:00:00.000Z");
+    const mixed = await search("", filter);
+    expect(mixed).toMatchObject({ total: 1000, more: true });
+    expect(idsOf(mixed)[0]).toBe("refund:" + refund);
   });
 
   it("limits Paid after zone filtering and puts an exact order before a thousand newer settlements", async () => {

@@ -337,6 +337,7 @@ to narrow the list to **Refunds** or to check a failed or declined payment.
 
 Search for the amount on the guest’s statement, including the tip. If you only know the time,
 type 21:15 to see payments from 21:05 to 21:25. Tap a payment to open the bill or its receipt.
+If a cancelled order has no bill or receipt, its payment stays on the list but won’t open.
 
 By default, **Open** shows bills from any day, newest first. If you choose a date first, **Open** keeps it. Tap a table, a parked order, a counter order
 waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type

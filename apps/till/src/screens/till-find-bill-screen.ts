@@ -224,7 +224,11 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (!this.#openOnly && this.kind !== "any" && this.kind !== "bills") ||
+        (!this.#openOnly &&
+          this.kind !== "any" &&
+          this.kind !== "bills" &&
+          billQuery(this.kind).type !== "payments" &&
+          this.kind !== "refund") ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||

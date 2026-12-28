@@ -148,7 +148,31 @@ describe("Take off a booking's payment", () => {
     const receipt = () =>
       inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, advanceSaleId));
     expect(await receipt()).toMatchObject({ orderLabel: null, orderNumber: 0 });
+    const deposits = async () =>
+      (
+        await send(
+          venue.app,
+          venue.cookie,
+          "GET",
+          "/api/transactions?type=payments&preset=any&q=1000.00",
+        )
+      ).json;
+    const before = await deposits();
+    expect(before).toMatchObject({
+      total: 1,
+      rows: [
+        {
+          payment: {
+            saleId: advanceSaleId,
+            amount: "1000.00",
+            method: "other",
+            staffId: venue.adminId,
+          },
+        },
+      ],
+    });
     const taken = await takeOff(billId, advanceSaleId);
+    expect(await deposits()).toEqual(before);
 
     expect(taken.status, JSON.stringify(taken.json)).toBe(200);
     expect(taken.json).toMatchObject({ status: "open", total: "1400.00", outstanding: "400.00" });

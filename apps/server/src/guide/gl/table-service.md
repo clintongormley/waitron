@@ -378,6 +378,7 @@ para ver só as **Devolucións** ou consultar un pagamento errado ou rexeitado.
 
 Busca o importe que figura no extracto do cliente, coa propina incluída. Se só sabes a hora,
 escribe 21:15 para ver os pagamentos das 21:05 ás 21:25. Toca un pagamento para abrir a conta ou o tícket.
+Se un pedido cancelado non ten conta nin tícket, o pagamento segue na lista pero non se pode abrir.
 
 Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.

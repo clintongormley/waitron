@@ -205,7 +205,7 @@ const columnsOf = {
 } satisfies Record<string, [sale: SQL, refund: SQL]>;
 type TransactionColumn = keyof typeof columnsOf;
 
-const paidOrIssued = sql`coalesce((select settled_at from sale_settlements where sale_id = s.id), s.issued_at)`;
+export const paidOrIssued = sql`coalesce((select settled_at from sale_settlements where sale_id = s.id), s.issued_at)`;
 
 /** `saleIds` narrows to those sales, and `refunds` to the refunds it is true of (`r`), whose sales
  * must then be among them. SQLite works out every column `transactions` names for every row, so a
@@ -550,6 +550,7 @@ export async function readMixedTransactions<
   found: FoundSales | undefined,
   now: Date,
   open: T[],
+  limitPayments = false,
 ): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
   const byPayment =
     query.type === "all" ||
@@ -678,10 +679,13 @@ export async function readMixedTransactions<
       and (m.kind <> 'sale' or not exists(select 1 from live where sale=m.sale_id))
       union all select key, 'live', i, at, null, rank from live)
     select (select count(*) from found) as total, (select json_group_array(json_object(
-        'id', p.id, 'kind', p.kind, 'saleId', p.sale_id, 'amountMatch', p.amount_match)) from (
-      select * from found order by search_rank, issued_at desc, kind desc, id desc
-      limit ${50} offset ${query.page * 50}) p) as page`);
-  const keys = JSON.parse(counted[0]!.page) as (PageKey | { kind: "live"; saleId: number })[];
+        'id', p.id, 'kind', p.kind, 'saleId', p.sale_id, 'amountMatch', p.amount_match)) ${limitPayments ? sql`filter (where p.position <= ${MOST_FOUND} or p.search_rank=0)` : sql.empty()} from (
+      select * ${limitPayments ? sql`,row_number() over (order by issued_at desc, kind desc, id desc) as position` : sql.empty()}
+      from found order by search_rank, issued_at desc, kind desc, id desc
+      ${limitPayments ? sql.empty() : sql`limit ${50} offset ${query.page * 50}`}) p) as page`);
+  const kept = JSON.parse(counted[0]!.page) as (PageKey | { kind: "live"; saleId: number })[];
+  const keys = limitPayments ? kept.slice(query.page * 50, (query.page + 1) * 50) : kept;
+  const total = limitPayments ? kept.length : counted[0]!.total;
   const page = keys.filter((key) => key.kind !== "live");
   const listed = idSet(page.map(({ id }) => id));
   const { rows: built } = await tx.execute<RawTransaction>(sql`${
@@ -745,8 +749,10 @@ export async function readMixedTransactions<
   let index = 0;
   return {
     rows: keys.map((key) => (key.kind === "live" ? open[key.saleId]! : projected[index++]!)),
-    total: counted[0]!.total,
-    ...(newest?.more ? { more: true as const } : {}),
+    total,
+    ...(newest?.more || (limitPayments && counted[0]!.total > MOST_FOUND)
+      ? { more: true as const }
+      : {}),
     page: query.page,
     pageSize: 50,
     dates,

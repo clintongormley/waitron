@@ -2688,6 +2688,21 @@ async function leaveAndReturn(el: Screen, host: HTMLElement) {
   host.hidden = false;
   await el.updateComplete;
 }
+it("refreshes unanswered payments while the list stays open", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "pending");
+  await ready(el);
+  const pending = () =>
+    requests(fetcher).filter((url) => url.searchParams.get("status") === "pending");
+  expect(pending()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(pending().length).toBeGreaterThan(1));
+});
+
 it("refreshes Bills at Any status while the list stays open", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const { el, fetcher } = await mount(answering([transactionRow()]));

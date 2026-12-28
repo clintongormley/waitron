@@ -99,7 +99,7 @@ export async function readOpenPage(
       ? await paymentRows(tx, query, inZones, byBill, window, near, chargeMatches, [...visits])
       : [];
   const limited = query.type === "payments" && !window && payments.length > MOST_FOUND;
-  if (limited) payments.splice(MOST_FOUND);
+  if (limited) payments.push(...payments.splice(MOST_FOUND).filter((row) => row.exact));
   const parts = payments.filter(({ payment }) => {
     if (query.type !== "all" || payment.state !== "received" || payment.amount !== payment.total)
       return true;
@@ -221,6 +221,7 @@ export async function readOpenPage(
       found,
       now,
       candidates,
+      query.type === "payments" && !window,
     );
     return limited ? { ...result, more: true as const } : result;
   }

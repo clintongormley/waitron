@@ -353,6 +353,7 @@ para ver solo las **Devoluciones** o consultar un pago fallido o rechazado.
 
 Busca el importe que aparece en el extracto del cliente, incluida la propina. Si solo sabes la hora,
 escribe 21:15 para ver los pagos de 21:05 a 21:25. Toca un pago para abrir la cuenta o el ticket.
+Si un pedido cancelado no tiene cuenta ni ticket, el pago sigue en la lista pero no se puede abrir.
 
 Por defecto, **Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Si eliges una fecha antes, **Abiertas** la mantiene. Toca una mesa,
 un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.
