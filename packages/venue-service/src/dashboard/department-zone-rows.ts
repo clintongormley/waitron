@@ -153,6 +153,7 @@ export class DepartmentZoneRows extends LitElement {
                     <wt-button
                       ?disabled=${this.disabled}
                       data-action="delete"
+                      icon="menu-delete"
                       variant="danger"
                       aria-label=${t("venue.delete_dialog") + " " + row.name}
                       @click=${(event: Event) => this.dispatchEvent(new CustomEvent("delete-zone", { detail: { zoneId: row.id, opener: (event.currentTarget as HTMLElement).closest("wt-row-actions")?.shadowRoot?.querySelector("button") }, bubbles: true, composed: true }))}
