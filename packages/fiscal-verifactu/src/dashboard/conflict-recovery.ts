@@ -1,8 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
-  fieldFeedbackStyles,
   pageTitleStyles,
   focusFirstInvalid,
   draftScopeFor,
@@ -44,7 +44,6 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 export class ConflictRecovery extends LitElement {
   static override styles = [
     baseStyles,
-    fieldFeedbackStyles,
     pageTitleStyles,
     checkVenueStyles,
     css`
@@ -313,7 +312,11 @@ export class ConflictRecovery extends LitElement {
   }
   private compare(pressed = false): Promise<void> {
     this.isolationAttempted = true;
-    if (!this.offline || !this.noParallel || this.#conflict === undefined) return Promise.resolve();
+    if (!this.offline || !this.noParallel || this.#conflict === undefined) {
+      return this.updateComplete.then(async () => {
+        await focusFirstInvalid(this.shadowRoot!);
+      });
+    }
     this.cancelWait();
     return this.within(async (send) => {
       const challenge = await send({ kind: "prepare", proposal: { action: "clock-challenge" } });
@@ -431,7 +434,6 @@ export class ConflictRecovery extends LitElement {
     const invalid = this.attempted && !this.key;
     const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[this.locale];
     const isolationInvalid = this.isolationAttempted && (!this.offline || !this.noParallel);
-    const confirmation = isolationInvalid ? this.t("conflict_recovery.confirm") : "";
     return html`<main>
         <h1>${this.t("conflict_recovery.title")}</h1>
         <p>${this.t("conflict_recovery.preserved")}</p>
@@ -448,7 +450,7 @@ export class ConflictRecovery extends LitElement {
                   .maxPdfBytes=${MAX_PACK_PDF}
                   .attempted=${this.attempted}
                   .disabled=${this.busy}
-                  .error=${this.keyRefusal?.keyName !== undefined ? keyWords.wrongKey(this.keyRefusal.keyName) : this.keyRefusal !== null ? this.t("conflict_recovery.key_refused") : invalid ? this.t("conflict_recovery.key_required") : ""}
+                  .error=${this.keyRefusal?.keyName !== undefined ? keyWords.wrongKey(this.keyRefusal.keyName) : this.keyRefusal !== null ? this.t("conflict_recovery.key_refused") : invalid ? EMPTY_REQUIRED : ""}
                   @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
                     this.key = event.detail.masterKey ?? "";
                     this.keyRefusal = null;
@@ -464,7 +466,8 @@ export class ConflictRecovery extends LitElement {
                           name="oldMachineOffline"
                           .label=${this.t("conflict_recovery.offline")}
                           .checked=${this.offline}
-                          .description=${this.offline ? "" : confirmation}
+                          required
+                          ?invalid=${isolationInvalid && !this.offline}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.offline = e.detail.checked;
@@ -474,13 +477,13 @@ export class ConflictRecovery extends LitElement {
                           name="noParallelRecovery"
                           .label=${this.t("conflict_recovery.parallel")}
                           .checked=${this.noParallel}
-                          .description=${this.noParallel ? "" : confirmation}
+                          required
+                          ?invalid=${isolationInvalid && !this.noParallel}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.noParallel = e.detail.checked;
                           }}
                         ></wt-switch>
-                        ${isolationInvalid ? html`<p class="error">${confirmation}</p>` : nothing}
                       </section>`
                     : nothing
                 }

@@ -123,7 +123,6 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.file_replace": "Tria un altre fitxer",
   "aeat_certificate.dialog.file_preview": "Fitxer del certificat",
   "aeat_certificate.dialog.passphrase_label": "Contrasenya del certificat",
-  "aeat_certificate.dialog.passphrase_required": "Introdueix la contrasenya del certificat.",
   "aeat_certificate.dialog.show_passphrase": "Mostra la contrasenya del certificat",
   "aeat_certificate.dialog.hide_passphrase": "Amaga la contrasenya del certificat",
   "aeat_certificate.dialog.passphrase_shown": "Contrasenya visible",
@@ -258,7 +257,6 @@ export const ca: Record<AeatCertificateKey, string> = {
     "L’AEAT ha rebutjat la descripció de l’operació d’aquest registre. Quan enviïs el registre amb la descripció corregida, la factura conservarà el número i els imports.",
   "fiscal_filing.put_right.aeat": "Resposta de l’AEAT",
   "fiscal_filing.put_right.description": "Descripció de l’operació",
-  "fiscal_filing.put_right.description_required": "Escriu la descripció de l’operació.",
   "fiscal_filing.put_right.description_too_long": "La descripció no pot superar els 500 caràcters.",
   "fiscal_filing.put_right.description_control":
     "La descripció conté un caràcter invisible que l’AEAT no accepta. Pot provenir d’un text enganxat.",
@@ -479,7 +477,6 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb este certificat a les {time}. El proper enviament el farà servir.",
   "aeat_certificate.dialog.title": "Substituïx el certificat de l’AEAT",
   "aeat_certificate.dialog.file_drop": "Deixa anar ací el fitxer del certificat",
-  "aeat_certificate.dialog.passphrase_required": "Introduïx la contrasenya del certificat.",
   "aeat_certificate.dialog.save": "Guarda",
   "aeat_certificate.refused.unavailable": "El servidor no ha pogut comprovar este certificat.",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",

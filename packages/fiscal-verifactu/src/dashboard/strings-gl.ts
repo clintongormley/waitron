@@ -122,7 +122,6 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.file_replace": "Escolle outro ficheiro",
   "aeat_certificate.dialog.file_preview": "Ficheiro do certificado",
   "aeat_certificate.dialog.passphrase_label": "Contrasinal do certificado",
-  "aeat_certificate.dialog.passphrase_required": "Introduce o contrasinal do certificado.",
   "aeat_certificate.dialog.show_passphrase": "Amosa o contrasinal do certificado",
   "aeat_certificate.dialog.hide_passphrase": "Oculta o contrasinal do certificado",
   "aeat_certificate.dialog.passphrase_shown": "Contrasinal visible",
@@ -255,7 +254,6 @@ export const gl: Record<AeatCertificateKey, string> = {
     "A AEAT rexeitou a descrición da operación deste rexistro. Redáctaa de novo e envía un rexistro de corrección. A factura conserva o número e os importes.",
   "fiscal_filing.put_right.aeat": "Resposta da AEAT",
   "fiscal_filing.put_right.description": "Descrición da operación",
-  "fiscal_filing.put_right.description_required": "Escribe a descrición da operación.",
   "fiscal_filing.put_right.description_too_long": "A descrición admite ata 500 caracteres.",
   "fiscal_filing.put_right.description_control":
     "A descrición contén un carácter invisible que a AEAT non admite. Pode proceder dun texto pegado.",

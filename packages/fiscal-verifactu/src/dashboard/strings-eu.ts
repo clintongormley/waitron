@@ -119,7 +119,6 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.dialog.file_replace": "Aukeratu beste fitxategi bat",
   "aeat_certificate.dialog.file_preview": "Ziurtagiriaren fitxategia",
   "aeat_certificate.dialog.passphrase_label": "Ziurtagiriaren pasahitza",
-  "aeat_certificate.dialog.passphrase_required": "Sartu ziurtagiriaren pasahitza.",
   "aeat_certificate.dialog.show_passphrase": "Erakutsi ziurtagiriaren pasahitza",
   "aeat_certificate.dialog.hide_passphrase": "Ezkutatu ziurtagiriaren pasahitza",
   "aeat_certificate.dialog.passphrase_shown": "Pasahitza ikusgai",
@@ -255,7 +254,6 @@ export const eu: Record<AeatCertificateKey, string> = {
     "AEATk erregistro honetako eragiketaren deskribapena baztertu du. Deskribapena berridatzi eta zuzenketa-erregistroa bidaltzean, fakturak zenbaki eta zenbateko berak gordeko ditu.",
   "fiscal_filing.put_right.aeat": "AEATren erantzuna",
   "fiscal_filing.put_right.description": "Eragiketaren deskribapena",
-  "fiscal_filing.put_right.description_required": "Eragiketaren deskribapena falta da.",
   "fiscal_filing.put_right.description_too_long": "Deskribapenak 500 karaktere baino gehiago ditu.",
   "fiscal_filing.put_right.description_control":
     "Deskribapenak AEATk onartzen ez duen karaktere ikusezin bat du. Baliteke itsatsitako testuarekin batera sartu izana.",

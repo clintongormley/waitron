@@ -2,7 +2,6 @@ const catalan = {
   "conflict_recovery.title": "Recupera una identitat de facturació en conflicte",
   "conflict_recovery.inspect": "Comprova el conflicte",
   "conflict_recovery.stop": "Atura",
-  "conflict_recovery.key_required": "Falta la clau mestra actual del local.",
   "conflict_recovery.key_refused": "No s’ha acceptat la clau mestra.",
   "conflict_recovery.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "conflict_recovery.connection_refused":
@@ -45,7 +44,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recover from an invoice identity conflict",
     "conflict_recovery.inspect": "Check conflict",
     "conflict_recovery.stop": "Stop",
-    "conflict_recovery.key_required": "Enter the venue's current master key.",
     "conflict_recovery.key_refused": "The master key was not accepted.",
     "conflict_recovery.failed": "Request unsuccessful, please try again.",
     "conflict_recovery.connection_refused":
@@ -85,7 +83,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Konpondu fakturazio-identitatearen gatazka",
     "conflict_recovery.inspect": "Egiaztatu gatazka",
     "conflict_recovery.stop": "Gelditu",
-    "conflict_recovery.key_required": "Lokalaren uneko gako nagusia falta da.",
     "conflict_recovery.key_refused": "Ez da gako nagusia onartu.",
     "conflict_recovery.failed": "Eragiketak huts egin du, saiatu berriro.",
     "conflict_recovery.connection_refused":
@@ -156,7 +153,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recupera a identidade de facturación en conflito",
     "conflict_recovery.inspect": "Comproba o conflito",
     "conflict_recovery.stop": "Detén",
-    "conflict_recovery.key_required": "Introduce a chave mestra actual do local.",
     "conflict_recovery.key_refused": "Non se aceptou a chave mestra.",
     "conflict_recovery.failed": "Non se puido completar a solicitude. Téntao de novo.",
     "conflict_recovery.connection_refused":
@@ -198,7 +194,6 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.title": "Recuperar una identidad de facturación en conflicto",
     "conflict_recovery.inspect": "Consultar conflicto",
     "conflict_recovery.stop": "Detener",
-    "conflict_recovery.key_required": "Introduce la clave maestra actual del local.",
     "conflict_recovery.key_refused": "No se ha aceptado la clave maestra.",
     "conflict_recovery.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "conflict_recovery.connection_refused":

@@ -1,7 +1,7 @@
 import { active, input, committed, prepared } from "../../test/conflict-browser-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
   createRequest,
   currentLocale,
@@ -170,7 +170,10 @@ it("keeps an incomplete key beside its field once the conflict is shown", async 
   await inspect(screen);
   await typeKey(screen, "88dp74baypvb");
   await settled(screen);
-  expect(keyField(screen).error).toBe("Enter the venue's current master key.");
+  expect(keyField(screen).error).toBe(EMPTY_REQUIRED);
+  expect(keyInput(screen).shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+    keyField(screen).copy!.notWhole,
+  );
   expect(screen.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
 
@@ -182,8 +185,11 @@ it("validates the key before any network work and allows a corrected key", async
   }));
   await click(screen, "inspect");
   expect(calls).toEqual([]);
-  expect(keyInput(screen).shadowRoot!.textContent).toContain(
-    "Enter the venue's current master key.",
+  expect(keyField(screen).error).toBe(EMPTY_REQUIRED);
+  expect(keyInput(screen).shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(nativeKey(screen).getAttribute("aria-invalid")).toBe("true");
+  await vi.waitFor(() =>
+    expect(keyInput(screen).shadowRoot!.activeElement).toBe(nativeKey(screen)),
   );
   await key(screen, "paper-secret");
   await click(screen, "inspect");
@@ -446,10 +452,17 @@ it("requires both isolation answers, compares clocks and switches only on explic
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
   const switches = [...screen.shadowRoot!.querySelectorAll("wt-switch")];
-  const message = screen.shadowRoot!.querySelector(".error")!.textContent;
-  expect(switches.map((control) => control.description)).toEqual([message, message]);
+  expect(screen.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(switches.map((control) => control.description)).toEqual(["", ""]);
+  expect(switches.map((control) => control.invalid)).toEqual([true, true]);
+  for (const control of switches) {
+    const input = control.shadowRoot!.querySelector("input")!;
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(input.getAttribute("aria-required")).toBe("true");
+  }
+  await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(switches[0]));
   await confirm(screen, "oldMachineOffline");
-  expect(switches.map((control) => control.description)).toEqual(["", message]);
+  expect(switches.map((control) => control.invalid)).toEqual([false, true]);
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
   await confirm(screen, "noParallelRecovery");

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import {
   currentLocale,
   registerCodeMessages,
@@ -195,7 +195,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     const { dialog, install } = await open({});
     await choose(dialog, certificate());
     await press(dialog);
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(true);
     expect(install).not.toHaveBeenCalled();
@@ -204,7 +205,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     expect(actions(dialog).error).toBe("");
     expect(save(dialog).disabled).toBe(false);
     await type(dialog, "");
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(actions(dialog).error).toBe("");
   });
 
@@ -702,7 +704,8 @@ describe("dashboard-aeat-certificate-dialog", () => {
     save(dialog).click();
     await choose(dialog, certificate());
     await press(dialog);
-    expect(passField(dialog).error).toBe("Enter the certificate passphrase.");
+    expect(passField(dialog).error).toBe(EMPTY_REQUIRED);
+    expect(passField(dialog).shadowRoot!.querySelector("[data-error]")).toBeNull();
     save(dialog).click();
     await dialog.updateComplete;
     expect(install).not.toHaveBeenCalled();

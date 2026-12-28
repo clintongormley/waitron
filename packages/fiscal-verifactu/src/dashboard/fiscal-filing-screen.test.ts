@@ -1,7 +1,7 @@
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { render } from "lit";
-import { applyTokens, NavigationGuard } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens, NavigationGuard } from "@waitron/ui";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
@@ -1267,9 +1267,11 @@ describe("putting a case right", () => {
     await type(screen, details, "");
     action(details).click();
     await screen.updateComplete;
-    expect((field(details) as unknown as { error: string }).error).toBe(
-      "Write the operation description.",
-    );
+    expect(field(details)).toHaveProperty("error", EMPTY_REQUIRED);
+    const root = field(details).shadowRoot!;
+    expect(root.querySelector("[data-error]")).toBeNull();
+    expect(root.querySelector("textarea")!.getAttribute("aria-invalid")).toBe("true");
+    await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("textarea")));
     expect(
       (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");
