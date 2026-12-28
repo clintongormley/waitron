@@ -19,7 +19,7 @@ import { finishFreeItems } from "../finish-free-items.js";
 import { codeMessage, refusalForDisplay, freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
-import { billNumberLabel, owing, overpaidOf, shownBills } from "../state/bill-state.js";
+import { billNumberLabel, owing, overpaidOf, shownBills, stillToPay } from "../state/bill-state.js";
 import { isPaymentsReceived, isTakePaymentRefusal } from "../state/bill-payment.js";
 import type { BillComposition, FinishingTable, FinishRight, Sent } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -86,7 +86,6 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
     live: () => boolean,
   ): Promise<T>;
   refreshAfterWrite(list: RefreshList, key: StringKey): Promise<void>;
-  /** Opens today's refund window on a bill not on screen; true once it is open. */
 }
 
 interface OverpaidFinish {
@@ -113,7 +112,27 @@ export class FinishTable {
 
   constructor(private readonly host: FinishTableHost) {}
 
-  sync(): void {
+  #changed?: { context: BillComposition; ids: string[] };
+
+  sync(paymentOpen: boolean): void {
+    const changed = this.#changed;
+    if (changed) {
+      const active = this.host.activeTabId;
+      if (!this.#overpaidCurrent(changed) || !active || !changed.ids.includes(active))
+        this.#changed = undefined;
+      else if (
+        !paymentOpen &&
+        !this.#overpaid &&
+        !this.host.finishingTable &&
+        this.host.partyBills.some((b) => b.workingOrderId === active && b.status === "settled")
+      ) {
+        this.#changed = undefined;
+        const remaining = this.host.partyBills
+          .filter((b) => changed.ids.includes(b.workingOrderId) && stillToPay(b))
+          .map((b) => b.workingOrderId);
+        if (remaining.length) void this.#showChanged(changed.context, remaining);
+      }
+    }
     if (this.#overpaid !== undefined && !this.#overpaidCurrent(this.#overpaid))
       this.#overpaid = undefined;
     if (
@@ -230,7 +249,12 @@ export class FinishTable {
     if (live()) await this.host.onTableClosed(party.id, asked.visit, asked.sent);
   }
 
-  #overpaidCurrent(open: OverpaidFinish): boolean {
+  async #showChanged(context: BillComposition, ids: string[]) {
+    await showChangedBill(this.host, context, ids);
+    if (ids.length > 1 && this.#overpaidCurrent({ context })) this.#changed = { context, ids };
+  }
+
+  #overpaidCurrent(open: Pick<OverpaidFinish, "context">): boolean {
     const { api, partyId, session, visit } = open.context;
     return (
       this.host.isConnected &&
@@ -640,8 +664,12 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (answer.state === "open")
-        return await showChangedBill(this.host, asked, answer.changedBillIds);
+      if (answer.state === "open") {
+        this.#changed = undefined;
+        await this.host.rereadAmounts(asked.billId, asked.visit);
+        if (this.host.finishCurrent(asked)) await this.#showChanged(asked, answer.changedBillIds);
+        return;
+      }
       await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);
     } catch (error) {
       if (!this.host.finishCurrent(asked) || this.host.finishingTable?.composition !== asked)

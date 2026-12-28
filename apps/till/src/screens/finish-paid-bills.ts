@@ -52,8 +52,6 @@ export async function showChangedBill(
   asked: BillComposition,
   ids: string[],
 ) {
-  await host.rereadAmounts(asked.billId, asked.visit);
-  if (!host.finishCurrent(asked)) return;
   const app = host.viewOptions;
   const orders = app.currentOrders();
   const changed = shownBills(host.partyBills).filter((bill) => ids.includes(bill.workingOrderId));

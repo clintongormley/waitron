@@ -2617,7 +2617,9 @@ export class TillApp extends TillStartup {
       this.payEquipmentErrors = {};
     }
     this.#paySheetWasOpen = sheetOpen;
-    this.#finishTable.sync();
+    this.#finishTable.sync(
+      this.billPaying !== null || this.billRefunding !== null || this.settlementDocument != null,
+    );
     if (
       this.cancellingItem !== null &&
       !this.#itemCancellation.cancellationCurrent(this.cancellingItem)
@@ -4847,7 +4849,8 @@ export class TillApp extends TillStartup {
       update: () => app.requestUpdate(),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       switchBill: async (id) => {
-        if (await app.#billNavigation.switchToBill(id)) await app.#tableReads.loadTabLines();
+        if (await app.#billNavigation.switchToBill(id))
+          await Promise.all([app.#tableReads.loadTabLines(), app.#tableReads.loadBillBalance()]);
       },
       refund: (excess, options) =>
         app.#refunds.openRefund(

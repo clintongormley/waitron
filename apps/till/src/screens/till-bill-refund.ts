@@ -356,7 +356,6 @@ export interface RefundHost {
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
-  /** Says it on Finish table's list of bills left, else in a page message a new sale leaves up. */
   say(message: string): object;
   unsay(said: object | undefined): void;
   refreshCounter(): void;

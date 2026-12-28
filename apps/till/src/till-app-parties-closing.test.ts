@@ -2635,6 +2635,28 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       order.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!.click();
     }
 
+    it.each([true, false])("shows the next changed bill after refund, empty %s", async (empty) => {
+      const first = { id: "wo-4", pays: [{ id: "p1", cents: empty ? 550 : 850 }], extra: 550 };
+      const second = { id: "wo-check", pays: [{ id: "p2", cents: empty ? 300 : 600 }], extra: 300 };
+      const { el } = await finished(
+        [first, second],
+        empty ? { readCurrentOrders: async () => sentCurrent([]) } : {},
+      );
+      if (empty) await choose(el, true);
+      else await refundFromOrder(el);
+      await expect.poll(() => refundWindow(el)?.suggested).toBe("5.50");
+      await giveBackOverpaid(el);
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+      if (empty) await expect.poll(() => refundWindow(el)?.suggested).toBe("3.00");
+      else {
+        expect(refundWindow(el)).toBeNull();
+        await expect
+          .poll(() => tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent)
+          .toContain("3.00");
+      }
+      expect(sent()).toEqual([["wo-4", "p1", "5.50"]]);
+    });
+
     it("shows Refund above the foot of a long order after cancellation", async () => {
       const previous = [innerWidth, innerHeight] as const;
       await page.viewport(390, 844);

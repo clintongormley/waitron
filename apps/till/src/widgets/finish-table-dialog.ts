@@ -467,7 +467,7 @@ export class TillFinishTableDialog extends LitElement {
         size="row"
         round-check
         data-answer=${key}
-        .label=${t(key as StringKey)}
+        .label=${t(asks && key === "cancel.paid_still_charge" ? "cancel.not_started_charge" : (key as StringKey))}
         .disabled=${this.#busy() || this.confirmationLocked || (refund && !!this.priceFailure && !!this.#priced(dish))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
         @click=${async (event: Event) => {
