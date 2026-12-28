@@ -708,6 +708,14 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
   },
+  "backup.recovery_pack_not_received": {
+    en: "No recovery pack was handed out for this restaurant.",
+    es: "No se ha entregado ningún paquete de recuperación de este restaurante.",
+    "eu-ES": "Ez da jatetxe honen berreskuratze-paketerik eman.",
+    "gl-ES": "Non se entregou ningún paquete de recuperación deste restaurante.",
+    "ca-ES": "No s’ha lliurat cap paquet de recuperació d’aquest restaurant.",
+    "ca-ES-valencia": "No s’ha entregat cap paquet de recuperació d’este restaurant.",
+  },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
     es: "Al servidor le quedan {freeBytes:bytes} de espacio en disco. Todo sigue funcionando, pero si se llena no se podrá guardar nada. Mira qué ocupa espacio en Estado del servidor.",
@@ -2584,6 +2592,13 @@ export const ALERT_WORDS: Readonly<
         "ca-ES": "actualització del nom del local al disc",
         "eu-ES": "lokalaren izena diskoan eguneratzea",
         "gl-ES": "a actualización do nome do local no disco",
+      },
+      "go_live.cleanup": {
+        en: "deleting the Preparation data",
+        es: "el borrado de los datos de Preparación",
+        "ca-ES": "supressió de les dades de Preparació",
+        "eu-ES": "Prestaketa moduko datuak ezabatzea",
+        "gl-ES": "a eliminación dos datos de Preparación",
       },
       "menu.activation": {
         en: "putting scheduled menus live",

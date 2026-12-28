@@ -41,7 +41,7 @@ import {
   movePiece,
   type SetAsideIo,
 } from "./first-setup-start-again-set-aside.js";
-import { writeFileDurable } from "./fs-atomic.js";
+import { failedAtFolderSync, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
 
 type Roots = { stateDir: string; venueDir: string };
@@ -54,6 +54,8 @@ export interface GoLiveSwap {
   liveNodeId: string;
   /** What comes in: root and path say where each piece ends up. */
   incoming: EnvironmentMovePiece[];
+  /** Live may have sold: from here on no start moves or checks anything, and there is no way back. */
+  opened?: true;
 }
 
 /** The entries of the state folder that no swap moves, in either direction. */
@@ -114,6 +116,7 @@ function isSwap(value: unknown): value is GoLiveSwap {
   return (
     swap.version === 1 &&
     (swap.to === "live" || swap.to === "practice") &&
+    (swap.opened === undefined || (swap.opened === true && swap.to === "live")) &&
     [swap.practiceNodeId, swap.liveNodeId].every((id) => typeof id === "string" && id !== "") &&
     Array.isArray(swap.incoming) &&
     swap.incoming.every(mayComeIn) &&
@@ -137,9 +140,31 @@ export async function readGoLiveSwap(stateDir: string): Promise<GoLiveSwap | nul
   return value;
 }
 
+/** For the way to live: only `goBackToPractice` turns a box back. */
 export async function writeGoLiveSwap(stateDir: string, swap: GoLiveSwap): Promise<void> {
+  if (swap.to !== "live") throw unfinished("not_live");
+  await writeSwapFile(stateDir, swap);
+}
+
+/** Checks no direction, so it stays inside this package. */
+export async function writeSwapFile(stateDir: string, swap: GoLiveSwap): Promise<void> {
   if (!isSwap(swap)) throw unfinished("swap_file_invalid");
   await writeFileDurable(join(stateDir, GO_LIVE_SWAP_FILE), JSON.stringify(swap), 0o600);
+}
+
+/** Writes down, before the first till can connect, that the live restaurant `nodeId` opens. False
+ * on a box that is in no swap. */
+export async function openGoLiveSwap(stateDir: string, nodeId: string): Promise<boolean> {
+  const swap = await readGoLiveSwap(stateDir);
+  if (swap === null) return false;
+  if (swap.opened) {
+    // The write of an earlier start may have ended before its folder reached the disk.
+    await syncFolderHolding(join(stateDir, GO_LIVE_SWAP_FILE));
+    return true;
+  }
+  if (swap.to !== "live" || swap.liveNodeId !== nodeId) throw unfinished("not_live");
+  await writeGoLiveSwap(stateDir, { ...swap, opened: true });
+  return true;
 }
 
 async function outgoingPieces(roots: Roots): Promise<EnvironmentMovePiece[]> {
@@ -169,6 +194,7 @@ export async function moveGoLivePieces(
   swap: GoLiveSwap,
   io: SetAsideIo = fs,
 ): Promise<void> {
+  if (swap.opened) return;
   try {
     const roots = await canonicalFirstSetupRoots(given);
     // The lock wipes the heartbeat by which this start sees that the last server crashed.
@@ -211,7 +237,7 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
   if (waiting.length === 0) return;
 
   // A first write that never reached the disk must not leave the moves below without a reason.
-  await writeGoLiveSwap(roots.stateDir, swap);
+  await writeSwapFile(roots.stateDir, swap);
   await deleteBackupRoomNote(roots.stateDir);
   if (nameOf(waiting[0]!) === NEEDED[0]) {
     const aside = swap.to === "live" ? GO_LIVE_PRACTICE_DIR : GO_LIVE_GONE_DIR;
@@ -226,4 +252,46 @@ async function move(roots: Roots, swap: GoLiveSwap, io: SetAsideIo): Promise<voi
   const inside = sourceOf(roots.stateDir, swap.to);
   const box = { state: roots.stateDir, venue: roots.venueDir };
   for (const piece of waiting) await movePiece(inside, box, unit(piece), piece.path, io);
+}
+
+type HasSold = () => Promise<boolean>;
+
+/** The swap file of a live restaurant that can still give way to practice; refuses any other, and
+ * any doubt. `hasSold` says whether live holds a sale, payment, refund or invoice record. */
+export async function checkWayBack(given: Roots, hasSold: HasSold): Promise<GoLiveSwap> {
+  const roots = await canonicalFirstSetupRoots(given);
+  const swap = await readGoLiveSwap(roots.stateDir);
+  if (swap?.to !== "live") throw unfinished("not_live");
+  if (swap.opened) throw unfinished("opened");
+  // Practice may still be on its way out, and what is missing from its list would be thrown away.
+  if ((await stillWaiting(roots, swap, fs)).length > 0) throw unfinished("not_in_place");
+  const sold = await hasSold().catch((error: { code?: string }) => {
+    throw unfinished(error.code ?? "unreadable");
+  });
+  if (sold) throw unfinished("opened");
+  return swap;
+}
+
+/**
+ * Has the next start put practice back. No start can open live between the check and the write: each
+ * reads the swap file again once it holds the venue folder (`runEntry`, `openGoLiveSwap`), and the
+ * folder is held here throughout.
+ */
+export async function goBackToPractice(
+  given: Roots,
+  hasSold: HasSold,
+  authorize: () => Promise<void>,
+): Promise<void> {
+  const hold = await lockVenueDatabase(given.venueDir);
+  try {
+    const swap = await checkWayBack(given, hasSold);
+    await authorize();
+    const incoming = await incomingPieces(given.stateDir, "practice");
+    await writeSwapFile(given.stateDir, { ...swap, to: "practice", incoming }).catch((error) => {
+      // The file is in its place, and the next start writes it again before it moves anything.
+      if (!failedAtFolderSync(error)) throw error;
+    });
+  } finally {
+    hold.release();
+  }
 }

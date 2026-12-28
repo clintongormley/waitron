@@ -5,7 +5,13 @@ import { dirname, join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { masterKeyId } from "@waitron/credentials";
 import { lockVenueDatabase } from "@waitron/db";
-import { incomingPieces, writeGoLiveSwap, type GoLiveSwap } from "@waitron/provisioning";
+import {
+  goBackToPractice,
+  incomingPieces,
+  openGoLiveSwap,
+  writeGoLiveSwap,
+  type GoLiveSwap,
+} from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -17,6 +23,7 @@ import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.j
 
 type Owner = "practice" | "live";
 const NEW = "go-live/live";
+const NOTE = "go-live/pack-not-received.json";
 const ASIDE = "go-live/practice";
 const PIECES = ["venue/venue.db", "venue/node.db", "trading.env", "flows"];
 const ENVIRONMENTS = { practice: "preproduction", live: "production" };
@@ -57,10 +64,16 @@ async function box() {
     }
   }
   const write = async (to: GoLiveSwap["to"]) =>
-    writeGoLiveSwap(stateDir, {
-      ...{ version: 1, to, practiceNodeId: "practice", liveNodeId: "live" },
-      incoming: await incomingPieces(stateDir, to),
-    });
+    to === "practice"
+      ? goBackToPractice(
+          { stateDir, venueDir },
+          async () => false,
+          async () => {},
+        )
+      : writeGoLiveSwap(stateDir, {
+          ...{ version: 1, to, practiceNodeId: "practice", liveNodeId: "live" },
+          incoming: await incomingPieces(stateDir, to),
+        });
   const start = async (deps: Partial<EntryDeps> = {}) => {
     const startServer = vi.fn<EntryDeps["startServer"]>(async () => ({ close: async () => {} }));
     const serveRecovery = vi.fn<EntryDeps["serveRecovery"]>(async () => {});
@@ -181,6 +194,7 @@ it("ends a way back that was cut after its last move, once all of practice is in
   for (const owner of ["practice", "live"] as const) await put(slot(owner));
   await writeRecoveryState(stateDir, { ...FRESH, failures: 3 });
   await put(`${ASIDE}/backup.env`);
+  await put(NOTE);
   expect((await start()).started).toEqual([]);
   expect(there("go-live/swap.json")).toBe(true);
   await fs.rm(at(`${ASIDE}/backup.env`));
@@ -263,6 +277,18 @@ it("starts live again after a crash, with a new master key and a second box, and
 
   expect(await files()).toEqual(before);
   expect(await Promise.all(left.map((path) => fs.readFile(at(path))))).toEqual(contents);
+});
+
+it("checks nothing once live has opened, not even the box that trading.env names", async () => {
+  const { stateDir, start, at, put, write, files } = await box();
+  await write("live");
+  await start();
+  await openGoLiveSwap(stateDir, "live");
+  await fs.copyFile(at(`${ASIDE}/venue/node.db`), at("venue/node.db"));
+  await put("trading.env", "WAITRON_NODE_ID=restored\nWAITRON_ENV=production\n");
+  const before = await files();
+  expect((await start()).started).toEqual(["restored"]);
+  expect(await files()).toEqual(before);
 });
 
 const FILES = ["venue/venue.db", "venue/node.db"];
@@ -358,7 +384,7 @@ it.each<[string, string, (box: Ready) => void, string?]>([
     if (locked !== undefined) await fs.chmod(at(locked), 0o700);
     if (cleared) {
       for (let n = 0; n < 2; n++) await keep.clear();
-      expect([NEW, "stop-mark.json"].map(there)).toEqual([false, false]);
+      expect([NEW, NOTE, "stop-mark.json"].map(there)).toEqual([false, false, false]);
     }
     expect(there("go-live/swap.json")).toBe(false);
     expect((await start()).started).toEqual(["practice"]);
@@ -372,6 +398,7 @@ it("writes the swap file only once all of live and both folders are on the disk"
   hook.before = async (step) => {
     steps.push(step);
     expect(there("go-live/swap.json")).toBe(false);
+    if (step === LAST_SYNC) expect(there(NOTE)).toBe(true);
     // The engine refuses a second connection of this process as it would another process.
     using other = new DatabaseSync(at("venue/venue.lock"));
     expect(() => other.exec("begin immediate")).toThrow("locked");
@@ -390,6 +417,8 @@ it("writes the swap file only once all of live and both folders are on the disk"
     expect(synced.slice(n + 1).filter((later) => later.startsWith(`${step}/`))).toEqual([]);
   expect(sorted(steps.slice(moved + 1))).toEqual(["sync go-live", "sync scratch"]);
   expect(there("stop-mark.json")).toBe(true);
+  const note = { masterKeyId: slot("live").split("/")[1] };
+  expect(JSON.parse(await fs.readFile(at(NOTE), "utf8"))).toEqual(note);
   (await lockVenueDatabase(join(stateDir, "venue"))).release();
   expect((await start()).started).toEqual(["live"]);
 });

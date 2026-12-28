@@ -3743,8 +3743,8 @@ folder is where the setup wizard's recovery step (`stage` in `createSetupRecover
 `apps/server/src/recovery-preparation.ts`) keeps the backup it is checking as a decrypted
 venue database, with a working copy of it, one backup at a time: staging another deletes the one it
 replaces once nothing reads it. The others are a restore's or a backup check's own, removed when it
-ends. Every process that makes one holds the venue folder from before it makes it until it is done
-with it, so a start that holds the folder finds only what a killed run left: the server, whose store
+ends. Every process that makes one, except a Go live swap's check and the failed-start page's look for
+sales, holds the venue folder from before it makes it until it is done with it, so a start that holds the folder finds only what a killed run left: the server, whose store
 takes the lock in `bootServer` (`apps/server/src/boot.ts`), where the long-lived `openVenueDatabase`
 comes before the only call of `createSetupRecoveryPreparation`; the restore command, from resolving
 its target to its exit (`resolveRestoreTarget`, `apps/server/src/restore-command.ts`); and a staged
@@ -3869,6 +3869,7 @@ lock, not that every writer of the file takes it.
 | `apps/server/src/fiscal-readiness-runner.ts` | its own directory | locks; no contention |
 | `apps/server/src/go-live-build.ts` (`prepareLive`) | inside the server, on its own folder below `scratch/go-live` | locks (default) until `finish()` or `close()`; no contention |
 | `apps/server/src/go-live-keep.ts` (`save`) | inside the server, once practice is stopped | takes `lockVenueDatabase` on practice's folder before it changes a file and holds it until the swap file is written |
+| `packages/provisioning/src/go-live-swap.ts` (`goBackToPractice`) | inside the failed-start page's process | takes `lockVenueDatabase` before it reads the swap file and holds it until the file is written |
 | `packages/provisioning/src/go-live-swap.ts` (`moveGoLivePieces`), `apps/server/src/go-live-swap-start.ts` | the box's entry, before a database is opened for work | takes `lockVenueDatabase` only when a piece still has to move, or a live restaurant that no swap file names is to be deleted |
 | `apps/server/scripts/testing/venue.ts`, `useVenueDb` | their own temporary directories | locks; no contention |
 
@@ -6367,7 +6368,7 @@ removes that copy after reading it. When the run first retries an earlier pendin
 copy stays in scratch until it is read or the run ends. Cloud writes ciphertext to scratch, then
 flushes and renames it into
 `cloud/snapshots/` before saving its publication record there for retries. A start deletes
-scratch entries, never the root itself. Each maker but a Go live swap's check holds the
+scratch entries, never the root itself. Each maker but a Go live swap's check and the failed-start page's look for sales holds the
 venue folder before creating its working directory; Box status's Free still touches only backup dumps and `backup-encrypt-*`
 folders, inside the staging turn. Old crash reports are pruned on every start.
 
@@ -7920,7 +7921,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 ### One file says whether the box is practice or live (2026-12-27, A2370)
 
 `go-live/swap.json` (`packages/provisioning/src/go-live-swap.ts`) names the restaurant the box is to
-be and what comes in. Only tests write it yet. `save` (`apps/server/src/go-live-keep.ts`) moves the
+be and what comes in. Only tests start a Go live yet. `save` (`apps/server/src/go-live-keep.ts`) moves the
 finished live restaurant to `go-live/live/`, writes the planned-restart mark and then this file: the
 write that makes the box live. The next start moves the files, before the server starts.
 
@@ -7928,21 +7929,54 @@ write that makes the box live. The next start moves the files, before the server
   first and `trading.env` last. Practice's files wait in `go-live/practice/`; `secrets.env`, `tls/`,
   `disk-root/`, `logs/` and `records/` stay in place. On the way back live's
   files go to `scratch/gone-live/`, which the start empties.
-- A start cut short is finished by the next one. Every start that finds the swap file then checks
+- A start cut short is finished by the next one. Until live has opened, every start that finds the swap file then checks
   that `trading.env`, `venue.db` and `node.db` are the right box's. Without that check, practice's `node.db` started under live's
-  `venue.db` in a trial. After a power cut the check may read a copy in `scratch/`, made without the
+  `venue.db` in a trial. After a power cut the check, and the failed-start page's look for sales, may read a copy in `scratch/`, made without the
   venue folder's lock, because taking the lock removes the sign of the crash.
 - With no swap file a start deletes `go-live/live/` and runs practice, unless files are in
   `go-live/practice/`: then the swap file was lost, and the start moves and deletes nothing. The
   failed-start page then offers only **Try again**, as it does for a swap file it cannot read.
 - Once it holds the venue folder, the start looks again, and ends if a swap was saved meanwhile, so
   that the next start finishes it.
-- After the way back the start deletes live's disk key file, the swap file and `go-live/`.
+- **Go back to Preparation** on the failed-start page (`apps/server/src/recovery-go-live.ts`) asks
+  for a password of practice's administrators and has `goBackToPractice` write `to: "practice"`; the
+  start does the rest. It is refused, and not offered, when the file says `opened`, cannot be read or
+  does not say `live`, when a piece has not come in, or when live holds a sale, payment, refund or
+  invoice record or cannot be read. The venue folder is held from the first of those questions to
+  the write, and a start reads the file again once it holds that folder, so none opens live in
+  between. Unlike Bookings Off and Reset, it is also offered when the last failed start recorded
+  a full disk, but not on the page a start serves at once because the disk is full.
+- After the way back the start deletes live's disk key file, the swap file and `go-live/`; on an
+  encrypted disk live's slot stays until the next Go live removes it, and its recovery pack still
+  opens the disk until then.
+- Just before its first listener that takes a sale, a full start as live adds `opened: true` to the
+  file (`openGoLiveSwap`); if it cannot, that start fails. From then on no start moves or checks
+  anything, so a spare box or a full disk cannot stop a live restaurant that has sold. With no swap
+  file it writes nothing. Until live has opened, a file that names another box, or practice, refuses
+  the start.
+- An upgrade is refused until the file says `opened` (`assertNoGoLive`,
+  `scripts/box/upgrades/host.mjs`), and while it cannot be read. After that it is allowed, because a
+  live restaurant that opened and then broke has no way back. Tests: "while a Go live is unfinished"
+  in `scripts/box/upgrades/host.test.mjs`.
+- While the file says `opened`, a job (`apps/server/src/go-live-cleanup.ts`) looks every 15 seconds
+  whether the time is confirmed, and makes its first try once it has been confirmed for two minutes
+  with no new wait begun, not even one that ended between two looks. It then deletes `go-live/practice/` and `go-live/live/`, flushes that to the disk, removes
+  every master-key slot and disk key file but those of live's current key, and deletes the swap file
+  last. A failure is tried again after ten minutes, or, if a wait began
+  meanwhile, once the time has again been confirmed for two minutes. If an
+  earlier start had already deleted practice, the slots are tried once more and the swap file goes
+  either way: a slot left behind means that practice's recovery pack still opens the disk.
+- Before the swap file, `save` writes `go-live/pack-not-received.json` with the id of live's master
+  key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
+  live's current key, or the note cannot be read or holds no key id, the job leaves the slots and key files alone, so
+  that practice's pack still opens the disk, and the Dashboard shows
+  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. Nothing removes the note once the pack is handed out yet; an undone `save` and the way back
+  do. No start reads it.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
-and after a process was killed at three points, and compares each restaurant's own files. It does
+and after a process was killed at four points, and compares each restaurant's own files. It does
 not show a write the disk lost, or the real encrypted disk. The rest are in `go-live-swap-start.test.ts`
-beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
+and `go-live-cleanup.test.ts` beside it, and in `go-live-swap.test.ts` and `go-live-swap-move.test.ts` in
 `packages/provisioning/src`. A run is refused before practice stops when the venue folder is on
 another disk (`venue_folder`; `go-live-refusals.test.ts`, with a made-up error);
 `apps/server/src/restore-full-disk.e2e.test.ts` runs its rename check on two real disks. It is

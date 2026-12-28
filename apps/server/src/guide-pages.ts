@@ -423,6 +423,8 @@ document.addEventListener("submit", ({ target: form }) => {
 });
 </script>`;
 
+const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
+
 export function boxLanguageRow(locale: WaitingUiLocale, links?: URLSearchParams): string {
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
@@ -443,6 +445,7 @@ export function renderBoxMessage(
   locale: WaitingUiLocale,
   message: BoxMessage,
   choice: URLSearchParams | ReadonlyMap<SupportedLocale, BoxMessage>,
+  head = "",
 ): string {
   const links = choice instanceof URLSearchParams;
   const body = links
@@ -452,15 +455,17 @@ export function renderBoxMessage(
         return `<template id="answer-${code}">${answer ? `<div id="box-answer">${messageBody(answer)}</div>` : ""}</template>`;
       }).join("")}${SWITCH_ANSWER}`;
   return renderBoxPage(locale, message.title, body, message.style, {
-    head: POST_LANGUAGE,
+    head: POST_LANGUAGE + head,
     documentTitle: message.title,
     header: boxLanguageRow(locale, links ? choice : undefined),
   });
 }
 
+/** Once `finished`, a reload opens "/" instead of sending the form again. */
 export async function renderBoxFormAnswer(
   locale: SupportedLocale,
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
+  finished = false,
 ): Promise<string> {
   locale = messageLocale(locale);
   const current = await message(locale);
@@ -468,8 +473,17 @@ export async function renderBoxFormAnswer(
   for (const { code } of BOX_LANGUAGES) {
     if (code !== locale) alternatives.set(code, await message(messageLocale(code)));
   }
-  return renderBoxMessage(locale, current, alternatives);
+  return renderBoxMessage(locale, current, alternatives, finished ? OWN_ADDRESS : "");
 }
+
+/** The answer to a finished form, naming what was asked for and that it is done. */
+export const finishedPage =
+  (words: Record<SupportedLocale, { move: string; done: string }>) => (locale: SupportedLocale) =>
+    renderBoxFormAnswer(
+      locale,
+      (lang) => ({ title: words[lang].move, body: `<p>${escapeHtml(words[lang].done)}</p>` }),
+      true,
+    );
 
 export function boxPageAnswer(
   c: Context,

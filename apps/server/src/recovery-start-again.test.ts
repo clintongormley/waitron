@@ -1108,6 +1108,9 @@ describe("mountStartAgainChoice", () => {
         const body = await response.text();
         expect(body, choice).toContain(`<html lang="${locale}">`);
         for (const line of lines) expect(body, choice).toContain(line);
+        expect(body.includes('history.replaceState(null, "", "/")'), choice).toBe(
+          choice === "move",
+        );
         expect(log, choice).toHaveBeenCalledWith("warn", "recovery.start_again_draw_failed", {
           choice,
         });

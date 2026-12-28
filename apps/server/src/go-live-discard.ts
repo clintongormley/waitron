@@ -19,27 +19,43 @@ export interface PracticeSlotDeps {
   writeDiskMasterSlot?: ((slot: DiskMasterSlot) => Promise<unknown>) | undefined;
   log: Logger;
 }
+export type DiskSlotDeps = Pick<PracticeSlotDeps, "turns" | "writeDiskMasterSlot" | "log">;
 
-const slotLeft = (log: Logger, errorCode: string) =>
+export const slotLeft = (log: Logger, errorCode: string) =>
   log("warn", "go_live.disk_slot_retire_failed", { errorCode });
 
-/** Has the disk host remove every master-key slot but practice's own. */
-export async function keepPracticeSlot(deps: PracticeSlotDeps): Promise<void> {
-  const { practice, practiceNodeId: boxId, turns, writeDiskMasterSlot, log } = deps;
-  if (writeDiskMasterSlot === undefined) return;
+/** Has the disk host remove every master-key slot but the one of box `boxId` for its database's
+ * current key, unless `leave` says to touch nothing; `also` runs in the same turn. False when that
+ * database holds no key. */
+export async function keepOnlySlot(
+  database: Database,
+  boxId: string,
+  { turns, writeDiskMasterSlot, log }: DiskSlotDeps,
+  also?: (keyId: string) => Promise<void>,
+  leave?: () => Promise<boolean>,
+): Promise<boolean> {
+  if (writeDiskMasterSlot === undefined) return true;
   // A new master key's slot is added before the key is saved: outside a turn this would remove it.
-  await turns(async () => {
-    const masterKeyId = await currentDiskKeyId(practice);
-    if (masterKeyId === undefined) return slotLeft(log, "no_key");
+  return turns(async () => {
+    if (await leave?.()) return true;
+    const masterKeyId = await currentDiskKeyId(database);
+    if (masterKeyId === undefined) {
+      slotLeft(log, "no_key");
+      return false;
+    }
     const keep = { retire: true, diskKey: null, currentMasterKeyId: null };
     await writeDiskMasterSlot({ boxId, masterKeyId, ...keep });
+    await also?.(masterKeyId);
+    return true;
   });
 }
 
 /** Throws away what a run made, finished or not. A slot left behind goes at the next try. */
 export async function discardLive(deps: PracticeSlotDeps & { stateDir: string }): Promise<void> {
-  const { stateDir, log } = deps;
-  await keepPracticeSlot(deps).catch((error: unknown) => slotLeft(log, codeOf(error)));
+  const { stateDir, practice, practiceNodeId, log } = deps;
+  await keepOnlySlot(practice, practiceNodeId, deps).catch((error: unknown) =>
+    slotLeft(log, codeOf(error)),
+  );
   // Answers nothing for a `scratch` that is a link.
   const found = (await listScratch(stateDir, log)) ?? [];
   if (found.includes(WORK_FOLDER)) await deleteScratchEntries(stateDir, [WORK_FOLDER], log);

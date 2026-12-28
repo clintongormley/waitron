@@ -23,7 +23,7 @@ import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
 import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
-import { keepPracticeSlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
+import { keepOnlySlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
 import { personGoingLive } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
@@ -216,7 +216,7 @@ export async function prepareLive(
   const { practice, practiceNodeId, config } = deps;
   deps.nameWait.restart();
   // The disk holds three master-key slots, and a run cut short leaves one.
-  await keepPracticeSlot({ ...deps, practice: practice.venue });
+  await keepOnlySlot(practice.venue, practiceNodeId, deps);
   const folder = await emptyWorkFolder(config.stateDir, deps.log);
   const venueDir = join(folder, "venue");
   await mkdir(venueDir);

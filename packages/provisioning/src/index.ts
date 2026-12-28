@@ -251,8 +251,11 @@ export {
   type EnvironmentMovePiece,
 } from "./environment-recovery-move.js";
 export {
+  checkWayBack,
+  goBackToPractice,
   incomingPieces,
   moveGoLivePieces,
+  openGoLiveSwap,
   readGoLiveSwap,
   writeGoLiveSwap,
   type GoLiveSwap,

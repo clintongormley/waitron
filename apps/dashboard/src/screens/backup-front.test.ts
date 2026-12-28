@@ -9,6 +9,7 @@ import { setLocale, t } from "../i18n/t.js";
 import {
   NOW,
   STATES,
+  alert,
   answers,
   frontReads,
   notScheduled,
@@ -308,6 +309,17 @@ it("puts Make a new master key in the recovery pack's block, under both badges",
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
   await page.getByRole("link", { name: "Make a new master key", exact: true }).click();
   expect(opened).toHaveBeenCalledWith({ page: "pack", ask: true });
+});
+
+it("opens the keys page for a new master key where the box has one: the pack's page would only print", async () => {
+  const { el } = await mount({ alerts: [alert("backup.recovery_pack_not_received")] });
+  await vi.waitFor(() => expect(buttonsOf(block(el, "backups"))[0]).toBe("Make a new master key*"));
+  const opened = vi.fn();
+  el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  const mend = page.getByRole("link", { name: "Make a new master key", exact: true });
+  await expect.element(mend).toHaveAttribute("href", "/backup/view/keys");
+  await mend.click();
+  expect(opened).toHaveBeenCalledWith({ page: "keys", ask: false });
 });
 
 it("draws no copy block in Demo or on a box that is not the main one, and no pack button after a failed read", async () => {

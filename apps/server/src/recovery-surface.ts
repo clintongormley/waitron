@@ -9,6 +9,14 @@ import {
 } from "./recovery-bookings.js";
 import { renderEnvironmentSection } from "./recovery-administrator.js";
 import {
+  GO_BACK_QUERY,
+  mountGoBack,
+  renderGoBack,
+  renderGoBackOpener,
+  wayBackOnce,
+  type WayBack,
+} from "./recovery-go-live.js";
+import {
   mountRestoreDiscard,
   renderRestoreDiscard,
   type RestoreRecoveryDeps,
@@ -61,6 +69,13 @@ export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 
 const MAX_LOG_LINES = 200;
 const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-form">';
+/** Puts HTML right above and right below the retry form of a page that has one. */
+function aroundRetryForm(body: string, { above = "", below = "" }): string {
+  const start = body.indexOf(RETRY_FORM);
+  if (start === -1) return body;
+  const end = body.indexOf("</form>", start) + "</form>".length;
+  return `${body.slice(0, start)}${above}${body.slice(start, end)}${below}${body.slice(end)}`;
+}
 const RECOVERY_STYLE = `
 .reset-offer { display: block; margin-block-start: var(--wt-space-5); }
 .reset-offer p { margin: 0 0 var(--wt-space-2); }
@@ -252,6 +267,10 @@ function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string 
   return detailRow(page.freeSpace(amount));
 }
 
+const causeLine = (title: string) => `<p>${escapeHtml(title)}</p>\n`;
+const shownTime = (at: string, locale: SupportedLocale) =>
+  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
+
 function renderPage(
   deps: RecoveryDeps,
   log: LogView,
@@ -275,9 +294,7 @@ function renderPage(
         : page.status(state.level, state.failures);
   const lastError = page.lastError(
     state.lastErrorCode ?? page.noCode,
-    state.lastFailureAt !== null && Number.isFinite(Date.parse(state.lastFailureAt))
-      ? formatAbsoluteTime(state.lastFailureAt, locale)
-      : (state.lastFailureAt ?? page.noTime),
+    state.lastFailureAt === null ? page.noTime : shownTime(state.lastFailureAt, locale),
   );
   const tail = log.hidden
     ? `<p>${escapeHtml(page.logHidden)}</p>`
@@ -289,15 +306,14 @@ function renderPage(
   const lastFailure =
     log.lastFailure === null
       ? ""
-      : `<h2>${escapeHtml(page.lastFailure(log.lastFailure.at))}</h2>
+      : `<h2>${escapeHtml(page.lastFailure(shownTime(log.lastFailure.at, locale)))}</h2>
 <pre>${escapeHtml(log.lastFailure.detail)}</pre>
 `;
   // The retry form sits above the details section: the operator's action is the point of the page.
-  // A settled `answer` (a finished Move) takes the place of the operator text and the retry form.
+  // An `answer` (a finished choice, or the open Go back form) replaces that form and the text above it.
   const lead =
     answer ??
-    `<p>${escapeHtml(text.title)}</p>
-<p>${escapeHtml(text.action)}</p>
+    `${causeLine(text.title)}<p>${escapeHtml(text.action)}</p>
 ${section}${RETRY_FORM}
 <button${secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
 </form>
@@ -368,8 +384,8 @@ export function startAgainDraw(
 
 /**
  * Served instead of trading once boot has failed past the retry threshold, or on the first start
- * after the running server stopped itself (`refused`). The action is retry, or on a Start again
- * cut off beside found files, Keep or Move: there is no degraded-but-trading mode.
+ * after the running server stopped itself (`refused`). There is no
+ * degraded-but-trading mode.
  */
 export function recoveryApp(deps: RecoveryDeps) {
   const app = new Hono();
@@ -460,33 +476,57 @@ export function recoveryApp(deps: RecoveryDeps) {
         : drawEnvironment;
 
   const failedStart = deps.state.refused ? undefined : deps.failedStart;
-  const drawBookings = async (view: EnvironmentView) => {
-    if (view.message?.kind !== "moved")
-      return addBookings(await drawBase({ locale: view.locale, secure: view.secure }), view);
+  type View = EnvironmentView & { wayBack: WayBack };
+  /** The page as first opened, without what an answered form says. */
+  const unanswered = ({ locale, secure, wayBack }: View): View => ({ locale, secure, wayBack });
+  const drawBookings = async (view: View) => {
+    if (view.message?.kind !== "moved") return addBookings(await drawBase(unanswered(view)), view);
     const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
     const section = await renderBookingsRecovery(failedStart!, view);
     return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
   };
-  const addBookings = async (base: BoxMessage, view: EnvironmentView) => {
+  const addBookings = async (base: BoxMessage, view: View) => {
     if (!failedStart) return base;
-    return {
-      ...base,
-      body: base.body.replace(
-        RETRY_FORM,
-        `${await renderBookingsRecovery(failedStart, view)}${RETRY_FORM}`,
-      ),
-    };
+    const above = await renderBookingsRecovery(failedStart, view);
+    const below = await renderGoBackOpener(view.locale, view.wayBack);
+    return { ...base, body: aroundRetryForm(base.body, { above, below }) };
   };
-  const draw = async (view: EnvironmentView) => addBookings(await drawBase(view), view);
+  const draw = async (view: View) => addBookings(await drawBase(view), view);
+  const drawGoBack = async (view: View) => {
+    const drawn = await renderGoBack(
+      failedStart!,
+      view,
+      causeLine(operatorText(deps.state)[view.locale].title),
+    );
+    if ("line" in drawn) {
+      const base = await draw(unanswered(view));
+      return { ...base, body: aroundRetryForm(base.body, { above: drawn.line }) };
+    }
+    const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
+    return renderPage(deps, log, view.locale, freeBytes, deps.state, "", drawn.lead);
+  };
   const withBookings =
-    (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: EnvironmentView) =>
-      addBookings(await render(view), { locale: view.locale, secure: view.secure });
+    (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: View) =>
+      addBookings(await render(view), unanswered(view));
+  const wayBackFor = (secure: boolean): WayBack =>
+    failedStart === undefined ? async () => false : wayBackOnce(failedStart.roots, secure);
   const formAnswer =
-    <View extends { locale: SupportedLocale }>(render: (view: View) => Promise<BoxMessage>) =>
-    (view: View) =>
-      renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
+    <Asked extends Pick<StartAgainView, "locale" | "secure" | "message">>(
+      render: (view: Asked & { wayBack: WayBack }) => Promise<BoxMessage>,
+    ) =>
+    (view: Asked) => {
+      const wayBack = wayBackFor(view.secure);
+      return renderBoxFormAnswer(
+        view.locale,
+        (locale) => render({ ...view, locale, wayBack }),
+        view.message?.kind === "moved",
+      );
+    };
   const reset = failedStart && mountRecoveryReset(app, failedStart, deps.log);
-  if (failedStart) mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
+  if (failedStart) {
+    mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
+    mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
+  }
 
   app.get("/box-screen", (c) => {
     if (!requestProvenFromBox(c)) return c.notFound();
@@ -500,17 +540,23 @@ export function recoveryApp(deps: RecoveryDeps) {
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
     const secure = isSecure(c);
-    const page = await draw({ locale, secure });
+    const goingBack = failedStart !== undefined && c.req.query(GO_BACK_QUERY) !== undefined;
+    const page = await (goingBack ? drawGoBack : draw)({
+      locale,
+      secure,
+      wayBack: wayBackFor(secure),
+    });
     const entry = secure && (await reset?.());
     if (entry) {
       const offer = `<setup-recovery-reset class="reset-offer" lang="${locale}"></setup-recovery-reset>
 <script type="module" src="/recovery-ui/${entry}"></script>`;
-      page.body = page.body.replace("</form>\n<section>", `</form>${offer}<section>`);
+      page.body = aroundRetryForm(page.body, { below: offer });
     }
     if (requestProvenFromBox(c)) {
       page.body += leaveWhenDone("/box-screen", true);
     }
-    return c.html(renderBoxMessage(locale, page, new URLSearchParams()));
+    const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
+    return c.html(renderBoxMessage(locale, page, links));
   });
 
   if (startAgain !== undefined)

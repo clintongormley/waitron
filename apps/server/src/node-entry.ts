@@ -827,7 +827,7 @@ async function runAdmittedEntry(
       // A server this start was run beside may have saved a swap since the first look.
       const swap = await readGoLiveSwap(deps.stateDir);
       const swapped = swap?.to === "live" ? swap.liveNodeId : swap?.practiceNodeId;
-      if (swap !== null && readVariable(env, "WAITRON_NODE_ID") !== swapped)
+      if (swap !== null && !swap.opened && readVariable(env, "WAITRON_NODE_ID") !== swapped)
         throw new AppError("go_live.swap_unfinished", {});
       await refuseUnactivatedEmergencyCopy(
         deps.venueDir,

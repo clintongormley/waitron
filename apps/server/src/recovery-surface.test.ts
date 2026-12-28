@@ -1194,13 +1194,17 @@ describe("the last failed start's detail", () => {
     const logDir = await logWith([
       line("server.stopped", {}, "2026-09-26T12:54:09.000Z"),
       line("server.boot_started"),
-      line("server.boot_failed", { errorCode: "unknown", detail: DETAIL }),
+      line(
+        "server.boot_failed",
+        { errorCode: "unknown", detail: DETAIL },
+        new Date(2026, 8, 26, 14, 55, 42).toISOString(),
+      ),
     ]);
     const english = await bodyFor(logDir);
-    expect(english).toContain("Why the last start failed (2026-09-26T12:55:42.275Z)");
+    expect(english).toContain("Why the last start failed (26 Sep 2026 14:55)");
     expect(english).toContain(escapeHtml(DETAIL));
     const spanish = await bodyFor(logDir, SPANISH);
-    expect(spanish).toContain("Por qué falló el último arranque (2026-09-26T12:55:42.275Z)");
+    expect(spanish).toContain("Por qué falló el último arranque (26 sep 2026 14:55)");
     expect(spanish).toContain(escapeHtml(DETAIL));
   });
 
@@ -1232,13 +1236,14 @@ describe("the last failed start's detail", () => {
 
   it("is escaped, not rendered as HTML", async () => {
     const logDir = await logWith([
-      line("server.boot_failed", {
-        errorCode: "unknown",
-        detail: `<img src=x onerror="alert(1)">`,
-      }),
+      line(
+        "server.boot_failed",
+        { errorCode: "unknown", detail: `<img src=x onerror="alert(1)">` },
+        "no <time>",
+      ),
     ]);
     const body = await bodyFor(logDir);
-    expect(body).toContain("Why the last start failed");
+    expect(body).toContain("Why the last start failed (no &lt;time&gt;)");
     expect(body).not.toContain('<img src=x onerror="alert(1)">');
   });
 
@@ -1902,12 +1907,15 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
     expect(await page.getByText(WORDS.forgotten, { exact: true }).isVisible()).toBe(true);
+    expect(new URL(page.url()).pathname).toBe("/recovery-api/start-again");
     await page.getByLabel(WORDS.password).fill("pw");
     expect(await page.getByText(WORDS.forgotten, { exact: true }).count()).toBe(0);
     await page.getByRole("radio", { name: WORDS.moveTitle }).check();
     await page.getByRole("button", { name: WORDS.continue }).click();
     const folder = "state/records/set-aside/s1";
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    // A reload then asks for the page, and does not send the form again.
+    expect(page.url()).toBe("https://box.example/");
     expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
     expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);

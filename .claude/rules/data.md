@@ -78,7 +78,8 @@ are relative to this file.
   its name.
   [Limits](../../docs/developers/conventions-ui.md#a-devices-profile-and-the-signed-in-person-must-both-allow-what-the-device-does).
 - **The unauthenticated recovery page's title and action are fixed strings chosen by the error
-  code (after a Start again Move, an answer naming the set-aside folder takes their place); its log
+  code (after a Start again Move, an answer naming the set-aside folder takes their place; the open
+  **Go back to Preparation** form takes the action's); its log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither), and HTML-escaped** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
@@ -91,14 +92,19 @@ are relative to this file.
   does not own it, a value replaced before the page was built, or a spelling other than raw,
   JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
   message carry a secret. The page's
-  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch` and the failed-start Bookings-Off action, take
-  the administrator password over HTTPS only; their Move choices are the exceptions to never
-  suggesting removal (A1098, A1501). After `go_live.swap_unfinished`, a
+  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, an unfinished restore's
+  **Throw this restore away** and **Go back to Preparation**, take
+  the administrator password over HTTPS only; the first two's Move choices and the last two are the
+  exceptions to never suggesting removal (A1098, A1501, A2370). Only `goBackToPractice`
+  (`packages/provisioning/src/go-live-swap.ts`) turns a box back, and only from a live restaurant that
+  never opened and holds no sale, payment, refund or invoice record. After `go_live.swap_unfinished`, a
   swap between practice and live that the start could not finish, it offers only **Try again**. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
-  after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`;
+  after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`; for the way back, "does not
+  go back to practice when" in `packages/provisioning/src/go-live-swap-move.test.ts` and "offers the
+  way back only for a live restaurant that never sold" in `apps/server/src/go-live-swap.boot.test.ts`;
   for the inventory mask, `apps/server/src/recovery-secrets.test.ts` and the wiring cases that read
   each entry's page (in `apps/server/src/node-entry.test.ts`,
   `apps/server/src/node-entry.full-disk.test.ts` and
@@ -273,7 +279,7 @@ are relative to this file.
   writes](../../docs/superpowers/plans/2026-12-27-a-a950-go-back-writes.md).
 - **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
   snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
-  copy a Go live swap's check reads, A2370); every start
+  copies a Go live swap's check and the failed-start page's look for sales read, A2370); every start
   empties `scratch/` once it holds the venue folder (`emptyScratch`).** Nothing guards the first half; `scripts/no-tmpdir-scratch.test.ts`
   guards production calls of `tmpdir`, weaker than its name: reads text. Cloud snapshots keep
   their own staging until the one backup service lands (fl2's explicit exception). A spare's first copy,

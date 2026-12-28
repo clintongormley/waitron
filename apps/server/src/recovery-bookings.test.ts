@@ -178,6 +178,7 @@ it.each(["sole", "primary"] as const)(
     expect(response.status).toBe(200);
     const body = await response.text();
     expect(body).toContain("Bookings is off");
+    expect(body).toContain('history.replaceState(null, "", "/")');
     expect(body).not.toContain("set aside");
     const opened = await openVenueDatabase(f.venueDir);
     try {

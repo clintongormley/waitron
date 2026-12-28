@@ -2,30 +2,58 @@
 // connection may leave this machine.
 import { execFile } from "node:child_process";
 import { cpSync, existsSync } from "node:fs";
-import { readdir, rm } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { openVenueDatabase } from "@waitron/db";
+import { nodes, openVenueDatabase } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { incomingPieces, readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
+import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
+import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { loadBoxEnv } from "./box-env.js";
+import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
+import { removePackNote } from "./go-live-pack-note.js";
+import type { EntryDeps } from "./node-entry-deps.js";
 import { runEntry } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
-import { sell } from "./testing/go-live.js";
+import { diskHost, sell } from "./testing/go-live.js";
 import { rowsIn } from "./testing/missing-ids.js";
-import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { sessionHolding } from "./testing/session-holding.js";
+import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { checkUpgradeSale } from "./upgrade-sale.js";
 
 vi.mock("@waitron/composition", async (original) =>
   (await import("./testing/go-live-agency.js")).withAgency(await original()),
 );
+/** Holds the write of "opened" for as long as it takes. */
+const opening = vi.hoisted(() => ({ held: async () => {} }));
+vi.mock("@waitron/provisioning", async (original) => {
+  const real = await original<typeof import("@waitron/provisioning")>();
+  const openGoLiveSwap: typeof real.openGoLiveSwap = async (...asked) => {
+    await opening.held();
+    return real.openGoLiveSwap(...asked);
+  };
+  return { ...real, openGoLiveSwap };
+});
+/** Makes the clean-up's looks follow at once, each a minute after the last by its own clock. */
+const cleanup = vi.hoisted(() => ({ fast: false }));
+vi.mock("./go-live-cleanup.js", async (original) => {
+  const { goLiveCleanupJob: real } = await original<typeof import("./go-live-cleanup.js")>();
+  const goLiveCleanupJob: typeof real = (deps) => {
+    let minute = 0;
+    if (!cleanup.fast) return real(deps);
+    return { ...real({ ...deps, steadyMs: () => minute++ * 60_000 }), maxSleepMs: 1 };
+  };
+  return { goLiveCleanupJob };
+});
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
 }));
@@ -66,18 +94,24 @@ function killedAfter(renames: number) {
   return run(process.execPath, [...node, box.stateDir, JSON.stringify(built), `${renames}`]);
 }
 
-/** Starts the real server through the box's own entry. `files` is read once the moves are done and
- * before the server opens a database. */
-async function start() {
-  let found!: { files: Record<string, string>; planned?: boolean };
-  await runEntry({
+const entry = (deps: Pick<EntryDeps, "startServer"> & Partial<EntryDeps>) =>
+  runEntry({
     ...{ args: [], baseEnv: box.env, ...roots(), spareBytes: 0, log: () => {} },
     ...{ loadBoxEnv, readRecoveryState, writeRecoveryState, scheduleStayedUp: () => {} },
     ...{ migrationsRoot: join(box.root, "migrations"), installShutdownHandlers: () => {} },
     serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
     serveRecovery: () => Promise.reject(new Error("the failed-start page")),
+    ...deps,
+  });
+
+/** Starts the real server through the box's own entry. `files` is read once the moves are done and
+ * before the server opens a database; `arrange` runs then. */
+async function start(arrange = async () => {}) {
+  let found!: { files: Record<string, string>; planned?: boolean };
+  await entry({
     startServer: async (merged, base, stop) => {
       found = { files: await files(), planned: stop?.previousStop.restart };
+      await arrange();
       const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
       expect(await box.ask().finally(() => server.close())).toBe(200);
       return server;
@@ -85,6 +119,46 @@ async function start() {
   });
   return found;
 }
+
+/** The failed-start page of a live restaurant that failed three times to start, each time just
+ * before it would have been written down as opened. */
+async function failedLive() {
+  opening.held = () => Promise.reject(new Error("live does not start"));
+  try {
+    for (let n = 0; n < 3; n++) await expect(start()).rejects.toThrow("live does not start");
+  } finally {
+    opening.held = async () => {};
+  }
+  let page!: Parameters<EntryDeps["serveRecovery"]>[0];
+  const restarted = vi.fn();
+  const serveRecovery = async (served: typeof page) => void (page = served);
+  const startServer = () => Promise.reject(new Error("the page is due"));
+  await entry({ startServer, serveRecovery, exit: restarted });
+  const ask = async (path: string, asked?: { origin?: string; body: Record<string, string> }) => {
+    const [scheme] = path.split(":");
+    const socket = scheme === "https" ? new TLSSocket(new Socket()) : new Socket();
+    const post = asked && {
+      method: "POST",
+      headers: { Origin: asked.origin ?? new URL(path).origin },
+      body: new URLSearchParams(asked.body),
+    };
+    try {
+      const answer = await page.request(path, post, { incoming: { socket } });
+      // An answer to a form holds the other languages too.
+      const html = (await answer.text()).split("<template")[0]!;
+      return { status: answer.status, html };
+    } finally {
+      socket.destroy();
+    }
+  };
+  return { ask, restarted };
+}
+const BACK = "https://box.test/recovery-api/go-live/back";
+const right = { body: { choice: "move", password: PASSWORD } };
+const CAUSE = "<p>Waitron could not start.</p>";
+const OWN_ADDRESS = 'history.replaceState(null, "", "/")';
+/** The value of the control that takes the focus. */
+const focused = (html: string) => / value="([^"]*)"[^>]* autofocus/.exec(html)?.[1];
 
 /** The invoice name of the restaurant in `folder`, and its records in the order of their chain. */
 async function records(folder = "") {
@@ -104,7 +178,7 @@ const whole = (nodeId: string, { code, chain }: Awaited<ReturnType<typeof record
     return { box: nodeId, sequence: n + 1, number: `${code}/${n + 1}`, previous };
   });
 
-async function boxAs(kept: "ready" | "saved") {
+async function boxAs(kept: "practice" | "ready" | "saved") {
   await rm(box.stateDir, { recursive: true, force: true });
   cpSync(join(box.root, kept), box.stateDir, { recursive: true });
 }
@@ -127,10 +201,9 @@ afterAll(() => {
   expect(outside).toEqual([]);
 });
 
-it("sells as live, as practice again and goes live again", LONG, async () => {
+it("sells as live, with practice set aside", LONG, async () => {
   await boxAs("saved");
   const [practice, live] = [await files(), await liveFiles(NEW)];
-  const kept = await records();
   expect(await start()).toEqual({ files: live, planned: true });
   expect(existsSync(at("stop-mark.json"))).toBe(false);
   expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
@@ -139,35 +212,216 @@ it("sells as live, as practice again and goes live again", LONG, async () => {
   const first = await records();
   expect(first.chain).toMatchObject(whole(built.nodeId, first));
   expect(await files(ASIDE)).toEqual(practice);
-
-  const swap = (await readGoLiveSwap(box.stateDir))!;
-  const incoming = await incomingPieces(box.stateDir, "practice");
-  await writeGoLiveSwap(box.stateDir, { ...swap, to: "practice", incoming });
-  expect((await start()).files).toEqual(practice);
-  expect(existsSync(at("go-live"))).toBe(false);
-  expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
-  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
-  const after = await records();
-  expect(after.chain[0]).toEqual(kept.chain[0]);
-  expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
-
-  const again = await box.goLive(slots);
-  expect(again.slots).toEqual([box.slot, expect.stringContaining(again.live!.nodeId)]);
-  const second = await records(NEW);
-  expect(new Set([after.code, first.code, second.code]).size).toBe(3);
 });
+
+it(
+  "goes back to practice from a live restaurant that never opened, and goes live again",
+  LONG,
+  async () => {
+    await boxAs("saved");
+    const practice = await files();
+    const [kept, first] = [await records(), await records(NEW)];
+    const { ask, restarted } = await failedLive();
+
+    const done = await ask(BACK, right);
+    expect(done.status).toBe(200);
+    expect(done.html).toContain("Waitron is starting again in Preparation");
+    expect(done.html).not.toContain("<h2>Go back to Preparation</h2>");
+    expect(done.html).not.toContain(CAUSE);
+    expect(done.html).toContain(OWN_ADDRESS);
+    await vi.waitFor(() => expect(restarted).toHaveBeenCalledWith(0));
+    expect((await start()).files).toEqual(practice);
+    expect(existsSync(at("go-live"))).toBe(false);
+    expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
+    expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+    const after = await records();
+    expect(after.chain[0]).toEqual(kept.chain[0]);
+    expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
+
+    const again = await box.goLive(slots);
+    expect(again.slots).toEqual([box.slot, expect.stringContaining(again.live!.nodeId)]);
+    const second = await records(NEW);
+    expect(new Set([after.code, first.code, second.code]).size).toBe(3);
+  },
+);
 
 it.each([
   { renames: 0, stand: [true, false, true] },
   { renames: 8, stand: [true, true, true] },
   { renames: 12, stand: [false, true, false] },
-])("starts live after a kill once $renames pieces had moved", LONG, async ({ renames, stand }) => {
+  { renames: 99, stand: [true, true, false], opened: true },
+])("starts live after a kill once $renames pieces had moved", LONG, async (row) => {
+  const { renames, stand, opened } = row;
   await boxAs("ready");
   const [practice, live] = [await files(), await liveFiles("scratch/go-live")];
   await expectChildKilled(killedAfter(renames), { signal: "SIGKILL" });
   // One of practice's last pieces to go out, then each restaurant's database in its folder.
   const pieces = ["backup.env", `${ASIDE}/venue/venue.db`, `${NEW}/venue/venue.db`];
   expect(pieces.map((piece) => existsSync(at(piece)))).toEqual(stand);
+  expect((await readGoLiveSwap(box.stateDir))!.opened).toBe(opened);
   expect((await start()).files).toEqual(live);
   expect(await files(ASIDE)).toEqual(practice);
+});
+
+it("lets no till connect before live is written down as opened", LONG, async () => {
+  await boxAs("saved");
+  const lock = () => chmod(at("go-live"), 0o500);
+  const opened = async () => (await readGoLiveSwap(box.stateDir))!.opened;
+  try {
+    await expect(start(lock)).rejects.toMatchObject({ code: "EACCES" });
+  } finally {
+    await chmod(at("go-live"), 0o700);
+  }
+  expect(await opened()).toBeUndefined();
+  await expect(box.ask()).rejects.toThrow("fetch failed");
+
+  opening.held = vi.fn(async () => {
+    // As long as a till would need to connect to a server that already listens.
+    await new Promise((done) => setTimeout(done, 1_000));
+    await expect(box.ask()).rejects.toThrow("fetch failed");
+    expect(await opened()).toBeUndefined();
+  });
+  await start();
+  expect(opening.held).toHaveBeenCalledOnce();
+  opening.held = async () => {};
+  expect(await opened()).toBe(true);
+
+  const { venue, close } = await box.openBox();
+  await venue.insert(nodes).values({ name: "a spare box" });
+  await close();
+  await start();
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+});
+
+it("deletes practice once live has opened, and then has no such job", LONG, async () => {
+  await boxAs("saved");
+  await start();
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+  const host = diskHost(...slots);
+  const diskMasterSlot: BoxHostRequests["diskMasterSlot"] = async (slot) => {
+    await host.writeDiskMasterSlot(slot);
+    return { available: true };
+  };
+  const usb = { WAITRON_INSTALLATION_ORIGIN: "usb" };
+  const requests = { ...boxHostRequests({ socketPath: "/nonexistent/sock" }), diskMasterSlot };
+  const jobs = async (held = async () => {}, synchronised = true) => {
+    const clockStatus = async () => clockServiceAnswer(synchronised);
+    const server = await startServer({ ...(await box.boxEnv()), ...usb }, box.env, {
+      boxHost: { ...synchronisedBoxHost(), clockStatus },
+      boxHostRequests: requests,
+    });
+    try {
+      await held();
+      return Object.keys(server.health.readJobs!());
+    } finally {
+      await server.close();
+    }
+  };
+  const untouched = async (left: string[] = []) => {
+    expect(await readdir(at("go-live"))).toEqual(["live", ...left, "practice", "swap.json"]);
+    expect(host.slots).toEqual(slots);
+  };
+  await untouched(["pack-not-received.json"]);
+  const { venue, close } = await box.openBox();
+  const { cookie } = await sessionHolding(venue, ["system.manage"]);
+  await close();
+  const lostPack = async () => {
+    const { alerts } = (await box.read("/management-api/alerts", { headers: { cookie } })) as {
+      alerts: { code: string }[];
+    };
+    return alerts.some(({ code }) => code === "backup.recovery_pack_not_received");
+  };
+  cleanup.fast = true;
+  await jobs(async () => {
+    expect(await lostPack()).toBe(true);
+    await removePackNote(box.stateDir);
+    expect(await lostPack()).toBe(false);
+    // Long enough for a job that does not ask whether the time is confirmed.
+    await sleep(2_000);
+  }, false);
+  await untouched();
+  const emptied = () =>
+    vi.waitFor(async () => expect(await readdir(at("go-live"))).toEqual([]), 20_000);
+  expect(await jobs(emptied)).toContain("go_live.cleanup");
+  expect(host.slots).toEqual([slots[1]]);
+  expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
+  cleanup.fast = false;
+  expect(await jobs()).not.toContain("go_live.cleanup");
+  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
+});
+
+it("starts and sells with no swap, though its folder cannot be written", LONG, async () => {
+  for (const kept of ["practice", "saved"] as const) {
+    await boxAs(kept);
+    if (kept === "saved") await start();
+    await rm(at("go-live"), { recursive: true, force: true });
+    await mkdir(at("go-live"), { mode: 0o500 });
+    await start();
+    expect(await sale()).toMatchObject({ fiscalRecords: 1 });
+    expect(await readdir(at("go-live"))).toEqual([]);
+  }
+});
+
+it("offers the way back only for a live restaurant that never sold", LONG, async () => {
+  await boxAs("saved");
+  const { ask, restarted } = await failedLive();
+  const swapFile = () => readFile(at("go-live/swap.json"), "utf8");
+  const saved = await swapFile();
+  const [home, form] = ["https://box.test/", "https://box.test/?go-back"];
+  const forms = async (path: string) =>
+    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"]*)/g)].map(([, to]) => to);
+  const others = ["/recovery-api/bookings/off", "/recovery-api/retry"];
+  expect(await forms(home)).toEqual(others);
+  expect((await ask(home)).html).toMatch(/href="[^"]*go-back[^>]*>Go back to Preparation</);
+  expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
+  expect(await forms(form.replace("https", "http"))).toEqual(["/recovery-api/retry"]);
+  expect((await ask(home.replace("https", "http"))).html).not.toContain("go-back");
+  const lostPack = "The new recovery pack stops working.";
+  expect((await ask(form)).html).not.toContain(lostPack);
+  await removePackNote(box.stateDir);
+  const opened = (await ask(form)).html;
+  expect(opened).toContain(`going live.</p><p>${lostPack}</p>`);
+  expect(opened).toContain(`${CAUSE}\n<h2>Go back to Preparation</h2>`);
+  expect(focused(opened)).toBe("keep");
+  expect(focused((await ask(home)).html)).toBeUndefined();
+
+  const wrong = { body: { choice: "move", password: "not hers" } };
+  const { status, html } = await ask(BACK, wrong);
+  expect(status).toBe(403);
+  expect(html).toContain("That password does not belong to an active administrator.");
+  expect(html).toContain(CAUSE);
+  expect(html.match(/ autofocus/g)).toHaveLength(1);
+  expect(html).toMatch(/<input[^>]* autofocus/);
+  expect(html).not.toContain(OWN_ADDRESS);
+  expect((await ask(BACK.replace("https", "http"), right)).status).toBe(403);
+  expect((await ask(BACK, { ...right, origin: "https://elsewhere.test" })).status).toBe(403);
+  expect(await ask(BACK, { body: { choice: "keep" } })).toMatchObject({ status: 200 });
+  expect(await swapFile()).toBe(saved);
+
+  const refused = async (sentence: string, left = others) => {
+    const before = await swapFile();
+    expect((await ask(home)).html).not.toContain("go-back");
+    expect(await forms(form)).toEqual(left);
+    const { status, html } = await ask(BACK, right);
+    expect(status).toBe(409);
+    expect(html).toContain(`<span>${sentence}</span>`);
+    expect(await swapFile()).toBe(before);
+  };
+  const OPENED = "This box has already opened for sales.";
+  const FAILED = "Request unsuccessful, please try again.";
+  await rename(at("trading.env"), at(`${NEW}/trading.env`));
+  await refused(FAILED, ["/recovery-api/retry"]);
+  await rename(at(`${NEW}/trading.env`), at("trading.env"));
+  await writeFile(at("go-live/swap.json"), "not a swap file");
+  await refused(FAILED);
+  await writeFile(at("go-live/swap.json"), saved);
+  await openGoLiveSwap(box.stateDir, built.nodeId);
+  await refused(OPENED);
+  await writeFile(at("go-live/swap.json"), saved);
+  expect(await forms(form)).toEqual(["/recovery-api/go-live/back"]);
+  const live = await box.openBox();
+  await sell(live.venue, "production");
+  await live.close();
+  await refused(OPENED);
+  expect(restarted).not.toHaveBeenCalled();
 });

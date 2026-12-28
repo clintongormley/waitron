@@ -47,14 +47,18 @@ export const boxEnv = () => loadBoxEnv(env, stateDir);
 export const config = async () => loadConfig(await boxEnv(), join(root, "migrations"), stateDir);
 /** Runs on from one Go live to the next, as time does. */
 const clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
-/** What the running server answers. */
-export async function ask(path = "/health", asked: RequestInit = {}): Promise<number> {
+async function fetched<T>(path: string, asked: RequestInit, take: (answer: Response) => T) {
   const { via, close } = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
   const url = `https://127.0.0.1:${env.WAITRON_HTTP_PORT}${path}`;
   return fetch(url, { ...via, ...asked })
-    .then(({ status }) => status)
+    .then(take)
     .finally(close);
 }
+/** What the running server answers. */
+export const ask = (path = "/health", asked: RequestInit = {}): Promise<number> =>
+  fetched(path, asked, ({ status }) => status);
+export const read = (path: string, asked: RequestInit): Promise<unknown> =>
+  fetched(path, asked, (answer) => answer.json());
 /** Starts the real server on the folder as it is, and stops it once it has answered. */
 export async function started(...asked: Parameters<typeof ask>): Promise<number> {
   const server = await startServer(await boxEnv(), env, { boxHost: synchronisedBoxHost() });

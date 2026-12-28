@@ -1506,7 +1506,8 @@ in A129; the receipts are in the profile's header.
 
 The title and action are fixed strings chosen by the error code, in English and Spanish, and never
 suggest wiping anything — except on the Start again page, where a finished Move's answer takes
-their place and the Move choice holds the one approved removal sentence (below). Below them the page shows why the last start failed and the tail of
+their place and the Move choice holds an approved removal sentence (below), and on the forms
+**Throw this restore away** and **Go back to Preparation**. Below them the page shows why the last start failed and the tail of
 `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
 a tail from the previous, successful run, and the reason was only in `docker logs`, which the
 operator cannot read. So every start counted as an attempt writes `server.boot_started` to
@@ -1672,7 +1673,7 @@ names, written and left out as above. The kept page, the move-unfinished page an
 are drawn before their line is logged, and a logger that throws is ignored there, so it neither
 turns the answer into a 500 nor leaves `GET /` off it.
 
-The one sentence on this page that says something is removed is the Move choice's `moveDetail`
+The one sentence in the Start again choice that says something is removed is its `moveDetail`
 ("… and the rest of the interrupted setup is removed."), the owner's approved exception of
 2026-10-25 15:24 to never suggesting a removal. The choice's words live in their own table,
 `START_AGAIN_PAGE_WORDS` in `apps/server/src/i18n/start-again-page.ts`, apart from

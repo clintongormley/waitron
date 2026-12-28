@@ -279,7 +279,15 @@ export class BackupFrontPage extends LitElement {
     { block = "copy" as Block, alone = true } = {},
   ): TemplateResult | typeof nothing {
     if (button === null || button.action === "run_now") return nothing;
-    const { label, page, ask = false, screen } = OPENS[button.action];
+    const opens = OPENS[button.action];
+    // Where the box has a master key, the pack's page only prints: a new key is made on the keys page.
+    const onKeysPage = button.action === "make_master_key" && this.answers.pack?.masterKey;
+    const {
+      label,
+      page,
+      ask = false,
+      screen,
+    } = onKeysPage ? { ...opens, page: "keys" as const, ask: false } : opens;
     const query = page === "pack" && ask ? "?recovery-pack=make" : "";
     const address = page ? `/backup/view/${page}${query}` : screen && `/${screen}`;
     const go = openHere(() =>
