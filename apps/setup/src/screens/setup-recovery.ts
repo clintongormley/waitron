@@ -1,4 +1,4 @@
-import { formatDecimalNumber } from "@waitron/shared";
+import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
 import { unreadableSetupReply } from "../first-setup-reply-words.js";
@@ -55,7 +55,6 @@ import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
-  mainOrSpare,
   focusOldBoxQuestion,
   oldBoxQuestion,
   oldBoxStyles,
@@ -276,4 +275,38 @@ export class SetupRecovery {
       }
     </section>`;
   }
+}
+
+export function mainOrSpare(
+  successor: string | null,
+  sending: boolean,
+  error: string,
+  choose: (answer: "spare" | "main") => void,
+  back: () => void,
+) {
+  const words = initialOwnerWords(currentLocale());
+  return html`
+    <h1 data-test="successor-heading" tabindex="-1">
+      ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
+    </h1>
+    <p>${words.onlyOne}</p>
+    <p>${words.eitherOr}</p>
+    <div class="recovery-choices" ?inert=${sending}>
+      <wt-choice-row
+        data-test="spare"
+        heading=${words.addSpare}
+        @click=${() => choose("spare")}
+      ></wt-choice-row>
+      <wt-choice-row
+        data-test="main"
+        heading=${words.beMain}
+        @click=${() => choose("main")}
+      ></wt-choice-row>
+    </div>
+    <wt-form-actions .error=${error}>
+      <wt-button slot="cancel" variant="ghost" data-test="back" ?disabled=${sending} @click=${back}
+        >${t("connect.back")}</wt-button
+      >
+    </wt-form-actions>
+  `;
 }
