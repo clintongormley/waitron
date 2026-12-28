@@ -147,6 +147,7 @@ export class TableCodesLimitsCard extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) onPayment?: (payment: TableCodesPayment) => void;
   @property({ attribute: false }) payFirstZones: string[] = [];
   @property({ attribute: false }) provider!: TableCodesProvider;
   /** Opens another page, after a sign-in for each of its permissions this person lacks. */
@@ -243,6 +244,7 @@ export class TableCodesLimitsCard extends LitElement {
       // The same revision again may carry a new `card` or `email`.
       payment: last && payment.revision < last.payment.revision ? last.payment : payment,
     };
+    this.onPayment?.(this.latest.payment);
     if (!canOffer(this.latest.payment)) this.#take("payment");
     if (!this.saving && !this.#scope?.isDirty()) this.#showLatest();
     if (!last) this.#takeCarried();

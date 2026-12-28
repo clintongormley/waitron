@@ -115,7 +115,7 @@ export class WaysToOrder extends LitElement {
               this.tableCodes!,
               (view, error) => {
                 if (view) this.tablesView = view;
-                answered(view ? undefined : { error });
+                answered(view && !error ? undefined : { error });
               },
               (payment) => {
                 this.payment = payment;

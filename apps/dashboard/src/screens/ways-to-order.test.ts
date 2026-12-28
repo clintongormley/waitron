@@ -224,7 +224,7 @@ const seated: TableCodesView = {
 };
 
 /** Each provider is a read that answers only when the test sends its answer. */
-async function openWays(...ways: ("collection" | "tables")[]) {
+async function openWays(...ways: ("collection" | "tables" | "offline")[]) {
   await page.viewport(1280, 800);
   let sendCollection!: Parameters<CollectionProvider["watch"]>[0];
   let sendSettings: Parameters<TableCodesProvider["watchSettings"]>[0] = () => {};
@@ -254,7 +254,8 @@ async function openWays(...ways: ("collection" | "tables")[]) {
           replace: vi.fn(),
           watchSettings: (publish: typeof sendSettings) => {
             sendSettings = publish;
-            publish(settings());
+            if (ways.includes("offline")) publish(null, { code: "connection.failed" });
+            else publish(settings());
             return () => {};
           },
           readSettings: vi.fn(),
@@ -342,6 +343,13 @@ it.each<["collection" | "tables", boolean]>([
   await answer[second]();
   expect(ways.table.loading).toBe(false);
   expect(ways.rows()).toHaveLength(failed ? 1 : 2);
+});
+
+it("still lists ordinary zones if the first payment read fails", async () => {
+  const ways = await openWays("tables", "offline");
+  await ways.tables(seated);
+  expect(ways.cells()[0]).toBe("Table QR codes Dining room, Terrace");
+  expect(ways.tablePanel()).toContain("Can't reach");
 });
 
 it("lists a pay-first zone only while phone payment works", async () => {

@@ -63,25 +63,26 @@ export function watchZones(
 ) {
   let stopPayment: (() => void) | undefined;
   let latest: TableCodesView | null = null;
-  let ready = false;
+  let paymentError: unknown;
   const stop = provider.watch((view, error) => {
     latest = view;
-    if (!view?.zones.some((zone) => zone.paidBeforeSending)) {
+    // The card owns the settings subscription while visible so retry can release the failed read.
+    if (
+      !view?.zones.some((zone) => zone.paidBeforeSending) ||
+      (showCard && view.zones.some((zone) => zone.mode !== "off"))
+    ) {
       stopPayment?.();
       stopPayment = undefined;
-      ready = false;
-      publish(view, error);
+      paymentError = undefined;
     } else if (!stopPayment) {
-      // Print can only restore its selection once both the zones and payment are known.
       stopPayment = provider.watchSettings((settings, failure) => {
         if (!latest) return;
-        ready = !!settings;
+        paymentError = settings ? undefined : failure;
         if (settings) paymentChanged(settings.payment);
-        if (settings || (showCard && latest.zones.some((zone) => zone.mode !== "off")))
-          publish(latest);
-        else publish(null, failure);
+        publish(latest, paymentError);
       });
-    } else if (ready) publish(view);
+    }
+    publish(view, error ?? paymentError);
   });
   return () => {
     stopPayment?.();
@@ -190,12 +191,9 @@ export class TableCodesPage extends LitElement {
         watchZones(
           this.provider,
           (view, error) => {
-            if (view) {
-              const first = !this.view;
-              this.view = view;
-              if (first) this.#reopen();
-            }
-            this.readError = view ? undefined : { error };
+            if (view) this.view = view;
+            this.readError = view && !error ? undefined : { error };
+            this.#reopen();
             settle();
           },
           (payment) => {
@@ -224,6 +222,7 @@ export class TableCodesPage extends LitElement {
 
   override willUpdate(changed: PropertyValues) {
     if (changed.has("provider")) {
+      this.#restored = false;
       this.payment = undefined;
       this.view = null;
       this.readError = undefined;
@@ -239,9 +238,17 @@ export class TableCodesPage extends LitElement {
     if (this.zoneGone) void this.address?.write({ orderingZone: null }, true);
   }
 
-  /** Opens again the window a sign-in took off the page. It waits for the zones, because the window
-   *  reads the codes of the zones it has when it opens, and does not read again when more arrive. */
+  #restored = false;
+
+  /** Print needs the zones and payment together because taking the saved selection consumes it. */
   #reopen() {
+    if (
+      this.#restored ||
+      !this.view ||
+      (!this.payment && this.view.zones.some((zone) => zone.paidBeforeSending))
+    )
+      return;
+    this.#restored = true;
     const paper = this.permissionContinuation?.takeHandOver(CARRIED_PAPER) as
       CarriedPaper | undefined;
     if (paper) this.#openPaper(paper);
@@ -391,7 +398,7 @@ export class TableCodesPage extends LitElement {
 
   #zoneWindow() {
     const zone = this.view?.zones.find(({ id }) => id === this.zoneId);
-    if (!zone) return nothing;
+    if (!zone || (zone.paidBeforeSending && !this.payment)) return nothing;
     return keyed(
       zone.id,
       html`<dashboard-table-codes-zone-dialog
@@ -450,6 +457,10 @@ export class TableCodesPage extends LitElement {
         this.view?.zones.some((zone) => zone.mode !== "off") || this.limitsUnsaved
           ? html`<dashboard-table-codes-limits-card
               .provider=${this.provider!}
+              .onPayment=${(payment: TableCodesPayment) => {
+                this.payment = payment;
+                this.#reopen();
+              }}
               .payFirstZones=${this.view?.zones.filter((zone) => zone.paidBeforeSending && zone.mode !== "off").map((zone) => zone.name) ?? []}
               .openPage=${this.#openPage}
               .onConnectionFailure=${this.#cardConnection}

@@ -221,6 +221,8 @@ it("restores Print after sign-in when payment settings arrive after the pay-firs
           : undefined,
     },
   });
+  answer(null, { code: "connection.failed" });
+  await opened.el.updateComplete;
   answer(settings({ phonePayment: true }));
   await expect.poll(paperWindow(opened).pills).toEqual(["All", "1", "2*", "3"]);
 });

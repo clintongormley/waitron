@@ -282,6 +282,17 @@ it("resumes the saved zone and printing when receipt email comes back", async ()
   expect(print()).toBe("Connect to Cloud");
 });
 
+it("keeps off zones visible when the first payment read fails", async () => {
+  const { row } = await openPage(view([paidFirst, off]), {
+    watchSettings(publish) {
+      publish(null, { code: "connection.failed" });
+      return () => {};
+    },
+  });
+  expect(words(row("Terrace"))).toContain("Off");
+  expect(words(row("Bar"))).not.toContain("Needs phone payment");
+});
+
 it("shows the card only when a zone is on, also without Cloud", async () => {
   const { root, send } = await openPage(view([off, paidFirst]));
   const card = () => root.querySelector("dashboard-table-codes-limits-card");
@@ -360,7 +371,7 @@ it("shows the page's panel when only the card cannot reach the box, reads only t
     publish = send;
     return () => {};
   });
-  const { root, table, watch, send } = await openPage(view([on]), { watchSettings });
+  const { root, table, watch, send } = await openPage(view([on, paidFirst]), { watchSettings });
   const card = () => root.querySelector("dashboard-table-codes-limits-card");
   const panel = page.getByText("Can't reach the box.");
   const again = page.getByRole("button", { name: "Try again" });
@@ -372,6 +383,8 @@ it("shows the page's panel when only the card cannot reach the box, reads only t
   expect(card()!.shadowRoot!.textContent).not.toContain("Can't reach the box.");
   expect(table.readError).toBeUndefined();
   await expect.element(dishes).toHaveValue("30");
+  await send(view([on, paidFirst, off]));
+  await expect.element(page.getByText("Terrace", { exact: true })).toBeVisible();
   await again.click();
   expect(watchSettings).toHaveBeenCalledTimes(2);
   expect(watch).toHaveBeenCalledOnce();
