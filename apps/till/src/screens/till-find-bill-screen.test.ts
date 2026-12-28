@@ -90,11 +90,7 @@ async function ready(el: Screen) {
   return shown(el);
 }
 const topBar = (el: Screen) =>
-  el.shadowRoot!.querySelector<
-    HTMLElement & { heading: string; subtitle: string; backLabel: string }
-  >("wt-top-bar")!;
-const backButton = (el: Screen) =>
-  topBar(el).shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  el.shadowRoot!.querySelector<HTMLElement & { heading: string; subtitle: string }>("wt-top-bar")!;
 const searchField = (el: Screen) =>
   el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
 async function type(el: Screen, value: string) {
@@ -239,19 +235,6 @@ it.each([
   const { el } = await mount(answering([transactionRow({ issuedAt })]));
   await ready(el);
   expect(words(row(el).querySelector("[data-time]"))).toBe(time);
-});
-it("a declined Back leaves the page active and able to search again", async () => {
-  const { el, fetcher } = await mount();
-  await ready(el);
-  const backs = vi.fn();
-  el.addEventListener("find-bill-back", backs);
-  await userEvent.click(backButton(el));
-  expect(backs).toHaveBeenCalledTimes(1);
-  expect(el.active).toBe(true);
-  await type(el, "after Stay");
-  await vi.waitFor(() =>
-    expect(requests(fetcher).at(-1)?.searchParams.get("q")).toBe("after Stay"),
-  );
 });
 it("debounces typed search once, preserves its trailing space and shows only that answer", async () => {
   const source = findBillApi(async (url) =>
@@ -532,27 +515,6 @@ it("opens on open bills, newest first, under a top bar and a search band", async
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
-});
-it.each([
-  ["en-GB", "Back"],
-  ["es-ES", "Atrás"],
-])("at 390 px in %s, the back button reads %s whole on one line", async (language, shown) => {
-  await pageAt(390, 844);
-  try {
-    const { el } = await mount();
-    setLocale(language);
-    await ready(el);
-    await (topBar(el) as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-    const label = topBar(el).shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-    expect(label.textContent).toBe(shown);
-    expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
-    const lines = Array.from(textRects(label));
-    expect(new Set(lines.map((line) => Math.round(line.top))).size).toBe(1);
-    expect(lines.every((line) => line.right <= 390)).toBe(true);
-    await expect.element(page.getByRole("button", { name: shown, exact: true })).toBeVisible();
-  } finally {
-    await resetPage();
-  }
 });
 it.each([
   ["yesterday", "Yesterday", "Paid yesterday"],
@@ -954,7 +916,7 @@ it("an error keeps the search and Days chip and Retry reads the same days again"
   expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
 });
 it.each([390, 1280])(
-  "a tapped row at %i emits the exact transaction once, and Back asks its parent to leave",
+  "a tapped row at %i emits the exact transaction with its place, time and staff once",
   async (width) => {
     const previous = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 844);
@@ -967,13 +929,6 @@ it.each([390, 1280])(
       const place = row(el).querySelector("[data-place]")!.textContent;
       await userEvent.click(row(el));
       expect(opened).toEqual([{ row: transactionRow(), found: `${place} · ${time} · Alex` }]);
-      const back = vi.fn(() => {
-        el.active = false;
-      });
-      host.addEventListener("find-bill-back", back);
-      await userEvent.click(backButton(el));
-      expect(back).toHaveBeenCalledTimes(1);
-      expect(el.active).toBe(false);
     } finally {
       await page.viewport(previous.width, previous.height);
     }
@@ -1117,7 +1072,7 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it("options can be retried without losing the full-page Back action", async () => {
+it("options can be retried on the Bills page", async () => {
   let calls = 0;
   const source = findBillApi(async (url) =>
     url.pathname === "/api/transactions" && ++calls === 1
@@ -1132,13 +1087,13 @@ it("options can be retried without losing the full-page Back action", async () =
   );
   const { el } = await mount(source);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
-  expect(topBar(el).backLabel).toBe("Back");
+  expect(topBar(el).heading).toBe("Bills");
   expect(el.shadowRoot!.querySelector("[data-options-error] [data-danger-icon]")).not.toBeNull();
   await userEvent.click(
     el.shadowRoot!.querySelector<HTMLElement>("[data-options-error] [data-first-read-retry]")!,
   );
   await ready(el);
-  expect(topBar(el).backLabel).toBe("Back");
+  expect(topBar(el).heading).toBe("Bills");
 });
 it("a late refused list cannot overwrite the successful replacement page", async () => {
   let rejectOld!: (response: Response) => void;

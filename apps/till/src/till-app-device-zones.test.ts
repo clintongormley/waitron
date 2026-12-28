@@ -5671,9 +5671,7 @@ describe("a handheld's zones", () => {
       await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
       expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull();
       await userEvent.keyboard("{Escape}");
-      el.shadowRoot!.querySelector("till-find-bill-screen")!.dispatchEvent(
-        new CustomEvent("find-bill-back", { bubbles: true, composed: true }),
-      );
+      history.back();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull(),
       );

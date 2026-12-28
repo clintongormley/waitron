@@ -1856,7 +1856,7 @@ describe("till-app", () => {
         }),
       );
       await flush(el);
-      first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
+      history.back();
       await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
       await el.updateComplete;
       const reopened = await show();

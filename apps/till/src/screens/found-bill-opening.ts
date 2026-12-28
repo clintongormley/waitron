@@ -154,7 +154,6 @@ export interface FoundBillOpeningHost {
   takesCash(): boolean;
   readerOnly(id: string | undefined): boolean;
   panelInset(): number;
-  leaveFindBill(): void;
 }
 
 export class FoundBillOpening {
@@ -569,7 +568,6 @@ export class FoundBillOpening {
       @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
         bills.selectBill(this.host, this, event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
-      @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;

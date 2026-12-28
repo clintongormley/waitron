@@ -791,15 +791,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #header() {
     return html`<div slot="header">
-      <wt-top-bar
-        .heading=${t("floor.bills")}
-        .subtitle=${this.#subtitle()}
-        .backLabel=${t("action.back")}
-        @wt-back=${() => {
-          this.#cancel();
-          this.#emit("find-bill-back");
-        }}
-      ></wt-top-bar>
+      <wt-top-bar .heading=${t("floor.bills")} .subtitle=${this.#subtitle()}></wt-top-bar>
       <div class="band">
         <wt-input
           class="search"

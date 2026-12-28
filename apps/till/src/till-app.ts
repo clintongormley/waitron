@@ -260,7 +260,7 @@ import {
   counterFloorContext,
   floorKitchenRows,
   restoreKitchenFocus,
-  restoreTillMoreFocus,
+  restoreBillsFocus,
 } from "./widgets/floor-bar.js";
 import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
 import type { WaiterFloatIntent } from "./widgets/till-waiter-float-menu.js";
@@ -3230,7 +3230,6 @@ export class TillApp extends TillStartup {
       showTicket: (id, historical) => app.#showTicket(id, false, null, historical),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       onLogout: () => app.#onLogout(),
-      leaveFindBill: () => app.#requestLeave(() => app.#onBackToCounter(true)),
     });
   }
 
@@ -3723,8 +3722,11 @@ export class TillApp extends TillStartup {
       this.activeTabKey = tab;
     else this.#navigation.setActiveTab(key, replace, fromHistory);
     if (key === "counter") void this.#stationChoices.loadStations();
-    if (fromHistory) this.#navigation.restoreDestination();
-    else if (this.drill !== undefined) this.#navigation.popDrill(true);
+    if (fromHistory) {
+      const wasBills = this.drill?.kind === "find-bill";
+      this.#navigation.restoreDestination();
+      if (wasBills && !this.drill) void restoreBillsFocus(this);
+    } else if (this.drill !== undefined) this.#navigation.popDrill(true);
     const leftOrder = wasShowingOrder && !this.#tableMenuActive();
     if (leftOrder || (wasLoadingOrder && !this.#orderScreenShown())) this.#orderVisit++;
     if (!wasShowingOrder && this.#tableMenuActive()) this.#shownOnVisit = this.#orderVisit;
@@ -5528,10 +5530,7 @@ export class TillApp extends TillStartup {
       void this.updateComplete.then(() =>
         restoreKitchenFocus(this.shadowRoot!.querySelector("till-shell"), kitchenStationId),
       );
-    else if (fromFindBill)
-      void this.updateComplete.then(() =>
-        restoreTillMoreFocus(this.shadowRoot?.querySelector("till-shell")),
-      );
+    else if (fromFindBill) void restoreBillsFocus(this);
   }
 
   #onBackToFloor(): void {

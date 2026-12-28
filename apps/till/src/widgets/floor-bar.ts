@@ -1,5 +1,5 @@
-import { html, nothing, type TemplateResult } from "lit";
-import { buildZoneTabs, type WtRowActions, type ZoneTab } from "@waitron/ui";
+import { html, type LitElement, nothing, type TemplateResult } from "lit";
+import { buildZoneTabs, type ZoneTab } from "@waitron/ui";
 import type { KitchenEntryCounts } from "../api/kitchen-api.js";
 import { kitchenEntryCountText } from "../state/kitchen-entry-counts.js";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
@@ -306,6 +306,7 @@ export function navigationBar(
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
+      data-bills
       aria-current=${searching || bills === true ? "page" : nothing}
       @click=${searching ? undefined : () => emit("find-bill", {})}
     >
@@ -354,11 +355,11 @@ export async function restoreKitchenFocus(shell: TillShell | null, stationId?: s
   (tile ?? shell?.shadowRoot?.querySelector<HTMLElement>("[data-floor-bar] > button"))?.focus();
 }
 
-export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
+export async function restoreBillsFocus(app: LitElement): Promise<void> {
+  await app.updateComplete;
+  const shell = app.shadowRoot?.querySelector("till-shell");
   await shell?.updateComplete;
-  const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");
-  await more?.updateComplete;
-  more?.focus();
+  shell?.shadowRoot?.querySelector<HTMLButtonElement>("[data-floor-bar] > [data-bills]")?.focus();
 }
 
 export function zoneMark({ kind, words, warning }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
