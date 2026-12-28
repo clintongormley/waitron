@@ -3803,8 +3803,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   ways to refund and the keypad. The same choice shows on a device with no receipt printer, or one
   that may not print, when the refund will issue a bill's first receipt; not when the bill has a
   full invoice, and not when its total is €0.00. It starts on Print, or on Email with the known
-  address filled in. No reason is shown. "Email for the receipt" is required; a wrong or empty one
-  gets its red sentence on the first press and greys Refund until it is valid. A device that may not
+  address filled in. No reason is shown. "Email for the receipt" is required; on the first press an empty one turns red,
+  and a wrong one also gets its red sentence. Both grey Refund until the address is valid. A device that may not
   print shows the address alone, with no star, and an empty one refunds. A full invoice's correction
   has the small heading "Invoice correction" («Corrección de factura») and Pay's words, "Print
   invoice | Email invoice" and "Email for the invoice". Where neither way works, a quiet line says

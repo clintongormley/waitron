@@ -2216,7 +2216,7 @@ describe("the corrected receipt's print or email choice", () => {
     expect(field(el, "email")?.required).toBe(mayPrint);
     await click(el, "[data-refund-continue]");
     expect(sent.map(({ receipt }) => receipt)).toEqual(mayPrint ? [] : [print]);
-    expect(field(el, "email")?.error).toBe(mayPrint ? t("invoice.email_invalid") : "");
+    expect(field(el, "email")?.error).toBe(mayPrint ? EMPTY_REQUIRED : "");
   });
 
   it.each(["en", "es"])("fits amount, address and keys on a short phone in %s", async (lang) => {
