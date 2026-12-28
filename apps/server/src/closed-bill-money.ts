@@ -253,15 +253,18 @@ const closedReopening = (c: SQL, back: SQL) =>
   sql`(${back}.sale_id is not null
     or exists (select 1 from bill_reopenings br where br.corrective_sale_id = ${c}.id))`;
 
+/** What the payment `payment` of the advance `advance` holds, in cents: the advance's document less
+ * its corrections, and for a booking's payment no more than the bill took of it. */
+export const heldOnAdvanceSql = (payment: SQL, advance: SQL): SQL =>
+  sql`min(${advance}.total + coalesce((select sum(ac.total) from sales ac
+            where ${correctivesOf(sql`ac`, sql`${advance}.id`)}), 0),
+          iif(${payment}.method = 'booking_advance', ${payment}.applied, ${advance}.total))`;
+
 /** What each of the settled bill `bill`'s advances holds, in cents, over what the bill's sale `sale`
  * and the corrections its reopenings filed take off for it, added up; a deduction reversed outside a
- * reopening still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than
- * the bill took of it. */
+ * reopening still counts, as in {@link owedCentsSql}. */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
-  return sql`coalesce((select sum(max(0, min(
-          av.total + coalesce((select sum(ac.total) from sales ac
-            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0),
-          case when ap.method = 'booking_advance' then ap.applied else av.total end)
+  return sql`coalesce((select sum(max(0, ${heldOnAdvanceSql(sql`ap`, sql`av`)}
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           left join returned_sale_bills db on db.sale_id = dc.id
