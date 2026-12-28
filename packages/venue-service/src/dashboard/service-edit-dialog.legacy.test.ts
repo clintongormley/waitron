@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import {
   departmentSave,
   departmentActions,
@@ -216,13 +217,7 @@ it.each(
     expect(field.error).toBe("");
     expect(input.getAttribute("aria-invalid")).toBe("false");
     save().click();
-    await expect
-      .poll(() => field.error)
-      .toBe(
-        locale === "es"
-          ? VENUE_SERVICE_STRINGS.es["venue.field_required"]
-          : "This field is required.",
-      );
+    await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
     await field.updateComplete;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);

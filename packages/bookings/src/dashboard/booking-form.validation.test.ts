@@ -168,3 +168,23 @@ it("flags a fractional party size on leaving and allows stepping after correctio
   await el.updateComplete;
   expect(input.value).toBe("5");
 });
+
+it.each([
+  ["booking-date", "Enter a date"],
+  ["booking-time", "Enter a time"],
+])("explains an incomplete %s after Save", async (id, message) => {
+  setLocale("en");
+  const el = await mount();
+  await change(el, "contact-name", "Morgan");
+  await change(el, id, "");
+  const control = field(el, id);
+  await control.updateComplete;
+  const input = control.shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("1");
+  expect(input.validity.badInput).toBe(true);
+  await save(el);
+  await control.updateComplete;
+  const description = control.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
+  expect(description?.textContent?.trim()).toBe(message);
+});
