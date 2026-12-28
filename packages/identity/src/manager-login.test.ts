@@ -978,6 +978,20 @@ it("counts outside temporary password failures through Save without blocking loc
   expect((await outside(login))?.personId).toBe(personId);
 });
 
+it("accepts an outside reset after five misses without a pending reset", async () => {
+  const email = "later-reset@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const keyRing = TOTP_KEY_RING;
+  await withOutsideDashboard("staff.example", async () => {
+    const check = (code: string) => checkTemporaryPassword(suite.db, { email, keyRing, code });
+    for (let i = 0; i < 5; i++) expect(await check("AAAA-BBBB-CCCC")).toBeNull();
+    const { code } = await run((tx) =>
+      issueAccountAction(tx, { personId, keyRing, purpose: "password_reset" }),
+    );
+    expect(await check(code)).toBe("password_reset");
+  });
+});
+
 it("keeps outside failures through reset and reissue and unblocks 15 minutes after the fifth", async () => {
   const { personId, input, recoveryCode, save } = await temporary("reissue-limit@x.com");
   const check = (code: string, now: Date, recovery?: string) =>
@@ -990,7 +1004,15 @@ it("keeps outside failures through reset and reissue and unblocks 15 minutes aft
   expect(await check(input.code, start, recoveryCode)).toBe("password_reset");
   expect((await save())?.personId).toBe(personId);
   const fifth = new Date(start.getTime() + 1000);
-  expect(await check(wrong, fifth)).toBeNull();
+  const replacement = await run((tx) =>
+    issueAccountAction(tx, {
+      personId,
+      keyRing: input.keyRing,
+      purpose: "password_reset",
+      now: fifth,
+    }),
+  );
+  expect(await check(replacement.code === wrong ? input.code : wrong, fifth)).toBeNull();
   const end = fifth.getTime() + 900_000;
   const next = await run((tx) =>
     issueAccountAction(tx, {

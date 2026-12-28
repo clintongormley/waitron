@@ -850,22 +850,41 @@ describe("Management API staff + session routes", () => {
     expect(suite.db.all(sql`select count from password_reset_attempts`)).toEqual([]);
   });
 
+  it("applies the ordinary wait to wrong passwords shaped like temporary passwords", async () => {
+    await setupVenue();
+    const app = mountApp(
+      undefined,
+      createPasswordThrottle(() => 0),
+    );
+    for (const email of [STAFF_EMAIL, "unknown@example.test"]) {
+      for (let i = 0; i < 4; i++)
+        expect((await submitPassword(app, email, "sunnybeach22")).status).toBe(401);
+      expect((await submitPassword(app, email, "sunnybeach22")).status).toBe(429);
+    }
+  });
+
   it("commits the fifth temporary password refusal before answering and keeps ordinary login available", async () => {
     await setupVenue();
     const sent: AccountEmail[] = [];
-    const app = mountApp(async (message) => {
-      sent.push(message);
-      return "sent";
-    });
+    let now = 0;
+    const app = mountApp(
+      async (message) => {
+        sent.push(message);
+        return "sent";
+      },
+      createPasswordThrottle(() => now),
+    );
     expect((await requestReset(app, STAFF_EMAIL)).status).toBe(202);
     await app.flushMail();
     const code = sent[0]!.code!;
     const wrong = code === "AAAA-BBBB-CCCC" ? "DDDD-EEEE-FFFF" : "AAAA-BBBB-CCCC";
     for (let attempt = 0; attempt < 5; attempt++) {
+      now += 60_000;
       const response = await submitPassword(app, STAFF_EMAIL, wrong);
       expect(response.status).toBe(401);
       expect(await response.json()).toEqual({ error: { code: "password.invalid", params: {} } });
     }
+    now += 60_000;
     const blocked = await submitPassword(app, ` ${STAFF_EMAIL.toUpperCase()} `, code);
     expect(blocked.status).toBe(401);
     expect(await blocked.json()).toEqual({ error: { code: "password.invalid", params: {} } });
@@ -881,6 +900,7 @@ describe("Management API staff + session routes", () => {
     expect([...resend.headers]).toEqual([...unknown.headers]);
     await fresh.settle();
     expect(await suite.db.select().from(outgoingMail)).toEqual(queued);
+    now += 60_000;
     await login(app, STAFF_EMAIL);
     for (const password of ["K7MQ-4XPD-9RTW", "12345678"]) {
       await suite.db

@@ -517,12 +517,23 @@ describe("management account actions", () => {
       const active = "reset-active@x.com";
       const issued = "reset-issued@x.com";
       await seedManager(suite.db, { email: active });
-      const code = wrong((await issue(await seedManager(suite.db, { email: issued }))).code);
-      for (const email of [issued, active, "reset-absent@x.com"]) {
+      const reset = await issue(await seedManager(suite.db, { email: issued }));
+      const code = wrong(reset.code);
+      // Prune expired attempts from earlier cases before measuring writes.
+      expect(
+        await checkTemporaryPassword(suite.db, { email: issued, code: reset.code, keyRing, now }),
+      ).toBe("password_reset");
+      const writes = () => suite.db.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
+      const changes: number[] = [];
+      for (const email of [active, issued, "reset-absent@x.com"]) {
+        const before = writes();
         vi.mocked(scrypt).mockClear();
         expect(await checkTemporaryPassword(suite.db, { email, code, keyRing, now })).toBeNull();
         expect(scrypt).toHaveBeenCalledTimes(1);
+        changes.push(writes() - before);
       }
+      expect(changes[0]).toBeGreaterThan(0);
+      expect(changes).toEqual([changes[0], changes[0], changes[0]]);
     });
 
     it("counts a suspended account's former code as a refusal", async () => {

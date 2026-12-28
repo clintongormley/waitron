@@ -118,13 +118,9 @@ it.each([
       credentialId: "key",
       publicKey: "AQID",
     });
-  const recipient = await readManagerEmailRecipient(
-    suite.db,
-    id,
-    "en",
-    "system.manage",
-    "staff.test",
-    async () => proof === "password and mail",
-  );
+  const recipient = await readManagerEmailRecipient(suite.db, id, "en", "system.manage", {
+    outsideHostname: () => "staff.test",
+    signInMail: async () => proof === "password and mail",
+  });
   expect(recipient!.outsideOrigin).toBe(origin);
 });

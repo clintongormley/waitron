@@ -9,7 +9,12 @@ import {
   type Permission,
 } from "@waitron/identity";
 
-export type SignInMail = (tx: Transaction) => Promise<boolean>;
+export type OutsideMail =
+  | { outsideHostname?: undefined; signInMail?: undefined }
+  | {
+      outsideHostname: (() => string | undefined | Promise<string | undefined>) | undefined;
+      signInMail: (tx: Transaction) => Promise<boolean>;
+    };
 
 export interface ManagerEmailRecipient {
   readonly outsideOrigin?: string;
@@ -24,8 +29,7 @@ export async function readStaffEmailRecipients(
   venueLanguage: string,
   permission: Permission | (string & {}),
   personId?: string,
-  outsideHostname?: string,
-  signInMail?: SignInMail,
+  links: OutsideMail = {},
 ): Promise<(ManagerEmailRecipient & { displayName: string; localLanguage: OutputLanguage })[]> {
   const admitted = new Map(
     (await listActivePersonsWithPermission(tx, permission)).map(({ personId, displayName }) => [
@@ -33,12 +37,13 @@ export async function readStaffEmailRecipients(
       displayName,
     ]),
   );
+  const outsideHostname = await links.outsideHostname?.();
   const outside =
     outsideHostname && personId
       ? or(
           and(
             isNotNull(persons.passwordHash),
-            (await signInMail?.(tx)) ? undefined : isNotNull(persons.totpSecret),
+            (await links.signInMail?.(tx)) ? undefined : isNotNull(persons.totpSecret),
           ),
           exists(
             tx
@@ -100,16 +105,14 @@ export async function readManagerEmailRecipient(
   personId: string,
   venueLanguage: string,
   permission: Permission = "system.manage",
-  outsideHostname?: string,
-  signInMail?: SignInMail,
+  links: OutsideMail = {},
 ): Promise<(ManagerEmailRecipient & { localLanguage: OutputLanguage }) | undefined> {
   const [recipient] = await readStaffEmailRecipients(
     tx,
     venueLanguage,
     permission,
     personId,
-    outsideHostname,
-    signInMail,
+    links,
   );
   return (
     recipient && {

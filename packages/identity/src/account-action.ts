@@ -14,6 +14,7 @@ import {
   UNIQUE_VIOLATION,
   type Database,
   type Transaction,
+  withRecoverableWrite,
   withTransaction,
   accountActions,
   passwordResetAttempts,
@@ -492,13 +493,23 @@ async function findRecoveryCode(
   );
   if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS) return null;
   if (action === undefined || !valid) {
-    if (!action && login) return null;
     const count = (attempts?.count ?? 0) + 1;
-    // A resend near the old deadline must not give a live code a fresh count.
-    await tx
-      .insert(passwordResetAttempts)
-      .values({ emailDigest, count, expiresAt })
-      .onConflictDoUpdate({ target: passwordResetAttempts.emailDigest, set: { count, expiresAt } });
+    const discard = Symbol();
+    const target = passwordResetAttempts.emailDigest;
+    await withRecoverableWrite(
+      tx,
+      async () => {
+        await tx
+          .insert(passwordResetAttempts)
+          .values({ emailDigest, count, expiresAt })
+          .onConflictDoUpdate({ target, set: { count, expiresAt } });
+        // Do the same write for every address, but only a pending action can spend a login attempt.
+        if (!action && login) throw discard;
+      },
+      (error) => {
+        if (error !== discard) throw error;
+      },
+    );
     // An invitation can outlive the address block, so exhaust the outstanding proof as well.
     if (action?.status === "pending" && count === ACCOUNT_ACTION_CODE_ATTEMPTS)
       await tx

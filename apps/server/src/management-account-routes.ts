@@ -218,7 +218,7 @@ export function mountManagementAccountRoutes(
       if (!session) return refuseOutside(c, reason);
       if ("changeRequired" in session) {
         // Reset attempts have their own count and must not clear ordinary password failures.
-        finishAttempt?.("error");
+        finishAttempt?.(session.changeRequired ? "error" : "invalid");
         if (session.changeRequired) return c.json(session);
         if (remote) return refuseOutside(c, reason);
         throw new AppError("password.invalid", {}, { reason });
