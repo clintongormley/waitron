@@ -104,6 +104,18 @@ const SETTINGS = {
   secretAccessKey: "secret-example",
 };
 
+function confirmOpening(spawn: SpawnFn): SpawnFn {
+  let opened = false;
+  return (bin, args, env, options) => {
+    if (opened || args[0] !== "sync") return spawn(bin, args, env, options);
+    opened = true;
+    const reply = { db_path: args.at(-1), txid: 1, replica_txid: 1 };
+    const child = new FakeChild(args, env, JSON.stringify(reply), []);
+    child.exit(0);
+    return child;
+  };
+}
+
 const generationOf = (view: ReturnType<StreamHost["status"]>): string =>
   (view as StreamStatus).generation ?? "";
 
@@ -894,7 +906,7 @@ describe("the live copy's wiring", () => {
         await withTransaction(db, (tx) => saveCloudVenueId(tx, streamId));
         const store = new SwitchableStore(() => new Date());
         const rt = runtime({
-          spawn: new FakeLitestream().spawn,
+          spawn: confirmOpening(new FakeLitestream().spawn),
           store,
           configureCloud: async () => ({ streamId, bucket: SETTINGS }),
         });
@@ -1576,7 +1588,7 @@ describe("the live copy's wiring", () => {
           const store = new SwitchableStore(() => new Date());
           let sealed: "sealed" | "failed" = "sealed";
           const rt = runtime({
-            spawn: new FakeLitestream().spawn,
+            spawn: confirmOpening(new FakeLitestream().spawn),
             store,
             refreshSealedState: async () => sealed,
           });
@@ -1826,7 +1838,7 @@ describe("the live copy's wiring", () => {
             );
             return command;
           };
-          const rt = runtime({ spawn, store });
+          const rt = runtime({ spawn: confirmOpening(spawn), store });
           const signal = new AbortController().signal;
           const updateCredentials = () =>
             withTransaction(db, (tx) =>
@@ -2290,7 +2302,10 @@ describe("the live copy's wiring", () => {
         return command;
       };
       let primary = true;
-      const rt = pairedRuntime(litestream, store, { spawn, isPrimary: () => primary });
+      const rt = pairedRuntime(litestream, store, {
+        spawn: confirmOpening(spawn),
+        isPrimary: () => primary,
+      });
       try {
         await rt.start();
         await vi.waitFor(

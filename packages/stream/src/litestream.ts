@@ -76,8 +76,8 @@ export function litestreamEnv(
  *   each new full copy, and when it starts, and keeps at least one (`db.go:3096-3108`, `store.go:587`
  *   and `:618-620` at the pinned tag). 335h rather than 336h leaves an hour's margin for the copy
  *   from two weeks before to be past retention when a new one lands.
- * - `l0-retention` is Litestream's default, written out because the freshness reader relies on a
- *   level-0 file staying listed at least that long after it is created.
+ * - `l0-retention` is Litestream's default, explicit for the file-time estimate without a sync socket. A
+ *   level-0 file must stay listed at least that long for the estimate.
  * - `shutdown-timeout` replaces Litestream's 30 seconds (`cmd/litestream/main.go:361` at the pinned
  *   tag), so a stop against a bucket that never answers ends in Litestream's own exit before the
  *   forced stop in `litestream-process.ts`. A value it cannot parse is only logged and the 30

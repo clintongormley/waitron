@@ -20,7 +20,7 @@ import {
 import {
   KILL_GRACE_MS,
   readCommandLine,
-  checkReplicatedPosition,
+  readReplicatedPosition,
   litestreamExecutable,
   spawnLitestream,
   type ChildHandle,
@@ -68,7 +68,7 @@ export interface StreamStatus {
    * hears, and only `stop()` ends the hearing.
    */
   lagMs: number;
-  /** The newest file seen in the live generation, by the bucket's clock. */
+  /** Box time just before the latest check whose local transaction the copy has reached. */
   lastConfirmedUploadAt: string | null;
   /** First daily prune unable to read this generation's clock marker; absent once read. */
   pruneBlockedSince?: string;
@@ -96,7 +96,7 @@ type StreamCore = Omit<StreamStatus, "lagMs" | "lastConfirmedUploadAt">;
 /** Everything the supervisor needs; it opens no database and reads no settings itself. */
 export interface SupervisorDeps {
   litestreamBin: string;
-  preserveBucketProblemSince?: boolean;
+  toSpare?: boolean;
   /** Give each replication process a private socket to confirm its uploaded position for shutdown. */
   prepareShutdownSync?: boolean;
   onStateChange?: () => void;
@@ -140,7 +140,7 @@ export interface SupervisorDeps {
   sentPointers: SentPointers;
 }
 
-/** How often, while streaming, the side file is measured. */
+/** Streaming tick. A busy spare may need two checks plus reply time before its one-minute warning. */
 export const TICK_MS = 60_000;
 /**
  * How often, while opening, the bucket is asked whether the first full copy has landed, and the side
@@ -251,30 +251,17 @@ function failureFields(error: unknown): FailureFields {
  */
 export const steadyMs = (): number => Number(process.hrtime.bigint()) / 1e6;
 
-type ShutdownReplica = { socket: string; stopped: AbortController };
+type ShutdownReplica = {
+  socket: string;
+  stopped: AbortController;
+  previous?: { local: number; wall: number; steady: number };
+};
 
 interface Keeper {
   stop(): Promise<void>;
 }
 
-/**
- * Streams `venue.db` into a generation this box opened, and keeps it streaming.
- *
- * Opening: claim the generation with a create-only marker, start Litestream into it,
- * wait until a full copy is visible in the bucket, then move `current.json` only if it is unchanged
- * since it was read at the start. A pointer that changed to anything but a pointer this process sent
- * (see `#movePointer`) stops the supervisor, which reads `refused`. Nothing on the sale path waits for any of it: `start()`
- * returns once the work is scheduled.
- *
- * It restarts an exited Litestream with a backoff. From the moment Litestream starts, the side file
- * is measured on a timer whatever the bucket is doing; at the limit Litestream is stopped, the file
- * folded back and the bucket waited for. The SAME generation then resumes from
- * Litestream's kept local state, unless its first full copy had not landed, when the next attempt
- * opens a new one.
- *
- * The run checks its signal after every wait and throws once stopped, so a bucket call that answers
- * after `stop()` gave up on it starts nothing.
- */
+/** Opening publishes a generation only once storage holds a full copy. */
 export class StreamSupervisor {
   readonly #deps: SupervisorDeps;
   readonly #store: ObjectStore;
@@ -297,7 +284,7 @@ export class StreamSupervisor {
   readonly #commits = new CommitLog();
   /** Set by `start()`, which `stop()` requires before it does anything. */
   #unsubscribe!: () => void;
-  /** The newest file seen in the live generation, by the bucket's clock. */
+  #resumed = false;
   #newestUploadAt: Date | null = null;
   /** The bucket's clock minus {@link SupervisorDeps.monotonic}'s reading. */
   #skewMs = 0;
@@ -332,7 +319,7 @@ export class StreamSupervisor {
   status(): StreamStatus {
     return {
       ...this.#status,
-      lagMs: this.#lagWith(this.#newestUploadAt).lagMs,
+      lagMs: this.#lagWith(this.#deps.prepareShutdownSync ? null : this.#newestUploadAt).lagMs,
       lastConfirmedUploadAt: this.#newestUploadAt?.toISOString() ?? null,
     };
   }
@@ -341,11 +328,15 @@ export class StreamSupervisor {
     signal: AbortSignal,
     sameTarget: () => Promise<boolean> = async () => true,
   ): Promise<boolean> {
+    const position = await this.#position(signal, sameTarget);
+    return position !== undefined && position.uploaded >= position.local;
+  }
+
+  async #position(signal: AbortSignal, sameTarget?: () => Promise<boolean>) {
     const replica = this.#shutdownReplica;
     const generation = this.#status.generation;
-    if (replica === undefined || this.#keeper === undefined || this.#status.state !== "streaming")
-      return false;
-    const checked = await checkReplicatedPosition(
+    if (!replica || !this.#keeper || this.#status.state !== "streaming") return;
+    const position = await readReplicatedPosition(
       this.#spawn,
       this.#deps.litestreamBin,
       this.#deps.configDir,
@@ -353,22 +344,23 @@ export class StreamSupervisor {
       this.#deps.venueDbPath,
       AbortSignal.any([signal, replica.stopped.signal]),
     );
-    return (
-      checked &&
-      (await sameTarget()) &&
+    if (!position || (sameTarget && (position.uploaded < position.local || !(await sameTarget()))))
+      return;
+    if (
       this.#shutdownReplica === replica &&
-      this.#keeper !== undefined &&
       this.#status.generation === generation &&
+      this.#keeper &&
       this.#status.state === "streaming" &&
       !signal.aborted
-    );
+    )
+      return { ...position, replica };
   }
 
   /** Schedules the work and returns: nothing here waits for the bucket. */
   async start(): Promise<void> {
     if (this.#controller !== undefined) return;
-    // The store calls this as soon as the commit is made, so the steady clock's reading here is the
-    // commit's time.
+    // A restart may have an unsent sale even if nobody sells again.
+    if (this.#deps.prepareShutdownSync) this.#commits.record(this.#monotonic());
     this.#unsubscribe = this.#deps.onCommit(() => this.#commits.record(this.#monotonic()));
     const controller = new AbortController();
     this.#controller = controller;
@@ -509,6 +501,7 @@ export class StreamSupervisor {
             const { body } = previous.pointer;
             // A shutdown may have left changes that no upload has confirmed yet.
             this.#commits.record(this.#monotonic());
+            this.#resumed = true;
             this.#skewMs = offset;
             this.#bucketClockRead = true;
             await this.#startChild(body.generation, false, signal);
@@ -609,7 +602,8 @@ export class StreamSupervisor {
       }
       signal.throwIfAborted();
       if (listed.some((object) => FULL_COPY.test(object.key.slice(prefix.length)))) {
-        this.#newestUploadAt = newestOf(listed, this.#newestUploadAt);
+        if (!this.#deps.prepareShutdownSync)
+          this.#newestUploadAt = newestOf(listed, this.#newestUploadAt);
         return;
       }
       await this.#unlessStopped(signal, this.#sleep(OPEN_POLL_MS, signal));
@@ -740,8 +734,10 @@ export class StreamSupervisor {
         if (reading === mine) reading = undefined;
       });
     };
+    if (this.#deps.prepareShutdownSync && !this.#resumed) readBucket();
+    const tick = this.#deps.toSpare ? TICK_MS / 3 : TICK_MS;
     for (;;) {
-      const walBytes = await this.#untilOverLimit(TICK_MS, signal, () => {
+      const walBytes = await this.#untilOverLimit(tick, signal, () => {
         this.#pruneDaily(generation, signal);
         readBucket();
       });
@@ -757,58 +753,60 @@ export class StreamSupervisor {
     return this.#deps.cloud ? 5 * 60_000 : 0;
   }
 
-  /**
-   * Reads the live generation's newest file and forgets the commits it covers, then
-   * checks the bucket when that is due: after a failed read, or with a problem named, at most every
-   * ten minutes; otherwise daily. `read` is cancelled once the run has stopped, once the stream
-   * pauses, or once a newer read has replaced this one; a listing answered after that changes nothing
-   * and starts no check: it may be older than the newer read's.
-   */
   async #readBucket(generation: string, signal: AbortSignal, read: AbortSignal): Promise<void> {
-    const answer = await this.#newestUpload(generation, read);
-    if (read.aborted) return;
-    if (answer.ok) {
-      this.#unreadableLoggedAt = null;
-      this.#newestUploadAt = answer.newest;
-    } else {
-      this.#noteUnreadable(answer.failure);
-    }
-    this.#commits.settle(this.#lagWith(this.#newestUploadAt).coveredUpTo);
-    const now = this.#monotonic();
-    if (!answer.ok || this.#status.bucketProblem !== null) {
-      await this.#classifyBucket(false, signal);
-    } else if (now - this.#lastProbeAt >= PROBE_EVERY_MS) {
-      this.#lastProbeAt = now;
-      await this.#classifyBucket(true, signal);
-    }
-  }
-
-  /**
-   * Level 0 each time; level 1 as well once a commit has waited longer than level 0 is sure to keep
-   * a file, since it may have been compacted and tidied between two reads.
-   */
-  async #newestUpload(
-    generation: string,
-    signal: AbortSignal,
-  ): Promise<{ ok: true; newest: Date | null } | { ok: false; failure: FailureFields }> {
+    let failed = false;
     try {
       let newest = await newestUpload(
         this.#store,
         generation,
         { level: 0, floor: this.#newestUploadAt },
-        { signal },
+        { signal: read },
       );
-      if (this.#lagWith(newest).lagMs > L0_RETENTION_MS) {
-        newest = await newestUpload(
-          this.#store,
-          generation,
-          { level: 1, floor: newest },
-          { signal },
-        );
+      if (read.aborted) return;
+      if (this.#deps.prepareShutdownSync) {
+        // A repack or a partial upload can be newer than a sale it omits.
+        // A sale during sync must wait for the next check.
+        if (this.#commits.pending().length) {
+          const before = this.#instant();
+          const result = await this.#position(read);
+          if (read.aborted) return;
+          if (result && result.replica === this.#shutdownReplica) {
+            const { local, uploaded, replica } = result;
+            // During steady trading the replica can pass the previous check without ever catching the latest sale.
+            const current = { local, ...before };
+            const covered = uploaded >= local ? current : replica.previous;
+            if (covered && uploaded >= covered.local) {
+              this.#commits.settle(covered.steady);
+              this.#newestUploadAt = new Date(covered.wall);
+            }
+            replica.previous = uploaded >= local ? undefined : current;
+          }
+        }
+      } else {
+        if (this.#lagWith(newest).lagMs > L0_RETENTION_MS) {
+          newest = await newestUpload(
+            this.#store,
+            generation,
+            { level: 1, floor: newest },
+            { signal: read },
+          );
+          if (read.aborted) return;
+        }
+        this.#newestUploadAt = newest;
+        this.#commits.settle(this.#lagWith(newest).coveredUpTo);
       }
-      return { ok: true, newest };
+      this.#unreadableLoggedAt = null;
     } catch (error) {
-      return { ok: false, failure: failureFields(error) };
+      if (read.aborted) return;
+      failed = true;
+      this.#noteUnreadable(failureFields(error));
+    }
+    const now = this.#monotonic();
+    if (failed || this.#status.bucketProblem !== null) {
+      await this.#classifyBucket(false, signal);
+    } else if (now - this.#lastProbeAt >= PROBE_EVERY_MS) {
+      this.#lastProbeAt = now;
+      await this.#classifyBucket(true, signal);
     }
   }
 
@@ -1239,7 +1237,7 @@ export class StreamSupervisor {
       ...this.#status,
       bucketProblem: {
         reason,
-        since: this.#deps.preserveBucketProblemSince
+        since: this.#deps.toSpare
           ? (current?.since ?? this.#deps.now().toISOString())
           : this.#deps.now().toISOString(),
       },
