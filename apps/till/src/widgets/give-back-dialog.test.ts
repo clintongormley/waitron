@@ -4,7 +4,13 @@ import { deferred } from "../../test/clock-app.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { endSlideOf, inputContentBox } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, expectSlidesAway, measured, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  measured,
+  mountWidget,
+  tokenColour,
+} from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
@@ -2262,6 +2268,9 @@ describe("Give back", () => {
       .poll(() => first.shadowRoot!.activeElement)
       .toBe(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
     expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(getComputedStyle(group.querySelector("legend")!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
     expect(group.querySelector(".error")).toBeNull();
     expect(text(group.querySelector("#dishes-error"))).toBe(t("form.required"));
     expect(api.previewGiveBack).not.toHaveBeenCalled();

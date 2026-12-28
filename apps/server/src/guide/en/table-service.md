@@ -795,8 +795,6 @@ Once the bill is fully paid, or closed with **Close without paying** or **Defer 
 paid, use **Refund** on the bill's own receipt.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
-If you chose **Dishes** and left every dish unticked, the list shows a message in red.
-Tick a dish to continue.
 
 Under **Refund method**, choose one. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, turn on the switch to refund the tip, the overpaid amount or both, as shown beside it.

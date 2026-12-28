@@ -1856,6 +1856,9 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([]);
     expect(people.getAttribute("aria-invalid")).toBe("true");
+    expect(getComputedStyle(people.previousElementSibling!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
     expect(people.description).toBe(t("form.required"));
     expect(people.nextElementSibling).toBeNull();
     await expect.poll(() => people.shadowRoot!.activeElement).toBe(quantityButton(people, 1));
@@ -2014,6 +2017,9 @@ describe("till-bill-pay-dialog: its own checks", () => {
 
     const items = root(el).querySelector("[data-pay-lines]")!;
     expect(items.getAttribute("aria-invalid")).toBe("true");
+    expect(getComputedStyle(items.querySelector("legend")!).color).toBe(
+      tokenColour(root(el), "--wt-color-danger"),
+    );
     expect(items.parentElement!.querySelector(".error")).toBeNull();
     expect(text(root(el).getElementById(items.getAttribute("aria-describedby")!))).toBe(
       t("form.required"),
@@ -2029,7 +2035,8 @@ describe("till-bill-pay-dialog: its own checks", () => {
     expect(button(el, "[data-pay-continue]").disabled).toBe(true);
     expect(asked).toEqual([]);
 
-    await pick(el, "line", "1");
+    await userEvent.click(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
+    expect(getComputedStyle(cashBox).outlineStyle).toBe("solid");
     await type(el, "tendered", "35");
 
     expect(actions(el).error).toBe("");
