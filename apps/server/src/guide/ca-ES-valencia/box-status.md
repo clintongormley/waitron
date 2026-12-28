@@ -118,6 +118,7 @@ tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova
 Si una actualització espera una còpia, comprova la versió i l’hora de l’última còpia
 confirmada fora d’este servidor. Si només veus la versió, no se sap l’hora de la còpia.
 Tria **Ves a Còpies de seguretat** per a revisar l’emmagatzematge.
+Una còpia nova per si sola no lleva l’avís. Fa referència a l’últim intent d’actualització.
 
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
 a provar a soles o n’hi ha algun de parat. **Pendents d’enviar des de** indica quan es va

@@ -103,9 +103,10 @@ Before the first automatic upgrade, this row shows only while there is a warning
 If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
-If an upgrade is waiting for a backup, check the version and the last confirmed backup time
-outside this box. If you see only the version, the backup time is unknown. Choose **Go to Backups**
+If an upgrade is waiting for a backup, check the version and when the last backup outside
+this box was made. If you see only the version, the backup time is unknown. Choose **Go to Backups**
 to check your storage.
+A new backup alone doesn’t clear the warning. It refers to the last upgrade attempt.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
 waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
