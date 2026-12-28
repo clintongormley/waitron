@@ -488,7 +488,19 @@ export interface RefundDestination {
   reason: { code: string } | null;
 }
 
+/** An equal split guests started on their phones: how many people are still to pay and how many are
+ * paid for, and each remaining person's share and part of the tip in turn. */
+export interface GuestSplit {
+  left: number;
+  paid: number;
+  shares: string[];
+  tips: string[];
+  /** What the guests chose, `amount` being the whole split's; null with no tip or tips off. */
+  tip: { percent: number } | { amount: string } | null;
+}
+
 export interface BillBalance {
+  split?: GuestSplit;
   alreadyRefunded?: string;
   timeZone?: string;
   keeps?: { by: string; at: string; amount: string }[];
@@ -801,6 +813,21 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${billId}/item-payments`,
       "POST",
       this.paymentBody(request),
+      options.signal,
+    );
+  }
+  /** Changes who is still to pay in the phones' split; the answer has no `split` once it has ended →
+   * `POST /api/working-orders/:id/guest-split`. */
+  changeGuestSplit(
+    billId: string,
+    submissionId: string,
+    { people, paid }: { people: number; paid: number },
+    options: ReadOptions = {},
+  ): Promise<BillBalance> {
+    return this.#request(
+      `/api/working-orders/${billId}/guest-split`,
+      "POST",
+      { submissionId, people, paid },
       options.signal,
     );
   }

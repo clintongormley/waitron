@@ -7567,6 +7567,29 @@ describe("TillApi: a bill's payments", () => {
     expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
   });
 
+  it("changeGuestSplit POSTs only the count under the caller's signal and answers the bill", async () => {
+    const answer = {
+      ...balance,
+      split: { left: 4, paid: 1, shares: ["7.50"], tips: ["0.00"], tip: null },
+    };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
+    const signal = new AbortController().signal;
+
+    await expect(
+      new TillApi("", fetchStub).changeGuestSplit(
+        "wo-1",
+        "11111111-1111-4111-8111-111111111111",
+        { people: 4, paid: 1 },
+        { signal },
+      ),
+    ).resolves.toEqual(answer);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/working-orders/wo-1/guest-split",
+      post({ submissionId: "11111111-1111-4111-8111-111111111111", people: 4, paid: 1 }),
+    );
+    expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
+  });
+
   it("tells the box when this till cannot ask for a receipt, including the last part payment", async () => {
     const fetchStub = vi
       .fn()

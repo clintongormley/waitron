@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { addDecimal, decimal, sumDecimals } from "@waitron/shared";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillPaymentView, GuestSplit } from "../api/payments-api.js";
 import {
   TableTip,
   agreedItemsTip,
   agreedShareTip,
   paidByPhoneSince,
+  splitTip,
   type AgreedTip,
 } from "./agreed-tip.js";
 
@@ -169,6 +170,27 @@ describe("an agreed percentage", () => {
   it("is no part where it comes to €0.00", () => {
     expect(on("0.04")).toBeNull();
     expect(on("0.05")).toEqual({ percent: 10 });
+  });
+});
+
+describe("the tip of a split guests started on their phones", () => {
+  const on = (tip: GuestSplit["tip"], tips: string[], amount: string | null = "25.00") =>
+    splitTip({ left: 2, paid: 1, shares: ["25.00", "25.00"], tips, tip }, amount);
+
+  it("is the box's part for the next guest where the total was typed", () => {
+    expect(on({ amount: "10.01" }, ["2.51", "2.50"])).toEqual({ tip: "2.51" });
+    expect(on({ amount: "10.01" }, ["2.51", "2.50"], null)).toEqual({ tip: "2.51" });
+  });
+
+  it("is the percentage they chose, unless it comes to no tip on the share", () => {
+    expect(on({ percent: 10 }, ["2.50", "2.50"])).toEqual({ percent: 10 });
+    expect(on({ percent: 10 }, ["2.50", "2.50"], null)).toEqual({ percent: 10 });
+    expect(on({ percent: 10 }, ["0.00", "0.00"], "0.04")).toBeNull();
+  });
+
+  it("is none where the typed total is all paid, or they chose no tip", () => {
+    expect(on({ amount: "10.00" }, ["0.00", "0.00"])).toBeNull();
+    expect(on(null, ["0.00", "0.00"])).toBeNull();
   });
 });
 

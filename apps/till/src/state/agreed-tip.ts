@@ -9,7 +9,7 @@ import {
   sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillPaymentView, GuestSplit } from "../api/payments-api.js";
 import { refundableOf } from "./bill-payment.js";
 import { chosenGuestTip } from "./guest-tip.js";
 
@@ -33,6 +33,14 @@ function tipsOn(payments: readonly BillPaymentView[]): Decimal {
 /** An agreed percentage, unless it comes to no tip on `amount`; kept while `amount` is unknown. */
 function percentPart(percent: number, amount: string | null): GuestTipPart | null {
   return amount !== null && chosenGuestTip(amount, percent) === null ? null : { percent };
+}
+
+/** The next guest's part of the tip chosen on the phones, whose share is `amount`, null where there
+ * is none. */
+export function splitTip({ tip, tips }: GuestSplit, amount: string | null): GuestTipPart | null {
+  if (tip === null) return null;
+  if ("percent" in tip) return percentPart(tip.percent, amount);
+  return compareDecimal(decimal(tips[0]!), ZERO) === 0 ? null : { tip: tips[0]! };
 }
 
 /** One guest's part of the agreed tip, null where there is none. A typed total's is an equal share
