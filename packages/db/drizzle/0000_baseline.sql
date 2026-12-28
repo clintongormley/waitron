@@ -1641,6 +1641,7 @@ CREATE UNIQUE INDEX `advance_outcomes_refund_key` ON `advance_outcomes` (`refund
 CREATE UNIQUE INDEX `advance_outcomes_corrective_sale_key` ON `advance_outcomes` (`corrective_sale_id`);--> statement-breakpoint
 CREATE TABLE `advance_places` (
 	`advance_sale_id` text PRIMARY KEY NOT NULL,
+	`note` text,
 	`printer_id` text,
 	FOREIGN KEY (`advance_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`printer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict
@@ -2070,6 +2071,7 @@ CREATE TABLE `refunds` (
 	`applied_amount` integer NOT NULL,
 	`tip_amount` integer DEFAULT 0 NOT NULL,
 	`kept_tip_amount` integer DEFAULT 0 NOT NULL,
+	`note` text,
 	`reason` text NOT NULL,
 	`authorized_by` text,
 	`requested_by` text,
@@ -3922,6 +3924,7 @@ BEGIN
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount
     AND new.reason IS old.reason
+    AND new.note IS old.note
     AND new.authorized_by IS old.authorized_by
     AND new.requested_by IS old.requested_by
     AND new.source IS old.source

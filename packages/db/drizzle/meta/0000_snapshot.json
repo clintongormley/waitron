@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "67bcaeaf-75cc-4773-90d3-c62122898563",
+  "id": "3d089199-7edf-4390-9408-c8d423212d1c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10589,6 +10589,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "printer_id": {
           "name": "printer_id",
           "type": "text",
@@ -13481,6 +13488,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "reason": {
           "name": "reason",

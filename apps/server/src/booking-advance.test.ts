@@ -404,6 +404,17 @@ describe("a booking payment (E1)", () => {
     expect(written()).toEqual(before);
   });
 
+  it("lists the note on an Outside Waitron payment", async () => {
+    const id = await booking(null);
+    const res = await record(id, { ...payment({ kind: "ticket" }), note: "Bank transfer 28 Dec" });
+    expect(res.status).toBe(201);
+    const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
+    const rows = listed.json as { id: string; payments: unknown[] }[];
+    expect(rows.find((row) => row.id === id)?.payments).toMatchObject([
+      { place: "outside_waitron", note: "Bank transfer 28 Dec" },
+    ]);
+  });
+
   it("lists the booking's payment by its invoice number, total and kind", async () => {
     const bookingId = await booking(await tableIn());
     const saleId = await recordUndelivered(bookingId, { kind: "full", recipient: ACME });
@@ -702,7 +713,13 @@ describe("where booking money went", () => {
       const { saleId } = res.json as { saleId: string };
       expect(
         await venue.db.select().from(advancePlaces).where(eq(advancePlaces.advanceSaleId, saleId)),
-      ).toEqual([{ advanceSaleId: saleId, printerId: place === "outside_waitron" ? null : place }]);
+      ).toEqual([
+        {
+          advanceSaleId: saleId,
+          note: null,
+          printerId: place === "outside_waitron" ? null : place,
+        },
+      ]);
       return { body, res, saleId };
     }
     const earlier = await receive("2026-12-03");

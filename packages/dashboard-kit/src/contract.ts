@@ -340,6 +340,7 @@ export interface MenuPeriodUsageProvider {
 
 /** A payment a booking received before its day, as its current document reads. */
 export interface DashboardBookingPayment {
+  note?: string;
   place:
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
@@ -360,6 +361,7 @@ export interface DashboardBookingPayment {
     | { kind: "kept"; on: string; place?: never }
     | {
         kind: "given_back";
+        note?: string;
         on: string;
         place:
           "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };

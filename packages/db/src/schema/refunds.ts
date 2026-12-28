@@ -36,6 +36,7 @@ export const refunds = table(
     appliedAmount: money("applied_amount").notNull(),
     tipAmount: money("tip_amount").notNull().default(0),
     keptTipAmount: money("kept_tip_amount").notNull().default(0),
+    note: label("note"),
     reason: label("reason").notNull(),
     authorizedBy: id("authorized_by"),
     requestedBy: id("requested_by"),

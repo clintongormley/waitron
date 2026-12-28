@@ -54,6 +54,7 @@ export async function advancePlacesOf(tx: Transaction, ids: readonly string[], n
     .select({
       saleId: advancePlaces.advanceSaleId,
       id: advancePlaces.printerId,
+      note: advancePlaces.note,
       name: printers.name,
       ...jobFields,
     })
@@ -69,9 +70,13 @@ export async function advancePlacesOf(tx: Transaction, ids: readonly string[], n
       (row) =>
         [
           row.saleId,
-          row.id === null
-            ? ("outside_waitron" as const)
-            : { id: row.id, name: row.name!, opening: opening(row, now) },
+          {
+            place:
+              row.id === null
+                ? "outside_waitron"
+                : { id: row.id, name: row.name!, opening: opening(row, now) },
+            ...(row.note && { note: row.note }),
+          },
         ] as const,
     ),
   );

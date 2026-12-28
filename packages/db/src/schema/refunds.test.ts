@@ -362,6 +362,7 @@ describe("settled-tender refund ledger", () => {
     ["applied_amount", 501],
     ["tip_amount", 1],
     ["reason", "Changed"],
+    ["note", "Changed"],
     ["authorized_by", "another-person"],
     ["requested_by", "another-person"],
     ["source", "operator_script"],

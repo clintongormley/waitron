@@ -173,7 +173,9 @@ export async function issueBookingAdvance(
       ],
     },
   });
-  await tx.insert(advancePlaces).values({ advanceSaleId: saleId, printerId });
+  await tx
+    .insert(advancePlaces)
+    .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
   if (printerId !== null)
     await recordBookingCash(tx, {
       printerId,
@@ -212,6 +214,7 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
       kind: advanceOutcomes.outcome,
       refundId: advanceOutcomes.refundId,
       method: refunds.method,
+      note: refunds.note,
       issuedAt: sales.issuedAt,
       offset: sales.issuedOffsetMinutes,
     })
@@ -237,6 +240,7 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
       outcomes.set(row.saleId, {
         kind: "given_back",
         on,
+        ...(row.note && { note: row.note }),
         place: row.method === "outside_waitron" ? "outside_waitron" : drawers!.get(row.refundId)!,
       });
   }
@@ -316,7 +320,7 @@ export async function describeAdvances(
     const used = billTables.has(saleId);
     described.push({
       saleId,
-      place: places.get(saleId)!,
+      ...places.get(saleId)!,
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),

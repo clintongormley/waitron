@@ -124,6 +124,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "submission_id",
       "fingerprint",
       "reason",
+      "note",
       "attestation_note",
       "source",
       "device_id",

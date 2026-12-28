@@ -115,6 +115,7 @@ export async function creditBookingAdvances(
       };
       const refund = await insertRefundReservation(tx, cfg, {
         ...fields,
+        note: outside ? req.note : null,
         method: outside ? "outside_waitron" : "cash",
         submissionId: correctiveSaleId,
         fingerprint: refundPrint({
@@ -213,6 +214,7 @@ export async function giveBackBookingAdvance(
     saleIds: [req.saleId],
     payments: [req.payment],
     place: req.place,
+    note: req.note,
     outcome: "given_back",
     authz: req.authz,
     personId: req.personId,

@@ -57,6 +57,7 @@ export interface IssueBookingAdvanceRequest {
 export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "none";
 
 export interface DescribedAdvance {
+  note?: string;
   place:
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
@@ -76,6 +77,7 @@ export interface DescribedAdvance {
     | { kind: "kept"; on: string; place?: never }
     | {
         kind: "given_back";
+        note?: string;
         on: string;
         place:
           "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };

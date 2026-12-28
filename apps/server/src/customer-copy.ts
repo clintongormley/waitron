@@ -234,11 +234,12 @@ export async function readCustomerCopy(
           table: booking.tableName,
           status: booking.status,
           staffNotes: booking.notes,
-          payments: booking.payments.map(({ invoiceNumber, issuedOn, total, purpose }) => ({
+          payments: booking.payments.map(({ invoiceNumber, issuedOn, total, purpose, note }) => ({
             invoice: invoiceNumber,
             issuedOn,
             total,
             purpose,
+            ...(note && { note }),
           })),
         })),
       orders: orders.map((order) => {
