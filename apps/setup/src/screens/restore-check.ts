@@ -53,6 +53,7 @@ export type RestoreCheckSource = "file" | "location" | "cloud";
 
 export interface RestoreCheckConfirmedDetail {
   credentials: RecoveryRestoreCredentials;
+  answeredAt?: string;
   /** True only when the box asked the old-box question and the person ticked it. */
   oldBoxGone: boolean;
 }
@@ -407,7 +408,11 @@ export class SetupRestoreCheck extends LitElement {
       confirmed = true;
       this.dispatchEvent(
         new CustomEvent<RestoreCheckConfirmedDetail>("restore-check-confirmed", {
-          detail: { credentials: this.#oldBoxPrompt.credentials(credentials), oldBoxGone },
+          detail: {
+            credentials: this.#oldBoxPrompt.credentials(credentials),
+            oldBoxGone,
+            answeredAt: this.liveSince,
+          },
           bubbles: true,
           composed: true,
         }),

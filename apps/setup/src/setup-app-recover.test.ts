@@ -89,10 +89,11 @@ const sentEvent = (api: { restore: ReturnType<typeof vi.fn> }, n: number) =>
 
 it("a send refused because the old box wrote meanwhile returns to the check page with the question", async () => {
   const { app, form, api } = await mountFileRestore();
-  api.restore.mockRejectedValueOnce({
+  const refusal = {
     code: "restore.stream_source_live",
     params: { lastChangeAt: new Date(2026, 9, 18, 12, 41).toISOString() },
-  });
+  };
+  api.restore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
   await confirmCheckPage(form);
   const first = checkPage(app)!;
   await expect.poll(() => api.restore.mock.calls.length).toBe(1);
@@ -114,8 +115,9 @@ it("a send refused because the old box wrote meanwhile returns to the check page
   check.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!.click();
   await check.updateComplete;
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  await expect.poll(() => api.restore.mock.calls.length).toBe(3);
+  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, false, true]);
+  expect(sentEvent(api, 2)).toBe(sentEvent(api, 1));
   expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
   await expect.poll(() => app.shadowRoot!.querySelector("[data-test=screen-restore]")).toBeNull();
 });
@@ -266,7 +268,7 @@ it("a send refused because whether the old box is writing could not be checked r
   await check.updateComplete;
   check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
   await expect.poll(() => api.restore.mock.calls.length).toBe(2);
-  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, true]);
+  expect(api.restore.mock.calls.map((call) => call[3])).toEqual([false, false]);
   expect(sentEvent(api, 1)).not.toBe(sentEvent(api, 0));
 });
 
@@ -654,7 +656,7 @@ it.each([
   "a location send refused because %s returns to the check page with the question",
   async (_, refusal) => {
     const { app, form, api } = await mountLocationRestore();
-    api.restoreFromBucket.mockRejectedValueOnce(refusal);
+    api.restoreFromBucket.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     await confirmCheckPage(form);
     const check = await returnedLocationCheck(app, form);
     expect(checkTicks(check)).toEqual([true, true, true]);
@@ -670,9 +672,13 @@ it.each([
     inPage(check, "old-box-gone")!.click();
     await check.updateComplete;
     inPage(check, "restore")!.click();
-    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(2);
-    const [first, second] = bucketSends(api);
-    expect([first!.oldBoxGone, second!.oldBoxGone]).toEqual([false, true]);
+    await expect.poll(() => api.restoreFromBucket.mock.calls.length).toBe(3);
+    const [first, second, retry] = bucketSends(api);
+    expect([first!.oldBoxGone, second!.oldBoxGone, retry!.oldBoxGone]).toEqual([
+      false,
+      false,
+      true,
+    ]);
     expect([first!.recoveryContext.oldBoxGone, second!.recoveryContext.oldBoxGone]).toEqual([
       true,
       true,
@@ -1060,7 +1066,7 @@ it.each([
   "a Cloud send refused because %s returns to the check page with the question",
   async (_, refusal) => {
     const { app, form, api } = await mountCloudRestore();
-    api.restoreFromCloud.mockRejectedValueOnce(refusal);
+    api.restoreFromCloud.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     await confirmCheckPage(form);
     const check = await returnedCloudCheck(app, form);
     expect(api.previewCloudRestore.mock.calls).toEqual([
@@ -1074,8 +1080,9 @@ it.each([
     inPage(check, "old-box-gone")!.click();
     await check.updateComplete;
     inPage(check, "restore")!.click();
-    await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(2);
+    await expect.poll(() => api.restoreFromCloud.mock.calls.length).toBe(3);
     expect(api.restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+      [CLOUD_VIEW.point.id, FILE_KEY, false],
       [CLOUD_VIEW.point.id, FILE_KEY, false],
       [CLOUD_VIEW.point.id, FILE_KEY, true],
     ]);

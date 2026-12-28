@@ -82,6 +82,20 @@ export function answeredWrite(error: unknown, main: boolean, answeredAt?: string
   return main && live !== undefined && (live.liveUnknown || live.liveSince === answeredAt);
 }
 
+export async function checkThenRetry<T>(
+  send: (gone: boolean) => Promise<T>,
+  current: () => boolean,
+  main: boolean,
+  answeredAt?: string,
+): Promise<T> {
+  try {
+    return await send(false);
+  } catch (cause) {
+    if (!current() || !answeredWrite(cause, main, answeredAt)) throw cause;
+    return send(true);
+  }
+}
+
 /**
  * A refused restore in words. `fieldCheck` is the line for the request field the refusal names,
  * when the caller found one. A refusal with no known cause says only that the request failed.

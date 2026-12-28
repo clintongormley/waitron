@@ -121,6 +121,7 @@ import type { StringKey } from "./i18n/strings.js";
 import { refusedKeyName } from "./i18n/master-key-words.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
+  checkThenRetry,
   diskFullKey,
   finishRefusalKey,
   keyRefusalMessage,
@@ -2362,12 +2363,18 @@ export class SetupApp extends LitElement {
       this.restoreLiveUnknown = false;
     }
     try {
-      await this.api.restore(
-        request.file,
-        request.masterKey,
-        request.selectedSourceId,
+      await checkThenRetry(
+        (gone) =>
+          this.api.restore(
+            request.file,
+            request.masterKey,
+            request.selectedSourceId,
+            gone,
+            recoveryCredentials(request),
+          ),
+        current,
         request.oldBoxGone,
-        recoveryCredentials(request),
+        event.detail.answeredAt,
       );
       if (!current()) return;
       this.restoreRequest = undefined;
@@ -2470,7 +2477,12 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     try {
-      await this.api.restoreFromBucket(request);
+      await checkThenRetry(
+        (oldBoxGone) => this.api.restoreFromBucket({ ...request, oldBoxGone }),
+        current,
+        request.oldBoxGone,
+        answered?.liveSince ?? this.bucketLiveSince,
+      );
       if (!current()) return;
       this.bucketRequest = this.liveBackup = undefined;
       this.restored = "bucket";
@@ -2558,11 +2570,12 @@ export class SetupApp extends LitElement {
         this.#clearProvisionOutcome();
         phase = "provisioning";
         this.screen = phase;
-        await this.api.restoreFromCloud(
-          pointId,
-          masterKey,
+        await checkThenRetry(
+          (gone) =>
+            this.api.restoreFromCloud(pointId, masterKey, gone, recoveryCredentials(detail)),
+          current,
           oldBoxGone,
-          recoveryCredentials(detail),
+          detail.answeredAt,
         );
         if (current()) {
           this.restored = "cloud";

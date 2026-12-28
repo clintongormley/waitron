@@ -4680,6 +4680,7 @@ describe("restore from my bucket", () => {
       .mockRejectedValueOnce(full)
       .mockRejectedValueOnce(live)
       .mockRejectedValueOnce(full)
+      .mockRejectedValueOnce(live)
       .mockRejectedValueOnce(live);
     const el = await mountSetupApp(stubApi({ restoreFromBucket }));
     const asked = async () => {
@@ -4706,6 +4707,15 @@ describe("restore from my bucket", () => {
     expect(await asked()).toEqual({ ...none, answered });
     bucketRequest(el, { selectedSourceId: "second", oldBoxGone: true }, answered);
     expect(await asked()).toEqual(since);
+    expect(restoreFromBucket.mock.calls.map(([body]) => body.oldBoxGone)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
   });
 
   it.each([
@@ -4912,7 +4922,7 @@ describe("restoring a backup file whose old server may still be running", () => 
         selectedSourceId: REVIEWED_PREVIEW.sourceId,
         oldBoxGone: false,
       });
-      // The owner confirms: the resend carries the answer.
+      // A fresh check can succeed without using the answer.
       restoreRequest(el, { ...backup, oldBoxGone: true });
       await flush(el);
       await flush(el);
@@ -4920,7 +4930,7 @@ describe("restoring a backup file whose old server may still be running", () => 
         backup.file,
         "k",
         REVIEWED_PREVIEW.sourceId,
-        true,
+        false,
         REVIEWED_CREDENTIALS,
       );
       expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
@@ -5470,6 +5480,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       const restoreFromCloud = vi
         .fn()
         .mockRejectedValueOnce(unchecked)
+        .mockRejectedValueOnce(unchecked)
         .mockImplementationOnce(
           () =>
             new Promise((_, reject) => {
@@ -5489,7 +5500,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
       expect(cloudTicks(el)).toEqual([true, true, true]);
       await answerAndRestore();
-      await vi.waitFor(() => expect(restoreFromCloud).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(restoreFromCloud).toHaveBeenCalledTimes(3));
       refuse({
         code,
         status: 409,
@@ -5514,8 +5525,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       );
       expect(restoreFromCloud.mock.calls.map((call) => call.slice(0, 3))).toEqual([
         [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
         [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
-        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false],
       ]);
     },
   );
@@ -5848,6 +5860,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     const restoreFromCloud = vi
       .fn()
       .mockRejectedValueOnce(live)
+      .mockRejectedValueOnce(unchecked)
       .mockRejectedValueOnce(unchecked)
       .mockRejectedValueOnce(live);
     const el = await approvedCloudApp({ restoreFromCloud });

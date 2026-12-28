@@ -259,17 +259,22 @@ export class SetupRestoreScreen extends LitElement {
     this.shadowRoot!.querySelector("setup-drive-backups")?.readUploaded();
   }
 
-  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+  #confirmed({ credentials, oldBoxGone, answeredAt }: RestoreCheckConfirmedDetail): void {
     const { file } = this;
     const { preview } = this.#return;
     if (file === undefined || preview === undefined) return;
-    dispatchRestoreRequested(this, {
-      ...credentials,
-      file,
-      masterKey: this.masterKey,
-      selectedSourceId: preview.sourceId,
-      oldBoxGone,
-    });
+    dispatchRestoreRequested(
+      this,
+      {
+        ...credentials,
+        file,
+        masterKey: this.masterKey,
+        selectedSourceId: preview.sourceId,
+        oldBoxGone,
+      },
+      undefined,
+      answeredAt,
+    );
   }
 
   #useLiveBackup(): void {

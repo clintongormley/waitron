@@ -426,7 +426,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     dispatchSetupGoto(this, this.fromFile === undefined ? "role" : "restore");
   }
 
-  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+  #confirmed({ credentials, oldBoxGone, answeredAt }: RestoreCheckConfirmedDetail): void {
     const { preview } = this.#return;
     if (preview === undefined) return;
     const storage =
@@ -445,6 +445,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           oldBoxGone,
         },
         storage && { ...storage, retained: this.#return.copy?.handedOff },
+        answeredAt,
       );
     if (!this.reviewBucket) return;
     const answered = this.#answeredOldBox;

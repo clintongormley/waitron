@@ -116,6 +116,7 @@ export interface StorageSelection {
   previous?: StorageSelection["results"];
 }
 export interface RestoreRequested {
+  answeredAt?: string;
   request: RestoreRequestDetail;
   storage?: StorageSelection;
 }
@@ -124,10 +125,11 @@ export function dispatchRestoreRequested(
   el: EventTarget,
   request: RestoreRequestDetail,
   storage?: StorageSelection,
+  answeredAt?: string,
 ): void {
   el.dispatchEvent(
     new CustomEvent<RestoreRequested>("restore-requested", {
-      detail: { request, ...(storage && { storage }) },
+      detail: { request, answeredAt, ...(storage && { storage }) },
       bubbles: true,
       composed: true,
     }),
@@ -183,6 +185,7 @@ export type CloudRestoreActionDetail =
   | { action: "select"; pointId: string }
   | ({
       action: "restore";
+      answeredAt?: string;
       pointId: string;
       masterKey: string;
       oldBoxGone: boolean;

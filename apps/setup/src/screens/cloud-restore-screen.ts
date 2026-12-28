@@ -253,7 +253,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     void this.#return.copy?.review();
   }
 
-  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+  #confirmed({ credentials, oldBoxGone, answeredAt }: RestoreCheckConfirmedDetail): void {
     const point = this.view?.point;
     if (
       this.busy ||
@@ -263,6 +263,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       return;
     this.#dispatchAction({
       action: "restore",
+      answeredAt,
       ...credentials,
       pointId: point.id,
       masterKey: this.masterKey,

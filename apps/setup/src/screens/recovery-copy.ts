@@ -14,7 +14,7 @@ import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
 import type { StorageSelection } from "../events.js";
-import { answeredWrite } from "../restore-refusal.js";
+import { checkThenRetry } from "../restore-refusal.js";
 import "./restore-check.js";
 
 interface StorageDownload {
@@ -472,11 +472,12 @@ export class SetupRecoveryCopy extends LitElement {
       }
       const preview =
         bucket !== undefined
-          ? await api.previewBucketRestore({ bucket, masterKey }, false).catch((cause: unknown) => {
-              if (!current() || !answeredWrite(cause, this.oldBoxGone, this.answeredLastWriteAt))
-                throw cause;
-              return api.previewBucketRestore({ bucket, masterKey }, true);
-            })
+          ? await checkThenRetry(
+              (gone) => api.previewBucketRestore({ bucket, masterKey }, gone),
+              current,
+              this.oldBoxGone,
+              this.answeredLastWriteAt,
+            )
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(this.#chosenFile!, masterKey);
