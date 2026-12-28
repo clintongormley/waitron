@@ -391,7 +391,7 @@ export class SetupDriveBackups extends LitElement {
     // Removing tabindex while the list loads would drop focus from the group to the page.
     const groupFocused = this.shadowRoot?.activeElement?.localName === "fieldset";
     const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
-    return html`<fieldset
+    const choices = html`<fieldset
       class="backup-choices"
       role="radiogroup"
       aria-required=${String(this.required)}
@@ -448,27 +448,28 @@ export class SetupDriveBackups extends LitElement {
           ? nothing
           : html`<p class="error" role="alert" data-test="notice">${this.notice}</p>`
       }
-      ${
-        this.storage
-          ? nothing
-          : html`${this.#upload.lines()}
-              <div class="actions">
-                <wt-button
-                  variant="secondary"
-                  data-test="look-again"
-                  ?disabled=${this.disabled}
-                  ?loading=${this.looking}
-                  @click=${() => {
-                    if (this.looking || this.disabled) return;
-                    this.#upload.dropRefusal();
-                    void this.#look(false);
-                  }}
-                  >${t("restore.drive.look_again")}</wt-button
-                >
-                ${this.#upload.button(this.disabled || this.reviewing)}
-              </div>`
-      }
     </fieldset>`;
+    return html`${choices}
+    ${
+      this.storage
+        ? nothing
+        : html`${this.#upload.lines()}
+            <div class="actions">
+              <wt-button
+                variant="secondary"
+                data-test="look-again"
+                ?disabled=${this.disabled}
+                ?loading=${this.looking}
+                @click=${() => {
+                  if (this.looking || this.disabled) return;
+                  this.#upload.dropRefusal();
+                  void this.#look(false);
+                }}
+                >${t("restore.drive.look_again")}</wt-button
+              >
+              ${this.#upload.button(this.disabled || this.reviewing)}
+            </div>`
+    }`;
   }
 }
 

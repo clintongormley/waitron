@@ -165,7 +165,6 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ attribute: false }) api!: SetupApi;
 
-  /** True after a successful adopt, where the box restarts as a joining spare, not a trading server. */
   @property({ type: Boolean }) mirrorJoin = false;
 
   @property({ attribute: false }) recoveryPackPdf?: string;
@@ -192,10 +191,8 @@ export class SetupDoneScreen extends LitElement {
    * addresses, so devices may need pointing at this server. */
   @property() restored?: "bucket" | "archive" | "cloud";
 
-  /** The main box's Servers page, from the address typed to join; unset when it is not a URL. */
   @property({ attribute: false }) serversUrl?: string;
 
-  /** This box's own address, which its label opens; unset when setup's answer did not name it. */
   @property({ attribute: false }) contactUrl?: string;
 
   @property({ attribute: false }) drawQr?: (page: string) => Promise<string>;
@@ -207,12 +204,10 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ type: Number }) requestTimeoutMs = 5000;
 
-  /** When to say the restart is taking longer, or the joining page has lost the box. */
   @property({ type: Number }) lostAfterMs = 60_000;
 
   @property({ type: Number }) lostPollIntervalMs = 5000;
 
-  /** After a restore, how long without an answer before the page offers the box's own links. */
   @property({ type: Number }) silentAfterMs = 20_000;
 
   /** In memory only, to confirm the restore's start's time; dropped once ready or off the page. */
@@ -390,7 +385,6 @@ export class SetupDoneScreen extends LitElement {
     this.#pollClock.schedule(() => void this.#tick(), this.pollIntervalMs);
   }
 
-  // Check for restore clock confirmation and failed-start pages before interpreting health.
   async #pollOnce(): Promise<"needs-attention" | undefined> {
     const signal = AbortSignal.timeout(this.requestTimeoutMs);
     const confirmationsBefore = this.#confirmations;

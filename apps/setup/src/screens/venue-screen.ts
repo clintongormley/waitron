@@ -358,6 +358,7 @@ export class SetupVenueScreen extends LitElement {
         border-color: var(--wt-color-danger);
       }
 
+      fieldset.locales .required,
       fieldset.locales[invalid] legend {
         color: var(--wt-color-danger);
       }
@@ -1343,6 +1344,8 @@ export class SetupVenueScreen extends LitElement {
           ? nothing
           : html`<fieldset
               class="locales"
+              role="radiogroup"
+              aria-required="true"
               tabindex=${localeError === EMPTY_REQUIRED && receipt?.choices.length ? nothing : "-1"}
               ?invalid=${errors.has("invoiceLocales")}
               aria-invalid=${errors.has("invoiceLocales") ? "true" : "false"}
@@ -1354,7 +1357,8 @@ export class SetupVenueScreen extends LitElement {
               }
             >
               <legend>
-                ${t("venue.label.invoice_locales")} *
+                ${t("venue.label.invoice_locales")}
+                <span class="required" aria-hidden="true">*</span>
                 <wt-help-tooltip aria-label=${t("venue.invoice_locales_help_label")}
                   >${t("venue.invoice_locales_help")}</wt-help-tooltip
                 >

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { SetupApi } from "../api/client.js";
@@ -126,6 +127,14 @@ it("rechecks the waiting page before it has a key and asks Yes when the new cloc
 it("keeps an entered key only when the box accepts it and names a refused key beside its field", async () => {
   const { el, clockRoute, fetchClock } = await open();
   await press(el, "yes");
+  const proceed = el.shadowRoot!.querySelector<HTMLButtonElement>("#continue-restore-clock")!;
+  expect(proceed.disabled).toBe(false);
+  proceed.click();
+  await el.updateComplete;
+  expect(fetchClock).not.toHaveBeenCalled();
+  expect(keyField(el)?.error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.activeElement).toBe(keyField(el));
+  expect(proceed.disabled).toBe(true);
   clockRoute.mockResolvedValueOnce(refusedKey("2026-11-13 · QCPS"));
   await enter(el);
   await vi.waitFor(() =>

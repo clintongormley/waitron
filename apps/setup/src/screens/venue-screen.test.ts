@@ -2207,6 +2207,11 @@ describe("one receipt language", () => {
     await fillValid(el);
     expect(q(el, "[data-test=invoice-locales-fixed]")).toBeNull();
     expect(q(el, "fieldset.locales")!.hasAttribute("aria-describedby")).toBe(false);
+    el.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
+    expect(q(el, "fieldset.locales[role=radiogroup]")!.getAttribute("aria-required")).toBe("true");
+    expect(getComputedStyle(q(el, "fieldset.locales legend .required")!).color).toBe(
+      "rgb(4, 5, 6)",
+    );
   });
 
   it("re-seeds Spanish when the province moves from Barcelona to A Coruña", async () => {
@@ -2241,6 +2246,10 @@ describe("one receipt language", () => {
     expect(getComputedStyle(q(el, "fieldset.locales")!).borderColor).toBe("rgb(4, 5, 6)");
     expect(q(el, "#invoice-locales-error")).toBeNull();
     expect(q(el, "fieldset.locales")!.hasAttribute("aria-describedby")).toBe(false);
+    expect(q(el, "fieldset.locales[role=radiogroup]")!.getAttribute("aria-required")).toBe("true");
+    expect(getComputedStyle(q(el, "fieldset.locales legend .required")!).color).toBe(
+      "rgb(4, 5, 6)",
+    );
     const first = q(el, 'input[name="invoiceLocales"]')!;
     expect(first.hasAttribute("required")).toBe(true);
     expect(first.getAttribute("aria-invalid")).toBe("true");
