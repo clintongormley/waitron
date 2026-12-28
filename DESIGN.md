@@ -580,6 +580,9 @@ be found is solid teal from the start.
   it can receive it any more (lane P, 28 Dec 2026, A2565; not an owner decision).
   A device profile whose zones have all been deleted also opens with Zones it serves and
   Starting zone red (as built, #7675; not an owner decision).
+  A list's required date filter has no button to press: Issued from and Issued to on Invoices turn
+  red as soon as they are cleared, with no sentence, and the list keeps the rows of the last
+  complete dates (as built, #7686; not an owner decision).
   A message by each field: owner, 30 Sep 2026 (C97). A field's
   own message may say what to enter there, as in "Enter an email address." under "ana@" (owner, 6
   Dec 2026). A refusal
