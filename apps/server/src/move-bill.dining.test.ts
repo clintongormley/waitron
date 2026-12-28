@@ -139,7 +139,7 @@ function filedRates(id: string) {
   return bands.map(({ TipoImpositivo }) => TipoImpositivo);
 }
 
-it("keeps a saved room basket eat-in without a choice before placement", async () => {
+it("starts a saved room basket eat-in and allows takeaway at Pay", async () => {
   await takeawayRates(venue, { Octopus: "4.00" });
   const id = randomUUID();
   await parkOrder({ db: venue.db }, venue.cfg, {
@@ -150,7 +150,15 @@ it("keeps a saved room basket eat-in without a choice before placement", async (
     zoneId: venue.zoneId,
   });
   const held = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
-  expect(held.json).toMatchObject({ dining: "eat_in", diningChoice: "none" });
+  expect(held.json).toMatchObject({ dining: "eat_in", diningChoice: "open" });
+  const changed = await send(venue.app, venue.cookie, "PUT", `/api/working-orders/${id}/dining`, {
+    revision: held.json.revision,
+    expectedEdit: null,
+    dining: "takeaway",
+  });
+  expect(changed.status).toBe(200);
+  expect(await cashPayment(venue, venue.cookie, id, "100.00")).toMatchObject({ status: 200 });
+  expect(filedRates(id)).toEqual(["4.00"]);
 });
 
 it.each([

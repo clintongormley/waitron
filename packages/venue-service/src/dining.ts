@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { chargesTakeawayVat } from "@waitron/country-packs";
 import {
   departments,
@@ -47,7 +47,6 @@ export async function findOrdersWithDiningChoice(
     .where(
       and(
         isNull(workingOrders.partyId),
-        or(eq(workingOrders.unplaced, false), ne(workingOrders.serviceMode, "table_tab")),
         inArray(workingOrders.id, [...workingOrderIds]),
         eq(departments.dining, "till_choice"),
       ),
@@ -62,9 +61,17 @@ export interface ZoneDiningPolicy {
   diningStartsAs: Dining;
 }
 
-export function diningStartOf(zone: ZoneDiningPolicy, takeawayVat: boolean): DiningStart | null {
+export function diningStartOf(
+  zone: ZoneDiningPolicy,
+  takeawayVat: boolean,
+  source?: "basket",
+): DiningStart | null {
   if (!takeawayVat) return null;
-  if (zone.orderStart === "table") return { policy: "eat_in", startsAs: "eat_in" };
+  if (zone.orderStart === "table")
+    return {
+      policy: source === "basket" && zone.dining === "till_choice" ? "till_choice" : "eat_in",
+      startsAs: "eat_in",
+    };
   if (zone.dining !== "till_choice") return { policy: zone.dining, startsAs: zone.dining };
   return { policy: "till_choice", startsAs: zone.diningStartsAs };
 }
@@ -73,6 +80,7 @@ export async function resolveOrderDining(
   tx: Transaction,
   zoneId: string,
   requested: Dining | undefined,
+  source?: "basket",
 ): Promise<Dining> {
   const [zone] = await tx
     .select({
@@ -95,6 +103,7 @@ export async function resolveOrderDining(
             orderStart: effectiveOrderStart(zone.zoneOrderStart, zone.departmentOrderStart),
           },
           await venueChargesTakeawayVat(tx),
+          source,
         );
   const fixed: Dining | null =
     start === null ? "eat_in" : start.policy === "till_choice" ? null : start.policy;

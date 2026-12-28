@@ -129,6 +129,7 @@ export async function createOpenOrder(
   label: string | null,
   // `creditedTo` is the operator creating the order, whose sale its lines count as.
   placement: {
+    payingBasket?: boolean;
     collection?: CollectionPricing;
     kitchenNote?: string | null;
     deliveryTableId?: string | null;
@@ -232,7 +233,12 @@ export async function createOpenOrder(
   const dining =
     copiedDining ??
     placement.keepDining ??
-    (await VENUE_SERVICE.resolveOrderDining(tx, effectiveZoneId, placement.dining));
+    (await VENUE_SERVICE.resolveOrderDining(
+      tx,
+      effectiveZoneId,
+      placement.dining,
+      placement.payingBasket || placement.unplaced ? "basket" : undefined,
+    ));
   const pricedLines = await priceOrderLines(
     tx,
     cfg,

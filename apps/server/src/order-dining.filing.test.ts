@@ -152,6 +152,27 @@ it("files a new table bill at eat-in rates in a takeaway department", async () =
   expect(filedRates(tabId)).toEqual([1000, 1000]);
 });
 
+it.each([
+  ["takeaway", 2100],
+  ["eat_in", 1000],
+] as const)("files a cola paid without a table in a dining room as %s", async (dining, rate) => {
+  const id = randomUUID();
+  const sold = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 1,
+    method: "cash",
+    tendered: "1.80",
+    dining,
+    basket: {
+      zoneId: tables.zoneId,
+      lines: [{ menuItemId: tables.offerFor(menu.cola), quantity: "1" }],
+    },
+  });
+  expect(sold).toMatchObject({ status: 200 });
+  expect(filedRates(id)).toEqual([rate]);
+});
+
 describe("a parked order paid whole", () => {
   it.each(["takeaway", "eat_in"] as const)("files each line %s at its rate", async (dining) => {
     const id = await parked(dining, [menu.cola, menu.cheeseBoard]);

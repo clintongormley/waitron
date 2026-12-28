@@ -1632,14 +1632,16 @@ Conserves els canvis a les altres pestanyes.
 ## Ven menjar per menjar aquí o per emportar {#eat-here-or-take-away}
 
 Si el menjar per emportar té un IVA diferent, obre la pestanya **Servei** del departament al
-tauler. Als departaments amb **Taulell**, **Com ven** ofereix **Per menjar aquí**, **Per
-emportar** o **Es tria a la caixa**. Amb **Es tria a la caixa**, **Comença com a** determina
+tauler. Als departaments amb **Taulell**, **Modalitat de venda** ofereix **Per menjar aquí**, **Per
+emportar** o **Es tria al terminal**. Amb **Es tria al terminal**, **Opció inicial** determina
 l’opció inicial de les comandes de taulell. Les comandes obertes conserven la tria.
 
 Al **Taulell**, tria **Per menjar aquí** o **Per emportar** quan premis **Cobra**, encara que sigui
 una beguda que serveixis tu. Si primer envies la comanda, tria l’opció a **Envia**. Cobra conserva la tria.
 
-Cada compte nou en una taula comença com a **Per menjar aquí**. Si un client d’una taula demana
+Amb **Es tria al terminal**, també tries en prémer **Cobra** si la comanda no té taula, fins i tot al menjador.
+
+Cada compte nou en una taula és **Per menjar aquí**. Si un client d’una taula demana
 alguna cosa per emportar, ven-la al **Taulell**.
 
 Si mous un compte sencer a una altra taula o departament, conserva la tria original. Si passes

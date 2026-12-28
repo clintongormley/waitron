@@ -6236,9 +6236,8 @@ describe("eaten here or taken away", () => {
     expect(label(el)).toBe("Take away");
     const diningLabel = el.shadowRoot!.querySelector("[data-dining-label]")!;
     expect(getComputedStyle(diningLabel).overflowWrap).toBe("normal");
-    expect(
-      el.shadowRoot!.querySelector("[data-dining-label]")!.classList.contains("tone-primary"),
-    ).toBe(true);
+    expect(diningLabel.localName).toBe("wt-lozenge");
+    expect(diningLabel).toHaveProperty("tone", "neutral");
   });
 
   it("labels a takeaway bill in a takeaway department", async () => {
@@ -6248,6 +6247,15 @@ describe("eaten here or taken away", () => {
       diningStart: { policy: "takeaway", startsAs: "takeaway" },
     });
     expect(label(el)).toBe("Take away");
+  });
+
+  it("leaves no label on a table bill when unplaced baskets offer a choice", async () => {
+    const { el } = await mount({
+      dining: "eat_in",
+      diningChoice: "none",
+      diningStart: { policy: "till_choice", startsAs: "eat_in" },
+    });
+    expect(el.shadowRoot!.querySelector(".order-lead")).toBeNull();
   });
 
   it("shows nothing for an eat-in bill in an eat-in department, or where the region has no distinction", async () => {

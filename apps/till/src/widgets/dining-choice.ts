@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-lozenge.js";
 import { html } from "lit";
 import type { Dining } from "@waitron/shared";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
@@ -26,7 +27,7 @@ export function diningShown(
 }
 
 export function diningLabel(dining: Dining) {
-  return dining === "takeaway"
-    ? html`<span class="chip tone-primary" data-dining-label>${t("dining.takeaway")}</span>`
-    : html`<span class="chip" data-dining-label>${t("dining.eat_in")}</span>`;
+  return html`<wt-lozenge data-dining-label>
+    ${t(dining === "takeaway" ? "dining.takeaway" : "dining.eat_in")}
+  </wt-lozenge>`;
 }

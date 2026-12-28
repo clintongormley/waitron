@@ -1419,6 +1419,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #orderLead(): TemplateResult | typeof nothing {
+    if (this.dining === "eat_in" && this.diningStart?.policy === "till_choice") return nothing;
     const dining = diningShown(this.dining, this.diningChoice, this.diningStart);
     if (this.sentSelection.selecting || dining === null) return nothing;
     return html`<div class="order-lead">${diningLabel(dining.dining)}</div>`;

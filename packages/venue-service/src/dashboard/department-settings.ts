@@ -46,16 +46,26 @@ import type {
 } from "./client.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
+import { effectiveOrderStart, type OrderStart } from "../zone-order-start.js";
 import { zonePath } from "./zone-paths.js";
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
-export function offersDining(model: VenueServiceView | undefined, departmentId: string) {
+export function offersDining(
+  model: VenueServiceView | undefined,
+  departmentId: string,
+  draftStart?: OrderStart,
+) {
   return (
     !!model?.takeawayVat &&
     model.zones.some(
       (zone) =>
         zone.departmentId === departmentId &&
         zone.active !== false &&
-        zone.serviceMode !== "table_tab",
+        (draftStart === undefined
+          ? zone.serviceMode !== "table_tab"
+          : effectiveOrderStart(
+              model.salePolicies.zones.find((policy) => policy.zoneId === zone.id)?.orderStart,
+              draftStart,
+            ) === "counter"),
     )
   );
 }
@@ -701,7 +711,7 @@ export class DepartmentSettings extends LitElement {
     };
   }
   private get showsDining() {
-    return offersDining(this.model, this.departmentId);
+    return offersDining(this.model, this.departmentId, this.draft?.orderStart);
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
