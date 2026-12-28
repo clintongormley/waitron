@@ -743,6 +743,39 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     refundWindow(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
       'wt-price-input[name="amount"]',
     )!.value;
+  const emptyBalance = (id: string, removed: boolean, excess = "5.50") =>
+    balanceOf({
+      workingOrderId: id,
+      status: removed ? "open" : "settled",
+      total: removed ? "0.00" : excess,
+      received: excess,
+      outstanding: removed ? "-" + excess : "0.00",
+      overpaid: removed ? excess : "0.00",
+      payments: [paymentOf({ id: "pay-" + id, applied: excess, tendered: excess })],
+    });
+  function emptiedBill(excess = "5.50") {
+    let removed = false;
+    const balance = () => emptyBalance("wo-4", removed, excess);
+    return {
+      remove() {
+        removed = true;
+        return { state: "open", changedBillIds: ["wo-4"] };
+      },
+      reads: {
+        getPartyBills: async () => [
+          { ...tabBill, ...balance(), hasPayments: true, reopened: removed },
+          { ...checkBill, status: "settled", outstanding: "0.00", hasPayments: true },
+        ],
+        readCurrentOrders: async () =>
+          sentCurrent(removed ? [] : [sentDish("line-1", { workingOrderId: "wo-4" })]),
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "wo-4"
+            ? balance()
+            : balanceOf({ workingOrderId: id, status: "settled", outstanding: "0.00" }),
+        ),
+      },
+    };
+  }
   /** Finish's answer naming each `[billId, overpaid]` it reopened for dishes taken off. */
   const closedOverpaid = (...bills: [string, string][]) => ({
     state: "closed",
@@ -1147,38 +1180,40 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishDialog(el)).not.toBeNull();
   });
 
-  it("opens today's refund window on the bill only after the table closes", async () => {
+  it("opens today's refund window on the bill only after the last dish comes off", async () => {
     const pending = held();
+    const bill = emptiedBill();
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
       .mockImplementation(() => pending.call());
-    const getBillBalance = balances();
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance });
+    const { getBillBalance } = bill.reads;
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     expect(tableOrder(el)).not.toBeNull();
     const read = getBillBalance.mock.calls.length;
     expect(refundWindow(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-finish-refund]")).toBeNull();
-    pending.answer.settle(closedOverpaid(["wo-4", "5.50"]));
+    pending.answer.settle(bill.remove());
     await flush(el, 10);
-    expect(tableOrder(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
     expect(refundWindow(el)!.suggested).toBe("5.50");
-    expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4"]);
+    expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4", "wo-4"]);
     expect(api.refundBillPayment).not.toHaveBeenCalled();
     expect(api.getTransactionReceipt).not.toHaveBeenCalled();
   });
 
   it("asks approval to correct the bill from the main action and keeps a wrong PIN retryable without storing it", async () => {
+    const bill = emptiedBill();
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
       .mockRejectedValueOnce({ code: "authorization.not_permitted", permission: "sale.rectify" })
       .mockRejectedValueOnce({ code: "pin.invalid" })
-      .mockResolvedValue(closedOverpaid(["wo-4", "5.50"]));
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance: balances() });
+      .mockImplementation(bill.remove);
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
@@ -1583,10 +1618,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     async (served) => {
       const water = { ...unserved("water"), needsFinishPreview: true };
       const row = { ...unserved("soup"), needsFinishPreview: true };
+      const bill = emptiedBill("6.00");
       const finishTable = vi
         .fn()
         .mockRejectedValueOnce(refusal(served ? [row] : [row, water]))
-        .mockResolvedValue(closedOverpaid(["wo-4", "6.00"]));
+        .mockImplementation(bill.remove);
       const { el } = await mountFinish({
         finishTable,
         getCancellation: async (_party: string, id: string) =>
@@ -1597,7 +1633,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
                 refundValue: { quantity: "1.000", gross: "5.33" },
               },
         previewFinish: async () => ({ overpaid: "6.00" }),
-        getBillBalance: balances({ "wo-4": "6.00" }),
+        ...bill.reads,
+        readCurrentOrders: async () =>
+          sentCurrent(
+            served
+              ? [
+                  sentDish("water", {
+                    workingOrderId: "wo-4",
+                    netAmount: "0.00",
+                    servedQuantity: "1.000",
+                  }),
+                ]
+              : [],
+          ),
       });
       const root = (await openFinish(el))!.shadowRoot!;
       expect(root.querySelector("dl")?.textContent).toContain("6.00");
@@ -1605,6 +1653,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
         { billId: "wo-4", overpaid: "6.00" },
       ]);
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
+      if (served) {
+        expect(refundWindow(el)).toBeNull();
+        expect(
+          tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent,
+        ).toContain("6.00");
+      } else expect(refundWindow(el)?.suggested).toBe("6.00");
     },
   );
 
@@ -1634,7 +1689,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid());
+      .mockResolvedValue({ state: "closed" });
     const { el } = await mountMenuFinish(rows, {
       finishTable,
       previewFinish: async (_party: string, { selected }: { selected: Dish[] }) => {
@@ -1712,16 +1767,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   ] as const)("opens Refund on the first empty bill if %s", async (_, free, expected, stored) => {
     let removed = false;
     const rows = [dish(), dish("line-2", "wo-check")];
-    const balance = (id: string) =>
-      balanceOf({
-        workingOrderId: id,
-        status: removed ? "open" : "settled",
-        total: removed ? "0.00" : "5.50",
-        received: "5.50",
-        outstanding: removed ? "-5.50" : "0.00",
-        overpaid: removed ? "5.50" : "0.00",
-        payments: [paymentOf({ id: "pay-" + id, applied: "5.50", tendered: "5.50" })],
-      });
+    const balance = (id: string) => emptyBalance(id, removed);
     const { el } = await mountFinish({
       finishTable: vi
         .fn()
@@ -1866,12 +1912,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockResolvedValueOnce({ overpaid: "3.50" })
       .mockResolvedValueOnce({ overpaid: "8.00" })
       .mockResolvedValue({ overpaid: "3.50" });
+    const bill = emptiedBill("3.50");
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid(["wo-4", "3.50"]));
+      .mockImplementation(bill.remove);
     const { el } = await mountFinish({
       finishTable,
+      ...bill.reads,
       previewFinish,
       getCancellation: async (_p: string, id: string) =>
         consent(rows.find((row) => row.lineId === id)),
@@ -2220,18 +2268,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it("sends a free item listed first with its paid dish, in Finish table's order, and opens at the box's amount", async () => {
       const rows = [named("line-w", "Water", "1.000"), named("line-1", "Salad", "1.000")];
+      const bill = emptiedBill("8.67");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "8.67"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
             ? freeWater(row, ["line-1"])
             : { ...consent(row), refundValue: { quantity: "1.000", gross: "8.67" } };
         }),
-        getBillBalance: balances({ "wo-4": "8.67" }),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
@@ -2245,11 +2291,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it("sends a free item's Refund with its paid dish when the money left covers only the dish", async () => {
       const rows = [unserved("line-1"), unserved("line-w")];
+      const bill = emptiedBill("7.00");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "7.00"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
@@ -2257,7 +2301,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             : { ...consent(row), refundValue: { quantity: "1.000", gross: "7.00" } };
         }),
         getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, appliedRemaining: "7.00" }]),
-        getBillBalance: balances({ "wo-4": "7.00" }),
+        ...bill.reads,
       });
       await openFinish(el);
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.00" });
@@ -2280,13 +2324,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const row = dish();
       row.context.components[0]!.cancelledQuantity = "1.000";
       const read = { ...consent(row), refundValue: { quantity: "3.000", gross: "9.00" } };
+      const bill = emptiedBill("3.00");
       const { el } = await mountFinish({
         finishTable: vi
           .fn()
           .mockRejectedValueOnce(refusal([row]))
-          .mockResolvedValue(closedOverpaid(["wo-4", "3.00"])),
+          .mockImplementation(bill.remove),
         getCancellation: vi.fn().mockResolvedValue(read),
-        getBillBalance: balances({ "wo-4": "3.00" }),
+        ...bill.reads,
       });
       await openFinish(el);
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "3.00" });
@@ -2847,17 +2892,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
   describe("today's refund window on a bill Finish reopened", () => {
     it("opens it on the one bill the box names, at what it is now overpaid, and no receipt", async () => {
-      const getBillBalance = vi.fn(async (billId: string) => overpaidBy(billId, "5.50"));
+      const bill = emptiedBill();
+      const { getBillBalance } = bill.reads;
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue({ state: "closed", refunds: [{ billId: "wo-4", overpaid: "5.50" }] }),
-        getBillBalance,
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
-      expect(tableOrder(el)).toBeNull();
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
       await expect.poll(() => refundWindow(el)).not.toBeNull();
       expect(getBillBalance).toHaveBeenCalledWith("wo-4");
       expect(refundWindow(el)!.payment.id).toBe("pay-wo-4");
@@ -2869,18 +2912,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
 
     it("names the bill Finish reopened, not the Counter's order", async () => {
+      const bill = emptiedBill();
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue(closedOverpaid(["wo-4", "5.50"])),
-        getBillBalance: balances(),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
       await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
+      expect(tableOrder(el)?.party).toMatchObject({ displayName: "4", state: "open" });
       expect(refundWindow(el)!.overpaid!.bill).toBe(
-        fill(t("bill_refund.table_bill"), { bill: "4 · Bill 1" }),
+        fill(t("bill_refund.table_bill"), { bill: "Bill 1" }),
       );
     });
 
