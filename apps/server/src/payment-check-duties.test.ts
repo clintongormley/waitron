@@ -287,7 +287,8 @@ it("still reports the check when the look fails", async () => {
 });
 
 it("raises the alert a found refund came back without, and not one already handled", async () => {
-  const [lost, handled] = [await paidByCard(), await paidByCard()];
+  const [lost, handled, ours] = [await paidByCard(), await paidByCard(), await paidByCard()];
+  const { json } = await steps.refund(ours.billId, ours.cardId, "3.00");
   answer = [listed(lost.ref, "1.00"), listed(handled.ref, "2.00")];
   await check(2);
   const [lostId, handledId] = [foundOn(lost.cardId)[0]!.id, foundOn(handled.cardId)[0]!.id];
@@ -315,4 +316,5 @@ it("raises the alert a found refund came back without, and not one already handl
     },
   ]);
   expect(flagsOf(handledId)).toMatchObject([{ acknowledgedAt: at(2).toISOString() }]);
+  expect(flagsOf((json.refund as { id: string }).id)).toEqual([]);
 });
