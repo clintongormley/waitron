@@ -1,6 +1,7 @@
+import { focusFirstInvalid } from "../interactive.js";
 import { expect, it, vi } from "vitest";
-import { render } from "lit";
-import { refundChoices, wayLines } from "./way-lines.js";
+import { adoptStyles, render } from "lit";
+import { refundChoices, wayLines, wayLinesStyles } from "./way-lines.js";
 
 const cash = { id: "cash", name: "Cash", most: "12.00", choose: vi.fn() };
 const card = { id: "card", name: "Card", detail: "Terminal", most: "7.50", choose: vi.fn() };
@@ -99,4 +100,36 @@ it("matches each refund to its card by id and caps it at the smaller of the requ
   expect(root.querySelector("[data-way-reason=cash]")?.textContent).toBe("Refused closed");
   tiles[1]!.click();
   expect(choose).toHaveBeenCalledWith(offers[1]);
+});
+
+it("marks every missing refund choice and focuses the first available method", async () => {
+  const host = document.body.appendChild(document.createElement("div"));
+  try {
+    host.style.setProperty("--wt-color-danger", "rgb(11, 12, 13)");
+    const root = host.attachShadow({ mode: "open" });
+    adoptStyles(root, [wayLinesStyles]);
+    const rows = [{ ...cash, reason: "Unavailable" }, card];
+    const draw = (chosen: string) =>
+      render(
+        wayLines(rows, chosen, "en-GB", { invalid: !chosen, requiredLabel: "Required" }),
+        root,
+      );
+    draw("");
+    const group = root.querySelector("fieldset")!;
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.getAttribute("aria-description")).toBe("Required");
+    const tiles = root.querySelectorAll("wt-choice-tile");
+    expect(await focusFirstInvalid(root)).toBe(tiles[1]);
+    for (const tile of tiles) {
+      const button = tile.shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(button).borderTopColor).toBe("rgb(11, 12, 13)");
+      expect(getComputedStyle(button).color).not.toBe("rgb(11, 12, 13)");
+    }
+    expect(root.textContent?.trim()).toBe("UnavailableTerminal");
+    draw(card.id);
+    expect(group.hasAttribute("aria-invalid")).toBe(false);
+    expect(await focusFirstInvalid(root)).toBeNull();
+  } finally {
+    host.remove();
+  }
 });

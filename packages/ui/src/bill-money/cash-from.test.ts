@@ -62,7 +62,8 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   const field = root.querySelector("wt-combobox")!;
   expect(field?.label).toBe("Cash from");
   expect(field.required).toBe(true);
-  expect(field.error).toBe("Choose where the cash comes from.");
+  expect(field.invalid).toBe(true);
+  expect(field.error).toBe("");
   expect(field.options).toEqual([
     { value: "bar", label: "Bar drawer" },
     { value: "side", label: "Side drawer" },
@@ -82,6 +83,7 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
   expect(choose).toHaveBeenCalledWith("none");
   draw("none");
+  expect(field.invalid).toBe(false);
   expect(field.error).toBe("");
   expect(field.value).toBe("none");
   render(

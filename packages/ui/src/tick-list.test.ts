@@ -1,7 +1,14 @@
 import { html, render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { applyTokens, tickGroup, tickList, tickListRows, tickListStyles } from "./index.js";
+import {
+  applyTokens,
+  EMPTY_REQUIRED,
+  tickGroup,
+  tickList,
+  tickListRows,
+  tickListStyles,
+} from "./index.js";
 
 const rows = [
   { id: "ginger", label: "Fresh Ginger" },
@@ -236,6 +243,22 @@ it("marks a required row and joins its error to the box", async () => {
   await expect
     .element(page.getByRole("checkbox", { name: "Gone" }))
     .toHaveAccessibleDescription("Why Confirm it.");
+});
+
+it("marks a missing tick on its name and keeps only the reason linked", () => {
+  const box = mountRows({
+    id: "a",
+    label: "Gone",
+    required: true,
+    description: "Why",
+    error: EMPTY_REQUIRED,
+  });
+  host.style.setProperty("--wt-color-danger", "rgb(21, 22, 23)");
+  expect(box.getAttribute("aria-invalid")).toBe("true");
+  expect(box.getAttribute("aria-describedby")).toBe("old-box-a-description");
+  expect(host.querySelector(".error")).toBeNull();
+  expect(getComputedStyle(host.querySelector(".name")!).color).toBe("rgb(21, 22, 23)");
+  expect(getComputedStyle(host.querySelector("small")!).color).not.toBe("rgb(21, 22, 23)");
 });
 
 it("a row without an error is not marked invalid", () => {

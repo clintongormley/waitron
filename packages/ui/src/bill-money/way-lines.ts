@@ -45,6 +45,8 @@ export function refundChoices<
   options: {
     locale: string;
     chosen: string;
+    invalid?: boolean;
+    requiredLabel?: string;
     afterCash?: TemplateResult;
     requested?: string | null;
     busy?: boolean;
@@ -74,16 +76,32 @@ export function wayLines(
   {
     label = billMoneyWords(locale)["give_back.how"],
     busy = false,
+    invalid = false,
+    requiredLabel,
     afterCash,
-  }: { label?: string; busy?: boolean; afterCash?: TemplateResult } = {},
+  }: {
+    label?: string;
+    invalid?: boolean;
+    requiredLabel?: string;
+    busy?: boolean;
+    afterCash?: TemplateResult;
+  } = {},
 ) {
   if (rows.length === 1 && !rows[0]!.reason)
     return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>
       ${rows[0]!.id === "cash" ? afterCash : nothing}`;
-  return html`<fieldset class="choice" data-how ?data-cash-field=${!!afterCash} aria-label=${label}>
+  return html`<fieldset
+    class="choice"
+    data-how
+    ?data-cash-field=${!!afterCash}
+    aria-label=${label}
+    aria-invalid=${invalid ? "true" : nothing}
+    aria-description=${requiredLabel || nothing}
+  >
     ${rows.map(
       (row) =>
         html`<wt-choice-tile
+            aria-invalid=${invalid && !busy && !row.reason ? "true" : nothing}
             check-position="hidden"
             data-way=${row.id}
             .label=${row.name}
@@ -136,6 +154,10 @@ export const wayLinesStyles = css`
 
   [data-how] wt-choice-tile::part(button) {
     padding-block: calc(var(--wt-space-2) - var(--wt-choice-border-width));
+  }
+
+  [data-how][aria-invalid="true"] wt-choice-tile::part(button) {
+    border-color: var(--wt-color-danger);
   }
 
   [data-how] wt-choice-tile::part(hint) {

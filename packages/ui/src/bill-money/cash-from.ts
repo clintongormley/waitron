@@ -55,7 +55,7 @@ export function cashFrom({
   if (outsideWaitron && !drawers.length && !unavailable)
     return html`<div class="refund-place">${label}</div>
       <strong>${last}</strong>`;
-  const missing = words[outsideWaitron ? "give_back.choose_place" : "give_back.choose_drawer"];
+  const missing = attempted && !value;
   const options: ComboboxOption[] = drawers.map(({ id, name }) => ({
     value: id,
     label: fill(words["give_back.drawer"], { printer: name }),
@@ -70,7 +70,8 @@ export function cashFrom({
     .options=${options}
     .value=${value}
     .disabled=${busy}
-    .error=${attempted && !value ? (unavailable ? words["give_back.drawer_unavailable"] : missing) : ""}
+    .invalid=${missing && !outsideWaitron && !unavailable}
+    .error=${missing && unavailable ? words["give_back.drawer_unavailable"] : missing && outsideWaitron ? words["give_back.choose_place"] : ""}
     @wt-change=${(e: CustomEvent<{ value: string }>) => choose(e.detail.value)}
   ></wt-combobox>`;
 }

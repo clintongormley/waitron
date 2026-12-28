@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -109,7 +110,7 @@ describe.each(["light", "dark"] as const)("attendance correction in %s", (theme)
             '[name="attendanceTime2"]',
           )!.error,
       )
-      .toBe("Enter a valid time.");
+      .toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
   });
 

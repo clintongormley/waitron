@@ -551,20 +551,23 @@ be found is solid teal from the start.
   keyboard, the field also shows the focus ring beside that line (Patterns, "Focus ring"). A boxed
   field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
   unless it is invalid.
-- **Error:** a red bottom line and a message under each invalid field: red, in the small text size,
+- **Error:** a field filled in wrongly has a red bottom line and a message under it; one left
+  empty has no
+  message (Required). The message is red, in the small text size,
   4 px under the field, under the last choice of a group, under a switch, under a list's outline, or
   under a whole row with its button, drawn by `fieldFeedbackStyles`
   (`packages/ui-core/src/field-styles.ts`). In a long form, also show one line above the buttons
   saying what failed, such as “2 fields are not valid.”: that line is the red line (Patterns,
   "Refusal line"). A short form, a dialog, a keypad or one of the box's own pages (Carry on,
   shutdown, old-box download, Start again and the other recovery forms), shows no such line. Where
-  either of two fields will do, such as an authenticator code or a recovery code, both are marked
-  and one sentence sits under the second.
+  either of two fields will do, such as an authenticator code or a recovery code, both are marked,
+  and a sentence about what was typed sits under the second.
   A form in a page is long when, at 390 px, a field can be out of view of its main button (the
   watcher, 6 Dec 2026, not an owner decision); Staff details is long (owner, 6 Dec 2026).
   A form shows no error before its main button is first pressed, and nothing sums errors up at the
   top (owner, 28 Sep 2026). A message by each field: owner, 30 Sep 2026 (C97). A field's
-  own message may say what to enter there, as in "Choose a backup." (owner, 6 Dec 2026). A refusal
+  own message may say what to enter there, as in "Enter an email address." under "ana@" (owner, 6
+  Dec 2026). A refusal
   from the box about a field on the form goes under that field, any other above the buttons, and a
   refusal never greys the main button by itself (owner, 29 Sep 2026). In Setup the sentence under a
   field is about that field alone (owner, 29 Sep 2026, C62). On the Dashboard a number field also
@@ -578,16 +581,22 @@ be found is solid teal from the start.
   drawn by the control itself (`wt-input`, `wt-textarea`, `wt-switch`) or by `fieldFeedbackStyles`;
   nothing else marks it, except that a table column's heading carries the * for fields that show no
   label of their own (as built; no owner decision recorded). The main button works until the first
-  press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
-  field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
-  #5909). A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
+  press; a press that fails turns every empty one red, moves the cursor to the first, and only then
+  greys the button until they are filled. Nothing is written under an empty one, on any form;
+  a screen reader is told that it is required and invalid. What turns red is the thing's own
+  name and its outline: a field's label and bottom line; a pick-one bar's name and borders;
+  the border of every choice in a group, and the group's name where one shows; a switch's or a
+  tick's label, never the track or the box; for a list of ticks where at least one is needed,
+  the list's name. A dish's required choices keep their sentence (Till, the dish's choices).
+  Owner, 13 Dec 2026 (A1988-1, #5909) and 28 Dec 2026 09:54, "Yes, everywhere (Recommended)"
+  (A2565, in place of the sentence under an empty field); which part turns red is lane P's,
+  not an owner decision. A2565 is built in parts: a screen it has not reached still shows a
+  sentence. A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
   Reset this box, on the Dashboard's Servers and on the box's failed-start page, keeps its button
   greyed until the field holds exactly the word its label shows, in the page's language; a wrong
   word shows no message (A2121, #6621; lane P's read, not an owner decision).
-  A box page without a script shows the message and moves the cursor, but does not grey the
+  A box page without a script turns the field red and moves the cursor, but does not grey the
   button: cleared by the watcher, 15 Dec 2026 23:37, not an owner decision (A2074, #6160).
-  Find a bill's Record confirmed outcome marks its two fields red with no sentence under them (owner,
-  21 Dec 2026, A2023, #6699).
 - **A saved value that can change only together with another** (Payments' Applies from): its label
   and value show as plain text (`settingsRows`) and turn into the field, in the same place, as soon
   as it can be changed; never both. The plain text of a day is a Single day (Formats). (The watcher,
@@ -595,8 +604,10 @@ be found is solid teal from the start.
 - **Tick lists:** a required row in a tick list (`tickListRows`, `packages/ui/src/tick-list.ts`,
   `required: true`) shows the red * 4 px after its label. Why the tick matters sits on the grey line
   directly under the label (`description`), never behind a "?" help, and says what the tick means,
-  never what to do. The row's own error (`error`) sits under that line, red, in the small text size,
-  drawn by `fieldFeedbackStyles`, and is read out with the line. The box itself is not redrawn red. A
+  never what to do. A required tick left empty has a red label and nothing written under it
+  (Required); the box
+  itself is not redrawn red. A refusal about the tick (`error`) sits under the grey line, red,
+  in the small text size, drawn by `fieldFeedbackStyles`, and is read out with it. A
   required tick in setup's restore pages is a tick-list row, never a bare checkbox in a
   `label.field`. In a list of full-size ticks, a row with a reason or an error under it stands 16 px
   (`--wt-space-4`) above the next row; one-line rows touch. A full-size tick's label is at least
@@ -2287,7 +2298,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **Overpaid:** under the payments, "Refund €5.00" («Devolver 5,00 €») and "Keep €5.00 as tip" («Dejar 5,00 € de propina») are two outlined buttons, each the window's width. Refund shows whenever the money can go back in cash or to a card. Keep always keeps the whole amount. When an advance holds part of a closed bill's extra, both buttons leave that part out (Overpaid bills).
 - **Kept tip:** once the money is kept, "Refund €5.00" stands alone in the place of the two buttons, for the part still kept. It opens the same window, titled "Refund €5.00 tip on Bill 2", with "Reason: Tip". Only the kept part can go back, never a tip the guest gave while paying. When the tip changed meanwhile, the red line says "The refundable tip has changed."
 - **Refund window:** 480 px wide, "Refund €5.00 overpaid on Bill 2" («Devolver 5,00 € pagados de más en Cuenta 2»): the amount, Cash and each card that can take money back, then "Reason: Overpaid". Cash is first and already chosen, as on the till for a guest's money. A single way is text; otherwise each way is a choice. The amount typed stays when another way is chosen: "up to", the button and "€2.00 left to refund." follow **Refund method** (Current drawings, Till). A card taken on a separate terminal is refunded there first, then confirmed with the switch. When somebody else is already refunding this bill on the separate terminal, the window's first line says so, as on the till (Current drawings, Refunds).
-- **Cash from** («Origen del efectivo»): directly under Cash, 8 px from it and from the first card, and only while Cash is chosen. It lists by name each drawer a till uses ("Bar drawer", «Cajón de Bar»), then Not from a drawer («No sale de un cajón»). The drawer last used in this browser starts chosen. With none, nothing is chosen, and Refund then puts "Choose where the cash comes from." («Elige de dónde sale el efectivo.») in red under it. A drawer that has gone meanwhile empties the field, with "That drawer is unavailable." («Ese cajón no está disponible.») under it. The chosen drawer opens once the refund is recorded. Cash taken into a waiter's float is refused with Not from a drawer, on the red line.
+- **Cash from** («Origen del efectivo»): directly under Cash, 8 px from it and from the first card, and only while Cash is chosen. It lists by name each drawer a till uses ("Bar drawer", «Cajón de Bar»), then Not from a drawer («No sale de un cajón»). The drawer last used in this browser starts chosen. With none, nothing is chosen, and Refund then turns it red. A drawer that has gone meanwhile empties the field, with "That drawer is unavailable." («Ese cajón no está disponible.») under it. The chosen drawer opens once the refund is recorded. Cash taken into a waiter's float is refused with Not from a drawer, on the red line.
 - **After a cash refund:** its row names the drawer above the time, with "Drawer didn’t open" («El cajón no se abrió») in amber above that when it did not. It says nothing about the opening while it waits or when the box cannot know. One refund over several payments has a row for each and opens the drawer once. There is no button to open it again.
 - **While a card refund waits:** both buttons go, and Check again is the main button at the right of the foot.
 - **Refusals:** when the overpaid amount changed before a refund, only the title, the red line and Close show, and the bill behind keeps Close and Print…. When it changed before a Keep, the red line is in the bill's own foot and both buttons go. With no answer from the box, the line says "The box did not answer." («El servidor no respondió.») and Check again replaces the choices. Without the right, both buttons stay and pressing one signs in on the spot; Stop keeps what was typed.
@@ -4099,7 +4110,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The time step** (`h2g`, `h2h`): a choice opens it with the back arrow before the title (Pop-ups, sheets and dialogs, "A window's further step"). It shows the shift's label and the one time it changes, or both times under "Separate shift" / «Turno aparte» for a new shift; then "Worked would be …" and Why, as in the whole-day window. Send for approval also waits until every time shown is typed.
   - **Refusals:** a refusal about a time the step hides shows under the time it asks for: a new shift's clock-in after midnight, "A new shift can't start after midnight." / «Un turno nuevo no puede empezar después de medianoche.»; a time past the day after the work date, "A time can't be later than the day after the work date." / «Una hora no puede ser posterior al día siguiente a la jornada.»
   - **After sending:** Send for approval answers the till-use question. Its card leaves Check your times, its row and question leave My hours, the count on the person's row and on My hours drops by one, and the change shows on My hours as today's waiting card (`h4g`). A manager's refusal brings the question back with its card, row and count; approval keeps it answered, even when the approved times do not cover the till use (lane P read 8).
-  - **Department, only in a venue with several departments:** when somebody on several departments' tips lists adds a shift the rota does not cover, Fix my hours asks Department («Departamento») above the times: one `wt-choice-tile` row each, then Both («Ambos») or, with three or more, All («Todos»). Nothing is chosen at first, and Send for approval waits. On a day with a rota shift, the question waits for the clock-in. The manager's card shows the answer after the clock-in: "Clock-in **10:00** · Deli". In the manager's window each finished or requested shift has a Department field under its times, which takes several, and "Add a change of department" («Añadir un cambio de departamento») for a change from a certain time; an added shift has both once Clocked in is typed. The field's text is the size of the times. A requested shift starts with the person's answer and, after a disagreement, with the departments on the manager's last proposal; an added one starts with the rota's department, otherwise every list the person is on, and is empty for somebody on none. If a department is not available on the shift's trading day, the field starts as on an added shift. A field nobody touched may stay empty, and only a shift whose departments were edited can show a red message about them. When only the departments of a clocked shift change, there is no Why, the button says "Save", and nothing is sent to the person. When times change too, the button is "Save and send to {name}": a clocked shift's departments are saved at once and the times wait for the person; a requested or added shift's departments wait with its times. Drawings: lane P's `~/waitron-campaign-p/designs/a793/round-2/` `hours-own`, `hours`, `hours-change`. Owner, 26 Dec 2026, 13:42, "yes build it" (A793). Not owner decisions: the person's answer kept when a manager edits, and the same field on requested and added shifts (the watcher, 27 Dec 2026, 00:58); an added shift's start, and a disagreement opening with what is saved (the watcher, 27 Dec 2026, 01:51); the field waiting for Clocked in; the wait on a rota day; several departments joined by commas; the words of the red messages.
+  - **Department, only in a venue with several departments:** when somebody on several departments' tips lists adds a shift the rota does not cover, Fix my hours asks Department («Departamento») above the times: one `wt-choice-tile` row each, then Both («Ambos») or, with three or more, All («Todos»). Nothing is chosen at first, and Send for approval waits. On a day with a rota shift, the question waits for the clock-in. The manager's card shows the answer after the clock-in: "Clock-in **10:00** · Deli". In the manager's window each finished or requested shift has a Department field under its times, which takes several, and "Add a change of department" («Añadir un cambio de departamento») for a change from a certain time; an added shift has both once Clocked in is typed. The field's text is the size of the times. A requested shift starts with the person's answer and, after a disagreement, with the departments on the manager's last proposal; an added one starts with the rota's department, otherwise every list the person is on, and is empty for somebody on none. If a department is not available on the shift's trading day, the field starts as on an added shift. A field nobody touched may stay empty, and only a shift whose departments were edited can turn red: its star shows once they are edited, an empty Department has no message (Required), and a time outside the shift has one. When only the departments of a clocked shift change, there is no Why, the button says "Save", and nothing is sent to the person. When times change too, the button is "Save and send to {name}": a clocked shift's departments are saved at once and the times wait for the person; a requested or added shift's departments wait with its times. Drawings: lane P's `~/waitron-campaign-p/designs/a793/round-2/` `hours-own`, `hours`, `hours-change`. Owner, 26 Dec 2026, 13:42, "yes build it" (A793). Not owner decisions: the person's answer kept when a manager edits, and the same field on requested and added shifts (the watcher, 27 Dec 2026, 00:58); an added shift's start, and a disagreement opening with what is saved (the watcher, 27 Dec 2026, 01:51); the field waiting for Clocked in; the wait on a rota day; several departments joined by commas; the words of the red messages.
 - **Floor jobs list (a frame only where one is named):** with one zone chosen, the jobs for that zone: what
   to collect from each station, then the other jobs (taking an order, clearing a table), under the
   heading Jobs only when another section is above them (owner, A1975, frame `f4`, 10 Dec 2026); with one station

@@ -1,5 +1,5 @@
 import { searchBy } from "@waitron/shared";
-import { fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
+import { EMPTY_REQUIRED, fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -127,6 +127,9 @@ export const tickListStyles = css`
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
   }
+  .tick-list-rows input[aria-invalid="true"] + .name {
+    color: var(--wt-color-danger);
+  }
   .tick-list-rows small {
     grid-column: 2 / -1;
     padding-block-end: var(--wt-space-2);
@@ -197,7 +200,8 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
         const rowId = `${options.inputIdPrefix ?? `${options.name}-`}${row.id}`;
         const descriptionId = `${rowId}-description`;
         const errorId = `${rowId}-error`;
-        const describedBy = [row.description && descriptionId, row.error && errorId]
+        const message = row.error === EMPTY_REQUIRED ? undefined : row.error;
+        const describedBy = [row.description && descriptionId, message && errorId]
           .filter(Boolean)
           .join(" ");
         return html`<li>
@@ -223,7 +227,7 @@ export function tickListRows(options: TickListRowsOptions): TemplateResult {
             ${row.mark ? html`<span class="mark">${row.mark}</span>` : nothing}
           </label>
           ${row.description ? html`<small id=${descriptionId}>${row.description}</small>` : nothing}
-          ${row.error ? html`<small class="error" id=${errorId}>${row.error}</small>` : nothing}
+          ${message ? html`<small class="error" id=${errorId}>${message}</small>` : nothing}
         </li>`;
       },
     )}

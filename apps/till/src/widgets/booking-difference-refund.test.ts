@@ -184,7 +184,8 @@ describe("Refund the difference", () => {
     expect(from()).toBeNull();
     await press('[data-way="cash"]');
     await press(refund);
-    await asks("Choose where the cash comes from.");
+    await asks("");
+    expect(from()?.invalid).toBe(true);
     expect(find(refund)).toHaveProperty("disabled", true);
     expect(takeOff).not.toHaveBeenCalled();
     choose("bar");

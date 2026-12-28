@@ -1468,11 +1468,11 @@ describe("a card", () => {
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
     foot(el).querySelector<HTMLElement>("[data-record]")!.click();
     await el.updateComplete;
-    const terminalError = root(el).querySelector("[data-terminal-error]")!;
-    const confirmation = root(el).querySelector("wt-switch[name=terminal-done]")!;
-    expect
-      .soft(terminalError.getBoundingClientRect().top - confirmation.getBoundingClientRect().bottom)
-      .toBe(4);
+    const toggle = root(el).querySelector("wt-switch[name=terminal-done]")!;
+    expect(toggle.hasAttribute("invalid")).toBe(true);
+    await expect
+      .poll(() => toggle.shadowRoot!.activeElement)
+      .toBe(toggle.shadowRoot!.querySelector("input"));
     expect(foot(el).querySelector("[data-record]")).not.toBeNull();
     expect(bottom(el)).toBe("");
     expect(api.listApprovers).not.toHaveBeenCalled();
@@ -4104,7 +4104,7 @@ it("requires Cash from before paying the rest of an open correction and remember
   const drawer = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     "wt-combobox[name=drawer]",
   )!;
-  expect(drawer.error).toBe("Choose where the cash comes from.");
+  expect(drawer).toMatchObject({ invalid: true, error: "" });
   drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
   await el.updateComplete;
   press(el, "refund");

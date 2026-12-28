@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { html, type ReactiveControllerHost, type TemplateResult } from "lit";
 import { focusFirstInvalid } from "./interactive.js";
 
@@ -12,7 +13,9 @@ export function bottomMessage(
 export function bottomMessage(
   ...parts: (string | TemplateResult | null | undefined)[]
 ): string | TemplateResult {
-  const kept = parts.filter((part): part is string | TemplateResult => !!part);
+  const kept = parts.filter(
+    (part): part is string | TemplateResult => !!part && part !== EMPTY_REQUIRED,
+  );
   if (kept.every((part) => typeof part === "string")) return kept.join(" ");
   return html`${kept.map((part, i) => (i === 0 ? part : html` ${part}`))}`;
 }

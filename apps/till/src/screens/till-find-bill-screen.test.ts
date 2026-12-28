@@ -3905,7 +3905,7 @@ it("requires a drawer choice and sends a kept tip from two payments in one cash 
     const field = sheet().querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox[name=drawer]",
     )!;
-    expect(field.error).toBe("Choose where the cash comes from.");
+    expect(field).toMatchObject({ invalid: true, error: "" });
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
     pastEarlyPress();
     await userEvent.click(refund());
@@ -4308,7 +4308,7 @@ it.each(tipRefundScenarios)(
       const record = () => sheet()!.querySelector<HTMLElement>("[data-record]")!;
       pastEarlyPress();
       await userEvent.click(record());
-      expect(sheet()!.querySelector("[data-terminal-error]")).toBeTruthy();
+      expect(sheet()!.querySelector("wt-switch[name=terminal-done][invalid]")).toBeTruthy();
       sheet()!
         .querySelector("wt-switch")!
         .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));

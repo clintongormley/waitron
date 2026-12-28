@@ -10,6 +10,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   formMessage,
   MediaQueryController,
@@ -94,6 +95,7 @@ import {
   managerRows,
   equalDrafts,
   draftChanges,
+  rowErrors,
   invalidTips,
   tipEdits,
   departmentFields,
@@ -383,20 +385,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     }
   }
   #errors() {
-    const rows = this.draft.rows.map((row) => ({
-      date: isSkipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
-      time: isSkipped(row)
-        ? ""
-        : !validTime(row.time)
-          ? this.#t("attendance.time_required")
-          : validDate(row.date) && offsetChoices(row, this.#zone).length === 0
-            ? this.#t("attendance.time_skipped")
-            : "",
-      offset:
-        offsetChoices(row, this.#zone).length > 1 && row.offset === ""
-          ? this.#t("attendance.offset_required")
-          : "",
-    }));
+    const rows = this.draft.rows.map((row) => rowErrors(row, this.#zone, this.locale));
     const changes = draftChanges(this.draft.rows, this.#zone);
     const fixDay = this.#fixDay();
     if (this.managerDay)
@@ -427,7 +416,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       reason: onlyTips
         ? ""
         : reason === ""
-          ? this.#t("attendance.reason_required")
+          ? EMPTY_REQUIRED
           : reason.length > 500
             ? this.#t("attendance.reason_long")
             : "",
@@ -638,11 +627,12 @@ export class AttendanceCorrectionDialog extends LitElement {
         .variant=${this.managerDay ? "outlined" : "filled"}
         name=${`attendanceDate${index}`}
         type="date"
+        .badInputMessage=${this.#t("attendance.date_required")}
         ?required=${!row.optional}
         .label=${label}
         .value=${live(row.date)}
         .disabled=${this.busy || this.blocked}
-        .error=${this.#feedback.attempted ? error : ""}
+        error=${this.#feedback.attempted ? error : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, index, "date")}
       ></wt-input>`;
   }
@@ -733,12 +723,13 @@ export class AttendanceCorrectionDialog extends LitElement {
           <wt-input
             name=${`attendanceTime${index}`}
             type="time"
+            .badInputMessage=${this.#t("attendance.time_required")}
             ?required=${!row.optional}
             .label=${`${label}${dateSuffix}`}
             .variant=${manager ? "outlined" : "filled"}
             .value=${live(row.time)}
             .disabled=${this.busy || this.blocked}
-            .error=${this.#feedback.attempted ? errors.rows[index]!.time : ""}
+            error=${this.#feedback.attempted ? errors.rows[index]!.time : ""}
             @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, index, "time")}
           ></wt-input
           >${dateSuffix ? html`<span class="day-offset" aria-hidden="true">${dateSuffix.trim()}</span>` : nothing}

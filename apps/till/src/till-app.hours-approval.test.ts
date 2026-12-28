@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pageEntry, settledAt, pressBack, openDialogs } from "../test/window-back.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -296,7 +297,7 @@ it.each([
   }
   await vi.waitFor(() => expect(send.disabled).toBe(false));
   await userEvent.click(send);
-  await vi.waitFor(() => expect(reason.error).toBe("Enter a reason for the change."));
+  await vi.waitFor(() => expect(reason.error).toBe(EMPTY_REQUIRED));
   expect(send.disabled).toBe(true);
   reason.dispatchEvent(
     new CustomEvent("wt-change", {
@@ -552,7 +553,7 @@ it("explains a refused shift grouping the real client relays as a shift refusal"
   expect(root.textContent).not.toContain(en["hours.shift_reopen"]);
 });
 
-it("shows an invalid date in the manager’s time row", async () => {
+it("marks a blank date in the manager’s time row", async () => {
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
   await open(f.el);
   await page.getByRole("button", { name: /Edit.*Javier/ }).click();
@@ -570,7 +571,7 @@ it("shows an invalid date in the manager’s time row", async () => {
     );
   }
   await page.getByRole("button", { name: "Save and send to Javier" }).click();
-  await vi.waitFor(() => expect(field.error).toBe("Choose a valid date."));
+  await vi.waitFor(() => expect(field.error).toBe(EMPTY_REQUIRED));
   expect(field.label).toBe("Date · Clocked out");
   expect(field.getBoundingClientRect().width).toBeGreaterThan(0);
   await expect.poll(() => root.activeElement).toBe(field);

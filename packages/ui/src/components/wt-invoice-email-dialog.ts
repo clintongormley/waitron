@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -174,7 +175,12 @@ export class WtInvoiceEmailDialog extends LitElement {
     const labels = this.labels;
     const invalid = this.#feedback.attempted && !isValidEmail(this.value);
     const refusal = this.#feedback.shows("refusal") ? this.refusal : undefined;
-    const fieldError = invalid || refusal?.recipient ? labels.invalid : "";
+    const fieldError =
+      invalid && !this.value.trim()
+        ? EMPTY_REQUIRED
+        : invalid || refusal?.recipient
+          ? labels.invalid
+          : "";
     const bottom = this.#feedback.message(
       { recipient: fieldError, delivery: invalid ? undefined : refusal?.message },
       new Set(fieldError ? ["recipient"] : []),

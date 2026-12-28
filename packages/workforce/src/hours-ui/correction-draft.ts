@@ -1,11 +1,13 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { nextDate } from "../record-dates.js";
-import { html, nothing } from "lit";
+import { html, noChange, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { originalEntry } from "../effective-entries.js";
 import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
-import { countedRows, type FixRow } from "./fix-my-hours-rows.js";
+import { countedRows, isSkipped, type FixRow } from "./fix-my-hours-rows.js";
 import { dayOffsetSuffix, managerDayRows, type ManagerDay } from "./hours-day-editor.js";
-import { offsetChoices, timeDraft, wallTime } from "./time.js";
+import { validTime, validDate, offsetChoices, timeDraft, wallTime } from "./time.js";
 import { hoursText } from "./strings.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 
@@ -46,6 +48,27 @@ export function managerRows(day: ManagerDay) {
     ...(optional && { optional }),
   }));
 }
+export function rowErrors(row: TimeDraft, zone: string, locale: string) {
+  return {
+    date:
+      isSkipped(row) || validDate(row.date)
+        ? ""
+        : row.date === ""
+          ? EMPTY_REQUIRED
+          : hoursText(locale, "attendance.date_required"),
+    time: isSkipped(row)
+      ? ""
+      : !validTime(row.time)
+        ? row.time === ""
+          ? EMPTY_REQUIRED
+          : hoursText(locale, "attendance.time_required")
+        : validDate(row.date) && offsetChoices(row, zone).length === 0
+          ? hoursText(locale, "attendance.time_skipped")
+          : "",
+    offset: offsetChoices(row, zone).length > 1 && row.offset === "" ? EMPTY_REQUIRED : "",
+  };
+}
+
 export function draftChanges(rows: TimeDraft[], zone: string): AttendanceChange[] | null {
   const result: AttendanceChange[] = [];
   for (const row of countedRows(rows)) {
@@ -93,6 +116,10 @@ function proposedShift(view: AttendanceDayView, draft: Draft, shift: Shift) {
     : shift;
 }
 
+// Keep partially typed native times with their row across draft copies and removals.
+const changeKeys = new WeakMap<object, object>();
+const changeKey = (row: object) => changeKeys.get(row) ?? row;
+
 export function departmentFields(
   { view, item }: ManagerDay,
   baseline: Draft | undefined,
@@ -108,10 +135,10 @@ export function departmentFields(
   if (!id) return nothing;
   if ("missingKind" in row.target && !row.time) return nothing;
   const saved = draft.tips.find((s) => s.entryId === id);
-  const showErrors =
-    attempted &&
-    saved &&
+  const edited =
+    !!saved &&
     compared(saved.changes) !== compared(baseline?.tips?.[draft.tips.indexOf(saved)]?.changes);
+  const showErrors = attempted && edited;
   if (!saved && "entryId" in row.target) return nothing;
   const shift = proposedShift(
     view,
@@ -147,35 +174,41 @@ export function departmentFields(
   const options = departments.map(({ id, name }) => ({ value: id, label: name }));
   const zone = view.timeZone;
   const edit = (change: (rows: Shift["changes"]) => void) => {
-    const tips = structuredClone(draft.tips!);
-    if (!saved) tips.push(structuredClone(shift));
-    change(tips.find((s) => s.entryId === id)!.changes);
+    const tips = [...draft.tips!];
+    const copy = structuredClone(saved ?? shift);
+    copy.changes.forEach((row, i) => changeKeys.set(row, changeKey(shift.changes[i]!)));
+    tips[saved ? tips.indexOf(saved) : tips.length] = copy;
+    change(copy.changes);
     update(tips);
   };
-  const select = (index: number) =>
-    html`<div>
-      <span class="clock-label" aria-hidden="true">${hoursText(locale, "hours.department")}</span>
+  const select = (index: number) => {
+    const missing = showErrors && !shift.changes[index]!.departments.length;
+    return html`<div>
+      <span class="clock-label" aria-hidden="true"
+        >${hoursText(locale, "hours.department")}
+        ${edited ? html`<strong>*</strong>` : nothing}</span
+      >
       <wt-combobox
         multiple
+        .required=${edited}
         hide-label
         .disabled=${disabled}
         .label=${hoursText(locale, "hours.department")}
         .options=${options}
         .values=${shift.changes[index]!.departments}
-        .error=${showErrors && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
+        error=${missing ? EMPTY_REQUIRED : ""}
         @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
       ></wt-combobox>
     </div>`;
+  };
   const date = local(shift.start, zone).slice(0, 10);
   return html`${select(0)}
-    ${shift.changes.map(({ at }, i) => {
+    ${repeat(shift.changes, changeKey, ({ at }, i) => {
       if (!i) return nothing;
       const suffix = at ? dayOffsetSuffix(local(at, zone).slice(0, 10), date) : "";
       const error = !at
-        ? "attendance.time_required"
-        : i === 1
-          ? "hours.change_outside"
-          : "hours.change_order";
+        ? EMPTY_REQUIRED
+        : hoursText(locale, i === 1 ? "hours.change_outside" : "hours.change_order");
       return html` <div class="time-row break-pair">
           <div>
             <span class="clock-label" aria-hidden="true"
@@ -184,13 +217,14 @@ export function departmentFields(
             <div class="time-field">
               <wt-input
                 type="time"
+                .badInputMessage=${hoursText(locale, "attendance.time_required")}
                 required
                 variant="outlined"
                 .disabled=${disabled}
                 name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
                 .label=${hoursText(locale, "hours.changes_at") + suffix}
-                .value=${at ? local(at, zone).slice(11, 16) : ""}
-                .error=${showErrors && !ordered(shift, i) ? hoursText(locale, error) : ""}
+                .value=${at ? local(at, zone).slice(11, 16) : noChange}
+                error=${showErrors && !ordered(shift, i) ? error : ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) =>
                   edit((rows) => {
                     const time = e.detail.value;

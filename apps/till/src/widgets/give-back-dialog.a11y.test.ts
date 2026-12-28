@@ -210,7 +210,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
 
     el.shadowRoot!.querySelector<HTMLElement>("[data-record]")!.click();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-terminal-error]")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("wt-switch[name=terminal-done][invalid]")).not.toBeNull(),
     );
     await expectNoA11yViolations(host);
   });

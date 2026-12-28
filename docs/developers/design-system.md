@@ -931,11 +931,11 @@ For example, the counter list returns to **This device**. Mark the current choic
 
 For a bill or Find, pass `refundChoices` the offers, payments, selected id, busy flag and selection callback. Use `cash` for Cash, `outside_waitron` for Outside Waitron and the payment id for a card. Pass the requested amount to cap the displayed limits. A single available method appears as text when it is the only offer.
 
-When the box supplies refund destinations, use [`refundChoices(offers, payments, options)`](../../packages/ui/src/bill-money/way-lines.ts). Pass the staff language (`locale`), selected id (`chosen`), a refusal formatter (`reason`) and a callback that receives the selected offer (`choose`). Set `requested` to cap each limit and `busy` to disable choices during submission. Pass the drawer chooser as `afterCash` to show it directly below Cash while Cash is selected.
+When the box supplies refund destinations, use [`refundChoices(offers, payments, options)`](../../packages/ui/src/bill-money/way-lines.ts). Pass the staff language (`locale`), selected id (`chosen`), a refusal formatter (`reason`) and a callback that receives the selected offer (`choose`). Set `requested` to cap each limit and `busy` to disable choices during submission. For a required choice, pass the translated `requiredLabel` and set `invalid` after a missed choice. Pass the drawer chooser as `afterCash` to show it directly below Cash while Cash is selected.
 
-Pass [`cashFrom()`](../../packages/ui/src/bill-money/cash-from.ts) as `afterCash` when staff choose a drawer. Supply `locale`, the available `drawers` (each with `id` and `name`), the selected `value`, `busy` and a `choose(id)` callback. Start with `readRefundDrawer(drawers) ?? ""`. Block submission on an empty value and set `attempted` to show the error. If a drawer disappears, clear the value and set `unavailable` too. After a successful refund, call `rememberRefundDrawer(id)`. The list sorts drawer labels in the page language and puts **Not from a drawer** last. That choice (`"none"`) leaves the last drawer in memory. Set `drawersOnly` to leave it out, as the till does: with no drawer to list, the till shows no field and sends `"none"`. The bill's Refund and Find a bill do the same for cash that never entered a drawer or a float. The till starts with the only drawer when one is listed, except after a drawer became unavailable. For booking refunds, pass `outsideWaitron: true`. The field keeps your drawer order and puts **Outside Waitron** last. With no drawers it shows that choice as plain text. Supply `"none"` for this choice and record the refund outside Waitron.
+Pass [`cashFrom()`](../../packages/ui/src/bill-money/cash-from.ts) as `afterCash` when staff choose a drawer. Supply `locale`, the available `drawers` (each with `id` and `name`), the selected `value`, `busy` and a `choose(id)` callback. Start with `readRefundDrawer(drawers) ?? ""`. Block submission on an empty value. For a bill refund, set `attempted` to turn the empty Cash from field red. If a drawer disappears, clear the value and set `unavailable` too. After a successful refund, call `rememberRefundDrawer(id)`. The list sorts drawer labels in the page language and puts **Not from a drawer** last. That choice (`"none"`) leaves the last drawer in memory. Set `drawersOnly` to leave it out, as the till does: with no drawer to list, the till shows no field and sends `"none"`. The bill's Refund and Find a bill do the same for cash that never entered a drawer or a float. The till starts with the only drawer when one is listed, except after a drawer became unavailable. For booking refunds, pass `outsideWaitron: true`. The field keeps your drawer order and puts **Outside Waitron** last. With no drawers it shows that choice as plain text. Supply `"none"` for this choice and record the refund outside Waitron.
 
-For rows you build yourself, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s tip sheet keeps its own layout. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, maximum amount (`most`) and `choose` callback. Pass `detail` only when a method needs a line under its name. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting.
+For rows you build yourself, pass [`wayLines(rows, chosen, locale, options)`](../../packages/ui/src/bill-money/way-lines.ts) the rows in display order and the selected row’s id. Include `wayLinesStyles` for the Give money back layout on the dashboard and till. The till’s tip sheet keeps its own layout. Pass the staff member’s language as `locale`. It sets the group’s spoken name and the limits. Give each row a name, maximum amount (`most`) and `choose` callback. Pass `detail` only when a method needs a line under its name. If you pass a single row without a reason, only its name appears, as plain text. A reason disables that row and appears beneath it. The group has a spoken name only. Pass `label` to replace the default Refund method. Pass `busy` to disable all choices while submitting. Set `invalid` to turn every border red and pass `requiredLabel` for screen readers.
 
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
@@ -1036,7 +1036,9 @@ bar stops the committing click, so the menu's owner closes it and returns focus 
 `focusOption(value)` to return focus to a choice after replacing its layout. Set `required` on a
 group the person must answer: its visible label then ends with the shared red star, 4 px after it
 (`fieldFeedbackStyles`), and the group says it is required to assistive technology; a group with
-`hide-label` draws no star.
+`hide-label` draws no star. For a missing choice, set `invalid` or pass `EMPTY_REQUIRED` as
+`error`. The label and button borders turn red. The group and the button in the tab order
+report the error without a message.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
@@ -2033,7 +2035,8 @@ whose labels are at least `--wt-tap-min` tall, including when a reason appears u
 A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
 row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.
-A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
+For a missing tick, set `error` to `EMPTY_REQUIRED`. The label turns red, the box reports
+that it is invalid and its reason stays linked. Any other non-empty `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
 `tickGroup(options)` takes the same options as `tickListRows` and draws its rows full size in a
 plain `div class="tick-list tick-list-full-size"`, with no fieldset and no legend. Use it for a
 stand-alone tick, or a tick under a visible heading, where a legend would only repeat the tick's
@@ -2507,7 +2510,9 @@ including through a bundle such as `cashPayStyles`, reserves that class for fiel
 `fieldStyles` includes these rules and also styles the editable control itself.
 
 For a mandatory `wt-switch` confirmation, set `required` to show the shared red star on its label
-and expose the required state to assistive technology. The form still decides when to accept submission.
+and expose the required state to assistive technology. Set `invalid` after a failed press to mark the
+native input invalid and turn the visible label red. Clear it when the person confirms.
+The form still decides when to accept submission.
 
 `wt-button` has no `type` property. A `<button type="submit">` rendered inside a shadow root is
 **not form-associated**: clicking it produces zero native `submit` events, and the enclosing
@@ -2681,7 +2686,7 @@ that calculate change themselves.
 
 Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
 
-Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount, and `fieldFeedbackStyles` for the confirmation error.
+Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount. Pressing Record without confirmation focuses the switch and turns its label red.
 
 Place [`terminalNotice(api, id, locale, amount, sale)`](../../packages/ui/src/bill-money/terminal-notice.ts) above the refund choices. Pass the bill ID or set `sale` for a receipt ID. Supply the amount only while showing the terminal instructions. Leaving that step asks the box to clear the notice. The notice never disables a choice.
 
@@ -2732,7 +2737,14 @@ form's own checks disable the action.
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
-- if a submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
+- when a required value is missing on submission, pass `EMPTY_REQUIRED` as `error` on
+  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input` and `wt-number-stepper`.
+  Keep the marker out of `wt-count-row`, `wt-slider` and `wt-colour-chooser` because they display it.
+  For dates and times, set `badInputMessage` on `wt-input` to explain an incomplete or impossible
+  entry when the form has no usable value but the field still shows what you typed.
+  Count it as an error even though `bottomMessage` leaves it out. When someone enters a value
+  in the wrong format, pass a sentence explaining the problem. Keep any refusal from the box
+  even if handling it clears the field.
   Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the

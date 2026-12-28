@@ -3,6 +3,7 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import {
+  EMPTY_REQUIRED,
   boxedFieldStyles,
   fieldLabel,
   fieldLabelState,
@@ -263,6 +264,7 @@ export class WtInput extends LitElement {
   @property({ type: Number }) maxlength?: number;
   @property({ type: Number }) step?: number;
   @property() error = "";
+  @property() badInputMessage = "";
   /** Shown as the placeholder unless one is given, and kept as the input's description because a
    * placeholder disappears once the field holds a value. */
   @property() hint = "";
@@ -309,11 +311,15 @@ export class WtInput extends LitElement {
 
   private readonly inheritedId = uniqueId("wt-input-inherited");
 
+  private requestUpdateForInput() {
+    if (this.error === EMPTY_REQUIRED) this.requestUpdate();
+  }
+
   private onInput(event: Event, input = event.target as HTMLInputElement): void {
     const locale = this.inputLocale;
     this.value = locale ? readDecimalInput(input, locale) : input.value;
     if (!this.value) this.maskPassword();
-    if (locale) this.requestUpdate();
+    if (locale || this.badInputMessage) this.requestUpdate();
     dispatchWtChange(this, event, { value: this.value });
     // A host may put back its own form of what was typed, such as a key in groups of four.
     this.#typedValue = this.value;
@@ -403,14 +409,20 @@ export class WtInput extends LitElement {
     const decoration = this.fieldDecoration;
     const listbox = decoration?.listbox;
     const locale = this.inputLocale;
-    const hasError = this.error !== "";
+    // Native date and time inputs can display a partial value while reporting an empty string.
+    const message =
+      this.error !== EMPTY_REQUIRED
+        ? this.error
+        : this.value || this.shadowRoot?.querySelector("input")?.validity.badInput
+          ? this.badInputMessage
+          : "";
     const description = this.helpText || this.hint;
     const inherited = this.inherited?.value ? this.inherited : undefined;
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
       ...(description ? [this.hintId] : []),
       ...(inherits ? [this.inheritedId] : []),
-      ...(hasError ? [this.errorId] : []),
+      ...(message ? [this.errorId] : []),
       ...(decoration?.extraDescriptionIds ?? []),
     ];
     const inputId = this.name || this.generatedInputId;
@@ -440,7 +452,7 @@ export class WtInput extends LitElement {
         id=${inputId}
         part=${decoration?.inputPart ?? "native"}
         name=${this.name || nothing}
-        .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
+        .value=${locale ? live(this.formatInputValue(this.value)) : this.badInputMessage ? live(this.value) : this.value}
         type=${locale || revealed ? "text" : this.type}
         inputmode=${this.inputMode || (locale ? "decimal" : nothing)}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
@@ -454,7 +466,7 @@ export class WtInput extends LitElement {
         ?required=${this.required}
         ?disabled=${this.disabled}
         ?readonly=${this.readonly}
-        aria-invalid=${this.invalid || hasError}
+        aria-invalid=${this.invalid || this.error !== ""}
         aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
         role=${listbox ? "combobox" : nothing}
         aria-autocomplete=${listbox ? "list" : nothing}
@@ -462,6 +474,8 @@ export class WtInput extends LitElement {
         aria-controls=${listbox?.id ?? nothing}
         aria-activedescendant=${listbox?.activeId ?? nothing}
         @input=${this.onInput}
+        @keyup=${this.badInputMessage ? this.requestUpdateForInput : nothing}
+        @focusout=${this.badInputMessage ? this.requestUpdateForInput : nothing}
         @keydown=${listbox?.onKeydown ?? (search ? this.onSearchKeydown : nothing)}
         @blur=${listbox?.onBlur}
       />
@@ -505,7 +519,7 @@ export class WtInput extends LitElement {
           class=${fieldClass ? `field ${fieldClass}` : "field"}
           part="field"
           data-label=${labelState}
-          ?data-invalid=${this.invalid || hasError}
+          ?data-invalid=${this.invalid || this.error !== ""}
           ?data-active=${this.active}
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel || this.labelAbove}
@@ -532,7 +546,7 @@ export class WtInput extends LitElement {
       }
       ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} part=${this.helpText ? "help-text" : nothing} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
+      ${message ? html`<p id=${this.errorId} class="error" part="error" data-error>${message}</p>` : nothing}
     `;
   }
 }

@@ -3,7 +3,12 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { guard } from "lit/directives/guard.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
-import { boxedFieldStyles, fieldLabelState, fieldStyles } from "@waitron/ui-core/field-styles";
+import {
+  EMPTY_REQUIRED,
+  boxedFieldStyles,
+  fieldLabelState,
+  fieldStyles,
+} from "@waitron/ui-core/field-styles";
 import { baseStyles, popupSurfaceStyles } from "../base-styles.js";
 import { createLabelComparator, foldCache, foldForSearch, searchFor } from "@waitron/shared";
 import { ChangeObserver } from "../change-observer.js";
@@ -1364,7 +1369,7 @@ export class WtCombobox extends LitElement {
   }
 
   override render() {
-    const hasError = this.error !== "";
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     const hasHint = this.hint !== "";
     const words = searchListWords(document.documentElement.lang);
     const searchWord = this.searchPlaceholder || words.search;
@@ -1380,11 +1385,11 @@ export class WtCombobox extends LitElement {
     const describeInheritance = this.isInheritedOption(chosen) && this.inheritedSuffix !== "";
     const trigger: TriggerParts = {
       id: this.name || this.generatedTriggerId,
-      invalid: this.invalid || hasError,
+      invalid: this.invalid || this.error !== "",
       describedBy: [
         ...(hasHint ? [this.hintId] : []),
         ...(describeInheritance ? [this.inheritedId] : []),
-        ...(hasError ? [this.errorId] : []),
+        ...(hasMessage ? [this.errorId] : []),
       ],
       selectedText,
       shownText: selectedText || this.placeholder || this.hint,
@@ -1479,7 +1484,7 @@ export class WtCombobox extends LitElement {
       </div>
       ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}
       ${describeInheritance ? html`<span id=${this.inheritedId} class="hint">${this.inheritedSuffix}</span>` : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
+      ${hasMessage ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
     `;
   }
 }

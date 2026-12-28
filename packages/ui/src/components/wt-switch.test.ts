@@ -35,6 +35,22 @@ test("draws the required star in the shared danger colour and spacing", async ()
   );
 });
 
+test("marks an invalid confirmation on its label until the form clears it", async () => {
+  const el = await mount('<wt-switch label="Confirm" required invalid></wt-switch>');
+  host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  const input = el.shadowRoot!.querySelector("input")!;
+  const label = el.shadowRoot!.querySelector("label")!;
+  el.focus();
+  expect(el.shadowRoot!.activeElement).toBe(input);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(input.hasAttribute("aria-describedby")).toBe(false);
+  expect(getComputedStyle(label).color).toBe("rgb(13, 14, 15)");
+  el.removeAttribute("invalid");
+  await (el as import("./wt-switch.js").WtSwitch).updateComplete;
+  expect(input.hasAttribute("aria-invalid")).toBe(false);
+  expect(getComputedStyle(label).color).not.toBe("rgb(13, 14, 15)");
+});
+
 test("gives each instance a unique id so labels never collide", async () => {
   const a = await mount('<wt-switch label="Training mode"></wt-switch>');
   const b = await mount('<wt-switch label="Practice mode"></wt-switch>');
