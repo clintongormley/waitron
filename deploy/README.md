@@ -715,8 +715,11 @@ It allows up to 20 minutes for the backup, reserving the last half hour of the v
 and the installation service’s hour. If it cannot confirm the backup, the old version keeps
 running and the bell warns managers. The installer checks the offer, time and trading activity
 again before stopping. If trading resumes during shutdown, the old version
-reopens before Waitron copies any data. If the candidate fails its checks, Waitron restores the
-old version automatically. If the saved copy then fails [Restore's check](#checked-manual-upgrades), Waitron
+reopens before Waitron copies any data. The old version has up to 25 seconds to close, or 8 if it
+is a release from before this longer limit. If the old version does not confirm that it closed,
+Waitron copies nothing, reopens it and records the result as `rolled-back`. If the candidate fails
+its checks, Waitron restores the old version automatically. If the saved copy then fails
+[Restore's check](#checked-manual-upgrades), Waitron
 stays closed. Waitron also restores the old version when the candidate passes its checks but does not open: the
 server stops, or after three minutes Docker does not call the server and the print agent healthy. If the saved
 copy then fails Restore's check, nothing is put back, and each start tries the new version again. The box

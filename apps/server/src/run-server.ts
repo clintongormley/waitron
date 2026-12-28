@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { codeOf } from "@waitron/server-kit";
+import { UPGRADE_STOP_FILE } from "@waitron/store";
 import { createLogger } from "./logger.js";
 import { type Timer, unrefTimer } from "./unref-timer.js";
 import "./errors.js";
@@ -10,6 +13,8 @@ export interface ShutdownDeps {
   write: (line: string, done: () => void) => void;
   exit: (code: number) => void;
   now: () => Date;
+  /** Seconds this process has been running; injected for tests, defaults to `process.uptime`. */
+  uptime?: () => number;
   /** Schedule the shutdown deadline; injected for tests, defaults to an unref'd setTimeout. */
   setTimer?: (ms: number, fn: () => void) => Timer;
 }
@@ -26,16 +31,31 @@ const DEFAULT_DEPS: ShutdownDeps = {
 /* v8 ignore stop */
 
 /**
- * How long shutdown may take before the process is forced to exit anyway. A box's restart mechanism
- * is SIGTERM → shutdown → exit → Docker restarts it into trading mode, so a shutdown that never
- * finishes is a box that never comes back. Kept below Docker's default ~10s stop grace so the
- * deliberate exit wins the race against SIGKILL.
+ * How long shutdown may take, except for an upgrade's stop, before the process is forced to exit
+ * anyway. A box's restart mechanism is SIGTERM → shutdown → exit → Docker restarts it into trading
+ * mode, so a shutdown that never finishes is a box that never comes back. Kept below Docker's
+ * default ~10s stop grace so the deliberate exit wins the race against SIGKILL.
  */
 export const SHUTDOWN_DEADLINE_MS = 8000;
+
+/** An upgrade's stop, which `scripts/box/upgrades/host.mjs` gives 30 seconds, may take longer. */
+function deadlineFor(stateDir: string | undefined, now: Date, uptimeMs: number): number {
+  if (stateDir === undefined) return SHUTDOWN_DEADLINE_MS;
+  try {
+    const note = JSON.parse(readFileSync(join(stateDir, UPGRADE_STOP_FILE), "utf8"));
+    const age = now.getTime() - Date.parse(note.writtenAt);
+    // A file older than this process was left behind by an earlier stop.
+    if (age >= 0 && age < Math.min(60_000, uptimeMs)) return 25_000;
+  } catch {
+    // Missing or unreadable: an ordinary stop.
+  }
+  return SHUTDOWN_DEADLINE_MS;
+}
 
 let shutdownUnderWay = false;
 let handlersInstalled = false;
 let restartRequested = false;
+let deadlineInForce = SHUTDOWN_DEADLINE_MS;
 let publishShutdown!: (startedAt: number) => void;
 const shutdownStarted = new Promise<number>((resolve) => {
   publishShutdown = resolve;
@@ -45,8 +65,15 @@ export function whenShutdownStarts(): Promise<number> {
   return shutdownStarted;
 }
 
+/** The limit of the shutdown under way; read it only after {@link whenShutdownStarts} resolves. */
+export function shutdownDeadlineMs(): number {
+  return deadlineInForce;
+}
+
 /** What the shutdown handlers stop. */
 export interface ShutdownTarget {
+  /** Where an upgrade says that the stop is its own; without it, every stop is an ordinary one. */
+  stateDir?: string;
   markRestart?: () => Promise<void>;
   close(): Promise<void>;
   /** Runs before `close` only when {@link restartProcess} asked for the shutdown, never for a
@@ -97,12 +124,14 @@ export function installShutdownHandlers(
     if (shuttingDown) return;
     shuttingDown = true;
     shutdownUnderWay = true;
+    const uptimeMs = (deps.uptime ?? process.uptime)() * 1000;
+    const deadlineMs = (deadlineInForce = deadlineFor(server.stateDir, deps.now(), uptimeMs));
     publishShutdown(performance.now());
     // Left running after a rejection: it is the exit if the failure line's write never completes.
-    const deadline = setTimer(SHUTDOWN_DEADLINE_MS, () => {
+    const deadline = setTimer(deadlineMs, () => {
       if (exited) return;
       if (closeFailed) return exitOnce(1);
-      logShutdownTimeout("warn", "server.shutdown_timeout", { deadlineMs: SHUTDOWN_DEADLINE_MS });
+      logShutdownTimeout("warn", "server.shutdown_timeout", { deadlineMs });
       exitOnce(0);
     });
     const close = () =>

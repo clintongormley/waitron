@@ -52,7 +52,10 @@ import { payments } from "../../../packages/payments/src/schema/payments.js";
 import { runUpgradeCli, runUpgradeCliMain } from "./cli.mjs";
 import { offerTrustFixture } from "./offers.test-support.mjs";
 import { isNumberedVersion } from "../release-list.mjs";
-import { IDENTITY_CHANGE_FILE } from "../../../packages/store/src/state-layout.js";
+import {
+  IDENTITY_CHANGE_FILE,
+  UPGRADE_STOP_FILE,
+} from "../../../packages/store/src/state-layout.js";
 import { boxHostClient } from "../../../apps/server/src/box-host-client.js";
 import { readIdentityChangeNote } from "../../../apps/server/src/identity-change-note.js";
 
@@ -584,9 +587,19 @@ function dockerFixture({
   return { run, calls };
 }
 
+async function stateFolder() {
+  const folder = await mkdtemp(join(tmpdir(), "upgrade-state-"));
+  onTestFinished(() => rm(folder, { recursive: true, force: true }));
+  return folder;
+}
+
 it("requires a completed app shutdown before stopping every remaining writer including the tunnel", async () => {
   const f = dockerFixture();
-  await stopUpgradeWriters({ run: f.run, compose: ["compose", "-f", "/box/compose.yml"] });
+  await stopUpgradeWriters({
+    run: f.run,
+    compose: ["compose", "-f", "/box/compose.yml"],
+    stateDirectory: await stateFolder(),
+  });
   const stop = f.calls.findIndex((args) => args[1] === "stop");
   const receipt = f.calls.findLastIndex((args) => args[1] === "logs");
   const all = f.calls.findIndex((args) => args.includes("--profile"));
@@ -616,9 +629,9 @@ it.each([
   { event: "server.shutdown_complete", exitCode: 137 },
 ])("refuses copying for shutdown evidence %j", async (outcome) => {
   const f = dockerFixture(outcome);
-  await expect(stopUpgradeWriters({ run: f.run, compose: ["compose"] })).rejects.toThrow(
-    "app shutdown incomplete",
-  );
+  await expect(
+    stopUpgradeWriters({ run: f.run, compose: ["compose"], stateDirectory: await stateFolder() }),
+  ).rejects.toThrow("app shutdown incomplete");
   expect(f.calls.some((args) => args.includes("--profile"))).toBe(false);
 });
 
@@ -642,6 +655,7 @@ async function imageFixture({
   imageConfigs = {},
   onOnlineRun,
   stoppable = Boolean(beforeAutomaticStop),
+  onStop,
 } = {}) {
   const fs = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
@@ -688,6 +702,7 @@ async function imageFixture({
   const run = async (file, args, input, options) => {
     calls.push([file, ...args]);
     if (shutdown && args.includes("exec") && args.includes("node")) return { stdout: "current" };
+    if (args.includes("stop")) await onStop?.(args);
     if (
       shutdown &&
       (["logs", "stop"].includes(args[0]) ||
@@ -1095,9 +1110,70 @@ it("holds the existing state and venue lock files and refuses a paired venue bef
 
 it("does not mistake a retained completion from an earlier container run for this shutdown", async () => {
   const f = dockerFixture({ stale: true });
-  await expect(stopUpgradeWriters({ run: f.run, compose: ["compose"] })).rejects.toThrow(
-    "app shutdown incomplete",
+  await expect(
+    stopUpgradeWriters({ run: f.run, compose: ["compose"], stateDirectory: await stateFolder() }),
+  ).rejects.toThrow("app shutdown incomplete");
+});
+
+describe("the longer close of an upgrade's stop", () => {
+  async function stopping(caller, { stopFails = false, blocked = false } = {}) {
+    const { recoverInstalledUpgrade } = await import("./host.mjs");
+    const seen = {};
+    const t = await imageFixture({
+      stoppable: true,
+      onStop: async (args) => {
+        if (args[0] !== "stop") return void (seen.after = await readdir(state));
+        const note = await readFile(path, "utf8").catch((error) => error.code);
+        Object.assign(seen, { args, note, owners: [...chown.mock.calls] });
+        if (stopFails) throw new Error("docker stop failed");
+      },
+    });
+    const state = join(t.root, "state");
+    const path = join(state, UPGRADE_STOP_FILE);
+    if (blocked) await mkdir(path);
+    const probe = await open(state, "r");
+    const chown = vi.spyOn(Object.getPrototypeOf(probe), "chown");
+    onTestFinished(() => chown.mockRestore());
+    await probe.close();
+    const attempt = { mode: "manual", phase: "awaiting-choice", copied: false };
+    await writeFile(
+      join(t.directory, "attempt.json"),
+      JSON.stringify({ ...attempt, paths: t.f.paths, images: t.images }),
+    );
+    const stop = () =>
+      caller === "upgrade"
+        ? t.f.host.stop()
+        : recoverInstalledUpgrade({ boxDirectory: t.root, run: t.run });
+    if (stopFails) await expect(stop()).rejects.toThrow("docker stop failed");
+    else await stop();
+    const { uid, gid } = await stat(state);
+    return { ...seen, left: await readdir(state), owner: [uid, gid] };
+  }
+
+  it.each(["upgrade", "recovery"])(
+    "the %s's stop gives the server a file it can read, waits 30 seconds and takes the file away",
+    async (caller) => {
+      const t = await stopping(caller);
+      expect(t.args).toEqual(["stop", "--time", "30", "app-id"]);
+      const age = Date.now() - Date.parse(JSON.parse(t.note).writtenAt);
+      expect(age).toBeGreaterThanOrEqual(0);
+      expect(age).toBeLessThan(60_000);
+      expect(t.owners).toEqual([t.owner]);
+      expect(t.after).not.toContain(UPGRADE_STOP_FILE);
+    },
   );
+
+  it("takes the file away when the stop fails", async () => {
+    const t = await stopping("upgrade", { stopFails: true });
+    expect(t.note).toContain("writtenAt");
+    expect(t.left).not.toContain(UPGRADE_STOP_FILE);
+  });
+
+  it("still stops when the file can be neither written nor removed", async () => {
+    const t = await stopping("upgrade", { blocked: true });
+    expect(t.note).toBe("EISDIR");
+    expect(t.left).not.toContain(`${UPGRADE_STOP_FILE}.tmp`);
+  });
 });
 
 it("a fresh Keep retries the saved candidate configuration when installation failed before replacing Compose", async () => {
@@ -1344,7 +1420,8 @@ it("retains the committed attempt and copies when the selected app exits before 
 
 it("allows a source already stopped before a manual repair, after stopping the other writers", async () => {
   const f = dockerFixture({ running: false });
-  await stopUpgradeWriters({ run: f.run, compose: ["compose"] });
+  const stateDirectory = await stateFolder();
+  await stopUpgradeWriters({ run: f.run, compose: ["compose"], stateDirectory });
   expect(f.calls.some((args) => args.includes("--profile"))).toBe(true);
   expect(f.calls.some((args) => args[1] === "stop")).toBe(false);
 });

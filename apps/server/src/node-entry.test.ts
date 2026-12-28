@@ -3924,6 +3924,9 @@ describe("a restore's start that waits to confirm its time", () => {
       "startServer",
       "handlers 2 on",
     ]);
+    // Where both look for an upgrade's stop.
+    const stateDir = await realpath(start.d.stateDir);
+    expect(handlers.targets.map((target) => target.stateDir)).toEqual([stateDir, stateDir]);
   });
 
   it("a signal during a try after the wait began lets that try finish before exiting", async () => {
