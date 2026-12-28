@@ -355,6 +355,18 @@ it("a send refused at the minute by the box's clock check returns to the check p
   expect(checkTicks(check)).toEqual([true, true, true]);
 });
 
+async function chooseMainForChangedCopy(check: SetupRestoreCheck) {
+  const file = check.source === "file";
+  expect(inPage(check, "restore")).toBeNull();
+  expect(inPage(check, "spare")).not.toBeNull();
+  expect(await checkBottom(check)).toBe(
+    file ? say("shell.restore.copy_changed") : "The backup changed after you reviewed it.",
+  );
+  inPage(check, "main")!.click();
+  await check.updateComplete;
+  expect(checkTicks(check)).toEqual([false, false, false]);
+}
+
 it("a send refused because the file changed opens the swapped backup's check page with no ticks", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore.mockRejectedValueOnce({ code: "restore.copy_changed" });
@@ -371,8 +383,7 @@ it("a send refused because the file changed opens the swapped backup's check pag
   await expect.poll(() => checkPage(app)?.preview?.sourceId).toBe("swapped-copy");
   const check = checkPage(app)!;
   await check.updateComplete;
-  expect(checkTicks(check)).toEqual([false, false, false]);
-  expect(await checkBottom(check)).toBe(say("shell.restore.copy_changed"));
+  await chooseMainForChangedCopy(check);
 });
 
 it.each([
@@ -403,10 +414,9 @@ it.each([
     const check = checkPage(app)!;
     const root = check.shadowRoot!;
     await check.updateComplete;
-    expect(checkTicks(check)).toEqual([false, false, false]);
     expect(root.querySelector("[data-test=successor-gone]")).toBeNull();
     await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
-    expect(await checkBottom(check)).toBe("The backup file changed after you reviewed it.");
+    await chooseMainForChangedCopy(check);
   },
 );
 
@@ -564,8 +574,8 @@ it("a send refused naming another master key asks for it only on the same backup
   const swapped = checkPage(app)!;
   await swapped.updateComplete;
   expect(otherKeyField(app)).toBeNull();
-  expect(checkTicks(swapped)).toEqual([false, false, false]);
-  expect(await checkBottom(swapped)).toBe(say("shell.restore.copy_changed"));
+  await chooseMainForChangedCopy(swapped);
+  expect(otherKeyField(app)).toBeNull();
 });
 
 it.each([
@@ -770,9 +780,9 @@ it("a location send refused because the old box wrote, its copy then another, op
     structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
   );
   const check = await returnedLocationCheck(app, form);
-  expect(checkTicks(check)).toEqual([false, false, false]);
+  expect(inPage(check, "old-box-reason")).toBeNull();
+  await chooseMainForChangedCopy(check);
   expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
   await confirmFreshCopy(check);
   await expect.poll(() => bucketSends(api).length).toBe(2);
   expect(bucketSends(api)[1]!.oldBoxGone).toBe(false);
@@ -959,6 +969,7 @@ it.each(["Back", "automatic"])(
       form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await expect.poll(() => locationCheck(app)?.preview?.sourceId).toBe("another-copy");
     const check = locationCheck(app)!;
+    if (route === "automatic") await chooseMainForChangedCopy(check);
     expect.soft(check.shadowRoot!.querySelector("dl.details")!.textContent).toContain("Unknown");
     await confirmFreshCopy(check);
     await expect.poll(() => bucketSends(api).length).toBe(route === "Back" ? 1 : 2);
@@ -1146,9 +1157,9 @@ it("a Cloud send refused because the old box wrote, its copy then another, opens
     structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
   );
   const check = await returnedCloudCheck(app, form);
-  expect(checkTicks(check)).toEqual([false, false, false]);
+  expect(inPage(check, "old-box-reason")).toBeNull();
+  await chooseMainForChangedCopy(check);
   expect(inPage(check, "old-box-heading")).toBeNull();
-  expect(await checkBottom(check)).toBe("The backup changed after you reviewed it.");
   api.restoreFromCloud.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
   const second = cloudScreen(app)!;
   await confirmFreshCopy(check);

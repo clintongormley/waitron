@@ -1267,12 +1267,15 @@ describe("the backup file's check page", () => {
       ]),
     );
     expect(inCheck(el, "[data-test=cancel]")).toBeNull();
-    for (const id of ["newer", "off", "alone"])
-      expect(inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.checked).toBe(false);
     const bottom = () => inCheck<HTMLElement & { error: string }>(el, "wt-form-actions")!.error;
     expect(bottom()).toBe("The backup file changed after you reviewed it.");
     expect(requests).toEqual([]);
 
+    expect(inCheck(el, "[data-test=restore]")).toBeNull();
+    inCheck(el, "[data-test=main]")!.click();
+    await check.updateComplete;
+    for (const id of ["newer", "off", "alone"])
+      expect(inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.checked).toBe(false);
     await tickAll(el);
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -1281,6 +1284,9 @@ describe("the backup file's check page", () => {
 
     inCheck(el, "[data-test=cancel]")?.click();
     await vi.waitFor(() => expect(inCheck(el, "[data-test=back]")).not.toBeNull());
+    inCheck(el, "[data-test=back]")!.click();
+    await check.updateComplete;
+    expect(inCheck(el, "[data-test=spare]")).not.toBeNull();
     inCheck(el, "[data-test=back]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     await review(el);

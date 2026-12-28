@@ -154,6 +154,7 @@ export class SetupRestoreCheck extends LitElement {
     pressCurrent: () => boolean,
   ) => Promise<void>;
   @property({ type: Boolean }) main = false;
+  @property({ type: Boolean }) copyChanged = false;
   @state() private recheck = false;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
@@ -253,10 +254,11 @@ export class SetupRestoreCheck extends LitElement {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     }
     if (changed.has("preview")) {
+      this.recheck = this.copyChanged;
       const opensOnSuccessor =
         !this.main && this.successorRefused && this.preview?.successorNodeId !== undefined;
       this.#oldBoxPrompt.review(this.preview, {
-        main: this.main,
+        main: this.main || this.copyChanged,
         focusQuestion: opensOnSuccessor,
       });
       if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
@@ -366,7 +368,7 @@ export class SetupRestoreCheck extends LitElement {
     const binding = recoveryBinding(preview);
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
-    const oldBoxGone = this.#askingOldBox ? this.draft.oldBoxGone : this.main;
+    const oldBoxGone = this.recheck || this.#askingOldBox ? this.draft.oldBoxGone : this.main;
     const { draft } = this;
     const unchanged = () => current() && this.draft === draft;
     this.checking = true;
@@ -617,7 +619,7 @@ export class SetupRestoreCheck extends LitElement {
       return mainOrSpare(
         preview.successorNodeId ?? null,
         false,
-        "",
+        this.copyChanged ? (this.errorMessage ?? "") : "",
         (choice) => (choice === "spare" ? dispatchSetupGoto(this, "connect") : this.#answer(true)),
         () => this.#back(),
         this.liveSince,
@@ -629,7 +631,7 @@ export class SetupRestoreCheck extends LitElement {
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()
-        : this.feedback.shows("refusal")
+        : !this.copyChanged && this.feedback.shows("refusal")
           ? (this.errorMessage ?? null)
           : null,
       invalidFieldsMessage(invalid),
