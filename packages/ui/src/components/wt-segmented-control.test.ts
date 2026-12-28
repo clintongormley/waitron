@@ -907,3 +907,22 @@ test("every choice is a button part a screen can style, and a choice needing att
     false,
   ]);
 });
+
+test("an unanswered required choice marks its label and every border without a sentence", async () => {
+  const el = await setup();
+  el.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  el.value = "";
+  el.required = true;
+  el.invalid = true;
+  await el.updateComplete;
+  const group = el.shadowRoot!.querySelector('[role="radiogroup"]')!;
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+  expect(getComputedStyle(el.shadowRoot!.querySelector(".label")!).color).toBe("rgb(13, 14, 15)");
+  for (const button of buttons(el))
+    expect(getComputedStyle(button).borderTopColor).toBe("rgb(13, 14, 15)");
+  expect(await focusFirstInvalid(host)).toBe(buttons(el)[0]);
+  el.invalid = false;
+  await el.updateComplete;
+  expect(group.hasAttribute("aria-invalid")).toBe(false);
+});

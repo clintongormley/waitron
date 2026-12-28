@@ -3,13 +3,18 @@ import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 
-export interface RefundWayRow {
+interface WayRow {
   id: string;
   name: string;
   detail?: string;
-  most: string;
+  most?: string;
+  field?: TemplateResult;
   reason?: string;
   choose: () => void;
+}
+
+export interface RefundWayRow extends WayRow {
+  most: string;
 }
 
 export function refundMaximum(maximum: string, requested?: string | null) {
@@ -70,14 +75,14 @@ export function refundChoices<
 }
 
 export function wayLines(
-  rows: readonly RefundWayRow[],
+  rows: readonly WayRow[],
   chosen: string,
   locale: string,
   {
     label = billMoneyWords(locale)["give_back.how"],
     busy = false,
     invalid = false,
-    requiredLabel,
+    requiredLabel = invalid ? billMoneyWords(locale)["give_back.choose_place"] : undefined,
     afterCash,
   }: {
     label?: string;
@@ -87,13 +92,14 @@ export function wayLines(
     afterCash?: TemplateResult;
   } = {},
 ) {
+  const field = (row: WayRow) => row.field ?? (row.id === "cash" ? afterCash : nothing);
   if (rows.length === 1 && !rows[0]!.reason)
     return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>
-      ${rows[0]!.id === "cash" ? afterCash : nothing}`;
+      ${field(rows[0]!)}`;
   return html`<fieldset
     class="choice"
     data-how
-    ?data-cash-field=${!!afterCash}
+    ?data-fields=${!!afterCash || rows.some((row) => row.field || !row.most)}
     aria-label=${label}
     aria-invalid=${invalid ? "true" : nothing}
     aria-description=${requiredLabel || nothing}
@@ -105,7 +111,7 @@ export function wayLines(
             check-position="hidden"
             data-way=${row.id}
             .label=${row.name}
-            .hint=${fill(billMoneyWords(locale)["give_back.method_limit"], { amount: formatMoney(row.most, locale) })}
+            .hint=${row.most ? fill(billMoneyWords(locale)["give_back.method_limit"], { amount: formatMoney(row.most, locale) }) : ""}
             .selected=${row.id === chosen}
             ?disabled=${busy || !!row.reason}
             @click=${() => {
@@ -113,7 +119,7 @@ export function wayLines(
             }}
             >${row.detail ? html`<span slot="detail">${row.detail}</span>` : nothing}</wt-choice-tile
           >
-          ${row.id === "cash" ? afterCash : nothing}
+          ${field(row)}
           ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
     )}
   </fieldset>`;
@@ -144,11 +150,11 @@ export const wayLinesStyles = css`
     margin-block-end: var(--wt-space-2);
   }
 
-  fieldset[data-cash-field] {
+  fieldset[data-fields] {
     gap: var(--wt-space-2);
   }
 
-  [data-cash-field] wt-choice-tile {
+  [data-fields] wt-choice-tile {
     margin-block-end: 0;
   }
 

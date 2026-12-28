@@ -1,6 +1,6 @@
 import { focusFirstInvalid } from "../interactive.js";
 import { expect, it, vi } from "vitest";
-import { adoptStyles, render } from "lit";
+import { adoptStyles, html, render } from "lit";
 import { refundChoices, wayLines, wayLinesStyles } from "./way-lines.js";
 
 const cash = { id: "cash", name: "Cash", most: "12.00", choose: vi.fn() };
@@ -131,5 +131,29 @@ it("marks every missing refund choice and focuses the first available method", a
     expect(await focusFirstInvalid(root)).toBeNull();
   } finally {
     host.remove();
+  }
+});
+it("marks a missing whole-refund choice for screen readers without showing limits or an error line", () => {
+  const root = document.createElement("div");
+  const outside = { id: "outside_waitron", name: "Outside Waitron", choose: vi.fn() };
+  render(wayLines([cash, outside], "", "en-GB", { invalid: true }), root);
+  const group = root.querySelector("fieldset")!;
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(group.getAttribute("aria-description")).toBe("Choose where the money comes from.");
+  expect(group.textContent?.trim()).toBe("");
+  expect(root.querySelectorAll("wt-choice-tile")[1]!.hint).toBe("");
+});
+
+it("keeps a field below its method even when that is the only method", () => {
+  const root = document.createElement("div");
+  const outside = {
+    id: "outside_waitron",
+    name: "Outside Waitron",
+    choose: vi.fn(),
+    field: html`<input />`,
+  };
+  for (const rows of [[outside], [outside, cash]]) {
+    render(wayLines(rows, outside.id, "en-GB"), root);
+    expect(root.querySelector("[data-way=outside_waitron] + input")).not.toBeNull();
   }
 });
