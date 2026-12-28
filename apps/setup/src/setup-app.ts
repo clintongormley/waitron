@@ -419,6 +419,7 @@ const CLOUD_FIELD_CHECKS: Record<CloudField, StringKey> = {
 };
 
 const CLOUD_ERROR_MESSAGES: Record<string, StringKey> = {
+  "restore.stream_disk_full": "shell.restore.space",
   "restore.archive_resource_limit": "shell.restore.space",
   ...FIRST_SETUP_ERROR_MESSAGES,
   "restore.schema_too_new": "shell.cloud.other_version",

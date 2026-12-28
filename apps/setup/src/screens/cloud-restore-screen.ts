@@ -123,6 +123,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** The backup the refused send named, for the approval on screen. */
   #refusedSourceId?: string;
   #returnChoiceFocus = false;
+  #reviewChoice?: { requestId: string; id: string };
   /** Choose another backup is on its way back to the list; cleared once the focus has moved. */
   #choosingAnother = false;
 
@@ -161,14 +162,21 @@ export class SetupCloudRestoreScreen extends LitElement {
         this.retryConfirmation?.approvalBinding === binding
           ? this.retryConfirmation
           : undefined;
-      this.masterKey = confirmation?.masterKey ?? "";
+      const next = this.#reviewChoice;
+      const switching =
+        next !== undefined &&
+        next.requestId === this.view?.requestId &&
+        next.id === this.view.point?.id &&
+        !this.view.selectionNotice;
+      if (!switching) this.masterKey = confirmation?.masterKey ?? "";
       this.previewKeyRefusal = undefined;
       this.#syncKeyField = true;
       this.#refusedSourceId = confirmation?.sourceId;
-      this.#return.arrive(confirmation?.reviewAgain ?? false);
+      this.#return.arrive(switching || !!confirmation?.reviewAgain);
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
+    if (changed.has("view") || (changed.has("busy") && !this.busy)) this.#reviewChoice = undefined;
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -254,6 +262,15 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   #copy(): TemplateResult {
+    const view = this.view!;
+    const point = view.point!;
+    const newer =
+      view.selectionNotice === "fixed"
+        ? undefined
+        : view.points?.find(
+            (p) =>
+              p.kind === "continuous" && Date.parse(p.capturedAt) > Date.parse(point.capturedAt),
+          );
     return html`<setup-recovery-copy
       .kept=${this.#return.returned}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
@@ -264,7 +281,15 @@ export class SetupCloudRestoreScreen extends LitElement {
       .refusedSourceId=${this.#refusedSourceId}
       .api=${this.api}
       .boxAddress=${this.boxAddress}
-      .cloudPointId=${this.view!.point!.id}
+      .cloudPointId=${point.id}
+      .newerCloudCopyAt=${newer?.capturedAt}
+      @use-live-backup=${(event: Event) => {
+        event.stopPropagation();
+        if (!newer || this.busy) return;
+        this.#reviewChoice = { requestId: view.requestId, id: newer.id };
+        this.#return.copy?.back();
+        this.#dispatchAction({ action: "select", pointId: newer.id });
+      }}
       .masterKey=${this.masterKey}
       .selectionId=${this.#currentApprovalBinding()}
       .reviewDisabled=${this.busy}

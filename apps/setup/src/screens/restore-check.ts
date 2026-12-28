@@ -135,6 +135,7 @@ export class SetupRestoreCheck extends LitElement {
 
   @property({ attribute: false }) preview?: RecoveryBackupPreview;
   @property({ type: Boolean }) fromStorage = false;
+  @property({ attribute: false }) newerCloudCopyAt?: string;
   @property() source: RestoreCheckSource = "file";
   /** The master key the backup was opened with on the page before. */
   @property({ attribute: false }) masterKey = "";
@@ -501,8 +502,9 @@ export class SetupRestoreCheck extends LitElement {
       </fieldset>`;
   }
 
-  /** The file's own backup location, when the box reports it as newer than the file. */
   get #liveBackup(): RecoveryBackupPreview["liveLocation"] {
+    if (this.source === "cloud" && this.newerCloudCopyAt)
+      return { writtenAt: this.newerCloudCopyAt };
     return this.source === "file" ? this.preview?.liveLocation : undefined;
   }
 
@@ -514,7 +516,11 @@ export class SetupRestoreCheck extends LitElement {
     const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;
     if (this.#liveBackup === undefined || questioned) return answer;
     if (answer && !this.answeredSince) return answer;
-    return t(this.fromStorage ? "restore.review.newer_live_copy" : "restore.review.live_newer");
+    return t(
+      this.fromStorage || this.source === "cloud"
+        ? "restore.review.newer_live_copy"
+        : "restore.review.live_newer",
+    );
   }
 
   #facts(preview: RecoveryBackupPreview, checkPage: boolean): TemplateResult {
@@ -582,7 +588,9 @@ export class SetupRestoreCheck extends LitElement {
     if (!canRestore(preview)) return this.#cannotRestore(preview);
     if (this.entry) return this.#waiting(preview, this.entry);
     const invalid = this.#invalidCount();
-    const offersLive = this.#liveBackup?.bucket !== undefined;
+    const offersLive =
+      this.#liveBackup?.bucket !== undefined ||
+      (this.source === "cloud" && !!this.newerCloudCopyAt);
     const bottom = bottomMessage(
       this.checkRefusal
         ? this.checkRefusal()

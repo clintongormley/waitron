@@ -124,6 +124,7 @@ export function mountSetupRoutes({
         origin: cloudOrigin,
         environment: config.configuredEnvironment ?? "copy",
         snapshotProtocol: 2,
+        live: seams.stream?.cloud,
         target: () => (cloudRecoveryTarget ??= currentBackupVerificationTarget()),
       })
     : undefined;

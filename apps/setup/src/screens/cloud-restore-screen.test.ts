@@ -204,6 +204,42 @@ describe("Cloud restore screen", () => {
     expect(el.shadowRoot!.activeElement).toBe(rows()[5]!.querySelector("input"));
     expect(q(el, "[data-test=show-more]")).toBeNull();
   });
+  it("reviews the newer continuous copy under the same approval without carrying over the ticks", async () => {
+    const view = approvedView();
+    const newer = {
+      ...view.point,
+      id: "b".repeat(64),
+      kind: "continuous" as const,
+      capturedAt: "2026-09-25T10:00:00.000Z",
+    };
+    const { el, sent, previewCloudRestore } = await mountApproved({
+      view: { ...view, points: [newer, view.point] },
+    });
+    await reviewed(el);
+    expect(await bottomOf(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
+    expect(checkOf(el)!.shadowRoot!.querySelector("time.whole")?.getAttribute("datetime")).toBe(
+      newer.capturedAt,
+    );
+    checkOf(el)!.shadowRoot!.querySelector<HTMLInputElement>("#restore-before-newer")!.click();
+    inCheck(el, "use-live")!.click();
+    expect(sent).toEqual([{ action: "select", pointId: newer.id }]);
+    await pageBefore(el);
+    previewCloudRestore.mockResolvedValueOnce({
+      ...RESTORABLE_PREVIEW,
+      locationWrittenAt: newer.capturedAt,
+    });
+    el.view = { ...el.view!, point: newer };
+    await checkShown(el);
+    expect(previewCloudRestore.mock.calls).toEqual([
+      [view.point.id, KEY],
+      [newer.id, KEY],
+    ]);
+    expect(checkOf(el)!.shadowRoot!.querySelector("time")?.getAttribute("datetime")).toBe(
+      newer.capturedAt,
+    );
+    expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(inCheck(el, "use-live")).toBeNull();
+  });
   it("returns keyboard focus to the radio after a choice is confirmed", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
@@ -555,6 +591,18 @@ describe("Cloud restore screen", () => {
     await back.el.updateComplete;
     expect(await bottomOf(back.el)).toBe(line);
     expect(timesShown(back.el, line)).toBe(1);
+  });
+  it.each([
+    [
+      "restore.stream_disk_full",
+      "The box does not have enough free space to restore this backup, or could not measure its free space.",
+    ],
+    ["restore.stream_source_live", "The continuous copy changed too recently to restore it."],
+  ])("says why Cloud could not review the copy for %s", async (code, message) => {
+    const { el, previewCloudRestore } = await mountApproved();
+    previewCloudRestore.mockRejectedValueOnce({ code });
+    review(el)!.click();
+    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(message));
   });
   it("a refused Review shows its line above Review backup, and a refused key its line under the field", async () => {
     const { el, previewCloudRestore } = await mountApproved();
