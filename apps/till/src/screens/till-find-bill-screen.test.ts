@@ -201,6 +201,17 @@ it("formats the sale and open bill in the venue time zone even on another browse
   expect(words(row(el, "debt"))).toContain("23:30");
   expect(words(row(el, "debt"))).toContain("Left without paying");
 });
+it("names the table once on an unpaid bill with no guest", async () => {
+  const bill = { ...departed, partyName: null, label: "T4" };
+  const { el } = await mount(
+    findBillApi(async () =>
+      json(listPage([{ transactionId: "debt", issuedAt: bill.openedAt, bill }], 1)),
+    ),
+  );
+  await ready(el);
+  expect(words(row(el, "debt").querySelector(".place"))).toBe("T4");
+});
+
 it("writes a sale and refund in the venue's 24-hour time in English", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T21:30:00Z"));
