@@ -75,9 +75,9 @@ const EMAIL = {
   ...{ server: "smtp.example.test", port: 465, encryption: "tls" },
   ...{ user: "till", password: "mail-SECRET-word", from: "owner@example.test" },
 };
-/** What the page shows of practice, and sends back with the press. */
+/** What the page shows of practice. */
 const SHOWN = { legalName: venue.legalName, taxId: venue.taxId };
-const DETAILS = { shown: SHOWN, venue, aeatCert: CERTIFICATE, email: EMAIL };
+const DETAILS = { aeatCert: CERTIFICATE, email: EMAIL };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
@@ -240,8 +240,6 @@ it("says how far a run is, and how long it still waits when asked", LONG, async 
 
 it("refuses who may not press and wrong details, and practice sells on", LONG, async () => {
   await served(async (app) => {
-    const { postalCode, ...without } = venue;
-    const invalid = "setup.request_invalid";
     const people: [string, object][] = [
       ["", refused(401, "management_session.required")],
       [waiter, refused(403, "authorization.not_permitted", { permission: "system.manage" })],
@@ -250,16 +248,10 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
     ];
     for (const [cookie, answer] of people)
       expect(await box.answer(PATH, pressed(cookie))).toEqual(answer);
-    const wrong: [object, string, string][] = [
-      [{ venue: without }, invalid, "postalCode"],
-      [{ venue: { ...venue, postalCode: `0${postalCode.slice(1)}` } }, invalid, "province"],
-      [{ venue: { ...venue, taxpayerDomicile: "Mayor 1" } }, invalid, "taxpayerDomicile"],
-      [{ email: { ...EMAIL, port: 0 } }, "email.settings_invalid", "port"],
-    ];
-    for (const [details, code, field] of wrong)
-      expect(await box.answer(PATH, pressed(owner, { ...DETAILS, ...details }))).toEqual(
-        refused(400, code, { field }),
-      );
+    const wrongEmail = { ...DETAILS, email: { ...EMAIL, port: 0 } };
+    expect(await box.answer(PATH, pressed(owner, wrongEmail))).toEqual(
+      refused(400, "email.settings_invalid", { field: "port" }),
+    );
     const wrongCertificate = { ...DETAILS, aeatCert: { pfxBase64: "bm8=", passphrase: "no" } };
     expect((await box.answer(PATH, pressed(owner, wrongCertificate))).status).toBe(400);
     expect((await read(waiter)).status).toBe(403);
@@ -295,35 +287,19 @@ it("shows the page two of practice's details, and only to who may press", LONG, 
   });
 });
 
-it(
-  "refuses in the answer to the press what the page showed wrongly, and another's certificate",
-  LONG,
-  async () => {
-    const { pfx, passphrase } = makeAuthority().issue({
-      organizationIdentifier: "VATES-B12345674",
-    });
-    const others = { pfxBase64: pfx.toString("base64"), passphrase };
-    const [invalid, changed] = ["setup.request_invalid", { reason: "details_changed" }];
-    const wrong: [object, object][] = [
-      [{ aeatCert: CERTIFICATE }, refused(400, invalid, { field: "shown" })],
-      [{ shown: { legalName: SHOWN.legalName } }, refused(400, invalid, { field: "shown.taxId" })],
-      [{ shown: { ...SHOWN, legalName: "Roble SL" } }, refused(409, "go_live.refused", changed)],
-      [{ shown: { ...SHOWN, taxId: "B12345674" } }, refused(409, "go_live.refused", changed)],
-      [
-        { shown: SHOWN, aeatCert: others },
-        refused(400, "setup.certificate_refused", {
-          ...{ field: "pfxBase64", reason: "other_taxpayer" },
-          ...{ certificateTaxId: "B12345674", taxId: SHOWN.taxId },
-        }),
-      ],
-    ];
-    await served(async () => {
-      for (const [details, answer] of wrong)
-        expect(await box.answer(PATH, pressed(owner, details))).toEqual(answer);
-      expect(await read(owner)).toEqual(IDLE);
-    });
-  },
-);
+it("refuses another taxpayer's certificate in the answer to the press", LONG, async () => {
+  const { pfx, passphrase } = makeAuthority().issue({ organizationIdentifier: "VATES-B12345674" });
+  const others = { pfxBase64: pfx.toString("base64"), passphrase };
+  await served(async () => {
+    expect(await box.answer(PATH, pressed(owner, { aeatCert: others }))).toEqual(
+      refused(400, "setup.certificate_refused", {
+        ...{ field: "pfxBase64", reason: "other_taxpayer" },
+        ...{ certificateTaxId: "B12345674", taxId: SHOWN.taxId },
+      }),
+    );
+    expect(await read(owner)).toEqual(IDLE);
+  });
+});
 
 it(
   "still shows the page while a new start of the day waits, and refuses the press for it",
@@ -336,25 +312,25 @@ it(
     await served(async () => {
       expect(await showing(owner)).toEqual({ status: 200, body: SHOWN });
       const waiting = refused(409, "go_live.refused", { reason: "business_day_waiting" });
-      expect(await box.answer(PATH, pressed(owner, { shown: SHOWN }))).toEqual(waiting);
+      expect(await box.answer(PATH, pressed(owner, {}))).toEqual(waiting);
       expect(await read(owner)).toEqual(IDLE);
     });
   },
 );
 
 it(
-  "makes live with practice's details as they are at the press, not as the page opened",
+  "makes live with practice's details as they are at the press, whatever the press sends",
   LONG,
   async () => {
     const domicile = "Calle Menor 2, 28013 Madrid, Madrid";
     await served(async () => {
-      const { body: shown } = await showing(owner);
       const change = { taxpayerDomicile: domicile, expected: venue.taxpayerDomicile };
       const headers = { cookie: owner, ...JSON_TYPE };
       const put = { method: "PUT", headers, body: JSON.stringify(change) };
       const path = "/management-api/venue-details/registered-address";
       expect(await box.ask(path, put)).toBe(200);
-      const details = { shown, aeatCert: CERTIFICATE };
+      const other = { legalName: "Roble SL", taxId: "B12345674" };
+      const details = { shown: other, venue: { ...venue, ...other }, aeatCert: CERTIFICATE };
       expect((await box.answer(PATH, pressed(owner, details))).status).toBe(202);
       await ended("saved");
     });

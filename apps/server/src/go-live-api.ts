@@ -10,14 +10,13 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
-import { refuseGoLive } from "./go-live-refused.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
 import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
-import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
+import { asObject, invalidRequest } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
 
@@ -35,19 +34,14 @@ const run = createErrorBoundary(
   "go_live.failed",
 );
 
-/** Business details, a certificate or a mail server left out are the ones practice has saved. */
+/** A certificate or a mail server left out are the ones practice has saved. */
 async function parseDetails(
   raw: unknown,
   look: ServerGoLive["look"],
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
-  const { shown: sent, venue: typed, aeatCert, email } = asObject(raw, "body");
-  const shown = asObject(sent, "shown");
-  const legalName = asString(shown.legalName, "shown.legalName");
-  const taxId = asString(shown.taxId, "shown.taxId");
+  const { aeatCert, email } = asObject(raw, "body");
   const before = await look();
-  if (legalName !== before.venue.legalName || taxId !== before.venue.taxId)
-    refuseGoLive("details_changed");
-  const venue = parseVenueDetails(typed === undefined ? before.venue : typed);
+  const venue = parseVenueDetails(before.venue);
   const { provisioningSecret } = checkVenueDetails(venue, "live");
   if (aeatCert !== undefined) {
     if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
