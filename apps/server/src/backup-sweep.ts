@@ -119,7 +119,8 @@ export interface BackupSweepDeps {
   /** A destination's upload stored, reported at once, before its pruning runs; like
    * `onDestinationResult`, it can arrive from a run already stopped. That destination's later
    * `onDestinationResult` carries the pruning's outcome. */
-  onUploaded?: (id: string, capturedAt: string) => void | Promise<void>;
+  onUploaded?: (id: string) => void;
+  onConfirmed?: (id: string, capturedAt: string) => Promise<void>;
   /** How long one destination's upload and its pruning may run, together. */
   destinationTimeoutMs: number;
   onScheduled?: (at: number | null) => void;
@@ -446,7 +447,8 @@ async function stageBackup(
               onUploadTimeout === undefined ? call : { ...call, onUploadTimeout },
             );
             stored = true;
-            await deps.onUploaded?.(backend.id, stamp.toISOString());
+            deps.onUploaded?.(backend.id);
+            if (!check) await deps.onConfirmed?.(backend.id, stamp.toISOString());
             if (deps.outcomes)
               recordBackupOutcome(deps.outcomes, backend.id, true, stamp.toISOString());
             if (!check)
@@ -490,10 +492,12 @@ async function stageBackup(
       }),
     );
     if (check && savedDigest) {
-      return () => {
+      return async () => {
         const failed = uploads.find((upload) => upload.status === "rejected");
         if (failed !== undefined) throw failed.reason;
-        return check({ backends: deps.backends, key, ...savedDigest, plaintextBytes }, deps.signal);
+        await check({ backends: deps.backends, key, ...savedDigest, plaintextBytes }, deps.signal);
+        for (const backend of deps.backends)
+          await deps.onConfirmed?.(backend.id, stamp.toISOString());
       };
     }
     if (!deps.cloud || deps.signal.aborted) return;

@@ -372,8 +372,10 @@ export class BackupSupervisor {
           // still report a store under the OLD key during that wait.
           if (!controller.signal.aborted) this.#recordResult(result);
         },
-        onUploaded: async (id, capturedAt) => {
+        onUploaded: (id) => {
           if (!controller.signal.aborted) this.#recordUpload(id);
+        },
+        onConfirmed: async (id, capturedAt) => {
           if (cfg.destinations.some((d) => d.id === id && d.kind === "s3"))
             await saveBackupConfirmation(this.#deps.stateDir, capturedAt, this.#deps.log);
         },

@@ -243,9 +243,9 @@ describe("runOnce (fan-out)", () => {
       await put(key, file);
       now.mockReturnValue(new Date("2026-09-05T00:02:00Z"));
     });
-    const onUploaded = vi.fn();
-    await runOnce({ ...deps([new FakeBackend("failed", true), stored]), onUploaded, now });
-    expect(onUploaded.mock.calls).toEqual([["stored", "2026-09-04T23:58:00.000Z"]]);
+    const onConfirmed = vi.fn();
+    await runOnce({ ...deps([new FakeBackend("failed", true), stored]), onConfirmed, now });
+    expect(onConfirmed.mock.calls).toEqual([["stored", "2026-09-04T23:58:00.000Z"]]);
   });
 
   it("encrypts the archive once and fans the SAME ciphertext to every backend", async () => {

@@ -416,6 +416,24 @@ describe("multi-destination shutdown", () => {
     },
   };
 
+  it("confirms a checked outside backup only after readback succeeds", async () => {
+    const { sup, backends, stateDir } = await shutdownSupervisor(
+      [await makeDestDir(), await makeDestDir()],
+      undefined,
+      outside,
+    );
+    try {
+      vi.spyOn(backends[1]!, "getFile").mockRejectedValueOnce(new Error("unreadable"));
+      const run = () => sup.runForShutdown(new AbortController().signal, null);
+      await expect(run()).rejects.toThrow("unreadable");
+      expect(await savedBackupConfirmation(stateDir)).toBeNull();
+      await run();
+      expect(await savedBackupConfirmation(stateDir)).toEqual(expect.any(String));
+    } finally {
+      await sup.stop();
+    }
+  });
+
   it("remembers only a successful outside capture when the local copy keeps working", async () => {
     const { sup, backends, stateDir } = await shutdownSupervisor(
       [await makeDestDir(), await makeDestDir()],
