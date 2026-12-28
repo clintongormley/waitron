@@ -469,8 +469,9 @@ it.each([false, true])(
 
 it.each([
   [1, "1 invoice record on this box has"],
+  [12, "12 invoice records on this box have"],
   [1250, "1,250 invoice records on this box have"],
-] as const)("shows %i unsent records on entry and Back only", async (count, phrase) => {
+] as const)("shows %i unsent records on entry, Spare and Back", async (count, phrase) => {
   const { el, requests } = await stopped(
     true,
     "restore.successor_unconfirmed",
@@ -481,7 +482,13 @@ it.each([
   expect(shown(el)).toContain(phrase);
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(shown(el)).not.toContain(phrase);
+  expect(q(el, "spare")!.textContent).toContain(
+    phrase +
+      " not been sent to the tax agency. A spare will not send " +
+      (count === 1 ? "it" : "them") +
+      ". The old files stay on this box if there is room.",
+  );
+  expect(q(el, "main")!.textContent).not.toContain(phrase);
   await click(el, "back");
   expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
   expect(shown(el)).toContain(phrase);
@@ -496,11 +503,20 @@ it.each([
 ] as const)(
   "identifies readable sales (%s) without an unreliable or empty count (%s)",
   async (salesReadable, count, title) => {
-    const { el } = await stopped(true, undefined, undefined, count, salesReadable);
+    const { el } = await stopped(
+      true,
+      "restore.successor_unconfirmed",
+      undefined,
+      count,
+      salesReadable,
+    );
     const heading = el.shadowRoot!.querySelector("h1")!;
     expect(heading.textContent!.trim()).toBe(title);
     expect(shown(el)).not.toContain("invoice record");
     expect(el.shadowRoot!.activeElement).toBe(heading);
+    await click(el, "recover-backup");
+    await expect.poll(() => q(el, "spare")).not.toBeNull();
+    expect(q(el, "spare")!.textContent!.trim()).toBe("");
   },
 );
 

@@ -121,7 +121,7 @@ When you restore from a USB stick or drive, keep this page open while the box co
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 
-Then choose **Review backup**. If asked, choose **Set up this box as the main…** only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If the page says a box was still running, check again which box is running before you choose.
+Then choose **Review backup**. If asked, choose **Set up this box as the main Waitron server** only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If the page says a box was still running, check again which box is running before you choose.
 
 The page shows the backup's venue, business, when it was made and
 its **Mode**, **Live** or **Preparation or demo**; **More about this backup** shows the rest.

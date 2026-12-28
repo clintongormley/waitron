@@ -568,6 +568,21 @@ it.each(["file", "live", "expired"] as const)(
     await expect.poll(() => locationScreen(app) !== form).toBe(true);
     await expect.poll(() => shown(app)).toBe("restore-bucket");
     let returned = await locationCheck(app, true);
+    const previous = locationScreen(app);
+    (kind === "file" ? api.restore : api.restoreFromBucket).mockRejectedValueOnce({
+      ...LIVE_REFUSAL,
+      params: { lastChangeAt: "2026-12-12T20:14:00.001Z" },
+    });
+    await userEvent.click(inside(returned, "restore")!);
+    await expect.poll(() => locationScreen(app) !== previous).toBe(true);
+    await expect.poll(() => checkOn(locationScreen(app))).not.toBeNull();
+    returned = checkOn(locationScreen(app))!;
+    await expect.poll(() => redLine(returned)).toBe("The other box is still running.");
+    await userEvent.click(inside(returned, "main")!);
+    expect(await redLine(returned)).toBe(
+      kind === "file" ? "The continuous copy is newer than this backup." : "",
+    );
+    expect(ticks(returned)).toEqual([true, true]);
     if (kind === "file") {
       expect(api.discardStagedRecovery).not.toHaveBeenCalled();
       const before = locationScreen(app);

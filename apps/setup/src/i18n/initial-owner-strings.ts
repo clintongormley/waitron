@@ -7,6 +7,8 @@ export const initialOwnerStrings = {
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
     didNotStart: "Waitron did not start",
     restaurantClosed: "Waitron cannot open this restaurant's data",
+    spareOne: "A spare will not send it. The old files stay on this box if there is room.",
+    spareMany: "A spare will not send them. The old files stay on this box if there is room.",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
     salesWarning: "Sales made after the last backup may be lost.",
@@ -99,6 +101,10 @@ export const initialOwnerStrings = {
       "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
     didNotStart: "Waitron no ha arrancado",
     restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
+    spareOne:
+      "Un servidor de reserva no lo enviará. Los archivos antiguos se conservan en este servidor si hay espacio.",
+    spareMany:
+      "Un servidor de reserva no los enviará. Los archivos antiguos se conservan en este servidor si hay espacio.",
     unsentOne:
       "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
     unsentMany:
@@ -197,6 +203,10 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
   didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
+  spareOne:
+    "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en aquest servidor si hi ha espai.",
+  spareMany:
+    "Un servidor de reserva no els enviarà. Els fitxers antics es conserven en aquest servidor si hi ha espai.",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
@@ -288,6 +298,10 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 export const initialOwnerValencia = {
   didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
+  spareOne:
+    "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en este servidor si hi ha espai.",
+  spareMany:
+    "Un servidor de reserva no els enviarà. Els fitxers antics es conserven en este servidor si hi ha espai.",
   unsentOne:
     "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
@@ -353,6 +367,10 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
   didNotStart: "Waitron non se iniciou",
   restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
+  spareOne:
+    "Un servidor de reserva non o enviará. Os ficheiros antigos consérvanse neste servidor se hai espazo.",
+  spareMany:
+    "Un servidor de reserva non os enviará. Os ficheiros antigos consérvanse neste servidor se hai espazo.",
   unsentOne: "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
   unsentMany:
     "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
@@ -458,6 +476,10 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
   didNotStart: "Waitron ez da abiarazi",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
+  spareOne:
+    "Ordezko zerbitzari batek ez du bidaliko. Fitxategi zaharrak zerbitzari honetan gordetzen dira, lekurik badago.",
+  spareMany:
+    "Ordezko zerbitzari batek ez ditu bidaliko. Fitxategi zaharrak zerbitzari honetan gordetzen dira, lekurik badago.",
   unsentOne:
     "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
   unsentMany:

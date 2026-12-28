@@ -40,7 +40,12 @@ import type { RecoveryEntryField } from "./recovery-entry.js";
 import "./recovery-copy.js";
 import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
-import { changedWrite, oldBoxLiveAnswer, type OldBoxLive } from "../restore-refusal.js";
+import {
+  changedWrite,
+  oldBoxLiveAnswer,
+  stillRunning,
+  type OldBoxLive,
+} from "../restore-refusal.js";
 import { currentLocale, format, invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -318,7 +323,8 @@ export class SetupRestoreBucketScreen extends LitElement {
   get #reviewsAgain(): boolean {
     return (
       this.request?.selectedSourceId === undefined ||
-      (this.#sendAsksOldBox && this.errorMessage === undefined) ||
+      (this.#sendAsksOldBox &&
+        (this.errorMessage === undefined || this.refusal === stillRunning)) ||
       this.successorRefused ||
       this.invalidField === "recoveryOperation" ||
       this.invalidField === "nodeRecoverySecret"

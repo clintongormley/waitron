@@ -189,10 +189,10 @@ export class SetupRecovery {
         : "";
     const count =
       sales && unsent && unsent > 0
-        ? html`<p>
-            ${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}
-          </p>`
-        : nothing;
+        ? unsent === 1
+          ? words.unsentOne
+          : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))
+        : undefined;
     if (sales && !offline && !full && !waiting) {
       if (this.successor !== undefined)
         return html`<section data-test="screen-first-owner">
@@ -207,11 +207,13 @@ export class SetupRecovery {
               update();
               void focus("recovery-title");
             },
+            undefined,
+            count && count + " " + (unsent === 1 ? words.spareOne : words.spareMany),
           )}
         </section>`;
       return html`<section data-test="screen-first-owner">
         <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
-        ${count} ${formMessage(error)}
+        ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"
@@ -285,6 +287,7 @@ export function mainOrSpare(
   choose: (answer: "spare" | "main") => void,
   back: () => void,
   liveSince?: string,
+  spareWarning?: string,
 ) {
   const words = initialOwnerWords(currentLocale());
   return html`
@@ -295,11 +298,9 @@ export function mainOrSpare(
     <p>${words.onlyOne}</p>
     <p>${words.eitherOr}</p>
     <div class="recovery-choices" ?inert=${sending}>
-      <wt-choice-row
-        data-test="spare"
-        heading=${words.addSpare}
-        @click=${() => choose("spare")}
-      ></wt-choice-row>
+      <wt-choice-row data-test="spare" heading=${words.addSpare} @click=${() => choose("spare")}
+        >${spareWarning}</wt-choice-row
+      >
       <wt-choice-row
         data-test="main"
         heading=${words.beMain}

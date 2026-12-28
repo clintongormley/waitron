@@ -2047,9 +2047,11 @@ sentence or the heading, so a screen reader would read it twice. It looks the sa
 version. A group that needs a title of its own still uses a fieldset and legend around
 `tickListRows`.
 
-Use `mainOrSpare(successor, sending, error, choose, back, liveSince)` from setup’s
+Use `mainOrSpare(successor, sending, error, choose, back, liveSince, spareWarning)` from setup’s
 `screens/setup-recovery.ts` before confirming a restore. Pass the full replacement ID
-or `null`, and the last write time if the box supplied one. The caller focuses the heading
+or `null`, and the last write time if the box supplied one. On the stopped restaurant’s page,
+pass `spareWarning` only when the box could read its own sales and counted unsent invoice
+records. It appears under **Add this box as a spare**. The caller focuses the heading
 and handles `"main"`, `"spare"` and Back. Main lets the person review the two statements.
 Spare takes them to the join page if they agree to discard any unsaved changes.
 
