@@ -539,6 +539,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           departmentTakings: close.departmentTakings,
           counts: close.counts,
           topSellers,
+          fromOldBox: close.fromOldBox,
         };
       });
       if (typeof result === "string") {
