@@ -771,6 +771,42 @@ it("sends a colour-only edit through the real period client and closes before a 
   await expect.poll(() => location.pathname).toBe("/periods");
 });
 
+it("cannot start a period for another department when the open one is inactive", async () => {
+  const el = await mount();
+  el.departmentId = "deli";
+  await el.updateComplete;
+  expect(table(el)!.rows).toEqual([]);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]")!
+      .disabled,
+  ).toBe(true);
+});
+
+it("lists and creates periods only in the open department", async () => {
+  const writes: string[] = [];
+  const el = await mount((async (path, method) => {
+    if (method === "GET") return twoDepartments();
+    writes.push(path);
+    return { id: "p9" };
+  }) as DashboardRequest);
+  el.departmentId = "bar";
+  await el.updateComplete;
+  expect(
+    table(el)!
+      .rows.filter((row) => row.kind === "period")
+      .map((row) => row.name),
+  ).toEqual(["All day"]);
+  const dialog = await edit(el);
+  expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
+  await change(dialog, "name", "Dinner");
+  await change(dialog, "menuId", "lunch");
+  submit(dialog);
+  await expect
+    .poll(() => writes)
+    .toEqual(["/management-api/venue-service/departments/bar/menu-periods"]);
+  await expect.poll(() => dialogOf(el)).toBeNull();
+});
+
 it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
   const writes: unknown[] = [];
   const el = await mount((async (path, method, body) => {

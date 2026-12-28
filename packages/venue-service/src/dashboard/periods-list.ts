@@ -92,6 +92,12 @@ export class PeriodsList extends LitElement {
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) draftParent?: object;
+  @property() departmentId?: string;
+  private get activeDepartments() {
+    return (this.model?.departments ?? []).filter(
+      (d) => d.active && (this.departmentId === undefined || d.id === this.departmentId),
+    );
+  }
   @state() private model?: OpeningHoursModel;
   @state() private painted?: Map<string, PaintedIn>;
   @state() private readError?: { error: unknown };
@@ -155,11 +161,12 @@ export class PeriodsList extends LitElement {
     const id = this.url.read("period") ?? (this.url.read("view") === "new" ? "new" : null);
     if (!this.model || (id !== null && id === this.closingPeriod)) return;
     this.closingPeriod = undefined;
-    const department = this.model.departments.find(
-      (d) => d.active && d.periods.some((p) => p.id === id),
+    const department = this.activeDepartments.find((d) =>
+      id === "new" ? d.id === this.departmentId : d.periods.some((p) => p.id === id),
     );
     const period = department?.periods.find((p) => p.id === id);
-    if (id !== null && (this.readOnly || (id !== "new" && !period))) {
+    const missing = id === "new" ? this.departmentId !== undefined && !department : !period;
+    if (id !== null && (this.readOnly || missing)) {
       this.periods.dismiss();
       this.showList();
       if (id === "new") this.navigate(null, true);
@@ -499,22 +506,20 @@ export class PeriodsList extends LitElement {
     const model = this.model;
     const failure = this.#failure();
     const season = this.currentSeason();
-    const groups = (model?.departments ?? [])
-      .filter((department) => department.active)
-      .map((department) => {
-        const week = seasonWeek(department.seasonWeeks, season?.id ?? "");
-        return {
-          department,
-          periods: department.periods.map((period): ListedPeriod => ({
-            ...period,
-            kind: "period",
-            departmentId: department.id,
-            zones: department.zones,
-            hours: periodHours(week, period.id),
-            running: model?.clockReadable === true && department.runningPeriodId === period.id,
-          })),
-        };
-      });
+    const groups = this.activeDepartments.map((department) => {
+      const week = seasonWeek(department.seasonWeeks, season?.id ?? "");
+      return {
+        department,
+        periods: department.periods.map((period): ListedPeriod => ({
+          ...period,
+          kind: "period",
+          departmentId: department.id,
+          zones: department.zones,
+          hours: periodHours(week, period.id),
+          running: model?.clockReadable === true && department.runningPeriodId === period.id,
+        })),
+      };
+    });
     const deletion = model && !this.readOnly ? this.renderDeletion(groups, season?.name) : nothing;
     const panelInWindow = deletion !== nothing && !!this.deleting?.readError;
     const inTable = this.address === null && groups.length === 0 && this.readError !== undefined;
@@ -629,7 +634,7 @@ export class PeriodsList extends LitElement {
             ? nothing
             : html`<wt-button
                 data-test="add-period"
-                ?disabled=${!model}
+                ?disabled=${!model || (this.departmentId !== undefined && !groups.length)}
                 @click=${() => this.model && !this.deleting && this.navigate("new")}
                 >${t("period.add_button")}</wt-button
               >`
@@ -696,7 +701,7 @@ export class PeriodsList extends LitElement {
   private followDeletion() {
     const deletion = this.deleting;
     if (!deletion) return;
-    const period = this.model!.departments.filter(({ active }) => active)
+    const period = this.activeDepartments
       .flatMap(({ periods }) => periods)
       .find(({ id }) => id === deletion.period.id);
     if (!period) {
