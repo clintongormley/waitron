@@ -332,6 +332,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "Not carried: recovery progress belongs to each box",
   },
   {
+    item: "start-reports.json",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Not carried: each box reports its own failed starts",
+  },
+  {
     item: "module-records/",
     where: "state",
     class: "source-only",

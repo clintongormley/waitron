@@ -207,7 +207,7 @@ it("moves every entry of the state folder but those that stay", async () => {
   const stay = [
     ...["secrets.env", "tls", "disk-root", "spare-space", "spare-space.released", "recovery.json"],
     ...["recovery.lock", "stop-mark.json", "logs", "records", "scratch", "venue", "go-live"],
-    ...["environment-recovery-move.json", "replaced-reset.json"],
+    ...["environment-recovery-move.json", "replaced-reset.json", "start-reports.json"],
   ];
   const cameIn = ["trading.env", "backup.env", "module-records"];
   expect((await fs.readdir(stateDir)).sort()).toEqual([...stay, ...cameIn].sort());

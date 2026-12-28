@@ -49,6 +49,10 @@ async function fixture() {
   };
 }
 
+async function copyIn(dir: string): Promise<unknown> {
+  return JSON.parse(await readFile(join(dir, CLOUD_ERROR_REPORTS_FILE), "utf8")).enabled;
+}
+
 async function incident(minute: number, overrides: Partial<typeof incidents.$inferInsert> = {}) {
   const detectedAt = `${day}T00:${String(minute).padStart(2, "0")}:00.000Z`;
   await suite.db.insert(incidents).values({
@@ -133,11 +137,45 @@ it("does not resend errors from an off period when restored with reporting on", 
   expect(replacement.sendErrorReport).toHaveBeenCalledOnce();
 });
 
+it("copies the choice when it changes and on the next pass where the copy differs", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  await sender.run(signal());
+  expect(await copyIn(f.dir)).toBe(true);
+  await sender.setEnabled(false);
+  expect(await copyIn(f.dir)).toBe(false);
+  await rm(join(f.dir, CLOUD_ERROR_REPORTS_FILE));
+  await sender.run(signal());
+  expect(await copyIn(f.dir)).toBe(false);
+  await sender.setEnabled(true);
+  expect(await copyIn(f.dir)).toBe(true);
+
+  const file = join(f.dir, CLOUD_ERROR_REPORTS_FILE);
+  const older = JSON.parse(await readFile(file, "utf8"));
+  delete older.enabled;
+  await writeFile(file, JSON.stringify(older));
+  await sender.run(signal());
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...older, enabled: true });
+});
+
+it("never copies a choice the database refused", async () => {
+  const f = await fixture();
+  const sender = f.reports();
+  await sender.setEnabled(false);
+  await suite.db.execute(sql`
+    create temp trigger refuse_choice before update on settings begin select raise(abort, 'no'); end
+  `);
+  onTestFinished(async () => {
+    await suite.db.execute(sql`drop trigger refuse_choice`);
+  });
+  await expect(sender.setEnabled(true)).rejects.toThrow();
+  expect(await copyIn(f.dir)).toBe(false);
+});
+
 it("uses the restored choice and keeps only the queue on the box", async () => {
   const box = await fixture();
   await box.reports().setEnabled(true);
-  const local = JSON.parse(await readFile(join(box.dir, CLOUD_ERROR_REPORTS_FILE), "utf8"));
-  expect(local).not.toHaveProperty("enabled");
+  expect(await copyIn(box.dir)).toBe(true);
   const other = (await fixture()).reports();
   await other.setEnabled(false);
   await box.replaceDatabaseFile();
@@ -145,6 +183,7 @@ it("uses the restored choice and keeps only the queue on the box", async () => {
   await incident(1);
   await box.reports().run(signal());
   expect(box.sendErrorReport).not.toHaveBeenCalled();
+  expect(await copyIn(box.dir)).toBe(false);
   await other.setEnabled(true);
   await box.replaceDatabaseFile();
   expect(await box.reports().enabled()).toBe(true);
