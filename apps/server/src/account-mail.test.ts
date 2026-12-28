@@ -176,8 +176,31 @@ describe("account mail owner", () => {
       );
     },
   );
-  it.each(["invitation", "password_reset", "pin_recovery"] as const)(
-    "sends a usable %s through Cloud instead of capture",
+  it.each(["pending", "missing origin"])("skips sign_in mail for %s", async (reason) => {
+    if (reason === "pending") {
+      await queue("sign_in");
+      await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
+    } else {
+      await withTransaction(suite.db, (tx) =>
+        queueAccountMail(tx, { personId, purpose: "sign_in", now: time }),
+      );
+    }
+    await runMailPass(deps);
+    expect(messages).toEqual([]);
+    expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
+  });
+
+  it("sends a sign_in code by venue mail with the outside address and warning", async () => {
+    await queue("sign_in");
+    await runMailPass(deps);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("https://entry.test:8443");
+    expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.en.loginWarning);
+    expect(messages[0]).toMatch(/\b\d{6}\b/);
+  });
+
+  it.each(["invitation", "password_reset", "pin_recovery", "sign_in"] as const)(
+    "sends a %s through Cloud instead of capture",
     async (purpose) => {
       if (purpose === "invitation")
         await suite.db.run(sql`update persons set status='pending' where id=${personId}`);
@@ -187,6 +210,7 @@ describe("account mail owner", () => {
       const authority = {
         id: randomUUID(),
         revision: 1,
+        ...(purpose === "sign_in" ? { signInCode: true } : {}),
         enabled: true,
         expiresAt: new Date(time.getTime() + 3600000).toISOString(),
       };
@@ -213,11 +237,16 @@ describe("account mail owner", () => {
       expect(submitted).toEqual({
         class: purpose === "invitation" ? "invitation" : "password_reset",
         ...(purpose === "pin_recovery" ? { purpose } : {}),
+        ...(purpose === "sign_in" ? { purpose, dashboardOrigin: "https://entry.test:8443" } : {}),
         recipient: "person@example.test",
         displayName: "Recipient",
         locale: "en-GB",
         timeZone: "Europe/Madrid",
-        code: expect.stringMatching(/^\d{6}$/),
+        code: expect.stringMatching(
+          purpose === "password_reset"
+            ? /^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/
+            : /^\d{6}$/,
+        ),
         expiresAt:
           purpose === "invitation" ? "2026-11-10T12:00:00.000Z" : "2026-11-09T12:10:00.000Z",
       });
@@ -225,6 +254,13 @@ describe("account mail owner", () => {
         "sent",
       );
       expect(mailWithoutIds()).not.toContain(submitted!.code);
+      if (purpose === "sign_in") {
+        expect(suite.db.get(sql`select purpose, expires_at from account_actions`)).toEqual({
+          purpose: "sign_in",
+          expires_at: "2026-11-09T12:10:00.000Z",
+        });
+        return;
+      }
       expect(
         await withTransaction(suite.db, async (tx) => {
           if (purpose === "pin_recovery") {
@@ -336,9 +372,9 @@ describe("account mail owner", () => {
       enabled: true,
       expiresAt: new Date(time.getTime() + 3600000).toISOString(),
     });
-    vi.mocked(randomInt)
-      .mockImplementationOnce(() => 123456)
-      .mockImplementationOnce(() => 654321);
+    for (const index of [0, 30])
+      for (let i = 0; i < 12; i++) vi.mocked(randomInt).mockImplementationOnce(() => index);
+
     const ids: string[] = [];
     const codes: Array<string | undefined> = [];
     deps.sendCloudEmail = async (_g, id, payload) => {
@@ -358,7 +394,7 @@ describe("account mail owner", () => {
     await runMailPass(deps);
     expect(ids).toHaveLength(2);
     expect(ids[0]).not.toBe(ids[1]);
-    expect(codes).toEqual(["123456", "654321"]);
+    expect(codes).toEqual(["2222-2222-2222", "ZZZZ-ZZZZ-ZZZZ"]);
     expect(suite.db.get(sql`select status from outgoing_mail`)).toMatchObject({ status: "sent" });
     if (side === "outside") {
       time = new Date(time.getTime() + 60000);
@@ -366,7 +402,12 @@ describe("account mail owner", () => {
       await runMailPass(deps);
       expect(codes).toHaveLength(2);
       expect(
-        await checkTemporaryPassword(suite.db, { email, code: "654321", keyRing, now: time }),
+        await checkTemporaryPassword(suite.db, {
+          email,
+          code: "ZZZZ-ZZZZ-ZZZZ",
+          keyRing,
+          now: time,
+        }),
       ).toBe("password_reset");
     }
     expect(connections).toEqual([]);
@@ -457,8 +498,8 @@ describe("account mail owner", () => {
     time = new Date("2026-11-09T12:05:00.000Z");
     await runMailPass(deps);
     expect(connections).toEqual(["smtp://mail.test"]);
-    const code = /^Temporary password: ([0-9]{6})$/m.exec(messages[0]!)?.[1];
-    expect(code).toEqual(expect.stringMatching(/^[0-9]{6}$/));
+    const code = /^Temporary password: (\S+)$/m.exec(messages[0]!)?.[1];
+    expect(code).toEqual(expect.stringMatching(/^[2-9A-HJKMNP-Z]{4}(?:-[2-9A-HJKMNP-Z]{4}){2}$/));
     expect(messages[0]).not.toContain("/account?");
     expect(
       await withTransaction(suite.db, (tx) =>

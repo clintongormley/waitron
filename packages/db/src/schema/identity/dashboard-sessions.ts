@@ -1,7 +1,17 @@
 import { persons } from "./persons.js";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { enumCheck, enumText, id, label, newId, nowIso, table, tsString } from "../columns.js";
+import {
+  flag,
+  enumCheck,
+  enumText,
+  id,
+  label,
+  newId,
+  nowIso,
+  table,
+  tsString,
+} from "../columns.js";
 
 export const dashboardSessions = table(
   "dashboard_sessions",
@@ -13,6 +23,7 @@ export const dashboardSessions = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     lastSeenAt: tsString("last_seen_at").notNull().$defaultFn(nowIso),
     endedAt: tsString("ended_at"),
+    resetPasskeyOffer: flag("reset_passkey_offer").notNull().default(false),
     provedAt: tsString("proved_at"),
     proofMethod: enumText("proof_method", ["password", "passkey", "recovery-code"]),
   },

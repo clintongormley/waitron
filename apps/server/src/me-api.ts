@@ -432,8 +432,8 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       await asStaff(async (tx) => {
-        const { personId } = await resolveManagementSession(tx, sessionId);
-        await markPasskeyOffered(tx, { personId });
+        const { personId, sessionRowId } = await resolveManagementSession(tx, sessionId);
+        await markPasskeyOffered(tx, { personId, sessionRowId });
       });
       return c.body(null, 204);
     }),

@@ -5,14 +5,18 @@ import {
   readHeldSetupAdmin,
   type CloudSignInState,
 } from "./cloud-sign-in.js";
-import { rememberPaidEmailConfiguration } from "./cloud-email.js";
+import { rememberEmailConfiguration } from "./cloud-email.js";
 import type { BillingRefusal } from "./cloud-billing.js";
 import { createCloudClientServices } from "./cloud-client-services.js";
 import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import { isCloudDemo, projectCloudConnection } from "./cloud-connection-status.js";
+import {
+  isCloudDemo,
+  projectCloudConnection,
+  type CloudConnectionStatus,
+} from "./cloud-connection-status.js";
 import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
@@ -25,7 +29,6 @@ import {
   installationClient,
   pendingRequest,
   readCloudInstallation,
-  type CloudInstallationStatus,
   type CloudObservation,
 } from "./cloud-installation.js";
 import {
@@ -55,21 +58,7 @@ import type {
 import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
 export { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-origin.js";
 
-export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
-  remoteAccessEnabled?: boolean;
-  sameTabSignIn?: true;
-  demo?: true;
-  configured?: false;
-  remoteAccessPlanRequired?: true;
-  /** This connection takes over from the preparation box, and waits only for its last press. */
-  replacesPreparation?: true;
-  state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
-  code: string;
-  installation?: CloudInstallationStatus;
-  openCloudUrl?: string;
-  signupUrl?: string;
-  accountUrl?: string;
-}
+export type { CloudConnectionStatus } from "./cloud-connection-status.js";
 export interface CloudChoice {
   requestId: string;
   organisationId: string;
@@ -257,6 +246,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         value.environment !== options.environment ||
         (value.demo !== undefined && (value.demo !== true || value.signedIn !== true)) ||
         (value.emailRelayEnabled !== undefined && typeof value.emailRelayEnabled !== "boolean") ||
+        (value.signInCodeRelayEnabled !== undefined && value.signInCodeRelayEnabled !== true) ||
         (value.paidEmailRelayEnabled !== undefined &&
           typeof value.paidEmailRelayEnabled !== "boolean") ||
         (value.remoteAccessEnabled !== undefined &&
@@ -315,6 +305,12 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       } else if (heldId === null) await options.recordVenueId(venueId);
       state.venueId = venueId;
     }
+    if (
+      state.lifecycle?.revoked ||
+      state.lifecycle?.pending?.action === "revoke" ||
+      !remoteAccessEnabledFor(state)
+    )
+      delete state.outsideDashboardNode;
     cleanHints(state);
     if (state.emergencyHints && Buffer.byteLength(JSON.stringify(state)) > 65536)
       delete state.emergencyHints;
@@ -653,7 +649,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       throw new AppError("cloud.unavailable", {});
     },
     async setRemoteAccess(enabled: boolean, authorize: () => Promise<void>) {
-      return run(async () => {
+      return services.runSwitch(enabled, async () => {
         const state = await read();
         if (
           !state?.view?.registration ||
@@ -674,13 +670,15 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           throw error;
         }
         return project(state);
-      }, true);
+      });
     },
     ownerRecoveryRead: services.ownerRecoveryRead,
     ownerRecoveryDecide: services.ownerRecoveryDecide,
     errorReportRegistration: services.errorReportRegistration,
     sendErrorReport: services.sendErrorReport,
     sendStaffReport: services.sendStaffReport,
+    setOutsideDashboard: services.setOutsideDashboard,
+    outsideHostname: services.outsideHostname,
     staffAdmitted: services.staffAdmitted,
     staffCertificate: services.staffCertificate,
     billing: services.billing,
@@ -831,7 +829,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           }
           state = stored;
           if (!state?.view?.registration) return await statusOf(state);
-          const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
+          const client = installationClient(state, save, options, rememberEmailConfiguration);
           await client.refresh(signal);
           await resumeGoLive(state, options, writeState, project, true);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
@@ -851,7 +849,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       return run(work, signal !== undefined, signal);
     },
     async revoke(authorize: () => Promise<void>, signal?: AbortSignal) {
-      return run(async () => {
+      return services.runSwitch(false, async () => {
         const state = await read();
         if (!state?.view?.registration) throw new AppError("cloud.binding_conflict", {});
         let localFailure: unknown;
@@ -867,10 +865,11 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         else await installationClient(state, save, options).revoke(authorizeStop, signal);
         state.emailRelayEnabled = false;
         state.paidEmailRelayEnabled = false;
+        delete state.signInCodeRelayEnabled;
         await save(state);
         if (localFailure) throw localFailure;
         return project(state);
-      }, true);
+      });
     },
     async report(services: CloudObservation[], observedAt = Date.now(), signal?: AbortSignal) {
       return run(async () => {

@@ -75,14 +75,16 @@ Per iniciar la sessió amb una altra adreça electrònica, tria **Canvia** al co
 A la pantalla de la clau d’accés, **Inicia la sessió amb una clau d’accés** comença la verificació
 amb la clau i **Fes servir la contrasenya** obre la pantalla de la contrasenya.
 A la pantalla de la contrasenya, tria **He oblidat la contrasenya**. La confirmació és la mateixa
-per a totes les adreces. Introdueix els sis dígits del correu a **Contrasenya**. Escriu dues
-vegades la contrasenya nova i tria **Desa la contrasenya** en un termini de deu minuts. Després
-inicia la sessió amb la contrasenya nova i el codi de l’autenticador si en fas servir un. La
-contrasenya antiga funciona fins que desis la nova.
-Després de cinc intents fallits d’inici de sessió amb sis dígits, el servidor bloqueja durant
-30 minuts l’accés amb contrasenya temporal i les sol·licituds d’una contrasenya temporal nova. Si
-una invitació arriba a aquest límit, demana un altre correu quan acabi l’espera. Un responsable
-la pot tornar a enviar durant l’espera, i després podràs fer servir la contrasenya temporal nova.
+per a totes les adreces. A **Contrasenya**, escriu la contrasenya temporal del correu, per exemple
+`K7MQ-4XPD-9RTW`. Pots escriure-la en minúscules i sense guionets. Des de fora, si has configurat
+l’aplicació d’autenticació, introdueix també el seu codi o un de recuperació.
+Escriu dues vegades la contrasenya nova i tria **Desa la contrasenya** abans que passin deu minuts.
+L’anterior funciona fins que desis la nova. Des de fora, quan la deses inicies la sessió.
+Al local, inicia la sessió amb la contrasenya nova i el codi de l’aplicació si la fas servir.
+
+Al local, després de cinc intents fallits amb una contrasenya temporal, has d’esperar 30 minuts.
+Si demanes una altra contrasenya temporal durant l’espera, Waitron confirma la sol·licitud però no envia cap correu.
+Si feies servir una invitació, demana’n una altra quan acabi l’espera.
 
 Si oblides el PIN de la caixa, tria el teu nom i després **Has oblidat el PIN?** sota el teclat.
 Introdueix el codi de sis dígits del teu correu, tria un PIN nou i torna’l a introduir per desar-lo.
@@ -95,7 +97,7 @@ a **Usuaris**. Crear, copiar, editar o eliminar un rol d’accés també necessi
 confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten. També confirmes abans de canviar les còpies de seguretat o la clau de les còpies, descarregar una còpia de seguretat o fitxers de recuperació, o exportar
 la configuració o les dades d’un altre membre del personal. La mateixa finestra
 cobreix connectar o desconnectar proveïdors de pagament, canviar el servidor de correu o la
-connexió amb Cloud, activar l’accés remot, preparar un servidor de substitució, instal·lar un
+connexió amb Cloud, activar l’accés remot o el tauler fora del restaurant, preparar un servidor de substitució, instal·lar un
 certificat fiscal, canviar la raó social, el domicili social o el compte bancari i eliminar un servidor. Fes servir la contrasenya o la clau d’accés, més un
 codi de l’autenticador o de recuperació si el teu compte en fa servir. La
 confirmació cobreix aquestes accions en aquest navegador durant 15 minuts, o fins que acabi la sessió.
@@ -158,10 +160,10 @@ A **Inici de sessió**, tria **Afegeix una clau d’accés** al costat de **Clau
 Segueix les indicacions del teu gestor de contrasenyes per afegir-la. Per treure una clau d’accés, tria **Treu** al seu costat.
 A la xarxa del local, afegeix i fes servir les claus d’accés a `https://waitron.local`, no a l’adreça IP del servidor.
 
-Configura l’aplicació d’autenticació al local abans d’iniciar la sessió des de fora.
-A l’adreça d’accés del personal des de fora del local, introdueix l’adreça electrònica i la
-contrasenya habituals amb un codi de l’aplicació d’autenticació o de recuperació. Allà no
-pots iniciar la sessió amb Google.
+A l’adreça d’accés del personal des de fora del local, introdueix l’adreça electrònica i la contrasenya habituals.
+A la pàgina següent, si has configurat l’aplicació d’autenticació, fes servir el seu codi o un de recuperació.
+Si no, busca al correu un codi de sis dígits. Si el servidor no pot enviar correus, necessitaràs
+una clau d’accés o una aplicació d’autenticació que ja hagis configurat. Allà no pots iniciar la sessió amb Google.
 
 Pots afegir una clau d’accés quan Waitron t’ho ofereixi en iniciar la sessió o més tard a
 **Configuració del compte**. Cada clau només funciona a l’adreça on la vas afegir.

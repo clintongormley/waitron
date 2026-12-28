@@ -684,6 +684,82 @@ async function outside(input: Omit<LoginAttempt, "personId">) {
 }
 
 describe("outside password sign-in", () => {
+  it("accepts an emailed sign-in code once with the current password until ten minutes", async () => {
+    const email = "mail-proof@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const start = Date.now();
+    const issue = () =>
+      run((tx) =>
+        issueAccountAction(tx, {
+          personId,
+          purpose: "sign_in",
+          keyRing: TOTP_KEY_RING,
+          now: new Date(start),
+        }),
+      );
+    const { code } = await issue();
+    const input = { email, password: "correct horse", totp: code };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(start + 599999);
+    try {
+      expect(await outside({ ...input, password: "wrong" })).toBeNull();
+      expect(await outside({ ...input, recoveryCode: "other" })).toBeNull();
+      expect((await outside(input))?.personId).toBe(personId);
+      expect(await outside(input)).toBeNull();
+      const next = await issue();
+      clock.mockReturnValue(start + 600000);
+      expect(await outside({ ...input, totp: next.code })).toBeNull();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("rejects an emailed code after enrolment even when the app key is unavailable", async () => {
+    const email = "mail-enrolled@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const { code } = await run((tx) =>
+      issueAccountAction(tx, { personId, purpose: "sign_in", keyRing: TOTP_KEY_RING }),
+    );
+    const otherRing = {
+      current: { ...TOTP_KEY_RING.current, version: TOTP_KEY_RING.current.version + 1 },
+    };
+    await run((tx) =>
+      tx
+        .update(persons)
+        .set({
+          totpSecret: sealText(otherRing, "totp", generateSecret()),
+        })
+        .where(eq(persons.id, personId)),
+    );
+    const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
+    const input = { email, password: "correct horse" };
+    expect(await outside({ ...input, totp: code })).toBeNull();
+    expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
+  });
+
+  it("counts five wrong emailed codes across resends but ignores missing codes", async () => {
+    const email = "mail-limit@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const input = { email, password: "correct horse" };
+    const issue = () =>
+      run((tx) =>
+        issueAccountAction(tx, {
+          personId,
+          purpose: "sign_in",
+          keyRing: TOTP_KEY_RING,
+        }),
+      );
+    const first = await issue();
+    expect(await outside(input)).toBeNull();
+    const wrong = { ...input, totp: first.code === "111111" ? "222222" : "111111" };
+    for (let i = 0; i < 4; i++) expect(await outside(wrong)).toBeNull();
+    expect((await outside({ ...input, totp: first.code }))?.personId).toBe(personId);
+    const next = await issue();
+    expect(
+      await outside({ ...input, totp: next.code === "111111" ? "222222" : "111111" }),
+    ).toBeNull();
+    expect(await outside({ ...input, totp: next.code })).toBeNull();
+  });
+
   it("requires both proofs and runs one password check for every refusal", async () => {
     for (const [cause, attempt] of Object.entries(await refusalCauses())) {
       vi.mocked(verifyPassword).mockClear();
@@ -733,14 +809,38 @@ describe("outside password sign-in", () => {
     await withAuthenticator(personId);
     const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
     const input = { email, password: "correct horse" };
+    const wrong = { ...input, recoveryCode: "incorrect" };
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86400000);
     try {
-      for (let i = 0; i < count; i++) expect(await outside(input)).toBeNull();
+      for (let i = 0; i < count; i++) expect(await outside(wrong)).toBeNull();
     } finally {
       clock.mockRestore();
     }
-    expect(await outside(input)).toBeNull();
+    expect(await outside(wrong)).toBeNull();
     expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
+  });
+
+  it("does the same write work on refused code submissions but counts only second-proof failures", async () => {
+    const email = "code-writes@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const writes = () => suite.db.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
+    const changes: number[] = [];
+    for (const attempt of [
+      { email, password: "wrong" },
+      { email: "missing-writes@x.com", password: "wrong" },
+      { email, password: "correct horse" },
+    ]) {
+      const before = writes();
+      expect(await outside({ ...attempt, totp: "123456" })).toBeNull();
+      changes.push(writes() - before);
+    }
+    expect(changes[2]).toBeGreaterThan(0);
+    expect(changes).toEqual([changes[2], changes[2], changes[2]]);
+    const [row] = await suite.db
+      .select({ failures: persons.outsideFailures })
+      .from(persons)
+      .where(eq(persons.id, personId));
+    expect(row?.failures).toHaveLength(1);
   });
 
   it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
@@ -749,15 +849,17 @@ describe("outside password sign-in", () => {
     await withAuthenticator(personId);
     const codes = await run((tx) => replaceRecoveryCodes(tx, personId));
     const input = { email, password: "correct horse" };
+    const wrong = { ...input, recoveryCode: "incorrect" };
     const start = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(start);
     try {
-      await outside(input);
+      await outside(wrong);
       clock.mockReturnValue(start + 900000);
-      await outside({ ...input, password: "wrong" });
+      await outside({ ...wrong, password: "wrong" });
       await Promise.all(
-        Array.from({ length: 4 }, () => outside({ ...input, email: " LIMIT@X.COM " })),
+        Array.from({ length: 4 }, () => outside({ ...wrong, email: " LIMIT@X.COM " })),
       );
+      expect(await outside(input)).toBeNull();
       expect((await outside({ ...input, recoveryCode: codes[0] }))?.personId).toBe(personId);
       expect(await outside({ ...input, recoveryCode: codes[0] })).toBeNull();
       clock.mockReturnValue(start + 1799999);
@@ -819,6 +921,46 @@ async function temporary(email: string) {
   return { personId, secret, recoveryCode, input, save };
 }
 
+it("requires the same authenticator enrolment at Save", async () => {
+  const { personId, recoveryCode, input, save } = await temporary("replaced-app@x.com");
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, { ...input, recoveryCode })).toBe(
+      "password_reset",
+    );
+    await withAuthenticator(personId);
+    expect(await save()).toBeNull();
+  });
+});
+
+it("allows an outside reset without an app only in the browser that checked the password", async () => {
+  const { personId, input, save } = await temporary("no-app-reset@x.com");
+  await suite.db.update(persons).set({ totpSecret: null }).where(eq(persons.id, personId));
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await save("")).toBeNull();
+    expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+    expect(await save("")).toBeNull();
+    expect((await save())?.personId).toBe(personId);
+    expect(await save()).toBeNull();
+  });
+});
+
+it("refuses the temporary password at Save outside without spending the reset", async () => {
+  const { personId, recoveryCode, input, save } = await temporary("reuse@x.com");
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, { ...input, recoveryCode })).toBe(
+      "password_reset",
+    );
+    await expect(
+      completeDashboardPasswordReset(suite.db, {
+        ...input,
+        resetCookie: input.issueCookie.mock.calls[0]![0],
+        password: input.code,
+      }),
+    ).rejects.toMatchObject({ code: "password.temporary" });
+    expect((await save())?.personId).toBe(personId);
+  });
+});
+
 it("commits the factor before issuing a reset cookie", async () => {
   const { input, recoveryCode, personId, save } = await temporary("commit@x.com");
   input.issueCookie.mockImplementationOnce(() => {
@@ -857,6 +999,64 @@ it.each(["totp", "recovery"])("spends %s once and binds Save to the address", as
   ).toBeNull();
 });
 
+it("keeps Save, local reset and ordinary login available after five outside mistakes", async () => {
+  const { personId, recoveryCode, input, save, secret } = await temporary("save-limit@x.com");
+  const check = (code: string, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, recoveryCode: recovery }),
+    );
+  const original = input.code;
+  const wrong = original.replace(/^./, original.startsWith("A") ? "B" : "A");
+  for (let i = 0; i < 4; i++) expect(await check(wrong)).toBeNull();
+  expect(await check(original, recoveryCode)).toBe("password_reset");
+  input.code = wrong;
+  expect(await save()).toBeNull();
+  input.code = original;
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+  const login = { email: input.email, password: "correct horse", totp: generateSync({ secret }) };
+  expect((await outside(login))?.personId).toBe(personId);
+  expect((await checkedWork(() => save()))?.personId).toBe(personId);
+});
+
+it("accepts an outside reset after five misses without a pending reset", async () => {
+  const email = "later-reset@x.com";
+  const personId = await seedManager(suite.db, { email });
+  const keyRing = TOTP_KEY_RING;
+  await withOutsideDashboard("staff.example", async () => {
+    const check = (code: string) => checkTemporaryPassword(suite.db, { email, keyRing, code });
+    for (let i = 0; i < 5; i++) expect(await check("AAAA-BBBB-CCCC")).toBeNull();
+    const { code } = await run((tx) =>
+      issueAccountAction(tx, { personId, keyRing, purpose: "password_reset" }),
+    );
+    expect(await check(code)).toBe("password_reset");
+  });
+});
+
+it("accepts a reissued temporary password immediately after five outside mistakes", async () => {
+  const { personId, input, recoveryCode, save } = await temporary("reissue-limit@x.com");
+  const check = (code: string, now: Date, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, now, recoveryCode: recovery }),
+    );
+  const start = new Date();
+  const wrong = input.code.replace(/^./, input.code.startsWith("A") ? "B" : "A");
+  for (let i = 0; i < 4; i++) expect(await check(wrong, start)).toBeNull();
+  expect(await check(input.code, start, recoveryCode)).toBe("password_reset");
+  expect((await save())?.personId).toBe(personId);
+  const fifth = new Date(start.getTime() + 1000);
+  const replacement = await run((tx) =>
+    issueAccountAction(tx, {
+      personId,
+      keyRing: input.keyRing,
+      purpose: "password_reset",
+      now: fifth,
+    }),
+  );
+  expect(await check(replacement.code === wrong ? input.code : wrong, fifth)).toBeNull();
+  const [fresh] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  expect(await checkedWork(() => check(replacement.code, fifth, fresh))).toBe("password_reset");
+});
+
 it("shares the outside limit across checks and login, enforcing it at Save without blocking local reset", async () => {
   const { recoveryCode, input, save, secret } = await temporary("shared-limit@x.com");
   const check = (code: string, recovery?: string) =>
@@ -866,10 +1066,10 @@ it("shares the outside limit across checks and login, enforcing it at Save witho
   for (let i = 0; i < 5; i++)
     expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
   expect(await check(input.code, recoveryCode)).toBe("password_reset");
-  for (let i = 0; i < 4; i++) expect(await check(input.code)).toBeNull();
+  for (let i = 0; i < 4; i++) expect(await check(input.code, "incorrect")).toBeNull();
   expect(await checkedWork(() => save(""))).toBeNull();
   const login = { email: input.email, password: "correct horse" };
-  expect(await outside(login)).toBeNull();
+  expect(await outside({ ...login, recoveryCode: "incorrect" })).toBeNull();
   expect(await outside({ ...login, totp: generateSync({ secret }) })).toBeNull();
   expect(await checkedWork(() => check(input.code, recoveryCode))).toBeNull();
   expect(await checkedWork(() => save())).toBeNull();

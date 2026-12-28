@@ -58,3 +58,44 @@ export function cloudStopQuestion(
       </wt-form-actions>
     </wt-modal>`;
 }
+
+export function remoteOffQuestion(
+  s: CloudConnectionStatus,
+  open: boolean,
+  cancel: () => void,
+  confirm: () => void,
+) {
+  return html`<wt-modal
+    id="remote-off-dialog"
+    size="compact"
+    .open=${open}
+    heading=${t("cloud.remote_off_question")}
+    description="${t("cloud.remote_menu_help")}${s.outsideDashboardEnabled ? " " + t("cloud.dashboard_closes") : ""}${s.isRemote ? " " + t("cloud.remote_help") : ""}"
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      cancel();
+    }}
+  >
+    <wt-form-actions slot="footer">
+      <wt-button slot="cancel" id="remote-off-cancel" @click=${() => cancel()}
+        >${t("action.cancel")}</wt-button
+      >
+      <wt-button
+        id="remote-off-confirm"
+        variant="primary"
+        @click=${() => {
+          cancel();
+          confirm();
+        }}
+        >${t("cloud.turn_off")}</wt-button
+      >
+    </wt-form-actions>
+  </wt-modal>`;
+}
+
+export async function focusCancel(host: LitElement, selector: string) {
+  await host.updateComplete;
+  const modal = host.renderRoot.querySelector<HTMLElementTagNameMap["wt-modal"]>(selector);
+  await modal?.updateComplete;
+  if (modal?.open) modal.querySelector<HTMLElement>("[slot=cancel]")?.focus();
+}

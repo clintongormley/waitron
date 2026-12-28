@@ -64,7 +64,12 @@ export type DashboardSignOutReason = ActivityKindData["dashboard.signed_out"]["r
  * own `createdAt`. */
 export async function startManagementSession(
   tx: Transaction,
-  input: { personId: string; method: DashboardSignInMethod; proof?: SessionProof },
+  input: {
+    personId: string;
+    method: DashboardSignInMethod;
+    proof?: SessionProof;
+    resetPasskeyOffer?: boolean;
+  },
 ): Promise<ManagementSession> {
   const token = mintSessionToken();
   const createdAt = nowIso();
@@ -72,6 +77,7 @@ export async function startManagementSession(
     outsideAddress: dashboardAddress(),
     personId: input.personId,
     tokenHash: hashSessionToken(token),
+    resetPasskeyOffer: input.resetPasskeyOffer ?? false,
     createdAt,
     ...(input.proof === undefined ? {} : { provedAt: createdAt, proofMethod: input.proof }),
   });

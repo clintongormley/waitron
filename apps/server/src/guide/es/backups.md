@@ -52,7 +52,7 @@ Si Cloud deja de estar disponible, abre la página **Copia programada** en **Cop
 
 ## Descargar una copia de seguridad {#download}
 
-Un administrador puede descargar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si el [acceso remoto del personal](servers.md#remote-access) está activado.
+Un administrador puede descargar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si están activados [Acceso remoto y Panel fuera del restaurante](servers.md#remote-access).
 
 En **Copias de seguridad**, elige **Descargar** e inicia sesión de nuevo si se te pide. El archivo se descargará automáticamente cuando esté listo. Mientras tanto puedes usar otras páginas del panel, pero déjalo abierto. Si la descarga no empieza, un aviso te la ofrece.
 

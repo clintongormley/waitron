@@ -1594,6 +1594,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Esta acció no està disponible amb l’estat actual del compte.",
     "gl-ES": "Esta acción non está dispoñible no estado actual da conta.",
   },
+  "password.temporary": {
+    "eu-ES": "Hau aldi baterako pasahitza da.",
+    en: "This is the temporary password.",
+    es: "Esta es la contraseña temporal.",
+    "ca-ES": "Aquesta és la contrasenya temporal.",
+    "ca-ES-valencia": "Esta és la contrasenya temporal.",
+    "gl-ES": "Este é o contrasinal temporal.",
+  },
   "password.too_short": {
     "eu-ES": "Pasahitza laburregia da",
     en: "The password is too short",

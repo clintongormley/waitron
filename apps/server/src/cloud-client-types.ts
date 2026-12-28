@@ -26,6 +26,7 @@ export interface CloudPairingView {
 }
 
 export interface CloudConnectionOptions {
+  nodeId?: string;
   preparation?: {
     finish(venueId: string, personId: string): Promise<void>;
     resume?(available: () => Promise<boolean>): Promise<boolean>;
@@ -86,8 +87,10 @@ export interface CloudInstallationCredentials {
 }
 
 export interface SavedCloudState extends CloudInstallationCredentials {
+  outsideDashboardNode?: string;
   emailRelayEnabled?: boolean;
   paidEmailRelayEnabled?: boolean;
+  signInCodeRelayEnabled?: true;
   emergencyHints?: SavedEmergencyHints;
   goLive?: {
     confirmedBy?: string;

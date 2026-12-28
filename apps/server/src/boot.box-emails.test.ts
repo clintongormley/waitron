@@ -34,7 +34,10 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
 import { hasSavedSmtp, type EmailDelivery } from "./email-delivery.js";
-type AccountMode = (tx: Transaction) => Promise<EmailDelivery["mode"] | "cloud">;
+type AccountMode = (
+  tx: Transaction,
+  purpose?: "sign_in",
+) => Promise<EmailDelivery["mode"] | "cloud">;
 import { mailSendJob, runMailPass } from "./mail-sender.js";
 import { AppError } from "@waitron/shared";
 import type { MailSenderDeps } from "./mail-sender.js";
@@ -1086,6 +1089,8 @@ describe("the running server's notice and email checks", () => {
       const [inbox, settings] = [await get(""), await get("/settings")];
       return [inbox.mode, settings.mode, settings.paidCloudEmail];
     };
+    const signInMode = () =>
+      withTransaction(suite.db, (tx) => holder.managementMode!(tx, "sign_in"));
     const on = ["cloud", "unconfigured", true];
     const off = ["unconfigured", "unconfigured", false];
     try {
@@ -1097,6 +1102,9 @@ describe("the running server's notice and email checks", () => {
       expect(await page()).toEqual(off);
       await refresh(grant);
       expect(await page()).toEqual(on);
+      expect(await signInMode()).toBe("unconfigured");
+      await refresh({ ...grant, signInCode: true });
+      expect(await signInMode()).toBe("cloud");
       for (const answer of [{ ...grant, enabled: false }, null]) {
         await refresh(grant);
         // The first email sent through Cloud leaves its own mark in the saved connection.
@@ -1112,6 +1120,7 @@ describe("the running server's notice and email checks", () => {
       });
       const smtp = { url: "smtp://mail.example.test:587", from: "venue@example.test" };
       await withTransaction(suite.db, (tx) => saveSmtpForTest(tx, ring, smtp));
+      expect(await signInMode()).toBe("smtp");
       expect(await page()).toEqual(["smtp", "smtp", undefined]);
       await suite.db.delete(venueCredentials);
       expect(await page()).toEqual(on);

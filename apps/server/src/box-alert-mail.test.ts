@@ -628,3 +628,29 @@ it.each([
   expect(message.subject).toBe("Corner Bistro: " + galicianBackups[code]);
   expect(message.text).toContain(galicianBackups.place);
 });
+
+it("chooses the backup link at send time", async () => {
+  let outside: string | undefined;
+  const owner = boxAlertMail({
+    previousEpisodeMailIds: new Set(),
+    venueLanguage: "en",
+    log,
+    managementOrigin: "https://box.test",
+    outsideHostname: () => outside,
+    signInMail: async () => true,
+  });
+  await queue("backup.overdue", { incident: false, params: overdue });
+  const [mail] = await suite.db.select().from(outgoingMail);
+  await suite.db.update(persons).set({ passwordHash: "hash" }).where(eq(persons.id, personId));
+  const message = async () => {
+    const claim = await owner.claim(suite.db, mail!, now);
+    if (!claim || !("prepared" in claim)) throw new Error("Missing alert");
+    return owner.compose(claim.prepared, mail!);
+  };
+  outside = "staff.test";
+  const sent = await message();
+  expect(sent.text).toContain("https://staff.test/backup");
+  expect(sent.staffNotice).toMatchObject({ facts: { backupsUrl: "https://staff.test/backup" } });
+  outside = undefined;
+  expect((await message()).text).toContain("https://box.test/backup");
+});

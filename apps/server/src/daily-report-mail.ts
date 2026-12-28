@@ -13,7 +13,7 @@ import {
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
 import { businessDayAt, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { readStaffEmailRecipients } from "./manager-email-recipients.js";
+import { type OutsideMail, readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { summariseClosures } from "./daily-sales-figures.js";
 import { cloudEmailLocale } from "./cloud-email.js";
@@ -58,11 +58,13 @@ interface PreparedReport {
   facts: DailyReportFacts;
 }
 
-export function dailyReportMail(deps: {
-  venueLanguage: string;
-  nodeId: string;
-  managementOrigin: string;
-}): MailKindOwner<PreparedReport> & {
+export function dailyReportMail(
+  deps: OutsideMail & {
+    venueLanguage: string;
+    nodeId: string;
+    managementOrigin: string;
+  },
+): MailKindOwner<PreparedReport> & {
   readRecipient(tx: Transaction, mail: ClaimedMail): Promise<{ email: string } | null>;
 } {
   async function readRecipient(
@@ -77,6 +79,7 @@ export function dailyReportMail(deps: {
       deps.venueLanguage,
       "report.view",
       personId,
+      deps,
     );
     return recipient ?? null;
   }
@@ -110,7 +113,10 @@ export function dailyReportMail(deps: {
               : [],
           facts: {
             businessDay,
-            salesUrl: new URL(`/sales/daily-report/${businessDay}`, deps.managementOrigin).href,
+            salesUrl: new URL(
+              `/sales/daily-report/${businessDay}`,
+              recipient.outsideOrigin ?? deps.managementOrigin,
+            ).href,
             totals: {
               ...summariseClosures(close),
               tips: close.cash.tipTotal,

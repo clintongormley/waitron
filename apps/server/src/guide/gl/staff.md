@@ -46,15 +46,22 @@ Para entrar con outro correo, escolle **Cambia** a carón do enderezo na pantall
 
 Na pantalla de claves de acceso, **Inicia sesión cunha clave de acceso** inicia a verificación e **Usa o teu contrasinal** abre a pantalla do contrasinal.
 
-Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos. Introduce en **Contrasinal** os seis díxitos do correo. Escribe dúas veces o contrasinal novo e preme **Garda o contrasinal** antes de que pasen dez minutos. A continuación, inicia sesión co contrasinal novo e o código da aplicación de autenticación se a usas. O contrasinal anterior vale ata que gardes o novo.
+Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos.
+En **Contrasinal**, escribe o contrasinal temporal do correo, por exemplo `K7MQ-4XPD-9RTW`.
+Podes usar minúsculas e omitir os guións. Desde fóra, se configuraches a aplicación de autenticación,
+introduce tamén o seu código ou un de recuperación. Escribe dúas veces o contrasinal novo e preme
+**Garda o contrasinal** antes de que pasen dez minutos. O anterior vale ata que gardes o novo.
+Desde fóra, ao gardalo inicias sesión. No local, inicia sesión co contrasinal novo e o código da aplicación se a usas.
 
-Tras cinco intentos fallidos cos seis díxitos, o servidor bloquea durante 30 minutos tanto o acceso con contrasinal temporal como as solicitudes doutro contrasinal temporal. Se che ocorre cunha invitación, solicita outra ao rematar a espera. Un responsable pode reenviarcha durante a espera e poderás usar despois o novo contrasinal temporal.
+No local, tras cinco intentos fallidos cun contrasinal temporal, tes que agardar 30 minutos.
+Se pides outro contrasinal temporal durante a espera, Waitron confirma a solicitude pero non envía ningún correo.
+Se usabas unha invitación, solicita outra ao rematar a espera.
 
 Se esqueces o PIN do punto de venda, escolle o teu nome e preme **Esqueciches o PIN?** debaixo do teclado. Introduce o código de seis díxitos do correo, escolle un PIN novo e repíteo para gardalo. Inicia sesión co PIN novo. Se solicitas outro código, usa o máis recente.
 
 Waitron pídeche que volvas iniciar sesión antes de invitar unha persoa, reenviarlle a invitación, restablecerlle o acceso, desactivar ou reactivar a conta ou cambiar un correo, un rol ou o estado dunha conta en **Usuarios**. Isto inclúe cambiar o teu propio correo en **Usuarios**. Tamén tes que confirmar a túa identidade para crear, copiar, editar ou eliminar un rol de acceso. Podes cambiar nomes e teléfonos e restablecer o PIN sen esta confirmación.
 
-Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar unha copia de seguridade ou ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
+Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar unha copia de seguridade ou ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto ou o panel fóra do restaurante, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
 
 Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Iniciar sesión no panel co contrasinal ou coa clave de acceso tamén vale durante 15 minutos. Con Google non vale, nin tampouco cunha clave de acceso se a túa conta usa unha aplicación de autenticación. Ao cambiar os teus propios datos de inicio de sesión e ao crear unha chave mestra nova séguese pedindo a confirmación aínda que acabes de iniciar sesión. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
@@ -84,10 +91,10 @@ Para confirmar un enderezo de correo novo, introduce o código que recibas nel. 
 
 En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha clave de acceso, escolle **Retira** ao seu carón. Na rede do local, engade e usa as claves de acceso en `https://waitron.local`, non no enderezo IP do servidor.
 
-Configura a aplicación de autenticación no local antes de iniciar sesión desde fóra.
-No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal
-habituais xunto cun código da aplicación de autenticación ou de recuperación. Alí non podes
-iniciar sesión con Google.
+No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal habituais.
+Na páxina seguinte, se configuraches a aplicación de autenticación, usa o seu código ou un de recuperación.
+Se non, busca no correo un código de seis díxitos. Se o servidor non pode enviar correos, precisarás
+unha clave de acceso ou unha aplicación de autenticación que xa teñas configurada. Alí non podes iniciar sesión con Google.
 
 Podes engadir unha clave de acceso cando Waitron cho ofreza ao iniciar sesión ou máis tarde en
 **Configuración da conta**. Cada clave só funciona no enderezo onde a engadiches.

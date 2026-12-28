@@ -3337,9 +3337,10 @@ public acknowledgement for every address.
 Offer **Remember my email on this device** only on initial email entry. One account's consent
 must not carry over to a different account selected by a passkey or Google.
 
-Keep an authenticator or recovery code off the password form. Request it on a separate screen only
-after the server accepts the password and says the account requires a second factor. Keep the
-password in component memory for the second request, and issue no session before both checks pass.
+Keep the code off the password form. At the venue, show the code screen when the server accepts
+the password and asks for a second factor. From outside, show it after any ordinary password,
+right or wrong. Keep the password in component memory for the second request. Issue no session
+before both checks pass.
 
 An ordinary password sign-in offers a passkey only when the authenticated sign-in response says to,
 never from asking before sign-in whether an account exists or holds a passkey. Recording that the

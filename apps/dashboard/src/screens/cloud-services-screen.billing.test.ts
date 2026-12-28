@@ -72,6 +72,7 @@ function screenApi(status: Reply, billing: Reply) {
   const reply = (r: Reply) => (typeof r === "function" ? r() : r.clone());
   const api = new DashboardApi("", async (url) => {
     calls.push(String(url));
+    if (url.endsWith("/management-api/cloud/emergency")) return Response.json(null);
     return reply(isBilling(url) ? billing : status);
   });
   return { api, calls };
@@ -339,7 +340,7 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   const reports = root.querySelector("#error-reports-toggle")!;
   const connect = root.querySelector("#connect")!;
   const example = root.querySelector("#what-is-sent")!.getBoundingClientRect();
-  expect(root.querySelector("#error-reports-heading")!.getBoundingClientRect().left).toBe(
+  expect(reports.shadowRoot!.querySelector("label")!.getBoundingClientRect().left).toBe(
     example.left,
   );
   expect(connect.getBoundingClientRect().top - example.bottom).toBe(16);

@@ -33,6 +33,9 @@ export interface CloudConnectionStatus {
   sameTabSignIn?: boolean;
   isRemote?: boolean;
   remoteAccessEnabled?: boolean;
+  outsideDashboardEnabled?: boolean;
+  outsideDashboardAddressAssigned?: boolean;
+  outsideDashboardHostname?: string;
   remoteAccessPlanRequired?: true;
   /** The last press ends the preparation box's connection. */
   replacesPreparation?: true;
@@ -235,11 +238,37 @@ export class CloudApi extends OrdersApi {
   setCloudErrorReports(enabled: boolean): Promise<{ enabled: boolean }> {
     return this.#request("/management-api/cloud/error-reports", "POST", { enabled });
   }
-  setCloudRemoteAccess(enabled: boolean): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/remote-access", "POST", { enabled });
+  getOutsideDashboardMail(): Promise<{ emailAvailable: boolean }> {
+    return this.#request("/management-api/cloud/outside-dashboard/mail", "GET", undefined, {
+      passive: true,
+    });
   }
-  revokeCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#request("/management-api/cloud/revoke", "POST", {});
+  setOutsideDashboard(
+    enabled: boolean,
+    outside = false,
+  ): Promise<{ outsideDashboardEnabled: boolean; isRemote: boolean }> {
+    return this.#request(
+      "/management-api/cloud/outside-dashboard",
+      "POST",
+      { enabled },
+      outside && !enabled ? { refusals: "envelope" } : undefined,
+    );
+  }
+  setCloudRemoteAccess(enabled: boolean, outside = false): Promise<CloudConnectionStatus> {
+    return this.#request(
+      "/management-api/cloud/remote-access",
+      "POST",
+      { enabled },
+      outside && !enabled ? { refusals: "envelope" } : undefined,
+    );
+  }
+  revokeCloudConnection(outside = false): Promise<CloudConnectionStatus> {
+    return this.#request(
+      "/management-api/cloud/revoke",
+      "POST",
+      {},
+      outside ? { refusals: "envelope" } : undefined,
+    );
   }
   readCloudOwnerRecovery(): Promise<{ requests: CloudOwnerRecoveryRequest[] }> {
     return this.#request("/management-api/cloud/owner-recovery/read", "POST", {});

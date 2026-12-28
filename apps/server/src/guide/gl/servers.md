@@ -211,11 +211,15 @@ Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, 
 
 ## Activa ou desactiva o acceso remoto do persoal {#remote-access}
 
+Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Comproba se o servidor pode enviar códigos de acceso por correo e escolle **Activa**. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
+
+Se desactivas **Panel fóra do restaurante**, péchanse as sesións externas e a carta en liña segue dispoñible. Se desactivas **Acceso remoto**, desactívanse ambos. Cando volvas activar o acceso remoto, activa o panel por separado.
+
 Nun servidor en modo Preparación, abre **Sistema → Servizos na nube** e escolle **Inicia sesión en Waitron Cloud**. Inicia sesión coa conta de Cloud que xa tes. A mesma pestana volve ao servidor para conectar o teu local. Déixaa aberta. Se se interrompe a conexión, volve escoller **Inicia sesión en Waitron Cloud** na mesma pestana. Se a pechaches e Waitron indica que a solicitude anterior segue activa, agarda a que caduque antes de volver intentalo.
 
 Se Waitron che pide que comprobes os datos da conexión, abre **Axustes do local**. Revisa o nome e o enderezo gardados en **Local** e os datos fiscais en **Negocio**. Despois volve intentalo.
 
-Inicia a proba gratuíta do local en **Facturación** para abrir o enderezo que se lle asignou ao persoal. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
+Inicia a proba gratuíta do local en **Facturación** para usar o acceso remoto. **Servizos na nube** avisa cando o acceso remoto precisa a proba. Despois de iniciala, escolle **Actualiza o estado** para volver comprobar a conexión.
 
 Se se che pide ao activar o acceso remoto, [confirma a túa identidade](staff.md#account-access). Podes desactivalo sen volver confirmar a identidade.
 
@@ -223,7 +227,7 @@ Se **Servizos na nube** di que unha carta importada está sen publicar, escolle 
 
 Despois de restaurar unha copia, [conecta o servidor con Cloud](backup-recovery.md#after-recovery), aínda que a copia se fixese co local conectado.
 
-Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Se indica **Este restaurante xa vende noutro servidor**, [apaga o servidor de preparación](going-live.md#switch-off). Se outro servidor substituíu este, a páxina indícao, e **Volve conectar** pregunta antes, porque o outro servidor perderá o seu acceso a Cloud cando este servidor quede conectado. Cando aparece **Volve conectar** no principal, esa opción pide a Waitron Cloud o mesmo local. Escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**. Se a páxina indica entón que o local pertence a unha empresa distinta da escollida, a persoa propietaria en Cloud pode volver abrir a mesma solicitude e escoller a empresa correcta. En cambio, **Volve conectar** engade o local a Waitron Cloud como un local novo, e os códigos QR xa impresos non abrirán a súa carta. Se o código caducou, escolle antes **Comeza de novo**. Se o acceso remoto está desactivado, escolle **Activa** a carón de **Acceso remoto**. Nun servidor en modo Demostración ou Preparación, **Volve conectar** engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
+Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Cloud, **Servizos na nube** indica que o acceso rematou. Se indica **Este restaurante xa vende noutro servidor**, [apaga o servidor de preparación](going-live.md#switch-off). Se outro servidor substituíu este, a páxina indícao, e **Volve conectar** pregunta antes, porque o outro servidor perderá o seu acceso a Cloud cando este servidor quede conectado. Cando aparece **Volve conectar** no principal, esa opción pide a Waitron Cloud o mesmo local. Escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**. Se a páxina indica entón que o local pertence a unha empresa distinta da escollida, a persoa propietaria en Cloud pode volver abrir a mesma solicitude e escoller a empresa correcta. En cambio, **Volve conectar** engade o local a Waitron Cloud como un local novo, e os códigos QR xa impresos non abrirán a súa carta. Se o código caducou, escolle antes **Comeza de novo**. Se o acceso remoto está desactivado, activa **Acceso remoto**. Nun servidor en modo Demostración ou Preparación, **Volve conectar** engade o local a Waitron Cloud como un local novo. Se despois aparece **Inicia sesión en Waitron Cloud**, escolle esa opción para rematar.
 
 Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 
@@ -231,13 +235,13 @@ Se Cloud indica que outro servidor se fixo cargo do local e este non puido confi
 
 Mantén **Acceso remoto** activado se a clientela usa a carta en liña. Se o desactivas,
 xa non se poderán facer pedidos a través da carta e os códigos QR impresos deixarán de abrila.
-Se usas o enderezo do persoal, o panel pecharase aquí tamén. Ten á man o enderezo local do servidor.
+Se abriches o panel desde fóra, tamén se pechará aquí. Ten á man o enderezo local do servidor.
 
 No servidor principal, abre **Sistema → Servizos na nube**, desactiva **Acceso remoto**
 e confirma con **Desactiva**. Escolle **Cancela** para mantelo activado.
 Os demais servizos de Cloud seguen conectados.
 
-O estado baixo **Acceso remoto** indica a opción que gardaches. Para comprobar se podes conectar, abre o enderezo do persoal. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
+O interruptor **Acceso remoto** mostra a opción que gardaches. Se falla un cambio, comproba a opción gardada e escolle **Actualiza o estado** para volver tentar a conexión. **Máis → Detén o acceso a Cloud** é a opción que detén todos os servizos de Cloud.
 
 Se durante cinco minutos o servidor detecta que é posible que a clientela non poida abrir a túa carta en liña, a campá avísate e **Vai a Servizos na nube** abre esta páxina.
 

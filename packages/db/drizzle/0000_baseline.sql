@@ -2243,7 +2243,7 @@ CREATE TABLE `account_actions` (
 	`expires_at` text NOT NULL,
 	`used_at` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "account_actions_purpose_ck" CHECK("account_actions"."purpose" in ('invitation', 'password_reset', 'email_change', 'pin_recovery')),
+	CONSTRAINT "account_actions_purpose_ck" CHECK("account_actions"."purpose" in ('invitation', 'password_reset', 'email_change', 'pin_recovery', 'sign_in')),
 	CONSTRAINT "account_actions_code_hash_ck" CHECK(length("account_actions"."code_hash") = 64),
 	CONSTRAINT "account_actions_code_attempts_ck" CHECK("account_actions"."code_attempts" >= 0),
 	CONSTRAINT "account_actions_expiry_ck" CHECK("account_actions"."expires_at" > "account_actions"."created_at")
@@ -2258,6 +2258,7 @@ CREATE TABLE `dashboard_sessions` (
 	`created_at` text NOT NULL,
 	`last_seen_at` text NOT NULL,
 	`ended_at` text,
+	`reset_passkey_offer` integer DEFAULT false NOT NULL,
 	`proved_at` text,
 	`proof_method` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,

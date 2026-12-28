@@ -316,28 +316,24 @@ It reads its own boot env — `WAITRON_STATE_DIR`, `WAITRON_VENUE_DIR` (both res
 
 ## Remote staff entrance
 
-Connect your Prepare box to Cloud. Cloud assigns the staff hostname.
+Connect your main box to Cloud. Cloud assigns the staff hostname.
 The box requests and renews its certificate with a key kept under `WAITRON_STATE_DIR`.
 On the box, Compose sets `WAITRON_STAFF_SOCKET` to a socket in the tunnel's shared volume.
-For a standalone server that uses TCP, set `WAITRON_STAFF_HOST` and `WAITRON_STAFF_PORT`.
+For a standalone test server that uses TCP, set `WAITRON_STAFF_HOST` and `WAITRON_STAFF_PORT`.
 They default to loopback and 8443.
 
-The staff listener starts with a valid installed chain, or after the first certificate arrives.
-While a renamed certificate is pending, it keeps the last accepted name and chain, including after
-a restart. Once the replacement is accepted, new requests use its name. When remote access is off,
-withdrawn or revoked, every staff HTTP request returns 404; an existing listener still completes TLS.
-Production boxes and mirrors do not open this entrance.
+In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**.
+Production uses only the private socket. A test box can still serve `/public/availability`
+with the Dashboard switch off. The Dashboard needs a valid certificate for the assigned name.
+After a rename, Dashboard access waits for the replacement certificate. A test box
+continues to answer availability checks on the name in its valid installed certificate.
 
 The separate HTTPS listener serves dashboard pages at `/` and their root paths directly from the built app.
 It forwards the management API, the dashboard's box and backup API groups, theme and content-language
 reads, help and legal pages, and `GET /public/availability` (Cloud's public gate asks it there) to the main app. Till and setup paths return 404, as does a request for another origin. Requests through it are remote even when the gateway connects over
-loopback. Use your usual password; enrol passkeys separately for the staff hostname. The staff roster
-requires a signed-in session through this entrance. Dashboard images are served read-only;
-membership, box joins and promotion operations stay off it. Sign-in bodies are limited to
-64 KiB and the entrance permits twenty anonymous passkey challenges per minute. Password
-backoff is shared with LAN sign-in: remote wrong guesses can temporarily block local password
-sign-in for that same email address. Register the staff origin's `/management-api/google/callback`
-with Google before using Google sign-in there.
+loopback. After entering your password from outside, use your authenticator or a recovery
+code if you’ve set up the app. Otherwise the box needs to email you a six-digit sign-in code.
+Enrol passkeys separately for the staff hostname.
 
 Before the first automatic certificate arrives, the staff entrance waits quietly. A broken TLS
 file or a staff port that will not bind is logged as `server.listen_failed` with `listener: staff`;
@@ -499,7 +495,11 @@ skipped and makes no network call.
 
 ### Account email
 
-Password-reset, invitation and email-change messages are queued and sent by the box’s mail sender; each link or code is made when it is sent.
+The box queues invitations, password resets, sign-in codes and email changes. Its mail sender
+generates the credentials when it prepares the message. A forgotten password gets a temporary
+password like `K7MQ-4XPD-9RTW`. Save a new password within ten minutes. From outside, use the
+same browser for both steps.
+Saving signs you in on the outside Dashboard. On the local Dashboard, sign in with the new password.
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the
 **Email inbox** link in the dashboard's top bar to read a message and follow its account link.

@@ -95,7 +95,8 @@ export class AccountApi extends VenueApi {
     password: string;
     totp?: string;
     recoveryCode?: string;
-  }): Promise<PasswordSignInResult> {
+    codeRequest?: "login" | "resend";
+  }): Promise<PasswordSignInResult | { codeRequired: true; emailAvailable: boolean }> {
     return passwordLogin(this.#request, input);
   }
   passkeyOfferSeen(): Promise<void> {
@@ -181,7 +182,10 @@ export class AccountApi extends VenueApi {
     email: string;
     code: string;
     password: string;
-  }): Promise<{ personId: string; authenticated: false }> {
+  }): Promise<
+    | { personId: string; authenticated: false }
+    | { personId: string; authenticated: true; offerPasskey: boolean }
+  > {
     return this.#request("/management-api/account-actions/complete", "POST", {
       ...input,
       purpose: "password_reset",

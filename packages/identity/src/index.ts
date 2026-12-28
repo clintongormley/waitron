@@ -88,7 +88,7 @@ export {
   verifyPasskeyAssertion,
 } from "./passkey.js";
 export {
-  hasFreshOutsidePasskeyOffer,
+  freshOutsidePasskeyOffer,
   markPasskeyOffered,
   shouldOfferPasskey,
 } from "./passkey-offer.js";
@@ -155,11 +155,13 @@ export {
   completePinRecoveryByCode,
   checkPinRecoveryCode,
   checkTemporaryPassword,
+  isResetPassword,
   assertRecoveryAttemptAvailable,
   assertPasswordResetAttemptAvailable,
   issueAccountAction,
   issueQueuedAccountAction,
   queueAccountMail,
+  queueOutsideCode,
   queueAccountRecovery,
   queueInvitation,
 } from "./account-action.js";

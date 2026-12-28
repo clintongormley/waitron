@@ -128,11 +128,11 @@ const expected = {
     "Configura a túa conta de Waitron\nBistro\n\nOla, Sam\nOs teus roles: Persoal.\nContrasinal temporal: 012345\nCaduca: 12 out. 2026 12:00 UTC\n\nIntrodúceo no campo Contrasinal en https://box.test/account ou introduce estes seis díxitos no punto de venda.\n\nSe non agardabas este correo, podes ignoralo.\n\nAviso de privacidade\nhttps://box.test/privacy",
   ],
   reset: [
-    "Reset your Waitron password\nBistro\n\nHello Sam\nTemporary password: 012345\nExpires: 12 Oct 2026 12:00 UTC\n\nEnter it in Password at https://box.test/account.\n\nPrivacy notice\nhttps://box.test/privacy",
-    "Restablece tu contraseña de Waitron\nBistro\n\nHola, Sam\nContraseña temporal: 012345\nCaduca: 12 oct 2026 12:00 UTC\n\nIntrodúcela en el campo Contraseña en https://box.test/account.\n\nAviso de privacidad\nhttps://box.test/privacy",
-    "Restableix la teva contrasenya de Waitron\nBistro\n\nHola, Sam\nContrasenya temporal: 012345\nCaduca: 12 d’oct. 2026 12:00 UTC\n\nIntrodueix-la al camp Contrasenya a https://box.test/account.\n\nAvís de privacitat\nhttps://box.test/privacy",
-    "Restablix la teua contrasenya de Waitron\nBistro\n\nHola, Sam\nContrasenya temporal: 012345\nCaduca: 12 d’oct. 2026 12:00 UTC\n\nIntroduïx-la al camp Contrasenya a https://box.test/account.\n\nAvís de privacitat\nhttps://box.test/privacy",
-    "Restablece o teu contrasinal de Waitron\nBistro\n\nOla, Sam\nContrasinal temporal: 012345\nCaduca: 12 out. 2026 12:00 UTC\n\nIntrodúceo no campo Contrasinal en https://box.test/account.\n\nAviso de privacidade\nhttps://box.test/privacy",
+    "Reset your Waitron password\nBistro\n\nHello Sam\nTemporary password: 012345\nExpires: 12 Oct 2026 12:00 UTC\n\nhttps://box.test/account\n\nPrivacy notice\nhttps://box.test/privacy",
+    "Restablece tu contraseña de Waitron\nBistro\n\nHola, Sam\nContraseña temporal: 012345\nCaduca: 12 oct 2026 12:00 UTC\n\nhttps://box.test/account\n\nAviso de privacidad\nhttps://box.test/privacy",
+    "Restableix la teva contrasenya de Waitron\nBistro\n\nHola, Sam\nContrasenya temporal: 012345\nCaduca: 12 d’oct. 2026 12:00 UTC\n\nhttps://box.test/account\n\nAvís de privacitat\nhttps://box.test/privacy",
+    "Restablix la teua contrasenya de Waitron\nBistro\n\nHola, Sam\nContrasenya temporal: 012345\nCaduca: 12 d’oct. 2026 12:00 UTC\n\nhttps://box.test/account\n\nAvís de privacitat\nhttps://box.test/privacy",
+    "Restablece o teu contrasinal de Waitron\nBistro\n\nOla, Sam\nContrasinal temporal: 012345\nCaduca: 12 out. 2026 12:00 UTC\n\nhttps://box.test/account\n\nAviso de privacidade\nhttps://box.test/privacy",
   ],
   pin: [
     "Reset your Waitron PIN\nBistro\n\nHello Sam\nPIN recovery code: 012345\nExpires: 12 Oct 2026 12:00 UTC\n\nUse these six digits in 'Forgot PIN?' on your till.\n\nPrivacy notice\nhttps://box.test/privacy",

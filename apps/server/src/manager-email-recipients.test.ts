@@ -1,10 +1,14 @@
+import { webauthnCredentials } from "@waitron/identity";
 import { seedPersons, type PersonSeed } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { readManagerEmailRecipients } from "./manager-email-recipients.js";
+import {
+  readManagerEmailRecipient,
+  readManagerEmailRecipients,
+} from "./manager-email-recipients.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
@@ -82,4 +86,41 @@ it("does not give a Galician manager Catalan mail when Galician wording is unava
   expect(await readManagerEmailRecipients(suite.db, "ca-ES")).toEqual([
     { personId, email: "manager@example.test", language: "en" },
   ]);
+});
+
+it.each([
+  ["password and mail", "https://staff.test"],
+  ["password", undefined],
+  ["password and app", "https://staff.test"],
+  ["app alone", undefined],
+  ["staff.test", "https://staff.test"],
+  ["old.test", undefined],
+  ["local", undefined],
+  ["none", undefined],
+] as const)("chooses the manager's Dashboard address for %s", async (proof, origin) => {
+  const id = await person("Manager", {
+    role: "manager",
+    email: "manager@example.test",
+    passwordHash: proof.startsWith("password") ? "hash" : null,
+    totpSecret: proof.includes("app") ? "sealed" : null,
+  });
+  const other = await person("Other", { role: "admin", email: "other@example.test" });
+  await suite.db.insert(webauthnCredentials).values({
+    personId: other,
+    outsideAddress: "staff.test",
+    credentialId: "other",
+    publicKey: "AQID",
+  });
+  if (proof === "local" || proof.endsWith(".test"))
+    await suite.db.insert(webauthnCredentials).values({
+      personId: id,
+      outsideAddress: proof === "local" ? null : proof,
+      credentialId: "key",
+      publicKey: "AQID",
+    });
+  const recipient = await readManagerEmailRecipient(suite.db, id, "en", "system.manage", {
+    outsideHostname: () => "staff.test",
+    signInMail: async () => proof === "password and mail",
+  });
+  expect(recipient!.outsideOrigin).toBe(origin);
 });

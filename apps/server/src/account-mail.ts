@@ -47,7 +47,7 @@ export function accountActionMail(deps: {
         { keyRing: deps.keyRing, now },
       );
       if (issued === null) return null;
-      if (params.outsideReset)
+      if (params.outsideReset || params.purpose === "sign_in")
         await tx
           .update(outgoingMail)
           .set({ params: { ...mail.params, issuedActionId: issued.id } })
@@ -90,15 +90,21 @@ export function accountActionMail(deps: {
         ...composed,
         ...(image && { attachments: [image.attachment] }),
         accountEmail: {
-          class: issued.purpose === "pin_recovery" ? "password_reset" : issued.purpose,
-          ...(issued.purpose === "pin_recovery" ? { purpose: issued.purpose } : {}),
+          ...(issued.purpose === "sign_in"
+            ? { class: "password_reset", purpose: issued.purpose, dashboardOrigin: actionUrl }
+            : {
+                class: issued.purpose === "pin_recovery" ? "password_reset" : issued.purpose,
+                ...(issued.purpose === "pin_recovery" ? { purpose: issued.purpose } : {}),
+                ...(issued.purpose === "email_change"
+                  ? { codeExpiresAt: issued.codeExpiresAt }
+                  : {}),
+              }),
           recipient: issued.email,
           displayName: issued.displayName,
           locale: cloudEmailLocale(mailPreference(deps.venueLocale, issued.locale).language),
           timeZone,
           expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt,
           code: issued.code,
-          ...(issued.purpose === "email_change" ? { codeExpiresAt: issued.codeExpiresAt } : {}),
         },
       };
     },

@@ -272,6 +272,8 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
     const f = await fixture({ errorReportsEnabled: false });
     f.show({ state: "complete", remoteAccessEnabled: false });
     const control = (name: string) => f.find<HTMLElementTagNameMap["wt-button"]>(`#${name}`)!;
+    const loading = (name: string) =>
+      name === "refresh" ? control(name).loading : control(name).ariaBusy === "true";
     await expect.poll(() => control("refresh")).not.toBeNull();
     let respond!: (answer: Response) => void;
     f.answerService(
@@ -283,15 +285,20 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
     const more = f.el.shadowRoot!.querySelector("wt-disclosure")!;
     expect(more.contains(control("error-reports-toggle"))).toBe(true);
     await openDisclosure(more);
-    expect(f.find("#error-reports-heading")!.getBoundingClientRect().left).toBeCloseTo(
-      f.find("#remote-access-heading")!.getBoundingClientRect().left,
+    expect(f.find("#error-reports-toggle")!.getBoundingClientRect().left).toBeCloseTo(
+      f.find("#remote-access")!.getBoundingClientRect().left,
       0,
     );
     await userEvent.click(control(id));
     await f.el.updateComplete;
     for (const name of ["refresh", "error-reports-toggle", "remote-access"]) {
-      expect(control(name).loading, name).toBe(name === id);
+      expect(loading(name), name).toBe(name === id);
       if (name !== id) expect(control(name).disabled, name).toBe(true);
+    }
+    if (id !== "refresh") {
+      expect(control(id).hasAttribute("checked")).toBe(true);
+      expect(control(id).disabled).toBe(true);
+      expect(control(id).parentElement!.querySelector("wt-spinner[decorative]")).not.toBeNull();
     }
     if (id === "error-reports-toggle") more.open = false;
     respond(refusal("cloud.unavailable"));
@@ -302,8 +309,10 @@ it.each(["refresh", "error-reports-toggle", "remote-access"])(
       control(id).getBoundingClientRect().bottom,
     );
     expect(f.el.shadowRoot!.querySelectorAll("[data-test=cloud-error]")).toHaveLength(1);
-    await expect.poll(() => control(id).loading).toBe(false);
+    await expect.poll(() => loading(id)).toBe(false);
     expect(control(id).disabled).toBe(false);
+    if (id !== "refresh") expect(control(id).hasAttribute("checked")).toBe(false);
+    if (id !== "refresh") await expect.poll(() => f.el.shadowRoot!.activeElement).toBe(control(id));
   },
 );
 
@@ -325,9 +334,7 @@ it("clears the remote question when the saved choice becomes off", async () => {
   await userEvent.click(f.find("#remote-access")!);
   await expect.poll(() => f.find("#remote-off-dialog[open]")).toBeTruthy();
   f.show({ remoteAccessEnabled: false });
-  await expect
-    .poll(() => f.find("[data-test=remote-access-status]")?.textContent)
-    .toBe(t("cloud.remote_off"));
+  await expect.poll(() => f.find("#remote-access")?.hasAttribute("checked")).toBe(false);
   expect(f.find("#remote-off-dialog[open]")).toBeNull();
 });
 it("does not reopen Stop under closed More when the venue reconnects", async () => {

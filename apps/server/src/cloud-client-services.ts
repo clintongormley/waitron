@@ -6,6 +6,7 @@ import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-typ
 import {
   checkCloudMailRetry,
   fetchCloudEmailGrant,
+  rememberEmailGrant,
   fetchPaidMailFailures,
   resumePaidCloudMail,
   sendCloudEmail,
@@ -127,22 +128,23 @@ export function createCloudClientServices({
   }
   async function rememberEmailRelay(
     used: SavedCloudState,
-    enabled: boolean,
+    grant: CloudEmailGrant | null,
     signal?: AbortSignal,
-    paid?: boolean,
   ) {
     await run(
       async () => {
         const latest = await read();
         requireSamePairing(latest, used);
-        const paidEnabled = enabled ? paid : false;
-        const paidChanged =
-          paidEnabled !== undefined &&
-          latest.paidEmailRelayEnabled !== paidEnabled &&
-          (paidEnabled || latest.paidEmailRelayEnabled !== undefined);
-        if (latest.emailRelayEnabled === enabled && !paidChanged) return;
+        const { paidEmailRelayEnabled, signInCodeRelayEnabled } = latest;
+        rememberEmailGrant(latest, grant);
+        const enabled = grant !== null;
+        if (
+          latest.emailRelayEnabled === enabled &&
+          latest.paidEmailRelayEnabled === paidEmailRelayEnabled &&
+          latest.signInCodeRelayEnabled === signInCodeRelayEnabled
+        )
+          return;
         latest.emailRelayEnabled = enabled;
-        if (paidChanged) latest.paidEmailRelayEnabled = paidEnabled;
         await save(latest);
       },
       true,
@@ -190,11 +192,25 @@ export function createCloudClientServices({
     requireSamePairing(await staffEmailPairing(), pairing);
     return result;
   }
+  // Authorised shutdowns deny admission while a Cloud exchange holds the write lock.
+  let stopping = 0;
+  async function runSwitch<T>(enabled: boolean, work: () => Promise<T>) {
+    if (!enabled) stopping++;
+    try {
+      return await run(work, true);
+    } finally {
+      if (!enabled) stopping--;
+    }
+  }
+
   return {
+    runSwitch,
     leaseState,
     recordRefusal,
     addressLookup: registeredAddressLookup({ read, registrationOf, leaseState, recordRefusal }),
-    async emailRelayEnabled() {
+    async emailRelayEnabled(purpose?: "sign_in") {
+      if (purpose === "sign_in")
+        return (await staffEmailPairing())?.signInCodeRelayEnabled === true;
       const state = await read();
       return (
         state?.emailRelayEnabled === true ||
@@ -218,7 +234,7 @@ export function createCloudClientServices({
         if (latest?.emailRelayEnabled || latest?.paidEmailRelayEnabled) throw error;
         return null;
       }
-      await rememberEmailRelay(used, grant !== null, signal, grant?.paid === true);
+      await rememberEmailRelay(used, grant, signal);
       return grant;
     },
     async paidMailFailures() {
@@ -362,6 +378,27 @@ export function createCloudClientServices({
           ? "stop"
           : "retry";
       }
+    },
+    async outsideHostname(availability = false) {
+      const state = await read();
+      if (availability) return staffHostnameFrom(state);
+      if (stopping) return;
+      return options.nodeId && state?.outsideDashboardNode === options.nodeId
+        ? remoteCertificateHostnameFrom(state)
+        : undefined;
+    },
+    setOutsideDashboard(enabled: boolean, authorize: () => Promise<void>) {
+      return runSwitch(enabled, async () => {
+        const state = await read();
+        const hostname = remoteCertificateHostnameFrom(state);
+        if (!options.nodeId || !state?.view?.registration || (enabled && !hostname))
+          throw new AppError("cloud.not_configured", {});
+        await authorize();
+        if (enabled) state.outsideDashboardNode = options.nodeId;
+        else delete state.outsideDashboardNode;
+        await save(state);
+        return enabled ? hostname : undefined;
+      });
     },
     async staffAdmitted(): Promise<boolean> {
       return staffHostnameFrom(await read()) !== undefined;

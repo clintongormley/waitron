@@ -33,7 +33,10 @@ export interface ManagementApiDeps {
   paymentsEnabled?: boolean;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
   tableCodeCloud?: { isPrimary: () => boolean; status: () => Promise<CustomerMenuCloudStatus> };
-  accountMailMode?: (tx: Transaction) => Promise<EmailDelivery["mode"] | "cloud">;
+  accountMailMode?: (
+    tx: Transaction,
+    purpose?: "sign_in",
+  ) => Promise<EmailDelivery["mode"] | "cloud">;
   assertAccountMailPrimary?: () => Promise<void>;
   passwordThrottle?: PasswordThrottle;
   accountActionRateLimiters?: {
@@ -45,4 +48,10 @@ export interface ManagementApiDeps {
   googleCodeExchange?: typeof exchangeGoogleCode;
   /** Each enabled module's part in removing a live table a floor-plan save deletes. */
   tableRemovals?: readonly TableRemoval[];
+}
+
+export async function signInEmailAvailable(
+  deps: Pick<ManagementApiDeps, "db" | "accountMailMode">,
+) {
+  return ((await deps.accountMailMode?.(deps.db, "sign_in")) ?? "unconfigured") !== "unconfigured";
 }

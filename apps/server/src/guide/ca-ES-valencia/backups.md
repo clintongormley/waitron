@@ -52,7 +52,7 @@ Si Cloud deixa d’estar disponible, obri la pàgina **Còpia programada** a **C
 
 ## Descarrega una còpia de seguretat {#download}
 
-Un administrador pot descarregar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguen desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si l’[accés remot del personal](servers.md#remote-access) està activat.
+Un administrador pot descarregar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguen desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si estan activats [Accés remot i Tauler fora del restaurant](servers.md#remote-access).
 
 A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. El fitxer es descarregarà automàticament quan estiga a punt. Mentrestant pots utilitzar altres pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’oferix.
 

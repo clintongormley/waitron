@@ -2,7 +2,7 @@ import { requestSocket } from "./encrypted-connection.js";
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import {
-  hasFreshOutsidePasskeyOffer,
+  freshOutsidePasskeyOffer,
   verifyOwnCredentials,
   beginPasskeyRegistration,
   readOwnProfile,
@@ -67,12 +67,13 @@ export function mountManagementPasskeyRoutes(
           keyRing: credentialKeyRing,
         }),
         async (tx, credentials) => {
-          if (!(await hasFreshOutsidePasskeyOffer(tx, sessionId)))
-            await verifyOwnCredentials(tx, credentials);
+          const offer = await freshOutsidePasskeyOffer(tx, sessionId);
+          if (!offer) await verifyOwnCredentials(tx, credentials);
           return beginPasskeyRegistration(tx, {
             managementSessionId: sessionId,
             rpId: site.rpId,
             rpName: "Waitron",
+            resetOffer: offer === "reset",
           });
         },
       );

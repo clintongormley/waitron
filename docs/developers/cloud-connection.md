@@ -508,16 +508,20 @@ waits for the socket before accepting staff connections. Keep the LAN listener's
 management origin and passkey hostname configured for the LAN.
 
 The Cloud worker creates the staff key and requests its certificate for the current Cloud name.
-It opens the separate listener after the first valid chain arrives, or starts with the valid installed
-chain. A rename keeps the accepted name and chain while issuance is pending, including across a
-restart. Ready replies refresh the listener immediately; manual installations are checked every ten
+On a test installation it opens the separate listener after the first valid chain arrives, or starts
+with the valid installed chain. After a rename the box retains the old chain, but Dashboard
+access waits for a valid certificate matching the newly assigned name. On a test installation,
+availability checks can still use the old name while its installed certificate remains valid.
+Ready replies refresh the listener immediately. Manual installations are checked every ten
 seconds. Only a valid replacement changes both the TLS context and accepted HTTP origin. An invalid
 replacement keeps the loaded context and logs `cloud.certificate_reload_failed`.
 
 Each staff request checks the local saved Cloud connection before reading its body or forwarding
-it. An off switch, withdrawn remote service, pending revocation, revoked connection or unreadable
-state returns 404. An existing listener still completes TLS while admission is off. A production
-box or mirror opens no staff listener. No Cloud network request runs on this admission path.
+it. On a test installation, the listener can still answer `/public/availability` while
+**Dashboard outside the restaurant** is off. Dashboard requests then return 404.
+On a production main box, the staff listener needs the private socket, **Remote access**
+and **Dashboard outside the restaurant**. A mirror opens no staff listener.
+No Cloud network request runs on this admission path.
 
 The worker reads the existing request from Cloud, so a lost reply or a box restart
 resumes the accepted request with the retained staff key. It writes no local request
@@ -614,8 +618,8 @@ the first valid chain arrives and reloads a valid renewal while serving. If you 
 after stopping Cloud access, the new pairing starts with Remote access off.
 
 The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
-Check the public HTTPS address after the app starts serving the guest menu. Production keeps
-the staff socket closed.
+Check the public HTTPS address after the app starts serving the guest menu. You can leave
+**Dashboard outside the restaurant** off while serving the menu.
 
 ### Staff-certificate status discovery, 6 November 2026
 

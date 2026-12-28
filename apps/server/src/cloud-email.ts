@@ -22,6 +22,7 @@ export interface CloudEmailGrant {
   enabled: boolean;
   paid?: boolean;
   collectionMail?: boolean;
+  signInCode?: boolean;
   invoiceBranding?: boolean;
   dailyReportStuckOrders?: boolean;
 }
@@ -54,17 +55,21 @@ export function readCloudEmailGrant(value: unknown): CloudEmailGrant | null {
   return grant.enabled ? grant : null;
 }
 
-export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: unknown): void {
-  let paid: boolean;
-  try {
-    paid =
-      record(reply) &&
-      !state.lifecycle?.revoked &&
-      readCloudEmailGrant(reply.emailRelay)?.paid === true;
-  } catch {
-    paid = false;
-  }
+export function rememberEmailGrant(state: SavedCloudState, grant: CloudEmailGrant | null) {
+  const paid = grant?.paid === true;
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
+  if (grant?.signInCode === true) state.signInCodeRelayEnabled = true;
+  else delete state.signInCodeRelayEnabled;
+}
+
+export function rememberEmailConfiguration(state: SavedCloudState, reply: unknown): void {
+  let grant = null;
+  try {
+    if (record(reply) && !state.lifecycle?.revoked) grant = readCloudEmailGrant(reply.emailRelay);
+  } catch {
+    grant = null;
+  }
+  rememberEmailGrant(state, grant);
 }
 
 type DetachedEmailContent = { attachment: string; logo?: string };
@@ -277,13 +282,21 @@ interface CloudEmailDetails {
   expiresAt: string;
 }
 
-export interface CloudAccountEmail extends CloudEmailDetails {
-  class: "invitation" | "password_reset" | "email_change";
-  purpose?: "pin_recovery";
-  recipient: string;
-  code?: string;
-  codeExpiresAt?: string;
-}
+export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
+    | {
+        class: "invitation" | "password_reset" | "email_change";
+        purpose?: "pin_recovery";
+        code?: string;
+        codeExpiresAt?: string;
+      }
+    | {
+        class: "password_reset";
+        purpose: "sign_in";
+        dashboardOrigin: string;
+        codeExpiresAt?: never;
+        code: string;
+      }
+  );
 export const cloudEmailLocale = (locale: string) => (locale.startsWith("es") ? "es-ES" : "en-GB");
 
 /** Cloud refuses an empty label; pass `empty` as "" where the notice can leave the name out. */
@@ -582,6 +595,9 @@ async function sendCloudMail(
     !state.view?.registration ||
     state.lifecycle?.revoked ||
     !state.lifecycle?.lease ||
+    (message.class === "password_reset" &&
+      message.purpose === "sign_in" &&
+      (!grant.enabled || grant.signInCode !== true)) ||
     (paid && (!grant.enabled || grant.paid !== true)) ||
     (typedRetry && !paid)
   )

@@ -48,6 +48,15 @@ export const catalanSignInAndShell = {
   "login.password": "Contrasenya",
   "login.failed": "No s’ha pogut iniciar la sessió.",
   "login.factor_heading": "Confirma la teva identitat",
+  "login.code_help":
+    "Introdueix el codi de la teva aplicació d’autenticació. Si no en tens cap i la teva contrasenya és correcta, t’enviarem un codi per correu.",
+  "login.code_help_no_email":
+    "Introdueix el codi de la teva aplicació d’autenticació. Aquest servidor no pot enviar cap codi per correu.",
+  "login.code": "Codi",
+  "form.code_required": "Introdueix el codi",
+  "login.use_code": "Fes servir un codi de l’aplicació o d’un correu",
+  "login.code_resend": "Envia un codi nou",
+  "login.code_countdown": "Envia un codi nou d’aquí a {seconds} s",
   "login.authenticator_code": "Codi de l’autenticador",
   "login.recovery_code": "Codi de recuperació",
   "login.use_recovery_code": "Fes servir un codi de recuperació",
@@ -70,7 +79,7 @@ export const catalanSignInAndShell = {
   "login.reset_by_email": "He oblidat la contrasenya",
   "login.reset_by_email_hint": "Rep una contrasenya temporal per correu.",
   "login.reset_sent":
-    "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal. Introdueix-la al camp Contrasenya.",
+    "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal.",
   "login.repeat_password": "Torna-la a escriure",
   "login.save_password": "Desa la contrasenya",
   "login.resend_temporary_password": "Envia una altra contrasenya temporal",
@@ -278,6 +287,15 @@ export const valencianSignInAndShell = {
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",
   "fresh_sign_in.heading": "Confirma que eres tu",
   "login.factor_heading": "Confirma la teua identitat",
+  "login.code_help":
+    "Introduïx el codi de la teua aplicació d’autenticació. Si no en tens cap i la teua contrasenya és correcta, t’enviarem un codi per correu.",
+  "login.code_help_no_email":
+    "Introduïx el codi de la teua aplicació d’autenticació. Este servidor no pot enviar cap codi per correu.",
+  "login.code": "Codi",
+  "form.code_required": "Introduïx el codi",
+  "login.use_code": "Fes servir un codi de l’aplicació o d’un correu",
+  "login.code_resend": "Envia un codi nou",
+  "login.code_countdown": "Envia un codi nou d’ací a {seconds} s",
   "login.heading": "Inicia la sessió per a continuar",
   "login.remember_email": "Recorda el meu correu en este dispositiu",
   "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
@@ -285,7 +303,7 @@ export const valencianSignInAndShell = {
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
   "login.reset_by_email_hint": "Rep una contrasenya temporal per correu.",
   "login.reset_sent":
-    "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal. Introduïx-la en el camp Contrasenya.",
+    "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal.",
   "login.save_password": "Guarda la contrasenya",
   "login.resend_countdown": "Envia una altra contrasenya temporal d’ací a {seconds} s",
   "menus.schedule_not_saved": "No s’ha confirmat el canvi de programació de {name}.",

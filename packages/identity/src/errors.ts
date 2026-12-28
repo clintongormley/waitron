@@ -28,6 +28,7 @@ declare module "@waitron/shared" {
      * in a slot that already holds its limit of entries. `retryAfterSeconds` is the whole seconds
      * to wait before another attempt. */
     "pin.throttled": { retryAfterSeconds: number };
+    "password.temporary": Record<string, never>;
     /** `min` is the policy, never the password. */
     "password.too_short": { min: number };
     /** Every password login refusal, whatever the cause, and a wrong password at fresh

@@ -9,10 +9,12 @@ import {
   listActiveStaff,
   checkManagerPassword,
   checkTemporaryPassword,
+  isResetPassword,
   loginManager,
   loginOutsideManager,
   shouldOfferPasskey,
   queueAccountRecovery,
+  queueOutsideCode,
   completeDashboardPasswordReset,
   completeInvitationByCode,
   assertPasswordResetAttemptAvailable,
@@ -36,7 +38,7 @@ import {
   createAccountActionRateLimiter,
   createPasswordResetCooldown,
 } from "./account-rate-limit.js";
-import type { ManagementApiDeps } from "./management-api-deps.js";
+import { signInEmailAvailable, type ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import { type managementSite, isRemoteStaffRequest } from "./request-from-box.js";
 
@@ -57,6 +59,17 @@ export function mountManagementAccountRoutes(
   const resetCookie = "__Host-waitron-reset";
   const acceptOutsideReset = createPasswordResetCooldown();
   const outsideReset = createAccountActionRateLimiter();
+  function afterReply(queue: () => Promise<void>) {
+    const recovery = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(queue)
+      .catch((error) => {
+        log("error", "account_action.request_failed", { errorCode: codeOf(error) });
+      })
+      .catch(() => {})
+      .finally(() => recoveries.delete(recovery));
+    recoveries.add(recovery);
+  }
+
   async function refuseOutside(c: Context, reason = "malformed"): Promise<never> {
     if (!(await outside.refuse())) c.header("Connection", "close");
     throw new AppError("password.invalid", {}, { reason });
@@ -75,7 +88,9 @@ export function mountManagementAccountRoutes(
   // email or a wrong password, so the response does not say which field failed.
   app.post("/management-api/session", (c) =>
     run(c, log, async () => {
+      const now = new Date();
       const body = await readJsonBody<{
+        codeRequest?: unknown;
         email?: string;
         password?: string;
         totp?: string;
@@ -93,47 +108,61 @@ export function mountManagementAccountRoutes(
       }
       const { email, password, totp, recoveryCode } = body;
       const remote = isRemoteStaffRequest(c);
+      const codeRequest =
+        remote &&
+        totp === undefined &&
+        recoveryCode === undefined &&
+        (body.codeRequest === "login" || body.codeRequest === "resend")
+          ? body.codeRequest
+          : undefined;
+      let checkedPassword: Awaited<ReturnType<typeof checkManagerPassword>> | undefined;
       let reason = "temporary_password_invalid";
       const onRefusal = (cause: string) => {
         reason = cause;
       };
-      if (/^[0-9]{6}$/.test(password)) {
-        if (remote) {
-          const changeRequired = await outside.check(
-            () =>
-              checkTemporaryPassword(deps.db, {
-                email,
-                code: password,
-                keyRing: credentialKeyRing,
-                totp,
-                recoveryCode,
-                issueCookie: (value, expires) =>
-                  setCookie(c, resetCookie, value, {
-                    expires,
-                    secure: true,
-                    httpOnly: true,
-                    path: "/",
-                    sameSite: "Strict",
-                  }),
-                onRefusal,
-              }),
-            requestSocket(c),
-          );
-          if (!changeRequired) return refuseOutside(c, reason);
-          return c.json({ changeRequired });
+      let finishAttempt: ReturnType<PasswordThrottle["begin"]> | undefined;
+      let ordinaryWait: unknown;
+      if (!remote) {
+        try {
+          finishAttempt = passwordThrottle.begin(email);
+        } catch (error) {
+          if (
+            !isAppError(error) ||
+            error.code !== "password.throttled" ||
+            !isResetPassword(password)
+          )
+            throw error;
+          ordinaryWait = error;
         }
-        const changeRequired = await checkTemporaryPassword(deps.db, {
-          email,
-          code: password,
-          keyRing: credentialKeyRing,
-        });
-        if (changeRequired === null)
-          throw new AppError("password.invalid", {}, { reason: "temporary_password_invalid" });
-        return c.json({ changeRequired });
       }
-      const finishAttempt = remote ? undefined : passwordThrottle.begin(email);
       const signIn = async () => {
         const checked = await checkManagerPassword(deps.db, { email }, password);
+        checkedPassword = checked;
+        if (!checked.matches && (isResetPassword(password) || /^[0-9]{6}$/.test(password))) {
+          const changeRequired = await checkTemporaryPassword(
+            deps.db,
+            {
+              email,
+              code: password,
+              keyRing: credentialKeyRing,
+              totp,
+              recoveryCode,
+              issueCookie: (value, expires) =>
+                setCookie(c, resetCookie, value, {
+                  expires,
+                  secure: true,
+                  httpOnly: true,
+                  path: "/",
+                  sameSite: "Strict",
+                }),
+              onRefusal,
+            },
+            checked,
+          );
+          if (ordinaryWait && !changeRequired) throw ordinaryWait;
+          return { changeRequired };
+        }
+        if (ordinaryWait) throw ordinaryWait;
         return withTransaction(deps.db, async (tx) => {
           const input = {
             email,
@@ -167,7 +196,33 @@ export function mountManagementAccountRoutes(
         );
         throw error;
       }
+      if (
+        codeRequest &&
+        checkedPassword &&
+        (!session || ("changeRequired" in session && !session.changeRequired))
+      ) {
+        const emailAvailable = await signInEmailAvailable(deps);
+        if (!(await outside.refuse())) c.header("Connection", "close");
+        if (emailAvailable) {
+          const checked = checkedPassword;
+          const origin = passkeySite(c).origin;
+          afterReply(async () => {
+            await deps.assertAccountMailPrimary?.();
+            await withTransaction(deps.db, (tx) =>
+              queueOutsideCode(tx, { email, password, checked, codeRequest, origin, now }),
+            );
+          });
+        }
+        return c.json({ codeRequired: true, emailAvailable }, 202);
+      }
       if (!session) return refuseOutside(c, reason);
+      if ("changeRequired" in session) {
+        // Reset attempts have their own count and must not clear ordinary password failures.
+        finishAttempt?.(session.changeRequired ? "error" : "invalid");
+        if (session.changeRequired) return c.json(session);
+        if (remote) return refuseOutside(c, reason);
+        throw new AppError("password.invalid", {}, { reason });
+      }
       finishAttempt?.("success");
       setManagementCookie(c, session.token, secureCookie(c));
       return c.json({ personId: session.personId, offerPasskey: session.offerPasskey });
@@ -181,42 +236,42 @@ export function mountManagementAccountRoutes(
       await deps.assertAccountMailPrimary?.();
       const body = await readJsonBody<{ email?: unknown }>(c);
       const remote = isRemoteStaffRequest(c);
-      try {
-        (remote ? outsideReset : passwordResetRateLimiter).check(
+      if (!remote)
+        passwordResetRateLimiter.check(
           typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
         );
-        if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
-          throw new AppError("account_action.delivery_unavailable", {});
-        if (typeof body.email === "string")
-          await assertPasswordResetAttemptAvailable(deps.db, body.email);
-      } catch (error) {
-        if (remote && isAppError(error) && error.code === "account_action.rate_limited")
-          return c.body(null, 202);
-        throw error;
-      }
+      if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
+        throw new AppError("account_action.delivery_unavailable", {});
       if (typeof body.email === "string") {
-        const accept = remote ? acceptOutsideReset : acceptPasswordReset;
-        if (!accept(body.email)) return c.body(null, 202);
+        if (!remote && !acceptPasswordReset(body.email)) return c.body(null, 202);
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
-        const recovery: Promise<void> = new Promise<void>((resolve) => setImmediate(resolve))
-          .then(() =>
-            withTransaction(deps.db, async (tx) => {
-              const mode = (await deps.accountMailMode?.(tx)) ?? "unconfigured";
-              if (mode === "unconfigured") {
-                log("warn", "account_mail.unconfigured", {});
-                return;
-              }
-              await queueAccountRecovery(tx, { email, origin: passkeySite(c).origin });
-            }),
-          )
-          .catch((error) => {
-            log("error", "account_action.request_failed", { errorCode: codeOf(error) });
-          })
-          .catch(() => {})
-          .finally(() => recoveries.delete(recovery));
-        recoveries.add(recovery);
+        afterReply(() =>
+          withTransaction(deps.db, async (tx) => {
+            const mode = (await deps.accountMailMode?.(tx)) ?? "unconfigured";
+            if (mode === "unconfigured") {
+              log("warn", "account_mail.unconfigured", {});
+              return;
+            }
+            try {
+              await assertPasswordResetAttemptAvailable(tx, email);
+              await queueAccountRecovery(
+                tx,
+                { email, origin: passkeySite(c).origin },
+                remote
+                  ? (address) => {
+                      outsideReset.check(address.toLowerCase());
+                      return acceptOutsideReset(address);
+                    }
+                  : undefined,
+              );
+            } catch (error) {
+              if (isAppError(error) && error.code === "account_action.rate_limited") return;
+              throw error;
+            }
+          }),
+        );
       }
       return c.body(null, 202);
     }),
@@ -277,7 +332,11 @@ export function mountManagementAccountRoutes(
       }
       if (completion.session === null) clearManagementCookie(c);
       else setManagementCookie(c, completion.session.token, secureCookie(c));
-      return c.json({ personId: completion.personId, authenticated: completion.session !== null });
+      return c.json({
+        personId: completion.personId,
+        authenticated: completion.session !== null,
+        offerPasskey: completion.offerPasskey,
+      });
     }),
   );
 

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4707eff8-cea7-4960-a73e-3f66919eb187",
+  "id": "04df4cc2-237c-4b7a-bfab-984fa5a6e2ac",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14635,7 +14635,7 @@
       "checkConstraints": {
         "account_actions_purpose_ck": {
           "name": "account_actions_purpose_ck",
-          "value": "\"account_actions\".\"purpose\" in ('invitation', 'password_reset', 'email_change', 'pin_recovery')"
+          "value": "\"account_actions\".\"purpose\" in ('invitation', 'password_reset', 'email_change', 'pin_recovery', 'sign_in')"
         },
         "account_actions_code_hash_ck": {
           "name": "account_actions_code_hash_ck",
@@ -14702,6 +14702,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "reset_passkey_offer": {
+          "name": "reset_passkey_offer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "proved_at": {
           "name": "proved_at",

@@ -44,7 +44,7 @@ const now = new Date("2026-10-13T06:00:00Z");
 // The synthetic invoice is issued on this business day.
 const businessDay = "2026-10-12";
 
-function mailPass(nodeIdForMail: string) {
+function mailPass(nodeIdForMail: string, outsideHostname?: () => string | undefined) {
   const sent: { to: unknown; subject: unknown; text: unknown }[] = [];
   const deps = {
     db: suite.db,
@@ -52,6 +52,8 @@ function mailPass(nodeIdForMail: string) {
       dailyReportMail({
         venueLanguage: "en",
         nodeId: nodeIdForMail,
+        outsideHostname,
+        signInMail: async () => true,
         managementOrigin: "https://box.test",
       }),
     ],
@@ -438,4 +440,29 @@ it("lists who still held a float at the business day boundary", async () => {
   expect(text).toContain("Open waiter floats\nReturned late");
   expect(text).not.toContain("Returned early");
   expect(text).not.toContain("Started later");
+});
+
+it("sends the outside report link only to the manager with a password", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  await withTransaction(suite.db, async (tx) => {
+    const managers = await seedPersons(tx, [
+      { displayName: "Alex", email: "alex@example.test", role: "manager", passwordHash: "hash" },
+      { displayName: "Sam", email: "sam@example.test", role: "manager" },
+    ]);
+    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: managers.map((p) => p.id) },
+      expectedRevision: 0,
+      personId: null,
+    });
+    await queueDailyReportMail(tx, businessDay, now);
+  });
+  const { deps, sent } = mailPass(venue.cfg.nodeId, () => "staff.test");
+  await runMailPass(deps);
+  await runMailPass(deps);
+  expect(sent.find((m) => m.to === "alex@example.test")?.text).toContain(
+    "https://staff.test/sales/daily-report/2026-10-12",
+  );
+  expect(sent.find((m) => m.to === "sam@example.test")?.text).toContain(
+    "https://box.test/sales/daily-report/2026-10-12",
+  );
 });

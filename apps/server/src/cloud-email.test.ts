@@ -150,6 +150,31 @@ it.each([
   },
 );
 
+it("offers sign-in codes only while the current relay supports them, without a network read", async () => {
+  const f = await installationFixture(undefined, { emailConfiguration: true });
+  try {
+    const ordinary = { ...grant(), paid: true };
+    const codes = { ...ordinary, signInCode: true };
+    for (const [answer, refresh, available] of [
+      [ordinary, true, false],
+      [codes, true, true],
+      [ordinary, false, false],
+      [codes, false, true],
+      [{ ...codes, enabled: false }, true, false],
+    ] as const) {
+      f.patch({ emailRelay: { version: 1, grant: answer } });
+      if (refresh) await f.client.refresh();
+      else await f.client.emailRelay();
+      const before = f.requests.length;
+      const restarted = createCloudConnection(f.options);
+      expect(await restarted.emailRelayEnabled("sign_in")).toBe(available);
+      expect(f.requests).toHaveLength(before);
+    }
+  } finally {
+    await f.close();
+  }
+});
+
 it("learns from the refresh of a live box whether Cloud sends its emails", async () => {
   const f = await installationFixture(undefined, {
     emailConfiguration: true,
@@ -498,6 +523,46 @@ it.each([[undefined], ["pin_recovery"]] as const)(
   "signs one structured message and polls with a separate status id (%s)",
   assertSignedEmail,
 );
+
+it("submits a Dashboard sign-in code only to an enabled relay advertising support", async () => {
+  const payload = {
+    ...message(),
+    purpose: "sign_in" as const,
+    dashboardOrigin: "https://staff.example.org",
+  };
+  const id = randomUUID();
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    email: async (_v, _s, _req, res) => {
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          statusRevision: 1,
+          state: "accepted",
+          expiresAt: payload.expiresAt,
+        }),
+      );
+    },
+  });
+  try {
+    const authority = grant();
+    const supported = { ...authority, signInCode: true };
+    const submits = () => f.requests.filter((v) => v[2] === "email-submit");
+    for (const unavailable of [authority, { ...supported, enabled: false }]) {
+      expect.soft(await f.client.sendEmail(unavailable, id, payload)).toMatchObject({
+        status: "rejected",
+        failureCode: "mail.relay_refused",
+      });
+    }
+    expect.soft(submits()).toHaveLength(0);
+    expect(await f.client.sendEmail(supported, id, payload)).toEqual({ status: "sent" });
+    expect(submits()).toHaveLength(1);
+    expect(JSON.parse(String(submits()[0]![7]))).toMatchObject(payload);
+  } finally {
+    await f.close();
+  }
+});
 
 it.each([sendCloudEmail, sendCloudMailRetry])(
   "checks collection support and paid access on %s",

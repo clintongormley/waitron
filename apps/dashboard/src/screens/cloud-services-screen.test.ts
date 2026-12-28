@@ -89,16 +89,18 @@ it("can turn automatic error reports on and off before Cloud is connected", asyn
   const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
   const button = () => el.shadowRoot!.querySelector<HTMLElement>("#error-reports-toggle");
   await expect.poll(() => button()).not.toBeNull();
-  expect(button()!.textContent?.trim()).toBe("Turn on");
-  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn on error reports");
-  expect(button()!.closest("section")!.querySelector('[role="status"]')?.textContent?.trim()).toBe(
-    "Off",
-  );
-  button()!.click();
-  await expect.poll(() => button()?.textContent).toContain("Turn off");
-  expect(button()!.shadowRoot!.querySelector("button")?.ariaLabel).toBe("Turn off error reports");
-  button()!.click();
-  await expect.poll(() => button()?.textContent).toContain("Turn on");
+  const input = () => button()!.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
+  expect(input()?.ariaLabel).toBe("Automatic error reports");
+  expect(input().checked).toBe(false);
+  expect(button()!.shadowRoot!.querySelector("label")?.textContent).toBe("Automatic error reports");
+  expect(button()!.closest("section")!.textContent).not.toContain("Off");
+  input().focus();
+  await userEvent.keyboard(" ");
+  await expect.poll(() => input().checked && !input().disabled).toBe(true);
+  expect(el.shadowRoot!.activeElement).toBe(button());
+  expect(input().ariaLabel).toBe("Automatic error reports");
+  input().click();
+  await expect.poll(() => input().checked).toBe(false);
   expect(calls).toEqual([{ enabled: true }, { enabled: false }]);
 });
 
@@ -170,10 +172,14 @@ it("shows an example report while reporting is on or off, and keeps it after a c
   expect(getComputedStyle(example()!).whiteSpace).toBe("pre-wrap");
   await expectNoA11yViolations(el);
   await closeReport(el);
-  click(el, "error-reports-toggle");
+  el.shadowRoot!.querySelector("#error-reports-toggle")!
+    .shadowRoot!.querySelector("input")!
+    .click();
   await expect
-    .poll(() => el.shadowRoot!.querySelector("#error-reports-toggle")?.textContent)
-    .toContain("Turn off");
+    .poll(() =>
+      el.shadowRoot!.querySelector("wt-switch#error-reports-toggle")?.hasAttribute("checked"),
+    )
+    .toBe(true);
   await openReport(el);
   expect(example()?.textContent).toBe(JSON.stringify(JSON.parse(body), null, 2));
   await closeReport(el);
@@ -963,8 +969,8 @@ it("ages a displayed observation without extending the login or reading the stat
     el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent?.trim();
   const translation = () => el.shadowRoot!.querySelector('wt-menu-row[label="Translate all"]');
   expect(translation()?.getAttribute("value")).toBe("Not working");
-  expect(label()).toBe("On · Needs attention");
-  await expect.poll(label, { timeout: 2000 }).toBe("On");
+  expect(label()).toBe("Needs attention");
+  await expect.poll(label, { timeout: 2000 }).toBeUndefined();
   expect(translation()).toBeNull();
   // The plan's one opening read (A1185) is the only request besides the status.
   expect(calls).toEqual(["/management-api/cloud/status", "/management-api/cloud/billing"]);

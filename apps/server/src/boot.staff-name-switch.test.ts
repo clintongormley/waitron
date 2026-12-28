@@ -1,4 +1,11 @@
+import { X509Certificate } from "node:crypto";
+import * as daily from "./daily-report-mail.js";
+import * as alerts from "./box-alert-mail.js";
+import * as hours from "./monthly-hours-reminder.js";
+import * as deployment from "./deployment-holders.js";
+import * as handover from "./handover-gate.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
+import * as cloudApi from "./cloud-api.js";
 import * as management from "./management-api.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
@@ -57,6 +64,12 @@ const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 it("starts on the first installed Cloud chain, follows a rename across restart, and denies withdrawn access", async () => {
+  const reports = vi.spyOn(daily, "dailyReportMail");
+  const notices = vi.spyOn(alerts, "boxAlertMail");
+  const reminders = vi.spyOn(hours, "monthlyHoursReminderMail");
+  const roles = vi.spyOn(deployment, "createDeploymentHolders");
+  const gates = vi.spyOn(handover, "createHandoverGate");
+  const cloud = vi.spyOn(cloudApi, "mountCloudApi");
   let hostname = "staff.first.example.test";
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({ state: "ready", configuration: { staffHostname: hostname } }),
@@ -70,7 +83,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
   });
   try {
     const venue = await setupVenue(suite.db);
-    await seedModuleSettings(suite.db, { "fiscal-none": false });
+    await seedModuleSettings(suite.db, { "fiscal-none": false, workforce: true });
     await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, f.venueId));
     await f.client.refresh();
     const migrations = join(f.stateDir, "migrations");
@@ -98,6 +111,7 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       await mkdir(join(f.stateDir, "cloud"), { recursive: true });
       await writeFile(join(f.stateDir, "cloud/staff.key"), material.serverKeyPem, { mode: 0o600 });
       await writeFile(join(f.stateDir, "cloud/staff.crt"), material.serverCertPem);
+      return new X509Certificate(material.serverCertPem).validToDate.getTime();
     };
     let cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     const ask = (name = hostname) =>
@@ -108,40 +122,89 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
       );
     running = await startServer(env, env);
     expect(served.staff).toBeUndefined();
-    await install();
+    const expiresAt = await install();
     expect(worker?.onStaffCertificate).toBeTypeOf("function");
     await worker!.onStaffCertificate!(new AbortController().signal);
+    await vi.waitFor(async () => {
+      const availability = await served.staff!(
+        new Request(`https://${hostname}/public/availability`),
+      );
+      expect(availability.status).toBe(200);
+      expect(await availability.json()).toEqual({ available: true });
+    });
+    expect((await ask()).status).toBe(404);
+    const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
+    await client.setOutsideDashboard(true, async () => {});
     expect((await ask()).status).toBe(200);
-    const availability = await served.staff!(
-      new Request(`https://${hostname}/public/availability`),
-    );
-    expect(availability.status).toBe(200);
-    expect(await availability.json()).toEqual({ available: true });
-    hostname = "staff.next.example.test";
-    await f.client.refresh();
-    expect((await ask("staff.first.example.test")).status).toBe(200);
+    const mail = [reports, notices, reminders].map((owner) => owner.mock.calls.at(-1)![0]);
+    const links = () => Promise.all(mail.map((options) => options.outsideHostname?.()));
+    expect.soft(await links()).toEqual([hostname, hostname, hostname]);
+    expect(await cloud.mock.calls.at(-1)![1].outsideHostname?.()).toBe(hostname);
+    const role = roles.mock.results.at(-1)!.value.singletonRole;
+    role.current = "secondary";
+    expect.soft((await ask()).status).toBe(404);
+    role.current = "primary";
+    const clock = vi.spyOn(Date, "now").mockReturnValue(expiresAt);
+    try {
+      expect.soft(await links()).toEqual([undefined, undefined, undefined]);
+    } finally {
+      clock.mockRestore();
+    }
+    const resources = encodeURIComponent('[{"type":"printers"}]');
+    const url = `https://${hostname}/management-api/events?resources=${resources}`;
+    const events = await served.staff!(new Request(url, { headers: { cookie } }));
+    const reader = events.body!.getReader();
+    try {
+      expect(new TextDecoder().decode((await reader.read()).value)).toContain("event: ready");
+      cloud.mock.calls.at(-1)![1].closeOutsideStreams?.();
+      let ended = false;
+      void reader.closed.then(() => {
+        ended = true;
+      });
+      await vi.waitFor(() => expect(ended).toBe(true));
+    } finally {
+      await reader.cancel();
+    }
+    gates.mock.results.at(-1)!.value.close({ allowed: () => true });
+    expect.soft(await links()).toEqual([undefined, undefined, undefined]);
     await running.close();
     running = undefined;
     running = await startServer(env, env);
-    expect((await ask("staff.first.example.test")).status).toBe(200);
+    expect((await ask()).status).toBe(200);
+    const oldAvailability = () =>
+      served.staff!(new Request("https://staff.first.example.test/public/availability"));
+    hostname = "staff.next.example.test";
+    await f.client.refresh();
+    expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(200);
+    expect(await cloud.mock.calls.at(-1)![1].outsideHostname?.()).toBeUndefined();
+    await running.close();
+    running = undefined;
+    running = await startServer(env, env);
+    expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(200);
     await install();
     await worker!.onStaffCertificate!(new AbortController().signal);
     expect((await ask()).status).toBe(401);
     cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     expect((await ask("staff.first.example.test")).status).toBe(404);
+    expect((await oldAvailability()).status).toBe(404);
     await f.client.setRemoteAccess(false, async () => {});
     expect((await ask()).status).toBe(404);
     expect(
       (await served.staff!(new Request(`https://${hostname}/public/availability`))).status,
     ).toBe(404);
     await f.client.setRemoteAccess(true, async () => {});
+    expect((await ask()).status).toBe(404);
+    await client.setOutsideDashboard(true, async () => {});
     cookie = await outsideCookie(suite.db, venue.managerId, hostname);
     expect((await ask()).status).toBe(200);
     await f.client.revoke(async () => {});
     expect((await ask()).status).toBe(404);
   } finally {
     await running?.close();
+    for (const spy of [reports, notices, reminders, roles, gates, cloud]) spy.mockRestore();
     job.mockRestore();
     await f.close();
   }
@@ -153,7 +216,7 @@ it.each(deployments)(
   (environment) => expectGuestBoot(environment),
   60_000,
 );
-it("omits the certificate callback in production without a guest socket", async () => {
+it("opens only the private staff socket in production with Dashboard access on and no guest socket", async () => {
   await expectGuestBoot("production", false);
 }, 60_000);
 
@@ -184,6 +247,7 @@ async function expectGuestBoot(
   const control = await mkdtemp("/tmp/wt-menu-");
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
+  const cloud = vi.spyOn(cloudApi, "mountCloudApi");
   const dashboard = vi.spyOn(management, "mountManagementApi");
   const view = vi.spyOn(menuView, "createPublicMenuView");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
@@ -260,6 +324,7 @@ async function expectGuestBoot(
       WAITRON_ENV: environment,
       WAITRON_MANAGEMENT_RP_ID: "box.example.test",
       WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
+      ...(!guestConfigured && { WAITRON_DASHBOARD_APP_DIR: root }),
       WAITRON_CUSTOMER_MENU_APP_DIR: root,
       WAITRON_CUSTOMER_MENU_SOCKET: guestConfigured ? guest : "",
       WAITRON_STAFF_SOCKET: staff,
@@ -272,7 +337,40 @@ async function expectGuestBoot(
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
     if (!guestConfigured) {
-      expect(onCertificate).toBeUndefined();
+      expect(onCertificate).toBeTypeOf("function");
+      await install();
+      const client = cloudClient.createCloudConnection({ ...f.options, nodeId: venue.cfg.nodeId });
+      await client.setOutsideDashboard(true, async () => {});
+      const check = cloud.mock.calls.at(-1)![1].checkOutsideDashboard;
+      expect(check).toBeTypeOf("function");
+      let attempts = 0;
+      const probe = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+        if (String(url) !== `https://${hostname}/`) throw new Error("Unexpected address");
+        if (init?.redirect !== "error") throw new Error("Redirects must be refused");
+        if (++attempts === 1) throw new Error("Tunnel starting");
+        if (attempts === 5)
+          await new Promise((_, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new Error("Timed out"))),
+          );
+        const result =
+          attempts === 4 ? await read("/", init.method, {}, undefined, staff) : { status: 503 };
+        return new Response(null, { status: result.status ?? 500 });
+      });
+      try {
+        await check!(hostname);
+        expect(attempts).toBe(4);
+        await expect(check!(hostname)).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+      } finally {
+        probe.mockRestore();
+      }
+      expect((await stat(staff)).isSocket()).toBe(true);
+      await expect(stat(guest)).rejects.toMatchObject({ code: "ENOENT" });
+      const close = cloud.mock.calls.at(-1)![1].closeOutsideListener!;
+      await close();
+      expect((await stat(staff)).isSocket()).toBe(true);
+      await client.setOutsideDashboard(false, async () => {});
+      await close();
+      await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
       return;
     }
     if (production) {
@@ -300,17 +398,18 @@ async function expectGuestBoot(
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
-    const read = (
+    function read(
       path = "/en/menu/lunch",
       method = "GET",
       headers: Record<string, string> = {},
       payload?: string,
-    ) =>
-      new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+      socketPath = guest,
+    ) {
+      return new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
         const req = request(
           {
             method,
-            socketPath: guest,
+            socketPath,
             path,
             servername: hostname,
             ca: chain.caCertPem,
@@ -329,6 +428,7 @@ async function expectGuestBoot(
           .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")))
           .end(payload);
       });
+    }
     expect(await read()).toMatchObject({
       status: 200,
       body: expect.stringContaining(
@@ -457,6 +557,7 @@ async function expectGuestBoot(
   } finally {
     await running?.close();
     job.mockRestore();
+    cloud.mockRestore();
     dashboard.mockRestore();
     view.mockRestore();
     origin.mockRestore();

@@ -52,7 +52,7 @@ If Cloud becomes unavailable, open the **Scheduled backup** page in **Backups**,
 
 ## Download a backup {#download}
 
-An administrator can download a full copy of the restaurant as one file of up to 4 GB, even if scheduled backups are off. Use the main box’s Dashboard, also from outside the venue if [remote staff access](servers.md#remote-access) is on.
+An administrator can download a full copy of the restaurant as one file of up to 4 GB, even if scheduled backups are off. Use the main box’s Dashboard, including from outside if both [Remote access and Dashboard outside the restaurant](servers.md#remote-access) are on.
 
 In **Backups**, choose **Download** and sign in again if asked. The file downloads by itself when ready. You can use other Dashboard pages meanwhile, but keep the Dashboard open. If the download does not start, a notice offers it.
 

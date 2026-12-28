@@ -96,16 +96,25 @@ export const galicianCloudServices = {
   "cloud.error_reports_example": "Exemplo de informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.error_reports_turn_on": "Activa os informes de erros",
-  "cloud.error_reports_turn_off": "Desactiva os informes de erros",
-  "cloud.remote_on": "Activado",
-  "cloud.remote_off": "Desactivado",
   "cloud.remote_off_question": "Desactivar o acceso remoto?",
-  "cloud.remote_help": "Estás a usar este enderezo. O panel pecharase aquí.",
+  "cloud.outside_heading": "Panel fóra do restaurante",
+  "cloud.outside_enable": "Activar o panel desde fóra?",
+  "cloud.outside_who":
+    "As persoas con contrasinal do panel poderán iniciar sesión desde calquera lugar con ese contrasinal e un código dunha aplicación de autenticación ou dun correo electrónico.",
+  "cloud.outside_no_mail":
+    "As persoas con contrasinal do panel e unha aplicación de autenticación poderán iniciar sesión desde calquera lugar. Este servidor non pode enviar un código por correo electrónico.",
+  "cloud.outside_address_unavailable":
+    "O enderezo para iniciar sesión desde fóra non está dispoñible.",
+  "cloud.outside_admin":
+    "Só un administrador pode cambiar isto. Ao iniciar sesión como administrador, primeiro pecharase a túa sesión aquí.",
+  "cloud.outside_unavailable": "O acceso remoto está desactivado.",
+  "cloud.outside_disable": "Desactivar o panel desde fóra?",
+  "cloud.outside_close": "Estás usando este enderezo agora. O panel pecharase aquí.",
+  "cloud.remote_help": "Esta páxina perderá a conexión.",
+  "cloud.connection_closed": "Pechouse a conexión.",
+  "cloud.dashboard_closes": "O panel tamén se pecha fóra do restaurante.",
   "cloud.remote_menu_help":
     "Os clientes xa non poderán abrir a carta desde o móbil nin facer pedidos a través dela, e os códigos QR impresos deixarán de funcionar.",
-  "cloud.remote_turn_on": "Activa o acceso remoto",
-  "cloud.remote_turn_off": "Desactiva o acceso remoto",
   "cloud.expires": "O código caduca",
   "cloud.retry_start": "Volve tentar a solicitude",
   "cloud.restart": "Comeza de novo",

@@ -1,3 +1,4 @@
+import { clearResetPasskeyOffer, freshOutsidePasskeyOffer } from "./passkey-offer.js";
 import type { KeyRing } from "@waitron/credentials";
 import { insertSignInChallenge } from "./sign-in-challenges.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
@@ -157,7 +158,7 @@ export async function readPasskeySignals(
 
 export async function beginPasskeyRegistration(
   tx: Transaction,
-  input: { managementSessionId: string; rpId: string; rpName: string },
+  input: { managementSessionId: string; rpId: string; rpName: string; resetOffer?: boolean },
 ): Promise<{ challengeHandle: string; options: PublicKeyCredentialCreationOptionsJSON }> {
   const session = await resolveManagementSession(tx, input.managementSessionId);
   const { personId } = session;
@@ -195,7 +196,10 @@ export async function beginPasskeyRegistration(
   const challengeHandle = await insertSignInChallenge(tx, {
     kind: "passkey_registration",
     personId: personId,
-    challenge: options.challenge,
+    // An unfinished reset offer must not outlive Skip or be completed by another session.
+    challenge: b64url(
+      textToBytes(`${input.resetOffer ? session.sessionRowId : ""}:${options.challenge}`),
+    ),
     outsideAddress: dashboardAddress(),
     lifetimeMs: CHALLENGE_TTL_MS,
   });
@@ -212,11 +216,19 @@ export async function finishPasskeyRegistration(
     origin: string | string[];
   },
 ): Promise<{ credentialId: string }> {
-  const { personId } = await resolveManagementSession(tx, input.managementSessionId);
-  const expectedChallenge = await consumeChallenge(tx, input.challengeHandle, {
+  const { personId, sessionRowId } = await resolveManagementSession(tx, input.managementSessionId);
+  const stored = await consumeChallenge(tx, input.challengeHandle, {
     purpose: "registration",
     personId,
   });
+  const [resetSession, expectedChallenge] = Buffer.from(stored, "base64url").toString().split(":");
+  if (
+    !expectedChallenge ||
+    (resetSession &&
+      (resetSession !== sessionRowId ||
+        (await freshOutsidePasskeyOffer(tx, input.managementSessionId)) !== "reset"))
+  )
+    throw new AppError("passkey.verification_failed", {});
   // The library throws a GENERIC `Error` on a malformed or mismatched response, which would otherwise
   // become an opaque `server.internal` 500.
   let verification: Awaited<ReturnType<typeof verifyRegistrationResponse>>;
@@ -253,6 +265,7 @@ export async function finishPasskeyRegistration(
     if (isUniqueViolation(error)) throw new AppError("passkey.already_registered", {});
     throw error;
   }
+  if (resetSession) await clearResetPasskeyOffer(tx, sessionRowId);
   await queueSecurityChangeMail(tx, { personId, change: "passkey_added" });
   return { credentialId: cred.id };
 }

@@ -1,3 +1,4 @@
+import { isRemoteStaffRequest } from "./request-from-box.js";
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
 import { withTransaction, type Database } from "@waitron/db";
@@ -13,6 +14,14 @@ type BusEvent = { kind: "change"; change: ResourceChange } | { kind: "close" };
 export class LiveEvents {
   #listeners = new Set<(event: BusEvent) => void>();
   #closed = false;
+  #outside = new AbortController();
+  get outsideClosed() {
+    return this.#outside.signal;
+  }
+  closeOutside() {
+    this.#outside.abort();
+    this.#outside = new AbortController();
+  }
   readonly #run = randomUUID();
   #published = 0;
   #lastChanged = new Map<string, number>();
@@ -98,11 +107,13 @@ export function mountLiveApi(
           await resolveManagementSession(tx, sessionId, { touch: false });
         });
       };
+      const closeOn = isRemoteStaffRequest(c) ? deps.bus.outsideClosed : undefined;
       await authenticate();
       const interests = parseInterests(c.req.query("resources"), allowed);
       return liveStreamResponse(c, {
         bus: deps.bus,
         interests,
+        closeOn,
         recheck: () => checkManagementSession(deps.db, sessionId),
         invalidCodes: new Set([
           "management_session.required",

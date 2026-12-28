@@ -81,6 +81,7 @@ import { checkRestoreCompatibility, type RestoreTarget } from "./restore-gate.js
 import { assertSafeEntryName } from "./restore-entry-guard.js";
 import type { StateSecretFiles } from "./state-secrets.js";
 import type { RebuildSource } from "./rebuild-first-start.js";
+import { clearOutsideDashboardForRestore } from "./cloud-restore-access.js";
 import { endRestoreFlow, publishRestoreFlow } from "./restore-flow.js";
 import {
   ARCHIVE_INPUT_PREFIX,
@@ -370,9 +371,7 @@ async function validateEntryMetadata(
     throw new AppError("restore.archive_incomplete", { missing: NODE_DUMP_NAME });
   }
 
-  // GATE — before any write. `expectedVersions` is read from THIS binary's own migrations per migration set
-  // (`expectedSchemaVersion`), never a hardcoded number — the same shape `buildManifest` builds from a
-  // database, just off the shipped folders instead.
+  // Check compatibility against the shipped migrations before writing anything.
   const expectedVersions = Object.fromEntries(
     modulesWithSets(deps.modules).map((m) => [
       m.name,
@@ -432,6 +431,7 @@ async function placeValidated(
 ): Promise<void> {
   const { log } = deps;
   // Before the identity is set aside, so a refusal here leaves it where it was.
+  await clearOutsideDashboardForRestore(deps.stateDir, log);
   await removeReplacedResetMarker(deps.stateDir);
   await deleteBackupRoomNote(deps.stateDir);
   let staged: StagedSecrets | undefined;

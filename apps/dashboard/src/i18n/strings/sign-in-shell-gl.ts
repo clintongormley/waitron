@@ -48,6 +48,15 @@ export const galicianSignInAndShell = {
   "login.password": "Contrasinal",
   "login.failed": "Non se puido iniciar sesión.",
   "login.factor_heading": "Confirma que es ti",
+  "login.code_help":
+    "Introduce o código da túa aplicación de autenticación. Se non tes ningunha e o teu contrasinal é correcto, enviarémosche un código por correo.",
+  "login.code_help_no_email":
+    "Introduce o código da túa aplicación de autenticación. Este servidor non pode enviar un código por correo.",
+  "login.code": "Código",
+  "form.code_required": "Introduce o código",
+  "login.use_code": "Usa un código da aplicación ou dun correo",
+  "login.code_resend": "Envía un código novo",
+  "login.code_countdown": "Envía un código novo en {seconds} s",
   "login.authenticator_code": "Código da aplicación de autenticación",
   "login.recovery_code": "Código de recuperación",
   "login.use_recovery_code": "Usa un código de recuperación",
@@ -70,7 +79,7 @@ export const galicianSignInAndShell = {
   "login.reset_by_email": "Esquecín o contrasinal",
   "login.reset_by_email_hint": "Recibe un contrasinal temporal por correo.",
   "login.reset_sent":
-    "Se hai unha conta de Waitron para {email}, enviarémosche un contrasinal temporal. Introdúceo no campo Contrasinal.",
+    "Se hai unha conta de Waitron para {email}, enviarémosche un contrasinal temporal.",
   "login.repeat_password": "Escríbeo de novo",
   "login.save_password": "Garda o contrasinal",
   "login.resend_temporary_password": "Envía outro contrasinal temporal",

@@ -3,8 +3,9 @@ import "./errors.js";
 import { createHmac, randomBytes } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
-import { eq } from "drizzle-orm";
-import { loginEmailKey, persons } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { liveRecoveryCode, matchesCode } from "./account-action-code.js";
+import { accountActions, loginEmailKey, persons, withRecoverableWrite } from "@waitron/db";
 import { normalizeEmail } from "./email.js";
 import { foldForUniqueness } from "./fold.js";
 import { hashPassword, verifyPassword } from "./verify-password.js";
@@ -27,6 +28,7 @@ const DUMMY_PASSWORD_HASH = hashPassword("timing-equalization-dummy");
 
 const PERSON_LOGIN_COLUMNS = {
   id: persons.id,
+  email: persons.email,
   status: persons.status,
   passwordHash: persons.passwordHash,
   totpSecret: persons.totpSecret,
@@ -231,6 +233,22 @@ function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: n
   );
 }
 
+export async function outsideCodeRecipient(
+  tx: Transaction,
+  input: { email: string; password: string; checked: SecretCheck },
+) {
+  const person = await findPersonLogin(tx, { email: input.email });
+  if (
+    !person ||
+    person.status !== "active" ||
+    person.totpSecret ||
+    outsideLoginBlocked(person.outsideFailures, Date.now()) ||
+    !trustedVerdict(input.checked, person.id, input.password, person.passwordHash ?? DUMMY)
+  )
+    return null;
+  return person.id;
+}
+
 async function recordStep(tx: Transaction, id: string, step: number) {
   await tx.update(persons).set({ lastLoginStep: step }).where(eq(persons.id, id));
 }
@@ -268,13 +286,9 @@ export async function outsideResetProof(
   resetAccepted?: boolean,
 ) {
   const person = await findPersonLogin(tx, { email: input.email });
-  return outsideProof(
-    tx,
-    person,
-    input,
-    matchedId !== undefined && person?.id === matchedId,
-    resetAccepted,
-  );
+  return outsideProof(tx, person, input, matchedId !== undefined && person?.id === matchedId, {
+    cookieAccepted: resetAccepted,
+  });
 }
 
 async function outsideProof(
@@ -282,26 +296,76 @@ async function outsideProof(
   person: PersonLoginRow | undefined,
   input: OutsideProof,
   matches: boolean,
-  resetAccepted?: boolean,
+  reset?: { cookieAccepted: boolean | undefined },
 ) {
   const secret = person?.totpSecret ? openText(input.totpKeyRing, "totp", person.totpSecret) : null;
   const token = input.totp ?? "";
   const shaped = /^[0-9]{6}$/.test(token);
   const step = totpStep(shaped ? token : "000000", secret?.value ?? DUMMY_SECRET);
   const recovery = await matchesRecoveryCode(tx, person?.id ?? "", input.recoveryCode ?? "");
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const [action] = await tx
+    .select({ id: accountActions.id, hash: accountActions.codeHash })
+    .from(accountActions)
+    .where(
+      and(
+        eq(accountActions.personId, person?.id ?? ""),
+        eq(accountActions.purpose, "sign_in"),
+        liveRecoveryCode(nowIso),
+      ),
+    );
+  const emailMatches = matchesCode(
+    input.totpKeyRing,
+    person?.email ?? "",
+    "sign_in",
+    token,
+    action?.hash ?? "0".repeat(64),
+  );
   function refuse(reason: string) {
     input.onRefusal?.(reason);
     return false;
   }
+  // Match the second-proof write even without an account. Always undo this update
+  // so a failed password cannot spend anyone's code allowance.
+  if (
+    (token || input.recoveryCode) &&
+    (!matches || person?.status !== "active" || outsideLoginBlocked(person.outsideFailures, now))
+  ) {
+    const discard = Symbol();
+    await withRecoverableWrite(
+      tx,
+      async () => {
+        await tx
+          .update(persons)
+          .set({ outsideFailures: [now] })
+          .where(eq(persons.id, tx.select({ id: persons.id }).from(persons).limit(1)));
+        throw discard;
+      },
+      (error) => {
+        if (error !== discard) throw error;
+      },
+    );
+  }
   if (!person) return refuse("unknown_account");
   if (person.status !== "active") return refuse(person.status);
   if (!matches) return refuse("code" in input ? "temporary_password_invalid" : "wrong_password");
-  if (!person.totpSecret) return refuse("not_enrolled");
+  if (!person.totpSecret && !reset && !token && !input.recoveryCode) return refuse("not_enrolled");
   if (dashboardAddress() === null) return refuse("missing_address");
-  const now = Date.now();
   const failures = person.outsideFailures ?? [];
   if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
-  if (resetAccepted !== undefined) return resetAccepted || refuse("reset_cookie_invalid");
+  if (reset?.cookieAccepted !== undefined)
+    return reset.cookieAccepted || refuse("reset_cookie_invalid");
+  if (reset && !person.totpSecret) return true;
+  if (!token && !input.recoveryCode) return refuse("missing_code");
+  if (!person.totpSecret && !input.recoveryCode && shaped && action && emailMatches) {
+    const [used] = await tx
+      .update(accountActions)
+      .set({ usedAt: nowIso })
+      .where(and(eq(accountActions.id, action.id), isNull(accountActions.usedAt)))
+      .returning({ id: accountActions.id });
+    return !!used;
+  }
   if (
     !input.recoveryCode &&
     secret &&
@@ -311,6 +375,7 @@ async function outsideProof(
   ) {
     await recordStep(tx, person.id, step);
   } else if (
+    !person.totpSecret ||
     token !== "" ||
     !recovery ||
     !input.recoveryCode ||
@@ -323,7 +388,7 @@ async function outsideProof(
       .update(persons)
       .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })
       .where(eq(persons.id, person.id));
-    return refuse(token || input.recoveryCode ? "wrong_code" : "missing_code");
+    return refuse("wrong_code");
   }
   return true;
 }

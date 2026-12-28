@@ -485,6 +485,10 @@ compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
+Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Comprova si el servidor pot enviar codis d’accés per correu i tria **Activa**. Obri l’adreça que apareix sota l’interruptor per iniciar la sessió.
+
+Si desactives **Tauler fora del restaurant**, es tanquen les sessions externes i la carta en línia continua disponible. Si desactives **Accés remot**, es desactiven tots dos. Quan tornes a activar l’accés remot, activa el tauler per separat.
+
 En un servidor de preparació, obri **Sistema → Serveis al núvol**
 i inicia sessió a Waitron Cloud amb el compte que ja tens. La mateixa pestanya
 torna al servidor per connectar el local. Deixa-la oberta. Si la connexió s’interromp, torna a
@@ -494,7 +498,7 @@ que la sol·licitud anterior encara és activa, espera que caduque abans de torn
 Si Waitron et demana revisar les dades de connexió, obri la configuració del local. Comprova el
 nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
 
-Inicia la prova gratuïta del local a **Facturació** per obrir l’adreça assignada al personal. **Serveis al núvol** indica quan cal
+Inicia la prova gratuïta del local a **Facturació** per a usar l’accés remot. **Serveis al núvol** indica quan cal
 la prova per accedir-hi a distància. Una vegada iniciada, actualitza l’estat per comprovar
 la connexió.
 
@@ -524,7 +528,7 @@ Si la pàgina indica llavors que el local pertany a una empresa diferent de la t
 de Cloud pot tornar a obrir la mateixa sol·licitud i triar l’empresa correcta. En canvi,
 **Torna a connectar** afig el local a Waitron Cloud com a local nou, i els codis QR ja impresos no
 obriran la seua carta. Si el codi ha caducat, tria abans **Torna a començar**. Si l’accés
-remot està desactivat, tria **Activa** al costat d’**Accés remot**. En un servidor de demostració o de preparació,
+remot està desactivat, activa **Accés remot**. En un servidor de demostració o de preparació,
 **Torna a connectar** afegirà el local a Waitron Cloud com a local nou. Si després
 apareix **Inicia sessió a Waitron Cloud**, tria esta opció per acabar.
 
@@ -535,15 +539,14 @@ comprova quin gestiona el local abans de tornar a connectar-t’hi.
 
 Mantín **Accés remot** activat si els clients fan servir la carta en línia. Si el desactives,
 ja no hi podran fer comandes i els codis QR impresos ja no obriran la carta.
-Si fas servir l’adreça del personal, el tauler es tancarà ací també. Tingues a mà l’adreça
+Si has obert el tauler des de fora, també es tancarà ací. Tingues a mà l’adreça
 local del servidor.
 
 Al servidor principal, obri **Sistema → Serveis al núvol**, desactiva **Accés remot**
 i confirma amb **Desactiva**. Tria **Cancel·la** per mantenir-lo activat.
 Els altres serveis de Cloud continuen connectats.
 
-L’estat sota **Accés remot** indica la tria desada. Obri l’adreça del personal per comprovar la
-connexió. La pàgina no la comprova. Si falla un canvi, revisa la tria desada i actualitza
+L’interruptor **Accés remot** mostra la tria desada. Si falla un canvi, revisa la tria desada i actualitza
 l’estat per tornar a provar la connexió. A **Més**, si pares l’accés a Cloud, pares tots
 els serveis de Cloud.
 

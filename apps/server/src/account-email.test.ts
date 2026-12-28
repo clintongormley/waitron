@@ -118,7 +118,7 @@ describe("account email", () => {
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
         subject: "Reset your Waitron password",
-        text: expect.stringContaining("Enter it in Password at https://dashboard.example.test/."),
+        text: expect.stringContaining("\n\nhttps://dashboard.example.test/"),
       }),
     );
   });

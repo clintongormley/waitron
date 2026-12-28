@@ -98,16 +98,25 @@ export const catalanCloudAndEmail = {
   "cloud.error_reports_example": "Exemple d’informe",
   "cloud.turn_on": "Activa",
   "cloud.turn_off": "Desactiva",
-  "cloud.error_reports_turn_on": "Activa els informes d’errors",
-  "cloud.error_reports_turn_off": "Desactiva els informes d’errors",
-  "cloud.remote_on": "Activat",
-  "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
-  "cloud.remote_help": "Ara fas servir aquesta adreça. El tauler es tancarà aquí.",
+  "cloud.outside_heading": "Tauler fora del restaurant",
+  "cloud.outside_enable": "Vols activar el tauler des de fora?",
+  "cloud.outside_who":
+    "Les persones amb contrasenya del tauler podran iniciar sessió des de qualsevol lloc amb aquesta contrasenya i un codi d’una aplicació d’autenticació o d’un correu electrònic.",
+  "cloud.outside_no_mail":
+    "Les persones amb contrasenya del tauler i una aplicació d’autenticació podran iniciar sessió des de qualsevol lloc. Aquest servidor no pot enviar cap codi per correu electrònic.",
+  "cloud.outside_address_unavailable":
+    "L’adreça per iniciar la sessió des de fora no està disponible.",
+  "cloud.outside_admin":
+    "Només un administrador ho pot canviar. Si inicies la sessió com a administrador, primer es tancarà la teva sessió aquí.",
+  "cloud.outside_unavailable": "L’accés remot està desactivat.",
+  "cloud.outside_disable": "Vols desactivar el tauler des de fora?",
+  "cloud.outside_close": "Ara estàs fent servir aquesta adreça. El tauler es tancarà aquí.",
+  "cloud.remote_help": "Aquesta pàgina perdrà la connexió.",
+  "cloud.connection_closed": "S’ha tancat la connexió.",
+  "cloud.dashboard_closes": "El tauler també es tanca fora del restaurant.",
   "cloud.remote_menu_help":
     "Els clients ja no podran obrir la carta des del mòbil ni fer-hi comandes, i els codis QR impresos deixaran de funcionar.",
-  "cloud.remote_turn_on": "Activa l’accés remot",
-  "cloud.remote_turn_off": "Desactiva l’accés remot",
   "cloud.expires": "El codi caduca",
   "cloud.retry_start": "Torna a enviar la sol·licitud",
   "cloud.restart": "Torna a començar",
@@ -326,7 +335,6 @@ export const valencianCloudAndEmail = {
   "cloud.translation": "Traduïx-ho tot",
   "cloud.demo_stop_help":
     "Això posa fi definitivament a l’accés a Cloud d’esta demostració. Pots continuar usant la demostració al servidor.",
-  "cloud.stop_question": "Vols parar l’accés a Cloud?",
   "cloud.stop_help":
     "Deixen de funcionar l’accés remot, la carta en línia, els codis QR impresos i les còpies noves a Cloud. Les vendes continuen. Les còpies que ja estan en Cloud es conserven. No es cancel·la la subscripció. Si tornes a connectar el servidor, s’afegirà a Waitron Cloud com a local nou.",
   "cloud.stop_help_live":
@@ -334,10 +342,20 @@ export const valencianCloudAndEmail = {
   "cloud.what_is_sent": "Què s’envia",
   "cloud.error_reports_help":
     "Codis d’error, on s’han produït, la versió de Waitron, hores i recomptes, amb el registre d’este servidor a Cloud.",
-  "cloud.remote_on": "Activat",
-  "cloud.remote_off": "Desactivat",
   "cloud.remote_off_question": "Vols desactivar l’accés remot?",
-  "cloud.remote_help": "Ara uses esta adreça. El tauler es tancarà ací.",
+  "cloud.outside_address_unavailable":
+    "L’adreça per a iniciar la sessió des de fora no està disponible.",
+  "cloud.outside_admin":
+    "Només un administrador ho pot canviar. Si inicies la sessió com a administrador, primer es tancarà la teua sessió ací.",
+  "cloud.stop_question": "Vols parar l’accés a Cloud?",
+  "cloud.stop": "Para l’accés a Cloud",
+  "cloud.outside_who":
+    "Les persones amb contrasenya del tauler podran iniciar sessió des de qualsevol lloc amb esta contrasenya i un codi d’una aplicació d’autenticació o d’un correu electrònic.",
+  "cloud.outside_no_mail":
+    "Les persones amb contrasenya del tauler i una aplicació d’autenticació podran iniciar sessió des de qualsevol lloc. Este servidor no pot enviar cap codi per correu electrònic.",
+  "cloud.outside_close": "Ara estàs usant esta adreça. El tauler es tancarà ací.",
+  "cloud.remote_help": "Esta pàgina perdrà la connexió.",
+  "cloud.connection_closed": "S’ha tancat la connexió.",
   "cloud.not_configured": "Este servidor no està connectat a Waitron Cloud",
   "cloud.not_primary": "Este servidor no és el servidor principal actiu del local.",
   "cloud.emergency_needs_authenticator":

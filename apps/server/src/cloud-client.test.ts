@@ -6,7 +6,12 @@ import * as fs from "node:fs/promises";
 import { syncsAndRenames, writtenDurably } from "./testing/durable-writes.js";
 import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
-import { installationFixture, type ServiceState } from "../test/cloud-installation-fixture.js";
+import {
+  whileCloudBusy,
+  outsideInstallation,
+  installationFixture,
+  type ServiceState,
+} from "../test/cloud-installation-fixture.js";
 import { createCloudConnection, loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
 import { createCloudArchiveTarget } from "./cloud-archive-target.js";
 vi.mock("node:fs/promises", { spy: true });
@@ -124,6 +129,54 @@ it("shares the production public origin only while its assigned upstream certifi
       status: "ready",
       origin: "https://menu.example.test",
     });
+  } finally {
+    await f.close();
+  }
+});
+
+it("keeps outside Dashboard access on only for the same box and clears it with Remote access", async () => {
+  const hostname = "staff.example.test";
+  const f = await outsideInstallation(hostname);
+  const options = { ...f.options, nodeId: randomUUID() };
+  const client = createCloudConnection(options);
+  const allow = async () => {};
+  try {
+    await client.refresh();
+    await client.setRemoteAccess(true, allow);
+    expect((await client.status()).outsideDashboardEnabled).toBe(false);
+    expect((await client.status()).outsideDashboardAddressAssigned).toBe(true);
+    expect((await client.status()).outsideDashboardHostname).toBeUndefined();
+    await expect(
+      client.setOutsideDashboard(true, async () => {
+        throw new Error("denied");
+      }),
+    ).rejects.toThrow("denied");
+    expect(await client.outsideHostname()).toBeUndefined();
+    await client.setOutsideDashboard(true, allow);
+    const restarted = createCloudConnection(options);
+    expect((await restarted.status()).outsideDashboardEnabled).toBe(true);
+    expect((await restarted.status()).outsideDashboardHostname).toBe(hostname);
+    expect(await restarted.outsideHostname()).toBe(hostname);
+    const replacement = createCloudConnection({ ...options, nodeId: randomUUID() });
+    expect((await replacement.status()).outsideDashboardHostname).toBeUndefined();
+    expect(await replacement.outsideHostname()).toBeUndefined();
+    const whileBusy = (stop: () => Promise<unknown>) =>
+      whileCloudBusy(restarted, stop, async () => {
+        expect(await restarted.outsideHostname()).toBeUndefined();
+      });
+    await whileBusy(() => restarted.setRemoteAccess(false, allow));
+    expect((await restarted.status()).outsideDashboardAddressAssigned).toBe(false);
+    await expect(restarted.setOutsideDashboard(true, allow)).rejects.toMatchObject({
+      code: "cloud.not_configured",
+    });
+    await restarted.setRemoteAccess(true, allow);
+    expect(await restarted.outsideHostname()).toBeUndefined();
+    await restarted.setOutsideDashboard(true, allow);
+    await restarted.setOutsideDashboard(false, allow);
+    expect(await restarted.outsideHostname()).toBeUndefined();
+    await restarted.setOutsideDashboard(true, allow);
+    await whileBusy(() => restarted.revoke(allow));
+    expect(await restarted.outsideHostname()).toBeUndefined();
   } finally {
     await f.close();
   }

@@ -169,7 +169,7 @@ export function accountEmail(
     ? copy.invitationEntry(actionUrl)
     : login
       ? copy.loginEntry(actionUrl)
-      : copy.temporaryPasswordEntry(actionUrl);
+      : actionUrl;
   const privacy = config.privacyNoticeUrl;
   const deadline = copy.codeExpiry(codeExpiry);
   const [before, after] = actionUrl ? entry.split(actionUrl) : [entry];

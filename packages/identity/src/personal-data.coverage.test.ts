@@ -74,6 +74,7 @@ const CLASSIFIED: Record<string, { readonly in: string[]; readonly out: string[]
       "created_at",
       "last_seen_at",
       "ended_at",
+      "reset_passkey_offer",
       "proved_at",
       "proof_method",
     ],

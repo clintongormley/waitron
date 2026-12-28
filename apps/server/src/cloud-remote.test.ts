@@ -279,6 +279,9 @@ it("forwards only listed management paths with their Dashboard methods", async (
   const origin = "https://staff.example.test";
   const staff = createStaffApp(app, async () => origin);
   for (const [method, operation, expected] of [
+    ["GET", "cloud/outside-dashboard/mail", 200],
+    ["POST", "cloud/outside-dashboard", 200],
+    ["GET", "cloud/outside-dashboard", 404],
     ["GET", "new-operation", 404],
     ["GET", "session", 404],
     ["PATCH", "session/me", 404],
@@ -417,6 +420,125 @@ it("refuses another venue hostname and does not accept a remote marker from HTTP
       await app.request("/", { headers: { "x-waitron-remote": "1", remoteStaff: "true" } })
     ).json(),
   ).toEqual({ onBox: true });
+});
+
+it("expires stalled handshakes, headers and sign-ins while allowing slow uploads and delayed replies", async () => {
+  const { connect } = await import("node:net");
+  const { connect: secure } = await import("node:tls");
+  const { once } = await import("node:events");
+  const { mintSelfSignedServerCert } = await import("./self-signed-cert.js");
+  const root = await mkdtemp(join(tmpdir(), "staff-time-"));
+  const hostname = "staff.example.test";
+  const cert = mintSelfSignedServerCert({
+    now: new Date(),
+    hostnames: [hostname],
+    ipAddresses: [],
+  });
+  await mkdir(join(root, "cloud"));
+  await writeFile(join(root, "cloud/staff.key"), cert.serverKeyPem);
+  await writeFile(join(root, "cloud/staff.crt"), cert.serverCertPem);
+  function pending<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+  const started = pending<void>();
+  const reply = pending<void>();
+  const second = pending<void>();
+  const uploading = pending<void>();
+  const pipelined = pending<void>();
+  const delayed = pending<void>();
+  const app = new Hono();
+  app.onError((error, c) => {
+    expect(error).toMatchObject({ code: "ECONNRESET" });
+    return c.body(null, 400);
+  });
+  app.post("/management-api/images", async (c) => {
+    uploading.resolve();
+    return c.text("stored " + (await c.req.text()));
+  });
+  app.post("/management-api/session", async (c) => {
+    if (c.req.header("X-Second")) second.resolve();
+    if (c.req.header("X-Pipeline")) pipelined.resolve();
+    await c.req.text();
+    if (c.req.header("X-Delayed")) delayed.resolve();
+    else started.resolve();
+    await reply.promise;
+    return c.text("delayed");
+  });
+  const ready = pending<number>();
+  const server = startStaffListener(
+    { staff: { host: "127.0.0.1", port: 0 }, stateDir: root },
+    app,
+    (_, event, data) => {
+      if (event === "server.listening") ready.resolve(Number(data?.port));
+    },
+    async () => true,
+  );
+  const sockets: import("node:net").Socket[] = [];
+  try {
+    const host = "127.0.0.1",
+      port = await ready.promise;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const raw = connect(port, host);
+    raw.on("error", (error) => expect(error).toMatchObject({ code: "ECONNRESET" }));
+    raw.resume();
+    sockets.push(raw);
+    await once(raw, "connect");
+    const tls = () => secure({ port, host, servername: hostname, rejectUnauthorized: false });
+    const headers = tls(),
+      body = tls(),
+      done = tls();
+    const upload = tls(),
+      pipeline = tls();
+    const secureSockets = [headers, body, done, upload, pipeline];
+    sockets.push(...secureSockets);
+    await Promise.all(secureSockets.map((s) => once(s, "secureConnect")));
+    const post =
+      "POST /management-api/session HTTP/1.1\r\nHost: " +
+      hostname +
+      "\r\nContent-Length: 2\r\n\r\n";
+    headers.resume();
+    body.resume();
+    headers.write("GET /");
+    body.write(post + "a");
+    done.write(post + "ab");
+    pipeline.resume();
+    pipeline.write(post.replace("Host:", "X-Delayed: yes\r\nHost:") + "ab");
+    upload.write(post.replace("session", "images") + "a");
+    await Promise.all([started.promise, delayed.promise, uploading.promise]);
+    vi.advanceTimersByTime(9000);
+    raw.write(Buffer.from([22]));
+    headers.write(" HTTP/1.1");
+    vi.advanceTimersByTime(1000);
+    await expect.poll(() => raw.destroyed).toBe(true);
+    expect(body.destroyed).toBe(false);
+    vi.advanceTimersByTime(5000);
+    await expect.poll(() => [headers.destroyed, body.destroyed]).toEqual([true, true]);
+    expect(upload.destroyed).toBe(false);
+    const stored = once(upload, "data");
+    upload.write("b");
+    expect(String((await stored)[0])).toContain("stored ab");
+    pipeline.write(post.replace("Host:", "X-Pipeline: yes\r\nHost:") + "a");
+    await pipelined.promise;
+    vi.advanceTimersByTime(15_000);
+    await expect.poll(() => pipeline.destroyed).toBe(true);
+    const received = once(done, "data");
+    reply.resolve();
+    expect(String((await received)[0])).toContain("delayed");
+    done.write(post.replace("Host:", "X-Second: yes\r\nHost:") + "a");
+    await second.promise;
+    vi.advanceTimersByTime(15_000);
+    await expect.poll(() => done.destroyed).toBe(true);
+  } finally {
+    vi.useRealTimers();
+    reply.resolve();
+    for (const socket of sockets) socket.destroy();
+    await server?.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it("serves the dashboard over a separate TLS listener and closes it", async () => {
@@ -675,6 +797,7 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
     for (const path of [
       "/",
       "/account?token=example",
+      "/profile",
       "/courses",
       "/orders/view/open",
       "/rota",

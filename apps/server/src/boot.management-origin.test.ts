@@ -151,6 +151,9 @@ async function withServer(
         }),
       });
       await cloud.client.refresh();
+      await cloudClient
+        .createCloudConnection({ ...cloud.options, nodeId: venue.cfg.nodeId })
+        .setOutsideDashboard(true, async () => {});
       await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud!.venueId));
       origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
       Object.assign(full, { WAITRON_CLOUD_ORIGIN: cloud.options.origin });

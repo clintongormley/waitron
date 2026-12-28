@@ -68,3 +68,36 @@ it("no route answers /management-api/cloud/emergency/code", async () => {
       ).status,
     ).toBe(404);
 });
+
+it("reports sign-in mail availability only to administrators", async () => {
+  const who = await actor();
+  let configured = false;
+  const app = new Hono();
+  let primary = true;
+  mountCloudApi(
+    app,
+    {
+      db: suite.db,
+      managementOrigin: "https://venue.test",
+      isPrimary: () => primary,
+      accountMailMode: async (_, purpose) =>
+        configured && purpose === "sign_in" ? "smtp" : "unconfigured",
+    },
+    () => {},
+  );
+  const read = () =>
+    app.request("/management-api/cloud/outside-dashboard/mail", {
+      headers: { cookie: who.cookie },
+    });
+  const response = await read();
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.json()).toEqual({ emailAvailable: false });
+  configured = true;
+  expect(await (await read()).json()).toEqual({ emailAvailable: true });
+  primary = false;
+  expect((await read()).status).toBe(409);
+  primary = true;
+  await setBuiltInRoleForTest(suite.db, who.id, "manager");
+  expect((await read()).status).toBe(403);
+});

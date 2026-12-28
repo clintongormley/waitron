@@ -25,7 +25,7 @@ export const accountActions = table(
     index("account_actions_person_idx").on(t.personId, t.purpose),
     check(
       "account_actions_purpose_ck",
-      sql`${t.purpose} in ('invitation', 'password_reset', 'email_change', 'pin_recovery')`,
+      sql`${t.purpose} in ('invitation', 'password_reset', 'email_change', 'pin_recovery', 'sign_in')`,
     ),
     check("account_actions_code_hash_ck", sql`length(${t.codeHash}) = 64`),
     check("account_actions_code_attempts_ck", sql`${t.codeAttempts} >= 0`),
