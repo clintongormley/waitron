@@ -265,8 +265,33 @@ it("permanent delete ignores a departed read and not-found closes only that targ
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
 });
 
+it("a blocked zone shows the reason alone and keeps Delete disabled", async () => {
+  const impact: DeleteImpact = {
+    ...allowedImpact,
+    target: { id: "z1", name: "Patio" },
+    removes: [{ key: "tables", count: 1, targets: [] }],
+    refusals: [
+      {
+        code: "zone.table_in_use",
+        params: { tableName: "24" },
+        targets: [{ id: "p1", name: "Marta" }],
+      },
+    ],
+  };
+  const { screen } = await mountDelete(
+    { getZoneDeleteImpact: vi.fn().mockResolvedValue(impact) },
+    "light",
+    "zone",
+  );
+  const dialog = await openDelete(screen, "zone");
+  await ready(dialog);
+  expect(dialog.shadowRoot!.querySelector('[data-group="removes"]')).toBeNull();
+  expect(dialog.shadowRoot!.textContent).toContain("24 is in use: Marta.");
+  expect(dialog.shadowRoot!.textContent).not.toContain("This can't be undone.");
+  expect(button(dialog).disabled).toBe(true);
+});
 it.each(["department", "zone"] as const)(
-  "%s names descendants and uses native Delete without empty groups",
+  "%s shows removed settings only for a department and uses native Delete",
   async (kind) => {
     const impact: DeleteImpact = {
       ...allowedImpact,
@@ -295,9 +320,14 @@ it.each(["department", "zone"] as const)(
       (dialog.shadowRoot!.querySelector("wt-modal") as HTMLElement & { heading: string }).heading,
     ).toBe(`Delete ${impact.target.name}?`);
     expect(dialog.shadowRoot!.querySelector("[data-target]")).toBeNull();
-    expect(dialog.shadowRoot!.textContent).toContain("Turns off online orders for collection.");
-    expect(dialog.shadowRoot!.textContent).toContain("Deletes 3 tables.");
-    expect(dialog.shadowRoot!.textContent).toContain("Terrace");
+    if (kind === "zone") {
+      expect(dialog.shadowRoot!.querySelector('[data-group="removes"]')).toBeNull();
+    } else {
+      expect(dialog.shadowRoot!.textContent).toContain("Settings that are removed");
+      expect(dialog.shadowRoot!.textContent).toContain("Turns off online orders for collection.");
+      expect(dialog.shadowRoot!.textContent).toContain("Deletes 3 tables.");
+      expect(dialog.shadowRoot!.textContent).toContain("Terrace");
+    }
     expect(dialog.shadowRoot!.textContent).toContain("This can't be undone.");
     expect(dialog.shadowRoot!.textContent).not.toContain("private");
     expect(dialog.shadowRoot!.querySelector('[data-group="ends"]')).toBeNull();
@@ -723,20 +753,25 @@ it.each(["department", "zone"] as const)(
     expect(read).toHaveBeenCalledTimes(2);
     first.resolve({
       ...impact,
+      target: { ...impact.target, name: "Old impact" },
       removes: [{ key: "tables", count: 9, targets: [{ id: "old", name: "Old impact" }] }],
     });
     await first.promise;
     await screen.updateComplete;
     await next.updateComplete;
+    expect(next.shadowRoot!.querySelector("wt-modal")!.heading).not.toContain("Old impact");
     expect(next.shadowRoot!.textContent).not.toContain("Old impact");
     expect(button(next).disabled).toBe(true);
     fresh.resolve({
       ...impact,
+      target: { ...impact.target, name: "Fresh impact" },
       removes: [{ key: "tables", count: 2, targets: [{ id: "fresh", name: "Fresh impact" }] }],
     });
     await ready(next);
-    expect(next.shadowRoot!.textContent).toContain("Fresh impact");
-    expect(next.shadowRoot!.textContent).toContain("Deletes 2 tables.");
+    expect(next.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete Fresh impact?");
+    if (kind === "department") expect(next.shadowRoot!.textContent).toContain("Fresh impact");
+    else expect(next.shadowRoot!.querySelector('[data-group="removes"]')).toBeNull();
+    if (kind === "department") expect(next.shadowRoot!.textContent).toContain("Deletes 2 tables.");
     await button(next).updateComplete;
     expect(button(next).shadowRoot!.querySelector("button")!.disabled).toBe(false);
     button(next).click();
@@ -784,10 +819,13 @@ it.each(["department", "zone"] as const)(
     expect(button(next).disabled).toBe(true);
     fresh.resolve({
       ...impact,
+      target: { ...impact.target, name: "Recovered impact" },
       removes: [{ key: "tables", count: 3, targets: [{ id: "fresh", name: "Recovered impact" }] }],
     });
     await ready(next);
-    expect(next.shadowRoot!.textContent).toContain("Recovered impact");
+    expect(next.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete Recovered impact?");
+    if (kind === "department") expect(next.shadowRoot!.textContent).toContain("Recovered impact");
+    else expect(next.shadowRoot!.querySelector('[data-group="removes"]')).toBeNull();
     expect(next.readError).toBe("");
     button(next).click();
     await expect.poll(() => next.actionError).not.toBe("");

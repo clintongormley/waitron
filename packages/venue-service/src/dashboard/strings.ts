@@ -72,8 +72,8 @@ const en = {
   "venue.delete_item_collection_off": "Turns off online orders for collection.",
   "venue.delete_item_counter_default": "Sets the Counter default to: {names}.",
   "venue.delete_refusal_department_last_active": "This is the last active department.",
-  "venue.delete_refusal_zone_table_in_use": "{tableName} has open work: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} has open work.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} is in use: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} is in use.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "Delivery is in progress for this order: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -1109,8 +1109,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_item_collection_off": "Desactiva los pedidos en línea para recoger.",
   "venue.delete_item_counter_default": "Establece la zona predeterminada de Mostrador: {names}.",
   "venue.delete_refusal_department_last_active": "Este es el último departamento activo.",
-  "venue.delete_refusal_zone_table_in_use": "{tableName} tiene trabajo abierto: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} tiene trabajo abierto.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} está en uso: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} está en uso.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "La entrega de este pedido está en curso: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -2203,8 +2203,8 @@ const ca = {
   "venue.delete_item_counter_default":
     "Es defineix com a zona predeterminada del Taulell: {names}.",
   "venue.delete_refusal_department_last_active": "Cal que quedi almenys un departament.",
-  "venue.delete_refusal_zone_table_in_use": "{tableName} té feina pendent: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} té feina pendent.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} està en ús: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} està en ús.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "El lliurament d’aquesta comanda està pendent: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -4188,8 +4188,8 @@ const gl = {
   "venue.delete_item_collection_off": "Desactívanse os pedidos en liña para recoller.",
   "venue.delete_item_counter_default": "A zona predeterminada do Mostrador pasa a ser {names}.",
   "venue.delete_refusal_department_last_active": "O local precisa polo menos un departamento.",
-  "venue.delete_refusal_zone_table_in_use": "Hai traballo pendente en {tableName}: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "Hai traballo pendente en {tableName}.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} está en uso: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} está en uso.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "Hai unha entrega pendente para este pedido: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -5216,8 +5216,8 @@ const eu = {
   "venue.delete_item_collection_off": "Bertan jasotzeko lineako eskaerak desaktibatuko dira.",
   "venue.delete_item_counter_default": "Hau izango da Mostradoreko eremu lehenetsia: {names}.",
   "venue.delete_refusal_department_last_active": "Hau da aktibo dagoen azken saila.",
-  "venue.delete_refusal_zone_table_in_use": "«{tableName}» mahaian lana dago amaitu gabe: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "«{tableName}» mahaian lana dago amaitu gabe.",
+  "venue.delete_refusal_zone_table_in_use": "«{tableName}» erabiltzen ari dira: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "«{tableName}» erabiltzen ari dira.",
   "venue.delete_refusal_table_delivery_in_progress_one": "Eskaera hau banatzen ari dira: {names}.",
   "venue.delete_refusal_table_delivery_in_progress": "Eskaera hauek banatzen ari dira: {names}.",
   "venue.delete_refusal_table_delivery_in_progress_unnamed":

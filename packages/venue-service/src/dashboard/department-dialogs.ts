@@ -224,7 +224,7 @@ export class DepartmentDialogs extends LitElement {
         return;
       }
       accepted = true;
-      this.impact = impact;
+      this.impact = department ? impact : { ...impact, removes: [] };
       this.impactLoading = false;
       this.impactFailure = "";
     };
