@@ -700,11 +700,9 @@ export class BillPayCharge {
         "message",
       ),
       busy: this.pay.busy,
-      ready:
-        !this.pay.boxOffline &&
-        preview !== null &&
-        this.#manualCard() !== undefined &&
-        !receiptIncomplete,
+      ready: !this.pay.boxOffline && preview !== null && !receiptIncomplete,
+      missingMachine: this.#manualCard() === undefined,
+      checks: this.opts.feedback(),
       row: this.opts.landscape().matches,
       back: () => this.opts.backFromChild("other-card"),
       decline: () => {

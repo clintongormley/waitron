@@ -1220,11 +1220,11 @@ export class TillBillPayDialog extends LitElement {
     const receipt = this.#charge.receiptQuote();
     if (this.ownReceipt === null && receipt !== null && this.#charge.ownReceiptAsked(receipt))
       this.ownReceipt = false;
+    this.#feedback.attempted = false;
     if (method === "cash") {
       this.#charge.openCash();
       this.tendered = "";
       this.cashTyped = false;
-      this.#feedback.attempted = false;
       this.#methodBeforeCash = this.method;
     } else {
       this.#beforeManual = this.#draft();

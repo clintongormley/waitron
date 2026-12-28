@@ -27,6 +27,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import {
   baseStyles,
+  FormFeedback,
   leaveCoordinatorFor,
   type DraftScope,
   type LeaveCoordinator,
@@ -205,6 +206,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   @state() private manualOpen = false;
   @state() private externalRef = "";
+  readonly #machineChecks = new FormFeedback(this);
   @state() private otherCardMachineId?: string;
   /** The refusal still shown. */
   @state() private shownRefusal: PayRefusal | null = null;
@@ -320,6 +322,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #openManual(): void {
     if (!this.open || this.busy || !this.takesManualCard || this.readerOnly) return;
+    this.#machineChecks.reset();
     this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
@@ -601,7 +604,9 @@ export class TillPresentedPayDialog extends LitElement {
       recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,
       busy: this.busy,
-      ready: !this.boxOffline && this.#manualCard() !== undefined && !this.#held("manual"),
+      ready: !this.boxOffline && !this.#held("manual"),
+      missingMachine: this.#manualCard() === undefined,
+      checks: this.#machineChecks,
       row: this.#landscape.matches,
       back: () => void this.#backFromManual(),
       decline: () => {

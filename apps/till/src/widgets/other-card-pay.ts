@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { submitOnEnter } from "@waitron/ui";
+import { EMPTY_REQUIRED, type FormFeedback, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { TillOtherCardMachine } from "../api/device-session-api.js";
@@ -134,6 +134,8 @@ export function otherCardPay(view: {
   capture?: TemplateResult | typeof nothing;
   busy: boolean;
   ready: boolean;
+  missingMachine: boolean;
+  checks: FormFeedback;
   row: boolean;
   back: () => void;
   decline: () => void;
@@ -141,10 +143,12 @@ export function otherCardPay(view: {
   choose: (id: string) => void;
   type: (reference: string) => void;
 }) {
-  const { machines, machineId, amount, busy, ready } = view;
+  const { machines, machineId, amount, busy, checks, missingMachine } = view;
+  const missing = missingMachine && checks.attempted;
+  const ready = view.ready && !missing && !(view.refused && missingMachine);
   // If the selected machine disappears, staff must choose before recording against another one.
   const single = machines.length === 1 && machines[0]?.id === machineId ? machines[0] : undefined;
-  const fieldError = view.refused ? t("other_card.removed") : "";
+  const fieldError = view.refused ? t("other_card.removed") : missing ? EMPTY_REQUIRED : "";
   const destination = (machine: TillOtherCardMachine) =>
     machine.paysInto === "connected_account" && view.sumUpConnected
       ? "SumUp"
@@ -241,7 +245,11 @@ export function otherCardPay(view: {
           variant=${ready || busy ? "primary" : "secondary"}
           .disabled=${busy || !ready}
           .loading=${busy}
-          @click=${view.record}
+          @click=${(event: MouseEvent) => {
+            if (!missingMachine) return view.record();
+            checks.press();
+            void checks.focus((event.currentTarget as Node).getRootNode() as ShadowRoot);
+          }}
           >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button
         >`,
         html`<wt-button

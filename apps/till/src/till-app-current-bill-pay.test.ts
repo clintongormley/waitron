@@ -336,6 +336,8 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   await press(el, "[data-pay-back]");
   await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
   expect(dialog(el)!.lines.map((row) => row.lineNo)).toEqual([2]);
+  await press(el, "[data-items-continue]");
+  expect(inDialog(el, "[data-pay-lines]")?.getAttribute("aria-invalid")).toBe("true");
   expect(inDialog(el, "[data-items-continue]")!.disabled).toBe(true);
 });
 

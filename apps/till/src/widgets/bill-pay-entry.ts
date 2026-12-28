@@ -1,3 +1,5 @@
+import { focusPaymentError } from "./dish-pick-feedback.js";
+import { owesNothing } from "../state/pay-for-items.js";
 import { focusIn } from "./focus-in.js";
 import { readerNotShown } from "../state/pay-equipment.js";
 import { heldRemainder, watchReaderChoice } from "../state/pending-card-watch.js";
@@ -388,8 +390,18 @@ export class BillPayEntry {
         ? readerNotShown(this.pay.cardUnanswered || cardInProgress(this.pay.balance))
         : undefined;
     const line = html`${this.opts.warnings("message")}${this.#footLine((this.pay.readerMissing && missing) || feedback || warning || (online && this.#explained !== online.submissionId ? "" : unavailable))}`;
+    const checkItems =
+      emptyItems &&
+      !this.opts.feedback().attempted &&
+      this.pay.lines.some((line) => !owesNothing(line));
     const review = () => {
-      if (this.pay.busy || this.charge.openingQuote() !== quote || !quoted) return;
+      if (this.pay.busy) return;
+      if (checkItems) {
+        this.opts.feedback().press();
+        void focusPaymentError(this.opts.feedback(), this.pay.shadowRoot!);
+        return;
+      }
+      if (this.charge.openingQuote() !== quote || !quoted) return;
       this.opts.setItemsReview(true);
       this.pay.payHistory?.enterPayChild("items-review");
       this.opts.setQuietTip(false);
@@ -408,10 +420,18 @@ export class BillPayEntry {
         back: t("action.pay"),
         wrapBack: true,
         close: () => this.opts.backFromChild("items"),
-        body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
+        body: html`<p class="items-question" ?data-invalid=${errors.has("lines")}>
+            ${t("bill_pay.items_question")}<span class="required" aria-hidden="true">*</span>
+          </p>
           ${reading} ${this.opts.notices(this.opts.held())}
           ${this.#wayFields(errors, itemsUnpriced)}`,
-        actions: itemsContinue(pickedCount, base, this.pay.busy || !quoted, review, line),
+        actions: itemsContinue(
+          pickedCount,
+          base,
+          this.pay.busy || (emptyItems ? !checkItems : !quoted),
+          review,
+          line,
+        ),
       });
     const choice = ownReceipt
       ? this.charge.ownReceiptChoice(receipt.applied, this.pay.receiptLanguage)
