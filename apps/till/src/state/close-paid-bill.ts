@@ -438,7 +438,7 @@ export class PaidBillClose {
   }
 
   /** Greys the bill's buttons while `run` changes the bill and reads it again; runs nothing
-   * while a close or another change is out. */
+   * while a close or another change is out. A bill with no buttons read yet just runs it. */
   async hold(billId: string, run: () => Promise<void>): Promise<void> {
     const view = this.#current(billId);
     if (!view) return run();

@@ -104,7 +104,7 @@ const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
   sent?.emailFailure !== undefined && SETTINGS_FAULTS.has(sent.emailFailure);
 
 /** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`, or
- * over a reopened bill, opened by the Change of its invoice box. */
+ * over a reopened bill, opened by Change or by Full invoice in its ⋮. */
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;

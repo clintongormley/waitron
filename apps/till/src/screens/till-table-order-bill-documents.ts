@@ -391,7 +391,11 @@ export class TableOrderBillDocuments {
                         ...target,
                         revision: bill.revision,
                       }),
-              { hook: "invoice", disabled: host.busy },
+              {
+                hook: "invoice",
+                disabled:
+                  host.busy || (reopened && host.paidBill?.changing(bill.workingOrderId) === true),
+              },
             )
           : nothing,
       receipt:

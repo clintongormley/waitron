@@ -188,7 +188,7 @@ async function openPaid({
   });
   const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await openTable(el);
-  // An overpaid bill offers Refund in place of the foot's buttons.
+  // An overpaid bill's foot has only Send, greyed, so wait for its Refund.
   if (bill.overpaid)
     await expect
       .poll(() => tableOrder(el).shadowRoot!.querySelector("[data-give-back]"))
@@ -1889,6 +1889,19 @@ describe("the customer box of a reopened bill", () => {
     await expect.poll(() => order()?.checkVisibility()).toBe(true);
     await expect.poll(() => fullInvoiceRow(el)).not.toBeNull();
     await closesForBeta(opened);
+  });
+
+  it("greys Full invoice in the menu while the bill's customer is read", async () => {
+    const { el, api } = await openReopened({ bill: receipt });
+    const row = deferred<ReturnType<typeof billRow>>();
+    api.getFindBill.mockReturnValueOnce(row.promise);
+    const greyed = () => fullInvoiceRow(el)!.hasAttribute("disabled");
+    expect(greyed()).toBe(false);
+    fullInvoiceRow(el)!.click();
+    await expect.poll(greyed).toBe(true);
+    row.resolve(billRow({ workingOrderId: "wo-4", saleId: "sale-1" }));
+    await expect.poll(() => page(el)).not.toBeNull();
+    expect(greyed()).toBe(false);
   });
 
   it.each<[string, Setup, unknown[] | null]>([
