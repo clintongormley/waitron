@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import {
   selectProfileTab,
   openNewProfile,
@@ -2813,8 +2814,13 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     toggle(el, "profile-role-job-waiter", false);
     await save(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-    expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_zones_required"));
-    expect(getComputedStyle(q(el, "profile-zones-error")!).overflowWrap).toBe("anywhere");
+    expect(q(el, "profile-zones-error")).toBeNull();
+    expect(q(el, "profile-zones")!.getAttribute("aria-invalid")).toBe("true");
+    const heading = q(el, "profile-zones")!.querySelector(".panel-subtitle")!;
+    expect(getComputedStyle(heading).color).toBe(
+      getComputedStyle(heading.querySelector("[data-required]")!).color,
+    );
+    expect(q(el, "profile-zones")!.hasAttribute("aria-describedby")).toBe(false);
     expect(q(el, "editor-form")).not.toBeNull();
     toggle(el, "profile-zone-z1", true);
     await flush(el);
@@ -2843,7 +2849,8 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-    expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_zones_required"));
+    expect(q(el, "profile-zones-error")).toBeNull();
+    expect(q(el, "profile-zones")!.getAttribute("aria-invalid")).toBe("true");
   });
 
   it("keeps a reopened new profile's departments when the first opening's read arrives late", async () => {
@@ -2941,7 +2948,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-department")!.value).toBe("");
     await save(el);
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
-    expect(q(el, "profile-department")!.error).toBe(t("device_profiles.err_department_required"));
+    expect(q(el, "profile-department")!.error).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("2 campos no son válidos.");
     expect(saveButton(el).hasAttribute("disabled")).toBe(true);
     await chooseOption(q(el, "profile-department")!, "d2");
@@ -2987,10 +2994,10 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await flush(el);
     await save(el);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-    expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_zones_required"));
-    expect(q(el, "profile-starting-zone")!.error).toBe(
-      t("device_profiles.err_starting_zone_required"),
-    );
+    expect(q(el, "profile-zones-error")).toBeNull();
+    expect(q(el, "profile-zones")!.getAttribute("aria-invalid")).toBe("true");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "profile-zone-z1"));
+    expect(q(el, "profile-starting-zone")!.error).toBe(EMPTY_REQUIRED);
     expect(bottom(el)).toBe("2 campos no son válidos.");
   });
 
@@ -3007,6 +3014,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-every-zone")!.checked).toBe(true);
     await save(el);
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
+    expect(getComputedStyle(q(el, "profile-zones-error")!).overflowWrap).toBe("anywhere");
     expect(text(el, "profile-zones-error")).toBe(t("device_profiles.err_department_no_zones"));
     expect(q(el, "profile-starting-zone")!.error).toBe("");
     expect(bottom(el)).toBe("1 campo no es válido.");
@@ -3271,6 +3279,27 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(saveButton(el).hasAttribute("disabled")).toBe(false);
     },
   );
+
+  it("marks the zones group when the box refuses the selected zones", async () => {
+    const { el } = await openEdit(
+      { ...profiles[0]!, allowedZoneIds: ["z1"] },
+      {
+        updateDeviceProfile: vi.fn().mockRejectedValue({
+          code: "device_profile.access_invalid",
+          params: { field: "allowedZoneIds", reason: "outside_department" },
+        }),
+      },
+    );
+    rename(el);
+    await save(el);
+    const zones = q(el, "profile-zones")!;
+    expect(zones.getAttribute("aria-invalid")).toBe("true");
+    expect(zones.getAttribute("aria-describedby")).toBe("profile-zones-error");
+    const heading = zones.querySelector(".panel-subtitle")!;
+    expect(getComputedStyle(heading).color).toBe(
+      getComputedStyle(heading.querySelector("[data-required]")!).color,
+    );
+  });
 
   it("drops a refusal from its field once that field changes", async () => {
     const { el } = await openEdit(profiles[0]!, {

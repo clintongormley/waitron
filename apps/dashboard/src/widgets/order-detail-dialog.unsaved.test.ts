@@ -472,8 +472,14 @@ it("validates on press and keeps the requested amount while sending only the car
   expect.soft(send.disabled).toBe(false);
   send.click();
   await el.updateComplete;
-  expect.soft(field.error).toBe("The amount must be over 0 and up to €5.00.");
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.required).toBe(true);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
   expect.soft(root.activeElement === field).toBe(true);
+  expect(send.disabled).toBe(true);
+  await type("6.00");
+  expect.soft(field.error).toBe("The amount must be over 0 and up to €5.00.");
   expect(send.disabled).toBe(true);
   await type("4.00");
   root.querySelectorAll("wt-choice-tile")[1]!.click();

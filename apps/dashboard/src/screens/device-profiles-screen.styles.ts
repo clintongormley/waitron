@@ -67,6 +67,9 @@ export const deviceProfilesScreenStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  [role="group"][aria-invalid="true"] > .panel-subtitle {
+    color: var(--wt-color-danger);
+  }
   .panel-subtitle {
     display: block;
     font-weight: var(--wt-font-weight-bold);

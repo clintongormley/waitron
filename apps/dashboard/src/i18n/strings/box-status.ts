@@ -50,7 +50,6 @@ export const catalanBoxStatus = {
   "box_status.network.scan_again": "Torna a cercar",
   "box_status.network.join": "Connecta",
   "box_status.network.password": "Contrasenya de la Wi-Fi",
-  "box_status.network.password_required": "Introdueix la contrasenya de la Wi-Fi.",
   "box_status.network.empty": "No s’ha trobat cap xarxa.",
   "box_status.network.unsupported": "Seguretat no admesa",
   "box_status.network.warning":
@@ -345,7 +344,6 @@ export const valencianBoxStatus = {
     "No s’ha pogut comprovar la còpia escrita per a l’arrancada.",
   "box_status.network.scan": "Busca xarxes Wi-Fi",
   "box_status.network.scan_again": "Torna a buscar",
-  "box_status.network.password_required": "Introduïx la contrasenya de la Wi-Fi.",
   "box_status.network.warning":
     "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",
   "box_status.network.saved": "Wi-Fi guardada",

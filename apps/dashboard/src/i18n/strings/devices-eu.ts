@@ -73,7 +73,6 @@ export const basqueDevices = {
   "devices.join_match_prompt": "Sakatu {name} gailuan ageri den zenbakia.",
   "devices.join_match_confirmed": "{number} zenbakia bat dator.",
   "devices.join_profile_question": "Zertarako erabiliko da?",
-  "devices.join_profile_required": "Ez da profilik hautatu.",
   "devices.join_choice_label": "{number} zenbakia",
   "devices.delete_heading": "{name} ezabatu nahi duzu?",
   "devices.delete_refusals": "Zergatik ezin den ezabatu",
@@ -160,7 +159,6 @@ export const basqueDevices = {
   "device_profiles.err_starting_zone_required": "Profil honek ez du hasierako eremurik aukeratuta.",
   "device_profiles.err_zones":
     "Zerbitzu-eremu bat falta da, desaktibatuta dago edo beste sail batekoa da.",
-  "device_profiles.err_zones_required": "Profil honek ez du zerbitzu-eremurik aukeratuta.",
   "device_profiles.every_station": "Partida guztiak",
   "device_profiles.every_zone": "Sail honetako eremu guztiak",
   "device_profiles.every_zone_venue": "Eremu guztiak",

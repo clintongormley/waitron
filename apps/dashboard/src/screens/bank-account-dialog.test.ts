@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { WtButton, WtDialog, WtFormActions, WtInput } from "@waitron/ui";
@@ -100,7 +101,7 @@ it("opens prefilled with the stored account and the note, and keeps Save quiet u
   await open(panel);
   expect(field(panel, "iban").value).toBe("ES76 2077 0024 0031 0257 5766");
   expect(field(panel, "bankName").value).toBe(STORED.bankName);
-  expect(field(panel, "iban").required).toBe(false);
+  expect(field(panel, "iban").required).toBe(true);
   expect(dialog(panel).textContent).toContain(t("venue_details.bank_account_note"));
   expect(save(panel).disabled).toBe(true);
   await type(panel, "bankName", "Other bank");
@@ -198,14 +199,18 @@ it("a server refusal of a too-long bank name shows under the bank name, in Engli
   }
 });
 
-it("a bank name without an IBAN is marked under the IBAN", async () => {
+it("a bank name makes the IBAN required until the name is cleared", async () => {
   const api = stubApi();
   const panel = await mount(api);
   await open(panel);
   await type(panel, "iban", "");
   await press(panel);
   expect(api.saveBankAccount).not.toHaveBeenCalled();
-  expect(field(panel, "iban").error).toBe(t("venue_details.bank_iban_required"));
+  expect(field(panel, "iban").error).toBe(EMPTY_REQUIRED);
+  await type(panel, "bankName", "   ");
+  expect(field(panel, "iban").required).toBe(false);
+  expect(field(panel, "iban").error).toBe("");
+  expect(save(panel).disabled).toBe(false);
 });
 
 it("a valid change sends the IBAN without spaces, the bank name and both stored values, and shows the new account", async () => {

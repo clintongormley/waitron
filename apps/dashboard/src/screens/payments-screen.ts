@@ -7,6 +7,7 @@ import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   DialogEntryHistory,
   ListRefusalActions,
   formMessage,
@@ -1351,8 +1352,8 @@ export class PaymentsScreen extends LitElement {
   #heldErrors(): Partial<Record<HeldField, string>> {
     const errors: Partial<Record<HeldField, string>> = {};
     if (this.#heldFeedback.attempted) {
-      if (!this.heldOutcome) errors.outcome = t("payments.held.outcome_required");
-      if (!this.heldPin) errors.pin = t("payments.bill.pin_required");
+      if (!this.heldOutcome) errors.outcome = EMPTY_REQUIRED;
+      if (!this.heldPin) errors.pin = EMPTY_REQUIRED;
     }
     const refusal = this.#visibleHeldRefusal();
     if (refusal?.field) errors[refusal.field] = refusal.text;
@@ -1367,9 +1368,9 @@ export class PaymentsScreen extends LitElement {
   #billChecks(): Partial<Record<"outcome" | "note" | "pin", string>> {
     const errors: Partial<Record<"outcome" | "note" | "pin", string>> = {};
     if (!this.billAttempted) return errors;
-    if (!this.billOutcome) errors.outcome = t("payments.bill.outcome_required");
-    if (!this.billNote.trim()) errors.note = t("payments.bill.note_required");
-    if (!this.billPin) errors.pin = t("payments.bill.pin_required");
+    if (!this.billOutcome) errors.outcome = EMPTY_REQUIRED;
+    if (!this.billNote.trim()) errors.note = EMPTY_REQUIRED;
+    if (!this.billPin) errors.pin = EMPTY_REQUIRED;
     return errors;
   }
 
@@ -2246,7 +2247,7 @@ export class PaymentsScreen extends LitElement {
                                     label=${t("payments.reader_col_name")}
                                     data-test=${`name-${reader.providerRef}`}
                                     .value=${this.drafts[reader.providerRef] ?? reader.name}
-                                    .error=${this.#nameInvalid(reader.providerRef) ? t("payments.name_required") : ""}
+                                    .error=${this.#nameInvalid(reader.providerRef) ? EMPTY_REQUIRED : ""}
                                     ?disabled=${this.busy}
                                     @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).closest(".discovery-row")!.querySelector("wt-button"))}
                                     @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -2332,7 +2333,7 @@ export class PaymentsScreen extends LitElement {
         data-test="edit-reader-name"
         label=${t("payments.reader_col_name")}
         .value=${this.editName}
-        .error=${invalid ? t("payments.name_required") : ""}
+        .error=${invalid ? EMPTY_REQUIRED : ""}
         ?disabled=${this.busy}
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=save-reader]"))}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {

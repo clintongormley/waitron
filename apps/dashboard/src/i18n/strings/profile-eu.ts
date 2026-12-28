@@ -14,9 +14,6 @@ export const basqueProfile = {
   "categories.combobox_search": "Bilatu",
   "email.unconfigured":
     "Posta elektronikoa ez dago konfiguratuta. Ezin da gonbidapenik edo pasahitza berrezartzeko mezurik bidali.",
-  "form.display_name_required": "Idatzi erakutsi nahi duzun izena",
-  "form.first_names_required": "Idatzi izena edo izenak",
-  "form.last_names_required": "Idatzi abizena edo abizenak",
   "person.display_name": "Bistaratzeko izena",
   "person.first_names": "Izena edo izenak",
   "person.last_names": "Abizena edo abizenak",
@@ -46,7 +43,6 @@ export const basqueProfile = {
   "profile.confirm_email": "Berretsi helbide elektroniko berria",
   "profile.email_code": "Helbide elektronikoa berresteko kodea",
   "profile.email_code_hint": "Idatzi helbide elektroniko berrira bidalitako 6 digituko kodea.",
-  "profile.email_code_required": "Idatzi posta elektronikoz jasotako kodea",
   "profile.email_code_refused": "Kode hau ez da zuzena edo jada ez da baliozkoa.",
   "profile.authenticator": "Autentifikazio-aplikazioa",
   "profile.authenticator_enabled": "Konfiguratuta",
@@ -72,7 +68,6 @@ export const basqueProfile = {
   "profile.password_recovery":
     "Pasahitza ezartzeko, amaitu saioa eta hautatu «Pasahitza ahaztu dut» saioa hastean.",
   "profile.totp": "Autentifikazio-kodea",
-  "profile.code_required": "Idatzi zure autentifikazio-kodea",
   "profile.passkey_added": "Gehituta ({date})",
   "profile.passkey_number": "Sarbide-gakoa ({number})",
   "profile.remove_passkey_name": "Kendu {name}",

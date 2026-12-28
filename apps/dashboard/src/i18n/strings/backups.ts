@@ -54,7 +54,6 @@ export const catalanBackups = {
   "backup.destination.label": "Carpeta de còpies de seguretat",
   "backup.destination.bucket": "Emmagatzematge fora del servidor",
   "backup.destination.bucket_none": "Cap",
-  "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
@@ -62,11 +61,10 @@ export const catalanBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
   "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
-  "backup.destination.secret_needed":
-    "L’emmagatzematge o la clau d’accés han canviat. Escriu la clau d’accés secreta.",
+  "backup.destination.secret_refused":
+    "El servidor no ha pogut conservar la clau d’accés secreta desada.",
   "backup.destination.secret_characters":
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat, sense cap espai al principi ni al final. No es pot fer servir la cometa simple (').",
-  "backup.destination.folder_required": "Escriu la carpeta on vols desar les còpies.",
   "backup.destination.folder_scratch_refused":
     "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar.",
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir aquesta carpeta.",
@@ -186,8 +184,8 @@ export const catalanBackups = {
   "backup.schedule.time": "Hora",
   "backup.schedule.time_auto": "Després del tancament",
   "backup.schedule.time_fixed": "A una hora fixa",
+  "backup.schedule.invalid_time": "Introdueix una hora vàlida.",
   "backup.schedule.at": "Hora del dia",
-  "backup.schedule.at_required": "Escriu una hora del dia.",
   "backup.retention.count": "Desa com a màxim (còpies)",
   "backup.retention.days": "Esborra les còpies de més de (dies)",
   "backup.retention_invalid": "Escriu un nombre enter d’1 o més.",
@@ -231,10 +229,6 @@ export const catalanBackups = {
   "stream.form.prefix": "Carpeta (opcional)",
   "stream.form.access_key_id": "Identificador de la clau d’accés",
   "stream.form.secret_access_key": "Clau d’accés secreta",
-  "stream.form.region_required": "Escriu la regió.",
-  "stream.form.bucket_required": "Omple el camp «Nom del contenidor».",
-  "stream.form.access_key_id_required": "Escriu l’identificador de la clau d’accés.",
-  "stream.form.secret_access_key_required": "Escriu la clau d’accés secreta.",
   "stream.form.show_secret": "Mostra la clau d’accés secreta",
   "stream.form.hide_secret": "Amaga la clau d’accés secreta",
   "stream.form.endpoint_invalid":
@@ -336,7 +330,8 @@ export const valencianBackups = {
   "backup.destination.stop_cloud_copy":
     "En guardar, també es para la còpia contínua a Waitron Cloud.",
   "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
-  "backup.destination.folder_required": "Escriu la carpeta on vols guardar les còpies.",
+  "backup.destination.secret_refused":
+    "El servidor no ha pogut conservar la clau d’accés secreta guardada.",
   "backup.destination.folder_scratch_refused":
     "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
@@ -375,6 +370,7 @@ export const valencianBackups = {
   "backup.fault.first_start_failed.first":
     "Este servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.time_auto": "Després del tancament",
+  "backup.schedule.invalid_time": "Introduïx una hora vàlida.",
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
@@ -386,7 +382,6 @@ export const valencianBackups = {
   "stream.settings_incomplete":
     "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.stopped": "Parada",
-  "stream.form.bucket_required": "Ompli el camp «Nom del contenidor».",
   "stream.form.save": "Guarda i activa",
   "stream.form.encryption_setting":
     "Guardar pot canviar els ajustos del teu emmagatzematge, encara que després falle la comprovació.",

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { expect, afterEach, describe, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1672,7 +1673,7 @@ describe.each(["light", "dark"] as const)("A4 printers in the printers table (%s
       const actions = save.closest("wt-form-actions")!;
       save.click();
       if (state === "rename refused blank") {
-        await expect.poll(() => name.error).toBe(t("form.name_required"));
+        await expect.poll(() => name.error).toBe(EMPTY_REQUIRED);
         await expect.poll(() => name.shadowRoot!.activeElement).toBe(input);
         expect(input.getAttribute("aria-invalid")).toBe("true");
         expect(actions.error).toBe("");

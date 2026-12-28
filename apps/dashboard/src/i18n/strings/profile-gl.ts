@@ -14,9 +14,6 @@ export const galicianProfile = {
   "categories.combobox_search": "Busca",
   "email.unconfigured":
     "O correo electrónico non está configurado. Non se poden enviar invitacións nin correos para restablecer o contrasinal.",
-  "form.display_name_required": "Introduce o nome que queres amosar",
-  "form.first_names_required": "Introduce o nome ou nomes",
-  "form.last_names_required": "Introduce o apelido ou apelidos",
   "person.display_name": "Nome visible",
   "person.first_names": "Nome ou nomes",
   "person.last_names": "Apelido ou apelidos",
@@ -47,7 +44,6 @@ export const galicianProfile = {
   "profile.confirm_email": "Confirma o novo correo",
   "profile.email_code": "Código de confirmación do correo",
   "profile.email_code_hint": "Introduce o código de seis díxitos enviado ao teu novo enderezo.",
-  "profile.email_code_required": "Introduce o código do correo",
   "profile.email_code_refused": "Este código non é correcto ou xa non é válido.",
   "profile.authenticator": "Aplicación de autenticación",
   "profile.authenticator_enabled": "Configurada",
@@ -73,7 +69,6 @@ export const galicianProfile = {
   "profile.password_recovery":
     "Para configurar un contrasinal, pecha a sesión e escolle «Esquecín o contrasinal» ao iniciar sesión.",
   "profile.totp": "Código de autenticación",
-  "profile.code_required": "Introduce o teu código de autenticación",
   "profile.passkey_added": "Engadida o {date}",
   "profile.passkey_number": "Clave de acceso {number}",
   "profile.remove_passkey_name": "Retira {name}",

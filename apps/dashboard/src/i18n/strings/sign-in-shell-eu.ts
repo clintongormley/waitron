@@ -87,7 +87,6 @@ export const basqueSignInAndShell = {
   "fresh_sign_in.authenticator_required":
     "Idatzi autentifikazio-aplikazioaren uneko kodea. Berreskuratze-kodeekin ezin da eskualdatzea hasi.",
   "fresh_sign_in.code_hint": "6 digitu edo berreskuratze-kodea",
-  "fresh_sign_in.code_required": "Idatzi aplikazioaren kode bat edo berreskuratze-kode bat",
   "fresh_sign_in.code_no_longer_needed":
     "Zure kontuak jada ez du autentifikazio-aplikaziorik erabiltzen. Ez da koderik behar.",
   "fresh_sign_in.use_passkey": "Erabili zure sarbide-gakoa",

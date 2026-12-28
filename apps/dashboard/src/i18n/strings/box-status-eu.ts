@@ -47,7 +47,6 @@ export const basqueBoxStatus = {
   "box_status.network.scan_again": "Bilatu berriro",
   "box_status.network.join": "Konektatu",
   "box_status.network.password": "Wifi-sarearen pasahitza",
-  "box_status.network.password_required": "Idatzi wifi-sarearen pasahitza.",
   "box_status.network.empty": "Ez da sarerik aurkitu.",
   "box_status.network.unsupported": "Segurtasun mota ez da onartzen",
   "box_status.network.warning":

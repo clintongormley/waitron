@@ -26,7 +26,6 @@ export const catalanUsersAndAccessRoles = {
   "access_roles.delete_message": "{count} persones tenen el rol {role}. Si l’elimines, el perdran.",
   "access_roles.load_error": "No s’han pogut carregar els rols d’accés.",
   "access_roles.empty": "No hi ha cap rol d’accés.",
-  "access_roles.name_required": "Introdueix un nom per al rol.",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedeix.",
   "access_roles.actions": "Accions del rol",
@@ -213,9 +212,6 @@ export const catalanUsersAndAccessRoles = {
   "action.save": "Desa",
   "categories.combobox_search": "Cerca",
   "categories.combobox_no_results": "Cap resultat",
-  "form.first_names_required": "Introdueix el nom o els noms",
-  "form.last_names_required": "Introdueix el cognom o els cognoms",
-  "form.display_name_required": "Introdueix un nom visible",
   "table.previous_page": "Pàgina anterior",
   "table.next_page": "Pàgina següent",
   "table.page_range": "{from}–{to} de {total}",
@@ -227,7 +223,6 @@ export const valencianUsersAndAccessRoles = {
   "staff.address_unavailable": "Esta persona ja no està disponible.",
   "access_roles.search": "Busca rols d’accés",
   "access_roles.add": "Afig un rol d’accés",
-  "access_roles.name_required": "Introduïx un nom per al rol.",
   "access_roles.limited":
     "Només pots canviar o copiar un rol si tens tots els permisos que concedix.",
   "permission.payments.providers.manage.help":
@@ -320,7 +315,4 @@ export const valencianUsersAndAccessRoles = {
   "action.remove": "Trau",
   "action.save": "Guarda",
   "categories.combobox_search": "Busca",
-  "form.first_names_required": "Introduïx el nom o els noms",
-  "form.last_names_required": "Introduïx el cognom o els cognoms",
-  "form.display_name_required": "Introduïx un nom visible",
 } satisfies Partial<Record<keyof typeof catalanUsersAndAccessRoles, string>>;

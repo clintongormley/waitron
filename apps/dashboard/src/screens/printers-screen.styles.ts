@@ -33,7 +33,7 @@ export const printersScreenStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-3);
-    align-items: flex-end;
+    align-items: flex-start;
     max-width: var(--wt-field-max-width);
     --wt-form-actions-in-place: true;
   }
@@ -62,6 +62,9 @@ export const printersScreenStyles = css`
     flex: 0 1 auto;
     width: auto;
     margin-inline-start: auto;
+  }
+  .field-row > wt-form-actions:not(.with-message) {
+    margin-block-start: calc(var(--wt-field-height) - var(--wt-tap-min));
   }
   .field-row > wt-form-actions.with-message {
     flex-basis: 100%;

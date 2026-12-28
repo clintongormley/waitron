@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   type DraftScope,
@@ -226,8 +227,7 @@ export class BoxWifiDialog extends LitElement {
   }
   override render() {
     const fieldError =
-      this.refusal ||
-      (this.#feedback.attempted && !this.password ? t("box_status.network.password_required") : "");
+      this.refusal || (this.#feedback.attempted && !this.password ? EMPTY_REQUIRED : "");
     const disabled = this.busy || this.scanning || this.blocked;
     return html`<wt-dialog
       heading=${t("box_status.network.scan")}

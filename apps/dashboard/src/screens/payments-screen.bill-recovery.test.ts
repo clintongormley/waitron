@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -670,7 +671,7 @@ describe("bill payment recovery on the Payments screen", () => {
     expect(await bottomOf(el)).toBe("");
     expect(attestDisabled(el)).toBe(true);
     expect(q(el, "[data-test=bill-attest-dialog] wt-form-error-summary")).toBeNull();
-    expect(errorOf(el, "bill-attest-outcome")).toContain("outcome");
+    expect(errorOf(el, "bill-attest-outcome")).toBe(EMPTY_REQUIRED);
     expect(
       q(el, "[data-test=bill-attest-dialog] wt-input[name=note]")!.hasAttribute("required"),
     ).toBe(true);
@@ -798,11 +799,7 @@ describe("bill payment recovery on the Payments screen", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(outcome));
     const control = outcome.shadowRoot!.querySelector(".trigger")!;
     expect(control.getAttribute("aria-invalid")).toBe("true");
-    expect(
-      outcome
-        .shadowRoot!.getElementById(control.getAttribute("aria-describedby")!)!
-        .textContent!.trim(),
-    ).toBe(t("payments.bill.outcome_required"));
+    expect(control.hasAttribute("aria-describedby")).toBe(false);
     expect(attestDisabled(el)).toBe(true);
 
     chooseOutcome(el, "received");
@@ -828,12 +825,12 @@ describe("bill payment recovery on the Payments screen", () => {
     change(el, "[data-test=bill-attest-note]", "Provider confirmed");
     await flush(el);
     expect(errorOf(el, "bill-attest-note")).toBe("");
-    expect(errorOf(el, "bill-attest-pin")).toBe(t("payments.bill.pin_required"));
+    expect(errorOf(el, "bill-attest-pin")).toBe(EMPTY_REQUIRED);
     expect(attestDisabled(el)).toBe(true);
 
     change(el, "[data-test=bill-attest-note]", "  ");
     await flush(el);
-    expect(errorOf(el, "bill-attest-note")).toBe(t("payments.bill.note_required"));
+    expect(errorOf(el, "bill-attest-note")).toBe(EMPTY_REQUIRED);
 
     change(el, "[data-test=bill-attest-note]", "Provider confirmed");
     change(el, "[data-test=bill-attest-pin]", "1234");
@@ -903,7 +900,7 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     q(el, "[data-test=confirm-bill-attest]")!.click();
     await flush(el);
-    expect(errorOf(el, "bill-attest-note")).toBe(t("payments.bill.note_required"));
+    expect(errorOf(el, "bill-attest-note")).toBe(EMPTY_REQUIRED);
     q(el, "[data-test=bill-attest-dialog]")!.dispatchEvent(new CustomEvent("wt-close"));
     await flush(el);
     q(el, "[data-test=attest-bill-payment-bp-1]")!.click();
@@ -1077,7 +1074,7 @@ describe("bill recovery's outcome field", () => {
       await flush(el);
       q(el, "[data-test=confirm-bill-attest]")!.click();
       await flush(el);
-      expect(outcome.error).toBe(t("payments.bill.outcome_required"));
+      expect(outcome.error).toBe(EMPTY_REQUIRED);
       await chooseOption(outcome, "failed");
       await flush(el);
       expect(outcome.error).toBe("");

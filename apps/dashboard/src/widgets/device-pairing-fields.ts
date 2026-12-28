@@ -1,4 +1,5 @@
 import { type TemplateResult, css, html, nothing } from "lit";
+import { EMPTY_REQUIRED, requiredMarker } from "@waitron/ui-core/field-styles";
 import "@waitron/ui/src/components/wt-icon.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -128,18 +129,24 @@ export const devicePairingStyles = [
     }
     .pair-choices {
       display: grid;
-      gap: var(--wt-space-2);
       min-inline-size: 0;
       margin: 0;
       padding: 0;
       border: 0;
+    }
+    .pair-choices .radio-choice + .radio-choice {
+      margin-block-start: var(--wt-space-2);
     }
     .pair-choices legend {
       margin-block-end: var(--wt-space-2);
       padding: 0;
       font-weight: var(--wt-font-weight-bold);
     }
-    .pair-choices .radio-choice:has([aria-invalid="true"]) {
+    .pair-choices:has([aria-invalid="true"]) legend {
+      color: var(--wt-color-danger);
+    }
+    .pair-choices:has([aria-invalid="true"]):not(:has(:checked)) .radio-choice.boxed,
+    .pair-choices .radio-choice.boxed:has([aria-invalid="true"]) {
       border-color: var(--wt-color-danger);
     }
   `,
@@ -206,9 +213,9 @@ export function renderPairProfileChoices(
   disabled: boolean,
   onChoice: (value: string) => void,
 ): TemplateResult {
+  const message = error === EMPTY_REQUIRED ? "" : error;
   return html`<fieldset class="pair-choices" data-test="pair-profile">
-    <legend>${t("devices.join_profile_question")}</legend>
-    ${renderGroupError("pair-profile", error)}
+    <legend>${t("devices.join_profile_question")}${requiredMarker(true)}</legend>
     ${renderRadioChoices({
       name: "profileId",
       selected,
@@ -217,12 +224,14 @@ export function renderPairProfileChoices(
         label: name,
         hint: deviceProfileKindLabel(formFactor),
       })),
-      errorId: error ? "pair-profile-error" : undefined,
+      invalid: !!error,
+      errorId: message ? "pair-profile-error" : undefined,
       disabled,
       boxed: true,
       required: true,
       onChoice,
     })}
+    ${renderGroupError("pair-profile", message)}
   </fieldset>`;
 }
 

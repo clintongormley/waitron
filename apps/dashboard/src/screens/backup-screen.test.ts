@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, hasCodeMessage } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -867,6 +868,36 @@ describe("backup-screen failures and filled-in settings", () => {
     );
   });
 
+  it("holds an empty Pick days schedule until a day is ticked", async () => {
+    setLocale("en-GB");
+    const { el, api } = await mountWith(ENABLED);
+    const days = q(el, "[data-test=days-mode]")!;
+    await chooseOption(days, "weekdays");
+    await el.updateComplete;
+    const first = q(el, "[data-test=weekday-1]")!;
+    for (const n of [1, 2, 3, 4, 5]) q(el, `[data-test=weekday-${n}]`)!.click();
+    await el.updateComplete;
+    const save = q(el, "[data-test=save-settings]")!;
+    expect(save).toHaveProperty("disabled", false);
+    save.click();
+    await el.updateComplete;
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(first));
+    expect(days).toHaveProperty("error", EMPTY_REQUIRED);
+    expect(archiveAlertText(el)).toBe("1 field is not valid.");
+    expect(save).toHaveProperty("disabled", true);
+    first.click();
+    await el.updateComplete;
+    expect(days).toHaveProperty("error", "");
+    expect(save).toHaveProperty("disabled", false);
+    save.click();
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledWith(
+        expect.objectContaining({ schedule: { kind: "wall-clock", days: [1], at: "auto" } }),
+      ),
+    );
+  });
+
   it("places the daily refusal under the schedule and fixes the draft when asked", async () => {
     const { el, api } = await mountWith({
       ...ENABLED,
@@ -1055,7 +1086,24 @@ describe("backup-screen retention boxes", () => {
     },
   ];
 
-  it("a blank time of day sends nothing: the field says why, focus moves to it, and Apply waits until it is filled", async () => {
+  it("explains a partially typed backup time and sends nothing", async () => {
+    setLocale("en-GB");
+    const api = stubApi();
+    const el = await readyToApply(api);
+    await chooseOption(q(el, "[data-test=time-mode]")!, "fixed");
+    await el.updateComplete;
+    const at = q(el, "[data-test=at-time]") as WtInput;
+    const input = at.shadowRoot!.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("{Home}{Delete}{ArrowRight}{Delete}{ArrowLeft}04");
+    expect(input.validity.badInput).toBe(true);
+    q(el, "[data-test=apply]")!.click();
+    await flush(el);
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    expect(at.shadowRoot!.textContent).toContain("Enter a valid time.");
+  });
+
+  it("a blank time of day sends nothing: the field turns red, focus moves to it, and Apply waits until it is filled", async () => {
     const api = stubApi();
     const el = await readyToApply(api);
     await chooseOption(q(el, "[data-test=time-mode]")!, "fixed");
@@ -1069,7 +1117,7 @@ describe("backup-screen retention boxes", () => {
     await flush(el);
 
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(at.error).toBe(t("backup.schedule.at_required"));
+    expect(at.error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "apply-actions")).toBe("1 campo no es válido.");
     expect(el.shadowRoot!.activeElement).toBe(at);
     expect(q(el, "[data-test=apply]")!.hasAttribute("disabled")).toBe(true);
@@ -1091,7 +1139,7 @@ describe("backup-screen retention boxes", () => {
     { ...FORMS[0]!, blank: "count", other: "days", sent: { count: 5, days: 30 } },
     { ...FORMS[1]!, blank: "days", other: "count", sent: { count: 7, days: 5 } },
   ] as const)(
-    "a blank box sends nothing: the box says why, focus moves to it, and the button waits until it is filled, backups $box",
+    "a blank box sends nothing: the box turns red, focus moves to it, and the button waits until it is filled, backups $box",
     async ({ status, button, actions, blank, other, sent }) => {
       const api = stubApi({}, status);
       const el = await readyToApply(api);
@@ -1103,7 +1151,7 @@ describe("backup-screen retention boxes", () => {
       await flush(el);
 
       expect(api.applyBackup).not.toHaveBeenCalled();
-      expect(boxError(el, blank)).toBe(t("backup.retention_invalid"));
+      expect(boxError(el, blank)).toBe(EMPTY_REQUIRED);
       expect(
         q(el, `[data-test=retain-${blank}]`)!
           .shadowRoot!.querySelector("input")!

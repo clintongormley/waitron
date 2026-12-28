@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOptions } from "@waitron/ui/src/test-helpers.js";
@@ -5,7 +6,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { PersonForm } from "./person-form.js";
 import "./person-form.js";
 import { accessRoleChoices } from "../testing/access-role-fixture.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -142,7 +143,7 @@ it("a changed form its own checks refuse shows its errors and holds Create prima
   expect(await state(el)).toEqual(ready);
   await press(el);
   expect(creates).not.toHaveBeenCalled();
-  expect(errors(el)).toContain(t("form.last_names_required"));
+  expect(errors(el)).toContain(EMPTY_REQUIRED);
   expect(await state(el)).toEqual(blocked);
   await type(el, "family-name", "Lovelace");
   await type(el, "email", "ada@example.com");

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import {
   counterProfileFlags,
@@ -402,9 +403,9 @@ describe("the device profile editor's Save", () => {
             getDeviceProfile: vi.fn().mockResolvedValue(profile),
           }),
         );
-        const zoneError = () => q(el, "profile-zones-error")?.textContent?.trim();
+        const zoneError = () => q(el, "profile-zones")?.getAttribute("aria-invalid");
         const bottom = () => inScreenOrRow(el, ".form-message")?.textContent?.trim();
-        expect(zoneError()).toBe(t("device_profiles.err_zones_required"));
+        expect(zoneError()).toBe("true");
         expect(bottom()).toBe(invalidFieldsMessage(2, locale));
         expect(await state(el)).toEqual(quiet);
         await press(el);
@@ -416,14 +417,14 @@ describe("the device profile editor's Save", () => {
         expect(api.setProfileReaders).not.toHaveBeenCalled();
         await change(el, "profile-reader-r2", false);
         expect(await state(el)).toEqual(quiet);
-        expect(zoneError()).toBe(t("device_profiles.err_zones_required"));
+        expect(zoneError()).toBe("true");
         await typeName(el, "Front counter 2");
         expect(await state(el)).toEqual(blocked);
         q(el, "profile-save")!.click();
         await settle(el);
         expect(api.updateDeviceProfile).not.toHaveBeenCalled();
         await change(el, "profile-zone-z1", true);
-        expect(zoneError()).toBeUndefined();
+        expect(zoneError()).toBeNull();
         expect(bottom() ?? "").toBe("");
         expect(value(el, "profile-starting-zone")).toBe("z1");
         expect(await state(el)).toEqual(ready);
@@ -810,9 +811,7 @@ describe("the device profile editor's Save", () => {
     expect(await state(el)).toEqual(ready);
     await press(el);
     expect(await state(el)).toEqual(blocked);
-    expect(q<HTMLElement & { error: string }>(el, "profile-name")!.error).toBe(
-      t("form.name_required"),
-    );
+    expect(q<HTMLElement & { error: string }>(el, "profile-name")!.error).toBe(EMPTY_REQUIRED);
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
   });
 });

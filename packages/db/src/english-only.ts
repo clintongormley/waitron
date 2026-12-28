@@ -170,7 +170,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/dashboard/src/screens/printers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 76 },
   "apps/dashboard/src/screens/products-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 15 },
-  "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 7 },
+  "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 6 },
   "apps/dashboard/src/screens/recovery-pack-card.test.ts": {
     reason: "checks translated recovery messages and dates in the Pacific/Pago_Pago time zone",
     findings: 18,

@@ -8,7 +8,7 @@ export interface BucketFieldRow {
   field: BucketField;
   name: string;
   labelKey: Parameters<typeof t>[0];
-  requiredKey?: Parameters<typeof t>[0];
+  required?: boolean;
 }
 
 export const BUCKET_FIELDS: BucketFieldRow[] = [
@@ -17,26 +17,26 @@ export const BUCKET_FIELDS: BucketFieldRow[] = [
     field: "region",
     name: "region",
     labelKey: "stream.form.region",
-    requiredKey: "stream.form.region_required",
+    required: true,
   },
   {
     field: "bucket",
     name: "name",
     labelKey: "stream.form.bucket",
-    requiredKey: "stream.form.bucket_required",
+    required: true,
   },
   { field: "prefix", name: "prefix", labelKey: "stream.form.prefix" },
   {
     field: "accessKeyId",
     name: "access-key-id",
     labelKey: "stream.form.access_key_id",
-    requiredKey: "stream.form.access_key_id_required",
+    required: true,
   },
   {
     field: "secretAccessKey",
     name: "secret-access-key",
     labelKey: "stream.form.secret_access_key",
-    requiredKey: "stream.form.secret_access_key_required",
+    required: true,
   },
 ];
 
@@ -46,7 +46,7 @@ export function missingBucketField(
   secretRequired: boolean,
 ): boolean {
   return (
-    (row.field === "secretAccessKey" ? secretRequired : row.requiredKey !== undefined) &&
+    (row.field === "secretAccessKey" ? secretRequired : row.required === true) &&
     values[row.field].trim() === ""
   );
 }

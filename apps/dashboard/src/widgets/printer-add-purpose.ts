@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -415,7 +416,7 @@ export class PrinterAddPurpose extends LitElement {
   #nameError(): string {
     return (
       this.fieldErrors.name ??
-      (this.#feedback.attempted && this.name.trim() === "" ? t("form.name_required") : "")
+      (this.#feedback.attempted && this.name.trim() === "" ? EMPTY_REQUIRED : "")
     );
   }
 

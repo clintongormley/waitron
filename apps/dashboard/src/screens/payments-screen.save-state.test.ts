@@ -1,7 +1,7 @@
 import { LitElement, html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LeaveController } from "@waitron/ui";
+import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
@@ -540,7 +540,7 @@ describe("the bill attestation's Record", () => {
     expect(await state(el, "confirm-bill-attest")).toEqual(blocked);
     expect(api.attestStuckBillPayment).not.toHaveBeenCalled();
     expect(q<HTMLElement & { error: string }>(el, "[data-test=bill-attest-pin]")!.error).toBe(
-      t("payments.bill.pin_required"),
+      EMPTY_REQUIRED,
     );
   });
 

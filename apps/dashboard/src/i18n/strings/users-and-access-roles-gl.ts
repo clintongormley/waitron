@@ -93,7 +93,6 @@ export const galicianUsersAndAccessRoles = {
     "{count} persoas teñen o rol {role}. Se o eliminas, deixarán de telo.",
   "access_roles.load_error": "Non se puideron cargar os roles de acceso.",
   "access_roles.empty": "Non hai roles de acceso.",
-  "access_roles.name_required": "Introduce un nome para o rol.",
   "access_roles.limited": "Só podes cambiar ou copiar un rol se tes todos os permisos que concede.",
   "access_roles.actions": "Accións do rol",
   "permission.payment.take": "Cobra pagamentos",

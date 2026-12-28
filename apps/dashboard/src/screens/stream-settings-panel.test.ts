@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { alert } from "../testing/backup-answers-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -212,16 +213,11 @@ describe("stream-settings-panel: the bucket form", () => {
       ["bucket-region", "bucket-name", "bucket-access-key-id", "bucket-secret-access-key"].map(
         (name) => field(el, name).error,
       ),
-    ).toEqual([
-      t("stream.form.region_required"),
-      t("stream.form.bucket_required"),
-      t("stream.form.access_key_id_required"),
-      t("stream.form.secret_access_key_required"),
-    ]);
+    ).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED, EMPTY_REQUIRED, EMPTY_REQUIRED]);
     expect(await bottomOf(el)).toBe("");
     expect(disabled(el, "save")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
-    expect(field(el, "bucket-region").error).toBe(t("stream.form.region_required"));
+    expect(field(el, "bucket-region").error).toBe(EMPTY_REQUIRED);
     expect(field(el, "bucket-endpoint").error).toBe("");
     expect(focusedName(el)).toBe("bucket-region");
   });
@@ -582,13 +578,13 @@ describe("stream-settings-panel: the bucket form", () => {
     type(el, "bucket-region", "eu-west-1");
     await flush(el);
     expect(field(el, "bucket-region").error).toBe("");
-    expect(field(el, "bucket-name").error).toBe(t("stream.form.bucket_required"));
+    expect(field(el, "bucket-name").error).toBe(EMPTY_REQUIRED);
     expect(disabled(el, "save")).toBe(true);
     expect(disabled(el, "test")).toBe(true);
 
     type(el, "bucket-region", " ");
     await flush(el);
-    expect(field(el, "bucket-region").error).toBe(t("stream.form.region_required"));
+    expect(field(el, "bucket-region").error).toBe(EMPTY_REQUIRED);
 
     fillRequired(el);
     await flush(el);
@@ -645,7 +641,7 @@ describe("stream-settings-panel: the bucket form", () => {
     await press(el, "change");
     type(el, "bucket-region", "");
     await press(el, "save");
-    expect(field(el, "bucket-region").error).toBe(t("stream.form.region_required"));
+    expect(field(el, "bucket-region").error).toBe(EMPTY_REQUIRED);
     await press(el, "cancel");
     await press(el, "change");
     type(el, "bucket-region", "");

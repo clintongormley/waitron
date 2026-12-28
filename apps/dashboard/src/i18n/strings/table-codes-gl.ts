@@ -12,7 +12,6 @@ export const galicianTableCodes = {
   "table_codes.first_orders": "Primeiros pedidos",
   "table_codes.first_orders_on": "Os primeiros pedidos acéptanse en",
   "table_codes.any_till": "Calquera TPV, aviso aos 90\u00a0s",
-  "table_codes.choose_device": "Escolle onde se aceptan os pedidos.",
   "table_codes.on": "Si",
   "table_codes.needs_cloud": "Falta Cloud",
   "table_codes.no_tables": "Sen mesas",

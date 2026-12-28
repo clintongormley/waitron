@@ -81,7 +81,6 @@ export const catalanDevices = {
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
   "devices.join_match_confirmed": "El número {number} coincideix.",
   "devices.join_profile_question": "Per a què es farà servir?",
-  "devices.join_profile_required": "No s’ha triat cap perfil.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar {name}?",
   "devices.delete_refusals": "Per què no es pot eliminar",
@@ -266,7 +265,6 @@ export const catalanDevices = {
     "Aquest perfil no té cap departament per prendre comandes.",
   "device_profiles.err_department":
     "A aquest perfil li falta el departament o el departament no està disponible.",
-  "device_profiles.err_zones_required": "Aquest perfil no té cap zona de servei seleccionada.",
   "device_profiles.err_department_no_zones": "Aquest departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servei, està desactivada o pertany a un altre departament.",
@@ -403,7 +401,6 @@ export const valencianDevices = {
     "Este perfil no té cap departament per a prendre comandes.",
   "device_profiles.err_department":
     "A este perfil li falta el departament o el departament no està disponible.",
-  "device_profiles.err_zones_required": "Este perfil no té cap zona de servici seleccionada.",
   "device_profiles.err_department_no_zones": "Este departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servici, està desactivada o pertany a un altre departament.",

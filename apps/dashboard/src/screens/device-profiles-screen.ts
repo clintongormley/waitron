@@ -14,6 +14,7 @@ import {
   parseDecimalInput,
   baseStyles,
   fieldFeedbackStyles,
+  EMPTY_REQUIRED,
   pageTitleStyles,
   FormFeedback,
   ListRefusalActions,
@@ -1053,22 +1054,27 @@ export class DeviceProfilesScreen extends LitElement {
   #ownErrors(): FieldErrors {
     if (!this.#feedback.attempted) return {};
     const errors: FieldErrors = {};
-    if (this.draftName.trim() === "") errors.name = t("form.name_required");
+    if (this.draftName.trim() === "") errors.name = EMPTY_REQUIRED;
     if (this.#ordering()) {
       if (this.invalidInactivityText !== null)
         errors.inactivity = t("device_profiles.err_inactivity");
       if (this.#decidesScope()) {
         const departmentHasZones = this.#departmentZones(this.draftDepartmentId).length > 0;
         if (this.draftDepartmentId === "")
-          errors.department = t("device_profiles.err_department_required");
+          errors.department =
+            this.#latestScopeChoices !== null
+              ? EMPTY_REQUIRED
+              : t("device_profiles.err_department_required");
         else if (!departmentHasZones) errors.zones = t("device_profiles.err_department_no_zones");
-        else if (this.#allowedZones().length === 0)
-          errors.zones = t("device_profiles.err_zones_required");
+        else if (this.#allowedZones().length === 0) errors.zones = EMPTY_REQUIRED;
         if (
           this.draftStartingZoneId === "" &&
           (this.draftDepartmentId === "" || departmentHasZones)
         )
-          errors.startingZone = t("device_profiles.err_starting_zone_required");
+          errors.startingZone =
+            this.#latestScopeChoices !== null
+              ? EMPTY_REQUIRED
+              : t("device_profiles.err_starting_zone_required");
       }
     }
     return errors;

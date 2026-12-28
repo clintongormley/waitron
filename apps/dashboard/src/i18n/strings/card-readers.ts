@@ -89,7 +89,6 @@ export const catalanCardReaders = {
   "payments.reader_not_in_waitron": "encara no és a Waitron",
   "payments.reader_serial": "núm. de sèrie {serial}",
   "payments.pair_new": "Aparella un lector nou",
-  "payments.name_required": "El lector no té nom.",
   "payments.connection": "Connexió",
   "payments.software": "Programari",
   "payments.last_seen": "Última connexió",

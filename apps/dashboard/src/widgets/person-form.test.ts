@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -317,7 +318,7 @@ describe("person-form", () => {
     expect(event.detail.telephone).toBe("+34 612-345-678");
   });
 
-  it("explains missing required fields inline, leaves the footer quiet and disables Save", async () => {
+  it("marks missing required fields, leaves the footer quiet and disables Save", async () => {
     const { el } = await mountForm({ open: true });
     change(el, "telephone", "+34 600 000 000");
     await el.updateComplete;
@@ -325,12 +326,7 @@ describe("person-form", () => {
     await el.updateComplete;
     expect(
       ["first-names", "last-names", "display-name", "email"].map((id) => fieldError(el, id)),
-    ).toEqual([
-      t("form.first_names_required"),
-      t("form.last_names_required"),
-      t("form.display_name_required"),
-      t("form.email_required"),
-    ]);
+    ).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED, EMPTY_REQUIRED, EMPTY_REQUIRED]);
     expect(await bottomOf(el)).toBe("");
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
@@ -483,7 +479,7 @@ describe("person-form server refusals", () => {
     const message = codeMessage("person.display_name_taken");
     expect(created).toBe(false);
     expect(fieldError(el, "display-name")).toBe(message);
-    expect(fieldError(el, "email")).toBe(t("form.email_required"));
+    expect(fieldError(el, "email")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
   });
 
@@ -566,7 +562,7 @@ describe("person-form validation and keyboard submit", () => {
     await el.updateComplete;
     confirmOf(el).click();
     await el.updateComplete;
-    expect(fieldError(el, "email")).toBe(t("form.email_required"));
+    expect(fieldError(el, "email")).toBe(EMPTY_REQUIRED);
 
     change(el, "email", "ada@example");
     await el.updateComplete;
@@ -581,7 +577,7 @@ describe("person-form validation and keyboard submit", () => {
 
     change(el, "first-names", "");
     await el.updateComplete;
-    expect(fieldError(el, "first-names")).toBe(t("form.first_names_required"));
+    expect(fieldError(el, "first-names")).toBe(EMPTY_REQUIRED);
     expect(confirmOf(el).hasAttribute("disabled")).toBe(true);
   });
 

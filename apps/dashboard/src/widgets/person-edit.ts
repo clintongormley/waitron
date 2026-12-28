@@ -6,6 +6,7 @@ import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { isValidVenueTelephone } from "@waitron/country-packs";
 import { deriveDisplayName, isValidEmail, isSupportedLocale } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -368,12 +369,12 @@ export class PersonEdit extends LitElement {
 
   #validate(): Partial<Record<EditableField | "telephone", string>> {
     const errors: Partial<Record<EditableField | "telephone", string>> = {};
-    if (this.details.firstNames.trim() === "") errors.firstNames = t("form.first_names_required");
-    if (this.details.lastNames.trim() === "") errors.lastNames = t("form.last_names_required");
+    if (this.details.firstNames.trim() === "") errors.firstNames = EMPTY_REQUIRED;
+    if (this.details.lastNames.trim() === "") errors.lastNames = EMPTY_REQUIRED;
     if (this.details.displayName.trim() === "") {
-      errors.displayName = t("form.display_name_required");
+      errors.displayName = EMPTY_REQUIRED;
     }
-    if (this.details.email.trim() === "") errors.email = t("form.email_required");
+    if (this.details.email.trim() === "") errors.email = EMPTY_REQUIRED;
     else if (!isValidEmail(this.details.email.trim())) {
       errors.email = codeMessage("person.email_invalid");
     }

@@ -103,6 +103,8 @@ export function renderDeviceProfileWhere({
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => onZone(e, zone.id)}
                         ></wt-switch>`,
                     ),
+                    undefined,
+                    t("content_languages.required"),
                   )
             }`
     }

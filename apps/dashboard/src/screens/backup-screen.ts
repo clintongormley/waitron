@@ -19,6 +19,7 @@ import {
   pageTitleStyles,
   draftScopeFor,
   leaveCoordinatorFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   formMessage,
   formMessageStyles,
@@ -452,6 +453,10 @@ export class BackupScreen extends LitElement {
     return parseRetention(this.retainCount) === null || parseRetention(this.retainDays) === null;
   }
 
+  get #daysMissing(): boolean {
+    return this.daysMode === "weekdays" && this.weekdays.length === 0;
+  }
+
   get #timeMissing(): boolean {
     return this.timeMode === "fixed" && !/^\d{2}:\d{2}/.test(this.atTime);
   }
@@ -459,7 +464,7 @@ export class BackupScreen extends LitElement {
   get #policyHeld(): boolean {
     return (
       this.#feedback.attempted &&
-      (this.#timeMissing || LIMITS.some((limit) => this.#limitInvalid(limit)))
+      (this.#daysMissing || this.#timeMissing || LIMITS.some((limit) => this.#limitInvalid(limit)))
     );
   }
 
@@ -477,7 +482,7 @@ export class BackupScreen extends LitElement {
   }
 
   #customRequired(f: BucketFieldRow): boolean {
-    return f.field === "secretAccessKey" ? this.#secretRequired : f.requiredKey !== undefined;
+    return f.field === "secretAccessKey" ? this.#secretRequired : f.required === true;
   }
 
   #customMissing(f: BucketFieldRow): boolean {
@@ -523,7 +528,13 @@ export class BackupScreen extends LitElement {
     this.#feedback.press();
     this.#feedback.newRefusal(...LIMITS);
     this.#clearRefusals();
-    if (!this.#retentionInvalid && !this.#timeMissing && !this.#destinationInvalid) return true;
+    if (
+      !this.#daysMissing &&
+      !this.#retentionInvalid &&
+      !this.#timeMissing &&
+      !this.#destinationInvalid
+    )
+      return true;
     this.#focusFirstInvalidBox();
     return false;
   }
@@ -533,6 +544,8 @@ export class BackupScreen extends LitElement {
       const form = this.shadowRoot!.querySelector<HTMLElement>("#backup-body");
       if (this.cloudRefused === "cloud")
         form?.querySelector<HTMLElement>("[data-test=archive-cloud]")?.focus();
+      else if (this.#daysMissing && !this.#destinationInvalid)
+        form?.querySelector<HTMLInputElement>(".weekdays input")?.focus();
       else if (form) void this.#feedback.focus(form);
     });
   }
@@ -1018,6 +1031,7 @@ export class BackupScreen extends LitElement {
         : nothing;
     const cloudMessage =
       this.cloudRefused === "cloud" ? codeMessage("backup.cloud_unavailable") : "";
+    const missingDestination = this.#feedback.attempted && this.#nothingChosen;
     const folderMessage = this.folderRefused
       ? this.folderRefusalReason === "scratch"
         ? fill("backup.destination.folder_scratch_refused", { folder: this.folderScratchRoot })
@@ -1027,7 +1041,7 @@ export class BackupScreen extends LitElement {
             ? t("backup.destination.folder_relative")
             : t("backup.destination.folder_refused")
       : this.#feedback.attempted && this.#folderMissing
-        ? t("backup.destination.folder_required")
+        ? EMPTY_REQUIRED
         : "";
     return html`
       <h2>${t("backup.destination.title")}</h2>
@@ -1041,7 +1055,7 @@ export class BackupScreen extends LitElement {
           { value: "custom-s3", label: t("backup.destination.choice_custom") },
         ]}
         .value=${this.bucket}
-        .error=${this.#feedback.attempted && this.#nothingChosen ? t("backup.destination.nothing_chosen") : ""}
+        .error=${missingDestination ? EMPTY_REQUIRED : ""}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
           this.bucket = e.detail.value as BucketChoice;
@@ -1056,6 +1070,7 @@ export class BackupScreen extends LitElement {
                 data-test="archive-cloud"
                 name="backup-cloud"
                 label=${t("backup.destination.choice_cloud")}
+                .invalid=${missingDestination}
                 .checked=${this.cloudOn}
                 .description=${cloudMessage}
                 @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
@@ -1086,6 +1101,7 @@ export class BackupScreen extends LitElement {
         data-test="archive-folder-on"
         name="archive-folder"
         label=${t("backup.destination.choice_local")}
+        .invalid=${missingDestination}
         .checked=${this.folderOn}
         @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
           e.stopPropagation();
@@ -1132,7 +1148,7 @@ export class BackupScreen extends LitElement {
         return t(
           this.secretSentRefused
             ? "backup.destination.secret_characters"
-            : "stream.form.secret_access_key_required",
+            : "backup.destination.secret_refused",
         );
       default:
         return t("stream.field.check");
@@ -1144,11 +1160,9 @@ export class BackupScreen extends LitElement {
     if (this.#feedback.attempted && f.field === "endpoint" && this.#endpointInvalid)
       return t("stream.form.endpoint_invalid");
     if (!this.#feedback.attempted || !this.#customMissing(f)) return "";
-    if (f.field === "secretAccessKey")
-      return this.#heldBucket === null || this.secretDemanded
-        ? t("stream.form.secret_access_key_required")
-        : t("backup.destination.secret_needed");
-    return f.requiredKey === undefined ? "" : t(f.requiredKey);
+    return f.field === "secretAccessKey" && this.secretDemanded
+      ? t("backup.destination.secret_refused")
+      : EMPTY_REQUIRED;
   }
 
   #renderCustomField(f: BucketFieldRow): TemplateResult {
@@ -1245,7 +1259,7 @@ export class BackupScreen extends LitElement {
           { value: "weekdays", label: t("backup.schedule.days_pick") },
         ]}
         .value=${this.daysMode}
-        .error=${this.cloudRefused === "schedule" ? codeMessage("backup.cloud_needs_daily") : ""}
+        .error=${this.cloudRefused === "schedule" ? codeMessage("backup.cloud_needs_daily") : this.#feedback.attempted && this.#daysMissing ? EMPTY_REQUIRED : ""}
         @wt-change=${(e: CustomEvent<{ value: "daily" | "weekdays" }>) =>
           this.#setDaysMode(e.detail.value)}
       ></wt-combobox>
@@ -1301,9 +1315,10 @@ export class BackupScreen extends LitElement {
               type="time"
               data-test="at-time"
               name="at-time"
+              .badInputMessage=${t("backup.schedule.invalid_time")}
               label=${t("backup.schedule.at")}
               required
-              error=${this.#feedback.attempted && this.#timeMissing ? t("backup.schedule.at_required") : ""}
+              error=${this.#feedback.attempted && this.#timeMissing ? EMPTY_REQUIRED : ""}
               .value=${this.atTime}
               @keydown=${(event: KeyboardEvent) => this.#submitOnEnter(event)}
               @wt-change=${(e: CustomEvent<{ value: string }>) => (this.atTime = e.detail.value)}
@@ -1324,14 +1339,15 @@ export class BackupScreen extends LitElement {
 
   #retentionMessage(limit: Limit): string | null {
     const refused = this.retentionRefused && this.#feedback.shows(limit);
-    return refused || this.#limitInvalid(limit) ? t("backup.retention_invalid") : null;
+    if (!refused && !this.#limitInvalid(limit)) return null;
+    return this[limit].trim() === "" ? EMPTY_REQUIRED : t("backup.retention_invalid");
   }
 
   #policyBottom(): string {
     const cloudChoiceRefused = this.cloudRefused === "cloud";
     const attempted = this.#feedback.attempted;
     const marked = [
-      this.cloudRefused === "schedule",
+      this.cloudRefused === "schedule" || (attempted && this.#daysMissing),
       cloudChoiceRefused && this.#cloudAvailable,
       ...LIMITS.map((limit) => this.#retentionMessage(limit) !== null),
       attempted && this.#timeMissing,

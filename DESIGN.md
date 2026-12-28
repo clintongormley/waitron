@@ -4680,8 +4680,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   orders at a table that has paid, go to the same device. The list starts on the device the zone
   kept, else the one all the other zones that are on use, else the only one offered; otherwise it is
   empty. It never starts on Any till, unless the zone is already on that way (not an owner
-  decision). Saving with none chosen says "Choose where orders are accepted." under the list (no
-  frame). A zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", "Needs phone
+  decision). Saving with none chosen turns the list red.
+  A zone that cannot be on yet says why, with the hollow dot: "Needs Cloud", "Needs phone
   payment" or "No tables". On a phone, a long status wraps at the right of the row, so the zone's
   name keeps its words whole. A zone paid before sending needs phone payment. Without it the zone
   keeps its choice, its codes only open the menu, and its window says "Terrace is paid before the

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { html } from "lit";
@@ -1016,7 +1017,7 @@ describe("reader discovery and status", () => {
     expect(qProfile(el, "[data-test=equipment-profile-picker]")).toBeNull();
   });
 
-  it("shows an empty-name field error and the bottom message before adoption", async () => {
+  it("marks an empty reader name without a bottom message before adoption", async () => {
     const { el, api } = await mount(
       stubApi({ availableReaders: vi.fn().mockResolvedValue(VENDOR_READERS) }),
     );
@@ -1025,9 +1026,11 @@ describe("reader discovery and status", () => {
     q(el, "[data-test=adopt-v-1]")!.click();
     await flush(el);
     expect(api.adoptReader).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=name-v-1]")!.shadowRoot!.textContent).toContain(
-      "The reader has no name.",
-    );
+    expect(
+      q(el, "[data-test=name-v-1]")!
+        .shadowRoot!.querySelector("input")!
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
     expect(await bottomOf(el, "reader-discovery")).toBe("");
     expect(isDisabled(el, "adopt-v-1")).toBe(true);
     expect(q(el, "wt-form-error-summary")).toBeNull();
@@ -1065,7 +1068,7 @@ describe("reader discovery and status", () => {
 
     changeName(el, "[data-test=name-v-1]", " ");
     await flush(el);
-    expect(errorOf(el, "name-v-1")).toBe(t("payments.name_required"));
+    expect(errorOf(el, "name-v-1")).toBe(EMPTY_REQUIRED);
     expect(isDisabled(el, "adopt-v-1")).toBe(true);
     expect(api.adoptReader).not.toHaveBeenCalled();
   });
@@ -1276,9 +1279,11 @@ describe("reader discovery and status", () => {
     q(el, "[data-test=save-reader]")!.click();
     await flush(el);
     expect(api.saveReader).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=edit-reader-name]")!.shadowRoot!.textContent).toContain(
-      "The reader has no name.",
-    );
+    expect(
+      q(el, "[data-test=edit-reader-name]")!
+        .shadowRoot!.querySelector("input")!
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
     changeName(el, "[data-test=edit-reader-name]", "Garden");
     vi.mocked(api.listReaders).mockRejectedValue({ code: "server.internal" });
     q(el, "[data-test=save-reader]")!.click();
@@ -1300,14 +1305,14 @@ describe("reader discovery and status", () => {
     expect(isDisabled(el, "save-reader")).toBe(false);
   });
 
-  it("on an invalid rename shows both messages, focuses the name, disables Save and re-checks every change", async () => {
+  it("on an empty rename focuses the name, disables Save and re-checks every change", async () => {
     const { el } = await mount();
     await openRename(el);
     changeName(el, "[data-test=edit-reader-name]", "");
     q(el, "[data-test=save-reader]")!.click();
     await flush(el);
     await vi.waitFor(() => expect(inputFocused(el, "edit-reader-name")).toBe(true));
-    expect(errorOf(el, "edit-reader-name")).toBe(t("payments.name_required"));
+    expect(errorOf(el, "edit-reader-name")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "reader-editor")).toBe("");
     expect(isDisabled(el, "save-reader")).toBe(true);
 
@@ -1319,7 +1324,7 @@ describe("reader discovery and status", () => {
 
     changeName(el, "[data-test=edit-reader-name]", " ");
     await flush(el);
-    expect(errorOf(el, "edit-reader-name")).toBe(t("payments.name_required"));
+    expect(errorOf(el, "edit-reader-name")).toBe(EMPTY_REQUIRED);
     expect(isDisabled(el, "save-reader")).toBe(true);
   });
 

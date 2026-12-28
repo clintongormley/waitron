@@ -164,10 +164,12 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     { zoneId: "garden" },
     choose("On"),
     press(ZONE, "Save"),
-    (opened) =>
-      expect
-        .poll(() => devices(opened).querySelector("[data-error]")?.textContent)
-        .toBe("Choose where orders are accepted."),
+    async (opened) => {
+      const trigger = () => devices(opened).querySelector(".trigger")!;
+      await expect.poll(() => trigger().getAttribute("aria-invalid")).toBe("true");
+      expect(trigger().getAttribute("aria-required")).toBe("true");
+      expect(devices(opened).querySelector("[data-error]")).toBeNull();
+    },
   ],
   "in the window of a zone paid first": [
     { zoneId: "kiosk" },

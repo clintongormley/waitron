@@ -3955,9 +3955,6 @@ function dashboardUsersAndAccessRoles(strings: Strings): Strings {
     "action.save",
     "categories.combobox_search",
     "categories.combobox_no_results",
-    "form.first_names_required",
-    "form.last_names_required",
-    "form.display_name_required",
     "table.previous_page",
     "table.next_page",
     "table.page_range",
@@ -4077,9 +4074,6 @@ function dashboardAccountSettings(strings: Strings): Strings {
     "categories.combobox_no_results",
     "categories.combobox_search",
     "email.unconfigured",
-    "form.display_name_required",
-    "form.first_names_required",
-    "form.last_names_required",
     "person.display_name",
     "person.first_names",
     "person.last_names",
@@ -5051,7 +5045,7 @@ it("quotes the Basque till controls in Dashboard alerts", () => {
 it("names the same Basque backup destination in settings and failure details", () => {
   const words = dashboardCatalogues["eu-ES"];
   const destination = words["backup_evidence.part.destination"]!;
-  expect(words["backup.destination.nothing_chosen"]).toContain(destination);
+  expect(words["backup.front.change_destination"]).toContain(destination);
   expect(words["backup.destination.prune_failed"]!.toLowerCase()).toContain(destination);
 });
 

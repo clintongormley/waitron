@@ -89,7 +89,6 @@ export const galicianCardReaders = {
   "payments.reader_not_in_waitron": "aínda non está en Waitron",
   "payments.reader_serial": "n.º de serie {serial}",
   "payments.pair_new": "Emparella un lector novo",
-  "payments.name_required": "O lector non ten nome.",
   "payments.connection": "Conexión",
   "payments.software": "Software",
   "payments.last_seen": "Última conexión",

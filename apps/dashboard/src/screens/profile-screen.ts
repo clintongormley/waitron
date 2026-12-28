@@ -5,6 +5,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   ChangeObserver,
   saveFile,
   baseStyles,
@@ -369,10 +370,10 @@ export class ProfileScreen extends LitElement {
   #detailsErrors(): Partial<Record<Field, string>> {
     const f = this.fields;
     const errors: Partial<Record<Field, string>> = {};
-    if (!f.displayName.trim()) errors.displayName = t("form.display_name_required");
-    if (!f.firstNames.trim()) errors.firstNames = t("form.first_names_required");
-    if (!f.lastNames.trim()) errors.lastNames = t("form.last_names_required");
-    if (!f.email.trim()) errors.email = t("form.email_required");
+    if (!f.displayName.trim()) errors.displayName = EMPTY_REQUIRED;
+    if (!f.firstNames.trim()) errors.firstNames = EMPTY_REQUIRED;
+    if (!f.lastNames.trim()) errors.lastNames = EMPTY_REQUIRED;
+    if (!f.email.trim()) errors.email = EMPTY_REQUIRED;
     else if (!isValidEmail(f.email.trim())) errors.email = codeMessage("person.email_invalid");
     const tel = f.telephone.trim();
     if (
@@ -402,23 +403,23 @@ export class ProfileScreen extends LitElement {
     if (this.mode === "details") Object.assign(errors, this.#detailsErrors());
 
     if (this.needsCredentials) {
-      if (this.profile!.hasTotp && !f.totp) errors.totp = t("profile.code_required");
+      if (this.profile!.hasTotp && !f.totp) errors.totp = EMPTY_REQUIRED;
     }
     if (this.mode === "password") {
-      if (!f.password) errors.password = t("form.password_required");
+      if (!f.password) errors.password = EMPTY_REQUIRED;
       else if (f.password.length < 8) errors.password = codeMessage("password.too_short");
-      if (!f.confirmPassword) errors.confirmPassword = t("form.confirm_password_required");
+      if (!f.confirmPassword) errors.confirmPassword = EMPTY_REQUIRED;
       else if (f.confirmPassword !== f.password)
         errors.confirmPassword = t("account.password_mismatch");
     }
     if (this.mode === "pin") {
-      if (!f.pin) errors.pin = t("form.pin_required");
+      if (!f.pin) errors.pin = EMPTY_REQUIRED;
       else if (f.pin.length < 4) errors.pin = codeMessage("pin.too_short");
-      if (!f.confirmPin) errors.confirmPin = t("form.pin_required");
+      if (!f.confirmPin) errors.confirmPin = EMPTY_REQUIRED;
       else if (f.confirmPin !== f.pin) errors.confirmPin = t("account.pin_mismatch");
     }
-    if (this.mode === "email" && !f.setupCode) errors.setupCode = t("profile.email_code_required");
-    if (this.mode === "totp" && !f.setupCode) errors.setupCode = t("profile.code_required");
+    if (this.mode === "email" && !f.setupCode) errors.setupCode = EMPTY_REQUIRED;
+    if (this.mode === "totp" && !f.setupCode) errors.setupCode = EMPTY_REQUIRED;
     return errors;
   }
 

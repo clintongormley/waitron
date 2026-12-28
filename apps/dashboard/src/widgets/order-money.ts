@@ -209,9 +209,11 @@ export function cardFields(
     error:
       valid || !attempted
         ? ""
-        : fill(words["bill_refund.amount_invalid"], {
-            amount: formatMoney(decimal(overpaid), locale),
-          }),
+        : value.amount === ""
+          ? ui.EMPTY_REQUIRED
+          : fill(words["bill_refund.amount_invalid"], {
+              amount: formatMoney(decimal(overpaid), locale),
+            }),
     change: (event) => change({ ...value, amount: event.detail.value }),
   });
   return {
