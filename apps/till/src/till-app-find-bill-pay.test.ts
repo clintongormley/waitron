@@ -5163,6 +5163,23 @@ it("Back during Check again still asks for the receipt and reports the payment",
   expect(ticket(el)).toBeNull();
 });
 
+it("says on Paid that a bill collected in part from its window gets its receipt at the end", async () => {
+  const payment = paymentOf({ kind: "contribution", applied: "20.00", tendered: "20.00" });
+  const balance = { ...owing, received: "20.00", outstanding: "32.00", payments: [payment] };
+  const { el } = await findBill(
+    [() => json({ outcome: "received", payment, balance })],
+    {},
+    { previewBillPayment: vi.fn().mockResolvedValue(cash("20.00", "0.00")) },
+  );
+  await openCollectionPay(el);
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "20");
+  await takeCash(el, { tendered: "20.00" });
+  await expect
+    .poll(() => dialog(el)?.shadowRoot!.querySelector("till-paid-screen")?.receiptLine)
+    .toBe("Receipt at the end, with the bill");
+});
+
 it("the next person sees €32 left when the previous person's €20 arrives late", async () => {
   const answer = deferred<Response>();
   const getFindBill = vi.fn().mockResolvedValue(found);

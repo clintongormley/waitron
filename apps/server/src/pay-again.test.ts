@@ -27,6 +27,9 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
+    db.run(sql`update device_profiles
+      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
   },
 });
 const venue = () => advanceVenue.venue;
@@ -107,6 +110,14 @@ async function press(billId: string, body: Record<string, unknown> = {}) {
   return { status: answer.status, json: (await answer.json()) as Record<string, never> };
 }
 
+/** What the till asks for after Paid: the receipt, if still owed. */
+const printOwed = async (billId: string) => {
+  const asked = await send(venue().app, venue().cookie, "POST", `/api/sales/${billId}/receipt`, {
+    ifOwed: true,
+  });
+  expect(asked.status, JSON.stringify(asked.json)).toBe(200);
+};
+
 const counts = () => ({
   filed: fiscalRecordCount(venue()),
   sales: venue().db.get(sql`select count(*) as n from sales`),
@@ -142,7 +153,9 @@ it.each([
     outstanding: "26.70",
     payAgain: { edit: { billId, editorId: null } },
   });
+  await printOwed(billId);
   const before = counts();
+  expect(before.receipts).not.toEqual({ n: 0 });
   const day = await today();
 
   const answer = await press(billId, way);
@@ -153,6 +166,7 @@ it.each([
     balance: settled,
     invoice: { total: "28.90" },
   });
+  await printOwed(billId);
   expect(counts()).toEqual(before);
   const after = await read(billId);
   expect(after).toMatchObject(settled);

@@ -12,6 +12,7 @@ import {
   cardPaymentOf,
   cash,
   choosePayMethod,
+  choosePayWay,
   dialog,
   discardUnsavedLeave,
   emit,
@@ -25,6 +26,7 @@ import {
   stubApi,
   takeBillPaymentFromDialog,
   till,
+  type,
 } from "../test/bill-pay-app.js";
 import { closeDocuments } from "../test/handheld-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
@@ -176,6 +178,7 @@ const history = (el: TillApp) =>
 const payButton = (el: TillApp) =>
   ticket(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay]") ?? null;
 const paidScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+const partPaid = (el: TillApp) => dialog(el)?.shadowRoot!.querySelector("till-paid-screen");
 const label = (el: HTMLElement | null) => el?.textContent?.trim();
 
 async function openPay(el: TillApp) {
@@ -207,7 +210,7 @@ async function backFromPay(el: TillApp, asks = false) {
   await openFromList(el);
 }
 
-it("takes in cash what the finished bill owes again, prints no receipt, and closes as Bills does", async () => {
+it("takes in cash what the finished bill owes again, asks only for a receipt still owed, and closes as Bills does", async () => {
   const cashPaid = paymentOf({ id: "p2", applied: "26.70", tendered: "30.00", change: "3.30" });
   const { el, api, posts } = await openReceipt(received(cashPaid));
   expect(label(payButton(el))).toBe("Pay €26.70");
@@ -241,7 +244,6 @@ it("takes in cash what the finished bill owes again, prints no receipt, and clos
   await expect.poll(() => paidScreen(el)).toBeNull();
   await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
   expect(ticket(el)).toBeNull();
-  // The box prints nothing for a receipt it already printed.
   expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
 });
 
@@ -327,4 +329,49 @@ it.each([
 ])("shows no Pay when %s", async (_, over) => {
   const { el } = await openReceipt(undefined, over);
   expect(payButton(el)).toBeNull();
+});
+
+it("draws Pay 52 px tall, as the rows above it", async () => {
+  const { el } = await openReceipt();
+  expect(payButton(el)!.getBoundingClientRect().height).toBe(52);
+});
+
+it("shows no Pay on a receipt opened from its order, not from Bills", async () => {
+  const { el } = await openReceipt();
+  expect(payButton(el)).not.toBeNull();
+  emit(el.shadowRoot!.querySelector<HTMLElement>(".app")!, "paid-order-receipt", {
+    id: "wo-52",
+    saleId: "s-101",
+    current: () => true,
+  });
+  await expect.poll(() => ticket(el)?.backKey).toBe("action.back");
+  await vi.waitFor(() => expect(history(el)).not.toBeNull());
+  await flush(el);
+  expect(payButton(el)).toBeNull();
+});
+
+it("says nothing of a receipt on Paid after part of what the finished bill owes", async () => {
+  const part = paymentOf({ id: "p2", kind: "contribution", applied: "6.70", tendered: "6.70" });
+  const { el, posts } = await openReceipt(
+    () => ({
+      outcome: "received",
+      payment: part,
+      balance: {
+        ...unoffered,
+        received: "8.90",
+        outstanding: "20.00",
+        payments: [...owing.payments, part],
+      },
+    }),
+    { previewBillPayment: vi.fn().mockResolvedValue(cash("6.70", "0.00")) },
+  );
+  await openPay(el);
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "6.70");
+  await takeCash(el, { tendered: "6.70" });
+  await expect.poll(() => partPaid(el)?.next).toMatch(/^Pay the rest.*20\.00$/);
+  expect(partPaid(el)!.receiptLine).toBe("");
+  expect(posts.map((post) => post.body)).toEqual([
+    expect.objectContaining({ kind: "contribution", applied: "6.70" }),
+  ]);
 });

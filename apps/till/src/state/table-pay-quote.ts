@@ -45,7 +45,7 @@ export interface PayingOrder {
         >
       | undefined;
     invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
-    /** A finished bill, paid from its receipt, which has its own Make it a full invoice. */
+    /** Paid from a finished bill's receipt, whose own Make it a full invoice stands in for Pay's. */
     finished?: true;
     /** The bill is a table's, named as one though opened without its table. */
     table?: true;

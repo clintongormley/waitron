@@ -9,8 +9,8 @@ import { recipientOf, type BillCustomerRow } from "./find-bill-bills.js";
 export const closedAndOwing = (bill: BillBalance): boolean =>
   bill.status === "settled" && compareDecimal(bill.received, bill.total) < 0;
 
-/** For a finished bill that owes because the payment check found a refund made outside this box: the
- * edit state its payment names (null for a bill at no table) and the invoice. Undefined for any
+/** For a finished bill that owes, once the payment check has found a refund on it or on its deposit:
+ * the edit state its payment names (null for a bill at no table) and the invoice. Undefined for any
  * other bill, and while its table is open, or when its receipt has been corrected, its online order
  * cancelled, or another box issued it. */
 export async function payAgainOf(tx: Transaction, bill: BillBalance, nodeId: string) {

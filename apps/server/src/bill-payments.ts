@@ -172,7 +172,9 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
       beforeRestore: workingOrders.beforeRestore,
-      cancelled: CANCELLED,
+      cancelled: sql`(${CANCELLED} or (${workingOrders.status} = 'settled' and exists (select 1
+        from collection_schedule o where o.order_id = ${workingOrders}.id
+          and o.cancelled_at is not null)))`.mapWith(Boolean),
       reopened: reopenedColumn,
     })
     .from(workingOrders)

@@ -1220,6 +1220,45 @@ it("owes a cancelled order's guest nothing once the payment check has found the 
   const bill = await withTransaction(db, (tx) => readTillBill(tx, { cfg }, id, now));
   expect(bill.outstanding).toBe("25.00");
   expect(bill).not.toHaveProperty("payAgain");
+  expect(await cashAgain(id)).toMatchObject({
+    status: 409,
+    json: { code: "bill.nothing_outstanding" },
+  });
+});
+
+/** Staff press Cash, 25.00, for an online order they see as owing it. */
+const cashAgain = (id: string) =>
+  staffRequest(
+    lunch.venue.appWith({ invoiceEmailAvailable: async () => true }),
+    lunch.venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/payments`,
+    {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "25.00",
+      applied: "25.00",
+      tip: "0.00",
+      shownInvoice: null,
+      expectedEdit: null,
+    },
+  );
+
+it("takes the money again for an online order that was not cancelled", async () => {
+  const { db, cfg } = lunch.venue;
+  const { id } = await paidThroughSumUp();
+  const [payment] = await db.select().from(payments);
+  const now = new Date();
+  await withTransaction(db, (tx) =>
+    storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, payment!.id, [
+      { providerRefundRef: "in-app", amount: decimal("25.00"), at: now },
+    ]),
+  );
+  const answer = await cashAgain(id);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(answer.json).toMatchObject({ outcome: "received", balance: { outstanding: "0.00" } });
 });
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {

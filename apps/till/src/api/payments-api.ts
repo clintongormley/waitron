@@ -537,7 +537,7 @@ export interface BillBalance {
   /** The net tips of the received payments. */
   tips: string;
   payments: BillPaymentView[];
-  /** Present on a finished bill that owes because the box found a refund made outside it: the
+  /** Present on a finished bill that owes, once the payment check has found a refund on it: the
    * edit state (null for a bill at no table) and the invoice its payment names. */
   payAgain?: { edit: BillEditState | null; invoice: StoredInvoice };
   /** On an open bill, or a sent Counter order with no receipt: the bill its chosen items moved to
