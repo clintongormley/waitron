@@ -114,7 +114,7 @@ Consulta **Versión de Waitron** para ver cuándo terminó el intento y si el se
 instaló la versión ofrecida o volvió a la anterior.
 Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
-abre **Sistema → Estado del servidor** y consulta esta fila.
+abre **Sistema → Estado del servidor → Actualizaciones** y consulta esta fila.
 
 Si una actualización espera una copia, comprueba la versión y la hora de la última copia
 confirmada fuera de este servidor. Si solo ves la versión, se desconoce la hora de la copia.
@@ -277,7 +277,7 @@ servicio de hora.
 
 Esta página no puede borrar otros archivos ni trasladar tus datos a un disco mayor.
 
-Si la campana dice **Copia no hecha**, abre **Estado del servidor** y revisa **Espacio en disco**.
+Si la campana dice **Copia no hecha**, abre **Estado del servidor → Servidor** y revisa **Espacio en disco**.
 Pulsa **Liberar** si está disponible, o sal sin pulsarlo para no hacer la limpieza. Liberar espacio
 no inicia una copia. Si no basta, **Liberar** no puede borrar otros archivos por ti; conserva la
 base de datos, la clave de cifrado de copias y las copias guardadas.
@@ -285,7 +285,7 @@ base de datos, la clave de cifrado de copias y las copias guardadas.
 ## Cuando el servidor no tiene espacio {#out-of-space}
 
 Cuando el disco está lleno, los dispositivos TPV muestran **Disco lleno.
-Waitron no puede funcionar.** En Estado del servidor, **Ventas** y **Espacio en disco** se ponen
+Waitron no puede funcionar.** En Estado del servidor, **Vender → Ventas** y **Servidor → Espacio en disco** se ponen
 en rojo.
 
 Si ves la ventana roja en el panel, pulsa **Abrir Estado del servidor**. Si ves **Iniciar sesión

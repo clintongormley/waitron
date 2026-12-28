@@ -103,7 +103,7 @@ Check **Waitron version** to see when the attempt finished and whether your box 
 the offered version or went back to the previous one.
 Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
-that rolled back, open **System → Box status** and check this row.
+that rolled back, open **System → Box status → Upgrades** and check this row.
 
 If an upgrade is waiting for a backup, check the version and when the last backup outside
 this box was made. If you see only the version, the backup time is unknown. Choose **Go to Backups**
@@ -252,7 +252,7 @@ not one its time service made.
 
 This page cannot remove other files or move your data to a larger disk.
 
-When the bell says **Backup not made**, open **Box status** and check **Disk space**. Use **Free**
+When the bell says **Backup not made**, open **Box status → Box** and check **Disk space**. Use **Free**
 if it is available, or leave without pressing it to skip cleanup. Freeing space does not start a
 backup. If the cleanup is not enough, **Free** cannot remove other files for you; keep your
 database, backup encryption key and saved backups.
@@ -260,7 +260,7 @@ database, backup encryption key and saved backups.
 ## When the box is out of space {#out-of-space}
 
 When the disk is full, trading POS devices show **Disk full. Waitron cannot operate.**
-On Box status, **Sales** and **Disk space** turn red.
+On Box status, **Selling → Sales** and **Box → Disk space** turn red.
 
 If you see the red window on the dashboard, choose **Open Box status**. If you see
 **Sign in as a manager**, use it to open manager sign-in. You can also open **Check card payments**

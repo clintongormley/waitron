@@ -115,7 +115,7 @@ Consulta **Versió de Waitron** per saber quan ha acabat l’intent i si el serv
 instal·lat la versió oferta o ha tornat a l’anterior.
 Abans de la primera actualització automàtica, aquesta fila només apareix mentre hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
-tornat a la versió anterior, obre **Sistema → Estat del servidor** i comprova aquesta fila.
+tornat a la versió anterior, obre **Sistema → Estat del servidor → Actualitzacions** i comprova aquesta fila.
 
 Si una actualització espera una còpia, comprova la versió i l’hora de l’última còpia
 confirmada fora d’aquest servidor. Si només veus la versió, no se sap l’hora de la còpia.
@@ -281,7 +281,7 @@ Això només s’aplica als canvis que fa el servidor mateix, no als que fa el s
 
 Des d’aquesta pàgina no pots eliminar altres fitxers ni traslladar les dades a un disc més gran.
 
-Si la campana indica que no s’ha fet una còpia, obre **Estat del servidor** i comprova **Espai
+Si la campana indica que no s’ha fet una còpia, obre **Estat del servidor → Servidor** i comprova **Espai
 al disc**. Prem **Allibera** si està disponible o surt sense prémer-lo per deixar els fitxers
 com estan. Alliberar espai no inicia cap còpia. Si no n’hi ha prou, conserva la base de dades,
 la clau de xifratge i les còpies desades.
@@ -289,7 +289,7 @@ la clau de xifratge i les còpies desades.
 ## Quan el servidor es queda sense espai {#out-of-space}
 
 Quan el disc és ple, les caixes avisen que Waitron no pot funcionar. A **Estat del servidor**,
-les files **Vendes** i **Espai al disc** es posen en vermell.
+les files **Vendre → Vendes** i **Servidor → Espai al disc** es posen en vermell.
 
 A la finestra vermella del tauler, tria **Obre Estat del servidor**. Si veus **Inicia la sessió
 com a responsable**, prem el botó per identificar-te. Durant l’aturada també pots obrir

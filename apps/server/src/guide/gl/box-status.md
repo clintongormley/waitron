@@ -108,7 +108,7 @@ En **Versión de Waitron** ves cando rematou o intento e se o servidor instalou 
 ofrecida ou volveu á anterior.
 Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
-abre **Sistema → Estado do servidor** e consulta esta fila.
+abre **Sistema → Estado do servidor → Actualizacións** e consulta esta fila.
 
 Se unha actualización agarda por unha copia, comproba a versión e a hora da última copia
 confirmada fóra deste servidor. Se só ves a versión, descoñécese a hora da copia.
@@ -260,7 +260,7 @@ se conservan as copias e só se aplica aos cambios que fixo o propio servidor, n
 
 Desde esta páxina non podes eliminar outros ficheiros nin mover os datos a un disco maior.
 
-Se a campá indica **Non se fixo a copia de seguridade**, abre **Estado do servidor** e consulta
+Se a campá indica **Non se fixo a copia de seguridade**, abre **Estado do servidor → Servidor** e consulta
 **Espazo no disco**. Preme **Libera** se está dispoñible ou sae sen premelo para deixar todo como está.
 Liberar espazo non inicia unha copia. Se non abonda, **Libera** non pode eliminar outros ficheiros.
 Conserva a base de datos, a chave de cifrado e as copias gardadas.
@@ -268,7 +268,7 @@ Conserva a base de datos, a chave de cifrado e as copias gardadas.
 ## Cando non queda espazo no servidor {#out-of-space}
 
 Co disco cheo, os dispositivos do punto de venda en servizo amosan **Disco cheo. Waitron non pode funcionar.**
-En Estado do servidor, **Vendas** e **Espazo no disco** póñense en vermello.
+En Estado do servidor, **Vender → Vendas** e **Servidor → Espazo no disco** póñense en vermello.
 
 Se ves a xanela vermella no panel, escolle **Abre Estado do servidor**. Se ves **Inicia sesión como responsable**,
 preme aí para abrir o inicio de sesión de responsable. Durante a parada tamén podes abrir

@@ -30,6 +30,24 @@ function worst(rows: PartRow[]): PartState {
   return rows.some((row) => row.state === "attention") ? "attention" : "ok";
 }
 
+// Keep the same tab strip focused when the first reply replaces the placeholders.
+export function healthPage(header: TemplateResult | typeof nothing, strip: TemplateResult) {
+  return html`<div class="health">${header}${strip}</div>`;
+}
+
+export function loadingTabs(
+  value: BoxTab,
+  select: (tab: BoxTab) => void,
+  loading: TemplateResult | typeof nothing,
+) {
+  return healthPage(
+    nothing,
+    boxStatusTabs(value, null, undefined, undefined, false, select, (tab) =>
+      tab === value ? html`${loading}` : html``,
+    ),
+  );
+}
+
 export function boxStatusTabs(
   value: BoxTab,
   rows: PartRow[] | null,

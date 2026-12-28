@@ -111,16 +111,14 @@ export const boxStatusStyles = css`
     align-items: center;
     justify-content: flex-end;
   }
-  @container (min-width: 601px) {
+  @container (min-width: 601px) and (max-width: 1100px) {
     .rows > li:has(.clock-check-action),
     .rows > li:has([data-test="clock-confirm"]) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }
   @container (min-width: 601px) and (max-width: 920px) {
-    .rows > li:has(.actions:not(:empty)),
-    .box-network,
-    .box-restart[data-stopping] {
+    :is(.rows > li, .box-network, .box-restart[data-stopping]):has(.actions > *) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }
@@ -178,7 +176,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .health:has(.read-kept > [data-first-read-failed]) > :is(.legend, .note),
+  .health:has(.station-tabs[data-kept]) > :is(.legend, .note),
   .station-tabs[data-kept] [data-test="fillers"] {
     opacity: var(--wt-opacity-disabled);
   }
@@ -187,7 +185,12 @@ export const boxStatusStyles = css`
   .box-restart {
     margin: 0 0 var(--wt-space-4);
   }
+  .kept-rows:has(> [data-first-read-failed]) {
+    margin-bottom: var(--wt-space-4);
+  }
   .power {
+    align-items: center;
+    margin-block-end: var(--wt-space-4);
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-2);
@@ -197,10 +200,6 @@ export const boxStatusStyles = css`
   }
   .power :is(.box-restart, .actions, .box-upgrades) {
     display: contents;
-  }
-  .power {
-    align-items: center;
-    margin-block-end: var(--wt-space-4);
   }
   .power .actions > :first-child:not(wt-button) {
     order: -1;
@@ -219,8 +218,8 @@ export const boxStatusStyles = css`
   .box-restart .actions {
     max-inline-size: calc(var(--wt-space-4) * 24);
   }
-  .box-restart[data-stopping] .actions > :not(wt-button, p) {
-    flex-basis: 100%;
+  .box-restart[data-stopping] .actions > [role="alert"] {
+    margin: 0 0 var(--wt-space-1);
   }
   .words a,
   .box-restart a {

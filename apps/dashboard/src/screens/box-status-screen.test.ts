@@ -1098,10 +1098,16 @@ describe("dashboard-box-status-screen", () => {
     expect(qa(el, "ul.rows > li")).toHaveLength(0);
     expect(el.shadowRoot!.querySelector("wt-tabs")?.items).toHaveLength(3);
     expect(q(el, ".station-dot")).toBeNull();
+    const tab = el
+      .shadowRoot!.querySelector("wt-tabs")!
+      .shadowRoot!.querySelector<HTMLElement>('[aria-selected="true"]')!;
+    tab.focus();
+    expect(tab.matches(":focus")).toBe(true);
     expect(freeButton(el)).toBeNull();
     pending.resolve(health());
     await flush(el);
     expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
+    expect(tab.matches(":focus")).toBe(true);
   });
 
   it.each(["health", "network"])("one wait as %s answers first", async (first) => {
@@ -3567,7 +3573,7 @@ it("keeps the shutdown question visible on returning to Selling", async () => {
   expect(q(el, "[data-test=box-shutdown-confirm]")?.checkVisibility()).toBe(true);
 });
 
-it("keeps the open hours window through recovery and tab navigation", async () => {
+it("keeps the open hours window through recovery", async () => {
   openTab("selling");
   const getBoxHealth = vi
     .fn()
@@ -3612,6 +3618,10 @@ it("keeps Automatic upgrades pressable when no offer can be refreshed", async ()
   expect(el.shadowRoot!.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)).toBe(
     button,
   );
+  expect
+    .soft(rect.top - q(el, "[data-test=load-error]")!.getBoundingClientRect().bottom)
+    .toBeCloseTo(16);
+  expect.soft(getComputedStyle(q(el, ".legend")!).opacity).toBe("0.5");
   expect(getComputedStyle(q(el, "[slot=leading-box]")!).opacity).toBe(
     getComputedStyle(el).getPropertyValue("--wt-opacity-disabled").trim(),
   );
@@ -3663,6 +3673,15 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
       words.bottom,
     );
   }
+  expect(
+    getComputedStyle(q(el, "[data-test=row-clock]")!).gridTemplateRows.split(" "),
+  ).toHaveLength(2);
+  host.style.width = "1280px";
+  const words = q(el, "[data-test=row-clock] .words")!.getBoundingClientRect();
+  const buttons = q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect();
+  expect(buttons.top).toBe(words.top);
+  expect(buttons.left).toBeGreaterThan(words.right);
+  expect(words.width).toBeGreaterThan(240);
 });
 
 it("does not take focus from a field while a linked row loads", async () => {
@@ -3761,4 +3780,20 @@ it("aligns both power buttons and wraps the paired link on an English phone", as
   expect(stop.left - restart.right).toBeCloseTo(8);
   expect(link.top - stop.bottom).toBeCloseTo(8);
   expect(link.left).toBe(restart.left);
+});
+
+it("places a refused shutdown check above its buttons", async () => {
+  const { el } = await mount(
+    stubApi(
+      { resolveBoxShutdown: vi.fn().mockRejectedValue({ code: "server.internal" }) },
+      health({ shutdown: { phase: "paused", available: true, errorCode: "backup.failed" } }),
+    ),
+  );
+  el.canCheckClock = true;
+  await el.updateComplete;
+  const retry = q(el, "[data-test=box-shutdown-retry]")!;
+  await userEvent.click(retry);
+  await flush(el);
+  const error = q(el, ".box-restart [role=alert]")!;
+  expect(retry.getBoundingClientRect().top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
 });

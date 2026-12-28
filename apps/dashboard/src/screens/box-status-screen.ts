@@ -3,6 +3,8 @@ import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
 import { dashboardPath } from "../navigation.js";
 import {
   boxPanel,
+  healthPage,
+  loadingTabs,
   recoveryControl,
   focusBoxRow,
   boxStatusTabs,
@@ -946,9 +948,7 @@ export class BoxStatusScreen extends LitElement {
       this.restoreTab();
     };
     if (this.#healthPending)
-      return boxStatusTabs(this.tab, null, undefined, undefined, false, select, (tab) =>
-        tab === this.tab ? html`${this.#healthRead.render("box-health-loading")}` : html``,
-      );
+      return loadingTabs(this.tab, select, this.#healthRead.render("box-health-loading"));
     if (health === null)
       return html`${this.#renderNetwork()}
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
@@ -958,7 +958,7 @@ export class BoxStatusScreen extends LitElement {
     const phase = this.#stopping?.phase;
     const selling =
       phase === "paused" || phase === "stalled" ? "stopped" : phase ? "hidden" : undefined;
-    return html`<div class="health">
+    const header = html`
       <p class="legend" data-test="legend">
         ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
       </p>
@@ -1002,7 +1002,10 @@ export class BoxStatusScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${boxStatusTabs(
+    `;
+    return healthPage(
+      header,
+      boxStatusTabs(
         this.tab,
         phase ? rows.filter((row) => row.id !== "sales") : rows,
         selling,
@@ -1021,8 +1024,8 @@ export class BoxStatusScreen extends LitElement {
                 </div>`,
             automatic: this.#automaticUpgrades(),
           }),
-      )}
-    </div>`;
+      ),
+    );
   }
 
   /** The press's refusal and the page's read panel: a read's failure never replaces the refusal. */
