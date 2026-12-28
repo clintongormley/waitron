@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
@@ -34,9 +35,17 @@ it("limits each part to its own card and shows what remains after a partial refu
   const root = document.createElement("div");
   let draft: { paymentId: string; amount: string } | null = null;
   const draw = () => {
-    const form = cardFields([first, second], payments, "9.00", draft, false, (value) => {
-      draft = value;
-    });
+    const form = cardFields(
+      [first, second],
+      payments,
+      "9.00",
+      draft,
+      false,
+      (value) => {
+        draft = value;
+      },
+      true,
+    );
     render(form.body, root);
     return form;
   };
@@ -48,14 +57,17 @@ it("limits each part to its own card and shows what remains after a partial refu
   tiles[1]!.click();
   expect(draw()).toMatchObject({ manual: true, remainder: "€8.00 left to refund." });
   expect(root.querySelector("wt-price-input")?.value).toBe("9.00");
+  const error = () => root.querySelector("wt-price-input")!.error;
   for (const amount of ["0.", "0.001", "0", ""]) {
     draft = { paymentId: "b", amount };
     expect(draw().valid).toBe(false);
+    expect(error()).toBe(amount ? "The amount must be over 0 and up to €9.00." : EMPTY_REQUIRED);
   }
   draft = { paymentId: "b", amount: "1.01" };
   expect(draw()).toMatchObject({ valid: true, appliedAmount: "1.00" });
   draft = { paymentId: "b", amount: "9.01" };
   expect(draw().valid).toBe(false);
+  expect(error()).toBe("The amount must be over 0 and up to €9.00.");
   draft = { paymentId: "b", amount: "0,25" };
   expect(draw()).toMatchObject({
     valid: true,
