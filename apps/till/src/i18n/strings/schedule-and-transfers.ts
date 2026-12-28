@@ -60,7 +60,6 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.table": "Taula de destinació (opcional)",
   "department_transfer.no_table": "Sense taula",
   "department_transfer.reason": "Motiu del rebuig",
-  "department_transfer.reason_required": "Introdueix el motiu del rebuig.",
   "department_transfer.choose_zone": "Tria una zona de destinació.",
   "department_transfer.choose_table":
     "Tria una taula de la zona de destinació o deixa-ho sense taula.",
@@ -96,7 +95,6 @@ export const valencianScheduleAndTransfers = {
     "S’ha traspassat el compte sense els teus canvis. Esta còpia només és de consulta. Revisa-la abans de descartar-la.",
   "department_transfer.tab_read_failed": "No s’ha pogut carregar este compte.",
   "department_transfer.save": "Guarda",
-  "department_transfer.reason_required": "Introduïx el motiu del rebuig.",
 } satisfies Partial<Record<keyof typeof catalanScheduleAndTransfers, string>>;
 
 export const galicianScheduleAndTransfers = {
@@ -158,7 +156,6 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.table": "Mesa de destino (opcional)",
   "department_transfer.no_table": "Sen mesa",
   "department_transfer.reason": "Motivo do rexeitamento",
-  "department_transfer.reason_required": "Indica o motivo do rexeitamento.",
   "department_transfer.choose_zone": "Escolle unha zona de destino.",
   "department_transfer.choose_table":
     "Escolle unha mesa da zona de destino ou deixa a conta sen mesa.",

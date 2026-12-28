@@ -63,7 +63,6 @@ export const basqueShifts = {
   "department_transfer.table": "Helmugako mahaia (aukerakoa)",
   "department_transfer.no_table": "Mahairik gabe",
   "department_transfer.reason": "Baztertzeko arrazoia",
-  "department_transfer.reason_required": "Adierazi baztertzeko arrazoia.",
   "department_transfer.choose_zone": "Aukeratu helmugako eremu bat.",
   "department_transfer.choose_table": "Aukeratu helmugako eremuko mahai bat edo «Mahairik gabe».",
   "department_transfer.notifications": "Eskualdaketen jakinarazpenak",

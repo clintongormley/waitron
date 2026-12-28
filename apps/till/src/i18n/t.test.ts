@@ -458,7 +458,6 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   (locale) => {
     setLocale(locale);
     for (const key of [
-      "form.name_required",
       "table.name_too_long",
       "custom_item.price_invalid",
       "adjust.note_required",

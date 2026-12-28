@@ -4,7 +4,7 @@ import "./till-enrol-screen.js";
 import type { TillEnrolScreen } from "./till-enrol-screen.js";
 import type { TillApi } from "../api/client.js";
 import type { ReadOptions } from "../api/till-request.js";
-import { t } from "../i18n/t.js";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 
 type JoinVerbs = "join" | "joinStatus" | "pairingWindow" | "getLocales" | "getDeviceIdentity";
 function stubApi(overrides: Partial<Record<JoinVerbs, unknown>> = {}): TillApi {
@@ -139,7 +139,7 @@ describe.each(["light", "dark"] as const)("till-enrol-screen a11y (%s theme)", (
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await flush(el);
-    expect(el.shadowRoot!.querySelector("wt-input")?.error).toBe(t("form.name_required"));
+    expect(el.shadowRoot!.querySelector("wt-input")?.error).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
     await expectNoA11yViolations(host);
   });

@@ -17,6 +17,7 @@ import {
   baseStyles,
   inNumberOrder,
   leaveCoordinatorFor,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   submitOnEnter,
 } from "@waitron/ui";
@@ -765,7 +766,9 @@ export class TillDepartmentTransfers extends LitElement {
   #actionForm() {
     const zoneError =
       this.attempted && !this.#validZone()
-        ? t("department_transfer.choose_zone")
+        ? this.zoneId === ""
+          ? EMPTY_REQUIRED
+          : t("department_transfer.choose_zone")
         : this.fieldRefusal?.field === "zoneId"
           ? this.fieldRefusal.message
           : "";
@@ -777,13 +780,15 @@ export class TillDepartmentTransfers extends LitElement {
           : "";
     const reasonError =
       this.attempted && !this.reason.trim()
-        ? t("department_transfer.reason_required")
+        ? EMPTY_REQUIRED
         : this.fieldRefusal?.field === "reason"
           ? this.fieldRefusal.message
           : "";
     const destinationError =
       this.attempted && this.action === "request" && this.#invalid()
-        ? t("department_transfer.choose_department")
+        ? this.destinationDepartmentId === ""
+          ? EMPTY_REQUIRED
+          : t("department_transfer.choose_department")
         : this.fieldRefusal?.field === "destinationDepartmentId"
           ? this.fieldRefusal.message
           : "";

@@ -48,7 +48,6 @@ export const basqueSignInAndShell = {
   "floor.menu_device": "Gailu hau",
   "floor.menu_you": "Zu",
   "floor.zones": "Eremuak",
-  "form.name_required": "Idatzi izen bat.",
   "login.enter_pin": "Sartu PINa",
   "login.error": "Ezin izan da saioa hasi.",
   "login.find_yourself": "Bilatu zure izena",
