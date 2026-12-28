@@ -151,7 +151,7 @@ export async function renderStartFailureReport(deps: RecoveryDeps): Promise<stri
       const { at, detail } = log.lastFailure;
       lines.push(`Why the last start failed (${shownTime(at)})`, detail, "");
     }
-    lines.push("Log tail", ...(log.tail.length === 0 ? ["(no log yet)"] : log.tail));
+    lines.push("Log tail (times in UTC)", ...(log.tail.length === 0 ? ["(no log yet)"] : log.tail));
   }
   return `${lines.join("\n")}\n`;
 }

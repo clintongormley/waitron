@@ -53,7 +53,8 @@ export class RecoveryReset extends LitElement {
       const answer = await response.json();
       if (response.status === 202 && answer.ok === true) {
         this.restart = "wait";
-        const obsolete = ".box-languages, form, p:has(~ setup-recovery-reset), p:has(a)";
+        const obsolete =
+          ".report, .controls > a, .box-languages, form, p:has(~ setup-recovery-reset), p:has(a)";
         this.closest("main")
           ?.querySelectorAll(obsolete)
           .forEach((item) => item.remove());

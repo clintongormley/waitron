@@ -22,7 +22,7 @@ import {
 } from "./recovery-state.js";
 import { recoveryApp, startAgainDraw, type RecoveryDeps } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
-import { reportAndPage } from "./testing/start-failure-report.js";
+import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
@@ -33,9 +33,6 @@ const state = afterFailure(
   "module.config_invalid",
   new Date(),
 );
-
-const reportOf = async (app: Pick<Hono, "request">, language?: string) =>
-  (await reportAndPage(app, language)).report;
 
 describe("recovery page idle retry", () => {
   afterEach(() => {
@@ -103,7 +100,7 @@ describe("recoveryApp", () => {
       onRetry: vi.fn(),
     });
     vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.12.0-rc.1" });
-    const body = await reportOf(app).finally(() => vi.unstubAllGlobals());
+    const { report: body } = await reportAndPage(app).finally(() => vi.unstubAllGlobals());
     expect(body).toContain("\nVersion: 1.12.0-rc.1\n");
     expect(body).toContain("module.config_invalid");
     expect(body).toContain("module.config_invalid at 15 Oct 2026 08:04");
@@ -195,29 +192,19 @@ describe("recoveryApp", () => {
     expect((await app.request("/")).status).toBe(200);
   });
 
-  it("shows the log tail, and tolerates no log at all", async () => {
+  it("sends the log tail as a text file, not cached, and tolerates no log at all", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), "line-one\nline-two\n");
-    const app = recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() });
-    expect(await reportOf(app)).toContain("line-two");
+    expect(await bodyFor(logDir)).toContain("line-two");
     const empty = recoveryApp({
       knownSecrets: NO_SECRETS,
       state,
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
     });
-    expect((await empty.request("/recovery-api/report")).status).toBe(200);
     expect((await empty.request("/")).status).toBe(200);
-  });
-
-  it("sends the report as a text file, not cached", async () => {
-    const app = recoveryApp({
-      knownSecrets: NO_SECRETS,
-      state,
-      logDir: "/nonexistent",
-      onRetry: vi.fn(),
-    });
-    const res = await app.request("/recovery-api/report");
+    const res = await empty.request("/recovery-api/report");
+    expect(res.status).toBe(200);
     expect(Object.fromEntries(res.headers)).toMatchObject({
       "content-type": "text/plain; charset=UTF-8",
       "content-disposition": 'attachment; filename="waitron-report.txt"',
@@ -252,18 +239,14 @@ describe("the log tail as a second channel out of the image", () => {
     );
     expect((await api.request("/boom")).status).toBe(400);
 
-    const { report, page } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }),
-    );
+    const { report, page } = await reportAndPageOf(state, logDir);
     expect(report).toContain("WAITRON_PROBE");
     expect(report).toContain("<param-from-outside-the-image>");
     expect(page.body).not.toContain("<param-from-outside-the-image>");
 
     // The control, in the other direction: the same state with no log to tail carries neither, so
     // the assertions above are reading the TAIL and not some other part of the page.
-    const { both: withoutLog } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir: "/nonexistent", onRetry: vi.fn() }),
-    );
+    const { both: withoutLog } = await reportAndPageOf(state, "/nonexistent");
     expect(withoutLog).not.toContain("WAITRON_PROBE");
   });
 });
@@ -289,9 +272,7 @@ describe("the caught error's own words in the report", () => {
       message: "connect ECONNREFUSED smtp://mailer:hunter2@smtp.example:587",
     });
 
-    const { report: body, both } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() }),
-    );
+    const { report: body, both } = await reportAndPageOf(state, logDir);
     expect(both).not.toContain("hunter2");
     // The control, in the other direction: the line IS in the report, masked. Without it the
     // assertion above would pass against a report that holds no tail at all.
@@ -443,15 +424,7 @@ describe("the page's language", () => {
   }
 
   it("reports none and never when nothing has failed yet", async () => {
-    const report = await reportOf(
-      recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: FRESH,
-        logDir: "/nonexistent",
-        onRetry: vi.fn(),
-      }),
-      SPANISH,
-    );
+    const report = await bodyFor("/nonexistent", SPANISH, FRESH);
     expect(report).toContain("Last error: none at never");
     expect(report).toContain("Level: normal. Failed 0 times.");
   });
@@ -1124,14 +1097,14 @@ describe("a start refused because the only copy of the database may be in a set-
     expect(text!["en-GB"].title).toMatch(/moved aside/i);
     expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron or this box's disk\. /);
     expect(text!["en-GB"].action).toContain(
-      "a folder inside the venue folder, named in the box's own output. ",
+      "a folder inside the venue folder. The report you can download names it. ",
     );
     expect(text!["es-ES"].title).toMatch(/apartada/i);
     expect(text!["es-ES"].action).toMatch(
       /^Es un fallo de Waitron o del disco de este servidor\. /,
     );
     expect(text!["es-ES"].action).toContain(
-      "una carpeta dentro de la carpeta del local, cuyo nombre aparece en la salida del propio servidor. ",
+      "una carpeta dentro de la carpeta del local. El informe que puedes descargar indica su nombre. ",
     );
     const body = await pageFor("restore.database_set_aside");
     expect(body).toContain(escapeHtml(text!["en-GB"].title));
@@ -1153,11 +1126,8 @@ async function logWith(lines: readonly string[]): Promise<string> {
   return logDir;
 }
 
-const bodyFor = (logDir: string, acceptLanguage?: string, shown: RecoveryState = state) =>
-  reportOf(
-    recoveryApp({ knownSecrets: NO_SECRETS, state: shown, logDir, onRetry: vi.fn() }),
-    acceptLanguage,
-  );
+const bodyFor = async (logDir: string, acceptLanguage?: string, shown: RecoveryState = state) =>
+  (await reportAndPageOf(shown, logDir, acceptLanguage)).report;
 
 const DETAIL = [
   "DrizzleError: Failed to run the query 'ALTER TABLE `devices` DROP COLUMN `has_cash_drawer`;'",
@@ -1179,11 +1149,10 @@ it.each([
     freeSpace: async () => 4_321,
     ...extra,
   });
-  const { report } = await reportAndPage(app);
   const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
   const kept = ["append_only.triggers_changed", "2031", "2026", "4 kB", "probe why", "boot_failed"];
   for (const [, language] of LOCALES) {
-    const { page } = await reportAndPage(app, language);
+    const { page, report } = await reportAndPage(app, language);
     for (const text of [...kept, ...names]) {
       expect(report).toContain(text);
       expect(page.body).not.toContain(text);
@@ -1267,7 +1236,7 @@ describe("the last failed start's detail", () => {
       line("server.boot_started"),
       line("server.boot_failed", { errorCode: "unknown", detail: DETAIL }),
     ]);
-    const tail = (await bodyFor(logDir)).split("Log tail\n")[1]!;
+    const tail = (await bodyFor(logDir)).split("\nLog tail (times in UTC)\n")[1]!;
     expect(tail).toContain("first attempt\ncaused by: A");
     expect(tail).toContain(DETAIL);
     expect(tail).toContain(
@@ -1322,7 +1291,7 @@ describe("a box the running server stopped", () => {
       onRetry: vi.fn(),
     });
 
-  const reportFor = (current: RecoveryState) => reportOf(appFor(current));
+  const reportFor = (current: RecoveryState) => bodyFor("/nonexistent", undefined, current);
 
   it("says it stopped while running, in place of the count", async () => {
     const body = await reportFor(refused);
@@ -1417,8 +1386,8 @@ describe("a box the running server stopped", () => {
   });
 
   it("shows no names for a box that failed to start", async () => {
-    const app = appFor({ ...state, refusedTriggers: { missing: ["a"], altered: ["b"] } });
-    const { both } = await reportAndPage(app);
+    const unshown = { ...state, refusedTriggers: { missing: ["a"], altered: ["b"] } };
+    const { both } = await reportAndPageOf(unshown, "/nonexistent");
     expect(both).not.toContain("Missing triggers");
     expect(both).not.toContain("Changed triggers");
   });
@@ -1837,8 +1806,18 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("button", { name: spanish.continue }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
-    await page.locator(".box-languages summary").click();
+    const language = page.locator(".box-languages summary");
+    const theme = page.locator(".theme-menu summary");
+    await theme.click();
+    await page.getByRole("button", { name: "Oscuro" }).click();
+    expect(await theme.getAttribute("aria-label")).toBe("Tema: Oscuro");
+    await language.click();
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.getByRole("button", { name: "English" }).isVisible()).toBe(false);
+    expect(await language.innerText()).toBe("English");
+    expect(await language.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await theme.getAttribute("aria-label")).toBe("Theme: Dark");
+    expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(1);
     expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
     expect(await page.getByText(WORDS.forgotten, { exact: true }).isVisible()).toBe(true);
     expect(new URL(page.url()).pathname).toBe("/recovery-api/start-again");

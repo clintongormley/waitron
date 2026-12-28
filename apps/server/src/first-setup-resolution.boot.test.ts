@@ -712,7 +712,7 @@ it("a refused start after an earlier failed start shows the new code under 'Why 
   const report = await reportOver(started.port);
   const heading = report.indexOf("Why the last start failed (");
   expect(heading).toBeGreaterThan(-1);
-  const section = report.slice(heading, report.indexOf("\nLog tail\n", heading));
+  const section = report.slice(heading, report.indexOf("\nLog tail (times in UTC)\n", heading));
   expect(section).toContain("setup.start_again_incomplete");
   expect(section).not.toContain("the detail of an older start");
   expect(section).not.toContain("2026-10-20T10:00:01.000Z");
@@ -767,7 +767,7 @@ it("a deletion refused for an unlisted file names that file under 'Why the last 
   const report = await reportOver(listener.port);
   const heading = report.indexOf("Why the last start failed (");
   expect(heading).toBeGreaterThan(-1);
-  const section = report.slice(heading, report.indexOf("\nLog tail\n", heading));
+  const section = report.slice(heading, report.indexOf("\nLog tail (times in UTC)\n", heading));
   expect(section).toContain("unlisted file: venue/venue.db");
   expect(lines).toContainEqual({
     event: "recovery.serving_refused_start",

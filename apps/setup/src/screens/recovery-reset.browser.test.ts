@@ -1,5 +1,5 @@
 import "./recovery-reset.js";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { RECOVERY_RESET, RESET_BOX } from "@waitron/shared";
 it.each([
@@ -44,4 +44,25 @@ it.each([
     host.remove();
     vi.unstubAllGlobals();
   }
+});
+
+it("leaves only the theme menu in the page's header once the reset is accepted", async () => {
+  // As `apps/server/src/start-failure-page.ts` draws it.
+  document.body.innerHTML = `<main><header class="box-page-header">
+    <div class="logo"></div><div class="report"><a href="/?report">Report a problem</a></div>
+    <div class="controls"><a href="/legal/declaration">ⓘ</a>
+      <details class="menu theme-menu"><summary>Theme</summary></details>
+      <nav class="box-languages"><details class="menu"><summary>EN</summary></details></nav>
+    </div></header><setup-recovery-reset></setup-recovery-reset></main>`;
+  const words = RESET_BOX.en;
+  const accepted = Response.json({ ok: true }, { status: 202 });
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error()).mockResolvedValueOnce(accepted));
+  onTestFinished(() => (document.body.replaceChildren(), void vi.unstubAllGlobals()));
+  const reset = page.getByRole("button", { name: words["servers.self_reset"] });
+  await reset.click();
+  await page.getByRole("textbox").fill(words["servers.self_reset_word"]);
+  await reset.click();
+  await expect.element(page.getByText(words["servers.self_reset_wait"])).toBeVisible();
+  expect(document.querySelectorAll("header :is(a, nav)")).toHaveLength(0);
+  expect(document.querySelectorAll("header .theme-menu")).toHaveLength(1);
 });

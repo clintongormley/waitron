@@ -15,7 +15,14 @@ import { GUIDE_THEME_KEY } from "./page-theme.js";
 
 const icon = (path: string) =>
   `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='${path}'/></svg>")`;
-const THEME_ICON = icon(
+const LIGHT_ICON = icon(
+  "M8 5a3 3 0 1 1 0 6a3 3 0 1 1 0-6Z M7.25 .5h1.5V3h-1.5Z M7.25 13h1.5v2.5h-1.5Z M.5 7.25H3v1.5H.5Z M13 7.25h2.5v1.5H13Z M11.78 10.72 13.27 12.21 12.21 13.27 10.72 11.78Z M4.22 5.28 2.73 3.79 3.79 2.73 5.28 4.22Z M11.78 5.28 13.27 3.79 12.21 2.73 10.72 4.22Z M4.22 10.72 2.73 12.21 3.79 13.27 5.28 11.78Z",
+);
+const DARK_ICON = icon("M6.82 1.61A6.5 6.5 0 1 0 14.39 9.18A5.5 5.5 0 0 1 6.82 1.61Z");
+const CHECK_ICON = icon(
+  "M3.95 7.72 6.33 10.1 12.05 4.38a.87.87 0 1 1 1.24 1.24l-6.34 6.33a.87.87 0 0 1-1.24 0l-3-3a.87.87 0 0 1 1.24-1.23Z",
+);
+const DEVICE_ICON = icon(
   "M8 1a7 7 0 1 1 0 14A7 7 0 1 1 8 1Z M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11Z M8 2.5v11a5.5 5.5 0 0 1 0-11Z",
 );
 const CHEVRON_ICON = icon("M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z");
@@ -63,16 +70,16 @@ position: absolute;
 inset-inline-end: 0;
 top: calc(100% + var(--wt-space-1));
 z-index: 1;
-min-width: 160px;
+padding: var(--wt-space-1);
 border: 1px solid var(--wt-color-border);
 border-radius: var(--wt-radius-md);
 background: var(--wt-color-surface);
-overflow: hidden;
+box-shadow: var(--wt-shadow-2);
 }
 .menu > div > * {
 display: flex;
 align-items: center;
-gap: var(--wt-space-2);
+gap: var(--wt-space-3);
 width: 100%;
 min-height: var(--wt-tap-min);
 padding: 0 var(--wt-space-4) 0 var(--wt-space-3);
@@ -84,12 +91,18 @@ text-decoration: none;
 white-space: nowrap;
 cursor: pointer;
 }
-.menu > div > *::before { content: "✓" / ""; visibility: hidden; }
+.menu > div > * + * { border-block-start: var(--wt-field-line-width) solid var(--wt-color-border); }
+.menu > div > *::before { content: ""; visibility: hidden; color: var(--wt-color-primary); --icon: ${CHECK_ICON}; }
 .menu > div > :is(span, [aria-pressed="true"])::before { visibility: visible; }
-.menu > div > *:hover { background: var(--wt-color-surface-lifted); }
+.menu > div > :is(span, [aria-pressed="true"]) { background: var(--wt-color-surface-lifted); }
+.menu > div > *:hover { background: var(--wt-color-field-fill); }
 .menu > div > *:focus-visible { outline: var(--wt-focus-ring); outline-offset: calc(-1 * var(--wt-focus-offset)); }
-.icon { inline-size: 18px; block-size: 18px; background: currentColor; mask: ${THEME_ICON} center / contain no-repeat; }
-.icon.chevron { inline-size: 12px; block-size: 12px; mask-image: ${CHEVRON_ICON}; }
+.icon, .menu > div > *::before { flex: none; inline-size: 18px; block-size: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+.theme-menu { --icon: ${DEVICE_ICON}; }
+:root[data-theme="light"] .theme-menu summary, [data-theme-choice="light"] { --icon: ${LIGHT_ICON}; }
+:root[data-theme="dark"] .theme-menu summary, [data-theme-choice="dark"] { --icon: ${DARK_ICON}; }
+.menu > div .icon { inline-size: 14px; block-size: 14px; color: var(--wt-color-text-muted); }
+.icon.chevron { inline-size: 12px; block-size: 12px; --icon: ${CHEVRON_ICON}; }
 .code { display: none; }
 .line { max-width: 65ch; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
@@ -101,7 +114,7 @@ cursor: pointer;
 .code { display: inline; }
 }
 @media (forced-colors: active) {
-.icon { forced-color-adjust: none; background: CanvasText; }
+.icon, .menu > div > *::before { forced-color-adjust: none; background: CanvasText; }
 }`;
 
 const hideWithoutScripts = (part: string) =>
@@ -112,8 +125,12 @@ const hideWithoutScripts = (part: string) =>
 const MENU_SCRIPT = `<script>(() => {
 const root = document.documentElement;
 const mark = () => {
-  for (const button of document.querySelectorAll("[data-theme-choice]"))
-    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === (root.dataset.theme ?? "device")));
+  const summary = document.querySelector(".theme-menu summary");
+  for (const button of document.querySelectorAll("[data-theme-choice]")) {
+    const chosen = button.dataset.themeChoice === (root.dataset.theme ?? "device");
+    button.setAttribute("aria-pressed", String(chosen));
+    if (chosen) summary.setAttribute("aria-label", summary.dataset.name + ": " + button.textContent);
+  }
 };
 const close = menu => {
   menu.open = false;
@@ -173,14 +190,14 @@ const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
 function controls(locale: SupportedLocale, links?: URLSearchParams): string {
   const words = START_FAILURE_FRAME_WORDS[locale];
   const name = BOX_LANGUAGES.find(({ code }) => code === locale)!.label;
-  const code = locale.split("-")[0]!.toUpperCase();
+  const code = locale === "ca-ES-valencia" ? "VA" : locale.split("-")[0]!.toUpperCase();
   const themes = (["light", "dark", "device"] as const).map(
     (choice) =>
-      `<button type="button" data-theme-choice="${choice}">${escapeHtml(words[choice])}</button>`,
+      `<button type="button" data-theme-choice="${choice}"><span class="icon"></span>${escapeHtml(words[choice])}</button>`,
   );
   return `<div class="report"><a class="quiet" href="${address(locale, links, { [REPORT_QUERY]: "" })}">${escapeHtml(words.report)}</a></div>
 <div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
-<details class="menu theme-menu"><summary aria-label="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
+<details class="menu theme-menu"><summary data-name="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
 <nav class="box-languages" aria-label="${languageLabel(locale)}"><details class="menu"><summary aria-label="${code} ${name}"><span class="name">${name}</span><span class="code">${code}</span><span class="icon chevron"></span></summary><div>${boxLanguageChoices(locale, links)}</div></details></nav></div>`;
 }
 

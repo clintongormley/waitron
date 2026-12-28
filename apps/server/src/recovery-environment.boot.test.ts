@@ -32,6 +32,7 @@ import { encodeMasterKeyCode } from "@waitron/shared";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { placeOnDrive } from "./testing/drive-file.js";
+import { reportAndPage } from "./testing/start-failure-report.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { BOX_LEAF_HOSTNAMES } from "./box-name.js";
@@ -47,9 +48,6 @@ import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
 const dirs: string[] = [];
-const reportOf = async (app: Pick<Hono, "request">) =>
-  (await app.request("/recovery-api/report")).text();
-
 afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
@@ -63,7 +61,7 @@ it.each([
   const surface = await f.boot();
   expect(f.startServer).not.toHaveBeenCalled();
   const html = await (await surface.request("/")).text();
-  expect(await reportOf(surface)).toContain("deployment.environment_mismatch");
+  expect((await reportAndPage(surface)).report).toContain("deployment.environment_mismatch");
   expect(html).toContain("<p>This box did not start selling.</p>");
   expect(html).toContain("This choice cannot be made over HTTP.");
   expect(html).not.toContain('action="/recovery-api/environment/start-again');
@@ -367,7 +365,7 @@ describe("unstamped non-production history", () => {
     await seedNonproductionHistory(history.db);
     const f = await recoveryFixture("admin", "active", history.db, false);
     const app = await f.boot();
-    expect(await reportOf(app)).toContain("deployment.environment_mismatch");
+    expect((await reportAndPage(app)).report).toContain("deployment.environment_mismatch");
     expect((await post(app, { choice: "move", password: PASSWORD })).status).toBe(200);
     const [stem] = await readdir(join(f.stateDir, "records/set-aside"));
     expect(await readFile(join(f.stateDir, "records/set-aside", stem!, "venue/venue.db"))).toEqual(

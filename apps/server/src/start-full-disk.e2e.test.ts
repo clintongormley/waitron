@@ -303,11 +303,7 @@ function postFormOver(
   });
 }
 
-function pageOver(
-  port: number,
-  ca: Buffer,
-  path = "/",
-): Promise<{ status?: number; body: string }> {
+function pageOver(port: number, ca: Buffer, path = "/"): ReturnType<typeof postFormOver> {
   return new Promise((resolve, reject) => {
     httpsGet({ host: "127.0.0.1", port, path, ca, servername: "localhost" }, (res) => {
       let body = "";

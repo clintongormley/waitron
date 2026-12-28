@@ -50,7 +50,7 @@ import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
-import { reportAndPage } from "./testing/start-failure-report.js";
+import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
 import {
   MASKED_NOTES,
   PLANTED_SECRETS,
@@ -1295,21 +1295,12 @@ describe("runEntry", () => {
     ).rejects.toThrow();
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const { page, report } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
-    );
+    const { page, report } = await reportAndPageOf(persisted, logDir);
     expect(report).toContain("provisioning.database_ahead");
     expect(page.body).toContain("This box&#39;s database was set up by a different version");
     expect(report).toContain('params: {"set":"core","unknownMigrations"');
     // The control: with no log file, only the recorded code and its curated line remain.
-    const { both: withoutLog } = await reportAndPage(
-      recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir: "/nonexistent",
-        onRetry: vi.fn(),
-      }),
-    );
+    const { both: withoutLog } = await reportAndPageOf(persisted, "/nonexistent");
     expect(withoutLog).not.toContain("deadbeefhash");
 
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
@@ -1366,9 +1357,7 @@ describe("runEntry", () => {
 
     // The PROBE: the state the page will render, with the log the entry wrote, rendered.
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
-    const { report, both } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
-    );
+    const { report, both } = await reportAndPageOf(persisted, logDir);
     expect(both).not.toContain("hunter2");
     // Present, masked: without this the line above would pass against a report with no detail.
     expect(report).toContain("https://waitron:***@bucket.example:9000/waitron");
@@ -1545,9 +1534,7 @@ describe("runEntry", () => {
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     expect(persisted.lastErrorCode).toBe("migrations.apply_failed");
-    const { page, report } = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
-    );
+    const { page, report } = await reportAndPageOf(persisted, logDir);
     expect(page.body).toContain("The box&#39;s database could not be updated");
     expect(report).toContain("no such table: devices");
   });
@@ -2443,6 +2430,7 @@ try {
   });
 
   it("keeps a folder holding a database when no venue database is beside it, and refuses the start naming it", async () => {
+    const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const { venueDir, folder, aside } = await venueWithAside(["venue.db"]);
     const volume = recoveryVolume(FRESH);
     const startServer = vi.fn<StartServer>();
@@ -2455,6 +2443,7 @@ try {
           assertReplacementPresent: undefined,
           startServer,
           assertNotAhead: assertAhead,
+          logDir,
           ...volume.deps,
         }),
       ),
@@ -2464,6 +2453,8 @@ try {
     expect(assertAhead).not.toHaveBeenCalled();
     expect(startServer).not.toHaveBeenCalled();
     expect(volume.current().lastErrorCode).toBe("restore.database_set_aside");
+    const { report } = await reportAndPageOf(volume.current(), logDir);
+    expect(report.split("Log tail")[0]).toContain(`params: {"folder":"${folder}"}`);
   });
 
   it("lets go of its hold on the venue folder once the server has started, or has failed to", async () => {

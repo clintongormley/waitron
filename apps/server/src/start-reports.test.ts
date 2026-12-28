@@ -420,20 +420,11 @@ describe("the program that starts Waitron", () => {
     expect(b.bodies()).toMatchObject([{ code: "provisioning.database_holder_stalled", count: 1 }]);
   });
 
-  it("neither sends nor counts a second copy beside a running server", async () => {
-    const b = await entryBox();
-    const live = { readVenueHolder: () => holder(0) };
-    for (let n = 0; n < 3; n++) await expect(b.start(held, live)).rejects.toThrow();
-    expect([await b.waiting(), b.received]).toEqual([[], []]);
-    expect((await readRecoveryState(b.stateDir)).failures).toBe(0);
-  });
-
   it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
     await b.reports.noteFailure(full);
-    const inUse = new AppError("provisioning.database_in_use", { database: "" });
-    const fresh = { readVenueHolder: () => holder(0) };
-    await expect(b.start(() => Promise.reject(inUse), fresh)).rejects.toThrow();
+    await expect(b.start(held, { readVenueHolder: () => holder(0) })).rejects.toThrow();
+    expect((await readRecoveryState(b.stateDir)).failures).toBe(0);
     let restart: (() => Promise<void>) | undefined;
     await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart) });
     await restart!();

@@ -25,6 +25,7 @@ import {
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import {
+  isVenueHolderFresh,
   lockVenueDatabase,
   readVenueHolder,
   resolveLogDir,
@@ -55,6 +56,7 @@ import {
   withFailureCode,
   withoutAttempt,
   writeRecoveryState,
+  type RecoveryState,
 } from "./recovery-state.js";
 import { BOOT_INCOMPLETE, HOLDER_STALLED, recoveryApp } from "./recovery-surface.js";
 import { boxSecrets } from "./recovery-secrets.js";
@@ -90,7 +92,6 @@ import {
   countWritable,
   persistState,
   changeState,
-  recordRefusal,
 } from "./node-entry-recovery-state.js";
 
 /** How long a boot must survive before its failure counter is cleared. */
@@ -839,6 +840,39 @@ async function runAdmittedEntry(
       deps.log("warn", "tls.repair_cleanup_failed", { errorCode: codeOf(error) });
     });
   });
+}
+
+/**
+ * Another process holds the venue folder. Its holder file (written by `@waitron/store` beside
+ * `venue.lock`) says whether it is alive. A fresh heartbeat is a live holder, usually the running
+ * server with this start a second copy beside it: this start's count comes back off. A stale,
+ * missing or unreadable file counts, so a folder held by something stuck reaches the page. Missing
+ * counts because the holder writes its file in the step that takes the lock and removes it just
+ * before letting the lock go (`packages/store/src/venue-lock.ts`).
+ *
+ * Stale is `VENUE_HOLDER_STALE_MS`, shorter than the watchdog's `WATCHDOG_KILL_MS` on purpose; the
+ * reason is at `WATCHDOG_KILL_MS` (`packages/store/src/venue-liveness.ts`).
+ *
+ * Answers whether the holder is stuck.
+ */
+async function recordRefusal(
+  deps: EntryDeps,
+  attempt: { before: RecoveryState; after: RecoveryState },
+  at: Date,
+): Promise<boolean> {
+  const holder = (deps.readVenueHolder ?? readVenueHolder)(deps.venueDir);
+  if (holder !== null && isVenueHolderFresh(holder, at)) {
+    deps.log("warn", "recovery.venue_held", { holderKind: holder.kind });
+    await persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
+    return false;
+  }
+  deps.log("warn", "recovery.venue_holder_stalled", {
+    holderKind: holder?.kind ?? null,
+    lockedAt: holder?.lockedAt ?? null,
+    heartbeatAt: holder?.heartbeatAt ?? null,
+  });
+  await persistState(deps, (current) => withFailureCode(current, HOLDER_STALLED, at, holder?.kind));
+  return true;
 }
 
 /* v8 ignore start -- the real process wiring: `process.env`, a timer and `process.exit`. Every

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
 import nodemailer from "nodemailer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -28,9 +28,7 @@ import { mountManagementApi } from "./management-api.js";
 import { mountMeApi } from "./me-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { FRESH, afterFailure } from "./recovery-state.js";
-import { recoveryApp } from "./recovery-surface.js";
-import { NO_SECRETS } from "./testing/no-secrets.js";
-import { reportAndPage } from "./testing/start-failure-report.js";
+import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
 import { mountTillApi } from "./till-api.js";
 import { inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { plannedZone, withRevision } from "./testing/floor-today-venue.js";
@@ -88,8 +86,7 @@ async function rig(): Promise<Rig> {
     log,
     stdout,
     logDir,
-    page: () =>
-      reportAndPage(recoveryApp({ knownSecrets: NO_SECRETS, state, logDir, onRetry: vi.fn() })),
+    page: () => reportAndPageOf(state, logDir),
     file: async () => readFile(join(logDir, "waitron.log"), "utf8"),
   };
 }
@@ -686,9 +683,7 @@ describe("the recovery page, the log file and stdout carry no person's details",
     const empty = await tempDir("recovery-page-personal-data-empty-");
 
     const withLog = await r.page();
-    const withoutLog = await reportAndPage(
-      recoveryApp({ knownSecrets: NO_SECRETS, state, logDir: empty, onRetry: vi.fn() }),
-    );
+    const withoutLog = await reportAndPageOf(state, empty);
 
     for (const code of ["person.display_name_taken", "table.label_taken"]) {
       expect(withLog.report).toContain(code);

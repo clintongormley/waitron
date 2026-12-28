@@ -764,22 +764,26 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "restore.database_set_aside": {
     ...regional(
       "Amaitu gabeko leheneratze batek Waitron zerbitzari honen datu-basea bereizi du.",
-      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena zerbitzariaren irteeran ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
+      "Waitronen edo Waitron zerbitzari honen diskoaren akatsa da. Datu-basea lokalaren karpetaren barruko karpeta batean dago. Karpetaren izena deskarga dezakezun txostenean ageri da. Zerbitzari hau ezin da abiarazi datu-basea bereizita dagoen bitartean.",
       "Unha restauración que non rematou apartou a base de datos deste servidor.",
-      "Hai un fallo en Waitron ou no disco deste servidor. A base de datos está nun cartafol dentro do cartafol do local. O nome figura na saída do servidor. O servidor non pode iniciarse coa base de datos apartada.",
+      "Hai un fallo en Waitron ou no disco deste servidor. A base de datos está nun cartafol dentro do cartafol do local. O nome figura no informe que podes descargar. O servidor non pode iniciarse coa base de datos apartada.",
       "Una restauració inacabada ha apartat la base de dades del servidor.",
-      "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a la sortida del servidor. El servidor no es pot iniciar amb la base de dades apartada.",
+      "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a l’informe que pots baixar. El servidor no es pot iniciar amb la base de dades apartada.",
+      {
+        action:
+          "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a l’informe que pots descarregar. El servidor no es pot iniciar amb la base de dades apartada.",
+      },
     ),
     "en-GB": {
       title: "This box's database was moved aside by a restore that did not finish.",
       action:
-        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder, named in the box's own output. This box cannot start with its database set aside.",
+        "This is a fault in Waitron or this box's disk. The database is in a folder inside the venue folder. The report you can download names it. This box cannot start with its database set aside.",
     },
     "es-ES": {
       title:
         "La base de datos de este servidor quedó apartada por una restauración que no terminó.",
       action:
-        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local, cuyo nombre aparece en la salida del propio servidor. Este servidor no puede arrancar con su base de datos apartada.",
+        "Es un fallo de Waitron o del disco de este servidor. La base de datos está en una carpeta dentro de la carpeta del local. El informe que puedes descargar indica su nombre. Este servidor no puede arrancar con su base de datos apartada.",
     },
   },
   "append_only.triggers_changed": {
