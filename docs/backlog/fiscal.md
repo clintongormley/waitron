@@ -1340,7 +1340,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill staff cancelled while it held the guest's money closes, and the money is listed. Its card tip is listed
   with it and goes back in the same refund, so the day it was paid no longer counts it as a tip. An extra staff kept as a
   tip stays out. The box does this after the day has ended and before it saves that day's report, so the tips of a
-  day that has just ended can still go down (A2458 counts a day as written when it ends). Once the report of the
+  day that has just ended can still go down, as its sales can (A2458). Once the report of the
   day the tip was paid is saved, the tip stays a tip.
 - The table is freed once all its bills are done with.
 - One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
@@ -1445,32 +1445,33 @@ refused (`sale.correction_breakdown_invalid`)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
-VAT return still counts each invoice in the period it belongs to. A day counts as written when it ends (the plan's
-reading, cleared by the watcher, as is the rule below). A card payment of the night before that is confirmed the
-next day, a bill reopened the next day and money given back the next day on a separate card terminal no longer change
-the old day's sales, money or bills closed, unless the box itself then closes the bill.
+VAT return still counts each invoice in the period it belongs to. A card payment of the night before that is confirmed
+the next day, a bill reopened the next day and money given back the next day on a separate card terminal do not change
+the old day's sales, money or bills closed.
 
-- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill, whose
-  sale counts on the day the bill was opened, the payment counts on the day it was asked for: beside the sale, unless that
-  was a day between the two. The report decides this as it is read (`packages/reporting/src/cash-up.ts`). A payment with its own receipt stays on that
-  receipt's day. A drawer's list still shows when the card was confirmed.
-- Still to build: a bill the box closes late can still change finished days. A €40.00 bill of 31 December has a €10.00
-  card confirmed on 1 January; the box closes it on 2 January. 31 December gains the €40.00 sale and the €10.00, and
-  1 January drops from €10.00 received to €0.00. A printed or paid bill does it too (A2397): a €40.00 bill of 31 December
-  holds a €10.00 dish never sent, and a card under way keeps it open until 2 January. The box then takes the dish off,
-  and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
-  separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
-- Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
-  After an emergency switch, a late return of a day-close receipt or its automatic correction can
-  change VAT for the finished day the receipt was issued.
+- A day's report is written once the day close has nothing left to close, or an hour after the day ended. The box saves
+  that moment (`day_reports`), whether or not the report is emailed; until then the day can still change.
+- A bill the box closes, or a dish it takes off a closed bill, counts on the bill's own day until that day's report is
+  written, and after that on the day the box does it. A €40.00 bill of 31 December that a card with no answer keeps
+  open, closed by the box at noon on 1 January, is a sale of 1 January. Its invoice keeps its own dates.
+- If the box was off when a day ended, no report was written, so the bills it closes later still count on their own day
+  (owner, 20 November). The same is so after restoring a backup made before the report was written.
+- A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill and the
+  sale counts on the day the bill was opened, the payment counts on the day it was asked for. A payment with its own
+  receipt stays on that receipt's day. A drawer's list still shows when the card was confirmed.
+- Money taken before its bill has a receipt counts under the bill's own department. Moving the bill to another
+  department's table on a later day still moves that money, and a renamed department shows its new name on old days.
+- The new day's report does not say that a sale comes from a bill of an earlier day.
+- A deposit is invoiced at the VAT rate of the day the guest paid, also when only the next day's check finds the card
+  payment. Its invoice is still dated the day it is found
+  ([Q71](../compliance/asesor-questions.md)).
+- Still to build: records returned by an old box can still change a finished day. After an emergency switch, a late
+  return of a day-close receipt or its automatic correction can change VAT for the finished day the receipt was issued.
   So can Best sellers, when a bill is reopened again on a later day
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
 - Still to build: a bill the day close closed at 0.00 with money left over leaves the count of closed bills of its
   day when staff give that money back later, and joins a later day's (`packages/reporting/src/closed-bills.ts`). A refund
   found at the card provider does not do this (A2396).
-- Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the
-  new rate. The watcher (26 December, 16:42) wants the rate of the day the guest paid, which articles 75.Dos and 90.Dos
-  of the VAT law say.
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 

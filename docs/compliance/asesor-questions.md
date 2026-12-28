@@ -1641,7 +1641,9 @@ its invoice is issued. On the server:
   invoiced sales, and does not count it again when the invoice is issued (owner decision 2026-09-26,
   design §9a). (2026-12-26, A2458: a card payment confirmed after its business day ended counts on
   the day it is confirmed. If the day close then issues its bill's invoice, which the daily report
-  counts on the day the bill was opened, it counts on the day the card was asked for.)
+  counts on the day the bill was opened, it counts on the day the card was asked for. 2026-12-28: the
+  daily report counts such an invoice on the day the bill was opened only until that day's report is
+  written, and after that on the day it is issued.)
 
 What waits for this answer: printing the invoice before anyone pays, and correcting it if the table
 then splits (design §10).
@@ -4430,6 +4432,23 @@ and (e).
 
 **Proposed interim treatment:** build the revised treatment above (plan
 `docs/superpowers/plans/2026-12-08-one-refund-window.md`, Task 2b.5).
+
+This records a question; no enquiry has been sent.
+
+---
+
+### Q71. A deposit paid on the last day of a quarter and found the next day (added 2026-12-28)
+
+**Why we ask.** A guest pays a €10.00 deposit by card on 31 December, and the box learns of it only on 1 January. Waitron
+invoices it at the VAT rate of 31 December, from articles 75.Dos and 90.Dos of the VAT law (tax is due when
+the money is collected, at the rate then in force). The invoice is dated 1 January, gives no operation date, and its VAT is in the
+first quarter's return.
+
+> Un cliente paga con tarjeta un anticipo de 10,00 € el 31 de diciembre, y el sistema no lo sabe hasta el 1 de enero.
+> Emitimos la factura el 1 de enero, al tipo de IVA vigente el 31 de diciembre. ¿Debe llevar el 31 de diciembre como
+> fecha de operación, y declararse su IVA en el cuarto trimestre?
+
+**Proposed interim treatment:** the rate of the day of payment; the dates as they are today.
 
 This records a question; no enquiry has been sent.
 
