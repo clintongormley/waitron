@@ -279,7 +279,7 @@ Si has tancat la pàgina, obri qualsevol pàgina del servidor en un telèfon, or
 és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escriu la clau de la còpia triada i tria **Continua**.
 La restauració continua sola.
 
-Si Waitron no arranca, tria **Torna-ho a provar** si la pàgina ho oferix, o
+Si Waitron no s’inicia, tria **Torna-ho a provar** si la pàgina ho oferix, o
 **Descarta esta recuperació** i torna a restaurar.
 Després de tres intents d’arrancada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú òbriga la pàgina de recuperació, en descarregue l’informe ni hi envie cap formulari.
 

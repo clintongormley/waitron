@@ -306,7 +306,7 @@ it.each(["copy", "folder", "short", "unreadable"])(
               ? ["The box&#39;s disk is full", false]
               : ["This box has not been reset", true];
           expect(page).toContain(`<h1>${title}</h1>`);
-          expect(page.includes("/recovery-api/retry")).toBe(retry);
+          expect(page.includes('action="/recovery-api/retry')).toBe(retry);
           seen.steps.push("disk recovery");
           return;
         }

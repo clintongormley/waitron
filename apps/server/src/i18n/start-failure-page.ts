@@ -107,7 +107,7 @@ const causesCa = {
   swap: "El canvi entre Preparació i En servei no ha acabat",
   notReset: "Aquest servidor no s’ha restablert",
   stuck:
-    "Una part de Waitron s’ha quedat bloquejada. Es desbloqueja en apagar i tornar a encendre el servidor.",
+    "Una part de Waitron s’ha quedat bloquejada. Es desbloqueja si apagues el servidor i el tornes a encendre.",
   emergencyCopy: "La còpia d’emergència d’aquest servidor encara no s’ha activat.",
   dataStill: "Les dades del restaurant continuen en aquest servidor.",
   realData: "Les dades són de vendes reals i aquest servidor està configurat per practicar.",
@@ -216,7 +216,7 @@ export const START_FAILURE_CAUSE_WORDS = {
       "Datuak praktikakoak dira, eta Waitron zerbitzari hau benetako salmentetarako konfiguratuta dago.",
     mayBelong: "Waitron zerbitzari honetan jatetxe batenak izan daitezkeen datuak daude.",
     isSpare:
-      "Hau ordezko Waitron zerbitzaria da. Zerbitzari nagusiak hura gabe lanean jarrai dezake.",
+      "Hau ordezko Waitron zerbitzaria da. Zerbitzari nagusiak hau gabe lanean jarrai dezake.",
     sellsElsewhere: "Jatetxe honek beste Waitron zerbitzari batean saltzen du orain.",
   },
 } satisfies Record<WaitingUiLocale, Record<keyof typeof causesCa, string>>;
