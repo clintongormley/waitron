@@ -56,6 +56,7 @@ export class DepartmentZoneRows extends LitElement {
       }
       .action {
         grid-area: 1/-2;
+        justify-self: end;
         margin-block-start: calc((var(--wt-field-height) - var(--wt-tap-min)) / 2);
       }
       wt-segmented-control {
