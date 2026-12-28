@@ -119,6 +119,9 @@ export class SendAllAgain implements ReactiveController {
   /** Every open case, or null until all of them have been read. */
   #cases: readonly FilingCaseView[] | null = null;
   readonly #sent = new Map<number, number>();
+  /** The closing line for a screen reader, filled once the window has closed: while the window
+   * covers the page, a change behind it is not spoken. */
+  #spoken = "";
   #window?: AgainWindow;
   #opener?: HTMLElement;
   #open = false;
@@ -150,6 +153,7 @@ export class SendAllAgain implements ReactiveController {
 
   forgetSent(): void {
     this.#sent.clear();
+    this.#spoken = "";
   }
 
   /** Takes the page's answer, first reading every case when it lists only the newest. */
@@ -188,6 +192,7 @@ export class SendAllAgain implements ReactiveController {
     this.#open = true;
     this.#opener = opener as HTMLElement | undefined;
     this.page.say(null);
+    this.#spoken = "";
     return (this.#window = {
       ...carried,
       cases: this.#groups().get(carried.code) ?? [],
@@ -310,7 +315,11 @@ export class SendAllAgain implements ReactiveController {
     ]
       .filter(({ n, newest }) => n > 1 || newest === undefined)
       .sort((a, b) => b.n - a.n || a.code - b.code);
-    if (lines.length === 0) return nothing;
+    return html`<p class="announced" role="status">${this.#spoken}</p>
+      ${lines.length === 0 ? nothing : this.#card(lines)}`;
+  }
+
+  #card(lines: readonly { code: number; n: number; newest?: FilingCaseView }[]) {
     return html`<wt-card class="same-code-card" data-test="same-code"
       ><ul class="same-code">
         ${repeat(
@@ -318,7 +327,7 @@ export class SendAllAgain implements ReactiveController {
           ({ code, newest }) => `${code} ${newest === undefined}`,
           ({ code, n, newest }) =>
             newest === undefined
-              ? html`<li><div role="status">${worded("done", n)}</div></li>`
+              ? html`<li><div>${worded("done", n)}</div></li>`
               : html`<li>
                   <div>
                     <strong>${t("fiscal_filing.again.line", { count: count(n), code })}</strong>
@@ -393,6 +402,8 @@ export class SendAllAgain implements ReactiveController {
 
   #close(): void {
     this.#open = false;
+    const sent = this.#sent.get(this.#window!.code);
+    if (sent !== undefined) this.#spoken = worded("done", sent);
     this.host.requestUpdate();
     // After Stop, focus goes back to the button that opened the window; with no such button, or once
     // nothing is left to send, to the heading.

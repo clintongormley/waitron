@@ -286,6 +286,24 @@ describe("the lines on the page", () => {
       expect([beside!.width, beside!.height]).toEqual([short!.width, short!.height]);
     },
   );
+
+  it("tells a screen reader how many will go once the window has closed, and Refresh clears it", async () => {
+    const page = await open(box(refusals(2)));
+    const spoken = page.screen.shadowRoot!.querySelector("[data-test=cases] [role=status]")!;
+    expect(spoken.textContent).toBe("");
+    await page.ask();
+    let behindWindow: unknown;
+    const closing = () => (behindWindow = [page.lines(), spoken.textContent]);
+    page.find("send-again").addEventListener("wt-close", closing, { capture: true });
+    await page.send();
+    expect(await page.focused()).toBe("Filing cases");
+    expect(behindWindow).toEqual([[done(2)], ""]);
+    await page.screen.updateComplete;
+    expect(spoken.textContent).toBe(done(2));
+    expect(spoken.isConnected).toBe(true);
+    await page.refresh();
+    expect(spoken.textContent).toBe("");
+  });
 });
 
 describe("while reads fail or a run is under way", () => {
