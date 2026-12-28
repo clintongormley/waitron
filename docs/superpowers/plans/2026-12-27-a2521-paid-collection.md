@@ -2,7 +2,7 @@
 
 ## Reuse search
 
-- Traced [checkout](2026-12-24-g-a2280-checkout.md), `rememberPaidCollection` and `GuestBasket.view`. **Order again** needs an empty basket, uses the last order and skips sold-out dishes. Extend `restoreBasket`. For older orders and email links, recover choices before `collection-view.ts` groups stored lines. Share `guest-table.ts`’s option and extra mapping.
+- Traced [checkout](2026-12-24-g-a2280-checkout.md), `rememberPaidCollection` and `GuestBasket.view`. **Order again** needs an empty basket, uses the last order and skips sold-out dishes. Extend `restoreBasket`. For older orders and email links, recover choices before `collection-view.ts` groups stored lines. Use the online menu for options and extras, grouping sets by course. The zone lookup in `guest-table.ts` can miss online-only dishes.
 - Extend `cancelGuestCollection`. Reuse the refund, emailed correction and fresh checkout. No bill reopening, schema change or new filing logic.
 
 ## Current design
@@ -17,11 +17,13 @@
 
 ## One PR after A2402 PR 1, #7475 and #7570
 
-1. Show **Change order** above **Cancel order** only while cancellable and open, never for Now. Confirm the remaining refund. In the `/_order/api/cancel` transaction recheck `guestCancellationCandidate`’s amount and cutoff plus live `readCollectionTimes` for Change only. Closure or pause leaves Cancel. Refund unavailable leaves the attempted action and Call. Both keep the order paid.
-2. Save the Change request per order. On timeout show the retry message and replay the same key, intent and submission ID through `runServiceCommand`, even after reload. Merge only its confirmed result, once. Keep the numbered link through any later refusal until the guest sees repayment.
-3. Add dishes to the existing basket. Combine matching counts within limits, keeping weights and sets separate. Open **Your order** with the phone’s saved name and email and the original time, unreserved. Show “Nothing is ordered until you pay.” once. Recheck stock, prices and full or past times. Take full payment independently of the refund.
+**Watcher decision pending.** The original estimate was 80–150 product and 120–200 test lines. Saving each paid basket on the phone instead would leave only Cancel on another device. The estimate below covers email links everywhere.
 
-Test first in `collection-view`, `customer-menu-public` and `customer-menu-app`, including one refund and one merge after replay. Estimate includes moving controls out of near-limit files. Request watcher landing after Lane P passes.
+1. Refresh live availability with the paid page. Show Change above Cancel while open and cancellable, never for Now. Quote the remaining card refund from the order view, omitting the refund sentence at zero. In the cancel transaction check preparation, refund what remains and roll back Change if live ordering is closed or paused after freeing the place. Keep Cancel available. Card refusal leaves the attempted action and Call.
+2. Keep Cancel’s request unchanged. Replay a pending Change with its own ID and intent before showing a cancelled page after timeout or reload. Restore once only on that request’s success. Keep the numbered link until repayment is seen.
+3. In customer-menu-basket.ts merge into the original time’s live menu draft. Preserve other menus’ drafts. Combine matching counts within limits, keep weights and sets separate and flag omissions with the existing missing-dishes message. Show sold-out rows grey. Open Your order with remembered contact and unreserved time, asking again if full or past. Show “Nothing is ordered until you pay.” once. Recheck prices and stock and charge in full.
+
+Test first in collection-view (pause, cutoff, card refusal, staff cancelled first), customer-menu-public (distinct retry, one refund) and customer-menu-app (dinner during lunch, required choices, sets, weights, unavailable dishes, changed total, lost reply then one merge). Add a dated note to §5. Lane P checks the screens before owner landing.
 
 ```text
 Land-check:
@@ -36,6 +38,6 @@ files:
 - apps/customer-menu/src/guest-basket*.ts
 - apps/customer-menu/src/main.ts
 - packages/shared/src/i18n/guest-menu*.ts
-- apps/server/src/guide/*/table-service.md
+- docs/superpowers/specs/2026-12-22-online-ordering-design.md
 - docs/superpowers/plans/2026-12-27-a2521-paid-collection.md
 ```
