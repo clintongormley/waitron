@@ -23,7 +23,7 @@ export function cloudConnectionJob(options: {
           await options.plannedHandover?.(signal);
           if (signal.aborted || !options.isPrimary()) return { nextDueAt: null };
           const status = await options.connection
-            .refresh(signal, (error) => options.onError?.(error))
+            .refresh(signal, (error) => options.onError?.(error), undefined, options.isPrimary)
             .catch((error: unknown) => {
               const code = codeOf(error);
               if (

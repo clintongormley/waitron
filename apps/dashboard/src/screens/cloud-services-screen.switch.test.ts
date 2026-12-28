@@ -350,3 +350,16 @@ it("does not reopen Stop under closed More when the venue reconnects", async () 
   await showsOnlyConnected(f);
   expect(f.find("#stop-dialog")).toBeNull();
 });
+
+it("shows a disconnected line during automatic Go live and Start again only on refusal", async () => {
+  const f = await fixture();
+  f.show({ automaticGoLive: "waiting", expiresAt: "2000-01-01T00:00:00Z" });
+  await expect.poll(() => f.el.shadowRoot?.textContent).toContain(t("cloud.access_disconnected"));
+  expect(f.find("#restart, #check, #confirm")).toBeNull();
+  f.show({ automaticGoLive: "refused", expiresAt: waiting.expiresAt });
+  await expect.poll(() => f.find("#restart")?.textContent).toContain(t("cloud.restart"));
+  expect(f.find("#confirm")).toBeNull();
+  f.show({ automaticGoLive: undefined, state: "complete" });
+  await expect.poll(() => f.find("#restart")).toBeNull();
+  expect(f.el.shadowRoot?.textContent).not.toContain(t("cloud.access_disconnected"));
+});

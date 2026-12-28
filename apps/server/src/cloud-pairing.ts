@@ -1,3 +1,4 @@
+import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
 import {
   pairingPayload,
@@ -168,4 +169,106 @@ export async function resumeGoLive(
   if (resumed === false) return;
   delete state.goLive;
   await write(state);
+}
+
+export async function requestPairing<T>(
+  origin: string,
+  action: string,
+  bytes: Buffer,
+  privateKey: string,
+  readReply: (value: unknown) => T,
+  reportBindingConflict = false,
+  byCode = false,
+): Promise<T> {
+  const signature = signCloudPayload(bytes, privateKey);
+  try {
+    const response = await fetch(`${origin}/api/pairing/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ payload: bytes.toString("base64url"), signature }),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+    const replyBytes = await readCloudResponseBytes(response, 16384);
+    const value: unknown = JSON.parse(replyBytes.toString());
+    if (!response.ok) {
+      if (value && typeof value === "object" && "error" in value) {
+        if (value.error === "pairing_unavailable")
+          throw new AppError("cloud.request_unavailable", {});
+        // When signing in, the same refusal concerns the account, not another box.
+        if (byCode && value.error === "registration_conflict")
+          throw new AppError("cloud.registration_conflict", {});
+        if (
+          reportBindingConflict &&
+          (value.error === "business_match_ambiguous" ||
+            value.error === "billing_business_change" ||
+            value.error === "binding_conflict" ||
+            value.error === "placement_conflict")
+        )
+          throw new AppError("cloud.binding_conflict", {}, { reason: value.error });
+      }
+      throw new Error();
+    }
+    return readReply(value);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
+    throw new AppError("cloud.unavailable", {});
+  }
+}
+export async function finishAutomaticPairing(
+  state: SavedCloudState,
+  checkPrimary: () => void,
+  exchange: (
+    state: SavedCloudState,
+    action: "status" | "complete",
+    choice?: CloudChoice,
+    beforeSend?: () => void,
+  ) => Promise<CloudPairingView>,
+  save: Save,
+) {
+  const attempt = state.goLive!;
+  let checking = true;
+  try {
+    checkPrimary();
+    const view = await exchange(state, "status");
+    checkPrimary();
+    if (view.state === "complete") state.view = view;
+    else {
+      if (attempt.refused) throw new AppError("cloud.binding_conflict", {});
+      if (
+        view.state !== "awaiting_local" ||
+        !view.organisationId ||
+        !view.legalBusinessId ||
+        state.view?.state !== "awaiting_local"
+      )
+        throw new AppError("cloud.unavailable", {});
+      checking = false;
+      state.view = await exchange(
+        state,
+        "complete",
+        {
+          requestId: state.requestId,
+          organisationId: view.organisationId,
+          legalBusinessId: view.legalBusinessId,
+        },
+        checkPrimary,
+      );
+      checkPrimary();
+      if (!state.view.registration) throw new AppError("cloud.unavailable", {});
+    }
+  } catch (error) {
+    // At expiry a refused complete can still be renewed by the next signed status.
+    if (
+      !attempt.refused &&
+      error instanceof AppError &&
+      ((checking && error.code === "cloud.request_unavailable") ||
+        error.reason === "placement_conflict" ||
+        error.reason === "binding_conflict")
+    ) {
+      attempt.refused = true;
+      await save(state);
+    }
+    throw error;
+  }
+  await save(state);
 }

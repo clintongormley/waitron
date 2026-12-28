@@ -102,18 +102,15 @@ export class CloudServicesScreen extends LitElement {
       .status-read {
         max-width: calc(var(--wt-form-max-width) * 11 / 9);
       }
-      /* Only script focuses this, and it is not a control, so it draws no ring. */
       [data-test="cloud-error"]:focus-visible {
         outline: none;
       }
-      /* The line leaves 12px below itself; its own button stands 8px below. */
       .refusal-action {
         display: flex;
         margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
       }
       .refusal-action + wt-form-actions,
       :is([data-test="cloud-error"], [data-test="cloud-refusal"]) + wt-form-actions {
-        /* The line already leaves the full gap. Offset the sticky bar's padding and border. */
         margin-block-start: calc(-1 * var(--wt-space-2) - 1px);
       }
       p,
@@ -1082,6 +1079,12 @@ export class CloudServicesScreen extends LitElement {
               : undefined,
           });
     const secondary = !s.isPrimary ? html`<p>${t("cloud.not_primary")}</p>` : nothing;
+    if (s.automaticGoLive)
+      return html`<wt-card
+        >${stateLine(t("cloud.access_disconnected"))} ${secondary} ${reports}
+        ${this.#errorLine(this.error)}
+        ${s.isPrimary && s.automaticGoLive === "refused" ? button("restart", t("cloud.restart"), () => this.api.startCloudConnection(true)) : nothing}</wt-card
+      >`;
     const disconnected = () => {
       const { replacement, replacementError } = s;
       const approved = replacement?.state === "complete";

@@ -94,6 +94,8 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   emergencyHints?: SavedEmergencyHints;
   goLive?: {
     confirmedBy?: string;
+    automatic?: true;
+    refused?: true;
     sourceInstallationId: string;
     nodeId: string;
     tunnelPublicKey: string;

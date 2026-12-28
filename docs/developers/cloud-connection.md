@@ -31,6 +31,23 @@ and observed health separately; a five-minute-old observation reads Health unkno
 No account or Cloud call is
 added to the sale path.
 
+## Finishing a signed switch to Live
+
+Go live still refuses a connected practice box. To test completion with a saved switch,
+run the server’s `cloud-client-go-live.test.ts`. The test supplies the pending request
+that Go live will need to save in `cloud/connection.json`.
+
+With `goLive.automatic` set, the primary’s Cloud job asks for signed status before it
+confirms the saved organisation and business. If Cloud already registered the box, the
+job uses that reply. The Live registration can name a different business in the same
+organisation. A browser-approved import has no automatic flag.
+
+While you wait, **Cloud services** shows **Not connected to Waitron Cloud**. The job
+tries again each minute. A missing request or a key conflict leaves the job checking
+status only and gives you **Start again** on the primary. That starts a new request
+for browser approval. A failing job appears in the bell after ten minutes and at least
+three failures. A successful pass clears it.
+
 ## Submit the box's tunnel key
 
 Use the WireGuard container to carry remote traffic to the box. The old in-process TCP relay package
