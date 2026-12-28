@@ -460,7 +460,9 @@ the reports and its paper; no later correction is worked out from them. What sta
 - A returned day-close correction of a bill reopened on a later day counts on the day its receipt was
   issued; the old box counts it on the reopening's.
 - A receipt the old box's own day close issued after the last copy counts on no day of this box's
-  daily VAT, as before A2530: 30.00 filed, 0.00 shown. Nor does a day close's correction of it.
+  daily VAT, as before A2530: 30.00 filed, 0.00 shown. Nor does a day close's correction of it. A
+  correction a person makes of it does count: 25.00 filed, then -5.00, reads -5.00 in the daily VAT, as
+  before, and now in category sales and Top sellers too (A2562).
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
 - A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
