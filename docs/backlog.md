@@ -1056,6 +1056,11 @@ Not in any track until the standalone primary is done.
   [Detail](backlog/replication-cloud.md#the-preparation-budget-still-limits-later-operations)
 
 
+- **Storing returned invoice records compares every invoice without a pause, on a box that is
+  selling** (left open by A2558, 2026-12-28). It runs once for each returned batch that adds records
+  (`packages/fiscal-verifactu/src/handover-return.ts`), so a very long history could reach the
+  120-second limit after which the watchdog ends the process.
+
 - **Two safe handover states stay open for good.** A box handed a fencing chart between the role and
   its record, then killed, stays restricted at `filing_assumed`; one handed it between the venue save
   and the role, then killed, stays a mirror holding an activation row and its own SIF. Neither sold

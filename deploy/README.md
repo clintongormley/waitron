@@ -469,7 +469,8 @@ noticed:
 A trigger in `missing` whose table is still there needs nothing from you. Press Retry, and the start
 that follows puts it back and carries on trading. That start also shows a warning,
 `append_only.triggers_restored`, among the dashboard's alerts until the next restart, so whoever
-reads the alerts knows it happened.
+reads the alerts knows it happened. When a restore put the trigger back instead, the same warning
+stays among the alerts until somebody marks it as handled.
 
 A trigger in `altered` stays as it is through every start, so Retry alone brings you back to this
 page. Stop the app, drop each altered trigger by name, and start the app again. The command below

@@ -1736,10 +1736,21 @@ start serves the recovery page at once, with no count of failed starts (`refused
 - `PRAGMA recursive_triggers` turned off, which reopens the `INSERT OR REPLACE` hole above without
   touching a trigger;
 - anything but the stored text: it reads `sqlite_master.sql` and nothing else;
-- a trigger put back by a restore (`waitron-restore`, a staged restore, or a rebuild from the
-  bucket, each through `placeValidated`, `apps/server/src/restore.ts`) or by `waitron-rejoin`
-  (`apps/server/src/rejoin-command.ts`): each migrates before any start can look, so none raises
-  the warning.
+- a trigger put back by `waitron-rejoin` (`apps/server/src/rejoin-command.ts`): it migrates before
+  any start can look, so it does not raise the warning.
+
+**2026-12-28, A2558:** a restore (`waitron-restore`, a staged restore, or a rebuild from the bucket,
+each through `writeValidated`, `apps/server/src/restore.ts`) also migrates before any start can look,
+so it reads the missing triggers from the backup copy before migrating it, and stores
+`append_only.triggers_restored` as an incident. It then runs `checkHandoverCopy` on the placed
+database and stores `chain.restored_records_faulty` when the invoice records do not match their
+fingerprints or their links (`apps/server/src/restored-record-warnings.ts`). Neither stops the
+restore; when a check itself fails, only the log says so (`restore.record_check_failed`). The
+comparison does not see:
+
+- final invoice records missing from the copy;
+- changes in other tables, such as the sale, its lines or its payments;
+- a fingerprint recalculated after the change, if every later one was too.
 
 **2026-11-14, A646:** startup and the contained upgrade data check migrate enabled sets and
 already-installed optional sets, including when Off. They share `modulesForMigration`; unselected
