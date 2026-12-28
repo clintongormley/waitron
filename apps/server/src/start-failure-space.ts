@@ -1,0 +1,41 @@
+import { join } from "node:path";
+import { START_AGAIN_SET_ASIDE_DIR } from "@waitron/provisioning";
+import { formatBytes, readVariable, type SupportedLocale } from "@waitron/shared";
+import { readBackupRoomNote } from "./backup-room-note.js";
+import { loadBoxEnv } from "./box-env.js";
+import { readDiskUsage } from "./disk-usage.js";
+import { escapeHtml } from "./html-page.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import type { BoxFiles } from "./start-failure-box.js";
+
+export async function spaceUsed(
+  { roots, baseEnv }: BoxFiles,
+  logDir: string,
+  locale: SupportedLocale,
+) {
+  const env = await loadBoxEnv(baseEnv, roots.stateDir);
+  const read = await readBackupRoomNote({
+    ...roots,
+    nodeId: readVariable(env, "WAITRON_NODE_ID") ?? "",
+  });
+  const backupDirs = "note" in read ? read.note.folders.map((f) => f.dir) : undefined;
+  const usage = await readDiskUsage({
+    venueDir: roots.venueDir,
+    logDir,
+    backupDirs: backupDirs ?? [],
+    setAsideDir: join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR),
+  });
+  if (usage.otherBytes === null) return "";
+  const words = START_FAILURE_FRAME_WORDS[locale];
+  const sizes: [string, number | null | undefined][] = [
+    [words.oldData, usage.setAsideBytes],
+    [words.otherFiles, usage.otherBytes + (usage.logBytes ?? 0)],
+    [words.restaurant, usage.databaseBytes],
+    [words.backups, backupDirs && usage.backupsBytes],
+  ];
+  const rows = sizes
+    .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+    .map(([label, bytes]) => `<dt>${escapeHtml(label)}</dt><dd>${formatBytes(bytes, locale)}</dd>`)
+    .join("");
+  return `<h2>${escapeHtml(words.uses)}</h2><dl class="sizes">${rows}</dl>`;
+}

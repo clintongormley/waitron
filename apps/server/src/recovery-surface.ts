@@ -1,3 +1,4 @@
+import { spaceUsed } from "./start-failure-space.js";
 import { randomUUID } from "node:crypto";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
@@ -154,9 +155,11 @@ async function renderPage(
 ${state.triedAgain ? formLine(START_FAILURE_FRAME_WORDS[locale].triedAgain) : ""}<button type="submit">${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
+  const full = state.lastErrorCode === "storage.disk_full" || state.lastErrorCode === "reset.space";
+  const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale) : "";
   return {
     title: text.title,
-    body: lines + section + above + retry + rows + otherBoxSections(text.ways),
+    body: lines + section + above + retry + rows + otherBoxSections(text.ways) + sizes,
   };
 }
 

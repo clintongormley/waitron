@@ -4,6 +4,11 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 const catalan = {
   triedAgain: "Waitron ho ha tornat a intentar i no ha arrencat.",
   report: "Informa d’un problema",
+  uses: "Què ocupa l’espai",
+  oldData: "Dades anteriors a l’última configuració",
+  otherFiles: "Altres fitxers",
+  restaurant: "Dades i fotos d’aquest restaurant",
+  backups: "Còpies de seguretat en aquest servidor",
   reportSaved:
     "Aquest informe explica amb detall què ha fallat en aquest servidor. Es desa en aquest dispositiu i no s’envia.",
   download: "Baixa l’informe",
@@ -24,6 +29,11 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "en-GB": {
     triedAgain: "Waitron tried again and did not start.",
     report: "Report a problem",
+    uses: "What is using the space",
+    oldData: "Data from before the last setup",
+    otherFiles: "Other files",
+    restaurant: "This restaurant's data and photos",
+    backups: "Backups on this box",
     reportSaved:
       "This report says in detail what went wrong on this box. It is saved on this device and is not sent.",
     download: "Download report",
@@ -41,6 +51,11 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "es-ES": {
     triedAgain: "Waitron lo ha intentado de nuevo y no ha arrancado.",
     report: "Informar de un problema",
+    uses: "Qué ocupa el espacio",
+    oldData: "Datos anteriores a la última configuración",
+    otherFiles: "Otros archivos",
+    restaurant: "Datos y fotos de este restaurante",
+    backups: "Copias de seguridad en este servidor",
     reportSaved:
       "Este informe explica en detalle qué ha fallado en este servidor. Se guarda en este dispositivo y no se envía.",
     download: "Descargar informe",
@@ -69,6 +84,11 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "gl-ES": {
     triedAgain: "Waitron volveuno intentar e non arrancou.",
     report: "Informa dun problema",
+    uses: "Que ocupa o espazo",
+    oldData: "Datos anteriores á última configuración",
+    otherFiles: "Outros ficheiros",
+    restaurant: "Datos e fotos deste restaurante",
+    backups: "Copias de seguridade neste servidor",
     reportSaved:
       "Este informe explica en detalle o que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
     download: "Descarga o informe",
@@ -86,6 +106,11 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "eu-ES": {
     triedAgain: "Waitron berriro saiatu da eta ez da abiarazi.",
     report: "Jakinarazi arazo bat",
+    uses: "Zerk hartzen du lekua",
+    oldData: "Azken konfigurazioaren aurreko datuak",
+    otherFiles: "Beste fitxategi batzuk",
+    restaurant: "Jatetxe honetako datuak eta argazkiak",
+    backups: "Zerbitzari honetako segurtasun-kopiak",
     reportSaved:
       "Txosten honek xehetasunez azaltzen du zerk huts egin duen Waitron zerbitzari honetan. Gailu honetan gordetzen da eta ez da bidaltzen.",
     download: "Deskargatu txostena",
