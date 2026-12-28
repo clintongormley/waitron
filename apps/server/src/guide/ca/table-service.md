@@ -1450,6 +1450,7 @@ Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú 
 A **Grup**, si la taula es va tancar al final de la jornada, veuràs **en tancar la jornada** després de l’hora de tancament. Si la va tancar algú del personal, en veuràs el nom. Veuràs **En línia** quan una comanda des del mòbil assegui el grup.
 
 Per trobar un compte emès al final de la jornada, tria el dia en què es va obrir a **Vendes i cobraments**.
+Si un pagament o una devolució el va mantenir obert fins que l’informe d’aquell dia va estar llest, tria el dia en què el va tancar el servidor.
 Per a la declaració fiscal, fes servir la [declaració d’IVA (model 303)](invoices.md#vat-return). Les dates registrades a les factures poden situar un
 compte en un altre període.
 

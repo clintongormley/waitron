@@ -1512,7 +1512,8 @@ Si el servidor emite un ticket al cierre del día sin el nombre de nadie del per
 En **Grupo**, si la mesa se cerró al terminar el día, verás **al cerrar el día** después de la hora de cierre. Si la cerró alguien del personal, verás su nombre. Verás **En línea** cuando un pedido desde el móvil siente al grupo.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
-**Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas
+**Ventas y recaudación**. Si un pago o una devolución la mantuvo abierta hasta que el informe de ese día estuvo
+listo, elige el día en que la cerró el servidor. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas
 en las facturas pueden situar la cuenta en otro período.
 
 Si un cobro consta como no cobrado, puedes volver a cobrarlo. Si su resultado no se ha confirmado,

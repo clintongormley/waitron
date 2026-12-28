@@ -73,8 +73,8 @@ Obre **Per departament** a **Visió general** per consultar les dades d’avui o
 per consultar les de la jornada seleccionada. Tot el compte s’assigna al departament que consta
 a la factura. Si un compte de Restaurant inclou menjar i beguda, tot l’import compta per a Restaurant.
 
-Busca els pagaments sense factura a **Sense assignar**. Quan emets la factura, s’actualitzen els
-informes que continuen oberts. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
+Mentre un compte no té factura, els seus pagaments compten al departament del compte. A
+**Sense assignar** veuràs els pagaments de comptes sense departament. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
 mostra quants comptes es van tancar i l’import total.
 
 ## Tria quines categories vols veure {#category-report-mode}

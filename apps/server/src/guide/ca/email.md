@@ -66,6 +66,7 @@ Després del tancament automàtic, el missatge mostra els totals de l’última 
 Si un compte no es pot tancar, el missatge surt igualment, més o menys una hora després del final
 de la jornada. Pot ser que els totals no incloguin una part d’aquest compte o el compte sencer.
 **Avisos** indica el compte fins que es tanca, i el missatge no es torna a enviar.
+Aleshores el compte figura en el dia en què el tanca el servidor.
 Obre l’enllaç i tria **Descarrega l’informe diari** per desar l’informe complet del servidor.
 També pots rebre aquest missatge després d’un reinici del servidor.
 

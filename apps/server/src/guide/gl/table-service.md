@@ -1565,7 +1565,8 @@ Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do per
 En **Grupo**, se a mesa se pechou ao final da xornada, verás **ao pechar a xornada** despois da hora de peche. Se a pechou alguén do persoal, verás o seu nome. Verás **En liña** cando un pedido desde o móbil sente o grupo.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
-cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
+cobramentos**. Se un pagamento ou unha devolución a mantivo aberta ata que o informe dese día estivo listo,
+escolle o día en que a pechou o servidor. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
 As datas das facturas poden situar a conta noutro período.
 
 Se o pagamento consta como non cobrado, podes tentalo de novo. Se falta confirmar o resultado,
