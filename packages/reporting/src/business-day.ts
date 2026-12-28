@@ -250,9 +250,23 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
-    -- One that came back from another box names no reopening here: the sale it changes dates it, and
-    -- a full invoice that sale was made into does not. A sale that box's day close issued counts on
-    -- no day here, so neither does its correction. The unary + keeps the planner on
+    -- A returned receipt has no direct order ID. Only a trusted opening can date it
+    -- more precisely than its issue time. Corrections can share the same bill link.
+    select receipt.id from working_orders bill indexed by working_orders_trusted_opened_at_idx
+    cross join returned_sale_bills link indexed by returned_sale_bills_working_order_idx
+      on link.working_order_id = bill.id
+    cross join sales receipt on receipt.id = link.sale_id
+    where ${window(sql`bill.trusted_opened_at`)} and receipt.source = 'business_day_close'
+      and receipt.working_order_id is null and receipt.corrects_sale_id is null
+    union all
+    select receipt.id from sales receipt indexed by sales_issued_idx
+    where ${window(sql`receipt.issued_at`)} and receipt.source = 'business_day_close'
+      and receipt.working_order_id is null and receipt.corrects_sale_id is null
+      and not exists (
+        select 1 from returned_sale_bills link join working_orders bill on bill.id = link.working_order_id
+        where link.sale_id = receipt.id and bill.trusted_opened_at is not null)
+    union all
+    -- A returned correction has no reopening here. The unary + keeps the planner on
     -- sales_corrects_idx: off it, it reads every sale to find those the day close filed.
     select back.id from sales own indexed by sales_issued_idx
     cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
