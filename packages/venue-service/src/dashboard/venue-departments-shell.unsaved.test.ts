@@ -75,6 +75,18 @@ class App extends LitElement {
             : path.endsWith("/opening-hours")
               ? {
                   ...departmentHoursModel(),
+                  departments: departmentHoursModel().departments.map((d) => ({
+                    ...d,
+                    periods: [
+                      {
+                        id: "p1",
+                        name: "Lunch",
+                        colour: "blue",
+                        menuId: "lunch",
+                        staffMenuIds: [],
+                      },
+                    ],
+                  })),
                   menus: [{ id: "lunch", name: "Lunch", active: true, includes: [] }],
                 }
               : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
@@ -464,6 +476,21 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   expect(dialog()).toBeNull();
 });
 
+async function saveDinner(dialog: HTMLElementTagNameMap["period-dialog"]) {
+  const root = dialog.shadowRoot!;
+  for (const [field, value] of [
+    ["name", "Dinner"],
+    ["menuId", "lunch"],
+  ]) {
+    root
+      .querySelector("[name=" + field + "]")!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  }
+  await dialog.updateComplete;
+  root.querySelector<HTMLElement>("[data-test=save-period]")!.click();
+}
 it.each([true, false])(
   "opens Calendar after saving a period unless Details has a draft (dirty %s)",
   async (dirty) => {
@@ -481,19 +508,7 @@ it.each([true, false])(
     add()!.click();
     const dialog = () => list.shadowRoot!.querySelector("period-dialog");
     await expect.poll(dialog).not.toBeNull();
-    const root = dialog()!.shadowRoot!;
-    for (const [field, value] of [
-      ["name", "Dinner"],
-      ["menuId", "lunch"],
-    ]) {
-      root
-        .querySelector("[name=" + field + "]")!
-        .dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
-    }
-    await dialog()!.updateComplete;
-    root.querySelector<HTMLElement>("[data-test=save-period]")!.click();
+    await saveDinner(dialog()!);
     await expect
       .poll(() => create.mock.calls)
       .toEqual([["d1", expect.objectContaining({ name: "Dinner" })]]);
@@ -504,6 +519,36 @@ it.each([true, false])(
       );
     expect(dialog()).toBeNull();
     expect(app.leave.coordinator.isDirty()).toBe(dirty);
+  },
+);
+
+it.each(["new", "p1"])(
+  "returns to the list when period %s finishes saving on Details",
+  async (id) => {
+    const tab = "/venue-operations/department/d1/view/periods";
+    const { settings } = await mount(tab + "/period/" + id);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const save =
+      id === "new"
+        ? vi
+            .spyOn(app.api.openingHours, "createPeriod")
+            .mockReturnValue(pending.then(() => ({ id: "saved" })))
+        : vi.spyOn(app.api.openingHours, "updatePeriod").mockReturnValue(pending);
+    const list = settings.shadowRoot!.querySelector("periods-list")!;
+    const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+    await expect.poll(dialog).not.toBeNull();
+    await saveDinner(dialog()!);
+    await expect.poll(() => save.mock.calls.length).toBe(1);
+    await selectDepartmentTab(settings, "details");
+    finish();
+    await expect.poll(dialog).toBeNull();
+    expect(location.pathname).toBe("/venue-operations/department/d1");
+    await selectDepartmentTab(settings, "periods");
+    await expect.poll(() => location.pathname).toBe(tab);
+    expect(list.shadowRoot!.querySelector<HTMLElement>(".periods")!.hidden).toBe(false);
   },
 );
 

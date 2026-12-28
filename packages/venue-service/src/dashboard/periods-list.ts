@@ -112,7 +112,8 @@ export class PeriodsList extends LitElement {
     chooseDepartment: true,
     page: true,
     onClose: () => {
-      if (this.address === "new") this.navigate(null, true);
+      if (this.hiddenTab) this.showList();
+      else if (this.address === "new") this.navigate(null, true);
       else if (this.address) void this.closeSavedPeriod(this.address);
     },
     onCreated: (periodId, departmentId) => this.openSavedPeriod(periodId, departmentId),
@@ -152,7 +153,11 @@ export class PeriodsList extends LitElement {
   private periodHoursHref(seasonId: string, departmentId: string, periodId: string) {
     return `${seasonPainterPath({ seasonId, departmentId, paint: periodId })}?back=${this.back}`;
   }
+  private get hiddenTab() {
+    return this.departmentId !== undefined && this.url.read("view") !== "periods";
+  }
   private openSavedPeriod(periodId: string, departmentId: string) {
+    if (this.hiddenTab) return this.showList();
     const season = this.currentSeason();
     if (!season || (this.departmentId !== undefined && leaveCoordinatorFor(this)?.isDirty())) {
       this.navigate(null, true);
