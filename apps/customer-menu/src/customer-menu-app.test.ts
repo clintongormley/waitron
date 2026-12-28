@@ -3392,6 +3392,86 @@ function returnsOnOrder(main: ParentNode) {
     .map((row) => [row.label, row.value]);
 }
 
+it("merges returned collection dishes into the draft without replacing cuts or set courses", async () => {
+  const { main } = await twoMenus();
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  const customer = main.querySelector("customer-menu-page")!;
+  const choice = {
+    ...shareableDish,
+    variantId: null,
+    price: "0.00",
+    countsAsCourseId: "side",
+    productId: "peas",
+    menuItemId: "peas",
+    name: "Peas",
+  };
+  const course = { count: 2, courses: ["Side"], courseIds: ["side"], choices: [choice] };
+  customer.menu = {
+    ...customer.menu!,
+    members: [
+      ...customer.menu!.members,
+      {
+        ...setMenu,
+        setMenuId: "two",
+        lines: [
+          course,
+          { ...course, count: 1, choices: [{ ...choice, menuItemId: "cake", name: "Cake" }] },
+        ],
+      },
+      {
+        ...shareableDish,
+        name: "Ham",
+        menuItemId: "ham",
+        unit: "kg",
+        measure: { id: "mass", precision: 3, hardwareUnit: "kg" },
+      },
+      {
+        ...shareableDish,
+        counted: true,
+        name: "Soup",
+        menuItemId: "soup",
+        modifiers: [
+          {
+            kind: "options",
+            listId: "heat",
+            name: "Heat",
+            labels: ["Mild", "Hot"],
+            labelIds: ["a", "b"],
+            defaultLabelId: "a",
+          },
+        ],
+      },
+    ],
+  };
+  await customer.updateComplete;
+  const pick = (menuItemId: string) => ({ menuItemId, options: [], extras: [] });
+  const dish = (id: string, quantity: number) => ({ quantity, setMenuId: null, picks: [pick(id)] });
+  customer.showBasket([
+    dish("roast", 2),
+    dish("roast", 3),
+    dish("ham", 0.2),
+    dish("ham", 0.2),
+    { quantity: 1, setMenuId: "two", picks: [pick("peas"), pick("peas"), pick("cake")] },
+    {
+      quantity: 1,
+      setMenuId: null,
+      picks: [{ ...pick("soup"), options: [{ listId: "heat", labelId: "b" }] }],
+    },
+  ]);
+  await customer.updateComplete;
+  const rows = [...customer.shadowRoot!.querySelectorAll(".order-line")].map((row) =>
+    row.textContent!.replace(/\s+/g, " ").trim(),
+  );
+  expect(rows).toEqual([
+    "Roast pepper × 3 €19.50",
+    "Ham 200 g €1.30",
+    "Ham 200 g €1.30",
+    "Two courses × 1 Peas × 2, Cake × 1 €18.50",
+    "Soup × 1 Hot €6.50",
+  ]);
+  expect(customer.shadowRoot!.textContent).toContain("Some dishes are no longer available.");
+});
+
 function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:00Z") {
   atPath("/_order/o/private");
   onTestFinished(() => {

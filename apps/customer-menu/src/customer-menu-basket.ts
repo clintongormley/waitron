@@ -196,7 +196,84 @@ export function restoreBasket(
   return nextSet;
 }
 
-export function savedPicks(edit: DishEdit): Picks {
+type ReturnedPick = Pick<DishEdit, "menuItemId" | "options" | "extras"> & {
+  variantId?: string | null;
+};
+export type CollectionLines = {
+  quantity: number;
+  setMenuId: string | null;
+  picks: ReturnedPick[];
+}[];
+
+export function mergeCollection(
+  menu: PublicGuestMenu,
+  lines: CollectionLines,
+  counts: Map<string, DishEntry | SetSelection>,
+  nextSet: number,
+) {
+  let added = 0;
+  const max = menu.ordering!.maxQuantity;
+  for (const { quantity, setMenuId, picks } of lines) {
+    let entry: SavedEntry;
+    if (setMenuId) {
+      const set = findSet(menu.members, setMenuId);
+      if (
+        !set ||
+        [...counts.values()].filter(
+          (item) => item instanceof SetSelection && item.menu.setMenuId === setMenuId,
+        ).length >= max
+      )
+        continue;
+      const choices = picks.map((pick) => ({
+        menuItemId: pick.menuItemId,
+        variantId: pick.variantId ?? null,
+        answers: savedPicks(pick),
+      }));
+      const courses = set.lines.map((course) => choices.splice(0, course.count));
+      if (choices.length) continue;
+      entry = { set: setMenuId, picks: courses };
+    } else {
+      const pick = picks[0]!;
+      const dish = findGuestDish(menu.members, (item) => item.menuItemId === pick.menuItemId);
+      entry = {
+        offer: pick.menuItemId,
+        count: quantity,
+        picks: savedPicks(pick),
+        unitId: dish?.measure?.id,
+      };
+    }
+    const restored = new Map<string, DishEntry | SetSelection>();
+    restoreBasket(menu, [entry], restored, true);
+    for (const [id, item] of restored) {
+      if (item instanceof SetSelection) counts.set("set-" + ++nextSet, item);
+      else {
+        const count = item.count + (counts.get(id)?.count ?? 0);
+        if (!item.unitId && count > max) continue;
+        counts.set(id, { ...item, count });
+      }
+      added++;
+    }
+  }
+  return { nextSet, removed: added !== lines.length };
+}
+
+export function saveDraft(
+  key: string | undefined,
+  counts: Map<string, DishEntry | SetSelection>,
+  previousKey?: string,
+  menu?: PublicGuestMenu,
+) {
+  if (!key) return;
+  try {
+    if (!counts.size) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(savedEntries(counts, menu)));
+    if (previousKey) sessionStorage.removeItem(previousKey);
+  } catch {
+    // Browsers can deny storage.
+  }
+}
+
+export function savedPicks(edit: ReturnedPick): Picks {
   return {
     variant: edit.variantId ?? undefined,
     answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),

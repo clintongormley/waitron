@@ -2,6 +2,9 @@ import { dishChange, orderBar, type More, type MoreEdit } from "./guest-dish-mor
 import { cutLabel, basketDraft, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
+  mergeCollection,
+  saveDraft,
+  type CollectionLines,
   lineFor,
   currentLine,
   dishPrompt,
@@ -231,20 +234,19 @@ export class GuestBasket {
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 
+  restoreCollection(menu: PublicGuestMenu, lines: CollectionLines) {
+    ({ nextSet: this.#nextSet, removed: this.#removed } = mergeCollection(
+      menu,
+      lines,
+      this.#counts,
+      this.#nextSet,
+    ));
+    this.#save();
+  }
   #save(previousKey?: string) {
     this.#lost = [];
     this.#check = undefined;
-    if (!this.storageKey) return;
-    try {
-      if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
-      else {
-        const entries = savedEntries(this.#counts, this.#payMenu);
-        sessionStorage.setItem(this.storageKey, JSON.stringify(entries));
-      }
-      if (previousKey) sessionStorage.removeItem(previousKey);
-    } catch {
-      // Browsers can deny storage.
-    }
+    saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
   }
 
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {

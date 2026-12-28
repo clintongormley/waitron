@@ -295,10 +295,11 @@ export class CustomerMenuPage extends LitElement {
   get sendingCollection() {
     return this.#basket?.sending ?? false;
   }
-  showBasket(response?: Response | string) {
+  showBasket(response?: Response | string | import("./customer-menu-basket.js").CollectionLines) {
     if (!this.#basket || (this.orderState !== "open" && !this.#basket.returnRow)) return;
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
-    if (response) applyRefusal(this, this.#basket, response, text);
+    if (Array.isArray(response)) this.#basket.restoreCollection(this.menu!, response);
+    else if (response) applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 
