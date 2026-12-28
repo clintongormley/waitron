@@ -6,11 +6,10 @@ import { UrlStateController } from "@waitron/ui";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import { parentLink } from "@waitron/ui/src/parent-link.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { VenueServiceApi } from "./client.js";
-import { DepartmentPage } from "./department-page.js";
+import { DepartmentPage, departmentHeading } from "./department-page.js";
 import { resolveDepartmentTab, venueReadPanel } from "./venue-departments-shell.js";
 import { t } from "./strings.js";
 
@@ -125,12 +124,9 @@ export class DepartmentViewer extends LitElement {
     const floor = tables && this.#url.read("view") === "floor-plans";
     const items = [{ key: "periods", label: t("period.title") }];
     if (tables) items.push({ key: "floor-plans", label: t("floor_plans.title") });
-    const label = t("nav.departments_zones");
     return keyed(
       id,
-      html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.#show(null, null) })}
-        <h1>${name}</h1>
-        ${notice}
+      html`${departmentHeading(name, () => void this.#show(null, null))} ${notice}
         <wt-tabs
           sticky
           label=${t("venue.department")}

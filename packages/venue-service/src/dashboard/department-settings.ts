@@ -1,3 +1,4 @@
+import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
 import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 import "./periods-list.js";
@@ -24,7 +25,6 @@ import {
   leftToBrowser,
   saveActionState,
   submitOnEnter,
-  parseDecimalInput,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -78,24 +78,6 @@ type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin"> &
     /** The field's text; `""` is none. */
     estimatedMargin: string;
   };
-/** The route's form of a typed margin: `null` for none, `undefined` when it is not a percentage
- * from 0 to 100 with at most two decimals. */
-function marginInput(text: string): string | null | undefined {
-  const value = text.trim();
-  if (value === "") return null;
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(parseDecimalInput(value) ?? "");
-  if (!match) return undefined;
-  const whole = String(Number(match[1]));
-  if (Number(whole) > 100 || (Number(whole) === 100 && Number(match[2] ?? 0) > 0)) return undefined;
-  return match[2] === undefined ? whole : `${whole}.${match[2]}`;
-}
-const sameMargin = (a: string, b: string) => {
-  const left = marginInput(a),
-    right = marginInput(b);
-  return left === undefined || right === undefined
-    ? a.trim() === b.trim()
-    : (left === null ? null : Number(left)) === (right === null ? null : Number(right));
-};
 const POLICY_FIELDS = ["orderStart", "paidWhen", "collectionNumber"] as const;
 const DINING_FIELDS = ["dining", "diningStartsAs"] as const;
 const SERVICE_FIELDS = [...POLICY_FIELDS, ...DINING_FIELDS] as const;

@@ -8,6 +8,12 @@ import { parentLink, parentLinkStyles } from "@waitron/ui/src/parent-link.js";
 import "./department-settings.js";
 import { type DepartmentTab, type ReceiptEditorPanel } from "./department-settings.js";
 
+export function departmentHeading(name: string, back: () => void) {
+  const label = t("nav.departments_zones");
+  return html`${parentLink({ href: "/venue-operations", label, landmark: label, back })}
+    <h1>${name}</h1>`;
+}
+
 @customElement("department-page")
 export class DepartmentPage extends LitElement {
   static override styles = [
@@ -109,11 +115,9 @@ export class DepartmentPage extends LitElement {
       (row) => row.id === this.departmentId && row.active,
     );
     if (!department || this.dismissed) return nothing;
-    const label = t("nav.departments_zones");
     return keyed(
       department.id,
-      html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.leave("navigation") })}
-        <h1>${department.name}</h1>
+      html`${departmentHeading(department.name, () => void this.leave("navigation"))}
         <div class="body">
           <department-settings
             .externalActions=${true}
