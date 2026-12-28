@@ -410,7 +410,6 @@ describe("kept files", () => {
       "apps/server/src/aeat.preprod.test.ts",
       "apps/server/src/alerts-api.full-disk.test.ts",
       "apps/server/src/alerts-api.test.ts",
-      "apps/server/src/alerts.brake-probe.test.ts",
       "apps/server/src/alerts.test.ts",
       "apps/server/src/archive-read-budget.test.ts",
       "apps/server/src/attendance-email.test.ts",

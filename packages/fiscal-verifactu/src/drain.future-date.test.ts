@@ -1,14 +1,12 @@
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import type { VerifactuClient } from "@waitron/verifactu";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { appendPendingAlta, openSendingGate, seedPendingEnvios } from "../test/drain-fixtures.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
-import { BRAKE_PROBE_INTERVAL_MS, DEFAULT_SKIP_RETRY_MS, drain, type DrainDeps } from "./drain.js";
-import { fiscalSubmissionSource } from "./submission-alerts.js";
+import { BACKOFF_MAX_MS, DEFAULT_SKIP_RETRY_MS, drain, type DrainDeps } from "./drain.js";
 
 // AEAT's 1112 refuses a record dated in the future. A run of them starts no hold, so correctly
 // dated records behind it keep filing (A1420, D11); a run of any other code still holds.
@@ -38,14 +36,6 @@ async function envioOf(id: string) {
     sql`select estado, intentos from verifactu_submissions where registro_id = ${id}`,
   );
   return rows[0]!;
-}
-
-async function refusalsRepeated(now: Date) {
-  return withTransaction(suite.db, async (tx) =>
-    (await fiscalSubmissionSource.read({ tx, now })).filter(
-      (alert) => alert.code === "fiscal.refusals_repeated",
-    ),
-  );
 }
 
 async function casesAndIncidents() {
@@ -80,22 +70,11 @@ describe("drain — a run of future-date refusals (1112)", () => {
 
     expect(result.recordsSubmitted).toBe(1);
     expect(await envioOf(fourth)).toEqual({ estado: "aceptado", intentos: 1 });
-    expect(await refusalsRepeated(at(10_000))).toEqual([]);
     const refused = [...seeded.registroIds].sort();
     expect(await casesAndIncidents()).toEqual({
       cases: refused.map((registro_id) => ({ registro_id, cause: "fiscal.registro_rechazado" })),
       incidentRecords: refused,
     });
-  });
-
-  it("holds the record after three refusals of any other code, and alerts (control)", async () => {
-    const { fourth, result } = await runThenFourth(1100);
-
-    expect(result.recordsSubmitted).toBe(0);
-    expect((await envioOf(fourth)).estado).toBe("detenido");
-    expect((await refusalsRepeated(at(10_000))).map((alert) => alert.code)).toEqual([
-      "fiscal.refusals_repeated",
-    ]);
   });
 
   it("sends each later future-dated record once, and sends none of them again an hour on", async () => {
@@ -108,41 +87,12 @@ describe("drain — a run of future-date refusals (1112)", () => {
     }
 
     const sent = await drainAt(fake.client(), at(20_000));
-    const hourOn = await drainAt(fake.client(), at(20_000 + BRAKE_PROBE_INTERVAL_MS + 1));
+    const hourOn = await drainAt(fake.client(), at(20_000 + BACKOFF_MAX_MS + 1));
 
     expect(sent.recordsSubmitted).toBe(2);
     expect(hourOn.recordsSubmitted).toBe(0);
     for (const id of [...seeded.registroIds, ...later]) {
       expect(await envioOf(id)).toEqual({ estado: "rechazado", intentos: 1 });
     }
-  });
-
-  it("still retries hourly and releases a chain held behind future-date refusals before the change", async () => {
-    const fake = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    for (const key of seeded.facturaKeys) fake.reject(key, FUTURE_DATE, "Rechazo");
-    await drainAt(fake.client(), FIRST_SEND);
-    // The fourth as the claim hold left it before 1112 was exempt: claimed once, then held.
-    const fourth = (await appendPendingAlta(suite.db, seeded, 4)).registroId;
-    await withTransaction(suite.db, async (tx) => {
-      await tx.execute(sql`
-        update verifactu_submissions set estado = 'detenido', incidencia = true, intentos = 1,
-          enviado_en = ${at(10_000).toISOString()}
-        where registro_id = ${fourth}
-      `);
-    });
-    const fifth = (await appendPendingAlta(suite.db, seeded, 5)).registroId;
-
-    const beforeRelease = await drainAt(fake.client(), at(20_000));
-
-    expect(beforeRelease.recordsSubmitted).toBe(0);
-    expect((await envioOf(fifth)).estado).toBe("detenido");
-
-    const probe = await drainAt(fake.client(), at(10_000 + BRAKE_PROBE_INTERVAL_MS + 1));
-    const released = await drainAt(fake.client(), at(20_000 + BRAKE_PROBE_INTERVAL_MS));
-
-    expect(probe.recordsSubmitted + released.recordsSubmitted).toBe(2);
-    expect(await envioOf(fourth)).toEqual({ estado: "aceptado", intentos: 2 });
-    expect((await envioOf(fifth)).estado).toBe("aceptado");
   });
 });

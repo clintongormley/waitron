@@ -82,7 +82,7 @@ const AFTER_FAILED_SEND: readonly EnvioSeed[] = [
   { estado: "pendiente", incidencia: true },
   { estado: "pendiente" },
   { estado: "enviando" },
-  { estado: "detenido", incidencia: true },
+  { estado: "pendiente", incidencia: true },
   { estado: "retenido", incidencia: true },
 ];
 
@@ -299,7 +299,7 @@ it("counts unsent records across chains and corrections before any incident", as
     "aceptado",
     "aceptado_con_errores",
     "rechazado",
-    "detenido",
+    "pendiente",
     "retenido",
   ];
   for (const [index, id] of [...seeded.registroIds, correction, other.registroId].entries()) {

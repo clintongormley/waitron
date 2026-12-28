@@ -30,13 +30,6 @@ const SUBMISSION_DELAYED_WORDS = {
     "Rexistros fiscais pendentes de enviar á Axencia Tributaria desde hai {hours} horas: {count}. Se a espera continúa, comproba que o certificado fiscal segue sendo válido.",
 };
 
-const SUBMISSION_STOPPED_WORDS = {
-  en: "{count} fiscal record(s) have stopped submitting and need attention.",
-  es: "{count} registro(s) fiscal(es) han detenido su envío y requieren atención.",
-  "eu-ES": "Zerga-erregistroen bidalketa eten da. Arreta behar duten erregistroak: {count}.",
-  "gl-ES": "Detívose o envío de rexistros fiscais. Rexistros que precisan atención: {count}.",
-};
-
 type Words = {
   readonly en: string;
   readonly es: string;
@@ -1103,16 +1096,16 @@ export const ALERT_MESSAGES: Readonly<
       "El rellotge d’este servidor ha anat arrere: l’hora ha canviat {wallClockDeltaSeconds} segons. Comprova’n la data i l’hora.",
   },
   "fiscal.registro_rechazado": {
-    en: "The tax agency (AEAT) rejected an invoice record: {mensaje} (code {codigo}). The record and AEAT's answer are on Fiscal filing. Waitron keeps sending later records unless AEAT refuses several in a row with the same code, other than a date in the future.",
-    es: "La AEAT ha rechazado un registro de facturación: {mensaje} (código {codigo}). El registro y la respuesta de la AEAT están en Remisión a la AEAT. Waitron sigue enviando los registros posteriores salvo que la AEAT rechace varios seguidos con el mismo código, que no sea por una fecha futura.",
+    en: "The tax agency (AEAT) rejected an invoice record: {mensaje} (code {codigo}). The record and AEAT's answer are on Fiscal filing. Waitron keeps sending later records.",
+    es: "La AEAT ha rechazado un registro de facturación: {mensaje} (código {codigo}). El registro y la respuesta de la AEAT están en Remisión a la AEAT. Waitron sigue enviando los registros posteriores.",
     "ca-ES":
-      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT són a «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutgi uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
+      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT són a «Enviament fiscal». Waitron continua enviant els registres posteriors.",
     "ca-ES-valencia":
-      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT estan en «Enviament fiscal». Waitron continua enviant els registres posteriors, tret que l’AEAT en rebutge uns quants de seguits amb el mateix codi per un motiu diferent d’una data futura.",
+      "L’Agència Tributària (AEAT) ha rebutjat un registre de facturació: {mensaje} (codi {codigo}). El registre i la resposta de l’AEAT estan en «Enviament fiscal». Waitron continua enviant els registres posteriors.",
     "eu-ES":
-      "Zerga Agentziak (AEAT) fakturazio-erregistro bat baztertu du: {mensaje} ({codigo} kodea). Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude. Waitronek hurrengo erregistroak bidaltzen jarraituko du, salbu eta AEATk hainbat jarraian kode berarekin baztertzen baditu. Etorkizuneko daten kasuan bidalketak ez dira eteten.",
+      "Zerga Agentziak (AEAT) fakturazio-erregistro bat baztertu du: {mensaje} ({codigo} kodea). Erregistroa eta AEATren erantzuna «AEATri bidaltzea» orrian daude. Waitronek hurrengo erregistroak bidaltzen jarraituko du.",
     "gl-ES":
-      "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores, agás se a AEAT rexeita varios seguidos co mesmo código por un motivo distinto dunha data futura.",
+      "A Axencia Tributaria (AEAT) rexeitou un rexistro de facturación: {mensaje} (código {codigo}). O rexistro e a resposta están en «Envío á AEAT». Waitron segue a enviar os rexistros posteriores.",
   },
   "fiscal.correction_issued_again": {
     en: "The tax agency (AEAT) refused correction {number} because its date was in the future. Waitron issued it again as {newNumber}.",
@@ -1342,17 +1335,6 @@ export const ALERT_MESSAGES: Readonly<
       },
     },
   },
-  "fiscal.submission_stopped": {
-    ...SUBMISSION_STOPPED_WORDS,
-    "ca-ES": "S’ha aturat l’enviament de {count} registres fiscals que necessiten atenció.",
-    "ca-ES-valencia": "S’ha parat l’enviament de {count} registres fiscals que necessiten atenció.",
-    one: {
-      param: "count",
-      ...SUBMISSION_STOPPED_WORDS,
-      "ca-ES": "S’ha aturat l’enviament de {count} registre fiscal que necessita atenció.",
-      "ca-ES-valencia": "S’ha parat l’enviament de {count} registre fiscal que necessita atenció.",
-    },
-  },
   "fiscal.filing_cases_open": {
     en: "{count} fiscal records need someone to decide what to do. They are on Fiscal filing, with any answer from AEAT.",
     es: "{count} registros fiscales necesitan que alguien decida qué hacer. Están en Remisión a la AEAT, con la respuesta de la AEAT si la hay.",
@@ -1377,18 +1359,6 @@ export const ALERT_MESSAGES: Readonly<
       "ca-ES-valencia":
         "1 registre fiscal necessita una decisió. Està en «Enviament fiscal», amb la resposta de l’AEAT si n’hi ha.",
     },
-  },
-  "fiscal.refusals_repeated": {
-    en: "AEAT rejected {count} fiscal records in a row with code {codigo}. Waitron retries the first eligible stopped record hourly. An accept or a different refusal can restart sending. The records and AEAT's answers are on Fiscal filing.",
-    es: "La AEAT ha rechazado {count} registros fiscales seguidos con el código {codigo}. Waitron reintenta cada hora el primer registro detenido que puede enviar. Una aceptación o un rechazo distinto puede reanudar el envío. Los registros y las respuestas de la AEAT están en Remisión a la AEAT.",
-    "ca-ES":
-      "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT són a «Enviament fiscal».",
-    "ca-ES-valencia":
-      "L’AEAT ha rebutjat {count} registres fiscals seguits amb el codi {codigo}. Waitron torna a intentar enviar cada hora el primer registre retingut que es pot enviar. Una acceptació o un rebuig diferent pot reprendre l’enviament. Els registres i les respostes de l’AEAT estan en «Enviament fiscal».",
-    "eu-ES":
-      "AEATk {count} zerga-erregistro baztertu ditu jarraian {codigo} kodearekin. Waitron orduro saiatzen da berriz bidal daitekeen lehen erregistro geldia bidaltzen. Onarpen batek edo bestelako uko batek bidalketa berrabiaraz dezake. Erregistroak eta AEATren erantzunak «AEATri bidaltzea» orrian daude.",
-    "gl-ES":
-      "A AEAT rexeitou {count} rexistros fiscais seguidos co código {codigo}. Waitron tenta enviar cada hora o primeiro rexistro retido que se pode enviar. Unha aceptación ou un rexeitamento distinto pode retomar o envío. Os rexistros e as respostas están en «Envío á AEAT».",
   },
   "fiscal.awaiting_certificate": {
     en: "Fiscal records are waiting because no AEAT certificate is installed. Install it in Venue settings.",

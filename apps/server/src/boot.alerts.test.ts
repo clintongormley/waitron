@@ -13,7 +13,10 @@ import { hashDeviceToken } from "@waitron/identity";
 import { cardReaders } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
-import { seedWaitingRecords, stopRecord } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  seedWaitingRecords,
+  refuseWithCase,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { Alert } from "@waitron/module";
 import {
@@ -279,7 +282,7 @@ describe("the running server's undelivered invoice alert", () => {
 });
 
 describe("the running server's fiscal alerts on a box that never sends records", () => {
-  it("leaves out the delayed alert and keeps the stopped one", async () => {
+  it("leaves out the delayed alert and keeps the open case's", async () => {
     const venue = await setupVenue(suite.db);
     beforeServerStarts();
     const [issuer] = await suite.db.select({ taxId: taxpayer.taxId }).from(taxpayer);
@@ -288,11 +291,11 @@ describe("the running server's fiscal alerts on a box that never sends records",
       identity: { nodeId: venue.cfg.nodeId, taxId: issuer!.taxId },
       environment: "preproduction",
     });
-    await stopRecord(suite.db, recordIds[1]!);
+    await refuseWithCase(suite.db, recordIds[1]!);
 
     await withServer(venue, async (base) => {
       expect((await alertsIn(base, venue, "fiscal")).map((alert) => alert.code)).toEqual([
-        "fiscal.submission_stopped",
+        "fiscal.filing_cases_open",
       ]);
     });
   });

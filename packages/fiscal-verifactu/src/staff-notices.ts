@@ -32,7 +32,7 @@ async function unsentSummary(tx: Transaction) {
            min(r.fecha_hora_huso_gen_registro) as since
     from verifactu_submissions e
     join verifactu_records r on r.id = e.registro_id
-    where e.estado in ('pendiente', 'enviando', 'detenido', 'retenido')
+    where e.estado in ('pendiente', 'enviando', 'retenido')
   `);
   return rows[0]!;
 }

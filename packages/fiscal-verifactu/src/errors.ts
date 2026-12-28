@@ -417,27 +417,14 @@ declare module "@waitron/shared" {
     "fiscal.submission_delayed": { count: number; hours: number; faulted?: true; codigo?: string };
 
     /**
-     * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` records have stopped
-     * submitting (`verifactu_submissions.estado = detenido`).
-     */
-    "fiscal.submission_stopped": { count: number };
-
-    /**
-     * The same ongoing check: `count` filing cases (./filing-cases.ts) have no resolution yet. Never
-     * thrown.
+     * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` filing cases
+     * (./filing-cases.ts) have no resolution yet.
      */
     "fiscal.filing_cases_open": {
       count: number;
       registroId?: string;
       openCaseRecordIds?: string[];
     };
-
-    /**
-     * The same ongoing check, one per chain: AEAT refused `count` records of the chain in a row
-     * with the code `codigo`, and the chain's next records are held (./drain.ts,
-     * `SAME_CODE_REFUSAL_LIMIT`). Never thrown.
-     */
-    "fiscal.refusals_repeated": { codigo: string; count: number };
 
     /**
      * An ongoing-alert code from ./certificate-alerts.ts, never thrown: the node's AEAT certificate

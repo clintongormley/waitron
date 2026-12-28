@@ -16,12 +16,10 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import {
   consultaNames,
   appendCancellation,
-  appendCorrection,
   appendPendingAlta,
   collideAtAeat,
   seedIndependentChain,
   seedPendingEnvios,
-  seedPinnedChain,
   seedSecondChain,
   type SeededDrain,
 } from "../test/drain-fixtures.js";
@@ -31,7 +29,6 @@ import { markCertificateRefused } from "./certificate-refusal.js";
 import { DEFAULT_SKIP_RETRY_MS, backoffMs, drain, type DrainDeps } from "./drain.js";
 import { heldRecords, listFilingCases, recordCaseEvent } from "./filing-cases.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
-import { fiscalSubmissionSource } from "./submission-alerts.js";
 import "./errors.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -185,261 +182,12 @@ describe("drain — a lone rejection is kept and does not hold its chain", () =>
   });
 });
 
-describe("drain — a run of refusals with one code stops its chain", () => {
-  const minutesAfterFirst = (minutes: number) => new Date(FIRST.getTime() + minutes * 60_000);
-  const REFUSED = "fiscal.registro_rechazado";
-
-  /** Seeds one record per entry and files them in one envío: a number is the code AEAT refuses
-   * that record with, `null` lets it be accepted. */
-  async function fileOneEnvio(
-    aeat: ReturnType<typeof fakeAeat>,
-    codes: (number | null)[],
-    client: VerifactuClient = aeat.client(),
-  ) {
-    const seeded = await seedPendingEnvios(suite.db, { count: codes.length });
-    codes.forEach((code, index) => {
-      if (code !== null) aeat.reject(seeded.facturaKeys[index]!, code, `Rechazo ${code}`);
-    });
-    await drain(deps(client), FIRST);
-    return seeded;
-  }
-
+describe("drain — records behind three refusals with one code, one of them unanswered", () => {
   async function estados(ids: string[]): Promise<string[]> {
     return Promise.all(ids.map(async (id) => (await envioOf(id)).estado));
   }
 
-  it("holds the next record, unsent, after three refusals with one code in one envío", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100]);
-    expect(await estados(seeded.registroIds)).toEqual(["rechazado", "rechazado", "rechazado"]);
-    const next = await appendPendingAlta(suite.db, seeded, 4);
-    const wire = recording(aeat.client());
-
-    const result = await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([]);
-    expect(aeat.stored().some((s) => s.refExterna === next.registroId)).toBe(false);
-    expect(await envioOf(next.registroId)).toMatchObject({
-      estado: "detenido",
-      csv: null,
-      incidencia: true,
-    });
-    expect(result.recordsHalted).toBe(1);
-    expect(result.recordsSubmitted).toBe(0);
-    expect(await cases()).toHaveLength(3);
-    expect(await incidentCodes()).toEqual([REFUSED, REFUSED, REFUSED]);
-  });
-
-  it("holds the next record after three same-code refusals made one per envío", async () => {
-    const aeat = fakeAeat();
-    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
-    aeat.reject(seeded.facturaKeys[0]!, 1100, "Rechazo 1100");
-    await drain(deps(aeat.client()), FIRST);
-    const wire = recording(aeat.client());
-    const second = await appendPendingAlta(suite.db, seeded, 2);
-    aeat.reject(second.facturaKey, 1100, "Rechazo 1100");
-    await drain(deps(wire.client), minutesAfterFirst(1));
-    const third = await appendPendingAlta(suite.db, seeded, 3);
-    aeat.reject(third.facturaKey, 1100, "Rechazo 1100");
-    await drain(deps(wire.client), minutesAfterFirst(2));
-    expect(wire.sent).toEqual([[second.registroId], [third.registroId]]);
-    const fourth = await appendPendingAlta(suite.db, seeded, 4);
-
-    const result = await drain(deps(wire.client), minutesAfterFirst(3));
-
-    expect(wire.sent).toHaveLength(2);
-    expect(await envioOf(fourth.registroId)).toMatchObject({
-      estado: "detenido",
-      incidencia: true,
-    });
-    expect(result.recordsHalted).toBe(1);
-  });
-
-  it("holds two records appended after the run in one pass, sending neither", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100]);
-    const fourth = await appendPendingAlta(suite.db, seeded, 4);
-    const fifth = await appendPendingAlta(suite.db, seeded, 5);
-    const wire = recording(aeat.client());
-
-    const result = await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([]);
-    expect(await estados([fourth.registroId, fifth.registroId])).toEqual(["detenido", "detenido"]);
-    expect(result.recordsHalted).toBe(2);
-    expect(await cases()).toHaveLength(3);
-  });
-
-  it("names the case of the run's last refusal for the record the run holds and the one held behind it", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100]);
-    const fourth = await appendPendingAlta(suite.db, seeded, 4);
-    const fifth = await appendPendingAlta(suite.db, seeded, 5);
-    await drain(deps(aeat.client()), SECOND);
-    const lastRefusal = (await cases()).find((c) => c.registroId === seeded.registroIds[2]);
-
-    const held = await withTransaction(suite.db, (tx) => heldRecords(tx));
-
-    expect(held).toEqual([
-      { registroId: fourth.registroId, caseRegistroId: lastRefusal!.registroId },
-      { registroId: fifth.registroId, caseRegistroId: lastRefusal!.registroId },
-    ]);
-  });
-
-  it("holds the next record after a same-code run whose positions on the chain have gaps", async () => {
-    const aeat = fakeAeat();
-    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
-    const fifth = await appendPendingAlta(suite.db, seeded, 5);
-    const ninth = await appendPendingAlta(suite.db, seeded, 9);
-    for (const key of [seeded.facturaKeys[0]!, fifth.facturaKey, ninth.facturaKey]) {
-      aeat.reject(key, 1100, "Rechazo 1100");
-    }
-    await drain(deps(aeat.client()), FIRST);
-    expect(await estados([seeded.registroIds[0]!, fifth.registroId, ninth.registroId])).toEqual([
-      "rechazado",
-      "rechazado",
-      "rechazado",
-    ]);
-    const next = await appendPendingAlta(suite.db, seeded, 13);
-    const wire = recording(aeat.client());
-
-    await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([]);
-    expect((await envioOf(next.registroId)).estado).toBe("detenido");
-  });
-
-  it("keeps another chain sending, even at a later position, while one chain is held", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100]);
-    // On the run's node, so only the chain separates this record from the run below it.
-    const other = await seedPendingEnvios(suite.db, {
-      count: 1,
-      identity: { nodeId: seeded.nodeId, nif: seeded.nif },
-    });
-    expect(other.sifId).not.toBe(seeded.sifId);
-    const held = await appendPendingAlta(suite.db, seeded, 1_000_000);
-    const wire = recording(aeat.client());
-
-    await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([other.registroIds]);
-    expect((await envioOf(other.registroIds[0]!)).estado).toBe("aceptado");
-    expect((await envioOf(held.registroId)).estado).toBe("detenido");
-  });
-
-  it("sends the first record of a new chain on the same node after the old chain's run", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100]);
-    const newChain = await seedPendingEnvios(suite.db, {
-      count: 1,
-      identity: { nodeId: seeded.nodeId, nif: seeded.nif },
-    });
-    expect(newChain.sifId).not.toBe(seeded.sifId);
-    const wire = recording(aeat.client());
-
-    await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([newChain.registroIds]);
-  });
-
-  it("lets every record of the run's own envío keep its own outcome, and an accept there lets the next record go", async () => {
-    const aeat = fakeAeat();
-    const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100, null]);
-    const accepted = seeded.registroIds[3]!;
-    expect(await envioOf(accepted)).toMatchObject({ estado: "aceptado", csv: expect.any(String) });
-    const next = await appendPendingAlta(suite.db, seeded, 5);
-    const wire = recording(aeat.client());
-
-    await drain(deps(wire.client), SECOND);
-
-    expect(wire.sent).toEqual([[next.registroId]]);
-  });
-
-  describe("controls: the next record is sent", () => {
-    async function sendsNext(seeded: SeededDrain, aeat: ReturnType<typeof fakeAeat>) {
-      const next = await appendPendingAlta(suite.db, seeded, seeded.registroIds.length + 1);
-      const wire = recording(aeat.client());
-      const result = await drain(deps(wire.client), SECOND);
-      expect(wire.sent).toEqual([[next.registroId]]);
-      expect(result.recordsHalted).toBe(0);
-    }
-
-    it("after a run of two refusals with one code", async () => {
-      const aeat = fakeAeat();
-      const seeded = await fileOneEnvio(aeat, [1100, 1100]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after three refusals whose oldest carries a different code", async () => {
-      const aeat = fakeAeat();
-      const seeded = await fileOneEnvio(aeat, [1101, 1100, 1100]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after three same-code refusals with an accept among the last three records", async () => {
-      const aeat = fakeAeat();
-      const seeded = await fileOneEnvio(aeat, [1100, 1100, null, 1100]);
-      expect(await estados(seeded.registroIds)).toEqual([
-        "rechazado",
-        "rechazado",
-        "aceptado",
-        "rechazado",
-      ]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after three refusals whose lines carry no code", async () => {
-      const aeat = fakeAeat();
-      const noCode = rewritingLines(aeat.client(), (linea) => ({
-        ...linea,
-        CodigoErrorRegistro: undefined,
-      }));
-      const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100], noCode);
-      expect(await estados(seeded.registroIds)).toEqual(["rechazado", "rechazado", "rechazado"]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after three same-code refusals, one of whose lines carries no code", async () => {
-      const aeat = fakeAeat();
-      let lines = 0;
-      const middleWithoutCode = rewritingLines(aeat.client(), (linea) =>
-        (lines += 1) === 2 ? { ...linea, CodigoErrorRegistro: undefined } : linea,
-      );
-      const seeded = await fileOneEnvio(aeat, [1100, 1100, 1100], middleWithoutCode);
-      expect(await estados(seeded.registroIds)).toEqual(["rechazado", "rechazado", "rechazado"]);
-      const { rows } = await suite.db.execute<{ codigo_error: string | null }>(sql`
-        select e.codigo_error from verifactu_submissions e join verifactu_records r on r.id = e.registro_id
-        order by r.secuencia
-      `);
-      expect(rows.map((row) => row.codigo_error)).toEqual(["1100", null, "1100"]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after three accepted records that carry one error code", async () => {
-      const aeat = fakeAeat();
-      const seeded = await fileOneEnvio(aeat, [null, null, null]);
-      // No accept the drain writes keeps a code; set one directly, so only the records' state
-      // separates them from a run of refusals.
-      await suite.db.execute(sql`
-        update verifactu_submissions set codigo_error = '1100' where registro_id in ${seeded.registroIds}
-      `);
-      expect(await estados(seeded.registroIds)).toEqual(["aceptado", "aceptado", "aceptado"]);
-      await sendsNext(seeded, aeat);
-    });
-
-    it("after two same-code refusals either side of an accepted record that carries that code", async () => {
-      const aeat = fakeAeat();
-      const seeded = await fileOneEnvio(aeat, [1100, null, 1100]);
-      await suite.db.execute(sql`
-        update verifactu_submissions set codigo_error = '1100' where registro_id = ${seeded.registroIds[1]!}
-      `);
-      expect(await estados(seeded.registroIds)).toEqual(["rechazado", "aceptado", "rechazado"]);
-      await sendsNext(seeded, aeat);
-    });
-  });
-
-  describe("a record already sent to AEAT is never held by the run", () => {
+  describe("a record with no readable answer", () => {
     it("sends again, at its retry, a record whose line in the run's envío was unreadable", async () => {
       const aeat = fakeAeat();
       const seeded = await seedPendingEnvios(suite.db, { count: 5 });
@@ -486,7 +234,7 @@ describe("drain — a run of refusals with one code stops its chain", () => {
     });
   });
 
-  describe("a record still awaiting its answer breaks the run for the records after it", () => {
+  describe("the records after a record still awaiting its answer", () => {
     /** One envío of four, the first three refused with 1100 and the fourth's answer unknown in
      * the way `answerLost` makes it; then two records appended behind it. Every one is refused
      * with 1100 whenever it reaches AEAT. */
@@ -505,11 +253,11 @@ describe("drain — a run of refusals with one code stops its chain", () => {
         aeat.reject(record.facturaKey, 1100, "Rechazo 1100");
         appended.push(record.registroId);
       }
-      return { aeat, seeded, real, fourth, appended };
+      return { real, fourth, appended };
     }
 
-    it("sends the records appended after an unreadable answer together with its retry, and holds the next record once all three are refused", async () => {
-      const { seeded, real, fourth, appended } = await runThenUnanswered((client, id) =>
+    it("sends the records appended after an unreadable answer together with its retry", async () => {
+      const { real, fourth, appended } = await runThenUnanswered((client, id) =>
         rewritingLines(client, (linea) =>
           linea.RefExterna === id ? { ...linea, EstadoRegistro: undefined } : linea,
         ),
@@ -523,16 +271,6 @@ describe("drain — a run of refusals with one code stops its chain", () => {
       expect(wire.sent).toEqual([[fourth, ...appended]]);
       expect(result.recordsHalted).toBe(3);
       expect(await estados([fourth, ...appended])).toEqual(["rechazado", "rechazado", "rechazado"]);
-
-      const seventh = await appendPendingAlta(suite.db, seeded, 7);
-      const afterRetry = await drain(deps(wire.client), new Date(retry.getTime() + 60_000));
-
-      expect(wire.sent).toHaveLength(1);
-      expect(await envioOf(seventh.registroId)).toMatchObject({
-        estado: "detenido",
-        incidencia: true,
-      });
-      expect(afterRetry.recordsHalted).toBe(1);
     });
 
     it("sends the records appended after an answer whose line carries another reference together with its retry", async () => {
@@ -834,11 +572,6 @@ describe("drain — the records around a conflict", () => {
       csv,
     });
     expect(await incidentCodes()).toEqual(["fiscal.huella_divergente"]);
-
-    const alerts = await withTransaction(suite.db, (tx) =>
-      fiscalSubmissionSource.read({ tx, now: SECOND }),
-    );
-    expect(alerts.find((a) => a.code === "fiscal.submission_stopped")).toBeUndefined();
   });
 
   it("Route A: an annulled duplicate of a sale opens a fiscal.duplicado_anulado case, a same-reply successor keeps its own line, and a later record is sent", async () => {
@@ -1010,92 +743,6 @@ describe("drain — a cancellation on another chain", () => {
     expect(await incidentCodes()).toEqual([
       "fiscal.anulacion_retenida",
       "fiscal.registro_rechazado",
-    ]);
-  });
-});
-
-describe("heldRecords — a cancellation held by a run of refusals", () => {
-  const THIRD = new Date("2026-07-21T00:02:00Z");
-  const caseOf = async (registroId: string) =>
-    (await cases()).find((c) => c.registroId === registroId)!.registroId;
-
-  it("a halted cancellation on another chain names the run that holds it", async () => {
-    // An absent-original cancellation (SinRegistroPrevio=S) is never set aside, so it is claimed
-    // once its original is refused, and a run of refusals on its own chain holds it. That chain's
-    // id sorts before the original's.
-    const aeat = fakeAeat();
-    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
-    const other = await seedPinnedChain(suite.db, seeded, {
-      sifId: "00000000-0000-4000-8000-000000000001",
-      firstSecuencia: 10,
-      rows: [1, 2, 3].map(() => ({
-        nombreRazonEmisor: "Waitron SL",
-        generadoEn: "2026-07-20T19:20:30+01:00",
-      })),
-    });
-    for (const key of other.chain.facturaKeys) aeat.reject(key, 1100, "Campo obligatorio ausente");
-    const original = await appendPendingAlta(suite.db, seeded, 2);
-    aeat.reject(original.facturaKey, 1100, "Campo obligatorio ausente");
-    await drain(deps(aeat.client()), FIRST);
-    expect(await envioOf(original.registroId)).toMatchObject({ estado: "rechazado" });
-    const cancellation = await appendCancellation(suite.db, original.registroId, 13, {
-      sinRegistroPrevio: "S",
-      otherChainHeadId: other.registroIds[2]!,
-    });
-
-    await drain(deps(aeat.client()), SECOND);
-
-    expect(await envioOf(cancellation)).toMatchObject({ estado: "detenido" });
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([
-      { registroId: cancellation, caseRegistroId: await caseOf(other.registroIds[2]!) },
-    ]);
-  });
-
-  it("an absent-original cancellation held by a run on its original's chain names the run", async () => {
-    const aeat = fakeAeat();
-    const seeded = await seedPendingEnvios(suite.db, { count: 4 });
-    const [original, , , lastRefusal] = seeded.registroIds as [string, string, string, string];
-    for (const key of seeded.facturaKeys) aeat.reject(key, 1100, "Campo obligatorio ausente");
-    await drain(deps(aeat.client()), FIRST);
-    expect(await envioOf(lastRefusal)).toMatchObject({ estado: "rechazado" });
-    const cancellation = await appendCancellation(suite.db, original, 5, {
-      sinRegistroPrevio: "S",
-    });
-
-    await drain(deps(aeat.client()), SECOND);
-
-    expect(await envioOf(cancellation)).toMatchObject({ estado: "detenido" });
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([
-      { registroId: cancellation, caseRegistroId: await caseOf(lastRefusal) },
-    ]);
-  });
-
-  it("a cancellation whose original was replaced by an accepted correction names the run", async () => {
-    const aeat = fakeAeat();
-    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
-    const [original] = seeded.registroIds as [string];
-    aeat.reject(seeded.facturaKeys[0]!, 1100, "Campo obligatorio ausente");
-    await drain(deps(aeat.client()), FIRST);
-    expect(await envioOf(original)).toMatchObject({ estado: "rechazado" });
-    const correction = await appendCorrection(suite.db, original, 2);
-    await suite.db.execute(
-      sql`update verifactu_submissions set estado = 'aceptado' where registro_id = ${correction}`,
-    );
-    const refusals = [];
-    for (const secuencia of [3, 4, 5]) {
-      const refusal = await appendPendingAlta(suite.db, seeded, secuencia);
-      aeat.reject(refusal.facturaKey, 1100, "Campo obligatorio ausente");
-      refusals.push(refusal.registroId);
-    }
-    await drain(deps(aeat.client()), SECOND);
-    expect(await envioOf(refusals[2]!)).toMatchObject({ estado: "rechazado" });
-    const cancellation = await appendCancellation(suite.db, original, 6);
-
-    await drain(deps(aeat.client()), THIRD);
-
-    expect(await envioOf(cancellation)).toMatchObject({ estado: "detenido" });
-    expect(await withTransaction(suite.db, (tx) => heldRecords(tx))).toEqual([
-      { registroId: cancellation, caseRegistroId: await caseOf(refusals[2]!) },
     ]);
   });
 });

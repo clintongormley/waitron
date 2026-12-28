@@ -140,7 +140,7 @@ it("lets later sales go when the invoice is voided and the business renamed mean
 it.each([
   [1243, "pendiente 1243", "aceptado", 0],
   [1112, "rechazado 1112", "aceptado", 3],
-  [1239, "rechazado 1239", "detenido", 3],
+  [1239, "rechazado 1239", "aceptado", 3],
 ])(
   "after three %i answers the records are %s and the next sale %s",
   async (code, was, next, refusals) => {
@@ -153,24 +153,6 @@ it.each([
     expect(await casesAndIncidents()).toBe(2 * refusals);
   },
 );
-
-it("neither keeps a held chain from its hourly try nor holds it when it is the answer", async () => {
-  const { seeded, well } = await fault(1243);
-  const append = async (position: number) =>
-    (await appendPendingAlta(suite.db, seeded, position)).registroId;
-  const faults = [...seeded.registroIds];
-  await appendCancellation(suite.db, faults[0]!, 2);
-  const refused = [await append(3), await append(4), await append(5)];
-  const both = answering(answering(well, faults, 1243), refused, 1239);
-  for (const minute of [0, 1, 3, 7, 15, 31]) await pass(both, minute * MINUTE);
-  faults.push(await append(6));
-  await append(7);
-  await pass(both, 32 * MINUTE);
-  expect((await deliveries()).slice(5)).toEqual(["detenido", "detenido"]);
-  // The waiting record's own try, the held chain's, then the record behind it.
-  for (const ms of [0, 1, 2]) await pass(both, 92 * MINUTE + ms);
-  expect((await deliveries()).slice(5)).toEqual(["pendiente 1243", "aceptado"]);
-});
 
 it("after 4 hours the warning names the code", async () => {
   const { faulty } = await fault(1243);

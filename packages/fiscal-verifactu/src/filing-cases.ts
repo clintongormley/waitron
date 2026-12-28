@@ -85,13 +85,11 @@ export interface FilingCaseReport extends FilingCase {
 
 /**
  * The FROM and WHERE of a walk over the records before `record` on its chain, as `preceding` with
- * its envío `preceding_envio`, leaving out set-aside (`retenido`) records: one is never sent, so
- * it neither breaks nor lengthens a run of refusals, and is never the record before a held one. A
- * caller adds its own conditions, order and limit. A chain's records are all on its node
+ * its envío `preceding_envio`, leaving out set-aside (`retenido`) records. A caller adds its own conditions, order and limit. A chain's records are all on its node
  * (`appendToChain`, ./chain.ts), and naming the node lets `verifactu_records_node_secuencia_uq` serve
  * the walk.
  */
-export function recordsBefore(record: "r" | "d" | "p" | "h" | "held" | "runs"): SQL {
+export function recordsBefore(record: "r"): SQL {
   const alias = sql.raw(record);
   return sql`
     from verifactu_records preceding
@@ -464,8 +462,7 @@ export async function openFilingCasesSummary(tx: Transaction) {
  * record's own case, or, when it has none, the case it names in turn. With no earlier `detenido`
  * record, it names the case of the record immediately before it, set-aside records skipped
  * (`recordsBefore`), when that one is `rechazado`: the last refusal of the run that held it.
- * Otherwise it names none. Mirrors the hold rule in `./drain.ts`'s `haltOpenChainClaims`: the two
- * change together.
+ * Otherwise it names none.
  */
 export async function heldRecords(tx: Transaction): Promise<HeldRecord[]> {
   const { rows } = await tx.execute<{

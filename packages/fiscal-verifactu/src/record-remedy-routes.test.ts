@@ -62,7 +62,7 @@ it.each(["staff", "supervisor", "manager"] as const)(
   },
 );
 
-it.each(["corrective-invoice", "absent-original-cancellation", "release-brake"])(
+it.each(["corrective-invoice", "absent-original-cancellation"])(
   "refuses disabled %s even when the administrator sends a claimed enablement",
   async (kind) => {
     const res = await send({

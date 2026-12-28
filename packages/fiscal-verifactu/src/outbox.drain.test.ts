@@ -163,37 +163,6 @@ describe("the drain after a press", () => {
     },
   );
 
-  it("leaves a held chain held, and its hourly retry still goes", async () => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 3 });
-    const { authority, state, deps } = harness();
-    for (const key of seeded.facturaKeys) authority.reject(key, 1100, "Invalid test record");
-    await drain(deps, at("00:01:00"));
-    const fourth = await appendPendingAlta(suite.db, seeded, 4);
-    await drain(deps, at("00:02:00"));
-    expect((await envioRow(fourth.registroId)).estado).toBe("detenido");
-    const fifth = await appendPendingAlta(suite.db, seeded, 5);
-    const fifthWait = at("01:00:00").toISOString();
-    await suite.db.execute(sql`
-      update verifactu_submissions set proximo_intento_en = ${fifthWait}, intentos = 2
-      where registro_id = ${fifth.registroId}
-    `);
-
-    expect(await press(at("00:03:30"))).toEqual({ waiting: 0, cleared: 0 });
-    const submitsBefore = state.submits;
-    const pass = await drain(deps, at("00:03:31"));
-    expect(pass.batchesSent).toBe(0);
-    expect(state.submits).toBe(submitsBefore);
-    expect(await envioRow(fourth.registroId)).toMatchObject({
-      estado: "detenido",
-      enviado_en: at("00:02:00").toISOString(),
-    });
-    expect((await envioRow(fifth.registroId)).proximo_intento_en).toBe(fifthWait);
-
-    const retry = await drain(deps, at("01:02:00"));
-    expect(retry.recordsSubmitted).toBe(1);
-    expect(state.submits).toBe(submitsBefore + 1);
-  });
-
   it("leaves a batch being sent alone, and clears its wait once the send has failed", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 2 });
     const { state, deps } = harness();

@@ -1,6 +1,7 @@
 import { eq, inArray, sql } from "drizzle-orm";
-import type { Database } from "@waitron/db";
+import { withTransaction, type Database } from "@waitron/db";
 import { validate, type EnvioRegistro, type ValidationIssue } from "@waitron/verifactu";
+import { openFilingCase } from "../src/filing-cases.js";
 import type { IdentityChangeView, InvoiceIdView } from "../src/filing-overview-types.js";
 import { decodeRegistroRow, fromRegistroRow, type RegistroRow } from "../src/registro-row.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
@@ -396,12 +397,17 @@ export async function seedWaitingRecords(
   return { recordIds: seeded.registroIds };
 }
 
-/** Marks one record's sending as stopped. */
-export async function stopRecord(db: Database, recordId: string): Promise<void> {
-  await db
-    .update(verifactuSubmissions)
-    .set({ estado: "detenido" })
-    .where(eq(verifactuSubmissions.registroId, recordId));
+/** Refuses one record and opens the case a person decides, as a filing pass does. */
+export async function refuseWithCase(db: Database, recordId: string): Promise<void> {
+  await refuseRecord(db, recordId, "1239");
+  await withTransaction(db, (tx) =>
+    openFilingCase(tx, {
+      registroId: recordId,
+      cause: "fiscal.registro_rechazado",
+      evidence: { codigo: 1239, mensaje: null, csv: null },
+      now: new Date(),
+    }),
+  );
 }
 
 const answered = (db: Database, saleId: string, estado: "pendiente" | "aceptado") =>

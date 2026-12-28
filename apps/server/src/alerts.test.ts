@@ -508,7 +508,7 @@ describe("readOpenAlerts", () => {
       read: async () => [
         {
           key: "x:1",
-          code: "fiscal.submission_stopped",
+          code: "fiscal.filing_cases_open",
           params: { count: 1 },
           severity: "error",
           since: null,
@@ -534,7 +534,7 @@ describe("readOpenAlerts", () => {
     );
     expect(alerts.map((x) => x.code).sort()).toEqual([
       "fiscal.awaiting_certificate",
-      "fiscal.submission_stopped",
+      "fiscal.filing_cases_open",
     ]);
   });
 

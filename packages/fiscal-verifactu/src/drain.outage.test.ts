@@ -56,7 +56,7 @@ describe("A942 technical-outage submission header", () => {
       else expect(xml.at(-1)).not.toContain("<sf:Incidencia>S</sf:Incidencia>");
     },
   );
-  it("does not label a held validation probe as a technical outage", async () => {
+  it("does not label the record after three refusals as a technical outage", async () => {
     const seeded = await seedPendingEnvios(suite.db, { count: 3 });
     const authority = createFakeAeat({ serverNow: new Date("2026-07-21T00:00:00Z") });
     for (const key of seeded.facturaKeys) authority.reject(key, 1100, "Invalid test record");
@@ -75,16 +75,10 @@ describe("A942 technical-outage submission header", () => {
       resolveClient: async () => client,
     };
     await drain(deps, new Date("2026-07-21T00:01:00Z"));
-    const held = await appendPendingAlta(suite.db, seeded, 4);
-    const stopped = await drain(deps, new Date("2026-07-21T00:02:00Z"));
-    expect(stopped.batchesSent).toBe(0);
-    const row = await suite.db.execute<{ estado: string; incidencia: number }>(sql`
-      select estado, incidencia from verifactu_submissions where registro_id = ${held.registroId}
-    `);
-    expect(row.rows).toEqual([{ estado: "detenido", incidencia: 1 }]);
+    await appendPendingAlta(suite.db, seeded, 4);
     xml.length = 0;
-    const probe = await drain(deps, new Date("2026-07-21T01:02:00Z"));
-    expect(probe.recordsSubmitted).toBe(1);
+    const next = await drain(deps, new Date("2026-07-21T00:02:00Z"));
+    expect(next.recordsSubmitted).toBe(1);
     expect(xml).toHaveLength(1);
     expect(xml[0]).not.toContain("<sf:Incidencia>S</sf:Incidencia>");
   });

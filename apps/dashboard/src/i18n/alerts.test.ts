@@ -2440,9 +2440,6 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     const delayed = alertMessage("fiscal.submission_delayed", { count, hours: 7 }, lang);
     expect(delayed).toContain(records);
     expect(delayed).toContain("7 hores");
-    expect(alertMessage("fiscal.submission_stopped", { count }, lang)).toContain(
-      `${valencia ? "parat" : "aturat"} l’enviament de ${records}`,
-    );
     const expiry = alertMessage(
       "fiscal.certificate_expiring",
       { days: count, date: "2026-12-31" },
@@ -2454,16 +2451,13 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     expect(expiry).toContain("31 de des. 2026");
     expect(expiry).toContain("«Ajustos del local»");
   });
-  it("shows agency replies, missing values, hourly retries and cancellation outcomes", () => {
+  it("shows agency replies, missing values and cancellation outcomes", () => {
     expect(
       alertMessage("fiscal.aceptado_con_errores", { mensaje: "X42", codigo: null }, lang),
     ).toContain("X42 (codi —)");
     expect(
       alertMessage("fiscal.estado_desconocido", { mensaje: null, codigo: 123 }, lang),
     ).toContain("— (codi 123)");
-    expect(alertMessage("fiscal.refusals_repeated", { count: 4, codigo: 123 }, lang)).toContain(
-      "cada hora",
-    );
     expect(alertMessage("fiscal.duplicado_anulado", {}, lang)).toContain("anul·lat");
     expect(alertMessage("fiscal.anulacion_retenida", {}, lang)).toContain("No s’ha enviat");
     expect(
