@@ -103,6 +103,9 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "refund",
     "corrective",
     "overpaid",
+    "paid",
+    "cancelled",
+    "deferred",
     "open",
     "all",
   ]);

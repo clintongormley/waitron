@@ -1795,6 +1795,17 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
   const marked = async () =>
     new Set((await list()).rows.filter((r) => r.cancelled).map((r) => r.transactionId));
 
+  it("lists settled receipts and full invoices under Paid, excluding cancellations and unpaid invoices", async () => {
+    const receipt = await invoice();
+    const full = await invoice(customer);
+    await unpaid(customer);
+    const cancelled = await invoice();
+    await invoice({ correctsSaleId: cancelled, total: -1210 });
+    const paid = await list({ type: "paid" });
+    expect(paid.total).toBe(2);
+    expect(new Set(paid.rows.map((r) => r.saleId))).toEqual(new Set([receipt, full]));
+  });
+
   it("marks one cancelled unpaid, and not its cancellation, one corrected in part, one unpaid or a free one", async () => {
     const receipt = await unpaid();
     await invoice({ correctsSaleId: receipt, total: -1210 });
@@ -1807,6 +1818,9 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
     const owing = await unpaid(customer);
     const free = await invoice({ total: 0 });
     expect(await marked()).toEqual(new Set([`sale:${receipt}`, `sale:${full}`]));
+    const cancelled = await list({ type: "cancelled" });
+    expect(cancelled.total).toBe(2);
+    expect(new Set(cancelled.rows.map((r) => r.saleId))).toEqual(new Set([receipt, full]));
     const rows = (await list()).rows;
     for (const id of [part, owing, free]) {
       const row = rows.find((r) => r.saleId === id);

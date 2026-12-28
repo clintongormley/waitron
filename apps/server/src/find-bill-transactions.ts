@@ -284,6 +284,9 @@ export function findTransactionsRelation(
 const issuedWithin = (startAt: string, endAt: string) =>
   sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
 
+// With no correction the sum is NULL, so a free receipt is not cancelled.
+const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
   if (dates !== null) {
@@ -303,6 +306,17 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
         'replacement', 'full-replacement', 'receipt-credit')`,
     );
+  else if (query.type === "paid")
+    clauses.push(sql`r.type in ('sale','full-invoice')
+      and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
+      and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
+      and not exists(select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+  else if (query.type === "cancelled")
+    clauses.push(sql`r.type in ('sale','full-invoice') and exists(
+      select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+  else if (query.type === "deferred")
+    clauses.push(sql`r.kind = 'sale' and exists(
+      select 1 from deferred_closures dc where dc.sale_id = r.sale_id)`);
   else if (query.type !== undefined && query.type !== "overpaid")
     clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined)
@@ -368,26 +382,37 @@ const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
  * takes a place nor counts. */
 async function newestFound(
   tx: Transaction,
-  found: FoundSales,
+  found: FoundSales | undefined,
   amountMatch: SQL,
   byPayment: boolean,
   inZones?: OrderZoneCondition,
+  paidFilter?: SQL,
 ) {
-  const { all, exact } = found;
+  const exact = found?.exact ?? [];
+  const candidates = paidFilter
+    ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
+        ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`
+    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s where id in ${found!.all}
+      union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
+        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
+        where sale_id in ${found!.all}`;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-      select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s where id in ${all}
-      union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
-        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
-        where sale_id in ${all}
+      ${candidates}
       order by at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
         saleIds: idSet(rows.map((row) => row.sale_id)),
-        refunds: sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: ["id", "sale_id", "refund_id", "amount_cents"],
-      })} select r.id from transactions r where ${listedFor(found, amountMatch)}`,
+        refunds: paidFilter ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
+        columns: [
+          "id",
+          "sale_id",
+          "refund_id",
+          "amount_cents",
+          ...(paidFilter ? (["type", "operator_id"] as const) : []),
+        ],
+      })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${paidFilter ?? sql`1`}`,
     );
     const listed = new Set(shown.map((row) => row.id));
     kept.push(...rows.filter((row) => listed.has(row.id)));
@@ -482,10 +507,9 @@ async function tipHistory(tx: Transaction, ids: string[]) {
  * correction and stand at zero. */
 async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
   if (saleIds.length === 0) return new Set();
-  // With no correction the sum is NULL, so a free receipt is not cancelled.
   const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
     where s.id in ${idSet(saleIds)}
-      and s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`);
+      and ${cancelledSale}`);
   return new Set(rows.map((row) => row.id));
 }
 
@@ -516,8 +540,12 @@ export async function readMixedTransactions<
   now: Date,
   open: T[],
 ): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
-  const byPayment = query.type === "all";
-  if (byPayment) {
+  const byPayment =
+    query.type === "all" ||
+    query.type === "paid" ||
+    query.type === "cancelled" ||
+    query.type === "deferred";
+  if (query.type === "all") {
     query = { ...query };
     delete query.type;
   }
@@ -528,9 +556,14 @@ export async function readMixedTransactions<
   const overpaid = query.type === "overpaid";
   const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
   const newest =
-    found === undefined || dates !== null || query.type !== undefined || query.staffId !== undefined
-      ? undefined
-      : await newestFound(tx, found, amountMatch, byPayment, inZones);
+    query.type === "paid" && dates === null && (found || !query.q)
+      ? await newestFound(tx, found, amountMatch, byPayment, inZones, filtered(query, dates, clock))
+      : found === undefined ||
+          dates !== null ||
+          query.type !== undefined ||
+          query.staffId !== undefined
+        ? undefined
+        : await newestFound(tx, found, amountMatch, byPayment, inZones);
   const words =
     found !== undefined
       ? found.rank
