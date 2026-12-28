@@ -8,11 +8,11 @@
 
 ## Finish line
 
-With missing, empty or damaged `node.db`, a box that cannot tell whether a master key or a saved settings copy exists stops at #7673’s settings page before trading. Healthy settings still skip this venue read, even when the signing key is only in the write-ahead log.
+With missing, empty or damaged `node.db`, a box that cannot tell whether a master key or a saved settings copy exists stops before trading. Use #7673’s settings page when the files can be checked. Keep the retry screen when inspection fails (setup-app.ts:3001). Healthy settings still skip this venue read, even when the signing key is only in the write-ahead log.
 
 ## Current design
 
-- Reuse [A2561](2026-12-28-k-a2561-settings.md)’s round 3 frame 08 and **Behaviour**, superseding A1159-6 frame 09 (watcher, K’s `questions.md`, 28 Dec 2026 13:08 and 13:59). [DESIGN.md](../../../DESIGN.md#a-restaurant-that-cannot-be-opened-setup) records the owner’s 28 Dec 00:23 choice of A1159-6 frames 07–08 for the rows.
+- Reuse [A2561](2026-12-28-k-a2561-settings.md)’s round 3 frame 08 and **Behaviour**, superseding A1159-6 frame 09 (watcher, K’s `questions.md`, 28 Dec 2026 13:08 and 13:59, “Page 08: your cut is right. Lost settings with no copy, a solo box included.”). [DESIGN.md](../../../DESIGN.md#a-restaurant-that-cannot-be-opened-setup) records the owner’s 28 Dec 00:23 choice of A1159-6 frames 07–08 for the rows.
 
 ## Pieces used
 
@@ -23,15 +23,16 @@ With missing, empty or damaged `node.db`, a box that cannot tell whether a maste
 After `plan.sh` review and watcher clearance, run `pnpm exec vitest run --maxWorkers=2 src/first-setup-resolution.boot.test.ts` in `apps/server` before and after each fix. For both failures expect `normal` today, then `resolution` with `settings.copy` false at `/setup-api/first-setup/status`.
 
 1. **Skipped callback.** Repeat K’s `soloSettings(true)` check. Empty `node.db` gave `resolution`. Zeroing the first byte of the `master_keys` root page in `venue.db` made SELECT fail as malformed and `resolveFirstSetupEntry` return `normal`. K attempted no sale. In `settings-recovery.ts` track whether `onFullestRead` ran. Damage skips it. A log hiding newer records can skip it even with a `read` result (`first-setup-database-holdings.ts:138–155`).
-2. **Rejected read.** With missing and damaged settings, make `readSealedStateRow` reject inside the callback. Catch only `readSetupDatabase` failures after confirming settings loss. Keep the inspection warning. Both failures use the no-copy result, retaining only a confirmed spare. Preserve deliberate exits for no box ID, fresh or unfinished setup, restore, reset, move, replacement, handover, spares and a chart naming another main.
-3. **No false restore.** In `first-setup-entry.ts` require a copy when offering restore and on the locked recheck. Fail the read after offering repair. An HTTPS request with the right key must return `setup.attempt_conflict` without changing either file or restarting. Keep successful repair and check that healthy settings with the same venue damage still give `normal`.
+2. **Rejected read.** With missing or damaged settings, make `readSealedStateRow` reject. Handle only failed venue reads after confirming settings loss. Pass the entry logger through and warn on both failures. Return the existing no-copy result with only a confirmed spare. Reuse its `setup.attempt_conflict` refusal, the hidden form and the locked recheck unchanged. Reject the same read after offering repair and check that HTTPS restore with the right key refuses without replacing settings or restarting.
+3. **Which box.** Keep deliberate membership exits. If the read failed before identifying the box, use `readRecoveryDatabase` for membership alone. Test the same page damage on a spare and on a box with healthy settings. Both keep normal entry. A genuinely absent venue file with no setup record also keeps normal entry. Preserve unfinished setup, restore, reset, move, replacement and handover.
+4. **Unknown role.** If membership itself is unreadable, a past join cannot establish the current role (`box-tls-install.ts:49`). Reuse the joined-box refusal in `first-setup-entry.ts:101–119` for a join marker or marker read error, with a test. Otherwise stop on the existing recovery path. Never offer repair on an unknown role.
 
 Update the settings decision in `docs/backlog/box.md`. Lane L reads the change before landing. K files the landing request. The owner lands it.
 
 ```text
 Land-check:
-product: 10-45
-tests: 55-135
+product: 20-59
+tests: 70-149
 files:
 - apps/server/src/settings-recovery.ts
 - apps/server/src/first-setup-entry.ts
