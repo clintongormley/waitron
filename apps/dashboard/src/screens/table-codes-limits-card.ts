@@ -134,6 +134,10 @@ export class TableCodesLimitsCard extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
       }
+      .warnings span {
+        display: block;
+        margin-block: var(--wt-space-3);
+      }
       .pair {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -389,20 +393,23 @@ export class TableCodesLimitsCard extends LitElement {
 
   #payment(draft: Draft, payment: TableCodesPayment, context: FieldContext) {
     if (canOffer(payment))
-      return html`<div class="group">
+      return html`<div>
         ${switchField(
           context,
           "phonePayment",
           t("table_codes.phone_payment"),
           draft.phonePayment,
           (phonePayment) => this.#edit({ phonePayment }),
-        )}${
-          payment.phonePayment && !draft.phonePayment
-            ? this.payFirstZones.map(
-                (zone) => html`<span>${fill("table_codes.stop_orders", { zone })}</span>`,
-              )
-            : nothing
-        }
+        )}
+        <div class="warnings" role="status">
+          ${
+            payment.phonePayment && !draft.phonePayment
+              ? this.payFirstZones.map(
+                  (zone) => html`<span>${fill("table_codes.stop_orders", { zone })}</span>`,
+                )
+              : nothing
+          }
+        </div>
       </div>`;
     return missingPayment(payment, this.openPage);
   }

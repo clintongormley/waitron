@@ -20,7 +20,6 @@ export const catalanTableCodes = {
   "table_codes.enable_payment": "Activa el pagament des del mòbil a totes les zones",
   "table_codes.stop_orders": "{zone} deixarà de rebre comandes des del mòbil.",
   "table_codes.or": "o",
-  "table_codes.paid_first": "Es cobra abans d’enviar",
   "table_codes.to_order": "Perquè els clients puguin demanar",
   "table_codes.replace": "Substitueix els codis…",
   "table_codes.load_failed": "No s’han pogut carregar els codis QR de les taules.",

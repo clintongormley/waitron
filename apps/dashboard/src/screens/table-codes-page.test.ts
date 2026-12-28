@@ -664,7 +664,8 @@ it("names a changed payment setting without offering a nonexistent Save button",
 });
 
 it("offers the missing setup in a pay-first zone", async () => {
-  const { buttons, button } = await openZone(paidFirst, holding({ email: false }));
+  const { buttons, button, modal } = await openZone(paidFirst, holding({ email: false }));
+  expect(modal()!.querySelector(".alternative-divider")?.textContent).toBe("or");
   expect(buttons().map(words)).toContain("Set up email");
   expect(button("Set up email").getAttribute("href")).toBe("/email");
   expect(button("Connect SumUp")).toBeUndefined();
@@ -677,7 +678,9 @@ it("warns only about zones that will stop taking orders", async () => {
     holding({ phonePayment: true }),
   );
   const card = root.querySelector("dashboard-table-codes-limits-card")!.shadowRoot!;
-  const warning = () => card.textContent!.includes("Patio will stop taking orders from phones.");
+  const live = card.querySelector('[role="status"]')!;
+  expect(live).toBeTruthy();
+  const warning = () => live.textContent!.includes("Patio will stop taking orders from phones.");
   expect(warning()).toBe(false);
   await page.getByRole("switch", { name: "Guests can pay from their phones" }).click();
   await expect.poll(warning).toBe(true);

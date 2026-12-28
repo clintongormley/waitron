@@ -1,3 +1,4 @@
+import { alternativeDividerStyles } from "@waitron/ui/src/alternative-divider.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -45,18 +46,27 @@ interface CarriedChoice extends Choice {
 export class TableCodesZoneDialog extends LitElement {
   static override styles = [
     baseStyles,
+    alternativeDividerStyles,
     css`
       p {
         margin: 0;
         text-wrap: balance;
       }
       .group,
-      .buttons,
-      .choices {
+      .buttons {
         display: grid;
         gap: var(--wt-space-3);
       }
 
+      .choices {
+        display: grid;
+        gap: var(--wt-space-2);
+        text-wrap: balance;
+        --wt-alternative-divider-margin: 0;
+      }
+      .choices > p:first-child {
+        margin-block-end: var(--wt-space-2);
+      }
       wt-segmented-control + * {
         margin-block-start: var(--wt-space-4);
       }
@@ -236,28 +246,25 @@ export class TableCodesZoneDialog extends LitElement {
     }
   }
 
-  #paidFirst() {
-    const { payment } = this;
+  #paidFirst(payment: TableCodesPayment) {
     const { name, settingsHref } = this.zone;
-    const change = html`<wt-button variant=${payment ? "secondary" : "primary"} href=${settingsHref}
-      >${fill("table_codes.change_paid", { zone: name })}</wt-button
-    >`;
     return html`<wt-modal open size="compact" heading=${name} @wt-close=${this.#onClose}>
       <div class="choices">
         <p>${fill("table_codes.zone_paid_first", { zone: name })}</p>
         ${
-          !payment
-            ? nothing
-            : canOffer(payment)
-              ? html`<wt-button
-                  variant="secondary"
-                  ?loading=${this.busy}
-                  @click=${() => void this.#enable(payment)}
-                  >${t(this.refused ? "permission_sign_in.heading" : "table_codes.enable_payment")}</wt-button
-                >`
-              : html`${missingPayment(payment, this.openPage)}<span>${t("table_codes.or")}</span>`
+          canOffer(payment)
+            ? html`<wt-button
+                variant="secondary"
+                ?loading=${this.busy}
+                @click=${() => void this.#enable(payment)}
+                >${t(this.refused ? "permission_sign_in.heading" : "table_codes.enable_payment")}</wt-button
+              >`
+            : html`${missingPayment(payment, this.openPage)}
+                <p class="alternative-divider">${t("table_codes.or")}</p>`
         }
-        ${payment ? change : nothing}
+        <wt-button variant="secondary" href=${settingsHref}
+          >${fill("table_codes.change_paid", { zone: name })}</wt-button
+        >
       </div>
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
@@ -266,7 +273,6 @@ export class TableCodesZoneDialog extends LitElement {
           @click=${() => void this.renderRoot.querySelector("wt-modal")?.requestClose("cancel")}
           >${t("action.back")}</wt-button
         >
-        ${payment ? nothing : change}
       </wt-form-actions>
     </wt-modal>`;
   }
@@ -299,7 +305,7 @@ export class TableCodesZoneDialog extends LitElement {
   override render() {
     if (this.closed) return nothing;
     if (this.zone.paidBeforeSending && !(this.payment?.phonePayment && canOffer(this.payment)))
-      return this.#paidFirst();
+      return this.#paidFirst(this.payment!);
     const action = saveActionState(this.#leave?.scope);
     const missing = this.#feedback.attempted;
     return html`<wt-dialog

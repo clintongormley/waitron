@@ -37,7 +37,7 @@ interface Way {
   times: string[];
   /** The menus and their times on a phone's row. */
   today: string[];
-  payment: string;
+  payment: string[];
   status: [StatusDotTone, string];
   link?: { href: string; open: (opener: HTMLElement) => void };
 }
@@ -181,11 +181,11 @@ export class WaysToOrder extends LitElement {
       times,
       today: [t("table_codes.table_menu"), times.join(", ")],
       payment: [
-        ...(on.some((zone) => zone.paidBeforeSending) ? [t("table_codes.paid_first")] : []),
         ...(!on.length || on.some((zone) => !zone.paidBeforeSending)
           ? [t("table_codes.at_end")]
           : []),
-      ].join(" · "),
+        ...(on.some((zone) => zone.paidBeforeSending) ? [t("collection.prepaid")] : []),
+      ],
       status: !on.length
         ? ["muted", t("collection.inactive")]
         : needsCloud(address)
@@ -210,7 +210,7 @@ export class WaysToOrder extends LitElement {
       menus: periods.map((p) => p.menu),
       times,
       today: periods.map((p, i) => `${p.menu} ${times[i]}`),
-      payment: t("collection.prepaid"),
+      payment: [t("collection.prepaid")],
       status: doc.enabled
         ? ["success", t("collection.active")]
         : ["muted", t("collection.inactive")],
@@ -266,7 +266,7 @@ export class WaysToOrder extends LitElement {
         key: "payment",
         choosable: "shown",
         label: t("collection.payment"),
-        cell: ({ payment }) => payment,
+        cell: ({ payment }) => lines(payment),
       },
       { key: "state", choosable: "shown", label: t("orders.status"), cell: state },
     ];
@@ -292,7 +292,7 @@ export class WaysToOrder extends LitElement {
         .loading=${pending}
         .readError=${allFailed && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .rowKey=${({ name }: Way) => name}
-        .phoneRow=${(way: Way) => ({ title: way.title, end: state(way), detail: phoneRowJoined([way.place, ...way.today, way.payment], " · ") })}
+        .phoneRow=${(way: Way) => ({ title: way.title, end: state(way), detail: phoneRowJoined([way.place, ...way.today, way.payment.join(", ")], " · ") })}
         .rowHref=${linked ? ({ link }: Way) => link?.href ?? null : undefined}
         .rowClick=${linked ? ({ link }: Way, opener: HTMLElement) => link?.open(opener) : undefined}
         .rowClickLabel=${({ title }: Way) => title}

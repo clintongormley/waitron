@@ -352,6 +352,16 @@ it("still lists ordinary zones if the first payment read fails", async () => {
   expect(ways.tablePanel()).toContain("Can't reach");
 });
 
+it("lists both payment times in order on wide and phone rows", async () => {
+  const ways = await openWays("tables");
+  const zones = [zone("Bar", { paidBeforeSending: true }), zone("Patio")];
+  await ways.tables({ address: "ready", zones });
+  await ways.payment(true);
+  expect(ways.cells()[3]).toBe("At the endWhen ordering");
+  await page.viewport(390, 844);
+  await expect.poll(() => ways.rows()[0]?.textContent).toContain("At the end, When ordering");
+});
+
 it("lists a pay-first zone only while phone payment works", async () => {
   const ways = await openWays("tables");
   await ways.tables({ address: "ready", zones: [zone("Bar", { paidBeforeSending: true })] });
@@ -360,7 +370,7 @@ it("lists a pay-first zone only while phone payment works", async () => {
     "Table QR codes Bar",
     "The table's menu",
     "—",
-    "Paid before sending",
+    "When ordering",
     "On",
   ]);
   await ways.payment(null);
