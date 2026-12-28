@@ -263,7 +263,7 @@ it.each([0, 2])("saves a new zone with the department with %i prior zones", asyn
   model.floorZones = model.floorZones.slice(0, count);
   const { shell, loaded, request } = await mount("/venue-operations/department/d1", model);
   const next = structuredClone(model);
-  next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden" });
+  next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden", serviceMode: "table_tab" });
   next.floorZones.push({ id: "new", name: "Garden", active: true });
   loaded(next);
   const { form, root } = await zoneRows(shell);
@@ -278,8 +278,13 @@ it.each([0, 2])("saves a new zone with the department with %i prior zones", asyn
       .shadowRoot!.querySelector("[role=radio]")!,
   );
   expect(location.pathname).toBe("/venue-operations/department/d1");
+  const counter = count ? ["service"] : [];
+  expect(form.offeredTabs).toEqual(["details", ...counter, "periods"]);
   departmentSave(form).click();
   await expect.poll(() => shell.model.zones.find((row) => row.id === "new")?.name).toBe("Garden");
+  await expect
+    .poll(() => form.offeredTabs)
+    .toEqual(["details", "tables", ...counter, "periods", "floor-plans"]);
   expect(request.mock.calls.filter((call) => call[1] !== "GET")).toEqual([
     [
       "/management-api/venue-service/departments/d1/settings",

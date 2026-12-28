@@ -534,7 +534,6 @@ export class DepartmentSettings extends LitElement {
         baseline.zones = source.zones;
         this.zoneError = undefined;
       }
-      const tablesHidden = !offered.includes("tables");
       for (const field of [
         "name",
         "tradingName",
@@ -554,7 +553,7 @@ export class DepartmentSettings extends LitElement {
             : field === "name" || field === "tradingName"
               ? draft[field].trim() === baseline[field].trim()
               : draft[field] === baseline[field];
-        if (untouched || (tablesHidden && fieldTab[field] === "tables")) {
+        if (untouched || !offered.includes(fieldTab[field])) {
           Object.assign(draft, { [field]: source[field] });
           Object.assign(baseline, { [field]: source[field] });
         }

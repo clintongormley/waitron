@@ -195,8 +195,8 @@ it("offers Tables after Service and keeps its clearing change in the shared Save
   await tabs.updateComplete;
   expect(tabs.items.map((item) => item.key)).toEqual([
     "details",
-    "service",
     "tables",
+    "service",
     "periods",
     "floor-plans",
     "transfers",
@@ -1355,16 +1355,16 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.key)).toEqual([
     "details",
-    "service",
     "tables",
+    "service",
     "periods",
     "floor-plans",
     "transfers",
   ]);
   expect(strip(el).items.map((item) => item.label)).toEqual([
     "Details",
-    "Counter service",
     "Table service",
+    "Counter service",
     "Periods",
     "Floor plans",
     "Transfers",
@@ -1373,8 +1373,8 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   expect(el.tab).toBe("details");
   expect(el.offeredTabs).toEqual([
     "details",
-    "service",
     "tables",
+    "service",
     "periods",
     "floor-plans",
     "transfers",
@@ -1409,8 +1409,8 @@ it("names the tabs and the counter settings region in Spanish", async () => {
   expect(strip(el).label).toBe(VENUE_SERVICE_STRINGS.es["venue.department"]);
   expect(strip(el).items.map((item) => item.label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.department_tab.details"],
-    VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.tables"],
+    VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
     VENUE_SERVICE_STRINGS.es["period.title"],
     VENUE_SERVICE_STRINGS.es["floor_plans.title"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.transfers"],
@@ -1426,12 +1426,30 @@ it("offers no Transfers tab with one active department", async () => {
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.key)).toEqual([
     "details",
-    "service",
     "tables",
+    "service",
     "periods",
     "floor-plans",
   ]);
-  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods", "floor-plans"]);
+  expect(el.offeredTabs).toEqual(["details", "tables", "service", "periods", "floor-plans"]);
+});
+it("drops a hidden payment edit when the last saved counter closes", async () => {
+  const { el, writes } = await mount();
+  await change(el, "name", "Restaurant revised");
+  await selectDepartmentTab(el, "service");
+  const controls = shownPanel(el).querySelector("dashboard-service-settings-fields")!;
+  const pay = controls.shadowRoot!.querySelector("wt-segmented-control")!;
+  await userEvent.click(page.elementLocator(pay.shadowRoot!.querySelectorAll("[role=radio]")[1]!));
+  expect(controls.value.paidWhen).toBe("ticket_then_pay");
+  const next = structuredClone(model);
+  next.zones[0]!.active = false;
+  el.model = next;
+  await el.updateComplete;
+  expect(el.tab).toBe("details");
+  save(el).click();
+  await expect
+    .poll(() => writes[0]?.body)
+    .toMatchObject({ name: "Restaurant revised", paidWhen: "prepay" });
 });
 it("a draft typed on two tabs is sent by one Save", async () => {
   const { el, writes } = await mount();
@@ -1521,8 +1539,8 @@ it("a refusal naming a Service field shows the Counter service tab, marks it and
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     undefined,
-    "needs fixing",
     undefined,
+    "needs fixing",
     undefined,
     undefined,
     undefined,
@@ -1577,8 +1595,8 @@ it("losing the second department while Transfers shows returns to Details and ke
   expect(el.tab).toBe("details");
   expect(strip(el).items.map((item) => item.key)).toEqual([
     "details",
-    "service",
     "tables",
+    "service",
     "periods",
     "floor-plans",
   ]);
@@ -1662,8 +1680,8 @@ it("a refusal naming the switch, sent while Details shows, brings back Tables an
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     undefined,
-    undefined,
     "needs fixing",
+    undefined,
     undefined,
     undefined,
     undefined,
