@@ -156,6 +156,17 @@ export function legend(tag: StaticValue, { language, text }: Words) {
   </footer>`;
 }
 
+export const declarationIconStyles = css`
+  .declarations,
+  .declarations > span,
+  .key li {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--wt-space-1);
+  }
+`;
+
 export const keyStyles = css`
   footer {
     border-block-start: 1px solid var(--wt-color-border);

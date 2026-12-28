@@ -1,4 +1,4 @@
-import { keyStyles } from "./customer-menu-page-declarations.js";
+import { declarationIconStyles, keyStyles } from "./customer-menu-page-declarations.js";
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
@@ -651,14 +651,7 @@ export const customerMenuPageStyles = [
     .choices {
       margin: var(--wt-space-1) 0 0;
     }
-    .declarations,
-    .declarations > span,
-    .key li {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: var(--wt-space-1);
-    }
+    ${declarationIconStyles}
     .detail .declarations {
       column-gap: var(--wt-space-2);
     }
