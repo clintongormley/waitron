@@ -726,6 +726,7 @@ describe("runOnce (fan-out)", () => {
     const store = vi.fn(async () => ({ stored: true, errorCode: null }));
     const outcomes: BackupOutcomeHolder = { failed: new Map() };
     let live = true;
+    const checkWeekly = vi.fn(async () => false);
     const base = deps([local]);
     const archive = vi.fn(base.archive);
     const saved = {
@@ -755,6 +756,7 @@ describe("runOnce (fan-out)", () => {
             id: "cloud",
             roomNeeded: async () => 0,
             store,
+            checkWeekly,
             reconcile,
             readCaptureState,
           },
@@ -782,7 +784,9 @@ describe("runOnce (fan-out)", () => {
     await restart([]).start("manual", base.signal);
     expect(store).toHaveBeenCalledTimes(1);
     live = false;
+    checkWeekly.mockClear();
     await pass([]);
+    expect(checkWeekly).toHaveBeenCalledOnce();
     expect(store).toHaveBeenCalledTimes(2);
     live = true;
     for (const id of ["stream", "spare"]) {
@@ -794,6 +798,10 @@ describe("runOnce (fan-out)", () => {
     saved.storedAt = Date.parse("2026-08-30T00:00Z");
     await pass([]);
     expect(store).toHaveBeenCalledTimes(5);
+    saved.storedAt = Date.parse("2026-09-04T00:00Z");
+    checkWeekly.mockResolvedValueOnce(true);
+    await pass([], false);
+    expect(store).toHaveBeenCalledTimes(6);
   });
 
   it("keeps the original interval after restart with Cloud and a local destination", async () => {

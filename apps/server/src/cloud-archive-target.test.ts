@@ -666,3 +666,57 @@ it("reconciles weekly publication across restart and requests fresh bytes only a
   expect(f.uploads).toHaveLength(2);
   expect(f.uploads).not.toContain(f.reservations[1]);
 });
+
+it("checks once per Madrid date and keeps the first loss until a replacement is confirmed", async () => {
+  const f = await fixture();
+  f.status.installation!.weekly = true;
+  const checkCapture = vi.fn<() => Promise<"present" | "failed" | "gone" | "unknown">>();
+  const restart = () =>
+    createCloudArchiveTarget({
+      ...f.deps,
+      connection: { ...f.deps.connection, checkCapture },
+    });
+  const first = f.input();
+  const check = () => restart().checkWeekly?.(first.clock, first.signal);
+  await restart().store(first);
+  checkCapture.mockRejectedValueOnce(Error("offline")).mockResolvedValueOnce("present");
+  expect(await check()).toBe(false);
+  f.advance(9 * 3600000);
+  expect(await check()).toBe(false);
+  expect(checkCapture).toHaveBeenCalledTimes(1);
+  f.advance(3600000);
+  expect(await check()).toBe(false);
+  expect(checkCapture).toHaveBeenLastCalledWith(f.uploads[0], first.signal);
+  f.advance(86400000);
+  await restart().store(f.input());
+  const due = f.input().at.getTime();
+  for (const result of ["failed", "gone", "failed"] as const) {
+    checkCapture.mockResolvedValueOnce(result);
+    expect(await check()).toBe(true);
+    expect(checkCapture).toHaveBeenLastCalledWith(f.uploads.at(-1), first.signal);
+    await restart().store(f.input());
+    expect(await check()).toBe(false);
+    expect(await restart().readCaptureState?.()).toMatchObject({
+      replacementDueAt: due,
+      confirmedAt: first.at.getTime(),
+    });
+    f.advance(86400000);
+  }
+  checkCapture.mockResolvedValueOnce("unknown").mockResolvedValueOnce("present");
+  expect(await check()).toBe(false);
+  expect((await restart().readCaptureState?.())?.replacementDueAt).toBe(due);
+  f.advance(86400000);
+  expect(await check()).toBe(false);
+  expect((await restart().readCaptureState?.())?.replacementDueAt).toBeUndefined();
+  f.advance(86400000);
+  checkCapture.mockResolvedValueOnce("gone");
+  expect(await check()).toBe(true);
+  const lost = await restart().readCaptureState?.();
+  expect(lost?.replacementDueAt).toBe(f.input().at.getTime());
+  expect(lost?.confirmedAt).toBeUndefined();
+  // Staging failed before a pending file could be saved.
+  expect(await check()).toBe(false);
+  f.advance(86400000);
+  expect(await check()).toBe(true);
+  expect(await check()).toBe(false);
+});

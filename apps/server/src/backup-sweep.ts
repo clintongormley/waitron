@@ -884,8 +884,12 @@ async function weeklyUploadDue(
     }
     if (!saved?.weeklyVenueId || saved.storedAt == null || saved.pending) return true;
     const clock = await cloud.readClock();
+    if (await cloud.target.checkWeekly?.(clock, deps.signal)) return true;
     const at = now().getTime();
     return (
+      !cloud.liveCopy?.() ||
+      deps.outcomes?.failed.has("stream") ||
+      deps.outcomes?.failed.has("spare") ||
       saved.storedAt > at ||
       at >=
         weeklyCloudDueMs(
@@ -908,13 +912,7 @@ async function tick(
 ): Promise<void> {
   try {
     const cloud = deps.cloud;
-    if (
-      kind === "scheduled" &&
-      cloud?.liveCopy?.() &&
-      !deps.outcomes?.failed.has("stream") &&
-      !deps.outcomes?.failed.has("spare") &&
-      !(await weeklyUploadDue(deps, cloud))
-    ) {
+    if (kind === "scheduled" && cloud?.liveCopy && !(await weeklyUploadDue(deps, cloud))) {
       if (!deps.backends.length || deps.signal.aborted) return;
       return await runOnce({ ...deps, cloud: undefined });
     }

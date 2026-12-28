@@ -16,6 +16,7 @@ import {
 } from "./cloud-backup-limits.js";
 import type { CloudCaptureGrant, CloudCaptureMetadata } from "./cloud-backup.js";
 import type { CloudConnection, CloudConnectionStatus } from "./cloud-client.js";
+import { dayIn } from "./cloud-billing.js";
 import { digestFile } from "./handover-capture.js";
 import "./errors.js";
 
@@ -35,6 +36,10 @@ interface State {
   venueId: string;
   lastMonth: string;
   storedAt?: number;
+  publishedId?: string;
+  checkedDay?: string;
+  confirmedAt?: number;
+  replacementDueAt?: number;
   pending?: Pending;
 }
 interface CloudArchiveInput {
@@ -50,8 +55,16 @@ type CloudArchiveOutcome = { stored: boolean; errorCode: string | null };
 
 export interface CloudArchiveTarget {
   readonly id: "cloud";
+  checkWeekly?(clock: ScheduleClock, signal: AbortSignal): Promise<boolean>;
   readCaptureState?(): Promise<
-    { storedAt: number | null; pending: boolean; weeklyVenueId?: string } | undefined
+    | {
+        storedAt: number | null;
+        pending: boolean;
+        weeklyVenueId?: string;
+        replacementDueAt?: number;
+        confirmedAt?: number;
+      }
+    | undefined
   >;
   /** The last stored time this box's file holds, whether or not Cloud is still connected. */
   readLastStoredAt?(): Promise<number | null>;
@@ -63,7 +76,10 @@ export interface CloudArchiveTarget {
 interface CloudArchiveDeps {
   onConfirmed?: (at: string) => Promise<void>;
   stateDir: string;
-  connection: Pick<CloudConnection, "status" | "reserveCapture" | "publishCapture"> | undefined;
+  connection:
+    | (Pick<CloudConnection, "status" | "reserveCapture" | "publishCapture"> &
+        Partial<Pick<CloudConnection, "checkCapture">>)
+    | undefined;
   sourceNodeId: string;
   isPrimary(): boolean;
   now?: () => Date;
@@ -109,6 +125,12 @@ async function readState(dir: string): Promise<State | undefined> {
     (s.nextAt !== undefined && !Number.isFinite(s.nextAt)) ||
     (s.storedAt !== undefined &&
       (typeof s.storedAt !== "number" || !Number.isFinite(new Date(s.storedAt).getTime()))) ||
+    (s.publishedId !== undefined && !uuid(s.publishedId)) ||
+    (s.checkedDay !== undefined && typeof s.checkedDay !== "string") ||
+    [s.confirmedAt, s.replacementDueAt].some(
+      (t) =>
+        t !== undefined && (!Number.isSafeInteger(t) || !Number.isFinite(new Date(t).getTime())),
+    ) ||
     typeof s.lastMonth !== "string"
   )
     unavailable();
@@ -180,6 +202,47 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
 
   const target: CloudArchiveTarget = {
     id: "cloud",
+    async checkWeekly(clock, signal) {
+      const connection = deps.connection;
+      if (!connection?.checkCapture || running || signal.aborted || !deps.isPrimary()) return false;
+      running = true;
+      try {
+        const status = await connection.status();
+        const saved = await readState(dir);
+        if (
+          !status.installation?.weekly ||
+          !cloudArchiveAvailable(status) ||
+          !saved ||
+          (!saved.publishedId && saved.replacementDueAt === undefined) ||
+          saved.storedAt === undefined ||
+          saved.installationId !== status.registration?.installationId ||
+          saved.venueId !== status.registration.venueId
+        )
+          return false;
+        const at = now();
+        const day = dayIn(at.toISOString(), clock.timeZone);
+        if (saved.checkedDay === day) return false;
+        // A lost file has no ID left to check if staging its replacement failed.
+        const presence = saved.publishedId
+          ? await connection.checkCapture(saved.publishedId, signal).catch(() => "unknown")
+          : "gone";
+        if (signal.aborted || !deps.isPrimary()) return false;
+        saved.checkedDay = day;
+        const lost = presence === "failed" || presence === "gone";
+        if (lost) {
+          saved.replacementDueAt ??= at.getTime();
+          if (saved.confirmedAt === saved.storedAt) delete saved.confirmedAt;
+          delete saved.publishedId;
+        } else if (presence === "present") {
+          saved.confirmedAt = saved.storedAt;
+          delete saved.replacementDueAt;
+        }
+        await writeFileDurable(statePath, JSON.stringify(saved), 0o600);
+        return lost;
+      } finally {
+        running = false;
+      }
+    },
     async readCaptureState() {
       const status = await deps.connection?.status();
       const registration = status?.registration;
@@ -193,7 +256,11 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
       return {
         storedAt: saved.storedAt ?? null,
         pending: saved.pending !== undefined,
-        ...(status?.installation?.weekly && { weeklyVenueId: registration.venueId }),
+        ...(status?.installation?.weekly && {
+          weeklyVenueId: registration.venueId,
+          confirmedAt: saved.confirmedAt,
+          replacementDueAt: saved.replacementDueAt,
+        }),
       };
     },
     async readLastStoredAt() {
@@ -271,6 +338,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         };
         const complete = async (pending: Pending, metadata: CloudCaptureMetadata) => {
           if (metadata.retention === "monthly") state.lastMonth = pending.month!;
+          state.publishedId = pending.id;
           state.storedAt = Date.parse(metadata.capturedAt);
           await clearPending();
           await deps.onConfirmed?.(metadata.capturedAt);
