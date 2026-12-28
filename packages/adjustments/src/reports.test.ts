@@ -27,7 +27,6 @@ import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reaso
 import { policySnapshotOf, type AdjustmentReason } from "./policy.js";
 import type { AdjustmentAction } from "@waitron/shared";
 import { recordAdjustment } from "./record.js";
-import { linkRefundToCancels } from "./refund-links.js";
 import {
   computeAdjustmentReport,
   listAdjustmentEntries,
@@ -35,11 +34,6 @@ import {
   type AdjustmentReport,
   type EntryCursor,
 } from "./reports.js";
-import { seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
-import {
-  seedRefundableSale,
-  seedTenderRefund,
-} from "@waitron/reporting/test/tender-refund-fixtures.js";
 import { seedReason } from "../test/seed.js";
 
 const suite = useVenueDb({
@@ -563,7 +557,6 @@ describe("the fixture day (service, ordering and billing plan Task 12)", () => {
         byGuest: false,
         chargeKept: false,
         preparationStarted: null,
-        refunded: [],
         workingOrderId: day.alexBill.id,
         orderNumber: day.alexBill.orderNumber,
       },
@@ -722,179 +715,37 @@ describe("a cancel that still charges the guest (plan Decision 8)", () => {
   });
 });
 
-describe("each cancel's charge, preparation and refunds (plan Decision 7)", () => {
-  it("lists each cancel's charge, preparation and refunds", async () => {
-    const ana = await person("Ana");
-    const reason = await seedReason(db);
-    const visit = await bill();
-    const venue = await seedVenueWithSeries(db);
-    const cancelOf = (name: string, preparationStarted: boolean | null, at: string) =>
-      adjust({
-        bill: visit.id,
-        reason,
-        reasonName: "Mistake",
-        action: "cancel",
-        line: { name, list: "10.00", creditedTo: ana, stage: "fired" },
-        before: "10.00",
-        after: "10.00",
-        nominal: "10.00",
-        by: ana,
-        chargeKept: true,
-        preparationStarted,
-        at,
-      });
-    const completed = await cancelOf("Steak", true, "2026-09-15T19:00:00.000Z");
-    const pending = await cancelOf("Paella", false, "2026-09-15T19:10:00.000Z");
-    const failed = await cancelOf("Soup", null, "2026-09-15T19:20:00.000Z");
-    const unlinked = await cancelOf("Bread", true, "2026-09-15T19:30:00.000Z");
-    let invoiceNumber = 0;
-    const refundIn = async (state: "pending" | "completed" | "failed") => {
-      invoiceNumber += 1;
-      const sale = await seedRefundableSale(db, venue, {
-        method: "cash",
-        applied: "20.00",
-        tip: "0.00",
-        at: EVENING,
-        invoiceNumber,
-      });
-      return seedTenderRefund(db, sale, {
-        applied: "5.50",
-        tip: "0.00",
-        state,
-        createdAt: EVENING,
-        at: state === "pending" ? null : EVENING,
-      });
-    };
-    const link = (tenderRefundId: string, adjustmentId: string, amount: string) =>
-      withTransaction(db, (tx) =>
-        linkRefundToCancels(tx, {
-          tenderRefundId,
-          links: [{ adjustmentId, amount: decimal(amount) }],
-        }),
-      );
-    await link(await refundIn("completed"), completed, "5.50");
-    await link(await refundIn("pending"), pending, "2.00");
-    await link(await refundIn("failed"), failed, "3.00");
-
-    const byId = new Map((await entries()).map((row) => [row.id, row]));
-
-    expect(byId.get(completed)).toMatchObject({
-      chargeKept: true,
-      preparationStarted: true,
-      refunded: [{ amount: "5.50", state: "completed" }],
-    });
-    expect(byId.get(pending)).toMatchObject({
-      preparationStarted: false,
-      refunded: [{ amount: "2.00", state: "pending" }],
-    });
-    expect(byId.get(failed)).toMatchObject({ preparationStarted: null, refunded: [] });
-    expect(byId.get(unlinked)).toMatchObject({ refunded: [] });
-  });
-
-  /** A still-charged €10.00 cancel of `name` on `visit`, by `by`, at `at`. */
-  const chargedCancel = (
-    visit: string,
-    reason: AdjustmentReason,
-    by: string,
-    name: string,
-    at: string,
-  ) =>
+it("lists cancellation charges and preparation without assigning a refund to a dish", async () => {
+  const ana = await person("Ana");
+  const reason = await seedReason(db);
+  const visit = await bill();
+  const cancelOf = (name: string, preparationStarted: boolean | null, at: string) =>
     adjust({
-      bill: visit,
+      bill: visit.id,
       reason,
       reasonName: "Mistake",
       action: "cancel",
-      line: { name, list: "10.00", creditedTo: by, stage: "fired" },
+      line: { name, list: "10.00", creditedTo: ana, stage: "fired" },
       before: "10.00",
       after: "10.00",
       nominal: "10.00",
-      by,
+      by: ana,
       chargeKept: true,
+      preparationStarted,
       at,
     });
-
-  /** A refund in `state` on its own cash sale, linked to `adjustmentId` for `amount` at `at`. */
-  async function linkedRefund(
-    venue: Awaited<ReturnType<typeof seedVenueWithSeries>>,
-    invoiceNumber: number,
-    state: "pending" | "completed",
-    adjustmentId: string,
-    amount: string,
-    at: string,
-  ): Promise<void> {
-    const sale = await seedRefundableSale(db, venue, {
-      method: "cash",
-      applied: "20.00",
-      tip: "0.00",
-      at: EVENING,
-      invoiceNumber,
-    });
-    const tenderRefundId = await seedTenderRefund(db, sale, {
-      applied: "5.50",
-      tip: "0.00",
-      state,
-      createdAt: EVENING,
-      at: state === "pending" ? null : EVENING,
-    });
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(at));
-    try {
-      await withTransaction(db, (tx) =>
-        linkRefundToCancels(tx, {
-          tenderRefundId,
-          links: [{ adjustmentId, amount: decimal(amount) }],
-        }),
-      );
-    } finally {
-      vi.useRealTimers();
-    }
-  }
-
-  it("lists a cancel's two refunds oldest first", async () => {
-    const ana = await person("Ana");
-    const reason = await seedReason(db);
-    const visit = await bill();
-    const venue = await seedVenueWithSeries(db);
-    const cancel = await chargedCancel(visit.id, reason, ana, "Steak", "2026-09-15T19:00:00.000Z");
-    await linkedRefund(venue, 1, "completed", cancel, "2.00", "2026-09-15T19:40:00.000Z");
-    await linkedRefund(venue, 2, "pending", cancel, "3.00", "2026-09-15T19:50:00.000Z");
-
-    const [entry] = await entries();
-
-    expect(entry).toMatchObject({
-      id: cancel,
-      refunded: [
-        { amount: "2.00", state: "completed" },
-        { amount: "3.00", state: "pending" },
-      ],
-    });
+  const started = await cancelOf("Steak", true, "2026-09-15T19:00:00.000Z");
+  const unstarted = await cancelOf("Paella", false, "2026-09-15T19:10:00.000Z");
+  const unknown = await cancelOf("Soup", null, "2026-09-15T19:20:00.000Z");
+  const byId = new Map((await entries()).map((row) => [row.id, row]));
+  expect(byId.get(started)).not.toHaveProperty("refunded");
+  expect(byId.get(started)).toMatchObject({
+    chargeKept: true,
+    preparationStarted: true,
+    reasonName: "Mistake",
   });
-
-  it("reads the refund links of the page's own rows alone", async () => {
-    const ana = await person("Ana");
-    const reason = await seedReason(db);
-    const visit = await bill();
-    const venue = await seedVenueWithSeries(db);
-    const older = await chargedCancel(visit.id, reason, ana, "Steak", "2026-09-15T19:00:00.000Z");
-    const newer = await chargedCancel(visit.id, reason, ana, "Soup", "2026-09-15T19:10:00.000Z");
-    await linkedRefund(venue, 1, "completed", older, "2.00", "2026-09-15T19:40:00.000Z");
-    await linkedRefund(venue, 2, "completed", newer, "3.00", "2026-09-15T19:50:00.000Z");
-
-    const readLinks = await withTransaction(db, async (tx) => {
-      const execute = vi.spyOn(tx, "execute");
-      const found = await listAdjustmentEntries(tx, { ...range(), limit: 1 });
-      expect(found.entries.map((row) => row.id)).toEqual([newer]);
-      const rows: unknown[] = [];
-      for (const result of execute.mock.results) {
-        const { rows: read } = (await result.value) as { rows: Record<string, unknown>[] };
-        rows.push(...read.filter((row) => "adjustmentId" in row));
-      }
-      execute.mockRestore();
-      return rows;
-    });
-
-    expect(readLinks).toEqual([{ adjustmentId: newer, amount: "300", state: "completed" }]);
-  });
+  expect(byId.get(unstarted)).toMatchObject({ preparationStarted: false });
+  expect(byId.get(unknown)).toMatchObject({ preparationStarted: null });
 });
 
 describe("which bills and lines a range holds", () => {

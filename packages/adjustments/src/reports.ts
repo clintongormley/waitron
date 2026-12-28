@@ -134,8 +134,6 @@ export interface AdjustmentEntry {
    * record it.
    */
   preparationStarted: boolean | null;
-  /** The refunds linked to this cancel, oldest first; a failed refund is left out. */
-  refunded: { amount: Decimal; state: "pending" | "completed" }[];
   workingOrderId: string;
   orderNumber: number;
 }
@@ -402,32 +400,6 @@ async function readEntryRows(tx: Transaction, where: SQL, limit: number) {
   }));
 }
 
-/** The pending and completed refunds linked to each of `ids`, oldest first, in one read. */
-async function refundsOf(
-  tx: Transaction,
-  ids: readonly string[],
-): Promise<Map<string, AdjustmentEntry["refunded"]>> {
-  const byEntry = new Map<string, AdjustmentEntry["refunded"]>();
-  if (ids.length === 0) return byEntry;
-  const found = await tx.execute<{
-    adjustmentId: string;
-    amount: string;
-    state: "pending" | "completed";
-  }>(sql`
-    select l.adjustment_id as adjustmentId, cast(l.amount as text) as amount, r.state
-    from adjustment_refunds l
-    join refunds r on r.id = l.refund_id
-    where l.adjustment_id in (select value from json_each(${JSON.stringify(ids)}))
-      and r.state in ('pending', 'completed')
-    order by l.created_at, l.id`);
-  for (const row of found.rows) {
-    const list = byEntry.get(row.adjustmentId) ?? [];
-    list.push({ amount: rawCentsToDecimal(row.amount), state: row.state });
-    byEntry.set(row.adjustmentId, list);
-  }
-  return byEntry;
-}
-
 async function namesOf(tx: Transaction, ids: Set<string>): Promise<Map<string, string>> {
   if (ids.size === 0) return new Map();
   const rows = await tx
@@ -610,14 +582,9 @@ export async function listAdjustmentEntries(
     if (row.creditedTo !== null) ids.add(row.creditedTo);
   }
   const names = await namesOf(tx, ids);
-  const refunds = await refundsOf(
-    tx,
-    rows.map((row) => row.id),
-  );
   const ref = (personId: string): PersonRef => ({ personId, name: names.get(personId) ?? null });
   const entries = rows.map((row) => ({
     ...row,
-    refunded: refunds.get(row.id) ?? [],
     requestedBy: ref(row.requestedBy),
     approvedBy: row.approvedBy === null ? null : ref(row.approvedBy),
     creditedTo: row.creditedTo === null ? null : ref(row.creditedTo),
