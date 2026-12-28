@@ -74,8 +74,6 @@ O modo Demostración non ofrece esta copia.
 
 En **Copias de seguridade**, escolle **Configura** baixo **Copia continua sen configurar** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios por copiar** para saber ata que punto está ao día a túa copia. Se perdes o servidor, perdes as vendas posteriores á hora que aparece en **Última copia confirmada**.
 
-Se perdes o servidor, perdes as vendas que fixeches desde a última copia confirmada.
-
 Usa **Cambia a localización** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 
 Se a copia se detén, le o motivo na primeira parte de **Copias de seguridade**. Se aparece **Volve iniciar a copia**, esa opción volve intentalo coa configuración gardada. Se o cartafol contén unha copia que Waitron non pode usar, escolle un cartafol sen usar en **Cambia a localización**.

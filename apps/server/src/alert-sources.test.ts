@@ -489,6 +489,7 @@ describe("backupAlertSource", () => {
       const paused = stream({ state: "paused", reason: "side_file_limit", lagMs: 16 * 60_000 });
       const codes = async (view: HostStreamView) =>
         (await src(ended, { failed: new Map() }, () => view).read(ctx)).map((a) => a.code);
+      paused.bucketProblem = { reason: "access_denied", since: paused.stateSince };
       expect(await codes({ ...paused, toCloud: true })).toEqual(["backup.destination_overdue"]);
       expect(
         await codes({ ...stream({ state: "off", reason: "supervisor_failed" }), toCloud: true }),
@@ -496,6 +497,7 @@ describe("backupAlertSource", () => {
       expect(await codes(paused)).toEqual([
         "backup.stream_behind",
         "backup.stream_paused",
+        "backup.stream_bucket_unusable",
         "backup.destination_overdue",
       ]);
     });

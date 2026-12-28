@@ -74,8 +74,6 @@ Demo does not offer this copy.
 
 In **Backups**, choose **Set up** under **Continuous copy not configured** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes still to copy** to see how recent your copy is. If you lose the box, you lose any sales made after the time shown under **Last confirmed copy**.
 
-If you lose the box, you lose any sales made since the last confirmed copy.
-
 Use **Change location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 
 If the copy stops, read the reason in the first part of **Backups**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change location**.

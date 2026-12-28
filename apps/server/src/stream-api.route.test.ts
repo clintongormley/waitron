@@ -1473,11 +1473,15 @@ describe("stream settings routes", () => {
         });
         const { app } = harness({ stream: { reload, status: () => STREAMING } });
         const cookie = await login(app);
-        const res = await app.request("/api/backup/stream?destination=cloud", {
-          method: "DELETE",
-          headers: { cookie },
-        });
-        expect(res.status).toBe(200);
+        const save = () =>
+          app.request("/api/backup/stream?destination=cloud", {
+            method: "DELETE",
+            headers: { cookie },
+          });
+        reload.mockRejectedValueOnce(new AppError("cloud.unavailable", {}));
+        expect((await save()).status).toBe(503);
+        reload.mockClear();
+        expect((await save()).status).toBe(200);
         expect(reload).toHaveBeenCalledOnce();
         expect(await readStreamSettings(suite.db, RING)).toBeNull();
       } finally {

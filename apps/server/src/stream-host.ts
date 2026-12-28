@@ -895,9 +895,7 @@ export class StreamHost {
             lagMs: 0,
             lastConfirmedUploadAt: null,
           }),
-        ...(last && last.place === this.#place && !view?.lastConfirmedUploadAt
-          ? { lastConfirmedUploadAt: last.at }
-          : {}),
+        ...(last && last.place === this.#place && !view ? { lastConfirmedUploadAt: last.at } : {}),
         toCloud: true,
       };
     }

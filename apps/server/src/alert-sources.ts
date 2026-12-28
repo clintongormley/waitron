@@ -298,7 +298,8 @@ export function backupAlertSource(deps: {
           !disconnected ||
           (code !== "backup.stream_behind" &&
             code !== "backup.stream_paused" &&
-            code !== "backup.stream_stopped"),
+            code !== "backup.stream_stopped" &&
+            code !== "backup.stream_bucket_unusable"),
       );
       if (!status.configured) {
         if (status.loadErrorCode !== undefined) {

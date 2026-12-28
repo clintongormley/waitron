@@ -74,8 +74,6 @@ La demostració no oferix esta còpia.
 
 A **Còpies de seguretat**, tria **Configura** sota **Còpia contínua sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Guarda i activa**. Consulta **Última còpia confirmada** i **Canvis pendents de copiar** per saber fins a quin punt està al dia la còpia. Si perds el servidor, perds les vendes posteriors a l’hora que mostra **Última còpia confirmada**.
 
-Si perds el servidor, perds les vendes que has fet després de l’hora de l’última còpia confirmada.
-
 Tria **Canvia la ubicació** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
 
 Si la còpia s’atura, llig el motiu a la primera part de **Còpies de seguretat**. Si veus **Torna a iniciar la còpia**, tria esta opció per tornar-ho a provar amb la configuració guardada. Si la carpeta conté una còpia que Waitron no pot utilitzar, tria una carpeta sense utilitzar a **Canvia la ubicació**.

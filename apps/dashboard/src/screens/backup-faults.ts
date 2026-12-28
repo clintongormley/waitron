@@ -275,7 +275,6 @@ function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefine
   return { ...row, word: time === null ? "not_yet" : null };
 }
 
-/** The box forgets the last copy's time each time the copy starts, so none may mean months of them. */
 const storesNothingYet = ({ status }: StreamSettingsView) =>
   "lagMs" in status && status.lastConfirmedUploadAt === null;
 

@@ -74,8 +74,6 @@ Demostración no ofrece esta copia.
 
 En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a la hora que figura en **Última copia confirmada**.
 
-Si pierdes el servidor, pierdes las ventas que hayas hecho desde la última copia confirmada.
-
 Usa **Cambiar la ubicación** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 
 Si la copia se detiene, lee el motivo en la primera parte de **Copias de seguridad**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación**.

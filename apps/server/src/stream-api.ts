@@ -97,6 +97,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "person.suspended": 403,
   "authorization.not_permitted": 403,
   "backup.request_invalid": 400,
+  "cloud.unavailable": 503,
   "backup.stream_config_unsafe": 400,
   "backup.recovery_key_too_short": 409,
   "backup.recovery_key_missing": 409,
