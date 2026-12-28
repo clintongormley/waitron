@@ -293,6 +293,8 @@ it("offers Receipts between Tables and Transfers when an editor is supplied, wit
     ["details", "Details"],
     ["service", "Service"],
     ["tables", "Tables"],
+    ["periods", "Periods"],
+    ["floor-plans", "Floor plans"],
     ["receipt", "Receipts"],
     ["transfers", "Transfers"],
   ];
@@ -315,7 +317,7 @@ it("no editor, no Receipts tab, within the page", async () => {
     [...strip.shadowRoot!.querySelectorAll("[role=tab]")].map((tab) =>
       tab.getAttribute("data-key"),
     ),
-  ).toEqual(["details", "service", "tables", "transfers"]);
+  ).toEqual(["details", "service", "tables", "periods", "floor-plans", "transfers"]);
   expect(form.shadowRoot!.querySelector("[slot=receipt]")).toBeNull();
   expect(form.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
 });
@@ -474,6 +476,8 @@ it("a receipt refusal naming a field while Details shows selects Receipts, repla
     ["details", undefined],
     ["service", undefined],
     ["tables", undefined],
+    ["periods", undefined],
+    ["floor-plans", undefined],
     ["receipt", "needs fixing"],
     ["transfers", undefined],
   ]);
@@ -481,7 +485,7 @@ it("a receipt refusal naming a field while Details shows selects Receipts, repla
   await expect.poll(() => editor.shadowRoot!.activeElement).toBe(field);
   expect(field.shadowRoot!.activeElement).toBe(receiptInput(editor));
   await editReceipt(editor, "Fixed");
-  await expect.poll(() => tabMarks(form)[3]).toEqual(["receipt", undefined]);
+  await expect.poll(() => tabMarks(form)[5]).toEqual(["receipt", undefined]);
   expect(changes).toHaveLength(1);
 });
 it("a receipt refusal while Receipts shows marks the tab and changes no tab", async () => {
@@ -492,7 +496,7 @@ it("a receipt refusal while Receipts shows marks the tab and changes no tab", as
   await editor.refuse();
   await form.updateComplete;
   await form.shadowRoot!.querySelector("wt-tabs")!.updateComplete;
-  expect(tabMarks(form)[3]).toEqual(["receipt", "needs fixing"]);
+  expect(tabMarks(form)[5]).toEqual(["receipt", "needs fixing"]);
   expect(form.tab).toBe("receipt");
   expect(changes).toEqual([]);
 });

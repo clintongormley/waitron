@@ -1908,14 +1908,14 @@ conserva su cuenta, y un tique ya emitido conserva el nombre de la mesa original
 
 ## Conjuntos de planos de sala {#floor-plan-sets}
 
-Abre **Planos de sala** en el panel para distribuir las mismas mesas según el servicio. Por
+En **Departamentos**, elige tu departamento y abre **Planos de sala** para distribuir las mismas mesas según el servicio. Por
 ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el conjunto Terraza de
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. En el móvil, toca el número
 de zonas del conjunto para verlas primero. Las mesas que dejes fuera del plano quedan de reserva.
 Para quitar una mesa de la lista y del plano, confirma **Eliminar** y pulsa **Guardar**.
 Después de guardar, pulsa **Cerrar** para salir del editor. **Cancelar** descarta los cambios sin guardar.
 
-Elige **Añadir conjunto** junto al departamento. Si ya tiene conjuntos, elige uno para copiarlo y
+Elige **Añadir conjunto**. Si el departamento ya tiene conjuntos, elige uno para copiarlo y
 abre cada zona que quieras organizar. Cada periodo usa el conjunto predeterminado de su
 departamento, salvo que elijas otro en **Periodos**.
 En una pantalla más ancha, selecciona el nombre de un periodo para abrirlo.

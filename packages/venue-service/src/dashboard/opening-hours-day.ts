@@ -11,7 +11,7 @@ import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone
 import type { DayBoxRow } from "./calendar-day-box.js";
 import type { CalendarShow } from "./calendar-show.js";
 import { formatDayHeading, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
-import { periodsPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
 import { stationShowModel, type ShowStation } from "./station-show.js";
 import { t } from "./strings.js";
@@ -227,7 +227,7 @@ interface CalendarDayBoxView {
   season?: { name: string; href: string; open: () => void };
   addSpecial?: () => void;
   openWeek?: () => void;
-  openPeriods?: () => void;
+  periods?: { href: string; open: () => void };
 }
 
 export function followDayLink(open: () => void) {
@@ -239,7 +239,7 @@ export function followDayLink(open: () => void) {
 }
 
 function calendarDayBox(view: CalendarDayBoxView) {
-  const { source, special, season, readOnly, addSpecial, openWeek, openPeriods } = view;
+  const { source, special, season, readOnly, addSpecial, openWeek, periods } = view;
   const heading = formatDayHeading(view.date);
   return html`<calendar-day-box
     .heading=${heading}
@@ -254,12 +254,12 @@ function calendarDayBox(view: CalendarDayBoxView) {
     @calendar-day-box-close=${view.close}
   >
     ${
-      openPeriods
+      periods
         ? html`<a
             slot="station-action"
             data-own-click
-            href=${periodsPath}
-            @click=${followDayLink(openPeriods)}
+            href=${periods.href}
+            @click=${followDayLink(periods.open)}
             >${t(readOnly ? "day.view_periods" : "day.edit_periods")}</a
           >`
         : nothing
@@ -339,6 +339,7 @@ function dayBoxContent(reads: DayBoxReads) {
     }
     return {
       shown,
+      departmentId: chosenDepartment(day, departmentId),
       loading: false,
       failure: error ?? reads.stationError,
       day,
@@ -370,7 +371,7 @@ interface DayBoxView extends DayBoxReads {
   seasonHref: (seasonId: string) => string;
   openSeason: (seasonId: string) => unknown;
   openWeek?: () => unknown;
-  openPeriods: () => unknown;
+  openPeriods: (href: string) => unknown;
 }
 
 export function dayBoxTemplate(view: DayBoxView) {
@@ -381,6 +382,7 @@ export function dayBoxTemplate(view: DayBoxView) {
   const specialDayId = day?.specialDay?.id ?? null;
   const season = content.seasons.find(({ id }) => id === day?.seasonId);
   const act = (run: () => unknown) => () => view.hideThen(run);
+  const href = departmentPeriodsPath(content.departmentId || undefined);
   return calendarDayBox({
     date,
     source: shown ?? daySource(day, season?.name),
@@ -411,6 +413,6 @@ export function dayBoxTemplate(view: DayBoxView) {
         ? act(() => openSpecial({ specialDayId: null, date }, holidays))
         : undefined,
     openWeek: openWeek && act(openWeek),
-    openPeriods: view.stations?.length ? act(view.openPeriods) : undefined,
+    periods: view.stations?.length ? { href, open: act(() => view.openPeriods(href)) } : undefined,
   });
 }

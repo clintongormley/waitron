@@ -3549,7 +3549,9 @@ Hidden panels remain mounted, so switching tabs retains their input values. A sc
 brings the selected tab back into view, so it can leave the selected tab under a fade.
 
 If a tab has an Add action, put it in the `actions` slot for the selected tab, and keep actions for
-other tabs out of sight until their tab is selected.
+other tabs out of sight until their tab is selected. On a department page, the tab row is full.
+Put **Add period** and **Add set** beside the introductory sentence on their respective tabs
+(owner, 27 December 2026, A2523, round 7).
 
 `wt-row-actions` closes when an action inside it is clicked; `closesMenu`
 (`packages/ui/src/components/wt-row-actions.ts`) judges each action before its own click

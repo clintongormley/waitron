@@ -81,8 +81,6 @@ export function hoursPath(month?: string | null): string {
 
 export const periodsPath = "/periods";
 
-export const periodPath = (id: string): string => `${periodsPath}/period/${encodePathSegment(id)}`;
-
 export function painterOrigin(current: URL) {
   const destination = current.searchParams.get("back");
   if (!destination?.startsWith("/")) return undefined;

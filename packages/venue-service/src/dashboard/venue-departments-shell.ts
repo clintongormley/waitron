@@ -37,24 +37,57 @@ import type { DepartmentDialog } from "./department-dialogs.js";
 
 type EditorTarget = { departmentId?: string; zoneId?: string };
 type EditorOrigin = { kind: "department" | "zone"; id: string; row?: boolean };
-const editorWords = ["view", "zone"] as const;
+const editorWords = ["view", "zone", "period", "rename"] as const;
 
-type View = "settings" | "service" | "tables" | "transfers" | "zones" | "receipt";
-type EditorAddressChange = { department?: string; view?: View | null; zone?: string | null };
+type View =
+  "settings" | "service" | "tables" | "transfers" | "zones" | "periods" | "floor-plans" | "receipt";
+type EditorAddressChange = {
+  period?: string | null;
+  department?: string;
+  view?: View | null;
+  zone?: string | null;
+};
 const tabOf = (view: View | null): DepartmentTab | undefined =>
   view === "settings" || view === null
     ? "details"
-    : view === "service" || view === "tables" || view === "transfers" || view === "receipt"
+    : view === "floor-plans" ||
+        view === "periods" ||
+        view === "service" ||
+        view === "tables" ||
+        view === "transfers" ||
+        view === "receipt"
       ? view
       : undefined;
+
+export function resolveDepartmentTab(
+  url: UrlStateController,
+  departments: readonly { active: boolean; id: string }[],
+) {
+  const view = url.read("view");
+  if (
+    url.read("dashboard") !== "venue-operations" ||
+    url.read("department") ||
+    (view !== "periods" && view !== "floor-plans")
+  )
+    return false;
+  const active = departments.filter((row) => row.active);
+  void url.write(
+    active.length === 1
+      ? { department: active[0]!.id }
+      : { view: null, period: null, rename: null },
+    true,
+  );
+  return true;
+}
 
 export function venueReadPanel(
   failure: { error: unknown } | null,
   retry: () => void,
   hours?: { error: unknown } | null,
+  subject = t("venue.load_error"),
 ) {
   const panel = panelReadFailure(
-    failure ? readFailure(failure.error, t("venue.load_error"), "") : undefined,
+    failure ? readFailure(failure.error, subject, "") : undefined,
     hours ? readFailure(hours.error, t("opening.load_error"), "") : undefined,
   );
   if (!panel) return nothing;
@@ -254,12 +287,23 @@ export class VenueDepartmentsShell extends LitElement {
     const view = pairs.get("view") ?? null;
     pairs.delete("view");
     const next = tabOf(view as View | null);
-    return pairs.size === 1 &&
+    const period = pairs.get("period") ?? null;
+    if (next === "floor-plans") pairs.delete("rename");
+    if (next === "periods") pairs.delete("period");
+    if (!(
+      pairs.size === 1 &&
       pairs.get("department") === this.departmentId &&
       next &&
       this.#offer?.tabs.includes(next)
-      ? []
-      : undefined;
+    ))
+      return undefined;
+    const settings = this.shadowRoot
+      ?.querySelector("department-page")
+      ?.shadowRoot?.querySelector("department-settings");
+    const floor = settings?.shadowRoot?.querySelector("dashboard-floor-plans-screen");
+    if (floor && floor.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog")) return [floor];
+    const list = settings?.periods;
+    return next === "periods" && list && list.openPeriod !== period ? [list] : [];
   }
   #current(generation: object) {
     return this.isConnected && this.#generation === generation;
@@ -449,7 +493,15 @@ export class VenueDepartmentsShell extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restore(), {
     basePath: "",
     primary: "dashboard",
-    children: { "venue-operations": { department: "department", view: "view", zone: "zone" } },
+    children: {
+      "venue-operations": {
+        department: "department",
+        view: "view",
+        zone: "zone",
+        period: "period",
+        rename: "rename",
+      },
+    },
   });
   readonly #history = new DialogEntryHistory(this.#url, "department");
   #restore() {
@@ -463,6 +515,8 @@ export class VenueDepartmentsShell extends LitElement {
       view === "zones" ||
       view === "receipt" ||
       view === "service" ||
+      view === "floor-plans" ||
+      view === "periods" ||
       view === "tables" ||
       view === "transfers"
         ? view
@@ -482,8 +536,11 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.departmentId) {
       if (this.departmentId !== previous) this.#editorOrigin = undefined;
     } else {
-      if (this.#url.read("view") || this.#url.read("zone"))
-        void this.#url.write({ view: null, zone: null }, true);
+      if (
+        !resolveDepartmentTab(this.#url, this.model.departments) &&
+        (this.#url.read("view") || this.#url.read("zone"))
+      )
+        void this.#url.write({ view: null, zone: null, period: null, rename: null }, true);
       if (previous) {
         const origin = this.#editorOrigin;
         const refresh = this.#refreshOnClose;
@@ -495,7 +552,12 @@ export class VenueDepartmentsShell extends LitElement {
   }
   async #navigate(changes: EditorAddressChange, replace = false) {
     const id = changes.department ?? this.departmentId;
-    if (id) await this.#history.writeStep(id, changes, { start: !this.departmentId, replace });
+    if (id)
+      await this.#history.writeStep(
+        id,
+        { period: null, rename: null, ...changes },
+        { start: !this.departmentId, replace },
+      );
     else await this.#url.write(changes, replace);
     if (this.isConnected) this.#restore();
   }
@@ -547,7 +609,11 @@ export class VenueDepartmentsShell extends LitElement {
     if (!tabOf(this.view) || !this.#openDepartment()) return;
     const form = event.composedPath()[0] as HTMLElementTagNameMap["department-settings"];
     await this.#navigate(
-      { view: event.detail.tab === "details" ? null : event.detail.tab, zone: null },
+      {
+        view: event.detail.tab === "details" ? null : event.detail.tab,
+        zone: null,
+        period: event.detail.tab === "periods" ? (form.periods?.openPeriod ?? null) : null,
+      },
       event.detail.replace,
     );
     const tab = tabOf(this.view);
@@ -576,7 +642,11 @@ export class VenueDepartmentsShell extends LitElement {
       await this.#history.close(this.departmentId, editorWords);
     } else if (toOpener && this.#closeToOpener()) return;
     else if (this.#url.read("department") === this.departmentId)
-      await this.#url.write({ department: null, view: null, zone: null }, true, ["back"]);
+      await this.#url.write(
+        { department: null, view: null, zone: null, period: null, rename: null },
+        true,
+        ["back"],
+      );
     if (this.isConnected && !navigationGuardFor(window)) this.#restore();
   }
   #awaitBack() {
@@ -657,7 +727,13 @@ export class VenueDepartmentsShell extends LitElement {
       failure,
       () => {
         if (hours) this.api.openingHours.rereadWatches();
-        if (failure) void this.retry();
+        if (failure) {
+          if (onPage) {
+            this.api.openingHours.rereadWatches();
+            this.api.rereadFloorPlanSets();
+          }
+          void this.retry();
+        }
       },
       hours,
     );
@@ -709,6 +785,7 @@ export class VenueDepartmentsShell extends LitElement {
           : keyed(
               department.id,
               html`<department-page
+                .pageReadFailed=${!!failure}
                 data-own-click
                 .api=${this.api}
                 .publishSaved=${this.#publishSaved}

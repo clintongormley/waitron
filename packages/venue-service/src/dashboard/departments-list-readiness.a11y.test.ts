@@ -150,7 +150,7 @@ describe.each(["light", "dark"] as const)("phone readiness list (%s)", (theme) =
           locale === "en" ? "No opening periods yet." : "Todavía no hay periodos de apertura.",
         );
         const link = setup.querySelector<HTMLAnchorElement>("a")!;
-        expect(link.getAttribute("href")).toBe("/periods");
+        expect(link.getAttribute("href")).toBe("/venue-operations/department/d1/view/periods");
         expect(link.textContent!.trim()).toBe(
           locale === "en" ? "Set up periods" : VENUE_SERVICE_STRINGS.es["venue.set_up_periods"],
         );
@@ -203,7 +203,7 @@ describe.each(["light", "dark"] as const)("desktop Opening hours warning (%s)", 
             : VENUE_SERVICE_STRINGS.es["venue.readiness.department_no_periods"],
         );
         const link = setup.querySelector<HTMLAnchorElement>("a")!;
-        expect(link.getAttribute("href")).toBe("/periods");
+        expect(link.getAttribute("href")).toBe("/venue-operations/department/d1/view/periods");
         expect(link.textContent!.trim()).toBe(
           locale === "en" ? "Set up periods" : VENUE_SERVICE_STRINGS.es["venue.set_up_periods"],
         );

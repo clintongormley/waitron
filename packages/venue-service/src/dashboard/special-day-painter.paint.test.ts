@@ -1013,7 +1013,11 @@ describe("periods from the painter", () => {
 
   it("✎ on a period chip opens the period dialog with that period", async () => {
     const { painter } = await mount();
-    expect(part(painter, "edit-p2")!.matches('a[href="/periods/period/p2"]')).toBe(true);
+    expect(
+      part(painter, "edit-p2")!.matches(
+        'a[href="/venue-operations/department/d1/view/periods/period/p2"]',
+      ),
+    ).toBe(true);
     const editor = await openEditor(painter, "edit-p2");
     expect(editor.period?.id).toBe("p2");
     expect(editor.departmentName).toBe("Restaurant");

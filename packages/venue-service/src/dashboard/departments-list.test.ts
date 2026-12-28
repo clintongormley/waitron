@@ -350,7 +350,7 @@ describe("department list", () => {
           note.querySelector("a")?.getAttribute("href"),
         ]);
       expect(notes("department:d1")).toEqual([
-        ["No opening periods yet. Set up periods", "/periods"],
+        ["No opening periods yet. Set up periods", "/venue-operations/department/d1/view/periods"],
       ]);
       expect(notes("department:d2")).toEqual([]);
       expect(notes("zone:z1")).toEqual([["No published menu yet. Publish a menu", "/menus"]]);

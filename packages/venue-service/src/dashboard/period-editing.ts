@@ -5,7 +5,7 @@ import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { MenuPeriodInput, OpeningHoursModel } from "../menu-timetable-types.js";
 import { NO_COLOUR_USERS, type ColourUser } from "./calendar-colours.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
-import { periodPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
 import type { PaintPot } from "./paint-row.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import { refusalOf } from "./refusal.js";
@@ -147,7 +147,10 @@ export class PeriodEditing implements ReactiveController {
   pots(department: Department): PaintPot[] {
     return department.periods.map((period) => ({
       ...period,
-      edit: { href: periodPath(period.id), open: () => this.open(department, period) },
+      edit: {
+        href: departmentPeriodsPath(department.id, period.id),
+        open: () => this.open(department, period),
+      },
     }));
   }
 
@@ -247,7 +250,7 @@ export class PeriodEditing implements ReactiveController {
     ...args: Parameters<OpeningHoursApi["watchLastOrderChoices"]>
   ) => this.options.api().watchLastOrderChoices(...args);
 
-  render(): unknown {
+  render(inDepartment = false): unknown {
     const editor = this.editor;
     if (!editor) return nothing;
     const model = this.options.model();
@@ -262,7 +265,7 @@ export class PeriodEditing implements ReactiveController {
         .page=${this.options.page ?? false}
         .period=${editor.period}
         .departmentId=${department?.id ?? ""}
-        .departmentName=${department?.name ?? ""}
+        .departmentName=${inDepartment ? "" : (department?.name ?? "")}
         .colourUsers=${colours.colourUsers}
         .departments=${colours.departments}
         .collectionDepartmentId=${collection.available ? model.collectionDepartmentId : null}

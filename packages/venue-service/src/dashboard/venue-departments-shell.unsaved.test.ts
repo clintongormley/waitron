@@ -1,3 +1,5 @@
+import { casaMarina } from "./floor-plans-fixture.js";
+import { selectDepartmentTab } from "../testing/department-edit-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -50,17 +52,44 @@ class App extends LitElement {
     children: {},
     leave: {
       isDirty: () => this.leave.coordinator.isDirty(),
-      request: (proceed, signal) =>
-        this.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
+      request: (proceed, signal, destination) =>
+        this.leave.coordinator.request({
+          scopes:
+            this.shadowRoot
+              ?.querySelector("venue-departments-shell")
+              ?.navigationScopes(new URL(destination, location.href)) ?? "all",
+          reason: "navigation",
+          proceed,
+          signal,
+        }),
     },
   });
   readonly api = new VenueServiceApi(
     vi.fn(async (path: string) =>
-      path.endsWith("/profiles")
-        ? []
-        : path.endsWith("/opening-hours")
-          ? departmentHoursModel()
-          : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
+      path.endsWith("/floor-plan-sets")
+        ? casaMarina()
+        : path.endsWith("/period-choices")
+          ? { departments: [] }
+          : path.endsWith("/profiles") || path.endsWith("/painted-in")
+            ? []
+            : path.endsWith("/opening-hours")
+              ? {
+                  ...departmentHoursModel(),
+                  departments: departmentHoursModel().departments.map((d) => ({
+                    ...d,
+                    periods: [
+                      {
+                        id: "p1",
+                        name: "Lunch",
+                        colour: "blue",
+                        menuId: "lunch",
+                        staffMenuIds: [],
+                      },
+                    ],
+                  })),
+                  menus: [{ id: "lunch", name: "Lunch", active: true, includes: [] }],
+                }
+              : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
     ) as DashboardRequest,
   );
   private releaseLinks?: () => void;
@@ -89,10 +118,11 @@ afterEach(() => {
   history.replaceState(null, "", initialUrl);
   setLocale("en");
 });
-async function mount(path = "/venue-operations/department/d1") {
+async function mount(path = "/venue-operations/department/d1", view = model) {
   setLocale("en");
   history.replaceState(null, "", path);
   app = document.createElement("a10-shell-leave-app") as App;
+  app.model = view;
   applyTokens(app);
   document.body.append(app);
   await app.updateComplete;
@@ -411,4 +441,196 @@ it("Cancel in a zone opened by a link drops its edits and returns without asking
   await expect.poll(() => location.pathname).toBe(opener);
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(app.leave.coordinator.isDirty()).toBe(false);
+});
+
+it("keeps an unfinished period across tabs and asks before leaving the department", async () => {
+  const tab = "/venue-operations/department/d1/view/periods";
+  const { page: editor, settings } = await mount(tab);
+  expect(settings.tab).toBe("periods");
+  const list = settings.shadowRoot!.querySelector("periods-list")!;
+  const add = () =>
+    list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]");
+  await expect.poll(() => add()?.disabled).toBe(false);
+  add()!.click();
+  const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+  await expect.poll(dialog).not.toBeNull();
+  const name = () =>
+    dialog()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+  name().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Dinner" }, bubbles: true, composed: true }),
+  );
+  await selectDepartmentTab(settings, "details");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  settings.dispatchEvent(
+    new CustomEvent("department-receipt-cancel", { detail: { departmentId: "d1" } }),
+  );
+  await choose("keep");
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();
+  await choose("keep");
+  await selectDepartmentTab(settings, "periods");
+  await expect.poll(() => location.pathname).toBe(tab + "/period/new");
+  expect(name().value).toBe("Dinner");
+  expect(editor.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  editor.shadowRoot!.querySelector("a")!.click();
+  await choose("keep");
+  expect(name().value).toBe("Dinner");
+  list.shadowRoot!.querySelector<HTMLAnchorElement>("nav.parent-link a")!.click();
+  await choose("discard");
+  await expect.poll(() => location.pathname).toBe(tab);
+  expect(dialog()).toBeNull();
+});
+
+it("saving Details keeps the unfinished period on its tab", async () => {
+  const { page: editor, settings } = await mount(
+    "/venue-operations/department/d1/view/periods/period/new",
+  );
+  const name = () =>
+    settings
+      .shadowRoot!.querySelector("periods-list")
+      ?.shadowRoot?.querySelector("period-dialog")
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]");
+  await expect.poll(name).toBeTruthy();
+  name()!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Dinner" }, bubbles: true, composed: true }),
+  );
+  await selectDepartmentTab(settings, "details");
+  await edit(settings);
+  const saved = { ...model, departments: [{ ...model.departments[0]!, name: "Draft" }] };
+  vi.spyOn(app.api, "saveDepartmentSettings").mockResolvedValue(saved);
+  vi.spyOn(VenueServiceApi.prototype, "load").mockResolvedValue(saved);
+  const written = vi.fn();
+  editor.addEventListener("written", written);
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!.click();
+  await expect.poll(() => written.mock.calls.length).toBe(1);
+  await selectDepartmentTab(settings, "periods");
+  await expect.poll(() => name()?.value).toBe("Dinner");
+});
+
+async function saveDinner(dialog: HTMLElementTagNameMap["period-dialog"]) {
+  const root = dialog.shadowRoot!;
+  for (const [field, value] of [
+    ["name", "Dinner"],
+    ["menuId", "lunch"],
+  ]) {
+    root
+      .querySelector("[name=" + field + "]")!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  }
+  await dialog.updateComplete;
+  root.querySelector<HTMLElement>("[data-test=save-period]")!.click();
+}
+it.each([true, false])(
+  "opens Calendar after saving a period unless Details has a draft (dirty %s)",
+  async (dirty) => {
+    const tab = "/venue-operations/department/d1/view/periods";
+    const { settings } = await mount();
+    if (dirty) await edit(settings);
+    const create = vi
+      .spyOn(app.api.openingHours, "createPeriod")
+      .mockResolvedValue({ id: "new-period" });
+    await selectDepartmentTab(settings, "periods");
+    const list = settings.shadowRoot!.querySelector("periods-list")!;
+    const add = () =>
+      list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]");
+    await expect.poll(() => add()?.disabled).toBe(false);
+    add()!.click();
+    const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+    await expect.poll(dialog).not.toBeNull();
+    await saveDinner(dialog()!);
+    await expect
+      .poll(() => create.mock.calls)
+      .toEqual([["d1", expect.objectContaining({ name: "Dinner" })]]);
+    await expect
+      .poll(() => location.pathname)
+      .toBe(
+        dirty ? tab : "/opening-hours/view/season/season/autumn/department/d1/paint/new-period",
+      );
+    expect(dialog()).toBeNull();
+    expect(app.leave.coordinator.isDirty()).toBe(dirty);
+  },
+);
+
+it.each(["new", "p1"])(
+  "returns to the list when period %s finishes saving on Details",
+  async (id) => {
+    const tab = "/venue-operations/department/d1/view/periods";
+    const { settings } = await mount(tab + "/period/" + id);
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const save =
+      id === "new"
+        ? vi
+            .spyOn(app.api.openingHours, "createPeriod")
+            .mockReturnValue(pending.then(() => ({ id: "saved" })))
+        : vi.spyOn(app.api.openingHours, "updatePeriod").mockReturnValue(pending);
+    const list = settings.shadowRoot!.querySelector("periods-list")!;
+    const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+    await expect.poll(dialog).not.toBeNull();
+    await saveDinner(dialog()!);
+    await expect.poll(() => save.mock.calls.length).toBe(1);
+    await selectDepartmentTab(settings, "details");
+    finish();
+    await expect.poll(dialog).toBeNull();
+    expect(location.pathname).toBe("/venue-operations/department/d1");
+    await selectDepartmentTab(settings, "periods");
+    await expect.poll(() => location.pathname).toBe(tab);
+    expect(list.shadowRoot!.querySelector<HTMLElement>(".periods")!.hidden).toBe(false);
+  },
+);
+
+it("opens only Bar’s sets and returns to its Floor plans tab from the editor", async () => {
+  const view = structuredClone(model);
+  Object.assign(view.departments[0]!, { id: "bar", name: "Bar" });
+  Object.assign(view.zones[0]!, { departmentId: "bar", serviceMode: "table_tab" });
+  await page.viewport(1280, 900);
+  const tab = "/venue-operations/department/bar/view/floor-plans";
+  const { settings, page: editor } = await mount(tab, view);
+  expect(settings.tab).toBe("floor-plans");
+  expect(editor.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  const root = settings.shadowRoot!.querySelector("dashboard-floor-plans-screen")!.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector(".zone-row")?.getAttribute("href"))
+    .toBe(
+      "/floor-plan/set/bar-standard/zone/bar-zone?back=%2Fvenue-operations%2Fdepartment%2Fbar%2Fview%2Ffloor-plans",
+    );
+  expect(root.querySelector("wt-help-tooltip")?.getAttribute("guide-href")).toBe(
+    "/help/en/table-service#floor-plan-sets",
+  );
+  expect(root.querySelectorAll("[data-test=add-set]")).toHaveLength(1);
+  expect(root.querySelector(".lead a")?.getAttribute("href")).toBe(
+    "/venue-operations/department/bar/view/periods",
+  );
+  expect(root.querySelector("[data-test=rename-set]")?.getAttribute("href")).toBe(
+    tab + "/rename/bar-standard",
+  );
+  await page.viewport(390, 844);
+  const add = root.querySelector<HTMLElement>("[data-test=add-set]")!;
+  await expect
+    .poll(
+      () =>
+        add.getBoundingClientRect().top >=
+        root.querySelector(".lead")!.getBoundingClientRect().bottom,
+    )
+    .toBe(true);
+  expect(add.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+});
+
+it("shows just the department failure when the first Periods read fails, without reporting an empty list", async () => {
+  const { shell, settings } = await mount();
+  const error = { code: "connection.failed" };
+  shell.readFailure = { error };
+  vi.spyOn(app.api.openingHours, "watchOpeningHours").mockImplementation((_, failed) => {
+    failed(error);
+    return () => {};
+  });
+  await selectDepartmentTab(settings, "periods");
+  const list = settings.shadowRoot!.querySelector("periods-list")!;
+  await list.updateComplete;
+  expect(shell.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+  expect(list.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(list.shadowRoot!.querySelector("wt-data-table")).toBeNull();
 });

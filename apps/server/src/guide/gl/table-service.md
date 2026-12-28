@@ -1967,14 +1967,14 @@ a conta e, se xa emitiches un tícket, este conserva o nome da mesa orixinal.
 
 ## Conxuntos de planos de sala {#floor-plan-sets}
 
-Usa **Planos de sala** no panel de control para distribuír as mesmas mesas de xeitos distintos
+En **Departamentos**, escolle o teu departamento e abre **Planos de sala** para distribuír as mesmas mesas de xeitos distintos
 segundo o servizo. Por exemplo, podes deixar a terraza baleira no conxunto habitual e abrila
 nun conxunto para o verán. Escolle unha zona baixo un conxunto para colocar as mesas. No móbil,
 toca primeiro o número de zonas do conxunto para velas. As mesas que deixas fóra do plano quedan
 de reserva. Para quitar unha mesa da lista e do plano, confirma **Elimina** e preme **Garda**.
 Despois de gardar, preme **Pecha** para saír do editor. **Cancela** descarta os cambios sen gardar.
 
-Escolle **Engade un conxunto** a carón do departamento. Se xa ten conxuntos, escolle un para
+Escolle **Engade un conxunto**. Se o departamento xa ten conxuntos, escolle un para
 copialo e abre cada zona que queiras distribuír. Cada período usa o conxunto predeterminado do
 departamento agás que escollas outro en **Períodos**. Nunha pantalla ampla, selecciona o nome
 dun período para abrilo. Se hai períodos que seguen o conxunto predeterminado, **Fai

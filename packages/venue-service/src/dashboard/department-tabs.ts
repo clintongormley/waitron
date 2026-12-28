@@ -1,0 +1,25 @@
+import type { VenueServiceView } from "./client.js";
+export type DepartmentTab =
+  "details" | "service" | "tables" | "periods" | "floor-plans" | "receipt" | "transfers";
+export function offeredDepartmentTabs(
+  model: VenueServiceView | undefined,
+  departmentId: string,
+  receipts = false,
+): DepartmentTab[] {
+  const tables = model?.zones.some(
+    (zone) =>
+      zone.departmentId === departmentId &&
+      zone.active !== false &&
+      zone.serviceMode === "table_tab",
+  );
+  const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
+  return [
+    "details",
+    "service",
+    ...(tables ? (["tables"] as const) : []),
+    "periods",
+    ...(tables ? (["floor-plans"] as const) : []),
+    ...(receipts ? (["receipt"] as const) : []),
+    ...(transfers ? (["transfers"] as const) : []),
+  ];
+}

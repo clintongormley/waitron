@@ -7546,7 +7546,7 @@ describe("dashboard URL navigation", () => {
     expect(push).not.toHaveBeenCalled();
   });
   it.each([
-    { modules: ["venue-service"], permissions: ["venue.view"] },
+    { modules: ["venue-service"], permissions: [] },
     { modules: [], permissions: ["venue.configure", "venue.view"] },
   ])(
     "denies a saved venue tab unless both module and permission are present: %j",
@@ -7571,8 +7571,8 @@ describe("dashboard URL navigation", () => {
       await flush(el);
       expect(navItem(el, "venue-operations")).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-venue-operations-screen")).toBeNull();
-      expect(overview(el)).toBeTruthy();
-      expect(location.pathname).toBe("/overview");
+      expect(permissions.length ? overview(el) : mySchedule(el)).toBeTruthy();
+      expect(location.pathname).toBe(permissions.length ? "/overview" : "/my-schedule");
     },
   );
 
@@ -11008,8 +11008,6 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     expect(items("operations")).toEqual([
       "nav-venue-operations",
       "nav-prep-stations",
-      "nav-periods",
-      "nav-floor-plans",
       "nav-appearance",
       "nav-venue-settings",
     ]);
@@ -12702,18 +12700,27 @@ describe("mounted public department pages", () => {
     expect(box.isConnected).toBe(true);
     expect(box.value).toBe("Draft restaurant");
   });
-  it.each([
-    { permissions: [], landing: "/my-schedule" },
-    { permissions: ["venue.view"], landing: "/overview" },
-  ])(
-    "a department deep link still requires its own permission: %j",
-    async ({ permissions, landing }) => {
-      const app = await mountDepartments("/venue-operations/department/d1", permissions);
-      expect(location.pathname).toBe(landing);
-      expect(find(app, "department-settings")).toBeNull();
-      expect(navItem(app, "venue-operations")).toBeNull();
-    },
-  );
+  it("denies a department deep link without venue permission", async () => {
+    const app = await mountDepartments("/venue-operations/department/d1", []);
+    expect(location.pathname).toBe("/my-schedule");
+    expect(find(app, "department-settings")).toBeNull();
+    expect(navItem(app, "venue-operations")).toBeNull();
+  });
+  it("opens only Periods for a supervisor following a settings link without table zones", async () => {
+    const app = await mountDepartments(
+      "/venue-operations/department/d2/view/receipt",
+      ["venue.view"],
+      false,
+      true,
+    );
+    await expect.poll(() => find(app, "periods-list")).not.toBeNull();
+    expect(navItem(app, "venue-operations")).not.toBeNull();
+    expect(find(app, "department-settings")).toBeNull();
+    expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
+    const tabs = find(app, "department-viewer")!.shadowRoot!.querySelector("wt-tabs")!;
+    expect(tabs.items.map(({ key }) => key)).toEqual(["periods"]);
+    expect(tabs.value).toBe("periods");
+  });
   it.each(["d1", "d2"])("Receipt opens the authoritative live department %s", async (id) => {
     const app = await mountDepartments(
       `/venue-operations/department/${id}/view/receipt?departmentId=d1`,
@@ -12779,10 +12786,10 @@ describe("mounted public department pages", () => {
       >('[slot="row-refusal"] wt-banner')?.message,
     ).toBe("This department is no longer available.");
   });
-  it("the department page and Receipts tab need venue permission", async () => {
+  it("the supervisor department page omits Receipts", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", ["venue.view"]);
     expect(find(app, "department-settings")).toBeNull();
-    expect(find(app, "dashboard-overview-screen")).not.toBeNull();
+    expect(find(app, "periods-list")).not.toBeNull();
     expect(find(app, 'button[data-key="receipt"]')).toBeNull();
     expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
   });
@@ -12796,7 +12803,7 @@ describe("mounted public department pages", () => {
       expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
       expect(find(app, 'button[data-key="receipt"]')).toBeNull();
       expect(find(app, "department-settings")).toBeNull();
-      expect(find(app, "dashboard-overview-screen")).not.toBeNull();
+      expect(find(app, "periods-list")).not.toBeNull();
     },
   );
   it("the real sidebar returns to the bare list after accepting the department draft", async () => {
@@ -12883,31 +12890,24 @@ describe("mounted public department pages", () => {
     },
   );
 
-  const periodsPage = "/periods";
+  const periodsPage = "/venue-operations/department/d1/view/periods";
   const periodsList = (app: DashboardApp) => find(app, "periods-list") ?? null;
 
-  it("the real Set up periods link keeps Settings edits until Discard and then pushes the Periods page", async () => {
+  it("the real Set up periods link opens the Periods tab without discarding Settings edits", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", undefined, true);
     const box = await draft(app);
     const link = find(app, '[part="setup-issue"] a') as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(periodsPage);
     const pushed = vi.spyOn(history, "pushState");
     link.click();
-    await choose(app, "keep");
-    expect(pushed).not.toHaveBeenCalled();
-    expect(location.pathname).toBe("/venue-operations/department/d1");
-    expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
+    await noQuestionAt(app, periodsPage);
     expect(box.value).toBe("Draft restaurant");
-    expect(leaveCoordinatorFor(box)!.isDirty()).toBe(true);
-    link.click();
-    await choose(app, "discard");
-    await expect.poll(() => location.pathname).toBe(periodsPage);
     expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
     expect(
       pushed.mock.calls.map((call) => new URL(String(call[2]), location.origin).pathname),
     ).toEqual([periodsPage]);
     await expect.poll(() => periodsList(app)).not.toBeNull();
-    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(false);
+    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   });
 
   it("the real Set up periods link has its own history entry and returns through Back and Forward", async () => {
@@ -12926,25 +12926,45 @@ describe("mounted public department pages", () => {
     expect(pushedPaths()).toEqual([periodsPage]);
     const box = await draft(app);
     history.forward();
-    await choose(app, "keep");
-    expect(location.pathname).toBe("/venue-operations/department/d1");
-    expect(pushedPaths()).toEqual([periodsPage]);
+    await noQuestionAt(app, periodsPage);
     expect(box.value).toBe("Draft restaurant");
-    expect(leaveCoordinatorFor(box)!.isDirty()).toBe(true);
-    history.forward();
-    await choose(app, "discard");
-    await expect.poll(() => location.pathname).toBe(periodsPage);
     expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
     expect(pushedPaths()).toEqual([periodsPage]);
     await expect.poll(() => periodsList(app)).not.toBeNull();
-    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(false);
+    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   });
 
-  it("the Periods page address opens its module-contributed page", async () => {
-    const app = await mountDepartments("/periods");
-    await expect.poll(() => find(app, "periods-list")).not.toBeNull();
-    expect(find(app, "[data-test=nav-periods]")).not.toBeNull();
-    expect(location.pathname).toBe("/periods");
+  it("opens Add period under the department tabs", async () => {
+    const app = await mountDepartments(periodsPage);
+    await expect
+      .poll(() => find(app, "[data-test=add-period]")?.hasAttribute("disabled"))
+      .toBe(false);
+    find(app, "[data-test=add-period]")!.click();
+    await expect.poll(() => location.pathname).toBe(periodsPage + "/period/new");
+    await expect.poll(() => find(app, "period-dialog")).not.toBeNull();
+  });
+
+  for (const role of ["manager", "supervisor"]) {
+    const rights = role === "manager" ? undefined : ["venue.view"];
+    it(`opens the only active department’s Periods tab for a ${role} with a saved link`, async () => {
+      const app = await mountDepartments("/periods", rights);
+      await expect.poll(() => location.pathname).toBe(periodsPage);
+      await expect.poll(() => find(app, "periods-list")).not.toBeNull();
+    });
+
+    it(`lets a ${role} choose between departments from a saved Floor plans link`, async () => {
+      const app = await mountDepartments("/floor-plans", rights, false, true);
+      await expect.poll(() => location.pathname).toBe("/venue-operations");
+      await expect.poll(() => find(app, "departments-list")).not.toBeNull();
+    });
+  }
+
+  it("opens Floor plans directly for the only active department", async () => {
+    const app = await mountDepartments("/floor-plans");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/venue-operations/department/d1/view/floor-plans");
+    await expect.poll(() => find(app, "dashboard-floor-plans-screen")).not.toBeNull();
   });
 });
 

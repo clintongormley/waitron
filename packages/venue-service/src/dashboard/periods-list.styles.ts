@@ -18,7 +18,11 @@ const chipTints = unsafeCSS(
 );
 
 export const periodsListStyles = css`
+  .list-refusal {
+    inset-block-start: var(--wt-tabs-sticky-height, 0px);
+  }
   :host {
+    isolation: isolate;
     display: block;
     min-width: 0;
     container-type: inline-size;
@@ -42,6 +46,11 @@ export const periodsListStyles = css`
     min-width: 0;
     max-width: 100%;
   }
+  h2 {
+    font-size: var(--wt-font-size-lg);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
   h1 {
     margin: 0;
     overflow-wrap: anywhere;
@@ -57,6 +66,9 @@ export const periodsListStyles = css`
     margin-block: 0 var(--wt-space-4);
     max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
+  }
+  .toolbar .intro {
+    margin: 0;
   }
   .read-notice {
     margin-block-end: var(--wt-space-4);
@@ -102,6 +114,7 @@ export const periodsListStyles = css`
   wt-data-table::part(running-name) {
     font-weight: var(--wt-font-weight-bold);
   }
+  wt-data-table::part(running-cell),
   wt-data-table::part(tree-row) {
     position: relative;
   }
@@ -127,6 +140,7 @@ export const periodsListStyles = css`
     grid-template-columns: calc(9 * var(--wt-space-2)) 1fr;
     column-gap: var(--wt-space-1);
   }
+  wt-data-table:lang(gl)::part(hours-line),
   wt-data-table:lang(es)::part(hours-line) {
     grid-template-columns: 13ch 1fr;
   }
@@ -176,7 +190,7 @@ export const periodsListStyles = css`
   }
   ${chipTints}
   ${phoneDepartmentBandStyles}
-  wt-data-table::part(phone-name) {
+  wt-data-table::part(period-name) {
     display: inline-flex;
     align-items: baseline;
   }

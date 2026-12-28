@@ -8,6 +8,12 @@ import { parentLink, parentLinkStyles } from "@waitron/ui/src/parent-link.js";
 import "./department-settings.js";
 import { type DepartmentTab, type ReceiptEditorPanel } from "./department-settings.js";
 
+export function departmentHeading(name: string, back: () => void) {
+  const label = t("nav.departments_zones");
+  return html`${parentLink({ href: "/venue-operations", label, landmark: label, back })}
+    <h1>${name}</h1>`;
+}
+
 @customElement("department-page")
 export class DepartmentPage extends LitElement {
   static override styles = [
@@ -40,6 +46,7 @@ export class DepartmentPage extends LitElement {
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ attribute: false }) model!: VenueServiceView;
   @property({ attribute: false }) publishSaved?: (model: VenueServiceModel) => void;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
@@ -108,11 +115,9 @@ export class DepartmentPage extends LitElement {
       (row) => row.id === this.departmentId && row.active,
     );
     if (!department || this.dismissed) return nothing;
-    const label = t("nav.departments_zones");
     return keyed(
       department.id,
-      html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.leave("navigation") })}
-        <h1>${department.name}</h1>
+      html`${departmentHeading(department.name, () => void this.leave("navigation"))}
         <div class="body">
           <department-settings
             .externalActions=${true}
@@ -125,6 +130,7 @@ export class DepartmentPage extends LitElement {
             .model=${this.model}
             .publishSaved=${this.#publishSaved}
             .departmentId=${department.id}
+            .pageReadFailed=${this.pageReadFailed}
             .refreshing=${this.refreshing}
             .tab=${this.tab}
             .receiptEditor=${this.receiptEditor}

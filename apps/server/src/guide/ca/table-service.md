@@ -1832,14 +1832,14 @@ compte i un tiquet ja emès conserva el nom original de la taula.
 
 ## Conjunts de plànols de sala {#floor-plan-sets}
 
-Fes servir **Plànols de sala** al tauler per distribuir les mateixes taules per a serveis diferents. Per exemple, podries
+A **Departaments**, tria el teu departament i obre **Plànols de sala** per distribuir les mateixes taules per a serveis diferents. Per exemple, podries
 deixar la terrassa lliure al conjunt Estàndard i obrir-la en un conjunt Terrassa d’estiu. Tria una zona
 d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre de zones del conjunt per mostrar-les.
 Una taula que deixis fora del plànol queda de reserva. Per treure una taula de la llista i del plànol,
 confirma **Suprimeix** i després prem **Desa**.
 Després de desar, prem **Tanca** per sortir de l’editor. **Cancel·la** descarta els canvis sense desar.
 
-Tria **Afegeix un conjunt** al costat del departament. Si ja té conjunts, tria’n un per copiar-lo i obre
+Tria **Afegeix un conjunt**. Si el departament ja té conjunts, tria’n un per copiar-lo i obre
 cada zona que vols distribuir.
 Cada període fa servir el conjunt predeterminat del departament tret que en triïs un altre a **Períodes**.
 En una pantalla més ampla, tria el nom d’un període per obrir-lo.

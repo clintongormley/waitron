@@ -1,3 +1,7 @@
+import { marginInput, sameMargin } from "./department-margin.js";
+import "./floor-plans-screen.js";
+import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
+import "./periods-list.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -21,7 +25,6 @@ import {
   leftToBrowser,
   saveActionState,
   submitOnEnter,
-  parseDecimalInput,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -47,27 +50,7 @@ import type {
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 import { zonePath } from "./zone-paths.js";
-export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
-export function offeredDepartmentTabs(
-  model: VenueServiceView | undefined,
-  departmentId: string,
-  receipts = false,
-): DepartmentTab[] {
-  const tables = model?.zones.some(
-    (zone) =>
-      zone.departmentId === departmentId &&
-      zone.active !== false &&
-      zone.serviceMode === "table_tab",
-  );
-  const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
-  return [
-    "details",
-    "service",
-    ...(tables ? (["tables"] as const) : []),
-    ...(receipts ? (["receipt"] as const) : []),
-    ...(transfers ? (["transfers"] as const) : []),
-  ];
-}
+export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: ReceiptEditorPanel) => editor != null;
 interface ReceiptEditor {
@@ -95,24 +78,6 @@ type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin"> &
     /** The field's text; `""` is none. */
     estimatedMargin: string;
   };
-/** The route's form of a typed margin: `null` for none, `undefined` when it is not a percentage
- * from 0 to 100 with at most two decimals. */
-function marginInput(text: string): string | null | undefined {
-  const value = text.trim();
-  if (value === "") return null;
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(parseDecimalInput(value) ?? "");
-  if (!match) return undefined;
-  const whole = String(Number(match[1]));
-  if (Number(whole) > 100 || (Number(whole) === 100 && Number(match[2] ?? 0) > 0)) return undefined;
-  return match[2] === undefined ? whole : `${whole}.${match[2]}`;
-}
-const sameMargin = (a: string, b: string) => {
-  const left = marginInput(a),
-    right = marginInput(b);
-  return left === undefined || right === undefined
-    ? a.trim() === b.trim()
-    : (left === null ? null : Number(left)) === (right === null ? null : Number(right));
-};
 const POLICY_FIELDS = ["orderStart", "paidWhen", "collectionNumber"] as const;
 const DINING_FIELDS = ["dining", "diningStartsAs"] as const;
 const SERVICE_FIELDS = [...POLICY_FIELDS, ...DINING_FIELDS] as const;
@@ -299,6 +264,7 @@ export class DepartmentSettings extends LitElement {
   @property({ attribute: false }) api?: VenueServiceApi;
   @property({ attribute: false }) model?: VenueServiceView;
   @property({ attribute: false }) publishSaved?: (model: VenueServiceModel) => void;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
@@ -363,8 +329,13 @@ export class DepartmentSettings extends LitElement {
   private get receipt(): ReceiptEditor | undefined {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
+  get periods() {
+    return this.shadowRoot?.querySelector("periods-list");
+  }
   private get scopes() {
-    return [this.scope?.id, this.receipt?.leaveScope].filter((id): id is object => !!id);
+    return [this.scope?.id, this.receipt?.leaveScope, this.periods].filter(
+      (id): id is object => !!id,
+    );
   }
   private get pending() {
     return this.busy || this.refreshing || !!this.receipt?.saving;
@@ -843,11 +814,15 @@ export class DepartmentSettings extends LitElement {
         this.emit("cancelled", { departmentId: id });
       }
     };
-    if (this.leave) await this.leave.request({ scopes: this.scopes, reason: "cancel", proceed });
-    else proceed();
+    if (this.leave) {
+      await this.leave.request({ scopes: this.scopes, reason: this.cancelReason, proceed });
+    } else proceed();
+  }
+  private get cancelReason(): LeaveReason {
+    return this.periods && this.leave?.isDirty([this.periods]) ? "navigation" : "cancel";
   }
   get hasUnsavedChanges() {
-    return this.scope?.isDirty() ?? false;
+    return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));
   }
   get receiptHasUnsavedChanges() {
     return !!this.receipt?.hasUnsavedChanges;
@@ -857,7 +832,11 @@ export class DepartmentSettings extends LitElement {
     if (!this.scope || !this.leave || !this.leave.isDirty(this.scopes)) return true;
     const id = this.departmentId,
       generation = this.generation;
-    const outcome = await this.leave.request({ scopes: this.scopes, reason, proceed() {} });
+    const outcome = await this.leave.request({
+      scopes: this.scopes,
+      reason: reason === "cancel" ? this.cancelReason : reason,
+      proceed() {},
+    });
     return !!this.current(id, generation) && outcome === "proceeded";
   }
   private get differing() {
@@ -895,6 +874,7 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
+    if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
     const count = slot === "footer" ? 0 : Object.keys(this.shownErrors).length;
@@ -968,10 +948,15 @@ export class DepartmentSettings extends LitElement {
     const offered = this.offeredTabs;
     const tabs: TabItem[] = offered.map((key) => ({
       key,
-      label: t(`venue.department_tab.${key}`),
+      label:
+        key === "floor-plans"
+          ? t("floor_plans.title")
+          : key === "periods"
+            ? t("period.title")
+            : t(`venue.department_tab.${key}`),
       ...(marked.has(key) ? { marked: t("venue.tab_needs_fixing") } : {}),
     }));
-    return html`<div class=${offered.includes("receipt") ? "form wide" : "form"}>
+    return html`<div class="form wide">
       ${
         !row.active
           ? html`<p class="readonly">${t("venue.enable_department_settings")}</p> `
@@ -1142,6 +1127,26 @@ export class DepartmentSettings extends LitElement {
             </div>
           </section>
         </div>
+        ${
+          this.api && (this.tab === "periods" || this.periods)
+            ? html`<periods-list
+                slot="periods"
+                .pageReadFailed=${this.pageReadFailed}
+                .api=${this.api.openingHours}
+                .departmentId=${this.departmentId}
+              ></periods-list>`
+            : nothing
+        }
+        ${
+          this.api && this.tab === "floor-plans"
+            ? html`<dashboard-floor-plans-screen
+                slot="floor-plans"
+                .pageReadFailed=${this.pageReadFailed}
+                .api=${this.api}
+                .departmentId=${this.departmentId}
+              ></dashboard-floor-plans-screen>`
+            : nothing
+        }
         ${
           offered.includes("receipt")
             ? html`<div

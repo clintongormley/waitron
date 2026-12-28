@@ -158,8 +158,14 @@ async function edit(el: PeriodsList, existing?: string) {
   expect(dialog, "period editor opens").not.toBeNull();
   await dialog!.updateComplete;
   expect(dialog!.shadowRoot!.querySelector("wt-modal"), "list opens an individual page").toBeNull();
-  expect(el.shadowRoot!.querySelector("nav[aria-label] a.parent")).not.toBeNull();
-  expect(location.pathname).toBe(existing ? `/periods/period/${existing}` : "/periods/view/new");
+  expect(el.shadowRoot!.querySelector("nav[aria-label] a")).not.toBeNull();
+  expect(location.pathname).toBe(
+    el.departmentId
+      ? `/venue-operations/department/${el.departmentId}/view/periods/period/${existing ?? "new"}`
+      : existing
+        ? `/periods/period/${existing}`
+        : "/periods/view/new",
+  );
   return dialog!;
 }
 async function change(dialog: PeriodDialog, name: string, value: string) {
@@ -769,6 +775,80 @@ it("sends a colour-only edit through the real period client and closes before a 
   await expect.poll(() => reads).toBe(2);
   // The back step lands late, and must not land in the next case.
   await expect.poll(() => location.pathname).toBe("/periods");
+});
+
+it("cannot start a period for another department when the open one is inactive", async () => {
+  const el = await mount();
+  el.departmentId = "deli";
+  await el.updateComplete;
+  expect(table(el)!.rows).toEqual([]);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]")!
+      .disabled,
+  ).toBe(true);
+});
+
+it("lists and creates periods only in the open department", async () => {
+  const tab = "/venue-operations/department/bar/view/periods";
+  history.replaceState({}, "", tab);
+  let offline = false;
+  const writes: string[] = [];
+  const el = await mount((async (path, method) => {
+    if (offline) throw new Error("offline");
+    if (method === "GET") return twoDepartments();
+    writes.push(path);
+    return { id: "p9" };
+  }) as DashboardRequest);
+  el.departmentId = "bar";
+  await el.updateComplete;
+  expect(table(el)!.rows.map((row) => row.name)).toEqual(["All day"]);
+  await table(el)!.updateComplete;
+  expect(table(el)!.shadowRoot!.querySelector("thead")?.textContent ?? "").toContain("Period");
+  const intro = el.shadowRoot!.querySelector(".intro")!.getBoundingClientRect();
+  const add = el.shadowRoot!.querySelector("[data-test=add-period]")!.getBoundingClientRect();
+  expect(add.left).toBeGreaterThanOrEqual(intro.right);
+  expect(add.top).toBeLessThan(intro.bottom);
+  expect(editRow(el, "p3").getAttribute("href")).toBe(`${tab}/period/p3`);
+  expect
+    .soft(
+      el
+        .shadowRoot!.querySelector(".intro wt-help-tooltip[placement=inline]")
+        ?.getAttribute("guide-href") ?? "",
+    )
+    .toContain("periods");
+  const dialog = await edit(el);
+  expect.soft(getComputedStyle(el.shadowRoot!.querySelector("h2")!).fontSize).toBe("18px");
+  const form = dialog.shadowRoot!.querySelector(".form")!.getBoundingClientRect();
+  expect.soft(saveButton(dialog).getBoundingClientRect().right).toBeCloseTo(form.right, 0);
+  expect(el.shadowRoot!.querySelector("nav.parent-link a")!.getAttribute("href")).toBe(tab);
+  expect(
+    el.shadowRoot!.querySelector("nav a")!.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44);
+  const linkBottom = el.shadowRoot!.querySelector("nav a")!.getBoundingClientRect().bottom;
+  expect(el.shadowRoot!.querySelector("h2")!.getBoundingClientRect().top).toBeCloseTo(
+    linkBottom,
+    0,
+  );
+  expect(el.shadowRoot!.querySelector("nav")!.textContent!.trim()).toBe("Periods");
+  expect(el.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Add period");
+  expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
+  expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
+  offline = true;
+  el.api.rereadWatches();
+  await expect.poll(() => failedPanels(el)).toHaveLength(1);
+  const retry = failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  retry.focus();
+  offline = false;
+  retry.click();
+  await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("h2");
+  await change(dialog, "name", "Dinner");
+  await change(dialog, "menuId", "lunch");
+  submit(dialog);
+  await expect
+    .poll(() => writes)
+    .toEqual(["/management-api/venue-service/departments/bar/menu-periods"]);
+  await expect.poll(() => dialogOf(el)).toBeNull();
+  expect(new URL(location.href).searchParams.get("back")).toBe(tab);
 });
 
 it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {

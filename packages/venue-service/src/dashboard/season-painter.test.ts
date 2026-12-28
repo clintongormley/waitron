@@ -602,7 +602,7 @@ it("keeps the selected period and draft when following a different pencil", asyn
   const address = location.href;
   const link = chip(painter, "edit-p1")!;
   expect(link).toBeInstanceOf(HTMLAnchorElement);
-  expect(link.getAttribute("href")).toBe("/periods/period/p1");
+  expect(link.getAttribute("href")).toBe("/venue-operations/department/d1/view/periods/period/p1");
   const release = captureAppLinks(painter, () => true);
   try {
     let native = false;

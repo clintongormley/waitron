@@ -420,32 +420,37 @@ it("shows Varies by day when the period has more than three runs", async () => {
   expect(cell(grid, "period:p1", "hours")?.textContent?.trim()).toBe("Varies by day");
 });
 
-it("keeps Spanish day labels whole and lines up times across periods", async () => {
-  setLocale("es");
-  const read = withWinterHours();
-  read.departments[0]!.seasonWeeks = [
-    {
-      seasonId: "winter",
-      week: Array.from({ length: 7 }, (_, weekday) => ({
-        weekday,
-        slots: [
-          { periodId: "p1", startsAt: "09:00", endsAt: "13:00" },
-          ...(weekday === 1 ? [{ periodId: "p2", startsAt: "17:00", endsAt: "20:00" }] : []),
-        ],
-      })),
-    },
-  ];
-  const grid = await loaded(await mount(answering(() => read)));
-  const label = cell(grid, "period:p1", "hours")!.querySelector("[part~=hours-label]");
-  expect(label?.textContent).toBe(VENUE_SERVICE_STRINGS.es["period.every_day"]);
-  const range = document.createRange();
-  range.selectNodeContents(label!);
-  expect(range.getClientRects()).toHaveLength(1);
-  const timeLeft = (id: string) =>
-    cell(grid, id, "hours")!.querySelector("[part=hours-span]")!.getBoundingClientRect().left;
-  expect(timeLeft("period:p1")).toBeCloseTo(timeLeft("period:p2"), 1);
-  expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(timeLeft("period:p1"));
-});
+it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia", "eu-ES"] as const)(
+  "keeps day labels whole and lines up times across periods (%s)",
+  async (locale) => {
+    setLocale(locale);
+    const read = withWinterHours();
+    read.departments[0]!.seasonWeeks = [
+      {
+        seasonId: "winter",
+        week: Array.from({ length: 7 }, (_, weekday) => ({
+          weekday,
+          slots: [
+            { periodId: "p1", startsAt: "09:00", endsAt: "13:00" },
+            ...(weekday === 1 ? [{ periodId: "p2", startsAt: "17:00", endsAt: "20:00" }] : []),
+          ],
+        })),
+      },
+    ];
+    const grid = await loaded(await mount(answering(() => read)));
+    const label = cell(grid, "period:p1", "hours")!.querySelector("[part~=hours-label]");
+    expect(label?.textContent).toBe(
+      VENUE_SERVICE_STRINGS[locale === "ca-ES-valencia" ? "ca-ES" : locale]["period.every_day"],
+    );
+    const range = document.createRange();
+    range.selectNodeContents(label!);
+    expect(range.getClientRects()).toHaveLength(1);
+    const timeLeft = (id: string) =>
+      cell(grid, id, "hours")!.querySelector("[part=hours-span]")!.getBoundingClientRect().left;
+    expect(timeLeft("period:p1")).toBeCloseTo(timeLeft("period:p2"), 1);
+    expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(timeLeft("period:p1"));
+  },
+);
 
 it("shows each period's colour, customer menu and staff-only menus, and no Floor plan column", async () => {
   const el = await mount(answering(() => model(true)));

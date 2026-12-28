@@ -1003,6 +1003,9 @@ const en = {
   "floor_plans.phone_summary": "Periods: {periods}\u00a0· Zones: {zones}",
   "floor_plans.one_zone": "1 zone",
   "floor_plans.zone_count": "{n} zones",
+  "period.viewer_calendar_before": "Each period's hours are on the ",
+  "floor_plans.viewer_lead":
+    "Each period uses its department's default set unless another is chosen for it on {periods}.",
   "floor_plans.lead":
     "Each period uses its department's default set unless you choose another for it on {periods}.",
   "floor_plans.help":
@@ -2084,6 +2087,9 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.phone_summary": "Periodos: {periods}\u00a0· Zonas: {zones}",
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
+  "period.viewer_calendar_before": "El horario de cada periodo está en el ",
+  "floor_plans.viewer_lead":
+    "Cada periodo usa el conjunto predeterminado de su departamento, salvo que se elija otro para él en {periods}.",
   "floor_plans.lead":
     "Cada periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro para él en {periods}.",
   "floor_plans.help":
@@ -2375,6 +2381,9 @@ const ca = {
   "floor_plans.phone_summary": "Períodes: {periods} · Zones: {zones}",
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zones",
+  "period.viewer_calendar_before": "L’horari de cada període és al ",
+  "floor_plans.viewer_lead":
+    "Cada període fa servir el conjunt predeterminat del departament, tret que se’n triï un altre a {periods}.",
   "floor_plans.lead":
     "Cada període fa servir el conjunt predeterminat del departament, tret que en triïs un altre a {periods}.",
   "floor_plans.help":
@@ -3319,6 +3328,9 @@ const valencian = {
   "venue.readiness.add_menu_products": "Afig productes a {menu}",
   "venue.combobox_search": "Busca",
   "floor_plans.add_set": "Afig un conjunt",
+  "period.viewer_calendar_before": "L’horari de cada període està al ",
+  "floor_plans.viewer_lead":
+    "Cada període fa servir el conjunt predeterminat del departament, llevat que se’n trie un altre a {periods}.",
   "floor_plans.lead":
     "Cada període fa servir el conjunt predeterminat del departament, tret que en tries un altre a {periods}.",
   "floor_plans.help":
@@ -4371,6 +4383,9 @@ const gl = {
   "floor_plans.phone_summary": "Períodos: {periods}\u00a0· Zonas: {zones}",
   "floor_plans.one_zone": "1 zona",
   "floor_plans.zone_count": "{n} zonas",
+  "period.viewer_calendar_before": "O horario de cada período está no ",
+  "floor_plans.viewer_lead":
+    "Cada período usa o conxunto predeterminado do seu departamento, agás se se escolle outro en {periods}.",
   "floor_plans.lead":
     "Cada período usa o conxunto predeterminado do seu departamento, agás se escolles outro en {periods}.",
   "floor_plans.help":
@@ -4828,6 +4843,9 @@ const eu = {
   "floor_plans.phone_summary": "Tarteak: {periods} · Eremuak: {zones}",
   "floor_plans.one_zone": "Eremu bat",
   "floor_plans.zone_count": "{n} eremu",
+  "period.viewer_calendar_before": "Zerbitzu-tarte bakoitzaren ordutegia ",
+  "floor_plans.viewer_lead":
+    "Zerbitzu-tarte bakoitzak bere sailaren multzo lehenetsia erabiltzen du, «{periods}» atalean beste bat aukeratu ezean.",
   "floor_plans.lead":
     "Zerbitzu-tarte bakoitzak bere sailaren multzo lehenetsia erabiltzen du, «{periods}» atalean beste bat aukeratu ezean.",
   "floor_plans.help":

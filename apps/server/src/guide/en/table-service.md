@@ -1824,14 +1824,15 @@ bill, and a receipt you already issued keeps its original table name.
 
 ## Floor plan sets {#floor-plan-sets}
 
-Use **Floor plans** in the dashboard to arrange the same tables for different services. You could
+To arrange the same tables for different services,
+choose your department in **Departments** and open **Floor plans**. You could
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
 under a set to place its tables. On a phone, tap the set’s zone count to show its zones first.
 A table you leave off the plan is spare. To remove a table from both the list and the plan,
 confirm **Delete**, then press **Save**.
 After saving, choose **Close** to leave the editor. **Cancel** discards unsaved changes.
 
-Choose **Add set** beside the department. If it already has sets, choose one to copy, then open
+Choose **Add set**. If the department already has sets, choose one to copy, then open
 each zone you want to arrange.
 Each period uses its department's default set unless you choose another in **Periods**.
 On a wider screen, select a period’s name to open that period.

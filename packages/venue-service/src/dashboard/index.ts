@@ -1,3 +1,4 @@
+import "./department-viewer.js";
 import { collection } from "./collection.js";
 import { tableCodes } from "./table-codes.js";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -15,11 +16,10 @@ import "./venue-operations-screen.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import "./opening-hours-screen.js";
 import "./periods-list.js";
-import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { ModelWatches } from "./model-watch.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { periodPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
 
 export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "venue-service",
@@ -29,10 +29,25 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     group: "operations",
     order: 20,
     requiresPermission: "venue.configure",
+    readPermission: "venue.view",
   },
   searchDestinations: [
-    ...departmentSettingSearchDestinations,
-    ...zoneSettingSearchDestinations,
+    {
+      id: "venue-service:periods",
+      screen: "venue-operations",
+      labelKey: "period.title",
+      path: "/venue-operations/view/periods",
+    },
+    {
+      id: "venue-service:floor-plans",
+      screen: "venue-operations",
+      labelKey: "nav.floor_plans",
+      path: "/venue-operations/view/floor-plans",
+    },
+    ...[...departmentSettingSearchDestinations, ...zoneSettingSearchDestinations].map((item) => ({
+      ...item,
+      requiresPermission: "venue.configure",
+    })),
     {
       id: "venue-service:year",
       screen: "opening-hours",
@@ -69,13 +84,22 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     const api = new VenueServiceApi(ctx.request, ctx.liveData);
     const screen = createRef<VenueOperationsScreen>();
     return {
+      blocksNavigation: () =>
+        screen.value?.shadowRoot
+          ?.querySelector("venue-departments-shell")
+          ?.shadowRoot?.querySelector("department-page")
+          ?.shadowRoot?.querySelector("department-settings")
+          ?.shadowRoot?.querySelector("dashboard-floor-plans-screen")
+          ?.blocksNavigation() ?? false,
       navigationScopes: (destination) => screen.value?.navigationScopes(destination),
-      render: () =>
-        html`<dashboard-venue-operations-screen
-          ${ref(screen)}
-          .api=${api}
-          .renderPanel=${ctx.renderPanel}
-        ></dashboard-venue-operations-screen>`,
+      render: (readOnly = false) =>
+        readOnly
+          ? html`<department-viewer .api=${api}></department-viewer>`
+          : html`<dashboard-venue-operations-screen
+              ${ref(screen)}
+              .api=${api}
+              .renderPanel=${ctx.renderPanel}
+            ></dashboard-venue-operations-screen>`,
     };
   },
   collection,
@@ -105,7 +129,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                 periods.flatMap(({ id, department, period, zones }) => {
                   const link = {
                     periodId: period.id,
-                    ...(canEdit ? { href: periodPath(period.id) } : {}),
+                    ...(canEdit ? { href: departmentPeriodsPath(id, period.id) } : {}),
                   };
                   const label =
                     counts.get(period.name) === 1 ? period.name : department + ": " + period.name;
@@ -163,29 +187,6 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     },
     {
       screen: {
-        id: "floor-plans",
-        navLabelKey: "nav.floor_plans",
-        group: "operations",
-        order: 70,
-        requiresPermission: "venue.configure",
-        readPermission: "venue.view",
-      },
-      create(ctx) {
-        const api = new VenueServiceApi(ctx.request, ctx.liveData);
-        const screen = createRef<FloorPlansScreen>();
-        return {
-          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
-          render: (readOnly = false) =>
-            html`<dashboard-floor-plans-screen
-              ${ref(screen)}
-              .api=${api}
-              .readOnly=${readOnly}
-            ></dashboard-floor-plans-screen>`,
-        };
-      },
-    },
-    {
-      screen: {
         id: "opening-hours",
         navLabelKey: "nav.calendar",
         group: "overview",
@@ -204,23 +205,6 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
               .readOnly=${readOnly}
               .calendar=${calendar}
             ></dashboard-opening-hours-screen>`,
-        };
-      },
-    },
-    {
-      screen: {
-        id: "periods",
-        navLabelKey: "period.title",
-        group: "operations",
-        order: 50,
-        requiresPermission: "venue.configure",
-        readPermission: "venue.view",
-      },
-      create(ctx) {
-        const api = new OpeningHoursApi(ctx.request, ctx.liveData);
-        return {
-          render: (readOnly = false) =>
-            html`<periods-list .api=${api} .readOnly=${readOnly}></periods-list>`,
         };
       },
     },
