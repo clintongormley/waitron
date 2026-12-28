@@ -6,6 +6,7 @@ import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
+  EMPTY_REQUIRED,
   allergenGridStyles,
   baseStyles,
   draftScopeFor,
@@ -24,13 +25,7 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import {
-  allergyGuestName,
-  canonicalAllergens,
-  allergenKinds,
-  type Kind,
-  allergenName,
-} from "@waitron/shared";
+import { allergyGuestName, canonicalAllergens, allergenKinds, type Kind } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";
@@ -439,21 +434,12 @@ export class TillPartyAllergyDialog extends LitElement {
     const guest = this.draft.guests[index]!;
     const who = printable(guest.who);
     const allergens = guest.allergens;
-    const [missingKind] =
-      Object.entries(allergens).find(
-        ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
-      ) ?? [];
-    let allergenError = "";
-    if (missingKind) {
-      allergenError = fill(t("allergy.kind_missing"), {
-        allergen: allergenName(missingKind, currentLocale()),
-      });
-    } else if (!Object.keys(allergens).length) {
-      allergenError = t("allergy.allergen_missing");
-    }
+    const missingKind = Object.entries(allergens).some(
+      ([code, v]) => allergenKinds(code).length > 0 && !v.kinds?.length,
+    );
     return {
-      who: !who || who.length > 40 ? t("allergy.who_invalid") : "",
-      allergens: allergenError,
+      who: !who ? EMPTY_REQUIRED : who.length > 40 ? t("table.name_too_long") : "",
+      allergens: missingKind || !Object.keys(allergens).length ? EMPTY_REQUIRED : "",
       note: printable(guest.note ?? "").length > 2000 ? t("allergy.note_invalid") : "",
     };
   }
@@ -644,7 +630,8 @@ export class TillPartyAllergyDialog extends LitElement {
     this.editingGuest = index;
     this.attempted = true;
     await this.updateComplete;
-    await focusFirstInvalid(this.shadowRoot!);
+    const field = await focusFirstInvalid(this.shadowRoot!);
+    field?.querySelector("button")?.focus();
     return true;
   }
   #back(): void {
@@ -694,6 +681,9 @@ export class TillPartyAllergyDialog extends LitElement {
       allergens: this.#error(index, "allergens"),
       note: this.#error(index, "note"),
     };
+    const required = errors.allergens === EMPTY_REQUIRED;
+    const message = required ? "" : errors.allergens;
+    const invalid = required ? !Object.keys(guest.allergens).length : !!message;
     return html`<section class="guest" data-guest=${index}>
       <wt-input
         name=${`guest-${index}-who`}
@@ -713,19 +703,23 @@ export class TillPartyAllergyDialog extends LitElement {
         class="allergen-fieldset"
         tabindex="-1"
         ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
-        aria-invalid=${errors.allergens ? "true" : "false"}
-        aria-describedby=${errors.allergens ? `guest-${index}-error` : nothing}
+        aria-invalid=${invalid ? "true" : "false"}
+        aria-describedby=${message ? `guest-${index}-error` : "allergy-required"}
       >
-        <legend>${t("allergy.allergic_to")} *</legend>
+        <legend>
+          ${t("allergy.allergic_to")}<span class="required" aria-hidden="true">*</span>
+        </legend>
+        <span hidden id="allergy-required">${t("form.required")}</span>
         <div class="allergen-grid" ?data-single-column=${this.#allergens.columns === 1}>
           ${this.#allergens.choices(
             guest,
             index,
+            required,
             (code, pressed) => this.#toggleCode(index, code, pressed),
             (code, kind, pressed) => this.#toggleKind(index, code, kind, pressed),
           )}
         </div>
-        ${errors.allergens ? html`<p class="error" id=${`guest-${index}-error`}>${errors.allergens}</p>` : nothing}
+        ${message ? html`<p class="error" id=${`guest-${index}-error`}>${message}</p>` : nothing}
       </fieldset>
       <wt-textarea
         name=${`guest-${index}-note`}

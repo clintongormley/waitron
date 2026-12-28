@@ -15,6 +15,12 @@ export const checkSheetRows = css`
 `;
 
 export const allergyStepStyles = css`
+  .allergen-fieldset[aria-invalid="true"] > legend {
+    color: var(--wt-color-danger);
+  }
+  .allergen-kinds[aria-invalid="true"] .toggle-pill {
+    border-color: var(--wt-color-danger);
+  }
   :host {
     display: block;
     min-width: 0;
