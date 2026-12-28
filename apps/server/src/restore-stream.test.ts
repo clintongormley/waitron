@@ -372,10 +372,6 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     });
     const file = rebuild.mock.lastCall![0].outPath;
     const stage = () => service.stageLive({ ...source, oldBoxGone: true });
-    const reviewed = await readFile(file);
-    await writeFile(file, Buffer.concat([reviewed, Buffer.from("changed")]));
-    await expect(stage()).rejects.toMatchObject({ code: "restore.copy_changed" });
-    await writeFile(file, reviewed);
     expect((await readFile(file)).equals(await readFile(fixtureDb))).toBe(true);
     const prepare = (oldBoxGone: boolean) =>
       service(
@@ -427,6 +423,10 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
     await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(rebuild).toHaveBeenCalledTimes(3);
+    await writeFile(rebuild.mock.lastCall![0].outPath, "changed", { flag: "a" });
+    await expect(stage()).rejects.toMatchObject({ code: "restore.copy_changed" });
+    await service.previewLive(source.pointId, MASTER_KEY);
+    expect(rebuild).toHaveBeenCalledTimes(4);
   } finally {
     await service.clearStaged();
   }

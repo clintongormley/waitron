@@ -341,16 +341,16 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
   const checked = await validate?.(request, authority);
   try {
     const keyName = secret === undefined ? null : (checked?.masterKeyName ?? null);
-    if (secret !== undefined && recoveryOperation !== undefined) {
-      assertSource(recoveryOperation, await archiveId());
-    }
+    const operationSource = secret !== undefined ? await archiveId() : undefined;
+    if (operationSource !== undefined && recoveryOperation !== undefined)
+      assertSource(recoveryOperation, operationSource);
     if (request.kind === "stream" && request.managedCloud)
       await checkLiveRecoveryBinding(
         stateDir,
         request.managedCloud,
         request.environment,
         request.reviewedSourceId,
-        await archiveId(),
+        operationSource ?? (await archiveId()),
         checked?.environment,
       );
     const snapshot = await checkSnapshot();
@@ -672,17 +672,6 @@ async function runHeld(
   }
   const environment: DeploymentEnvironment = marker.environment;
   const managedCloud = marker.managedCloud as ArchiveRestoreRequest["managedCloud"];
-  if (live && managedCloud)
-    await checkLiveRecoveryBinding(
-      deps.stateDir,
-      managedCloud,
-      environment,
-      marker.reviewedSourceId,
-      await recoveryStreamSourceId(
-        attachmentPath(deps.stateDir, STREAM_DB),
-        unpackArchive(await readFile(attachmentPath(deps.stateDir, STREAM_ENTRIES))),
-      ),
-    );
   if (
     marker.managedCloud !== undefined &&
     environment !==
@@ -700,16 +689,23 @@ async function runHeld(
   const context = recoveryContext(marker.recoveryContext);
   if (context !== undefined && (operation === undefined || marker.nodeRecoveryKey !== true))
     invalidRecoveryContext();
-  if (marker.nodeRecoveryKey === true && operation !== undefined) {
-    assertSource(
-      operation,
+  if (live || (marker.nodeRecoveryKey === true && operation !== undefined)) {
+    const source =
       marker.kind === "stream"
         ? await recoveryStreamSourceId(
             attachmentPath(deps.stateDir, STREAM_DB),
             unpackArchive(await readFile(attachmentPath(deps.stateDir, STREAM_ENTRIES))),
           )
-        : await recoveryArchiveFileSourceId(attachmentPath(deps.stateDir, ARTIFACT)),
-    );
+        : await recoveryArchiveFileSourceId(attachmentPath(deps.stateDir, ARTIFACT));
+    if (live && managedCloud)
+      await checkLiveRecoveryBinding(
+        deps.stateDir,
+        managedCloud,
+        environment,
+        marker.reviewedSourceId,
+        source,
+      );
+    if (marker.nodeRecoveryKey === true && operation !== undefined) assertSource(operation, source);
   }
   // The file bridges the restart; the selected database and current outside source still
   // authenticate each attempt. A marker cannot substitute an environment key for a lost file.

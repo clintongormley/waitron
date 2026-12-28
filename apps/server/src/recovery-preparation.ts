@@ -686,16 +686,28 @@ export function createSetupRecoveryPreparation(
     await withLive(request.pointId, request.masterKey, signal, "stage", async (entry, input) => {
       const stream = entry.stream;
       if (!stream) throw new AppError("restore.copy_changed", {});
-      await stageStreamRestore({
-        ...roots,
-        ...bucket,
-        ...input,
-        ...request,
-        signal,
-        selectedSourceId: request.recoveryContext?.selectedSourceId,
-        venueConfirmed: stream.venue.taxId,
-        reviewed: { stream, requestId: input.requestId, sourceId: entry.copy.sourceId },
-      });
+      try {
+        await stageStreamRestore({
+          ...roots,
+          ...bucket,
+          ...input,
+          ...request,
+          signal,
+          selectedSourceId: request.recoveryContext?.selectedSourceId,
+          venueConfirmed: stream.venue.taxId,
+          reviewed: { stream, requestId: input.requestId, sourceId: entry.copy.sourceId },
+        });
+      } catch (error) {
+        if (
+          (isAppError(error) && error.code === "restore.copy_changed") ||
+          !(await lstat(stream.databasePath).then(
+            (file) => file.isFile(),
+            () => false,
+          ))
+        )
+          await drop(entry);
+        throw error;
+      }
       await drop(entry);
     });
   };
