@@ -174,7 +174,7 @@ function formSection(
     ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
     : `<button type="submit">${escapeHtml(words.action)}</button>`;
   return `${intro}
-<form method="post" action="/carry-on" id="carry-on" class="box-form">
+<form method="post" action="/carry-on" id="carry-on" class="box-form" novalidate>
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
 <p><label for="carry-on-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("carry-on-email", view.email, invalid("email"))}</p>

@@ -1146,7 +1146,7 @@ describe("the waiting start", () => {
       expect(blank).toContain(BOX_FORM_STYLE);
       expect(blank.indexOf(BOX_FORM_STYLE)).toBeLessThan(blank.indexOf("</head>"));
       expect(blank).toContain(
-        '<form method="post" action="/carry-on" id="carry-on" class="box-form">',
+        '<form method="post" action="/carry-on" id="carry-on" class="box-form" novalidate>',
       );
       expect(blank).toContain(
         '<label for="carry-on-email">Email <span class="required">*</span></label>',
@@ -1217,10 +1217,10 @@ describe("the waiting start", () => {
       expect(await events()).toEqual([]);
     });
 
-    it("focuses the first missing field on a first press and waits for corrections", async () => {
+    it.each([true, false])("marks blanks (scripts: %s)", async (javaScriptEnabled) => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const tab = await browser.newPage();
+        const tab = await browser.newPage({ javaScriptEnabled });
         const action = tab.getByRole("button", { name: "Carry on as the main box" });
         await tab.route("https://box.test/", async (route) =>
           route.fulfill({ contentType: "text/html", body: await page() }),
@@ -1245,6 +1245,10 @@ describe("the waiting start", () => {
         expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(4);
         expect(await tab.locator("#carry-on [id$=-error]").count()).toBe(0);
         expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        if (!javaScriptEnabled) {
+          expect(await action.isEnabled()).toBe(true);
+          return;
+        }
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-email").fill(ADMIN.email);
         await tab.locator("#carry-on-password").fill(ADMIN.password);
