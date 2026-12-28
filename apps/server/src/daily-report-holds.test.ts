@@ -575,20 +575,7 @@ it.each(["restart", "crash"])("a %s between a late card and the day close", asyn
   const venue = await openedAgain(first, how);
   await boxConfirms(venue, NOON, 0);
   expect(await threeDays(venue)).toEqual(["0.00 / 0.00", "0.00 / 10.00", "0.00 / 0.00"]);
-  const now = minuteAfter(NOON);
-  await closeOfDayJob({
-    admission: testTradingAdmission(),
-    db: venue.db,
-    backend: venue.backend,
-    clock: clockAtIso(now.toISOString()),
-    cfg: venue.cfg,
-    log: () => {},
-    selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
-    clockUnconfirmed: () => false,
-    clockHoldsBegun: () => 0,
-    clockReleasedAt: () => null,
-    stuckBills: { current: [] },
-  }).pass({ now, signal: new AbortController().signal });
+  await lookAt(venue, minuteAfter(NOON).toISOString());
   expect(await threeDays(venue)).toEqual(["40.00 / 10.00", "0.00 / 0.00", "0.00 / 0.00"]);
   expect((await filedFor(venue, bill)).record).toEqual({ operationDate: null, issueDate: NEXT });
 });
@@ -671,22 +658,23 @@ const isClosed = (venue: BillVenue, bill: string) =>
   venue.db.all(sql`select 1 from sales where working_order_id = ${bill}`).length === 1;
 
 it.each([
-  ["at 05:40, before the report", AT_0540!, ["40.00 / 10.00", "0.00 / 0.00", "0.00 / 0.00"]],
-  ["at noon", NOON, ["0.00 / 10.00", "40.00 / 0.00", "0.00 / 0.00"]],
-  ["a day later", NEXT_0501!, ["0.00 / 10.00", "0.00 / 0.00", "40.00 / 0.00"]],
-])("a bill a card with no answer held open, closed by the box %s", async (_name, at, days) => {
+  ["at 05:40, before the report", [AT_0501], AT_0540!, ["40.00", "0.00", "0.00"]],
+  ["at noon", [AT_0501, AT_0601], NOON, ["0.00", "40.00", "0.00"]],
+  ["a day later", [AT_0501, AT_0601], NEXT_0501!, ["0.00", "0.00", "40.00"]],
+  ["after its first look, off for a day", [NEXT_0601], NOON_AFTER, ["0.00", "0.00", "40.00"]],
+])("a bill a card with no answer held open, closed by the box %s", async (_n, looks, at, sales) => {
   const { venue, bill } = await start();
   await payOutside(venue, bill, "10.00");
   const { paymentId } = await unanswered(venue, bill, 3000);
   const before = await report(venue, DAY);
-  await lookAt(venue, AT_0501!);
-  if (at !== AT_0540) await lookAt(venue, AT_0601!);
+  for (const look of looks) await lookAt(venue, look!);
   expect(isClosed(venue, bill)).toBe(false);
   await setProviderRow(venue, paymentId, NEVER_CHARGED);
   await boxConfirms(venue, at, 0);
   await lookAt(venue, at);
   expect(isClosed(venue, bill)).toBe(true);
-  expect.soft(await threeDays(venue)).toEqual(days);
+  await lookAt(venue, "2027-01-03T05:01:00.000Z");
+  expect.soft(await threeDays(venue)).toEqual(sales.map((s, i) => `${s} / ${i ? 0 : 10}.00`));
   if (at !== AT_0540) expect.soft(await report(venue, DAY)).toEqual(before);
 });
 
@@ -714,14 +702,20 @@ it("a late card stays on the day it was confirmed when the box closes its bill a
 });
 
 it.each([
-  ["a table", seatedWith],
-  ["a Counter order", counterOrder],
+  ["a table paid 45.00", seatedWith, "40.00"],
+  ["a Counter order paid 45.00", counterOrder, "40.00"],
+  ["a table given free", seatedWith, "0.00"],
 ])(
-  "%s paid 45.00 and closed by the box after its report counts as closed that day",
-  async (_n, seat) => {
+  "%s and closed by the box after its report counts as closed that day",
+  async (_n, seat, sold) => {
     const { venue, bill } = await start(seat);
-    await capturedPending(venue, bill, 4500, { bill: CARD, card: CARD });
-    await boxConfirms(venue, "2026-12-31T21:01:00.000Z");
+    if (sold === "0.00") {
+      await serve(venue, partyOf(venue, bill), bill);
+      await settledBillSteps(() => venue).billDiscount(bill, "40.00");
+    } else {
+      await capturedPending(venue, bill, 4500, { bill: CARD, card: CARD });
+      await boxConfirms(venue, "2026-12-31T21:01:00.000Z");
+    }
     const { paymentId } = await unanswered(venue, bill, 100);
     const before = await report(venue, DAY);
     await lookAt(venue, AT_0601!);
@@ -730,7 +724,7 @@ it.each([
     await lookAt(venue, NOON);
     expect.soft(await report(venue, DAY)).toEqual(before);
     expect(figures(await report(venue, NEXT))).toEqual({
-      sales: "40.00",
+      sales: sold,
       received: "0.00",
       bills: 1,
     });
@@ -848,26 +842,17 @@ it.each([
   },
 );
 
-it.each<[string, () => Partial<CloseOfDayJobDeps>]>([
-  [
-    "its time is no longer trusted",
-    () => {
-      let begun = 0;
-      return { clockHoldsBegun: () => begun++ };
-    },
-  ],
-  [
-    "another box took over",
-    () => ({
-      selling: { mode: () => "mirror", role: () => "mirror", fenced: () => false },
-    }),
-  ],
+let holdsBegun = 0;
+const mirror = { mode: () => "mirror", role: () => "mirror", fenced: () => false } as const;
+it.each<[string, Partial<CloseOfDayJobDeps>]>([
+  ["its time is no longer trusted", { clockHoldsBegun: () => holdsBegun++ }],
+  ["another box took over", { selling: mirror }],
 ])("a day's report is not marked written when %s", async (_name, deps) => {
   const { venue } = await start();
   const written = () =>
     venue.db.all(sql`select end_at as at, written_at as written from day_reports`);
   const at = "2026-12-31T04:01:00.000Z";
-  await lookAt(venue, at, deps());
+  await lookAt(venue, at, deps);
   expect(written()).toEqual([]);
   await lookAt(venue, at);
   expect(written()).toEqual([{ at: "2026-12-31T04:00:00.000Z", written: at }]);
