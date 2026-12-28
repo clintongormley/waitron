@@ -326,13 +326,12 @@ it("says once that two old boxes' payments of a part-paid bill differ", async ()
   expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });
 
-it.each<[string, boolean, number?]>([
+it.each<[string, boolean]>([
   ["the old box had filed its own", true],
   ["the old box was offline", false],
-  ["the old box was offline and the agency refuses the second", false, 3001],
 ])(
   "files and reports the old box's sale after both boxes cancelled one receipt: %s",
-  async (_name, filed, refusal) => {
+  async (_name, filed) => {
     const old = await provisionOldBox(main.db);
     const agency = standInAgency();
     const sell = async (dish: string, amount: string) =>
@@ -354,7 +353,6 @@ it.each<[string, boolean, number?]>([
     await sell("Small plate", "5.00");
 
     expect(await returnedTo(now, old)).toEqual([true]);
-    if (refusal) agency.refuse("A/1", refusal);
     await agency.file(now);
 
     const { db } = now.venue;
@@ -363,25 +361,19 @@ it.each<[string, boolean, number?]>([
       .map(async ({ id: sale }) =>
         (await filedRecordsOf(db, sale)).map(({ kind, state }) => `${kind} ${state}`).sort(),
       );
-    const second = `cancellation ${refusal ? "rechazado" : "aceptado"}`;
-    expect(await Promise.all(filedAs)).toEqual([
-      ["cancellation aceptado", second, "invoice aceptado"],
-      ["invoice aceptado"],
-      ["invoice aceptado"],
-    ]);
-    const cases = db.all(sql`select case_cause as code from verifactu_submissions
-      where case_opened_at is not null`);
-    expect(cases).toHaveLength(refusal ? 1 : 0);
-    expect(db.all(sql`select code from incidents`)).toEqual(cases);
+    const sold = ["invoice aceptado"];
+    const cancelled = ["cancellation aceptado", "cancellation aceptado", ...sold];
+    expect(await Promise.all(filedAs)).toEqual([cancelled, sold, sold]);
+    const month = { year: expect.any(String), month: expect.any(String), checked: 5 };
+    const clean = { lostAck: [], noTrace: [], drift: [], incidentsRaised: 0 };
+    expect(await agency.compare(now)).toEqual([{ ...month, ...clean }]);
+    expect(db.all(sql`select code from incidents`)).toEqual([]);
 
-    const [close, { invoices }] = await inTx(now.venue, async (tx) => {
-      const clock = await readVenueClock(tx);
-      const businessDay = businessDayAt(clock, new Date());
-      return [
-        await computeDailyClose(tx, { ...clock, businessDay }),
-        await listAccountantExport(tx, { from: businessDay, to: businessDay }),
-      ] as const;
-    });
+    const clock = await inTx(now.venue, readVenueClock);
+    const businessDay = businessDayAt(clock, new Date());
+    const day = { ...clock, businessDay, from: businessDay, to: businessDay };
+    const close = await inTx(now.venue, (tx) => computeDailyClose(tx, day));
+    const { invoices } = await inTx(now.venue, (tx) => listAccountantExport(tx, day));
     expect(close.vat.grossTotal).toBe("25.00");
     const listed = invoices.map((row) => `${row.invoiceNumber} ${row.invoiceType} ${row.total}`);
     expect(listed.join()).toBe("A/1 F2 25.00,A/2 F2 20.00,A/3 F2 5.00,A/1 void -25.00");

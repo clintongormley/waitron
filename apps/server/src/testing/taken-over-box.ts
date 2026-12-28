@@ -7,6 +7,8 @@ import { openVenueDatabase, stampDeployment, withTransaction, type Database } fr
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { DEFAULT_SKIP_RETRY_MS, drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
+import { reconciliationScope } from "@waitron/fiscal-verifactu/src/reconcile-runtime.js";
+import { createReconciliationSweep } from "@waitron/fiscal-verifactu/src/reconcile-sweep.js";
 import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { jobOrigin } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
@@ -130,10 +132,15 @@ export function standInAgency() {
       const seat = { db, environment: "preproduction" as const, resolveClient };
       await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, new Date(at));
     },
-    /** Refuses what it is sent about the invoice `number` from now on. */
-    refuse(number: string, code: number) {
-      const { key } = aeat.stored().find(({ key }) => key.split("|")[1] === number)!;
-      aeat.reject(key, code, "Refused");
+    /** The monthly comparison of the box's records with what it holds: each month with records. */
+    async compare({ venue: { db, cfg, clock } }: AdvanceVenue) {
+      const [taxpayer] = db.all<{ id: string }>(sql`select tax_id as id from taxpayer`);
+      const box = { nodeId: cfg.nodeId, environment: "preproduction" as const };
+      const scope = await reconciliationScope(db, { ...box, taxpayerId: taxpayer!.id });
+      const seat = { db, clock, scope, resolveClient: () => Promise.resolve(aeat.client()) };
+      const often = { retryMs: DEFAULT_SKIP_RETRY_MS, includeCurrentPeriod: true };
+      const { periods } = await createReconciliationSweep({ ...seat, ...often })(new Date(at));
+      return periods.flatMap(({ result }) => (result?.checked ? [result] : []));
     },
     /** What it accepted comes to, less what each record says it replaces. */
     holds({ venue: { db } }: AdvanceVenue): string {

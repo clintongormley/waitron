@@ -851,11 +851,13 @@ The sale keeps one cancelled mark, the new box's, so the old box's reason, and w
 are not kept on the new box. Still open:
 
 - Both boxes correcting the same refused record still stops the return.
-- What the agency answers to a second cancellation from another installation is not known yet.
-  Refused with 3001, it opens one filing case and one alert that no button puts right, and the later
-  sales are still filed. Answered 3000 (duplicate) to the new box's own cancellation, the new box
-  stops selling (`sif.allocation_invalid`), as it can without a return.
-- Three such refusals in a row hold the records behind them, with one tried every hour.
+- The agency's test service accepted the second cancellation without an error when the box that
+  issued the receipt cancelled first, and its look-up then showed the second cancellation's
+  fingerprint (28 December 2026, GitHub run 52191901733). The other order is not answered yet: a
+  refusal with 3001 would open one filing case and one alert that no button puts right, and 3000
+  (duplicate) to the new box's own cancellation would stop the new box selling
+  (`sif.allocation_invalid`), as it can without a return.
+- Three refusals in a row would hold the records behind them, with one tried every hour.
 
 The owner said at 16:25 on 11 November, recorded by the watcher in Lane J's `questions.md`:
 “i don't think we should refuse, just warn. It may be impossible to transfer the data for some

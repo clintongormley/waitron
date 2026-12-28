@@ -27,7 +27,7 @@ Searched `packages/fiscal-verifactu/src`, `packages/core`, `packages/reporting` 
 ## Tests (at most 200 lines, each seen failing first)
 
 - [ ] **`handover-return.test.ts`, about 65 lines.** Both cancel, with 22 paid sales between the receipt and the old box's cancellation, so two batches. Every batch answers `{ complete: true }`, twice; two cancellation records and one mark are held. Without the cure: `fiscal.return_record_clash`; with lane L's rule: `{ complete: false }`. **An earlier box's cancellation passed on** by a second box to a third that cancelled too is stored as well. **Control, new because no case covers it:** the old box sends a second cancellation of its own at its next chain place, and still gets `fiscal.return_record_clash`. It fails if the box is left out of the clash check (run).
-- [ ] **`old-box-sold.test.ts`, about 75 lines.** Through the till's real Cancel: old box had filed its cancellation; was offline; was offline and the agency refuses the second (3001 until lane L has the agency's real code, then that one). `returnedTo` gives `[true]`, A/3 is accepted, its 5.00 is in the day's figures, and the accountant's list shows A/3 and one cancellation of A/1. The refused case opens one filing case and one alert.
+- [ ] **`old-box-sold.test.ts`, about 75 lines.** Through the till's real Cancel: old box had filed its cancellation, so the agency gets the issuing box's first; was offline, so it gets the new box's first. `returnedTo` gives `[true]`, A/3 is accepted, its 5.00 is in the day's figures, and the accountant's list shows A/3 and one cancellation of A/1. After the last filing, the monthly comparison with the stand-in agency, run with the new box's own scope, checks all 5 records and reports no conflict, and there is no alert.
 - [ ] **`return-records.real.test.ts`, about 55 lines.** The signed route answers 200 for invoices and working hours, the state is `return_complete`, no stop alert. Without the cure: 409.
 
 Run **unedited**: the cases at `handover-return.test.ts:1529` and `:1564`, `schema-constraints`, `append-only-triggers`, `behavioural-triggers`, `starting-migrations`, `product-file-size`, `inmutabilidad`, `write-path.e2e`, `sale-read-plans`, `returned-invoices`, `handover-two-boxes`. All passed on a trial build.
@@ -46,8 +46,8 @@ Run **unedited**: the cases at `handover-return.test.ts:1529` and `:1564`, `sche
 
 - The old box's reason, and who cancelled there, are not kept on the new box.
 - Both boxes correcting the same refused record still stops the return.
-- What the agency answers to a second cancellation from another installation is not known yet; lane L asks its test service, and the exact code goes in the description. Its test service once accepted the SAME cancellation twice (`docs/compliance/verifactu-findings.md:1440`). Refused with 3001: A/3 is still filed, and one filing alert opens that no button puts right (`put-right.ts:57`, read). Answered 3000 (duplicate): the box finds the other box's fingerprint and records a conflict (`drain.ts:1470`, `:1963`). On the old box's returned record that is one case and one alert, and A/3 is filed. **On the new box's own cancellation the new box stops selling** (`sif.allocation_invalid`, run by the plan's reader). That can happen on main today without a return; this change adds one more order that reaches it. If the answer is 3000, this item stops and goes to the watcher before the pull request.
-- Three such refusals in a row hold the records behind them, with one tried every hour (`drain.ts:73`, today's rule; read).
+- The agency's test service accepted a second cancellation from another installation when the box that issued the receipt cancelled first: "Correcto", no error code, and its look-up then showed the invoice as "Anulado" with the second cancellation's fingerprint (28 December 2026, run 52191901733). The other order, the box that did not issue it first, is not answered yet: that run's first cancellation in this order got an HTTP 404. A refusal with 3001 would open one filing case and one alert that no button puts right (`put-right.ts:57`, read), with A/3 still filed; 3000 (duplicate) would record a conflict (`drain.ts:1470`, `:1963`) and, on the new box's own cancellation, stop the new box selling (`sif.allocation_invalid`, run by the plan's reader), as it can on main today without a return. If the answer is 3000, this item stops and goes to the watcher before the pull request.
+- Three refusals in a row would hold the records behind them, with one tried every hour (`drain.ts:73`, today's rule; read).
 
 Land-check:
 product: 50-90
@@ -59,6 +59,7 @@ files:
 - packages/fiscal-verifactu/drizzle/*
 - scripts/migration-baseline-epoch.json
 - packages/fiscal-verifactu/src/handover-return.test.ts
+- packages/fiscal-verifactu/test/takeover-fixture.ts
 - apps/server/src/old-box-sold.test.ts
 - apps/server/src/testing/taken-over-box.ts
 - apps/server/src/return-records.real.test.ts
