@@ -692,6 +692,14 @@ it("shows supervisors the running service and just the readable tabs without req
   expect(paths).not.toContain("/management-api/zones");
   expect(livePlans).toContain("/management-api/venue-service/floor-plan-sets");
   expect(root.querySelector("dashboard-floor-plans-screen")?.api.liveData).toBe(liveData);
+  history.replaceState(null, "", "/venue-operations/department/gone/view/periods/period/p1");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(list).toBeTruthy();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-banner"]>('[slot="row-refusal"] wt-banner')
+      ?.message,
+  ).toBe("This department is no longer available.");
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
 });
 
 it("keeps department and zone setting searches for people who can configure the venue", () => {

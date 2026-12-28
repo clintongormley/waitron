@@ -476,6 +476,32 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   expect(dialog()).toBeNull();
 });
 
+it("saving Details keeps the unfinished period on its tab", async () => {
+  const { page: editor, settings } = await mount(
+    "/venue-operations/department/d1/view/periods/period/new",
+  );
+  const name = () =>
+    settings
+      .shadowRoot!.querySelector("periods-list")
+      ?.shadowRoot?.querySelector("period-dialog")
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]");
+  await expect.poll(name).toBeTruthy();
+  name()!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Dinner" }, bubbles: true, composed: true }),
+  );
+  await selectDepartmentTab(settings, "details");
+  await edit(settings);
+  const saved = { ...model, departments: [{ ...model.departments[0]!, name: "Draft" }] };
+  vi.spyOn(app.api, "saveDepartmentSettings").mockResolvedValue(saved);
+  vi.spyOn(VenueServiceApi.prototype, "load").mockResolvedValue(saved);
+  const written = vi.fn();
+  editor.addEventListener("written", written);
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!.click();
+  await expect.poll(() => written.mock.calls.length).toBe(1);
+  await selectDepartmentTab(settings, "periods");
+  await expect.poll(() => name()?.value).toBe("Dinner");
+});
+
 async function saveDinner(dialog: HTMLElementTagNameMap["period-dialog"]) {
   const root = dialog.shadowRoot!;
   for (const [field, value] of [
