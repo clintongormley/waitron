@@ -10,7 +10,7 @@ import {
   stubApi,
   till,
 } from "../test/bill-pay-app.js";
-import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, openPage } from "../test/find-bill-fixtures.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
@@ -72,7 +72,7 @@ async function openLeft(row: ReturnType<typeof left>, over: Record<string, unkno
     getFindBill: vi.fn().mockResolvedValue(row),
     getBillBalance: vi.fn().mockResolvedValue(balance),
     findBillOptions: vi.fn().mockResolvedValue(billOptions),
-    listBills: vi.fn().mockResolvedValue(listPage([row])),
+    listTransactions: vi.fn().mockResolvedValue(openPage([row])),
     readCloseWithoutPaying: vi.fn().mockResolvedValue(view),
     closeWithoutPaying: vi.fn().mockResolvedValue({ state: "closed", departures: [] }),
     ...over,
@@ -105,10 +105,11 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
       const { el, api } = await openLeft(left({ ...over, cancellable: revision }));
       expect(tile(el)).toMatchObject({ label: "Cancel bill" });
       expect(tile(el)!.querySelector("wt-icon")!.name).toBe("menu-logout");
+      expect(collection(el)!.querySelector("[data-reopen-bill]")).toBeNull();
       const main = await openScreen(el);
       expect(inScreen(el, "wt-top-bar")).toMatchObject({ heading: "Cancel bill" });
       expect(main.textContent!.trim()).toBe("Cancel S/101");
-      const reads = vi.mocked(api.listBills).mock.calls.length;
+      const reads = vi.mocked(api.listTransactions).mock.calls.length;
       main.click();
       await vi.waitFor(() => expect(screen(el)).toBeNull());
       const body = {
@@ -121,7 +122,7 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
       const sent = vi.mocked(api.closeWithoutPaying).mock.calls;
       expect(sent).toEqual([["wo-9", body, expect.anything()]]);
       await vi.waitFor(() =>
-        expect(vi.mocked(api.listBills).mock.calls.length).toBeGreaterThan(reads),
+        expect(vi.mocked(api.listTransactions).mock.calls.length).toBeGreaterThan(reads),
       );
     },
   );
@@ -165,12 +166,12 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
       closeWithoutPaying: vi.fn().mockRejectedValue(changed),
     });
     const main = await openScreen(el);
-    const reads = vi.mocked(api.listBills).mock.calls.length;
+    const reads = vi.mocked(api.listTransactions).mock.calls.length;
     main.click();
     await vi.waitFor(() => expect(screen(el)).toBeNull());
     await vi.waitFor(() => expect(el).toMatchObject({ errorKey: "close_without_paying.changed" }));
     expect(root(el).querySelector("till-find-bill-screen")).toBeTruthy();
-    expect(vi.mocked(api.listBills).mock.calls.length).toBeGreaterThan(reads);
+    expect(vi.mocked(api.listTransactions).mock.calls.length).toBeGreaterThan(reads);
   });
 
   it.each([
@@ -215,10 +216,10 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
     });
     (await openScreen(el)).click();
     await vi.waitFor(() => expect(inScreen(el, "[data-close-back]")).toBeTruthy(), 5000);
-    const reads = vi.mocked(api.listBills).mock.calls.length;
+    const reads = vi.mocked(api.listTransactions).mock.calls.length;
     inScreen(el, "[data-close-back]").click();
     await vi.waitFor(() =>
-      expect(vi.mocked(api.listBills).mock.calls.length).toBeGreaterThan(reads),
+      expect(vi.mocked(api.listTransactions).mock.calls.length).toBeGreaterThan(reads),
     );
     expect(screen(el)).toBeNull();
     expect(api.getFindBill).toHaveBeenCalledTimes(1);

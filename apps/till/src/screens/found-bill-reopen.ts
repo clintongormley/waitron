@@ -71,6 +71,7 @@ function foundCollectionBill(
       // take-orders, as Move bill does.
       reopenElsewhere:
         row.partyClosed === true &&
+        row.cancellable === undefined &&
         pending === undefined &&
         device.permissions.includes("payment.take") &&
         device.capabilities.includes("take-orders")

@@ -1426,7 +1426,7 @@ refused (`sale.correction_breakdown_invalid`)._
   reopened (run on `main`, 26 December 2026). Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
   instead of 20.00._
-- _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2469; run, 28 December 2026).** Staff
+- _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2483; run, 28 December 2026).** Staff
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
   though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
