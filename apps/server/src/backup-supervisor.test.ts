@@ -3424,6 +3424,57 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
     }
   });
 
+  it("judges weekly Cloud by the missed Monday or the first loss, even without a live copy", async () => {
+    const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+    const storedAt = Date.parse("2026-11-16T23:00Z");
+    let replacementDueAt: number | undefined;
+    let confirmedAt: number | undefined;
+    const { sup, clock, place } = await prepared(
+      { cloud: true, destinations: [] },
+      {
+        readCloudStatus: cloud.client.status,
+        cloudTarget: {
+          id: "cloud",
+          readCaptureState: async () => ({
+            storedAt,
+            pending: false,
+            weeklyVenueId: "venue",
+            replacementDueAt,
+            confirmedAt,
+          }),
+          roomNeeded: async () => 0,
+          store: async () => {
+            throw new Error("unexpected upload");
+          },
+        },
+      },
+    );
+    try {
+      await cloud.client.refresh();
+      await sup.reload();
+      clock.now = new Date("2026-11-24T23:00Z");
+      expect((await place()).stale).toBe(false);
+      clock.now = new Date(clock.now.getTime() + 1);
+      expect((await place()).stale).toBe(true);
+      replacementDueAt = Date.parse("2026-11-17T12:00Z");
+      clock.now = new Date("2026-11-18T12:00Z");
+      expect(await place()).toMatchObject({
+        stale: false,
+        lastBackupAt: null,
+        lastBackupStartedAt: null,
+      });
+      confirmedAt = Date.parse("2026-11-09T23:00Z");
+      clock.now = new Date(clock.now.getTime() + 1);
+      expect(await place()).toMatchObject({
+        stale: true,
+        lastBackupAt: "2026-11-09T23:00:00.000Z",
+      });
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
+  });
+
   it("gives the last Cloud backup's time while the box still has it, and none after", async () => {
     const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
     const stateDir = await makeStateDir();

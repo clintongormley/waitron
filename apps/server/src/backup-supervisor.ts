@@ -30,6 +30,7 @@ import {
   writeBackupRoomNote,
   type BackupRoomNoteClockStep,
 } from "./backup-room-note.js";
+import { weeklyCloudDueMs } from "./backup-schedule-weekly.js";
 import { MAX_SLEEP_MS, nextFireMs, type ScheduleClock } from "./backup-schedule.js";
 import {
   STATUS_READ_TIMEOUT_MS,
@@ -826,6 +827,29 @@ export class BackupSupervisor {
     };
   }
 
+  async cloudTiming() {
+    const saved = await this.#deps.cloudTarget?.readCaptureState?.();
+    const schedule = this.#config?.schedule ?? this.#unopened?.schedule;
+    if (saved?.storedAt == null) return;
+    if (!saved.weeklyVenueId || !schedule) return { storedAt: saved.storedAt };
+    const lost = saved.replacementDueAt !== undefined;
+    const good = lost ? saved.confirmedAt : saved.storedAt;
+    return {
+      storedAt: saved.storedAt,
+      lost,
+      lastGood: good === undefined ? undefined : new Date(good).toISOString(),
+      due:
+        saved.replacementDueAt ??
+        weeklyCloudDueMs(
+          schedule,
+          await this.#deps.readClock(),
+          new Date(saved.storedAt),
+          saved.weeklyVenueId,
+          this.#deps.jitterSeed,
+        ),
+    };
+  }
+
   async #readCloudDestination(staleAfterMs: number, now: Date): Promise<DestinationStatus> {
     try {
       const status = await this.#deps.readCloudStatus?.();
@@ -847,7 +871,22 @@ export class BackupSupervisor {
       if (!cloudArchiveAvailable(status)) {
         return unreadDestination("cloud", "cloud.unavailable");
       }
-      const storedAt = (await this.#deps.cloudTarget?.readCaptureState?.())?.storedAt;
+      const timing = await this.cloudTiming();
+      if (timing?.due !== undefined) {
+        const last = timing.lastGood ?? null;
+        return {
+          ...unreadDestination("cloud", null),
+          lastBackupAt: last,
+          lastBackupStartedAt: last,
+          ageSeconds: last
+            ? Math.max(0, Math.floor((now.getTime() - Date.parse(last)) / 1000))
+            : null,
+          stale:
+            now.getTime() - timing.due > 86_400_000 ||
+            timing.storedAt - now.getTime() > staleAfterMs,
+        };
+      }
+      const storedAt = timing?.storedAt;
       if (storedAt == null) return unreadDestination("cloud", null);
       const ageMs = now.getTime() - storedAt;
       return {

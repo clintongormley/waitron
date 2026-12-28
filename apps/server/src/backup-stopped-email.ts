@@ -63,7 +63,7 @@ export type BackupReads = Parameters<typeof backupAlertSource>[0] & {
   monotonicMs?: () => number;
   supervisor: Pick<
     BackupSupervisor,
-    "watchSettings" | "runStartedAt" | "openFailed" | "plannedAfter"
+    "watchSettings" | "runStartedAt" | "openFailed" | "plannedAfter" | "cloudTiming"
   >;
   nodeId: string;
   readInstallationStart: () => Promise<Date | null>;
@@ -203,9 +203,29 @@ export function createBackupWatch(
       outcomes.failed.delete(id);
       outcomes.stored?.delete(id);
     }
+    const timing = settings.cloud
+      ? await deps.supervisor.cloudTiming().catch(() => undefined)
+      : undefined;
+    const weekly = timing?.due !== undefined ? timing : undefined;
     const places: Record<string, WatchedPlace> = {};
     for (const id of ids) {
-      const stored = outcomes.stored?.get(id) ?? before[id]?.lastGood;
+      // An upload alone cannot end a warning while its confirmation is unreadable.
+      if (id === "cloud" && !timing && before[id]?.told) {
+        places[id] = before[id];
+        continue;
+      }
+      if (id === "cloud" && weekly?.lost) {
+        places[id] = {
+          lastGood: weekly.lastGood,
+          failingSince: new Date(weekly.due).toISOString(),
+          told: before[id]?.told,
+        };
+        continue;
+      }
+      const stored =
+        id === "cloud" && weekly
+          ? weekly.lastGood
+          : (outcomes.stored?.get(id) ?? before[id]?.lastGood);
       const place = stored === before[id]?.lastGood ? { ...before[id] } : { lastGood: stored };
       place.failingSince ??= failedAt(id);
       if (place.lastGood !== undefined || place.failingSince !== undefined) places[id] = place;
@@ -222,6 +242,11 @@ export function createBackupWatch(
     let failing: string[] = [];
     const planned = deps.supervisor.plannedAfter();
     for (const [id, { lastGood, failingSince }] of Object.entries(places)) {
+      if (id === "cloud" && weekly) {
+        if ((weekly.lost || failedAt(id) || !firstDay()) && now.getTime() - weekly.due > 2 * DAY_MS)
+          failing.push(id);
+        continue;
+      }
       const failed =
         failingSince !== undefined && failedAt(id) !== undefined && olderThan(failingSince, DAY_MS);
       if (!failed && (isCopy(id) || !lastGood || firstDay())) continue;

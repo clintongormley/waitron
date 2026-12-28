@@ -57,6 +57,8 @@ let statusReads: number;
 let duringStatusRead: () => void;
 let awaitingFirst: boolean;
 let readSpare: NonNullable<BackupReads["readSpare"]>;
+let unreadableCloud = false;
+let weekly: { due: number; lastGood: string | undefined; lost: boolean } | undefined;
 let planned: import("./backup-status.js").PlannedAfter | undefined;
 let isOverdue: (stored: number) => boolean | Promise<boolean>;
 let outcomes: BackupOutcomeHolder;
@@ -155,6 +157,11 @@ async function start(): Promise<void> {
         get runStartedAt() {
           return running ? runStart : undefined;
         },
+        cloudTiming: async () => {
+          if (unreadableCloud) throw Error("unreadable");
+          const storedAt = now.getTime();
+          return weekly ? { ...weekly, storedAt } : { storedAt };
+        },
         plannedAfter: () => planned,
       },
       listStatus: async () => {
@@ -241,6 +248,8 @@ beforeEach(async () => {
   duringStatusRead = () => {};
   awaitingFirst = false;
   readSpare = async () => null;
+  unreadableCloud = false;
+  weekly = undefined;
   planned = undefined;
   isOverdue = (stored) => now.getTime() - stored > BACKUP_STALE_AFTER_MS;
   primary = true;
@@ -436,6 +445,46 @@ describe("when a backup has stopped", () => {
     await run({ bucket: "fails" });
     expect(subjects()).toEqual([STOPPED]);
   });
+
+  it("waits until weekly Cloud is over 48 hours late without a recorded failure", async () => {
+    ids = ["cloud"];
+    weekly = { due: now.getTime() + 7 * DAY, lastGood: now.toISOString(), lost: false };
+    await run({ cloud: "ok" });
+    await on(9 * DAY - 60_000);
+    expect(await rows()).toEqual([]);
+    await on(1);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it.each([true, false])(
+    "keeps the first loss through three replacements until confirmation (prior file %s)",
+    async (prior) => {
+      ids = ["cloud"];
+      const previous = now.toISOString();
+      await run({ cloud: "ok" });
+      await on(DAY);
+      weekly = { due: now.getTime(), lastGood: prior ? previous : undefined, lost: true };
+      isOverdue = () => true;
+      for (let i = 0; i < 3; i++) {
+        await run({ cloud: "ok" });
+        if (i < 2) await on(DAY - 60_000);
+      }
+      expect(subjects()).toEqual([STOPPED]);
+      unreadableCloud = true;
+      await run({ cloud: "ok" });
+      expect(subjects()).toEqual([STOPPED]);
+      unreadableCloud = false;
+      await off(HOUR);
+      await on(DAY);
+      expect(subjects()).toEqual([STOPPED]);
+      expect(sent[0]!.text).toContain(
+        prior ? "last good backup 21 Dec 2026" : "failing since at least 22 Dec 2026",
+      );
+      weekly = { due: now.getTime() + 7 * DAY, lastGood: storage.cloud!.stored, lost: false };
+      await check();
+      expect(subjects()).toEqual([STOPPED, BACK]);
+    },
+  );
 
   it("daily Cloud does not wait for the folder schedule", async () => {
     ids = ["cloud"];
