@@ -5,6 +5,7 @@ import { isValidEmail } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { UNDELIVERED_KEY } from "./owed-receipts.js";
+import { readCloseDelivery } from "./party-bill-reopen.js";
 import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
 
@@ -46,8 +47,10 @@ export async function readRefundReceipt(
     completedAt >= reopening.reopenedAt &&
     completedAt <= reopening.closedAt
   ) {
-    const sent = await deliveryOfCorrection(tx, reopening);
-    return sent?.way === "listed" ? { ...sent, saleId: reopening.correctiveSaleId! } : sent;
+    const saleId = await closingDocument(tx, reopening);
+    if (saleId === undefined) return undefined;
+    const sent = await firstDeliveryOf(tx, saleId, reopening.id);
+    return sent?.way === "listed" ? { ...sent, saleId } : sent;
   }
   const [first] = await tx
     .select({ id: sales.id })
@@ -71,12 +74,13 @@ export async function readClosingCorrection(
   billId: string,
 ): Promise<ClosingCorrection | undefined> {
   const reopening = await latestReopening(tx, billId);
-  if (!reopening?.correctiveSaleId) return undefined;
+  const saleId = reopening && (await closingDocument(tx, reopening));
+  if (!saleId) return undefined;
   const { id } = (await readOrderInvoice(tx, billId))!;
   return {
-    ...(await deliveryOfCorrection(tx, reopening)),
+    ...(await firstDeliveryOf(tx, saleId, reopening.id)),
     fullInvoice: await correctionTargetNamesACustomer(tx, id),
-    saleId: reopening.correctiveSaleId,
+    saleId,
   };
 }
 
@@ -97,11 +101,17 @@ async function latestReopening(tx: Transaction, billId: string) {
   return reopening;
 }
 
-/** A settle close emails under its reopening's id. */
-const deliveryOfCorrection = async (
+/** The document closing `reopening` left the guest with: the new or corrected invoice of a customer
+ * who waited, which `fileWaitingCustomer` sends under the reopening's id, else its correction, which a
+ * settle close emails under the same id. */
+async function closingDocument(
   tx: Transaction,
-  { id, correctiveSaleId }: typeof billReopenings.$inferSelect,
-) => (correctiveSaleId === null ? undefined : firstDeliveryOf(tx, correctiveSaleId, id));
+  { id, workingOrderId, correctiveSaleId }: typeof billReopenings.$inferSelect,
+): Promise<string | undefined> {
+  const { newest } = (await readCloseDelivery(tx, workingOrderId))!;
+  const own = and(eq(invoiceDeliveries.saleId, newest), eq(invoiceDeliveries.requestKey, id));
+  return (await tx.$count(invoiceDeliveries, own)) > 0 ? newest : (correctiveSaleId ?? undefined);
+}
 
 /** How `saleId` first went out, its own email or A4 page being the delivery under `ownKey`: a later
  * copy to another address is not read. */
@@ -115,9 +125,10 @@ async function firstDeliveryOf(
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
   const own = deliveries.find(({ requestKey }) => requestKey === ownKey);
-  if (own?.medium === "email") return { way: "emailed", recipient: own.recipient! };
+  if (own?.medium === "email" && own.status !== "failed")
+    return { way: "emailed", recipient: own.recipient! };
   if (
-    own?.failureCode === "printer_disabled" ||
+    own?.status === "failed" ||
     deliveries.some(({ requestKey }) => requestKey === `${UNDELIVERED_KEY}${saleId}`)
   )
     return { way: "listed" };
