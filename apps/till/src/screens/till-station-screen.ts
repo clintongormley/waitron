@@ -1,3 +1,4 @@
+import { chipFade } from "@waitron/ui/src/edge-fade.js";
 import { KitchenUndo, kitchenUndoStyles, type StationStep } from "./kitchen-undo.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
@@ -61,7 +62,6 @@ import {
   type ChipError,
   currentChipError,
   drawnDeviceStationBoards,
-  stationChipFade,
   renderStationDevice,
   renderStationPicker,
   renderStationStatus,
@@ -164,7 +164,7 @@ export class TillStationScreen extends LitElement {
   readonly #stationSettings = new StationScreenSettings();
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
-  readonly #chipFade = stationChipFade();
+  readonly #chipFade = chipFade();
   @state() private chipError?: ChipError;
   readonly #undo = new KitchenUndo(() => this.requestUpdate());
   @state() private bumpErrorCode?: string;

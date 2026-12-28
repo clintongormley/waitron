@@ -125,7 +125,13 @@ export class TillFindBillScreen extends LitElement {
           --find-bill-edge: 0px;
         }
       }
+      @media not all and ${unsafeCSS(PHONE_WIDTH)} {
+        wt-top-bar::part(bar) {
+          padding-inline: calc(var(--wt-space-3) + var(--find-bill-edge));
+        }
+      }
       .band {
+        --wt-filter-inset: calc(var(--wt-space-3) + var(--find-bill-edge));
         display: grid;
         gap: var(--wt-space-2);
         padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--find-bill-edge));
@@ -724,24 +730,27 @@ export class TillFindBillScreen extends LitElement {
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
     const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
     return html`${choiceChip({
-      name: "staff",
-      sheet: true,
-      label: fill(label("staff_chip"), { staff: staffText ?? "" }),
-      heading: label("staff"),
-      chosen: this.staffId ?? "any",
-      choices: staff,
-      choose: (id) => this.#setStaff(id),
-      chipText: staffText,
-    })}${choiceChip({
-      name: "kind",
-      sheet: true,
-      label: fill(label("kind_chip"), { kind: kindText }),
-      heading: label("kind"),
-      chosen: this.kind,
-      choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
-      choose: (kind) => this.#setKind(kind),
-      chipText: kindText,
-    })}`;
+        name: "staff",
+        sheet: true,
+        label: fill(label("staff_chip"), { staff: staffText ?? "" }),
+        heading: label("staff"),
+        chosen: this.staffId ?? "any",
+        choices: staff,
+        choose: (id) => this.#setStaff(id),
+        chipText: staffText,
+      })}
+      <div slot="before" class="bill-kinds">
+        ${choiceChip({
+          name: "kind",
+          sheet: true,
+          label: fill(label("kind_chip"), { kind: kindText }),
+          heading: label("kind"),
+          chosen: this.kind,
+          choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
+          choose: (kind) => this.#setKind(kind),
+          chipText: kindText,
+        })}
+      </div>`;
   }
   get #dateErrorField(): "from" | "to" | undefined {
     if (this.dates.preset !== "custom") return undefined;
@@ -776,6 +785,7 @@ export class TillFindBillScreen extends LitElement {
         locale=${currentLocale()}
         chosen=${this.#shownPreset}
         .chipText=${this.#shownPreset === "any" ? label("any_date_chip") : undefined}
+        sliding
         bottom-sheet
         .choices=${presets.map((key) => ({ key, label: label(key) }))}
         .from=${{

@@ -3116,6 +3116,19 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   await vi.waitFor(() => expect(chipText("staff")).toBe("Former worker"));
 });
 
+it("aligns the wide Bills title with the search field", async () => {
+  await pageAt(1280, 844);
+  try {
+    const { el, host } = await mount();
+    host.style.setProperty("--wt-screen-edge", "24px");
+    await ready(el);
+    const heading = topBar(el).shadowRoot!.querySelector("h2")!;
+    expect(heading.getBoundingClientRect().left).toBe(searchField(el).getBoundingClientRect().left);
+  } finally {
+    await resetPage();
+  }
+});
+
 it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async () => {
   const face = await loadPhoneFont();
   try {
@@ -3126,6 +3139,8 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     await ready(el);
     await el.updateComplete;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await pick(el, "kind", "full-invoice");
+    await pick(el, "staff", "staff-2");
     const chips = ["days", "staff", "kind"].map((name) => sheetOf(el, name)!);
     const padding = chips.map(
       (chip) =>
@@ -3134,6 +3149,23 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     expect(new Set(padding).size).toBe(1);
     expect(getComputedStyle(chips[0]!).fontFamily).toBe(PHONE_FONT);
     expect(new Set(chips.map((chip) => Math.round(chip.getBoundingClientRect().top))).size).toBe(1);
+    await vi.waitFor(() =>
+      expect(chips[1]!.getBoundingClientRect().right).toBeLessThanOrEqual(390),
+    );
+    expect(chips[2]!.getBoundingClientRect().left).toBeLessThan(0);
+    chips[2]!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.focus();
+    await vi.waitFor(() =>
+      expect(chips[2]!.getBoundingClientRect().left).toBeGreaterThanOrEqual(0),
+    );
+    await choose(el, "custom");
+    const fields = dateFilter(el).shadowRoot!.querySelectorAll("wt-input");
+    expect(fields).toHaveLength(2);
+    for (const field of fields) {
+      const box = field.getBoundingClientRect();
+      expect(box.top).toBeGreaterThan(chips[0]!.getBoundingClientRect().bottom);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(390);
+    }
   } finally {
     document.fonts.delete(face);
     await resetPage();
