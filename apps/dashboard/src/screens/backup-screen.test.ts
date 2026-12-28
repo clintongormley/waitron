@@ -1057,6 +1057,7 @@ describe("backup-screen retention boxes", () => {
   ];
 
   it("explains a partially typed backup time and sends nothing", async () => {
+    setLocale("en-GB");
     const api = stubApi();
     const el = await readyToApply(api);
     await chooseOption(q(el, "[data-test=time-mode]")!, "fixed");
@@ -1069,7 +1070,7 @@ describe("backup-screen retention boxes", () => {
     q(el, "[data-test=apply]")!.click();
     await flush(el);
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(at.shadowRoot!.textContent).toContain(t("box_status.upgrade_settings.invalid_time"));
+    expect(at.shadowRoot!.textContent).toContain("Enter a valid time.");
   });
 
   it("a blank time of day sends nothing: the field turns red, focus moves to it, and Apply waits until it is filled", async () => {

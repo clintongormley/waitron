@@ -204,6 +204,7 @@ export const galicianBackups = {
   "backup.schedule.time": "Hora",
   "backup.schedule.time_auto": "Tras o peche",
   "backup.schedule.time_fixed": "A unha hora fixa",
+  "backup.schedule.invalid_time": "Introduce unha hora válida.",
   "backup.schedule.at": "Hora do día",
   "backup.retention.count": "Conserva como máximo (copias)",
   "backup.retention.days": "Elimina as copias de máis de (días)",

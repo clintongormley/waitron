@@ -185,6 +185,7 @@ export const catalanBackups = {
   "backup.schedule.time": "Hora",
   "backup.schedule.time_auto": "Després del tancament",
   "backup.schedule.time_fixed": "A una hora fixa",
+  "backup.schedule.invalid_time": "Introdueix una hora vàlida.",
   "backup.schedule.at": "Hora del dia",
   "backup.retention.count": "Desa com a màxim (còpies)",
   "backup.retention.days": "Esborra les còpies de més de (dies)",
@@ -370,6 +371,7 @@ export const valencianBackups = {
   "backup.fault.first_start_failed.first":
     "Este servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.time_auto": "Després del tancament",
+  "backup.schedule.invalid_time": "Introduïx una hora vàlida.",
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":

@@ -1300,7 +1300,7 @@ export class BackupScreen extends LitElement {
               type="time"
               data-test="at-time"
               name="at-time"
-              .badInputMessage=${t("box_status.upgrade_settings.invalid_time")}
+              .badInputMessage=${t("backup.schedule.invalid_time")}
               label=${t("backup.schedule.at")}
               required
               error=${this.#feedback.attempted && this.#timeMissing ? EMPTY_REQUIRED : ""}

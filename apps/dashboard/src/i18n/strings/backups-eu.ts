@@ -216,6 +216,7 @@ export const basqueBackups = {
   "backup.schedule.time": "Ordua",
   "backup.schedule.time_auto": "Itxi ondoren",
   "backup.schedule.time_fixed": "Ordu jakin batean",
+  "backup.schedule.invalid_time": "Idatzi baliozko ordu bat.",
   "backup.schedule.at": "Eguneko ordua",
   "backup.retention.count": "Gorde gehienez (kopia kopurua)",
   "backup.retention.days": "Ezabatu adin hau gainditzen duten kopiak (egunetan)",
