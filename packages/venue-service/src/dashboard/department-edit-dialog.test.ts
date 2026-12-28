@@ -292,7 +292,7 @@ it("offers Receipts between Tables and Transfers when an editor is supplied, wit
   const expected = [
     ["details", "Details"],
     ["service", "Service"],
-    ["tables", "Tables"],
+    ["tables", "Table service"],
     ["periods", "Periods"],
     ["floor-plans", "Floor plans"],
     ["receipt", "Receipts"],

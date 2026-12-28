@@ -133,3 +133,18 @@ it("finds How it sells only where takeaway VAT applies, and Starts as only in de
   expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d1", "d2"]);
   expect(await resolve("diningStartsAs", ctx)).toEqual([]);
 });
+
+it("opens Pay before sending once per table department instead of offering zone windows", async () => {
+  expect(await resolve("tablePayFirst", context().ctx)).toEqual([
+    {
+      id: "room / west",
+      label: "Restaurant",
+      path: "/venue-operations/department/room%20%2F%20west/view/tables",
+    },
+  ]);
+  expect(
+    VENUE_SERVICE_DASHBOARD.searchDestinations!.some(
+      (item) => item.id === "venue-service:zone:tablePayFirst",
+    ),
+  ).toBe(false);
+});

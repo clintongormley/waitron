@@ -113,7 +113,12 @@ export function zoneRefusal(changes: ReturnType<typeof zoneChanges>, error: unkn
   const change = typeof position === "number" && changes[position];
   if (!change) return;
   if (code === "zone.table_payment_waiting")
-    return { index: change.index, field: "orderStart" as const, message: paymentWaiting(error) };
+    return {
+      index: change.index,
+      field:
+        change.input.orderStart === "table" ? ("tablePayFirst" as const) : ("orderStart" as const),
+      message: paymentWaiting(error),
+    };
   if (code === "zone.collection_waiting")
     return {
       index: change.index,

@@ -1,3 +1,4 @@
+import { tablePayments } from "./department-table-service.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
 import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
@@ -103,7 +104,7 @@ const fieldTab: Record<Field, DepartmentTab> = {
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
 };
-export const departmentSettingFields = (
+export const departmentFields = (
   [
     ["name", "venue.name"],
     ["tradingName", "venue.trading_name"],
@@ -280,6 +281,9 @@ export class DepartmentSettings extends LitElement {
     return this.shadowRoot?.querySelector("department-zone-rows");
   }
   @state() private zoneError?: ReturnType<typeof zone.zoneRefusal>;
+  private get zoneErrorTab() {
+    return this.zoneError?.field === "tablePayFirst" ? "tables" : "details";
+  }
   private readonly feedback = new FormFeedback(this);
   @state() private refused: Partial<Record<Field, string>> = {};
   @state() private failure = "";
@@ -631,6 +635,7 @@ export class DepartmentSettings extends LitElement {
   private changed(field: Field, value: unknown) {
     if (!this.department?.active) return;
     this.descriptionFocusDue = false;
+    if (field === "zones") this.zoneError = undefined;
     if (field === "receivingProfileId")
       this.draft = {
         ...this.draft!,
@@ -679,7 +684,7 @@ export class DepartmentSettings extends LitElement {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
     let field: Field | undefined;
     let message = t("venue.field_refused");
-    const fields: Field[] = departmentSettingFields
+    const fields: Field[] = departmentFields
       .filter(
         ({ name, requiresTakeawayVat, requiresDescription }) =>
           !requiresDescription &&
@@ -787,7 +792,7 @@ export class DepartmentSettings extends LitElement {
         } catch (error) {
           if (!this.current(id, generation)) return;
           this.zoneError = zone.zoneRefusal(changes, error);
-          if (this.zoneError) this.showFirstInvalid(new Set(["details"]));
+          if (this.zoneError) this.showFirstInvalid(new Set([this.zoneErrorTab]));
           else this.fieldRefusal(error, submitted);
           return;
         }
@@ -949,7 +954,7 @@ export class DepartmentSettings extends LitElement {
     const serviceErrors: Partial<Record<keyof ServiceSettingsValue, string>> = {};
     for (const field of SERVICE_FIELDS) if (errors[field]) serviceErrors[field] = errors[field];
     const marked = new Set(Object.keys(errors).map((field) => fieldTab[field as Field]));
-    if (this.zoneError) marked.add("details");
+    if (this.zoneError) marked.add(this.zoneErrorTab);
     if (this.receipt?.invalid) marked.add("receipt");
     const offered = this.offeredTabs;
     const tabs: TabItem[] = offered.map((key) => ({
@@ -963,11 +968,6 @@ export class DepartmentSettings extends LitElement {
       ...(marked.has(key) ? { marked: t("venue.tab_needs_fixing") } : {}),
     }));
     return html`<div class="form wide">
-      ${
-        !row.active
-          ? html`<p class="readonly">${t("venue.enable_department_settings")}</p> `
-          : nothing
-      }
       <wt-tabs
         ?sticky=${this.externalActions}
         label=${t("venue.department")}
@@ -1055,7 +1055,6 @@ export class DepartmentSettings extends LitElement {
                   .refusal=${this.zoneError}
                   .disabled=${this.pending}
                   @zones-change=${(e: CustomEvent<{ rows: zone.ZoneDraft[] }>) => {
-                    this.zoneError = undefined;
                     this.changed("zones", e.detail.rows);
                   }}
                 ></department-zone-rows>`
@@ -1148,6 +1147,7 @@ export class DepartmentSettings extends LitElement {
               ${errors.needsClearing ? html`<p class="error" data-field-error="needsClearing">${errors.needsClearing}</p>` : nothing}
             </div>
           </section>
+          ${tablePayments(this.baseline!.zones, draft.zones, this.zoneError, this.pending, (rows) => this.changed("zones", rows))}
         </div>
         ${
           this.api && (this.tab === "periods" || this.periods)

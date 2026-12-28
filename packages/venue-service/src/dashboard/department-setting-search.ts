@@ -3,10 +3,21 @@ import { encodePathSegment } from "@waitron/ui";
 import { offersDiningStart } from "./service-settings-fields.js";
 import { VenueServiceApi } from "./client.js";
 import {
-  departmentSettingFields,
+  departmentFields,
   offeredDepartmentTabs,
   offersReceiptEditor,
 } from "./department-settings.js";
+
+export const departmentSettingFields = [
+  ...departmentFields,
+  {
+    name: "tablePayFirst",
+    labelKey: "venue.table_pay_first",
+    tab: "tables",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+];
 
 export const departmentSettingSearchDestinations: readonly DashboardSettingSearchDestination[] =
   departmentSettingFields.map((field) => ({

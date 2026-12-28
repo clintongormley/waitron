@@ -309,15 +309,14 @@ it("shows warnings above Needs clearing", async () => {
       .querySelector('a[href="/courses"]')
       ?.parentElement?.textContent?.replace(/\s+/g, " ")
       .trim(),
-  ).toBe(
-    "A table is flagged only when nothing has happened. Held courses warn as set in Courses; late dishes as set in Prep stations.",
-  );
+  ).toBe("Held courses warn as set in Courses; late dishes as set in Prep stations.");
   expect(panel.querySelector('a[href="/prep-stations"]')?.textContent?.trim()).toBe(
     "Prep stations",
   );
   expect([...panel.querySelectorAll("section h2")].map((heading) => heading.textContent)).toEqual([
-    "Warnings on the floor plan",
+    "Inactivity alerts",
     "After the party leaves",
+    "Pay before sending",
   ]);
 });
 
@@ -1365,7 +1364,7 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   expect(strip(el).items.map((item) => item.label)).toEqual([
     "Details",
     "Service",
-    "Tables",
+    "Table service",
     "Periods",
     "Floor plans",
     "Transfers",
@@ -2219,3 +2218,48 @@ it("turns off Pay before sending with Counter service and shows the unpaid table
   });
   expect(service.error).toBe("Bar 4 has dishes waiting for payment.");
 });
+
+it.each([
+  [false, "management.request_invalid", "Guests can order from their phones in this zone."],
+  [true, "zone.table_payment_waiting", "Bill 47 has dishes waiting for payment."],
+] as const)(
+  "marks the table zone when changing Pay before sending from %s is refused",
+  async (initial, code, message) => {
+    const view = structuredClone(model);
+    view.salePolicies.zones[1]!.orderStart = "table";
+    view.salePolicies.zones[2]!.tablePayFirst = initial;
+    const { el, writes } = await mount(view, {
+      code,
+      params: initial
+        ? { zoneIndex: 0, tableName: null, orderNumber: 47 }
+        : { zoneIndex: 0, field: "tablePayFirst", reason: "tableOrdering" },
+    });
+    await selectDepartmentTab(el, "tables");
+    const controls = [
+      ...shownPanel(el).querySelectorAll<HTMLElementTagNameMap["wt-switch"]>(
+        "wt-switch[name=tablePayFirst]",
+      ),
+    ];
+    expect(controls.map((c) => c.label)).toEqual(["Bar", "Same"]);
+    const input = controls[1]!.shadowRoot!.querySelector("input")!;
+    expect(input.checked).toBe(initial);
+    expect(input).toHaveAccessibleDescription("Dishes go to the kitchen once the bill is paid.");
+    await userEvent.click(input);
+    await selectDepartmentTab(el, "details");
+    save(el).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.body).toMatchObject({ zones: [{ id: "z3", tablePayFirst: !initial }] });
+    expect(el.tab).toBe("tables");
+    expect(
+      strip(el)
+        .items.filter((item) => item.marked)
+        .map((item) => item.key),
+    ).toEqual(["tables"]);
+    expect(controls[0]!.hasAttribute("aria-invalid")).toBe(false);
+    expect(controls[1]!.getAttribute("aria-invalid")).toBe("true");
+    expect(shownPanel(el).textContent).toContain(message);
+    await userEvent.click(input);
+    expect(el.hasUnsavedChanges).toBe(false);
+    expect(shownPanel(el).textContent).not.toContain(message);
+  },
+);

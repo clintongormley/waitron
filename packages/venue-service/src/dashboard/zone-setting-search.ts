@@ -3,8 +3,9 @@ import { VenueServiceApi } from "./client.js";
 import { zoneIsEditable, zoneSettingFields } from "./zone-edit-dialog.js";
 import { zonePath } from "./zone-paths.js";
 
+const windowFields = zoneSettingFields.filter((field) => field.name !== "tablePayFirst");
 export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDestination[] =
-  zoneSettingFields.map((field) => ({
+  windowFields.map((field) => ({
     kind: "setting",
     id: `venue-service:zone:${field.name}`,
     screen: "venue-operations",
@@ -15,7 +16,6 @@ export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDesti
       return model.zones
         .filter((zone) => zoneIsEditable(model, zone))
         .filter((zone) => {
-          if (field.name === "tablePayFirst") return zone.serviceMode === "table_tab";
           if (field.name === "paidWhen" || field.name === "collectionNumber")
             return zone.serviceMode !== "table_tab";
           return true;
