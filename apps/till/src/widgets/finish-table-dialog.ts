@@ -172,6 +172,9 @@ export class TillFinishTableDialog extends LitElement {
         z-index: 1;
         background: var(--wt-color-surface);
       }
+      .balance:has(> *) {
+        margin-block-start: calc(-1 * var(--wt-space-3) - 1px);
+      }
       dl,
       .loading {
         display: flex;
@@ -182,11 +185,11 @@ export class TillFinishTableDialog extends LitElement {
         font-variant-numeric: tabular-nums;
         margin: 0;
         padding-block: var(--wt-space-3);
-        border-bottom: 1px solid var(--wt-color-border);
+        border-block: 1px solid var(--wt-color-border);
       }
       .loading {
         align-items: center;
-        min-block-size: calc(1lh + 2 * var(--wt-space-3) + 1px);
+        min-block-size: calc(1lh + 2 * var(--wt-space-3) + 2px);
       }
       .loading wt-placeholder {
         inline-size: calc(3 * var(--wt-space-6));

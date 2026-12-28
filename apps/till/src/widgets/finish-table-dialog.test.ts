@@ -1174,10 +1174,15 @@ it("reserves the total row while the box answers", async () => {
   const waiting = height();
   await expect.poll(() => root(el).querySelector(".balance wt-placeholder")).not.toBeNull();
   const loading = height();
+  const loadingBorder = getComputedStyle(root(el).querySelector(".loading")!).borderTopWidth;
   answer.resolve({ expectedRefunds: [{ billId: "bill-flan", overpaid: "5.50" }] });
   await expect.poll(() => root(el).querySelector("dd")?.textContent).toBe("€5.50");
   expect(height()).toBeGreaterThan(40);
   expect([waiting, loading]).toEqual([height(), height()]);
+  expect([loadingBorder, getComputedStyle(root(el).querySelector("dl")!).borderTopWidth]).toEqual([
+    "1px",
+    "1px",
+  ]);
 });
 it("keeps keyboard focus above the pinned total row", async () => {
   await pageAt(390, 844);
