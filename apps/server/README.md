@@ -52,7 +52,8 @@ with `GET /setup-api/first-setup/resolution`. The recovery page sends
 `POST /setup-api/first-setup/resolution/recover` over HTTPS. Anyone who can reach the page
 can start recovery without signing in. When sales may exist, choosing Main or Spare
 sends `confirmed: true` to move the files. A Spare answer does not mean the other box is off.
-The box rechecks the attempt, sets the files aside and requests a restart
+Before any sale, the tick confirming that any replacement is permanently off sends
+`confirmed: true`. The box rechecks the attempt, sets the files aside and requests a restart
 (`apps/server/src/first-setup-entry.ts`, `apps/server/src/first-setup-resolution.ts`).
 
 On the ordinary setup server, **Stop** sends `POST /setup-api/first-setup/resolution/stop`
