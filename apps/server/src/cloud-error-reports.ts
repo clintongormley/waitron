@@ -49,6 +49,8 @@ type Pending = { end: Cursor | null; operationId: string; body: string };
 type State = CloudReportBinding & {
   /** The database's choice, for a start that cannot read it. */
   enabled?: boolean;
+  /** When reports were last turned back on: a failed start from before then is never sent. */
+  since?: number;
   cursor: Cursor | null;
   pending?: Pending;
   unreadableReplies?: Pick<ReportedOccurrence, "code" | "version" | "time">[];
@@ -68,13 +70,8 @@ export function isReportableCode(code: string): boolean {
   return code.length <= 128 && /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(code);
 }
 
-export function errorReportBody({
-  code,
-  source,
-  version,
-  time,
-  count,
-}: ReportedOccurrence): string {
+export function errorReportBody(error: ReportedOccurrence): string {
+  const { code, source, version, time, count } = error;
   return JSON.stringify({ code, source, version, time, count, logs: [] });
 }
 
@@ -244,6 +241,7 @@ export function createCloudErrorReports({
         if (revision && (initialiseOnly || (doc.enabled === enabled && (await read()) !== null)))
           return doc.enabled;
         const state = await start(enabled, latest());
+        if (enabled && !doc.enabled) state.since = Date.now();
         // Establish the cutoff before allowing sends. A failed opt-out must not reset the queue.
         if (enabled) await save({ ...state, enabled: doc.enabled });
         await withTransaction(db, (tx) =>

@@ -12,6 +12,18 @@ class CardReader {
   }
 }
 
+class TakePayment {
+  constructor(tip: boolean) {
+    if (tip) this.#readTip();
+    JSON.parse("{");
+  }
+  #readTip() {
+    JSON.parse("{");
+  }
+}
+
+const openDrawer = () => JSON.parse("{");
+
 function readFloorPlan() {
   return unzipSync(new Uint8Array(1));
 }
@@ -28,6 +40,10 @@ for (const crash of [
   () => new CardReader().connectHTTPReader(),
   () => readFloorPlan(),
   () => callGuest(guest),
+  () => callGuest(process.argv[3]!),
+  () => openDrawer(),
+  () => new TakePayment(false),
+  () => new TakePayment(true),
   () => openTheTill2(`${guest}\n    at callGuest (${import.meta.url}:999999:1)\n`),
   () => Promise.reject(guest),
 ])

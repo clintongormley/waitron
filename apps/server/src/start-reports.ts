@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { incidentRelease } from "@waitron/core";
 import { AppError } from "@waitron/shared";
@@ -9,13 +10,16 @@ import {
   CLOUD_ERROR_REPORTS_FILE,
   START_REPORTS_FILE,
 } from "@waitron/store";
-import { createCloudConnection, loadCloudOrigin, readPrivateCloudState } from "./cloud-client.js";
+import { createTurns } from "./backup-turns.js";
+import { createCloudConnection, loadCloudOrigin } from "./cloud-client.js";
 import { errorReportBody, isReportableCode } from "./cloud-error-reports.js";
 import { removeFileDurable, writeFileDurable } from "./fs-atomic.js";
 import { BOOT_INCOMPLETE } from "./i18n/recovery-page.js";
 
 const repeatMs = 24 * 60 * 60 * 1000;
+const longestWaitMs = 5_000;
 const crashed = "server.start_failed";
+const folderInUse = "provisioning.database_in_use";
 
 interface Fault {
   code: string;
@@ -31,8 +35,8 @@ interface Fault {
 type State = {
   faults: Fault[];
   latest?: { code: string; reported: string; version: string };
-  /** The version of a start that has neither failed nor stayed up. */
-  starting?: string;
+  /** Starts that have neither failed nor stayed up. */
+  starting?: { version: string; count: number };
 };
 
 function isFault(value: Partial<Fault> | null): value is Fault {
@@ -58,13 +62,12 @@ export async function crashCode(error: unknown): Promise<string> {
   )) {
     if (url !== import.meta.url) continue;
     // esbuild heads each module with its path. It is the one mark that tells ours from a library's.
-    const module = lines
-      .slice(0, Number(line))
-      .reverse()
-      .find((at) => /^\/\/ \S+\.[cm]?[jt]s$/.test(at));
+    const heads = lines.slice(0, Number(line)).filter((at) => /^\/\/ \S+\.[cm]?[jt]s$/.test(at));
+    const module = heads.at(-1);
     const name = called!.split(/[.#]/).at(-1)!;
-    // A function whose name is not in the program was named by data.
-    if (!module || module.includes("node_modules/") || !text.includes(name)) continue;
+    // A name the program neither defines nor calls was given by data.
+    const ours = new RegExp(`(?<![\\w$])${name.replaceAll("$", "\\$")} *[(=]`);
+    if (!module || module.includes("node_modules/") || !ours.test(text)) continue;
     // esbuild numbers functions that share a name, differently in each build.
     const words = name.replace(/\d+$/, "").match(/[A-Z]+(?![a-z])|[A-Z]?[a-z\d]+/g) ?? [];
     const code = `${crashed}.${words.join("_").toLowerCase()}`;
@@ -86,34 +89,32 @@ export function createStartReports({
   const now = () => clock().getTime();
   const file = join(stateDir, START_REPORTS_FILE);
   let held: State | undefined;
-  let tail: Promise<unknown> = Promise.resolve();
-  function turn<T>(action: () => Promise<T>, otherwise: T): Promise<T> {
-    const result = tail.then(action).catch(() => otherwise);
-    tail = result;
-    return result;
-  }
-  const readJson = async (path: string): Promise<Record<string, unknown> | null> => {
-    try {
-      return JSON.parse(await readFile(path, "utf8"));
-    } catch {
-      return null;
-    }
-  };
-  const readChoice = async () =>
-    (await readJson(join(stateDir, CLOUD_ERROR_REPORTS_FILE)))?.enabled;
+  /** Whether `State.starting` counts this process's own start. */
+  let mine = false;
+  const turns = createTurns();
+  const turn = <T>(action: () => Promise<T>, otherwise: T): Promise<T> =>
+    turns(action).catch(() => otherwise);
+  const readJson = (path: string): Promise<Record<string, unknown> | null> =>
+    readFile(path, "utf8")
+      .then(JSON.parse)
+      .catch(() => null);
+  const readChoice = () => readJson(join(stateDir, CLOUD_ERROR_REPORTS_FILE));
   async function readState(): Promise<State> {
     const saved = (await readJson(file)) as Partial<State> | null;
     const faults = Array.isArray(saved?.faults) ? saved.faults.filter(isFault) : [];
-    return { faults, latest: saved?.latest, starting: saved?.starting };
+    const starting = saved?.starting;
+    const valid = typeof starting?.version === "string" && Number.isSafeInteger(starting.count);
+    return { faults, latest: saved?.latest, starting: valid ? starting : undefined };
   }
   let choice: unknown;
   /** Nothing when the choice is off, and what waited is deleted. */
   async function load(): Promise<State | undefined> {
-    choice = await readChoice();
-    if (choice === false) {
-      held = undefined;
-      await removeFileDurable(file);
-    } else held ??= await readState();
+    const saved = await readChoice();
+    choice = saved?.enabled;
+    held = choice === false ? undefined : (held ?? (await readState()));
+    if (!held) await removeFileDurable(file);
+    // Turned off and on again since: what waited before is dropped.
+    else held.faults = held.faults.filter(({ time }) => !(time < Number(saved?.since)));
     return held;
   }
   // What a full disk refuses is still reported from memory.
@@ -123,9 +124,7 @@ export function createStartReports({
   async function connect() {
     const origin = loadCloudOrigin(baseEnv);
     if (!origin) return undefined;
-    const saved = (await readPrivateCloudState(join(stateDir, CLOUD_CONNECTION_FILE)).catch(
-      () => null,
-    )) as { environment?: unknown; venueId?: string } | null;
+    const saved = await readJson(join(stateDir, CLOUD_CONNECTION_FILE));
     // Only the running box may act on a takeover or answer for its spare: a refusal here leaves
     // both to the next start.
     const refuse = () => Promise.reject(new AppError("cloud.unavailable", {}));
@@ -133,7 +132,7 @@ export function createStartReports({
       stateDir,
       origin,
       environment: saved?.environment === "production" ? "production" : "test",
-      readVenueId: async () => saved?.venueId || null,
+      readVenueId: async () => (saved?.venueId as string) || null,
       readVenueName: async () => "",
       recordVenueId: refuse,
       forgetVenueId: refuse,
@@ -144,21 +143,26 @@ export function createStartReports({
     return registration === undefined ? undefined : { connection, registration, origin };
   }
 
-  const waits = ({ faults }: State) => faults.some(({ count, sending }) => count > 0 || sending);
+  const isWaiting = ({ count, sending }: Fault) => count > 0 || sending !== undefined;
+  const waits = ({ faults }: State) => faults.some(isWaiting);
   const isHeld = ({ answeredAt }: Fault) =>
     answeredAt !== undefined && now() >= answeredAt && now() - answeredAt < repeatMs;
 
-  function count({ faults }: State, code: string, version: string) {
+  function count({ faults }: State, code: string, version: string, failures: number) {
     let fault = faults.find((f) => f.code === code && f.version === version);
     if (!fault) faults.push((fault = { code, version, time: 0, count: 0 }));
     fault.time = now();
-    fault.count++;
+    fault.count += failures;
   }
+  const takeBack = (state: State) => {
+    if (mine && state.starting && --state.starting.count === 0) delete state.starting;
+    mine = false;
+  };
 
   /** Sends what is due. Answers whether anything still waits, whatever the reason. */
-  const sendWaiting = ({ timeoutMs = 5_000 } = {}): Promise<boolean> =>
+  const sendWaiting = (): Promise<boolean> =>
     turn(async () => {
-      const signal = AbortSignal.timeout(timeoutMs);
+      const signal = AbortSignal.timeout(longestWaitMs);
       const state = await load();
       if (!state) return false;
       const due = state.faults.filter((f) => f.sending || (f.count > 0 && !isHeld(f)));
@@ -189,68 +193,79 @@ export function createStartReports({
       return waits(state);
     }, true);
 
-  /** `code` is what `startFailureCode` answered; `error` gives an `unknown` one its name. */
-  const noteFailure = (code: string, error?: unknown): Promise<void> =>
+  /** On a build that is not a release nothing is kept. */
+  const change = (edit: (state: State, version: string) => unknown): Promise<void> =>
     turn(async () => {
       const version = incidentRelease();
       const state = await load();
       if (!state || version === null) return;
-      delete state.starting;
-      // The box is not at fault: another Waitron holds its folder.
-      if (code !== "provisioning.database_in_use") {
-        const reported = code === "unknown" ? await crashCode(error) : code;
-        count(state, reported, version);
-        state.latest = { code, reported, version };
-      }
+      await edit(state, version);
       await save(state);
     }, undefined);
 
-  const keepSending = async (failure?: string, error?: unknown): Promise<void> => {
-    if (failure !== undefined) await noteFailure(failure, error);
+  /** `code` is what `startFailureCode` answered; `error` gives an `unknown` one its name. */
+  const noteFailure = (code: string, error?: unknown): Promise<void> =>
+    change(async (state, version) => {
+      const failed = code === BOOT_INCOMPLETE ? state.starting : { version, count: 1 };
+      if (!failed) return;
+      if (failed === state.starting) delete state.starting;
+      else takeBack(state);
+      // The box is not at fault: another Waitron holds its folder.
+      if (code === folderInUse) return;
+      const reported = code === "unknown" ? await crashCode(error).catch(() => crashed) : code;
+      count(state, reported, failed.version, failed.count);
+      state.latest = { code, reported, version: failed.version };
+    });
+
+  /** Notes `failure`, if any, then sends now and every minute until nothing waits. */
+  const keepSending = async (failure?: string): Promise<void> => {
+    if (failure !== undefined) await noteFailure(failure);
     if (await sendWaiting()) setTimeout(() => void keepSending(), 60_000).unref();
   };
 
   return {
-    /** A start that neither failed nor stayed up is counted here only if another version ran it:
-     *  the box went back from it. Any other is counted when the page comes up. */
-    noteStarting: (): Promise<void> =>
-      turn(async () => {
-        const version = incidentRelease();
-        const state = await load();
-        if (!state || version === null) return;
+    ...{ noteFailure, sendWaiting, keepSending },
+
+    /** Starts that neither failed nor stayed up are counted here only if another version ran them:
+     *  the box went back from it. Any others are counted when the page comes up. */
+    noteStarting: () =>
+      change((state, version) => {
         const { starting } = state;
-        if (starting && starting !== version) count(state, BOOT_INCOMPLETE, starting);
-        state.starting = version;
-        await save(state);
-      }, undefined),
+        const again = starting?.version === version;
+        if (starting && !again) count(state, BOOT_INCOMPLETE, starting.version, starting.count);
+        state.starting = { version, count: again ? starting.count + 1 : 1 };
+        mine = true;
+      }),
 
-    noteFailure,
+    /** The start was not one after all: it waits for the clock, or restarts by itself. */
+    takeBackStarting: () => change(takeBack),
 
-    sendWaiting,
-
-    /** Notes `failure`, if any, then sends now and every minute until nothing waits. */
-    keepSending,
+    /** For a start about to end, which this holds up for five seconds at most. */
+    reportFailedStart: (code: string, error: unknown): Promise<unknown> =>
+      Promise.race([
+        // Whoever holds the folder may be sending the same report.
+        noteFailure(code, error).then(() => code === folderInUse || sendWaiting()),
+        sleep(longestWaitMs),
+      ]),
 
     /** Whether Cloud has accepted a report of the latest failure, `code`, since `ranProperly`.
      *  It takes no turn: a page must not wait for a send. */
-    acceptedFor: async (code: string): Promise<boolean> => {
-      if ((await readChoice()) !== true) return false;
+    acceptedFor: async (code: string | null): Promise<boolean> => {
+      if ((await readChoice())?.enabled !== true) return false;
       const { latest, faults } = held ?? (await readState());
       const fault = faults.find((f) => f.code === latest?.reported && f.version === latest.version);
-      return (
-        latest?.code === code && latest.version === incidentRelease() && fault?.accepted === true
-      );
+      const current = latest?.code === code && latest.version === incidentRelease();
+      return current && fault?.accepted === true;
     },
 
-    ranProperly: (): Promise<void> =>
-      turn(async () => {
-        const state = await load();
-        if (!state) return;
+    ranProperly: () =>
+      change((state) => {
         delete state.starting;
         delete state.latest;
+        mine = false;
+        state.faults = state.faults.filter((fault) => isWaiting(fault) || isHeld(fault));
         for (const fault of state.faults) delete fault.accepted;
-        await save(state);
-      }, undefined),
+      }),
   };
 }
 export type StartReports = ReturnType<typeof createStartReports>;

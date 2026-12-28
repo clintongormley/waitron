@@ -256,7 +256,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     const dirs = [deps.stateDir, deps.venueDir];
     const code =
       recordedStartFailureCode(error) ?? (await startFailureCode(error, dirs, deps.statfs));
-    await reports.keepSending(code, error);
+    await reports.reportFailedStart(code, error);
     throw error;
   }
 }
@@ -667,16 +667,19 @@ async function runAdmittedEntry(
         operatorTls: transport.operatorTls,
       },
     );
-    if (state.lastErrorCode === BOOT_INCOMPLETE) await reports.noteFailure(BOOT_INCOMPLETE);
-    void reports.keepSending();
+    void reports.keepSending(state.lastErrorCode === BOOT_INCOMPLETE ? BOOT_INCOMPLETE : undefined);
     return;
   }
 
   // Written before the first step that can fail, so a boot that hangs is counted. Accepted
   // consequence: an attempt cut short counts too — three power-cycles during a long cold restore
   // land a box on the page, where the retry button clears it.
-  let attempt = await changeState(deps, (current) => afterFailure(current, BOOT_INCOMPLETE, now()));
+  const countAttempt = () =>
+    changeState(deps, (current) => afterFailure(current, BOOT_INCOMPLETE, now()));
   await reports.noteStarting();
+  let attempt = await countAttempt();
+  const takeBackAttempt = () =>
+    persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
   const page = pageLog(logDir, now, deps.log);
   // Marks where this attempt's lines begin, so the page never presents an earlier run's as its own.
   page("info", "server.boot_started");
@@ -800,16 +803,16 @@ async function runAdmittedEntry(
               },
             };
           }
-          const taken = attempt;
-          await persistState(deps, (current) => withoutAttempt(current, taken.before, taken.after));
+          // Reports keep their own order, so the wait does not stand still for them.
+          void reports.takeBackStarting();
+          await takeBackAttempt();
           deps.log("warn", "server.start_waiting_for_clock", { reason });
           await waitForClockReason(
             waiting.page,
             deps.timeServiceSynchronised ?? timeServiceReader(),
           );
-          attempt = await changeState(deps, (current) =>
-            afterFailure(current, BOOT_INCOMPLETE, now()),
-          );
+          void reports.noteStarting();
+          attempt = await countAttempt();
         }
       }
     } catch (error) {
@@ -877,8 +880,7 @@ async function runAdmittedEntry(
     markRestart: server.markRestart,
     close: () => server.close(),
     // A restart the server asked for itself is not a failed start.
-    beforeRestart: () =>
-      persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after)),
+    beforeRestart: () => reports.takeBackStarting().then(takeBackAttempt),
   });
   // A box waiting for its peers has answered, but its start has not finished: a failure after the
   // wait is a failed start, and the wait alone is not staying up.

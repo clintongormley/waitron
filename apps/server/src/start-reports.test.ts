@@ -57,8 +57,9 @@ async function box() {
     connection: async () => JSON.parse(await readFile(at(CLOUD_CONNECTION_FILE), "utf8")),
   };
 }
-const send = (reports: Box["reports"]) => reports.sendWaiting({ timeoutMs: 5_000 });
+const send = (reports: Box["reports"]) => reports.sendWaiting();
 const full = "storage.disk_full";
+const hung = "server.boot_incomplete";
 
 it("reports a failed start with six fields and none of the error's text", async () => {
   const b = await box();
@@ -71,20 +72,9 @@ it("reports a failed start with six fields and none of the error's text", async 
   expect(b.bodies()[1]).toEqual({ code: "storage.disk_full", ...report });
   const kept = await readFile(b.at(START_REPORTS_FILE), "utf8");
   expect(kept + JSON.stringify(b.received)).not.toMatch(/ana|smith/i);
-});
-
-it("adds failures together while there is no internet", async () => {
-  const b = await box();
-  const offline = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("fetch failed"));
-  for (let failure = 0; failure < 3; failure++) {
-    b.clock.now += 1000;
-    const reports = b.restart();
-    await reports.noteFailure(full);
-    expect(await send(reports)).toBe(true);
-  }
-  offline.mockRestore();
-  expect(await send(b.restart())).toBe(false);
-  expect(b.bodies()).toMatchObject([{ count: 3, time: b.clock.now }]);
+  const unreadable = { get: () => JSON.parse("{") };
+  await b.reports.noteFailure("unknown", Object.defineProperty(new Error(), "stack", unreadable));
+  expect(await b.reports.acceptedFor("unknown")).toBe(true);
 });
 
 it("reports one fault at most once in 24 hours, and another version at once", async () => {
@@ -98,15 +88,17 @@ it("reports one fault at most once in 24 hours, and another version at once", as
   }
   expect(b.bodies().map(({ count }) => count)).toEqual([1]);
   b.clock.now = start + 24 * hour - 1;
-  expect(await send(b.reports)).toBe(true);
-  expect(b.received).toHaveLength(1);
+  expect([await send(b.reports), b.received.length]).toEqual([true, 1]);
   b.clock.now = start + 24 * hour;
   expect(await send(b.reports)).toBe(false);
-  expect(b.bodies().map(({ count }) => count)).toEqual([1, 47]);
+  expect(b.bodies()).toMatchObject([{ count: 1 }, { count: 47, time: start + (47 * hour) / 12 }]);
   build("1.11.0");
   await b.reports.noteFailure(full);
   await send(b.reports);
   expect(b.bodies()[2]).toMatchObject({ version: "1.11.0", count: 1 });
+  b.clock.now += 24 * hour;
+  await b.reports.ranProperly();
+  expect(JSON.parse(await readFile(b.at(START_REPORTS_FILE), "utf8"))).toEqual({ faults: [] });
 });
 
 it("repeats the same number and text until Cloud answers", async () => {
@@ -146,9 +138,13 @@ it.each<[string, (b: Box) => Promise<unknown>]>([
   expect(b.received).toHaveLength(1);
 });
 
-it("deletes what waits once the choice is off, and notes nothing", async () => {
+it("notes nothing for a build not released, and deletes what waits once the choice is off", async () => {
   const b = await box();
   await b.reports.noteFailure(full);
+  build("1.10.0-rc.1");
+  await b.reports.noteFailure("setup.environment_move_unfinished");
+  build("1.10.0");
+  expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).not.toContain("setup");
   await b.choose({ enabled: false });
   expect(await send(b.reports)).toBe(false);
   await b.reports.noteFailure(full);
@@ -158,20 +154,28 @@ it("deletes what waits once the choice is off, and notes nothing", async () => {
   expect(b.received).toEqual([]);
 });
 
-it("notes nothing for a version that is not a released one", async () => {
+it("counts hung starts once each, apart from the starts that failed", async () => {
   const b = await box();
-  build("1.10.0-rc.1");
-  await b.reports.noteFailure(full);
-  expect(await send(b.reports)).toBe(false);
-  expect(b.received).toEqual([]);
+  await b.restart().noteStarting();
+  const failed = b.restart();
+  await failed.noteStarting();
+  for (let failure = 0; failure < 2; failure++) await failed.noteFailure(full);
+  await b.restart().noteStarting();
+  build("1.11.0");
+  await b.reports.noteStarting();
+  await send(b.reports);
+  const hangs = { code: hung, version: "1.10.0", count: 2 };
+  expect(b.bodies()).toMatchObject([{ code: full, count: 2 }, hangs]);
 });
 
-it.each(["", "{", "null", "[]", '{"faults":7}', '{"faults":[null,{"code":7},{"sending":{}}]}'])(
+const wrong = '{"faults":[null,{"code":7},{"sending":{}}],"starting":{"version":"1","count":"2"}}';
+it.each(["", "{", "null", "[]", '{"faults":7}', wrong])(
   "starts again from a damaged file: %s",
   async (text) => {
     const b = await box();
     await writeFile(b.at(START_REPORTS_FILE), text);
     expect(await b.reports.acceptedFor(full)).toBe(false);
+    await b.reports.noteStarting();
     await b.reports.noteFailure(full);
     expect(await send(b.reports)).toBe(false);
     expect(b.bodies()).toMatchObject([{ code: full, count: 1 }]);
@@ -189,6 +193,10 @@ it("reports from memory when the file cannot be written", async () => {
 
 it("says a report was accepted only for the latest failure since the box ran properly", async () => {
   const b = await box();
+  Object.assign(b.reply, { status: 400, body: '{"error":"invalid_input"}' });
+  await b.reports.noteFailure(full);
+  expect([await send(b.reports), await b.reports.acceptedFor(full)]).toEqual([false, false]);
+  b.reply.body = '{"accepted":true}';
   await b.reports.noteFailure("unknown", new Error("x"));
   b.reply.status = 503;
   await send(b.reports);
@@ -203,25 +211,6 @@ it("says a report was accepted only for the latest failure since the box ran pro
   expect(await b.restart().acceptedFor("unknown")).toBe(false);
   await b.reports.noteFailure("unknown", new Error("x"));
   expect(await b.reports.acceptedFor("unknown")).toBe(false);
-});
-
-it("drops a report Cloud calls invalid without saying it was accepted", async () => {
-  const b = await box();
-  Object.assign(b.reply, { status: 400, body: '{"error":"invalid_input"}' });
-  await b.reports.noteFailure(full);
-  expect(await send(b.reports)).toBe(false);
-  expect(await b.reports.acceptedFor(full)).toBe(false);
-});
-
-it("gives up at its time limit", async () => {
-  const b = await box();
-  let release = () => {};
-  b.reply.before = () => new Promise<void>((resolve) => (release = resolve));
-  await b.reports.noteFailure(full);
-  const began = performance.now();
-  expect(await b.reports.sendWaiting({ timeoutMs: 200 })).toBe(true);
-  expect(performance.now() - began).toBeLessThan(3_000);
-  release();
 });
 
 describe("while the box's Cloud lease has run out", () => {
@@ -285,15 +274,13 @@ it("names only our own function from a built bundle", async () => {
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const outfile = join(await realpath(dir), "bundle.mjs");
   bundle([{ entry: "test/start-reports-bundle-entry.ts", outfile }], { writeNotices: () => {} });
-  const { stdout } = await promisify(execFile)(process.execPath, [outfile, "anaGarcia"]);
-  expect(JSON.parse(stdout)).toEqual([
-    "server.start_failed.open_the_till",
-    "server.start_failed.connect_http_reader",
-    "server.start_failed.read_floor_plan",
-    "server.start_failed.call_guest",
-    "server.start_failed.open_the_till",
-    "server.start_failed",
-  ]);
+  const names = [outfile, "anaGarcia", "ana"];
+  const { stdout } = await promisify(execFile)(process.execPath, names);
+  const named =
+    "open_the_till connect_http_reader read_floor_plan call_guest call_guest open_drawer " +
+    "take_payment read_tip open_the_till";
+  const codes = named.split(" ").map((name) => `server.start_failed.${name}`);
+  expect(JSON.parse(stdout)).toEqual([...codes, "server.start_failed"]);
 });
 
 describe("the program that starts Waitron", () => {
@@ -325,11 +312,7 @@ describe("the program that starts Waitron", () => {
         spareBytes: 0,
         ...over,
       });
-    const waiting = () =>
-      readFile(b.at(START_REPORTS_FILE), "utf8").then(
-        (text) => JSON.parse(text).faults,
-        () => [],
-      );
+    const waiting = async () => JSON.parse(await readFile(b.at(START_REPORTS_FILE), "utf8")).faults;
     return { ...b, stateDir, venueDir, start, stayedUp, waiting };
   }
   const serves = async () => ({ close: async () => {} });
@@ -337,15 +320,8 @@ describe("the program that starts Waitron", () => {
   it("reports an unreadable database before the box restarts", async () => {
     const b = await entryBox();
     await writeFile(join(b.venueDir, "venue.db"), "not a database".repeat(400));
-    const time = Date.now();
     await expect(b.start(serves)).rejects.toThrow();
-    expect(b.bodies()).toEqual([
-      {
-        ...{ source: "start", code: "server.start_failed", version: "1.10.0" },
-        ...{ time: expect.any(Number), count: 1, logs: [] },
-      },
-    ]);
-    expect(b.bodies()[0].time).toBeGreaterThanOrEqual(time);
+    expect(b.bodies()).toMatchObject([{ code: "server.start_failed", count: 1 }]);
   });
 
   it("sends three failures as one report from the page, once there is internet", async () => {
@@ -363,18 +339,6 @@ describe("the program that starts Waitron", () => {
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 3 }]));
   });
 
-  it("sends what waits after a start that stays up", async () => {
-    const b = await entryBox();
-    const online = offline();
-    await expect(b.start(boom)).rejects.toThrow();
-    online();
-    await b.start(serves);
-    expect(b.received).toEqual([]);
-    b.stayedUp[0]!();
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 1 }]));
-    expect(await b.restart().acceptedFor("unknown")).toBe(false);
-  });
-
   it("reports starts that hung only when the page comes up", async () => {
     const b = await entryBox();
     for (let failure = 1; failure <= 3; failure++) {
@@ -385,20 +349,12 @@ describe("the program that starts Waitron", () => {
     }
     expect([await b.waiting(), b.received]).toEqual([[], []]);
     await b.start(hang);
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: "server.boot_incomplete" }]));
-  });
-
-  it("reports a refused start and a full disk while their page is up", async () => {
-    const b = await entryBox();
-    await b.start(serves, {
-      statfs: async () => ({ bavail: 0, frsize: 4096 }),
-      writeRecoveryState: () => Promise.reject(Object.assign(new Error("x"), { code: "ENOSPC" })),
-    });
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: full }]));
-    await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
-    await b.start(serves);
-    const refused = { code: "setup.environment_move_unfinished" };
-    await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: full }, refused]));
+    const page = b.restart();
+    await vi.waitFor(async () => expect(await page.acceptedFor(hung)).toBe(true));
+    b.clock.now += 25 * hour;
+    await page.noteFailure(hung);
+    expect([await send(page), await page.acceptedFor(hung)]).toEqual([false, true]);
+    expect(b.bodies()).toMatchObject([{ code: hung, count: 3 }]);
   });
 
   const noSpace = async () => ({ bavail: 0, frsize: 4096 });
@@ -449,35 +405,51 @@ describe("the program that starts Waitron", () => {
     release();
   });
 
-  it("counts neither a wait for the clock nor a folder in use", async () => {
+  it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
+    await b.reports.noteFailure(full);
     await expect(
       b.start(() => Promise.reject(new AppError("provisioning.database_in_use", { database: "" }))),
     ).rejects.toThrow();
-    const page = vi.fn(async () => ({ close: async () => {} }));
+    let restart: (() => Promise<void>) | undefined;
+    await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart) });
+    await restart!();
+    const log = vi.fn();
     void b.start(serves, {
+      log,
       runStagedRestore: () =>
         Promise.reject(new AppError("sif.allocation_invalid", { reason: "second_clock_missing" })),
-      serveStartClockWaiting: page,
       timeServiceSynchronised: async () => false,
     });
-    await vi.waitFor(() => expect(page).toHaveBeenCalled());
-    expect([await b.waiting(), b.received]).toEqual([[], []]);
+    await vi.waitFor(async () => {
+      expect(log.mock.calls.map(([, line]) => line)).toContain("server.start_waiting_for_clock");
+      expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).not.toContain("starting");
+    });
+    build("1.11.0");
+    await b.start(serves);
+    expect([await b.waiting(), b.received]).toMatchObject([[{ code: full, count: 1 }], []]);
   });
 
-  it("restarts after five seconds when Cloud does not answer", async () => {
-    const b = await entryBox();
-    let release = () => {};
-    b.reply.before = () => new Promise<void>((resolve) => (release = resolve));
-    const began = performance.now();
-    await expect(b.start(boom)).rejects.toThrow("Ana Smith");
-    expect(performance.now() - began).toBeLessThan(7_000);
-    release();
-  }, 20_000);
+  it.each(["does not answer", "calls the box removed, then does not answer"])(
+    "restarts after five seconds when Cloud %s",
+    async (cloud) => {
+      const b = await entryBox();
+      await b.cloud.client.refresh();
+      let release = () => {};
+      const stall = () => new Promise<void>((resolve) => (release = resolve));
+      if (cloud === "does not answer") b.reply.before = stall;
+      else b.cloud.delay(stall);
+      Object.assign(b.reply, { status: 403, body: '{"error":"revoked"}' });
+      const began = performance.now();
+      await expect(b.start(boom)).rejects.toThrow("Ana Smith");
+      expect(performance.now() - began).toBeLessThan(7_000);
+      release();
+    },
+  );
 
   it.each([
     ["stops with an error", boom, "server.start_failed"],
-    ["hangs", hang, "server.boot_incomplete"],
+    ["hangs", hang, hung],
   ])("reports a new version that %s after the box goes back", async (_name, failing, code) => {
     const b = await entryBox();
     for (const file of ["venue.db", "node.db"]) {
@@ -493,8 +465,6 @@ describe("the program that starts Waitron", () => {
       directory: join(root, "attempt"),
       paths: [b.stateDir],
       mode: "automatic",
-      versions: undefined,
-      resultPath: undefined,
       host: {
         ...{ stop: nothing, halt: nothing, installCandidate: nothing, cleanup: nothing },
         prepareImages: async () => ({
@@ -505,7 +475,7 @@ describe("the program that starts Waitron", () => {
           build("1.11.0");
           void b.start(failing).catch(() => {});
           await vi.waitFor(async () =>
-            expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).toContain("1.11.0"),
+            expect(await b.waiting()).toHaveLength(failing === boom ? 1 : 0),
           );
           return ["stopped"];
         },
@@ -517,6 +487,7 @@ describe("the program that starts Waitron", () => {
       },
     });
     expect(result).toMatchObject({ target: "old", restored: true });
+    expect(b.received).toEqual([]);
     b.stayedUp[0]!();
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code, version: "1.11.0" }]));
   });

@@ -10,6 +10,7 @@ import { CLOUD_ERROR_REPORTS_FILE, VENUE_FILE } from "@waitron/store";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { CloudConnection } from "./cloud-client.js";
+import { createStartReports } from "./start-reports.js";
 import {
   cloudErrorReportsJob,
   createCloudErrorReports,
@@ -156,6 +157,21 @@ it("copies the choice when it changes and on the next pass where the copy differ
   await writeFile(file, JSON.stringify(older));
   await sender.run(signal());
   expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...older, enabled: true });
+});
+
+it("drops failed starts from before reports were turned off and on again", async () => {
+  build("1.12.0");
+  const { dir, reports } = await fixture();
+  const starts = () => createStartReports({ stateDir: dir, baseEnv: {} });
+  const running = starts();
+  await running.noteFailure("storage.disk_full");
+  await reports().setEnabled(true);
+  expect(await running.sendWaiting()).toBe(true);
+  await reports().setEnabled(false);
+  await reports().setEnabled(true);
+  expect([await running.sendWaiting(), await starts().sendWaiting()]).toEqual([false, false]);
+  await running.noteFailure("storage.disk_full");
+  expect(await running.sendWaiting()).toBe(true);
 });
 
 it("never copies a choice the database refused", async () => {

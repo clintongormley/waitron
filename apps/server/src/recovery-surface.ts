@@ -34,7 +34,6 @@ import {
   HOLDER_STALLED,
   OPERATOR_WORDS,
   RECOVERY_PAGE_WORDS,
-  REPORT_SENT_WORDS,
   holderStalledText,
   type OperatorWords,
   type RecoveryDetail,
@@ -270,17 +269,11 @@ function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string 
   return detailRow(page.freeSpace(amount));
 }
 
-/** What happened, and whether Waitron has been told of it. */
-async function causeLines(
-  { reports }: RecoveryDeps,
-  state: RecoveryState,
-  locale: SupportedLocale,
-): Promise<string> {
-  const { lastErrorCode } = state;
-  const sent = lastErrorCode !== null && (await reports?.acceptedFor(lastErrorCode));
-  return [operatorText(state)[locale].title, ...(sent ? [REPORT_SENT_WORDS[locale]] : [])]
-    .map((line) => `<p>${escapeHtml(line)}</p>\n`)
-    .join("");
+async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: SupportedLocale) {
+  const lines = [operatorText(state)[locale].title];
+  if (await deps.reports?.acceptedFor(state.lastErrorCode))
+    lines.push(RECOVERY_PAGE_WORDS[locale].reportSent);
+  return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
 }
 const shownTime = (at: string, locale: SupportedLocale) =>
   Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
