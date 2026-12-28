@@ -221,14 +221,6 @@ export const floorOverviewStyles = css`
   [data-bills] > :is(.grid, .empty-read-message) {
     grid-column: 1/-1;
   }
-  [data-find-bill] {
-    border: 0;
-    padding: 0;
-    background: var(--wt-color-surface);
-    text-align: start;
-    cursor: pointer;
-  }
-
   ${orderColumnWidth("[data-floor-columns]")}
   [data-floor-columns] {
     display: grid;

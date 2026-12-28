@@ -493,6 +493,16 @@ it("switches from Open on a date choice and keeps a chosen kind when clearing", 
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("refund");
 });
 
+it("names the editable Bills search and its clear action in Basque", async () => {
+  const { el } = await mount(answering([transactionRow()]), "eu-ES");
+  await ready(el);
+  const field = searchField(el);
+  expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
+    t("find_page.transaction_search", "eu-ES"),
+  );
+  expect(field.getAttribute("clear-label")).toBe(t("menu.clear_search", "eu-ES"));
+});
+
 it("opens on open bills, newest first, under a top bar and a search band", async () => {
   const { el, fetcher } = await mount();
   await ready(el);

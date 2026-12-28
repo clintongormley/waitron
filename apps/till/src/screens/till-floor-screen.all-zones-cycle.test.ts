@@ -1003,12 +1003,12 @@ it("Bills counts All zones and a single counter and pages to the counter", async
   expect(opened).toEqual([{ zoneId: "c1", counterFloor: true, fromShell: true }]);
 });
 
-it("Bills swipes into room jobs then wraps back to the search with the previous arrow", async () => {
+it("Bills swipes into room jobs then wraps back to All zones with the previous arrow", async () => {
   await resizeTestWindow(390, 844);
   const el = await mount({ bills: true, allZones: true });
   await step(el, 1, "swipe");
   expect(screenOf(el).querySelector("h1")?.textContent).toBe("Terrace");
   expect(screenOf(el).querySelector("[data-floor-job-list]")).not.toBeNull();
   await step(el, -1, "arrow");
-  expect(screenOf(el).querySelector("[data-find-bill]")).not.toBeNull();
+  expect(screenOf(el).querySelector("h1")?.textContent).toBe("All zones");
 });

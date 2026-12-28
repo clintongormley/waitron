@@ -3,7 +3,6 @@ import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { draftMarkAt, toCorrectAt, toCorrectSignals } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
@@ -71,7 +70,6 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
 import { warningAnswerDetail, type WarningReply } from "../state/warning-replies.js";
-import { findBillFieldName } from "../state/find-bill-name.js";
 
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
@@ -707,26 +705,7 @@ export class TillFloorScreen extends LitElement {
         aria-label=${t("floor.title")}
       >
         ${this.useFloorFooter && !this.#showAllZones && roomTitle !== undefined ? html`<h1>${roomTitle}</h1>` : nothing}
-        ${
-          this.bills && this.#showAllZones
-            ? html`<h1>${t("floor.all_zones")}</h1>
-                <button
-                  type="button"
-                  data-find-bill
-                  aria-label=${findBillFieldName()}
-                  @click=${() => this.#emit("find-bill", undefined)}
-                >
-                  <wt-input
-                    inert
-                    type="search"
-                    variant="outlined"
-                    clear-label=${t("menu.clear_search")}
-                    label=${findBillFieldName()}
-                    placeholder=${findBillFieldName()}
-                  ></wt-input>
-                </button>`
-            : nothing
-        }
+        ${this.bills && this.#showAllZones ? html`<h1>${t("floor.all_zones")}</h1>` : nothing}
         <div class="actions help-anchor">
           ${this.#layoutEdits.zoneMenu(planned, this.#phone.matches)}
           ${

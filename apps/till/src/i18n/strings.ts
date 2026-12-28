@@ -1044,7 +1044,6 @@ export const en = {
   "order_counts.ready_one": "1 ready",
   // Bills a party left unpaid, still owed
   "find_bill.open": "Find a bill or receipt",
-  "find_bill.open_bookings": "Find a bill or booking",
   "find_bill.kind": "Search for",
   "find_bill.unpaid": "Unpaid bills",
   "find_bill.invoices": "Full invoices",
@@ -4272,7 +4271,6 @@ export const es: Record<StringKey, string> = {
   "order_counts.ready": "{n} listos",
   "order_counts.ready_one": "1 listo",
   "find_bill.open": "Buscar cuenta o ticket",
-  "find_bill.open_bookings": "Buscar cuenta o reserva",
   "find_bill.kind": "Buscar",
   "find_bill.unpaid": "Cuentas sin pagar",
   "find_bill.invoices": "Facturas completas",

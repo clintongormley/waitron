@@ -463,12 +463,10 @@ it("opens Bills with the room rows above parked orders and shows Tables on retur
   expect(root(el).querySelector("[data-floor-overview-zone]")).not.toBeNull();
 });
 
-it("keeps Find a bill on empty Bills and shows the room jobs while paging", async () => {
+it("keeps the floor free of a second search field while paging", async () => {
   const el = await mount({ bills: true });
   expect(root(el).querySelector(".empty-read-message")?.textContent).toBe("No open bills");
-  expect(root(el).querySelector("[data-find-bill]")?.getAttribute("aria-label")).toBe(
-    "Find a bill",
-  );
+  expect(root(el).querySelector('wt-input[type="search"]')).toBeNull();
   el.allZones = false;
   el.selectedZoneId = "z1";
   await settle(el);
@@ -476,24 +474,15 @@ it("keeps Find a bill on empty Bills and shows the room jobs while paging", asyn
   expect(root(el).querySelector("[data-find-bill]")).toBeNull();
 });
 
-it.each([360, 1024])("keeps the Bills search fixed while the bills scroll at %i", async (width) => {
+it.each([360, 1024])("scrolls long lists without horizontal overflow at %i", async (width) => {
   const orders = Array.from({ length: 36 }, (_, i) =>
     seated({ id: "t" + i, zoneId: "z1" }, { id: "p" + i, tableIds: ["t" + i] }),
   );
   const el = await mount({ tables: orders, bills: true, wideFloor: width === 1024 }, width, 640);
   const list = root(el).querySelector<HTMLElement>("[data-bills]")!;
-  const search = root(el).querySelector<HTMLElement>("[data-find-bill]")!;
-  expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  const field = search.querySelector('wt-input[variant="outlined"]');
-  const input = field?.shadowRoot?.querySelector("input");
-  expect(input?.type).toBe("search");
-  expect(input?.placeholder).toBe("Find a bill");
   expect(list.querySelectorAll(width === 1024 ? ".card" : ".floor-job-table")).toHaveLength(36);
-  const top = search.getBoundingClientRect().top;
-  expect(getComputedStyle(search).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   list.scrollTop = 150;
   expect(list.scrollTop).toBeGreaterThan(0);
-  expect(search.getBoundingClientRect().top).toBe(top);
   expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
 });
 
