@@ -4,6 +4,7 @@ import { VenueServiceApi } from "./client.js";
 import {
   departmentSettingFields,
   offeredDepartmentTabs,
+  offersDining,
   offersReceiptEditor,
 } from "./department-settings.js";
 
@@ -17,7 +18,10 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
     async resolve(ctx) {
       const model = await new VenueServiceApi(ctx.request, ctx.liveData).background.load();
       const departments = model.departments.filter(
-        (row) => row.active && offeredDepartmentTabs(model, row.id).includes(field.tab),
+        (row) =>
+          row.active &&
+          (!field.requiresTakeawayVat || offersDining(model, row.id)) &&
+          offeredDepartmentTabs(model, row.id).includes(field.tab),
       );
       const first = departments[0];
       if (!first) return [];
@@ -31,7 +35,6 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         );
         if (!receipt.operationDescriptionRequired) return [];
       }
-      if (field.requiresTakeawayVat && !model.takeawayVat) return [];
       const shown =
         field.name === "diningStartsAs"
           ? departments.filter(
